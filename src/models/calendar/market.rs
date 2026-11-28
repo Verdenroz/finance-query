@@ -32,7 +32,7 @@ pub enum CalendarKind {
 /// One market-wide calendar entry.
 ///
 /// The `kind`-specific payload lives in [`MarketCalendarEntry::detail`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct MarketCalendarEntry {
     /// Ticker symbol. `None` for economic releases, which are market-wide.

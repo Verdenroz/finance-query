@@ -4,6 +4,7 @@
 
 use crate::models::format::{Both, Format};
 use finance_query_derive::FormatConvert;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -50,7 +51,7 @@ use super::{
 /// ```ignore
 /// let df = quote.to_dataframe()?;
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize, FormatConvert)]
+#[derive(Debug, Clone, Serialize, Deserialize, FormatConvert, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase", bound = "")]

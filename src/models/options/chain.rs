@@ -1,11 +1,12 @@
 use super::contract::OptionContract;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Options chain data for a specific expiration
 ///
 /// Note: This struct cannot be manually constructed - use `Ticker::options()` to obtain options data.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -30,7 +31,7 @@ pub struct OptionChain {
 ///
 /// Note: This struct cannot be manually constructed - obtain via `Ticker::options()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

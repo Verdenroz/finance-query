@@ -42,7 +42,7 @@ pub struct SecurityMapping {
 /// Narrows which instruments a mapping returns.
 ///
 /// The default matches every venue and only currently listed equities.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Init)]
 #[non_exhaustive]
 pub struct MappingFilter {
     /// Keep only instruments on this exchange code, e.g. `"US"` for the

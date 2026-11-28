@@ -1,3 +1,4 @@
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
@@ -59,7 +60,7 @@ struct RawTimezone {
 // ============================================================================
 
 /// Market time information for a specific market
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -109,7 +110,7 @@ pub struct MarketTime {
 }
 
 /// Flattened response for market hours
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct MarketHours {

@@ -47,7 +47,7 @@ pub struct CryptoQuote {
 ///
 /// Obtain via `crypto::coins` or `crypto::coin`.
 #[cfg(feature = "crypto")]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -3,10 +3,11 @@
 //! Contains equity performance data comparing stock returns against a benchmark
 //! over various time periods.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Equity performance data comparing stock returns to benchmark
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

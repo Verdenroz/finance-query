@@ -9,7 +9,7 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Which parts of a full-text search to constrain.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Init)]
 #[non_exhaustive]
 pub struct FilingSearchFilters {
     /// Restrict to these form types (e.g. `["10-K", "8-K"]`).

@@ -159,7 +159,7 @@ pub struct ScreenerMatch {
 ///
 /// All fields are optional; unset filters are omitted from the request. Build
 /// with [`ScreenerFilters::new`] and the chainable setters.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Init)]
 #[non_exhaustive]
 pub struct ScreenerFilters {
     /// Minimum market capitalisation.

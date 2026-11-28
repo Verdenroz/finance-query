@@ -13,6 +13,7 @@ use crate::models::discovery::screeners::ScreenerResults;
 use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
 use crate::models::market::sectors::SectorData;
+use finance_query_derive::Init;
 
 #[cfg(any(feature = "fmp", feature = "alphavantage"))]
 use serde::{Deserialize, Serialize};
@@ -581,7 +582,7 @@ pub enum Period {
 /// An insider trading transaction record.
 #[cfg(feature = "fmp")]
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct InsiderTransaction {
@@ -612,7 +613,7 @@ pub struct InsiderTransaction {
 /// An analyst estimate entry (revenue, EBITDA, EPS forecasts).
 #[cfg(feature = "fmp")]
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct AnalystEstimate {
@@ -648,7 +649,7 @@ pub struct AnalystEstimate {
 /// An analyst stock recommendation (buy/hold/sell counts).
 #[cfg(feature = "fmp")]
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct AnalystRecommendation {
@@ -734,7 +735,7 @@ pub async fn symbol_sentiment(symbol: &str) -> Result<crate::models::sentiment::
 /// An upcoming earnings calendar entry.
 #[cfg(feature = "alphavantage")]
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct EarningsCalendarEntry {
@@ -757,7 +758,7 @@ pub struct EarningsCalendarEntry {
 /// An upcoming IPO calendar entry.
 #[cfg(feature = "alphavantage")]
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct IpoCalendarEntry {

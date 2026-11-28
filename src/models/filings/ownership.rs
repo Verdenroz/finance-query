@@ -16,7 +16,7 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// One transaction line from a Form 3, 4, or 5.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

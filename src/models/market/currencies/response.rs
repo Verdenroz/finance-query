@@ -2,10 +2,11 @@
 //!
 //! Represents currency information from Yahoo Finance
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// A single currency with its properties
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

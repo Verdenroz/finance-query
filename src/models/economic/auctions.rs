@@ -118,7 +118,7 @@ pub struct UpcomingAuction {
 /// Every field is optional; the default asks for the most recent auctions of
 /// every type. Build one with [`TreasuryAuctionQuery::new`] and the chainable
 /// setters.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Init)]
 #[non_exhaustive]
 pub struct TreasuryAuctionQuery {
     /// Restrict to one security class (`"Bill"`, `"Note"`, `"Bond"`, …).
