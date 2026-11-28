@@ -6,6 +6,8 @@ version = "3.2.0"
 repo = "https://github.com/Verdenroz/finance-query"
 logo = "assets/logo.png"
 favicon = "assets/logo.png"
+# docs/ is also the docs-check package; its manifest and tests are not pages.
+exclude = ["Cargo.toml", "tests/**"]
 
 [site.theme]
 primary = "#CB6015"
