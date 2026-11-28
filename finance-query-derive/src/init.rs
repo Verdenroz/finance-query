@@ -1,6 +1,8 @@
-use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
-use syn::{Attribute, Data, DataEnum, DataStruct, DeriveInput, Fields, FieldsNamed, Variant};
+use proc_macro2::{TokenStream, TokenTree};
+use quote::{ToTokens, format_ident, quote};
+use syn::{
+    Attribute, Data, DataEnum, DataStruct, DeriveInput, Fields, FieldsNamed, GenericParam, Variant,
+};
 
 pub(crate) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     match &input.data {
@@ -25,7 +27,7 @@ fn expand_struct(input: &DeriveInput, data: &DataStruct) -> syn::Result<TokenStr
     let init = format_ident!("__{}Init", name);
     let generics = &input.generics;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-    let decls = field_decls(named, quote!(pub));
+    let decls = field_decls(named, quote!(pub))?;
     let moves = named.named.iter().map(|f| {
         let cfgs = cfg_attrs(&f.attrs);
         let ident = &f.ident;
@@ -55,14 +57,11 @@ fn expand_enum(input: &DeriveInput, data: &DataEnum) -> syn::Result<TokenStream>
         .variants
         .iter()
         .filter(|v| v.attrs.iter().any(|a| a.path().is_ident("non_exhaustive")))
-        .map(|v| match &v.fields {
-            Fields::Named(named) => Ok((v, named)),
-            _ => Err(syn::Error::new_spanned(
-                v,
-                "Init requires a #[non_exhaustive] variant to have named fields",
-            )),
+        .filter_map(|v| match &v.fields {
+            Fields::Named(named) => Some((v, named)),
+            _ => None,
         })
-        .collect::<syn::Result<_>>()?;
+        .collect();
     if variants.is_empty() {
         return Err(syn::Error::new_spanned(
             input,
@@ -75,12 +74,15 @@ fn expand_enum(input: &DeriveInput, data: &DataEnum) -> syn::Result<TokenStream>
     let generics = &input.generics;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
-    let decls = variants.iter().map(|(v, named)| {
-        let cfgs = cfg_attrs(&v.attrs);
-        let ident = &v.ident;
-        let fields = field_decls(named, quote!());
-        quote! { #(#cfgs)* #ident { #(#fields,)* } }
-    });
+    let decls = variants
+        .iter()
+        .map(|(v, named)| {
+            let cfgs = cfg_attrs(&v.attrs);
+            let ident = &v.ident;
+            let fields = field_decls(named, quote!())?;
+            Ok(quote! { #(#cfgs)* #ident { #(#fields,)* } })
+        })
+        .collect::<syn::Result<Vec<_>>>()?;
     let arms = variants.iter().map(|(v, named)| {
         let cfgs = cfg_attrs(&v.attrs);
         let ident = &v.ident;
@@ -96,16 +98,42 @@ fn expand_enum(input: &DeriveInput, data: &DataEnum) -> syn::Result<TokenStream>
         }
     });
 
+    let markers: Vec<TokenStream> = generics
+        .params
+        .iter()
+        .filter_map(|p| match p {
+            GenericParam::Lifetime(l) => {
+                let lt = &l.lifetime;
+                Some(quote! { ::core::marker::PhantomData<&#lt ()> })
+            }
+            GenericParam::Type(t) => {
+                let ty = &t.ident;
+                Some(quote! { ::core::marker::PhantomData<*const #ty> })
+            }
+            GenericParam::Const(_) => None,
+        })
+        .collect();
+    let (phantom_decl, phantom_arm) = if markers.is_empty() {
+        (quote!(), quote!())
+    } else {
+        (
+            quote! { #[doc(hidden)] __Phantom((#(#markers,)*), ::core::convert::Infallible), },
+            quote! { #init::__Phantom(_, never) => match never {}, },
+        )
+    };
+
     Ok(quote! {
         #[doc(hidden)]
         pub enum #init #generics #where_clause {
             #(#decls,)*
+            #phantom_decl
         }
 
         impl #impl_generics ::core::convert::From<#init #ty_generics> for #name #ty_generics #where_clause {
             fn from(init: #init #ty_generics) -> Self {
                 match init {
                     #(#arms,)*
+                    #phantom_arm
                 }
             }
         }
@@ -120,7 +148,7 @@ fn cfg_attrs(attrs: &[Attribute]) -> impl Iterator<Item = &Attribute> + Clone {
     attrs.iter().filter(|a| a.path().is_ident("cfg"))
 }
 
-fn field_decls(named: &FieldsNamed, vis: TokenStream) -> Vec<TokenStream> {
+fn field_decls(named: &FieldsNamed, vis: TokenStream) -> syn::Result<Vec<TokenStream>> {
     named
         .named
         .iter()
@@ -128,7 +156,21 @@ fn field_decls(named: &FieldsNamed, vis: TokenStream) -> Vec<TokenStream> {
             let cfgs = cfg_attrs(&f.attrs);
             let ident = &f.ident;
             let ty = &f.ty;
-            quote! { #(#cfgs)* #vis #ident: #ty }
+            if mentions_self(ty.to_token_stream()) {
+                return Err(syn::Error::new_spanned(
+                    ty,
+                    "Init: field types may not mention `Self`; spell the type out",
+                ));
+            }
+            Ok(quote! { #(#cfgs)* #vis #ident: #ty })
         })
         .collect()
+}
+
+fn mentions_self(tokens: TokenStream) -> bool {
+    tokens.into_iter().any(|t| match t {
+        TokenTree::Ident(i) => i == "Self",
+        TokenTree::Group(g) => mentions_self(g.stream()),
+        _ => false,
+    })
 }

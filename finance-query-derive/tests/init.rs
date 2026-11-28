@@ -97,3 +97,20 @@ fn enum_companion_covers_non_exhaustive_variants_only() {
     let narrow: Kind = KindFields::Narrow { d: None }.into();
     assert_eq!(narrow, Kind::Narrow { d: None });
 }
+
+#[derive(Init, Debug, PartialEq)]
+#[allow(dead_code)]
+enum Holder<'a, T, const N: usize> {
+    Plain(&'a T),
+    #[non_exhaustive]
+    Only {
+        n: [u8; N],
+    },
+}
+
+#[test]
+fn generic_enum_with_params_unused_by_companion_variants() {
+    let built: Holder<'static, String, 2> =
+        Fields::<Holder<'static, String, 2>>::Only { n: [1, 2] }.into();
+    assert_eq!(built, Holder::Only { n: [1, 2] });
+}

@@ -7,6 +7,39 @@ struct Wrapper<T> {
     count: u32,
 }
 
+#[derive(Debug, PartialEq, Init)]
+#[allow(dead_code)]
+enum Slot<T> {
+    Empty,
+    #[non_exhaustive]
+    Full {
+        value: T,
+        count: u32,
+    },
+}
+
+impl<T> Slot<T> {
+    fn full(value: T) -> Self {
+        init!(<Self>::Full { value, count: 1 })
+    }
+}
+
+impl<T> Wrapper<T> {
+    fn counted(inner: T, count: u32) -> Self {
+        init!(Self {
+            inner: Some(inner),
+            count,
+        })
+    }
+}
+
+fn wrap<T>(x: T) -> Wrapper<T> {
+    init!(Wrapper<T> {
+        inner: Some(x),
+        count: 0
+    })
+}
+
 #[derive(Debug)]
 struct NeedsBase {
     id: u8,
@@ -210,4 +243,39 @@ fn strict_variant_sets_every_field() {
         earnings_fields(detail),
         (Some(1.2), Some("ACME".to_string()), None)
     );
+}
+
+#[test]
+fn generic_fn_builds_generic_struct() {
+    assert_eq!(
+        wrap("x"),
+        Wrapper {
+            inner: Some("x"),
+            count: 0
+        }
+    );
+}
+
+#[test]
+fn self_in_impl_builds_struct() {
+    assert_eq!(Wrapper::counted(5u8, 2).count, 2);
+}
+
+#[test]
+fn self_in_impl_builds_variant() {
+    assert_eq!(
+        Slot::full('a'),
+        Slot::Full {
+            value: 'a',
+            count: 1
+        }
+    );
+}
+
+#[test]
+fn generic_enum_variant_in_generic_fn() {
+    fn build<T>(value: T) -> Slot<T> {
+        init!(<Slot<T>>::Full { value, count: 3 })
+    }
+    assert_eq!(build(1u8), Slot::Full { value: 1, count: 3 });
 }

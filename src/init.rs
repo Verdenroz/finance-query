@@ -97,14 +97,14 @@
 #[macro_export]
 macro_rules! init {
     (<$e:ty>::$v:ident { $( $(#[$m:meta])* $f:ident $(: $val:expr)? , )* .. $base:expr $(,)? }) => {{
-        type __E = $e;
+        type __E<__M> = __M;
         let mut __v = $base;
-        $crate::__init_set!(__v, __E::$v { $( $(#[$m])* $f $(: $val)? ),* });
+        $crate::__init_set!(__v, __E::<$e>::$v { $( $(#[$m])* $f $(: $val)? ),* });
         __v
     }};
     (<$e:ty>::$v:ident { $( $(#[$m:meta])* $f:ident $(: $val:expr)? ),* $(,)? }) => {{
-        type __F = <$e as $crate::__InitFields>::Fields;
-        <$e as ::core::convert::From<__F>>::from(__F::$v { $( $(#[$m])* $f $(: $val)? ),* })
+        type __F<__M> = <__M as $crate::__InitFields>::Fields;
+        <$e as ::core::convert::From<_>>::from(__F::<$e>::$v { $( $(#[$m])* $f $(: $val)? ),* })
     }};
     ($ty:path { $( $(#[$m:meta])* $f:ident $(: $v:expr)? , )* .. $base:expr $(,)? }) => {{
         let mut __v = $base;
@@ -112,8 +112,8 @@ macro_rules! init {
         __v
     }};
     ($ty:path { $( $(#[$m:meta])* $f:ident $(: $v:expr)? ),* $(,)? }) => {{
-        type __F = <$ty as $crate::__InitFields>::Fields;
-        <$ty as ::core::convert::From<__F>>::from(__F { $( $(#[$m])* $f $(: $v)? ),* })
+        type __F<__M> = <__M as $crate::__InitFields>::Fields;
+        <$ty as ::core::convert::From<_>>::from(__F::<$ty> { $( $(#[$m])* $f $(: $v)? ),* })
     }};
 }
 
@@ -148,6 +148,10 @@ macro_rules! __init_val {
 }
 
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be built by strict init!",
+    note = "list every field, or add `..Default::default()` or another base"
+)]
 pub trait __InitFields {
     type Fields;
 }
