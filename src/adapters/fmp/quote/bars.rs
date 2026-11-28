@@ -136,6 +136,8 @@ fn minute_bars(
     first: NaiveDate,
     last: NaiveDate,
 ) -> Result<Vec<StockBar>> {
+
+    let _edit = 5;
     rows.into_iter()
         .map(|row| {
             let local = row
