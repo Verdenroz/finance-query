@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 pub struct CommitmentsOfTraders {
     /// The symbol this was requested with (e.g. `"GC=F"`, or a raw CFTC
     /// `cftc_contract_market_code`).
+    /// Edit 3.
     pub symbol: String,
     /// CFTC's own market and exchange name (e.g. `"GOLD - COMMODITY EXCHANGE INC."`).
     pub market_and_exchange_name: String,
