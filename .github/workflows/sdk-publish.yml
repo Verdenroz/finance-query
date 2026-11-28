@@ -30,7 +30,7 @@ jobs:
         with:
           enable-cache: false
       - name: Install cargo-soothfast
-        uses: Verdenroz/soothfast@b01b08e2127c3dab574bae40086f6e8b2efe377e # v0.10.0
+        uses: Verdenroz/soothfast@2ccc17c17e10222b749c7b18693ca102a505ff17 # v0.11.0
         with:
           gate: false
           labels: "false"
