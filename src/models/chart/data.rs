@@ -81,7 +81,7 @@ impl Chart {
 
     /// Extracts volumes from candles as a `Vec<f64>`.
     pub fn volumes(&self) -> Vec<f64> {
-        self.candles.iter().map(|c| c.volume as f64).collect()
+        self.candles.iter().map(|c| c.volume).collect()
     }
 
     /// Calculate Simple Moving Average (SMA) on close prices.
@@ -340,7 +340,7 @@ mod tests {
     fn returns_match_risk_returns() {
         let candles: Vec<Candle> = [100.0, 110.0, 99.0]
             .into_iter()
-            .map(|c| Candle::__new(0, c, c, c, c, 1, None, None))
+            .map(|c| Candle::__new(0, c, c, c, c, 1.0, None, None))
             .collect();
         let chart = Chart {
             symbol: "X".into(),

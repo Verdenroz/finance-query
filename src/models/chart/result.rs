@@ -56,7 +56,10 @@ impl ChartResult {
                 let high = highs.and_then(|h| h.get(i)).and_then(|v| *v)?;
                 let low = lows.and_then(|l| l.get(i)).and_then(|v| *v)?;
                 let close = closes.and_then(|c| c.get(i)).and_then(|v| *v)?;
-                let volume = volumes.and_then(|v| v.get(i)).and_then(|v| *v).unwrap_or(0);
+                let volume = volumes
+                    .and_then(|v| v.get(i))
+                    .and_then(|v| *v)
+                    .map_or(0.0, |v| v.max(0) as f64);
                 let adj_close = adj_closes.and_then(|ac| ac.get(i)).and_then(|v| *v);
 
                 Some(Candle::__new(

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Metadata for chart data
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::chart()`.
+/// Build one with `init!`, or obtain it via `Ticker::chart()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

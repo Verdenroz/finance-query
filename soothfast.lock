@@ -1,6 +1,6 @@
 {
   "binds": {
-    "finance_query::Candle": "bc3f4f18b8f5a079",
+    "finance_query::Candle": "6b152fa5b2499598",
     "finance_query::Capability": "2f58b918177f54e7",
     "finance_query::Chart": "9a21762134c73b3f",
     "finance_query::CommodityQuote": "b4ef39c834e418f2",

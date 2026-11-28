@@ -35,8 +35,8 @@ use super::{
 /// # }
 /// ```
 ///
-/// Note: This struct is marked `#[non_exhaustive]` and cannot be constructed manually.
-/// Use `Ticker::quote()` instead.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::quote()`.
 ///
 /// # Field Precedence
 ///

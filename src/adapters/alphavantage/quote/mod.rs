@@ -628,7 +628,7 @@ fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<
                 bar.high,
                 bar.low,
                 bar.close,
-                bar.volume as i64,
+                bar.volume,
                 Some(bar.adjusted_close),
                 Some(crate::Provider::AlphaVantage),
             )
@@ -652,7 +652,7 @@ fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>) -> Vec<Candle> {
                 bar.high,
                 bar.low,
                 bar.close,
-                bar.volume as i64,
+                bar.volume,
                 None,
                 Some(crate::Provider::AlphaVantage),
             )

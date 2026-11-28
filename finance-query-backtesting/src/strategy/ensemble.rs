@@ -396,7 +396,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn make_candle(ts: i64, price: f64) -> Candle {
-        Candle::__new(ts, price, price, price, price, 1000, None, None)
+        Candle::__new(ts, price, price, price, price, 1000.0, None, None)
     }
 
     fn make_ctx<'a>(

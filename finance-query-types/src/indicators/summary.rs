@@ -47,7 +47,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
         highs.push(c.high);
         lows.push(c.low);
         opens.push(c.open);
-        volumes.push(c.volume as f64);
+        volumes.push(c.volume);
     }
 
     // Pre-compute shared intermediates (avoids redundant passes)

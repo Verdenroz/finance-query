@@ -176,7 +176,7 @@ fn series_sized(n: usize) -> Series {
     let highs = candles.iter().map(|c| c.high).collect();
     let lows = candles.iter().map(|c| c.low).collect();
     let closes = candles.iter().map(|c| c.close).collect();
-    let volumes = candles.iter().map(|c| c.volume as f64).collect();
+    let volumes = candles.iter().map(|c| c.volume).collect();
     (opens, highs, lows, closes, volumes)
 }
 

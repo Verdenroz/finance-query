@@ -125,7 +125,7 @@ pub struct GqlHeikinAshiCandle {
     pub high: Option<f64>,
     pub low: Option<f64>,
     pub close: Option<f64>,
-    pub volume: Option<i64>,
+    pub volume: Option<f64>,
     pub adj_close: Option<f64>,
 }
 

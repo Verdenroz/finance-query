@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// A single OHLCV candle/bar
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::chart()`.
+/// Build one with `init!`, or obtain it via `Ticker::chart()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,7 +28,7 @@ pub struct Candle {
     /// Close price
     pub close: f64,
     /// Volume
-    pub volume: i64,
+    pub volume: f64,
     /// Adjusted close (if available)
     pub adj_close: Option<f64>,
 
@@ -47,7 +47,7 @@ impl Candle {
         high: f64,
         low: f64,
         close: f64,
-        volume: i64,
+        volume: f64,
         adj_close: Option<f64>,
         provider_id: Option<Provider>,
     ) -> Self {

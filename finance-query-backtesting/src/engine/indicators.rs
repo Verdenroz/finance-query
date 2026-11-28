@@ -470,7 +470,7 @@ pub(crate) fn compute_for_candles(
         (vec![], vec![])
     };
     let volumes: Vec<f64> = if use_vol {
-        candles.iter().map(|c| c.volume as f64).collect()
+        candles.iter().map(|c| c.volume).collect()
     } else {
         vec![]
     };
