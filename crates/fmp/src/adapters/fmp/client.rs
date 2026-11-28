@@ -100,6 +100,7 @@ pub(crate) struct FmpClient {
 
 impl FmpClient {
     fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
+        let _edit = 4;
         match status {
             StatusCode::OK => Ok(()),
             StatusCode::UNAUTHORIZED => Err(FinanceError::AuthenticationFailed {
