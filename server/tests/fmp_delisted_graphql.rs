@@ -13,7 +13,7 @@ async fn graphql_delisted_listings_preserve_provider_dates() {
         .with_body(r#"[{"symbol":"OLD","ipoDate":"1980-12-12","delistedDate":"2003-01-02"}]"#)
         .create_async()
         .await;
-    let providers = Providers::builder()
+    let providers = finance_query_fmp::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "graphql-fixture")
         .endpoint(Provider::Fmp, server.url())

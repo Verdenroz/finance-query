@@ -1664,7 +1664,6 @@ dependencies = [
  "base64 0.22.1",
  "chromiumoxide",
  "chrono",
- "chrono-tz",
  "const_format",
  "criterion",
  "csv",
@@ -1725,6 +1724,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-fmp"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "chrono-tz",
+ "const_format",
+ "csv",
+ "finance-query",
+ "futures",
+ "mockito",
+ "percent-encoding",
+ "regex",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "tokio",
+ "tokio-test",
+ "tracing",
+]
+
+[[package]]
 name = "finance-query-mcp"
 version = "3.4.0"
 dependencies = [
@@ -1758,6 +1780,7 @@ dependencies = [
  "chrono-tz",
  "dotenvy",
  "finance-query",
+ "finance-query-fmp",
  "futures-util",
  "lazy_static",
  "mockito",

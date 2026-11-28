@@ -127,6 +127,7 @@ pub async fn fetch_index_constituents_response(
         MajorIndex::Sp500 => sp500_constituents().await?,
         MajorIndex::Nasdaq100 => nasdaq_constituents().await?,
         MajorIndex::DowJones => dow_constituents().await?,
+        _ => unreachable!(),
     };
     Ok(dtos.into_iter().map(constituent_to_canonical).collect())
 }

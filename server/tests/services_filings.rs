@@ -54,7 +54,7 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
         .await;
 
     let providers = Arc::new(
-        Providers::builder()
+        finance_query_fmp::builder()
             .providers([Provider::Fmp, Provider::Polygon])
             .api_key(Provider::Fmp, "filings-service-fixture")
             .api_key(Provider::Polygon, "filings-service-fixture")

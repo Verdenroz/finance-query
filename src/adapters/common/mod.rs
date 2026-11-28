@@ -24,7 +24,7 @@ pub(crate) mod date_range;
     feature = "fred",
     feature = "polygon"
 ))]
-pub(crate) mod keyed;
+pub mod keyed;
 
 /// Numeric parsing shared by the macro-data adapters.
 #[cfg(any(feature = "bls", feature = "fiscaldata"))]
@@ -36,7 +36,7 @@ pub(crate) mod periods;
 
 /// Percent-string parsing shared by the adapters that report `"N%"` values.
 #[cfg(any(feature = "alphavantage", feature = "fmp"))]
-pub(crate) mod percent;
+pub mod percent;
 
 /// TLS-pinned WebSocket connect shared by the streaming sources.
 pub(crate) mod ws_tls;

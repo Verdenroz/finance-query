@@ -33,7 +33,7 @@ async fn press_release_service_shapes_fmp_response_and_maps_errors() {
         .await;
 
     let providers = Arc::new(
-        Providers::builder()
+        finance_query_fmp::builder()
             .providers([Provider::Fmp])
             .api_key(Provider::Fmp, "press-release-service-fixture")
             .endpoint(Provider::Fmp, server.url())

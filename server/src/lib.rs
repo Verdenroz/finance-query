@@ -267,7 +267,7 @@ pub async fn build_providers() -> Result<Arc<finance_query::Providers>, FinanceE
     let routes = route_table(flags);
     let mut attempt = 1;
     loop {
-        let mut builder = Providers::builder();
+        let mut builder = finance_query_fmp::builder();
         for (cap, route) in routes.clone() {
             builder = builder.route(cap, route);
         }

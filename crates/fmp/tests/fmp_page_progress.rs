@@ -17,7 +17,7 @@ async fn a_different_page_containing_only_seen_records_is_not_progress() {
         .with_body(r#"[{"symbol":"B"}]"#)
         .create_async()
         .await;
-    let client = Providers::builder()
+    let client = finance_query_fmp::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "fixture-progress")
         .endpoint(Provider::Fmp, server.url())

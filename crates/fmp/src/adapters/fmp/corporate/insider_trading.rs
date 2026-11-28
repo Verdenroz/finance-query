@@ -148,7 +148,7 @@ impl From<InsiderTradeDTO> for crate::finance::InsiderTransaction {
             link,
             ..
         } = d;
-        Self {
+        crate::init!(Self {
             symbol,
             filing_date,
             transaction_date,
@@ -159,7 +159,7 @@ impl From<InsiderTradeDTO> for crate::finance::InsiderTransaction {
             securities_owned,
             type_of_owner,
             link,
-        }
+        })
     }
 }
 

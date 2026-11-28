@@ -73,7 +73,7 @@ impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
             number_analyst_estimated_revenue,
             number_analysts_estimated_eps,
         } = d;
-        Self {
+        crate::init!(Self {
             symbol,
             date,
             estimated_revenue_low,
@@ -87,7 +87,7 @@ impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
             estimated_eps_low,
             number_analyst_estimated_revenue,
             number_analysts_estimated_eps,
-        }
+        })
     }
 }
 
@@ -127,7 +127,7 @@ impl From<AnalystRecommendationDTO> for crate::finance::AnalystRecommendation {
             analyst_ratings_strong_buy,
             analyst_ratings_strong_sell,
         } = d;
-        Self {
+        crate::init!(Self {
             symbol,
             date,
             analyst_ratings_buy,
@@ -135,7 +135,7 @@ impl From<AnalystRecommendationDTO> for crate::finance::AnalystRecommendation {
             analyst_ratings_sell,
             analyst_ratings_strong_buy,
             analyst_ratings_strong_sell,
-        }
+        })
     }
 }
 

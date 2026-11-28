@@ -40,7 +40,7 @@ async fn profile_round_trip() {
         .with_body(body.to_string())
         .create_async()
         .await;
-    let providers = Providers::builder()
+    let providers = finance_query_fmp::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "profile-graphql-fixture")
         .endpoint(Provider::Fmp, server.url())

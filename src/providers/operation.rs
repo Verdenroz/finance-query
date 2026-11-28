@@ -205,7 +205,7 @@ pub enum Operation {
 
 impl Operation {
     /// The operation a calendar kind dispatches as.
-    pub(crate) fn from_calendar(kind: CalendarKind) -> Self {
+    pub fn from_calendar(kind: CalendarKind) -> Self {
         match kind {
             CalendarKind::Earnings => Self::EarningsCalendar,
             CalendarKind::Ipo => Self::IpoCalendar,
@@ -420,7 +420,7 @@ impl Operation {
     /// Adapters reach for this when they detect the gap before dispatch has a
     /// `&dyn ProviderAdapter` to hand (e.g. a symbol an exchange cannot name);
     /// `ProviderCore::not_supported` is the same error built from an instance.
-    pub(crate) fn not_supported(self, provider: Provider) -> FinanceError {
+    pub fn not_supported(self, provider: Provider) -> FinanceError {
         FinanceError::NotSupported {
             provider,
             operation: self,

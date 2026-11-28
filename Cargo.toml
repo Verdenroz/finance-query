@@ -1,5 +1,5 @@
 [workspace]
-members = ["server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
+members = ["crates/fmp", "server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
 resolver = "2"
 
 [package]
@@ -82,7 +82,6 @@ finance-query-backtesting = { version = "3.4.0", path = "finance-query-backtesti
 
 # Optional: CSV parsing for macro-economic data (Treasury yields)
 csv = { version = "1", optional = true }
-chrono-tz = { version = "0.10", optional = true }
 
 # Optional: offline VADER lexicon-based news/text sentiment scoring
 vader_sentiment = { version = "0.1", optional = true }
@@ -186,7 +185,7 @@ alphavantage = ["finance-query-types/alphavantage"]
 # Enable Polygon.io financial data API
 polygon = ["finance-query-types/polygon"]
 # Enable Financial Modeling Prep (FMP) financial data API
-fmp = ["dep:csv", "dep:chrono-tz", "finance-query-types/fmp"]
+fmp = ["finance-query-types/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
 risk = ["indicators"]
 # Enable translation of human-readable response fields: built-in dictionary
