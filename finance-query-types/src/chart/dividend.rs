@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 /// Public dividend data
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::dividends()`.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::dividends()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(

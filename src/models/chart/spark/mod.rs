@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// Contains lightweight chart data optimized for sparkline rendering,
 /// with only timestamps and close prices.
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Tickers::spark()`.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Tickers::spark()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
