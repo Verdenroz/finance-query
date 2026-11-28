@@ -2,6 +2,7 @@
 //!
 //! Canonical public types for FRED series and US Treasury yield curve data.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "fiscaldata")]
@@ -16,7 +17,7 @@ pub use catalog::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
 /// Obtain via `Providers::economic` then
 /// `.series()`. Supported providers:
 /// Alpha Vantage, Polygon, FRED.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct EconomicSeries {
     /// Series identifier (e.g., `"REAL_GDP"`, `"FEDFUNDS"`, `"inflation"`)
@@ -32,7 +33,7 @@ pub struct EconomicSeries {
 }
 
 /// A single observation in a FRED data series.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -48,7 +49,7 @@ pub struct MacroObservation {
 ///
 /// Obtain via `fred::series`.
 #[cfg(feature = "fred")]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct MacroSeries {
     /// FRED series ID (e.g., `"FEDFUNDS"`, `"CPIAUCSL"`, `"DGS10"`)
@@ -60,7 +61,7 @@ pub struct MacroSeries {
 /// A single scheduled economic-data release date from the FRED
 /// `releases/dates` endpoint.
 #[cfg(feature = "fred")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Init)]
 #[non_exhaustive]
 pub struct ReleaseDate {
     /// FRED release identifier.
@@ -76,7 +77,7 @@ pub struct ReleaseDate {
 /// Maturities with no published rate on a given date are `None`.
 /// Obtain via `fred::treasury_yields`, which returns rows oldest first.
 #[cfg(feature = "fred")]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -1,9 +1,43 @@
 use finance_query::{CalendarDetail, ForexQuote, init};
+use finance_query_derive::Init;
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq, Init)]
 struct Wrapper<T> {
     inner: Option<T>,
     count: u32,
+}
+
+#[derive(Debug, PartialEq, Init)]
+#[allow(dead_code)]
+enum Slot<T> {
+    Empty,
+    #[non_exhaustive]
+    Full {
+        value: T,
+        count: u32,
+    },
+}
+
+impl<T> Slot<T> {
+    fn full(value: T) -> Self {
+        init!(<Self>::Full { value, count: 1 })
+    }
+}
+
+impl<T> Wrapper<T> {
+    fn counted(inner: T, count: u32) -> Self {
+        init!(Self {
+            inner: Some(inner),
+            count,
+        })
+    }
+}
+
+fn wrap<T>(x: T) -> Wrapper<T> {
+    init!(Wrapper<T> {
+        inner: Some(x),
+        count: 0
+    })
 }
 
 #[derive(Debug)]
@@ -12,12 +46,23 @@ struct NeedsBase {
     name: String,
 }
 
-#[test]
-fn literal_form_defaults_missing_fields() {
-    let quote = init!(ForexQuote {
+fn quote() -> ForexQuote {
+    init!(ForexQuote {
         symbol: "EURUSD".to_string(),
+        base_currency: Some("EUR".to_string()),
+        quote_currency: Some("USD".to_string()),
         bid: Some(1.08),
-    });
+        ask: None,
+        price: None,
+        change: None,
+        change_percent: None,
+        timestamp: None,
+    })
+}
+
+#[test]
+fn literal_form_sets_every_field() {
+    let quote = quote();
     assert_eq!(quote.symbol, "EURUSD");
     assert_eq!(quote.bid, Some(1.08));
     assert_eq!(quote.ask, None);
@@ -25,17 +70,23 @@ fn literal_form_defaults_missing_fields() {
 
 #[test]
 fn base_form_overrides_listed_fields() {
-    let base = init!(ForexQuote {
-        symbol: "EURUSD".to_string(),
-        bid: Some(1.08),
-    });
     let updated = init!(ForexQuote {
         price: Some(1.1),
-        ..base
+        ..quote()
     });
     assert_eq!(updated.symbol, "EURUSD");
     assert_eq!(updated.bid, Some(1.08));
     assert_eq!(updated.price, Some(1.1));
+}
+
+#[test]
+fn default_base_opts_into_defaults() {
+    let quote = init!(ForexQuote {
+        bid: Some(1.0),
+        ..Default::default()
+    });
+    assert_eq!(quote.bid, Some(1.0));
+    assert_eq!(quote.symbol, "");
 }
 
 #[test]
@@ -54,17 +105,34 @@ fn base_form_accepts_non_default_base() {
 fn shorthand_fields_read_locals() {
     let symbol = "GBPUSD".to_string();
     let price = Some(1.3);
-    let quote = init!(ForexQuote { symbol, price });
+    let quote = init!(ForexQuote {
+        symbol,
+        price,
+        base_currency: None,
+        quote_currency: None,
+        bid: None,
+        ask: None,
+        change: None,
+        change_percent: None,
+        timestamp: None,
+    });
     assert_eq!(quote.symbol, "GBPUSD");
     assert_eq!(quote.price, Some(1.3));
 }
 
 #[test]
 fn empty_and_trailing_comma_forms() {
-    assert_eq!(init!(ForexQuote {}).symbol, "");
-    assert_eq!(init!(ForexQuote { bid: Some(1.0) }).bid, Some(1.0));
     let base = ForexQuote::default();
     assert_eq!(init!(ForexQuote { ..base }).bid, None);
+    let base = ForexQuote::default();
+    assert_eq!(
+        init!(ForexQuote {
+            bid: Some(1.0),
+            ..base,
+        })
+        .bid,
+        Some(1.0)
+    );
 }
 
 #[test]
@@ -80,7 +148,10 @@ fn generic_struct() {
             count: 2
         }
     );
-    let turbofish = init!(Wrapper::<u8> { inner: Some(3) });
+    let turbofish = init!(Wrapper::<u8> {
+        inner: Some(3),
+        count: 0
+    });
     assert_eq!(turbofish.count, 0);
     let inferred = init!(Wrapper {
         count: 4,
@@ -94,9 +165,15 @@ fn cfg_gated_fields() {
     let quote = init!(ForexQuote {
         #[cfg(any())]
         not_a_field: 1,
-        #[cfg(all())]
-        bid: Some(1.0),
         symbol: "X".to_string(),
+        base_currency: None,
+        quote_currency: None,
+        bid: Some(1.0),
+        ask: None,
+        price: None,
+        change: None,
+        change_percent: None,
+        timestamp: None,
     });
     assert_eq!(quote.bid, Some(1.0));
 
@@ -111,14 +188,7 @@ fn cfg_gated_fields() {
     assert_eq!(quote.ask, Some(2.0));
 }
 
-#[test]
-fn non_exhaustive_variant_from_blank_base() {
-    let company = Some("ACME".to_string());
-    let detail = init!(CalendarDetail::Earnings {
-        eps: Some(1.2),
-        company,
-        ..CalendarDetail::earnings()
-    });
+fn earnings_fields(detail: CalendarDetail) -> (Option<f64>, Option<String>, Option<f64>) {
     let CalendarDetail::Earnings {
         eps,
         company,
@@ -128,7 +198,84 @@ fn non_exhaustive_variant_from_blank_base() {
     else {
         panic!("not an earnings detail");
     };
-    assert_eq!(eps, Some(1.2));
-    assert_eq!(company.as_deref(), Some("ACME"));
-    assert_eq!(revenue, None);
+    (eps, company, revenue)
+}
+
+#[test]
+fn non_exhaustive_variant_from_blank_base() {
+    let company = Some("ACME".to_string());
+    for detail in [
+        init!(CalendarDetail::Earnings {
+            eps: Some(1.2),
+            company: company.clone(),
+            ..CalendarDetail::earnings()
+        }),
+        init!(<CalendarDetail>::Earnings {
+            eps: Some(1.2),
+            company,
+            ..CalendarDetail::earnings()
+        }),
+    ] {
+        assert_eq!(
+            earnings_fields(detail),
+            (Some(1.2), Some("ACME".to_string()), None)
+        );
+    }
+}
+
+#[test]
+fn strict_variant_sets_every_field() {
+    let detail = init!(<CalendarDetail>::Earnings {
+        eps: Some(1.2),
+        eps_estimated: None,
+        revenue: None,
+        revenue_estimated: None,
+        fiscal_date_ending: None,
+        time: None,
+        company: Some("ACME".to_string()),
+        estimate_count: None,
+        surprise_percent: None,
+        previous_eps: None,
+        previous_report_date: None,
+        market_cap: None,
+    });
+    assert_eq!(
+        earnings_fields(detail),
+        (Some(1.2), Some("ACME".to_string()), None)
+    );
+}
+
+#[test]
+fn generic_fn_builds_generic_struct() {
+    assert_eq!(
+        wrap("x"),
+        Wrapper {
+            inner: Some("x"),
+            count: 0
+        }
+    );
+}
+
+#[test]
+fn self_in_impl_builds_struct() {
+    assert_eq!(Wrapper::counted(5u8, 2).count, 2);
+}
+
+#[test]
+fn self_in_impl_builds_variant() {
+    assert_eq!(
+        Slot::full('a'),
+        Slot::Full {
+            value: 'a',
+            count: 1
+        }
+    );
+}
+
+#[test]
+fn generic_enum_variant_in_generic_fn() {
+    fn build<T>(value: T) -> Slot<T> {
+        init!(<Slot<T>>::Full { value, count: 3 })
+    }
+    assert_eq!(build(1u8), Slot::Full { value: 1, count: 3 });
 }

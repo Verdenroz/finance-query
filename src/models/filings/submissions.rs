@@ -3,6 +3,7 @@
 //! Models for the filing history and company metadata from
 //! `https://data.sec.gov/submissions/CIK{padded}.json`.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize empty strings as None
@@ -27,7 +28,7 @@ where
 ///
 /// Contains company metadata and filing history. The `filings` field holds
 /// the most recent ~1000 filings inline, with links to older history files.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -98,7 +99,7 @@ pub struct EdgarSubmissions {
 }
 
 /// Container for recent filings and links to older filing history files.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -116,7 +117,7 @@ pub struct EdgarFilings {
 }
 
 /// Reference to an additional filing history file for older filings.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -143,7 +144,7 @@ pub struct EdgarFilingFile {
 ///
 /// EDGAR returns filing data as parallel arrays (each field is a `Vec` of the same length).
 /// Use [`to_filings()`](EdgarFilingRecent::to_filings) to convert to a `Vec<EdgarFiling>`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarFilingRecent {
@@ -260,7 +261,7 @@ impl EdgarFilingRecent {
 ///
 /// Derived from the parallel arrays in [`EdgarFilingRecent`] via
 /// [`to_filings()`](EdgarFilingRecent::to_filings).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

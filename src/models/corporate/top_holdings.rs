@@ -1,3 +1,4 @@
+use finance_query_derive::Init;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::models::quote::FormattedValue;
@@ -40,7 +41,7 @@ where
 }
 
 /// Fund holdings including asset allocation, top holdings, and sector weightings
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

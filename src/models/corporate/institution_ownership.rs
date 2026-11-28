@@ -2,10 +2,11 @@
 //!
 //! Contains data about institutional ownership (mutual funds, pension funds, etc.).
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Institutional ownership data
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct InstitutionOwnership {

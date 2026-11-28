@@ -2,6 +2,7 @@
 //!
 //! Represents individual stock/symbol search results
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -48,7 +49,7 @@ impl SearchQuotes {
 }
 
 /// A quote result from symbol search
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

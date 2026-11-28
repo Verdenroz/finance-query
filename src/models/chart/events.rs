@@ -3,6 +3,7 @@
 //! Contains dividend, split, and capital gain data structures.
 
 use crate::Provider;
+use finance_query_derive::Init;
 pub use finance_query_types::Dividend;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -80,7 +81,7 @@ pub struct CapitalGainEvent {
 /// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
 /// Obtain it via `Ticker::splits()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct Split {
@@ -104,7 +105,7 @@ pub struct Split {
 /// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
 /// Obtain it via `Ticker::capital_gains()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct CapitalGain {

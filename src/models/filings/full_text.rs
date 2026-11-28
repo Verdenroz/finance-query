@@ -5,10 +5,11 @@
 //! [`EdgarSearchResults`](super::EdgarSearchResults), which mirrors EDGAR's raw
 //! Elasticsearch envelope — this is the flattened shape the routed API returns.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Which parts of a full-text search to constrain.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Init)]
 #[non_exhaustive]
 pub struct FilingSearchFilters {
     /// Restrict to these form types (e.g. `["10-K", "8-K"]`).
@@ -56,7 +57,7 @@ impl FilingSearchFilters {
 }
 
 /// One filing matching a full-text search.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

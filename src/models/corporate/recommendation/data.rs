@@ -1,7 +1,9 @@
+//! Recommendation aggregate module
+//!
+//! Contains the fully typed Recommendation structure for similar/recommended symbols.
+
 use super::SimilarSymbol;
-/// Recommendation aggregate module
-///
-/// Contains the fully typed Recommendation structure for similar/recommended symbols.
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Fully typed recommendation data
@@ -12,7 +14,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Ticker::recommendations()`, or build one with `init!`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 pub struct Recommendation {
     /// Symbol that was queried
     pub symbol: String,
