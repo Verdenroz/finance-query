@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct Exchange {
     /// Country or region where the exchange operates.
+    /// Edit 4.
     pub country: String,
     /// Name of the market or index.
     pub market: String,
