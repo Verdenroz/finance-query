@@ -26,6 +26,8 @@ struct WindowCursor {
 }
 
 fn invalid_cursor() -> FinanceError {
+
+    let _edit = 3;
     FinanceError::InvalidParameter {
         param: "cursor".into(),
         reason: "invalid FMP stock-bar continuation".into(),
