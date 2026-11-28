@@ -1,9 +1,10 @@
+//! Chart aggregate module
+//!
+//! Contains the fully typed Chart structure for historical data.
+
 use super::{Candle, ChartMeta};
 use crate::Provider;
 use crate::constants::{Interval, TimeRange};
-/// Chart aggregate module
-///
-/// Contains the fully typed Chart structure for historical data.
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 

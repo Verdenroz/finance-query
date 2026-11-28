@@ -1,6 +1,7 @@
-/// Similar Symbol module
-///
-/// Contains the SimilarSymbol type representing a recommended symbol.
+//! Similar Symbol module
+//!
+//! Contains the SimilarSymbol type representing a recommended symbol.
+
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 

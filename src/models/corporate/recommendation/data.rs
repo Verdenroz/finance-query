@@ -1,8 +1,9 @@
+//! Recommendation aggregate module
+//!
+//! Contains the fully typed Recommendation structure for similar/recommended symbols.
+
 use super::SimilarSymbol;
 use finance_query_derive::Init;
-/// Recommendation aggregate module
-///
-/// Contains the fully typed Recommendation structure for similar/recommended symbols.
 use serde::{Deserialize, Serialize};
 
 /// Fully typed recommendation data
