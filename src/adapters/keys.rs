@@ -65,11 +65,7 @@ impl ScopedKey {
 
     /// Rate limits are enforced per API key upstream, so each distinct key gets
     /// its own bucket rather than sharing the singleton's.
-    pub fn limiter(
-        &self,
-        provider_key: &'static str,
-        default_rate: f64,
-    ) -> Arc<RateLimiter> {
+    pub fn limiter(&self, provider_key: &'static str, default_rate: f64) -> Arc<RateLimiter> {
         Arc::clone(self.limiter.get_or_init(|| {
             let explicit = self.rpm.map(|rpm| f64::from(rpm) / 60.0);
             shared_limiter(provider_key, &self.api_key, default_rate, explicit)

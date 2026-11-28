@@ -1,4 +1,4 @@
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, Provider};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 use mockito::{Matcher, Server};
 use serde_json::json;

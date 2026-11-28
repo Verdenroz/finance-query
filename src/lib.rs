@@ -84,6 +84,7 @@ mod init;
 use finance_query_types::constants;
 #[doc(hidden)]
 pub use init::__InitFields;
+#[doc(hidden)]
 pub mod models;
 #[cfg(feature = "risk")]
 use finance_query_types::perf_metrics;

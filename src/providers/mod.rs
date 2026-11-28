@@ -72,6 +72,8 @@ pub(crate) mod statement_metrics;
 mod stock_bars;
 pub mod stock_listing;
 
+#[doc(hidden)]
+pub use build::register_external;
 #[cfg(any(
     feature = "fmp",
     feature = "polygon",
@@ -79,8 +81,6 @@ pub mod stock_listing;
     feature = "fred"
 ))]
 pub(crate) use build::solo_set;
-#[doc(hidden)]
-pub use build::register_external;
 pub(crate) use build::{build_providers, shared_yahoo_set};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge
 pub use convert::{build_financial_statement, build_options, range_to_dates};

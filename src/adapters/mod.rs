@@ -58,8 +58,6 @@ pub(crate) mod alphavantage;
 #[cfg(feature = "polygon")]
 pub(crate) mod polygon;
 
-/// Financial Modeling Prep (FMP) financial data API (requires `fmp` feature).
-
 /// CoinGecko cryptocurrency data API (keyless, requires `crypto` feature).
 #[cfg(feature = "crypto")]
 pub(crate) mod coingecko;

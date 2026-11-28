@@ -1,5 +1,4 @@
-#![cfg(feature = "fmp")]
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, Provider};
 use mockito::{Matcher, Server};
 
 #[tokio::test]

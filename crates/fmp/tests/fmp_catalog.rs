@@ -1,5 +1,3 @@
-#![cfg(feature = "fmp")]
-
 use finance_query::{Capability, FinanceError, Provider, Providers};
 use mockito::{Matcher, Server};
 

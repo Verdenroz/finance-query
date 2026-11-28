@@ -1,6 +1,4 @@
-#![cfg(feature = "fmp")]
-
-use finance_query::{Capability, Provider, Providers, SymbolMatch};
+use finance_query::{Capability, Provider, SymbolMatch};
 use mockito::{Matcher, Mock, Server};
 use serde_json::json;
 

@@ -247,8 +247,6 @@ fn keyed_flag(name: &str, var: &str) -> bool {
 /// narrower set: a caller handed a partial route table answers
 /// `NotSupported` for capabilities the deployment is configured to serve.
 pub async fn build_providers() -> Result<Arc<finance_query::Providers>, FinanceError> {
-    use finance_query::Providers;
-
     let log_routing = |name: &str, key: &str, enabled: bool| match enabled {
         true => tracing::info!("{name} routing enabled"),
         false => tracing::info!("{name} not configured (set {key} to enable)"),

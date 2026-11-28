@@ -272,30 +272,6 @@ mod tests {
         }
     }
 
-    #[cfg(any(feature = "fmp", feature = "polygon"))]
-    fn dto_keys<T: serde::de::DeserializeOwned + serde::Serialize>() -> BTreeSet<String> {
-        let blank: T = serde_json::from_value(serde_json::json!({})).unwrap();
-        serde_json::to_value(blank)
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect()
-    }
-
-    #[cfg(any(feature = "fmp", feature = "polygon"))]
-    fn assert_dtos_cover_table(provider: Provider, name: &str, dtos: [BTreeSet<String>; 3]) {
-        for (statement_type, keys) in STATEMENTS.into_iter().zip(dtos) {
-            let table = table(provider, statement_type);
-            assert_table_is_canonical(name, statement_type, table);
-            for Entry { from, .. } in table {
-                assert!(keys.contains(*from), "{statement_type:?}: {from}");
-            }
-        }
-    }
-
-
     #[cfg(feature = "alphavantage")]
     mod alphavantage {
         use super::*;

@@ -19,6 +19,7 @@
 /// `init_with_timeout` to keep that function's public doc comment
 /// hand-written and provider-specific.
 #[macro_export]
+#[allow(clippy::crate_in_macro_def)]
 #[doc(hidden)]
 macro_rules! provider_singleton_state {
     (
@@ -83,6 +84,7 @@ macro_rules! provider_singleton_state {
 /// [`init_with_timeout`], then `$env_var`. It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
 /// invoked first in the same module (uses its `$struct_name`/`$static_name`).
 #[macro_export]
+#[allow(clippy::crate_in_macro_def)]
 #[doc(hidden)]
 macro_rules! provider_build_client {
     (

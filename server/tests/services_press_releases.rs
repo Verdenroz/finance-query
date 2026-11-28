@@ -1,4 +1,4 @@
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, Provider};
 use finance_query_server::cache::Cache;
 use finance_query_server::services::news;
 use mockito::{Matcher, Server};

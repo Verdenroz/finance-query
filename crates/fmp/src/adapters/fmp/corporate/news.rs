@@ -64,16 +64,15 @@ fn stock_news_to_canonical(
     articles
         .into_iter()
         .map(|a| {
-            init!(crate::models::corporate::news::News {
-                title: a.title.unwrap_or_default(),
-                link: a.url.unwrap_or_default(),
-                source: a.site.or(a.publisher).unwrap_or_default(),
-                img: a.image.unwrap_or_default(),
-                time: a.published_date.unwrap_or_default(),
-                provider_id: Some(crate::providers::Provider::Fmp),
-                #[cfg(feature = "sentiment")]
-                sentiment: None,
-            })
+            let mut news = crate::models::corporate::news::News::new(
+                a.title.unwrap_or_default(),
+                a.url.unwrap_or_default(),
+                a.site.or(a.publisher).unwrap_or_default(),
+                a.image.unwrap_or_default(),
+                a.published_date.unwrap_or_default(),
+            );
+            news.provider_id = Some(crate::providers::Provider::Fmp);
+            news
         })
         .collect()
 }
