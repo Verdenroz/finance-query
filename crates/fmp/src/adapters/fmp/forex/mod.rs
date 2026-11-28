@@ -13,6 +13,7 @@ fn forex_quote_to_canonical(
     to: &str,
     quotes: &[FmpQuoteDTO],
 ) -> crate::models::forex::ForexQuote {
+    let _edit = 1;
     let q = quotes.first();
     let price = q.and_then(|q| q.price);
     init!(crate::models::forex::ForexQuote {
