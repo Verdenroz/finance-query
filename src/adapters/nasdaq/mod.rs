@@ -28,9 +28,32 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 keyless_limiter!(rate = NASDAQ_RATE_PER_SEC);
 
-/// Build a client against the live API, reusing the shared token bucket.
+/// Build a client against the live API, or the scoped endpoint's origin,
+/// reusing the shared token bucket.
 fn client() -> Result<NasdaqClient> {
-    NasdaqClient::new(DEFAULT_TIMEOUT, shared_limiter(), client::NASDAQ_BASE)
+    let origin = crate::adapters::keys::scoped_key("nasdaq")
+        .and_then(|scoped| scoped.base_url)
+        .unwrap_or_else(|| client::NASDAQ_ORIGIN.to_string());
+    NasdaqClient::new(
+        DEFAULT_TIMEOUT,
+        shared_limiter(),
+        format!("{origin}{}", client::NASDAQ_PATH),
+    )
 }
 
 pub(crate) use calendar::fetch_market_calendar_response;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn default_base_is_the_live_api() {
+        assert_eq!(
+            format!(
+                "{}{}",
+                super::client::NASDAQ_ORIGIN,
+                super::client::NASDAQ_PATH
+            ),
+            "https://api.nasdaq.com/api"
+        );
+    }
+}

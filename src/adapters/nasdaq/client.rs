@@ -19,7 +19,8 @@ use crate::adapters::common::check_status;
 use crate::error::{FinanceError, Result};
 use crate::rate_limiter::RateLimiter;
 
-pub(super) const NASDAQ_BASE: &str = "https://api.nasdaq.com/api";
+pub(super) const NASDAQ_ORIGIN: &str = "https://api.nasdaq.com";
+pub(super) const NASDAQ_PATH: &str = "/api";
 
 const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
      Chrome/120.0 Safari/537.36";

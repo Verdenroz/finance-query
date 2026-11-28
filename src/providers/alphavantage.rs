@@ -257,6 +257,10 @@ impl FilingsProvider for AlphaVantageProvider {
 
 #[async_trait::async_trait]
 impl ProviderAdapter for AlphaVantageProvider {
+    fn accepts_endpoint(&self) -> bool {
+        true
+    }
+
     fn accepts_request_budget(&self) -> bool {
         true
     }
