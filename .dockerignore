@@ -22,6 +22,8 @@ debug/
 /tests
 /book
 /docs
+!/docs/Cargo.toml
+!/docs/tests
 *.md
 README.md
 LICENSE

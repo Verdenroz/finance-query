@@ -10,7 +10,9 @@
 use std::path::{Path, PathBuf};
 
 fn repo(relative: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(relative)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(relative)
 }
 
 fn nav_pages() -> Vec<String> {
