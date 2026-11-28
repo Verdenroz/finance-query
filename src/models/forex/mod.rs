@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct ForexQuote {
     /// Currency pair symbol (e.g., `"EURUSD"`, `"BTCUSD"`)
+    /// Edit 2.
     pub symbol: String,
     /// Base currency code (e.g., `"EUR"`)
     pub base_currency: Option<String>,
