@@ -476,7 +476,7 @@ mod tests {
         // 2024-01-02T00:00:00Z.
         assert_eq!(candles[0].timestamp, 1_704_153_600);
         assert_eq!(candles[0].close, 185.64);
-        assert_eq!(candles[0].volume, 82_488_700);
+        assert_eq!(candles[0].volume, 82_488_700.0);
         assert_eq!(
             candles[0].provider_id,
             Some(crate::providers::Provider::Fmp)
@@ -550,9 +550,9 @@ mod tests {
             candles[0].timestamp, 1_704_205_800,
             "09:30 New York is 14:30 UTC"
         );
-        assert_eq!(candles[0].volume, 1_234_567);
+        assert_eq!(candles[0].volume, 1_234_567.0);
         // Missing volume → 0 (not dropped, since volume is not a required field).
-        assert_eq!(candles[1].volume, 0);
+        assert_eq!(candles[1].volume, 0.0);
         assert_eq!(candles[1].close, 187.35);
     }
 }

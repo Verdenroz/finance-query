@@ -118,11 +118,11 @@ impl IndicatorRef for VolumeRef {
     }
 
     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        Some(ctx.volume() as f64)
+        Some(ctx.volume())
     }
 
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.previous_candle().map(|c| c.volume as f64)
+        ctx.previous_candle().map(|c| c.volume)
     }
 }
 
@@ -570,12 +570,12 @@ impl IndicatorRef for RelativeVolume {
         // Calculate average volume over the last N periods (not including current)
         let avg_volume: f64 = candles[idx.saturating_sub(self.period)..idx]
             .iter()
-            .map(|c| c.volume as f64)
+            .map(|c| c.volume)
             .sum::<f64>()
             / self.period as f64;
 
         if avg_volume > 0.0 {
-            let current_volume = ctx.volume() as f64;
+            let current_volume = ctx.volume();
             Some(current_volume / avg_volume)
         } else {
             None
@@ -593,12 +593,12 @@ impl IndicatorRef for RelativeVolume {
         let prev_idx = idx - 1;
         let avg_volume: f64 = candles[prev_idx.saturating_sub(self.period)..prev_idx]
             .iter()
-            .map(|c| c.volume as f64)
+            .map(|c| c.volume)
             .sum::<f64>()
             / self.period as f64;
 
         if avg_volume > 0.0 {
-            Some(candles[prev_idx].volume as f64 / avg_volume)
+            Some(candles[prev_idx].volume / avg_volume)
         } else {
             None
         }

@@ -148,7 +148,7 @@ mod tests {
         assert_eq!(candles[0].low, 41800.0);
         assert_eq!(candles[0].close, 42300.0);
         // `/ohlc` carries no volume; 0 is honest, an invented figure would not be.
-        assert_eq!(candles[0].volume, 0);
+        assert_eq!(candles[0].volume, 0.0);
         assert_eq!(candles[0].provider_id, Some(Provider::CoinGecko));
     }
 

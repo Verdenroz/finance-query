@@ -456,8 +456,8 @@ mod tests {
     #[test]
     fn test_context_crossover_detection() {
         let candles = vec![
-            Candle::__new(1, 100.0, 101.0, 99.0, 100.0, 1000, None, None),
-            Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000, None, None),
+            Candle::__new(1, 100.0, 101.0, 99.0, 100.0, 1000.0, None, None),
+            Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
         let mut indicators = HashMap::new();
@@ -482,8 +482,8 @@ mod tests {
     #[test]
     fn test_crossed_above_fires_on_touch() {
         let candles = vec![
-            Candle::__new(1, 100.0, 101.0, 99.0, 100.0, 1000, None, None),
-            Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000, None, None),
+            Candle::__new(1, 100.0, 101.0, 99.0, 100.0, 1000.0, None, None),
+            Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
         let mut indicators = HashMap::new();

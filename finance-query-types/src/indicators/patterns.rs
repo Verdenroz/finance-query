@@ -558,7 +558,7 @@ mod tests {
     use super::*;
 
     fn c(o: f64, h: f64, l: f64, close: f64) -> Candle {
-        Candle::__new(0, o, h, l, close, 0, None, None)
+        Candle::__new(0, o, h, l, close, 0.0, None, None)
     }
 
     // ── Output contract ───────────────────────────────────────────────────────
