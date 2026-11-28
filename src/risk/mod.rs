@@ -276,7 +276,7 @@ mod tests {
     use super::*;
 
     fn make_candle(close: f64) -> Candle {
-        Candle::__new(0, close, close, close, close, 1_000_000, None, None)
+        Candle::__new(0, close, close, close, close, 1_000_000.0, None, None)
     }
 
     #[test]

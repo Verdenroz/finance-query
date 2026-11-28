@@ -160,7 +160,7 @@ fn doc_block_line_1057() {
             let high_volume = df
                 .clone()
                 .lazy()
-                .filter(col("volume").gt(lit(50_000_000i64)))
+                .filter(col("volume").gt(lit(50_000_000.0)))
                 .collect()?;
             let recent = df.tail(Some(5));
 

@@ -168,9 +168,27 @@ fn test_short_proceeds_do_not_fund_a_same_bar_long_beyond_equity() {
 #[test]
 fn test_trailing_stop_does_not_arm_and_fire_on_the_same_bar() {
     let candles = vec![
-        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1_000, Some(100.0), None),
-        Candle::__new(86_400, 100.0, 100.0, 100.0, 100.0, 1_000, Some(100.0), None),
-        Candle::__new(172_800, 100.0, 110.0, 99.0, 109.0, 1_000, Some(109.0), None),
+        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1_000.0, Some(100.0), None),
+        Candle::__new(
+            86_400,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            1_000.0,
+            Some(100.0),
+            None,
+        ),
+        Candle::__new(
+            172_800,
+            100.0,
+            110.0,
+            99.0,
+            109.0,
+            1_000.0,
+            Some(109.0),
+            None,
+        ),
     ];
     let data = vec![SymbolData::new("A", candles)];
 
@@ -206,7 +224,7 @@ pub(super) fn make_candles(prices: &[f64]) -> Vec<Candle> {
                 p * 1.005,
                 p * 0.995,
                 p,
-                1_000,
+                1_000.0,
                 Some(p),
                 None,
             )
@@ -218,7 +236,7 @@ fn make_candles_with_timestamps(prices: &[f64], timestamps: &[i64]) -> Vec<Candl
     prices
         .iter()
         .zip(timestamps.iter())
-        .map(|(&p, &ts)| Candle::__new(ts, p, p * 1.005, p * 0.995, p, 1_000, Some(p), None))
+        .map(|(&p, &ts)| Candle::__new(ts, p, p * 1.005, p * 0.995, p, 1_000.0, Some(p), None))
         .collect()
 }
 

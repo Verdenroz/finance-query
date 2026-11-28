@@ -476,7 +476,7 @@ impl YahooClient {
                     c.high,
                     c.low,
                     c.close,
-                    c.volume.max(0),
+                    c.volume,
                     c.adj_close,
                     Some(crate::Provider::Yahoo),
                 )
@@ -562,7 +562,7 @@ impl YahooClient {
                     c.high,
                     c.low,
                     c.close,
-                    c.volume.max(0),
+                    c.volume,
                     c.adj_close,
                     Some(crate::Provider::Yahoo),
                 )

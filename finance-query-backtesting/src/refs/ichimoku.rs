@@ -341,7 +341,7 @@ mod tests {
         closes
             .iter()
             .enumerate()
-            .map(|(i, &c)| Candle::__new(i as i64 * 86_400, c, c, c, c, 1_000, Some(c), None))
+            .map(|(i, &c)| Candle::__new(i as i64 * 86_400, c, c, c, c, 1_000.0, Some(c), None))
             .collect()
     }
 

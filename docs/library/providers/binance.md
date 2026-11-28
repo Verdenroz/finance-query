@@ -75,7 +75,7 @@ CoinGecko-style coin ids are recognised for about 25 majors so a route swap betw
 
 - Binance timestamps candles in milliseconds; they are converted to the library's seconds.
 - `adj_close` mirrors `close` — crypto has no corporate actions to adjust for.
-- `volume` is base-asset volume truncated to an integer to fit the `Candle` model, so sub-unit volumes round toward zero.
+- `volume` is the base-asset volume, with its fractional part kept.
 
 ## Intervals
 
