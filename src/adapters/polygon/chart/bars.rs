@@ -6,7 +6,7 @@ use crate::adapters::polygon::{build_client, invalid_page};
 use crate::init;
 use crate::{PageCursor, Provider, ProviderPage, Result, StockBar, StockBarsRequest};
 
-fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
+pub(crate) fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
     if chrono::DateTime::from_timestamp_millis(row.timestamp).is_none()
         || [row.open, row.high, row.low, row.close, row.volume]
             .iter()

@@ -27,7 +27,10 @@ pub async fn stock_snapshot(ticker: &str) -> Result<SingleSnapshotResponseDTO> {
 /// Shared by the single-ticker and batch paths so both surface identical fields.
 /// Before the regular session Massive reports an all-zero day bar, so the price
 /// falls back to the previous close and the day's range stays empty.
-fn snapshot_to_canonical(symbol: &str, snap: Option<&TickerSnapshotDTO>) -> QuoteSummaryResponse {
+pub(crate) fn snapshot_to_canonical(
+    symbol: &str,
+    snap: Option<&TickerSnapshotDTO>,
+) -> QuoteSummaryResponse {
     let day = snap
         .and_then(|t| t.day.as_ref())
         .filter(|d| d.close.is_some_and(|close| close > 0.0));

@@ -325,7 +325,7 @@ const STATEMENT_METADATA: [&str; 7] = [
 ];
 
 /// Pivot flat statement rows into the canonical metric-by-period map.
-fn pivot_statements<T: serde::Serialize>(
+pub(crate) fn pivot_statements<T: serde::Serialize>(
     rows: Vec<T>,
 ) -> std::collections::HashMap<String, std::collections::HashMap<String, serde_json::Value>> {
     let mut data: std::collections::HashMap<

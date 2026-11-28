@@ -198,9 +198,9 @@ translation = []
 # toolchain). Downloads a small (~80-210 MB) per-language model on first use.
 translation-offline = ["translation", "dep:ct2rs", "dep:zip", "reqwest/blocking"]
 # Regression-gate aggregate: every feature whose representative work is pure-Rust
-# compute or serde. HTTP-only providers (alphavantage/polygon/fmp) hit the same
-# public models already covered; translation-offline is excluded (native build).
-bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "bench-internals"]
+# compute or serde. HTTP-only providers (alphavantage) hit the same
+# public models already covered by the wire parsers; translation-offline is excluded (native build).
+bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "polygon", "bench-internals"]
 
 [package.metadata.docs.rs]
 # Everything except `translation-offline`: docs.rs cannot afford the
@@ -276,7 +276,7 @@ required-features = ["translation-offline"]
 [[bench]]
 name = "soothfast"
 harness = false
-required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "crypto", "housetrades", "bench-internals"]
+required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "crypto", "housetrades", "fmp", "polygon", "bench-internals"]
 
 [profile.release]
 opt-level = 3
