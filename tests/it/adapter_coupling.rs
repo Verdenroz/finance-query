@@ -52,8 +52,8 @@ const LIB_WRAPPERS: &[(&str, usize)] = &[("adapters::openfigi", 6), ("adapters::
 /// `adapters/common` becomes `core::support` (`#[doc(hidden)] pub`), which
 /// removes their dead-code lints. Lower a count when it shrinks; never raise one.
 const COMMON_PENDING: &[(&str, usize)] = &[
-    ("src/adapters/common/keyed.rs", 18),
-    ("src/adapters/common/mod.rs", 15),
+    ("src/adapters/common/keyed.rs", 11),
+    ("src/adapters/common/mod.rs", 13),
 ];
 
 /// Files still calling provider adapters directly, with their reference counts.
@@ -486,10 +486,10 @@ fn found_in_common(source: &str) -> Vec<String> {
 #[test]
 fn derived_names_cover_providers_and_reexports() {
     let names = names();
-    assert!(names.adapters.contains("fmp") && !names.adapters.contains("edgar"));
-    assert!(names.providers.contains("fmp") && !names.providers.contains("yahoo"));
+    assert!(names.adapters.contains("fred") && !names.adapters.contains("edgar"));
+    assert!(names.providers.contains("fred") && !names.providers.contains("yahoo"));
     assert!(names.reexports.contains("fred") && !names.reexports.contains("edgar"));
-    assert!(names.features.contains("fmp") && !names.features.contains("dataframe"));
+    assert!(names.features.contains("fred") && !names.features.contains("dataframe"));
 }
 
 #[test]
