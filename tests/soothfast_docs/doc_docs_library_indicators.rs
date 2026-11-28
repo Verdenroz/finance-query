@@ -69,11 +69,11 @@ fn doc_block_line_80() {
     }
 }
 
-// line 445: compile-only (no_run)
+// line 446: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_445() {
+fn doc_block_line_446() {
     use finance_query::indicators::PatternSentiment;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -104,11 +104,11 @@ fn doc_block_line_445() {
     }
 }
 
-// line 480: compile-only (no_run)
+// line 481: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_480() {
+fn doc_block_line_481() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -190,11 +190,11 @@ fn doc_block_line_480() {
     }
 }
 
-// line 566: compile-only (no_run)
+// line 567: compile-only (no_run)
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_566() {
+fn doc_block_line_567() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -211,11 +211,11 @@ fn doc_block_line_566() {
     }
 }
 
-// line 587: compile-only (no_run)
+// line 588: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_587() {
+fn doc_block_line_588() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -234,11 +234,11 @@ fn doc_block_line_587() {
     }
 }
 
-// line 610: compile-only (no_run)
+// line 611: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_610() {
+fn doc_block_line_611() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -257,11 +257,11 @@ fn doc_block_line_610() {
     }
 }
 
-// line 631: compile-only (no_run)
+// line 632: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_631() {
+fn doc_block_line_632() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -280,11 +280,11 @@ fn doc_block_line_631() {
     }
 }
 
-// line 652: compile-only (no_run)
+// line 653: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_652() {
+fn doc_block_line_653() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -305,11 +305,11 @@ fn doc_block_line_652() {
     }
 }
 
-// line 688: compile-only (no_run)
+// line 689: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_688() {
+fn doc_block_line_689() {
         use finance_query::{Interval, Ticker, TimeRange};
 
         #[tokio::main]
