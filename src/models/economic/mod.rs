@@ -21,6 +21,7 @@ pub use catalog::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
 #[non_exhaustive]
 pub struct EconomicSeries {
     /// Series identifier (e.g., `"REAL_GDP"`, `"FEDFUNDS"`, `"inflation"`)
+    /// Edit 5.
     pub series_id: String,
     /// Human-readable series title
     pub title: Option<String>,
