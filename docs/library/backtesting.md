@@ -436,7 +436,7 @@ fn synthetic_candles(n: usize) -> Vec<Candle> {
                 high: close + 1.0,
                 low: close - 1.0,
                 close,
-                volume: 1_000_000,
+                volume: 1_000_000.0,
                 adj_close: Some(close),
             })
         })
@@ -802,7 +802,7 @@ fn synthetic_candles(n: usize) -> Vec<Candle> {
                 high: close + 1.0,
                 low: close - 1.0,
                 close,
-                volume: 1_000_000,
+                volume: 1_000_000.0,
                 adj_close: Some(close),
             })
         })

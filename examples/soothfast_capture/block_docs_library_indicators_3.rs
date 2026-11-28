@@ -19,7 +19,7 @@ pub fn main() {
                     high: open.max(close) + 0.5,
                     low: open.min(close) - 0.5,
                     close,
-                    volume: 1_000_000,
+                    volume: 1_000_000.0,
                     adj_close: Some(close),
                 })
             })
