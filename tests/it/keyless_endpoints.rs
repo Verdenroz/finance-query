@@ -2,7 +2,9 @@
     feature = "fiscaldata",
     feature = "defi",
     feature = "crypto",
-    feature = "fred"
+    feature = "fred",
+    feature = "nasdaq",
+    feature = "alphavantage"
 ))]
 
 use finance_query::{Capability, FinanceError, Provider, Providers, TreasuryAuctionQuery};
@@ -117,6 +119,42 @@ async fn keyed_providers_still_need_a_key_for_an_endpoint() {
     let result = Providers::builder()
         .providers([Provider::Fmp])
         .endpoint(Provider::Fmp, "https://example.test")
+        .build()
+        .await;
+    assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
+}
+
+#[tokio::test]
+async fn nasdaq_endpoint_reaches_the_client_without_a_key() {
+    let mut server = Server::new_async().await;
+    let splits = server
+        .mock("GET", "/api/calendar/splits")
+        .match_query(Matcher::Any)
+        .with_body(r#"{"data":{"rows":[]}}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = Providers::builder()
+        .providers([Provider::Nasdaq])
+        .endpoint(Provider::Nasdaq, server.url())
+        .route(Capability::CALENDAR, [Provider::Nasdaq])
+        .build()
+        .await
+        .unwrap();
+    let entries = providers
+        .calendar()
+        .splits("2026-09-08", "2026-09-08")
+        .await
+        .unwrap();
+    assert!(entries.is_empty());
+    splits.assert_async().await;
+}
+
+#[tokio::test]
+async fn alphavantage_endpoint_without_a_key_is_rejected() {
+    let result = Providers::builder()
+        .providers([Provider::AlphaVantage])
+        .endpoint(Provider::AlphaVantage, "https://example.test")
         .build()
         .await;
     assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
