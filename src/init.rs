@@ -22,7 +22,8 @@
 /// starts from a base of that variant, such as the blank value from
 /// `CalendarDetail::earnings()`. The bare `CalendarDetail::Earnings { .., ..base }`
 /// spelling is accepted for the base form. A base of another variant leaves the
-/// value unchanged and trips a `debug_assert!`.
+/// value unchanged and trips a `debug_assert!`. A generic enum needs a space
+/// before the closing bracket, `<Slot<T> >::Full`, because `>>` is one token.
 ///
 /// ```
 /// use finance_query::{ForexQuote, init};
