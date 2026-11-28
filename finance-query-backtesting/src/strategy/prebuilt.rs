@@ -892,7 +892,7 @@ mod tests {
     use finance_query_types::Candle;
 
     fn make_candle(ts: i64, close: f64) -> Candle {
-        Candle::__new(ts, close, close, close, close, 1000, None, None)
+        Candle::__new(ts, close, close, close, close, 1000.0, None, None)
     }
 
     #[test]

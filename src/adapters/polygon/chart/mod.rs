@@ -123,7 +123,7 @@ fn aggs_to_candles(aggs: AggregateResponseDTO) -> Vec<Candle> {
                 r.high,
                 r.low,
                 r.close,
-                r.volume as i64,
+                r.volume,
                 None,
                 Some(Provider::Polygon),
             )
@@ -149,7 +149,7 @@ fn grouped_daily_to_candles(aggs: AggregateResponseDTO) -> Vec<(String, Candle)>
                     r.high,
                     r.low,
                     r.close,
-                    r.volume as i64,
+                    r.volume,
                     None,
                     Some(Provider::Polygon),
                 ),

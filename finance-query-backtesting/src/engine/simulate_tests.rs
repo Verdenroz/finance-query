@@ -197,13 +197,13 @@ fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
     // peak and moves the trailing-stop exit.
     let candles = vec![
         // bar 0: signal bar, queues the limit order
-        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000, None, None),
+        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000.0, None, None),
         // bar 1: dips to 95 (fills), then spikes to 130 — the peak
-        Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000, None, None),
-        Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000, None, None),
-        Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000, None, None),
-        Candle::__new(4, 110.0, 111.0, 104.0, 105.0, 1000, None, None),
-        Candle::__new(5, 104.0, 105.0, 100.0, 101.0, 1000, None, None),
+        Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000.0, None, None),
+        Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000.0, None, None),
+        Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000.0, None, None),
+        Candle::__new(4, 110.0, 111.0, 104.0, 105.0, 1000.0, None, None),
+        Candle::__new(5, 104.0, 105.0, 100.0, 101.0, 1000.0, None, None),
     ];
 
     let config = BacktestConfig {

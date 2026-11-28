@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn candle_frame_adds_provider_id_after_existing_columns() {
-        let candle = Candle::__new(0, 0.0, 0.0, 0.0, 0.0, 0, None, Some(Provider::Yahoo));
+        let candle = Candle::__new(0, 0.0, 0.0, 0.0, 0.0, 0.0, None, Some(Provider::Yahoo));
         let df = candle.to_dataframe().unwrap();
         assert_eq!(
             schema(&df),
@@ -220,7 +220,7 @@ mod tests {
                 ("high", DataType::Float64),
                 ("low", DataType::Float64),
                 ("close", DataType::Float64),
-                ("volume", DataType::Int64),
+                ("volume", DataType::Float64),
                 ("adj_close", DataType::Float64),
                 ("provider_id", DataType::String),
             ])
@@ -236,7 +236,7 @@ mod tests {
         use crate::prelude::*;
 
         let candles: Vec<Candle> = (0..3)
-            .map(|i| Candle::__new(i, 1.0, 2.0, 0.5, 1.5, 10, None, None))
+            .map(|i| Candle::__new(i, 1.0, 2.0, 0.5, 1.5, 10.0, None, None))
             .collect();
         let expected = Candle::vec_to_dataframe(&candles).unwrap();
         let from_vec = candles.to_dataframe().unwrap();
@@ -316,7 +316,7 @@ mod tests {
 
     #[test]
     fn candle_timestamp_is_epoch_seconds_as_microseconds() {
-        let candle = Candle::__new(1_794_603_601, 0.0, 0.0, 0.0, 0.0, 0, None, None);
+        let candle = Candle::__new(1_794_603_601, 0.0, 0.0, 0.0, 0.0, 0.0, None, None);
         let df = candle.to_dataframe().unwrap();
         assert_eq!(
             crate::models::dataframe_test_util::micros(&df, "timestamp"),

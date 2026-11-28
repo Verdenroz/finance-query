@@ -835,7 +835,7 @@ mod tests {
     use finance_query_types::Candle;
 
     fn make_candle(open: f64, high: f64, low: f64, close: f64) -> Candle {
-        Candle::__new(0, open, high, low, close, 1000, None, None)
+        Candle::__new(0, open, high, low, close, 1000.0, None, None)
     }
 
     #[test]

@@ -547,7 +547,7 @@ pub(crate) fn parse_chart_data(
                 c.high,
                 c.low,
                 c.close,
-                c.volume.max(0),
+                c.volume,
                 c.adj_close,
                 Some(Provider::Yahoo),
             )

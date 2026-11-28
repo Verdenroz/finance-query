@@ -116,7 +116,7 @@ shape: (21, 8)
 - `high` (f64) - High price
 - `low` (f64) - Low price
 - `close` (f64) - Closing price
-- `volume` (i64) - Trading volume
+- `volume` (f64) - Trading volume
 - `adj_close` (Option<f64>) - Adjusted close price (accounts for splits/dividends)
 
 <!-- /soothfast:bind -->
@@ -337,7 +337,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let high_volume = df
         .clone()
         .lazy()
-        .filter(col("volume").gt(lit(50_000_000i64)))
+        .filter(col("volume").gt(lit(50_000_000.0)))
         .collect()?;
 
     println!(
@@ -849,9 +849,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:bind finance_query::Dividend -->
-The conversion itself needs no network. Response types are `#[non_exhaustive]`
-and cannot be constructed literally, but any serde-compatible source works —
-this example runs as a real test on a fixture value:
+The conversion itself needs no network. Response types are `#[non_exhaustive]`.
+`Dividend` has no `Default`, so construct it via serde or `init!` with a `..base`.
+This example runs as a real test on a fixture value:
 
 ```rust capture-output feature=dataframe covers=finance_query::Dividend
 use finance_query::Dividend;
@@ -1070,7 +1070,7 @@ DataFrame created: 21 rows
         let high_volume = df
             .clone()
             .lazy()
-            .filter(col("volume").gt(lit(50_000_000i64)))
+            .filter(col("volume").gt(lit(50_000_000.0)))
             .collect()?;
         let recent = df.tail(Some(5));
 

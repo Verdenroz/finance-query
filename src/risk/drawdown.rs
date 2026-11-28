@@ -197,7 +197,7 @@ mod tests {
     }
 
     fn candle(timestamp: i64, close: f64) -> Candle {
-        Candle::__new(timestamp, close, close, close, close, 1, None, None)
+        Candle::__new(timestamp, close, close, close, close, 1.0, None, None)
     }
 
     #[test]

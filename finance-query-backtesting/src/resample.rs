@@ -155,7 +155,7 @@ fn ymd(ts: i64) -> (i64, i64, i64) {
 mod tests {
     use super::*;
 
-    fn candle(ts: i64, o: f64, h: f64, l: f64, c: f64, v: i64) -> Candle {
+    fn candle(ts: i64, o: f64, h: f64, l: f64, c: f64, v: f64) -> Candle {
         Candle::__new(ts, o, h, l, c, v, None, None)
     }
 
@@ -176,7 +176,7 @@ mod tests {
                     110.0 + d as f64,
                     90.0 + d as f64,
                     105.0 + d as f64,
-                    1_000 + d * 100,
+                    1_000.0 + d as f64 * 100.0,
                 )
             })
             .collect();
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(w.close, base[4].close);
         assert!((w.high - 114.0).abs() < f64::EPSILON);
         assert!((w.low - 90.0).abs() < f64::EPSILON);
-        assert_eq!(w.volume, base.iter().map(|c| c.volume).sum::<i64>());
+        assert_eq!(w.volume, base.iter().map(|c| c.volume).sum::<f64>());
         assert_eq!(w.timestamp, base[4].timestamp);
     }
 
@@ -198,10 +198,10 @@ mod tests {
         let mon_wk1 = 1_704_672_000_i64; // 2024-01-08
         let mon_wk2 = mon_wk1 + 7 * 86_400; // 2024-01-15
         let mut base: Vec<Candle> = (0..5)
-            .map(|d| candle(mon_wk1 + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000))
+            .map(|d| candle(mon_wk1 + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000.0))
             .collect();
         base.extend(
-            (0..5).map(|d| candle(mon_wk2 + d * 86_400, 200.0, 210.0, 190.0, 205.0, 2_000)),
+            (0..5).map(|d| candle(mon_wk2 + d * 86_400, 200.0, 210.0, 190.0, 205.0, 2_000.0)),
         );
 
         let weekly = resample(&base, Interval::OneWeek, 0);
@@ -214,7 +214,7 @@ mod tests {
     fn test_base_to_htf_no_completed_yet() {
         let mon = 1_704_672_000_i64;
         let base: Vec<Candle> = (0..5)
-            .map(|d| candle(mon + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000))
+            .map(|d| candle(mon + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000.0))
             .collect();
         let htf = resample(&base, Interval::OneWeek, 0);
         // htf[0].timestamp = Friday's timestamp.
@@ -239,10 +239,10 @@ mod tests {
         let mon_wk1 = 1_704_672_000_i64;
         let mon_wk2 = mon_wk1 + 7 * 86_400;
         let mut base: Vec<Candle> = (0..5)
-            .map(|d| candle(mon_wk1 + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000))
+            .map(|d| candle(mon_wk1 + d * 86_400, 100.0, 110.0, 90.0, 105.0, 1_000.0))
             .collect();
         base.extend(
-            (0..5).map(|d| candle(mon_wk2 + d * 86_400, 200.0, 210.0, 190.0, 205.0, 2_000)),
+            (0..5).map(|d| candle(mon_wk2 + d * 86_400, 200.0, 210.0, 190.0, 205.0, 2_000.0)),
         );
 
         let htf = resample(&base, Interval::OneWeek, 0);
@@ -288,8 +288,8 @@ mod tests {
         let sun_22_utc = 1_704_585_600_i64 + 22 * 3600; // Sun 2024-01-07 22:00 UTC
         let fri_utc = 1_704_585_600_i64 + 5 * 86_400; // Fri 2024-01-12 00:00 UTC (same "week" in JST)
 
-        let c1 = candle(sun_22_utc, 100.0, 101.0, 99.0, 100.0, 1_000);
-        let c2 = candle(fri_utc, 105.0, 106.0, 104.0, 105.0, 1_000);
+        let c1 = candle(sun_22_utc, 100.0, 101.0, 99.0, 100.0, 1_000.0);
+        let c2 = candle(fri_utc, 105.0, 106.0, 104.0, 105.0, 1_000.0);
 
         // Without offset: sun_22_utc is in the Sunday/prior week bucket → two separate weeks.
         let utc_result = resample(&[c1.clone(), c2.clone()], Interval::OneWeek, 0);
@@ -322,9 +322,9 @@ mod tests {
         let bar_a_utc = 1_704_758_400_i64; // 2024-01-09 00:00 UTC — Mon midnight UTC
         let bar_b_utc = bar_a_utc + 3_600; // 2024-01-09 01:00 UTC
 
-        let c_a = candle(bar_a_utc - 3_600, 100.0, 101.0, 99.0, 100.0, 500); // 2024-01-08 23:00 UTC
-        let c_b = candle(bar_a_utc, 101.0, 102.0, 100.0, 101.0, 600); // 2024-01-09 00:00 UTC
-        let c_c = candle(bar_b_utc, 102.0, 103.0, 101.0, 102.0, 700); // 2024-01-09 01:00 UTC
+        let c_a = candle(bar_a_utc - 3_600, 100.0, 101.0, 99.0, 100.0, 500.0); // 2024-01-08 23:00 UTC
+        let c_b = candle(bar_a_utc, 101.0, 102.0, 100.0, 101.0, 600.0); // 2024-01-09 00:00 UTC
+        let c_c = candle(bar_b_utc, 102.0, 103.0, 101.0, 102.0, 700.0); // 2024-01-09 01:00 UTC
 
         // UTC bucketing: c_a is on Jan 8, c_b and c_c are on Jan 9 → 2 daily buckets.
         let utc_daily = resample(

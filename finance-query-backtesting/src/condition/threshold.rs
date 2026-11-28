@@ -564,7 +564,7 @@ mod tests {
                     px * 1.02,
                     px * 0.98,
                     px,
-                    1_000,
+                    1_000.0,
                     None,
                     None,
                 )
@@ -609,7 +609,7 @@ mod tests {
                     px * 1.02,
                     px * 0.98,
                     px,
-                    1_000,
+                    1_000.0,
                     None,
                     None,
                 )
@@ -633,7 +633,7 @@ mod tests {
                     px,
                     px,
                     px,
-                    1_000,
+                    1_000.0,
                     None,
                     None,
                 )

@@ -77,7 +77,8 @@ pub struct CapitalGainEvent {
 
 /// Public stock split data
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::splits()`.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::splits()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -100,7 +101,8 @@ pub struct Split {
 
 /// Public capital gain data
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::capital_gains()`.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::capital_gains()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

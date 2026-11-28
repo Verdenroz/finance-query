@@ -304,26 +304,26 @@ Detect 20 classic candlestick patterns across an entire chart in one call. On a 
 
 ```rust capture-output feature=indicators covers=finance_query::ind_patterns
 use finance_query::indicators::patterns;
+use finance_query::{Candle, init};
 
 // Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
-// the crate, so construct via serde. With live data: chart.candles.
-fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
+// the crate, so build it with `init!`. With live data: chart.candles.
+fn synthetic_candles(n: usize) -> Vec<Candle> {
     let mut prev = 100.0_f64;
     (0..n)
         .map(|i| {
             let close = 100.0 + (i as f64 / 3.0).sin() * 6.0 + (i as f64 / 17.0).cos() * 2.0;
             let open = prev;
             prev = close;
-            serde_json::from_value(serde_json::json!({
-                "timestamp": 1_700_000_000_i64 + i as i64 * 86_400,
-                "open": open,
-                "high": open.max(close) + 0.5,
-                "low": open.min(close) - 0.5,
-                "close": close,
-                "volume": 1_000_000_i64,
-                "adjClose": close,
-            }))
-            .unwrap()
+            init!(Candle {
+                timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+                open,
+                high: open.max(close) + 0.5,
+                low: open.min(close) - 0.5,
+                close,
+                volume: 1_000_000,
+                adj_close: Some(close),
+            })
         })
         .collect()
 }
