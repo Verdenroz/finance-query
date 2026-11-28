@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
+    branches: [master, proto/fmp-crate-v2]
   schedule:
     - cron: "43 6 * * *"
 
