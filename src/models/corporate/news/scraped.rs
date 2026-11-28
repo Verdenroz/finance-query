@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct News {
     /// Article title
+    /// Edit 1.
     pub title: String,
 
     /// Article URL
