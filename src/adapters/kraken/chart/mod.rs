@@ -47,7 +47,7 @@ pub(super) fn to_candles(raw: Vec<KrakenCandle>) -> Vec<Candle> {
                 c.high,
                 c.low,
                 c.close,
-                c.volume as i64,
+                c.volume,
                 Some(c.close),
                 Some(Provider::Kraken),
             )

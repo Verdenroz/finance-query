@@ -216,7 +216,7 @@ impl<'a> StrategyContext<'a> {
     }
 
     /// Get current volume
-    pub fn volume(&self) -> i64 {
+    pub fn volume(&self) -> f64 {
         self.current_candle().volume
     }
 

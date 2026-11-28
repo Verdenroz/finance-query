@@ -60,7 +60,7 @@ pub(crate) fn rows_to_candles(rows: Vec<OhlcRowDTO>) -> Vec<Candle> {
                 high,
                 low,
                 close,
-                0,
+                0.0,
                 None,
                 Some(Provider::CoinGecko),
             )

@@ -123,7 +123,7 @@ fn historical_to_candles(historical: Vec<HistoricalPriceDTO>) -> Vec<crate::mode
                 r.high?,
                 r.low?,
                 r.close?,
-                r.volume.map(|v| v as i64).unwrap_or(0),
+                r.volume.unwrap_or(0.0),
                 None,
                 Some(crate::providers::Provider::Fmp),
             ))
@@ -153,7 +153,7 @@ fn intraday_to_candles(intraday: Vec<IntradayPriceDTO>) -> Vec<crate::models::ch
                 r.high?,
                 r.low?,
                 r.close?,
-                r.volume.map(|v| v as i64).unwrap_or(0),
+                r.volume.unwrap_or(0.0),
                 None,
                 Some(crate::providers::Provider::Fmp),
             ))

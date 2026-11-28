@@ -59,7 +59,7 @@ pub(super) fn to_candles(klines: Vec<Kline>) -> Vec<Candle> {
                 k.high,
                 k.low,
                 k.close,
-                k.volume as i64,
+                k.volume,
                 Some(k.close),
                 Some(Provider::Binance),
             )
