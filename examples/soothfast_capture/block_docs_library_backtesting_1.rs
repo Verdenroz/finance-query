@@ -2,19 +2,23 @@
 // source: docs/library/backtesting.md line 423
 pub fn main() {
     use finance_query::backtesting::{BacktestConfig, BacktestEngine, SmaCrossover};
+    use finance_query::{Candle, init};
 
     // Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
-    // the crate, so construct via serde. With live data: `chart.candles`.
-    fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
+    // the crate, so build it with `init!`. With live data: `chart.candles`.
+    fn synthetic_candles(n: usize) -> Vec<Candle> {
         (0..n)
             .map(|i| {
                 let close = 100.0 + (i as f64 / 4.0).sin() * 8.0;
-                serde_json::from_value(serde_json::json!({
-                    "timestamp": 1_700_000_000_i64 + i as i64 * 86_400,
-                    "open": close, "high": close + 1.0, "low": close - 1.0,
-                    "close": close, "volume": 1_000_000_i64, "adjClose": close,
-                }))
-                .unwrap()
+                init!(Candle {
+                    timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+                    open: close,
+                    high: close + 1.0,
+                    low: close - 1.0,
+                    close,
+                    volume: 1_000_000,
+                    adj_close: Some(close),
+                })
             })
             .collect()
     }

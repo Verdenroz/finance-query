@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 /// Options chain data for a specific expiration
 ///
-/// Note: This struct cannot be manually constructed - use `Ticker::options()` to obtain options data.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::options()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -28,7 +29,8 @@ pub struct OptionChain {
 
 /// Quote data included with options response
 ///
-/// Note: This struct cannot be manually constructed - obtain via `Ticker::options()`.
+/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
+/// Obtain it via `Ticker::options()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
