@@ -4984,6 +4984,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1d8ce898a58bb444e1332c1abdc9d1676b916c3831be509185e1f96ebeee92a"
 dependencies = [
  "linkme",
+ "tokio",
 ]
 
 [[package]]
