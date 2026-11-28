@@ -3,10 +3,11 @@
 //! Top-level wrapper for symbol search results
 
 use super::{ResearchReports, SearchNewsList, SearchQuotes};
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Response wrapper for search endpoint
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -3,6 +3,7 @@
 //! Top-level wrapper for symbol lookup results
 
 use super::LookupQuote;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Raw response wrapper from Yahoo Finance lookup endpoint
@@ -29,7 +30,7 @@ struct RawLookupResult {
 }
 
 /// Response wrapper for lookup endpoint
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 #[serde(rename_all = "camelCase")]
 pub struct LookupResults {

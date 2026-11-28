@@ -3,10 +3,11 @@
 //! Models for results from the SEC EDGAR full-text search API at
 //! `https://efts.sec.gov/LATEST/search-index`.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Full-text search results from SEC EDGAR.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct EdgarSearchResults {
     /// The search query that was executed (Elasticsearch query DSL, stored as raw JSON)
@@ -102,7 +103,7 @@ impl EdgarSearchHit {
 }
 
 /// Container for search hits with metadata.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct EdgarSearchHitsContainer {
     /// Total number of matching results
@@ -119,7 +120,7 @@ pub struct EdgarSearchHitsContainer {
 }
 
 /// Total count information for search results.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -134,7 +135,7 @@ pub struct EdgarSearchTotal {
 }
 
 /// A single search result hit from EDGAR full-text search (Elasticsearch format).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct EdgarSearchHit {
     /// Elasticsearch index name
@@ -155,7 +156,7 @@ pub struct EdgarSearchHit {
 }
 
 /// Source data for a search hit containing the actual filing information.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

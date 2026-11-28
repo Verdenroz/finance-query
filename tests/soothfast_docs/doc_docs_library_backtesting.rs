@@ -339,11 +339,11 @@ fn doc_block_line_400() {
         .unwrap();
 }
 
-// line 476: compile-only (no_run)
+// line 477: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_476() {
+fn doc_block_line_477() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -402,11 +402,11 @@ fn doc_block_line_476() {
     }
 }
 
-// line 539: compile-only (no_run)
+// line 540: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_539() {
+fn doc_block_line_540() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -422,11 +422,11 @@ fn doc_block_line_539() {
     }
 }
 
-// line 557: compile-only (no_run)
+// line 558: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_557() {
+fn doc_block_line_558() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -447,11 +447,11 @@ fn doc_block_line_557() {
     }
 }
 
-// line 582: compile-only (no_run)
+// line 583: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_582() {
+fn doc_block_line_583() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -467,11 +467,11 @@ fn doc_block_line_582() {
     }
 }
 
-// line 602: compile-only (no_run)
+// line 603: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_602() {
+fn doc_block_line_603() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -487,11 +487,11 @@ fn doc_block_line_602() {
     }
 }
 
-// line 622
+// line 623
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_622() {
+fn doc_block_line_623() {
     use finance_query::backtesting::Signal;
 
     let ts = 0i64;    // use actual candle timestamp in practice
@@ -514,11 +514,11 @@ fn doc_block_line_622() {
     let stop_exit    = Signal::sell_stop(ts, px, 145.0);
 }
 
-// line 649
+// line 650
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_649() {
+fn doc_block_line_650() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -526,11 +526,11 @@ fn doc_block_line_649() {
         .expires_in_bars(5);  // cancel if not filled within 5 bars
 }
 
-// line 661
+// line 662
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_661() {
+fn doc_block_line_662() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -540,11 +540,11 @@ fn doc_block_line_661() {
         .trailing_stop(0.02);  // 2% trailing stop for this trade
 }
 
-// line 675
+// line 676
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_675() {
+fn doc_block_line_676() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -552,11 +552,11 @@ fn doc_block_line_675() {
     let reduce_position    = Signal::scale_out(0.50, ts, px);  // exit 50% of position
 }
 
-// line 687
+// line 688
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_687() {
+fn doc_block_line_688() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -565,11 +565,11 @@ fn doc_block_line_687() {
         .tag("high-volume");
 }
 
-// line 700: compile-only (no_run)
+// line 701: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_700() {
+fn doc_block_line_701() {
     use finance_query::backtesting::{EnsembleStrategy, EnsembleMode, SmaCrossover, RsiReversal};
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -588,11 +588,11 @@ fn doc_block_line_700() {
     }
 }
 
-// line 732
+// line 733
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_732() {
+fn doc_block_line_733() {
     use finance_query::backtesting::StrategyBuilder;
     use finance_query::backtesting::refs::*;
     use finance_query::backtesting::condition::*;
@@ -609,11 +609,11 @@ fn doc_block_line_732() {
         .build();
 }
 
-// line 755: compile-only (no_run)
+// line 756: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_755() {
+fn doc_block_line_756() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -640,11 +640,11 @@ fn doc_block_line_755() {
     }
 }
 
-// line 786
+// line 787
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_786() {
+fn doc_block_line_787() {
     use finance_query::backtesting::{
         BacktestComparison, BacktestConfig, BacktestEngine, MacdSignal, OptimizeMetric,
         RsiReversal, SmaCrossover,
@@ -663,8 +663,9 @@ fn doc_block_line_786() {
                     high: close + 1.0,
                     low: close - 1.0,
                     close,
-                    volume: 1_000_000,
+                    volume: 1_000_000.0,
                     adj_close: Some(close),
+                    ..Default::default()
                 })
             })
             .collect()
@@ -697,11 +698,11 @@ fn doc_block_line_786() {
     }
 }
 
-// line 845
+// line 847
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_845() {
+fn doc_block_line_847() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
@@ -744,11 +745,11 @@ fn doc_block_line_845() {
     println!("Evaluated {} combinations", report.n_evaluations);
 }
 
-// line 892
+// line 894
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_892() {
+fn doc_block_line_894() {
     use finance_query::backtesting::{
         BacktestConfig, BayesianSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
@@ -791,11 +792,11 @@ fn doc_block_line_892() {
     println!("Convergence: {:?}", report.convergence_curve);
 }
 
-// line 956
+// line 958
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_956() {
+fn doc_block_line_958() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
@@ -817,11 +818,11 @@ fn doc_block_line_956() {
         );
 }
 
-// line 987
+// line 989
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_987() {
+fn doc_block_line_989() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover, WalkForwardConfig,
     };
@@ -879,11 +880,11 @@ fn doc_block_line_987() {
     }
 }
 
-// line 1049
+// line 1051
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1049() {
+fn doc_block_line_1051() {
     use finance_query::backtesting::{
         BacktestConfig, BacktestEngine, MonteCarloConfig, MonteCarloMethod, SmaCrossover,
     };
@@ -921,11 +922,11 @@ fn doc_block_line_1049() {
     println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
 }
 
-// line 1102
+// line 1104
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1102() {
+fn doc_block_line_1104() {
     use finance_query::backtesting::portfolio::{
         PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
     };
@@ -974,11 +975,11 @@ fn doc_block_line_1102() {
     }
 }
 
-// line 1161: compile-only (no_run)
+// line 1163: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1161() {
+fn doc_block_line_1163() {
     use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
     use finance_query::{Interval, Tickers, TimeRange};
@@ -1000,11 +1001,11 @@ fn doc_block_line_1161() {
     }
 }
 
-// line 1249: compile-only (no_run)
+// line 1251: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1249() {
+fn doc_block_line_1251() {
     use finance_query::{Ticker, Interval, TimeRange};
     use finance_query::backtesting::{StrategyBuilder, BacktestConfig};
     use finance_query::backtesting::refs::*;
@@ -1062,11 +1063,11 @@ fn doc_block_line_1249() {
     }
 }
 
-// line 1342: compile-only (no_run)
+// line 1344: compile-only (no_run)
 #[cfg(all(feature = "backtesting", feature = "dataframe"))]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1342() {
+fn doc_block_line_1344() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -1091,11 +1092,11 @@ fn doc_block_line_1342() {
     }
 }
 
-// line 1376: compile-only (no_run)
+// line 1378: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1376() {
+fn doc_block_line_1378() {
         use finance_query::backtesting::{BacktestConfig, StrategyBuilder};
         use finance_query::backtesting::refs::*;
         use finance_query::backtesting::condition::*;

@@ -2,10 +2,11 @@
 //!
 //! Contains earnings trend and analyst estimate data.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Earnings trend and estimates
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EarningsTrend {

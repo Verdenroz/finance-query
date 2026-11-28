@@ -1,5 +1,6 @@
 //! Dividend analytics computed from historical dividend data.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::events::Dividend;
@@ -7,7 +8,7 @@ use super::events::Dividend;
 /// Computed analytics derived from a symbol's dividend history.
 ///
 /// Obtain via `Ticker::dividend_analytics`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

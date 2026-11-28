@@ -2,10 +2,11 @@
 //!
 //! Contains recent SEC filing information (10-K, 10-Q, 8-K, etc.).
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// SEC filings data
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SecFilings {

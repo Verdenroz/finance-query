@@ -1,3 +1,4 @@
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -47,7 +48,7 @@ impl Contracts {
 ///
 /// Obtain via `Ticker::options()`, or build one with `init!`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

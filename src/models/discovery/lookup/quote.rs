@@ -2,10 +2,11 @@
 //!
 //! Represents individual symbol results from the lookup endpoint
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// A quote/document result from symbol lookup
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

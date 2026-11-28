@@ -1,13 +1,14 @@
 /// Summary Profile module data
 ///
 /// Contains company profile information including address, sector, industry, and business summary.
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Company profile information
 ///
 /// Contains address, contact information, sector, industry, and business description.
-#[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

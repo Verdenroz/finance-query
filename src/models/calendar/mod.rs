@@ -31,13 +31,14 @@ pub mod market;
 pub(crate) mod release;
 
 use chrono::{DateTime, Utc};
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use crate::models::options::Options;
 use crate::models::quote::{CalendarEvents, DefaultKeyStatistics};
 
 /// A single upcoming financial event.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Init)]
 #[non_exhaustive]
 pub struct CalendarEvent {
     /// Unix timestamp (seconds) when the event occurs.

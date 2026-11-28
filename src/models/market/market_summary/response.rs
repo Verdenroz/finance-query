@@ -3,10 +3,11 @@
 //! Represents market summary quotes from Yahoo Finance
 
 use crate::models::quote::FormattedValue;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// A single market summary quote (index, currency, commodity, etc.)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
