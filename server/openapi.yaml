@@ -6914,8 +6914,8 @@ components:
           type: integer
           format: int64
         volume:
-          type: integer
-          format: int64
+          type: number
+          format: double
       required:
         - timestamp
         - open
@@ -8287,8 +8287,8 @@ components:
           type: integer
           format: int64
         volume:
-          type: integer
-          format: int64
+          type: number
+          format: double
     GqlIchimokuData:
       type: object
       properties:

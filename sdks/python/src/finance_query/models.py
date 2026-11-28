@@ -5,6 +5,8 @@ from __future__ import annotations
 import dataclasses
 import typing
 
+from ._runtime import Tagged as _Tagged
+
 
 @dataclasses.dataclass(frozen=True)
 class BacktestRequest:
@@ -288,7 +290,7 @@ class GqlCandle:
     low: float
     open: float
     timestamp: int
-    volume: int
+    volume: float
     adj_close: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -608,6 +610,13 @@ class GqlDividendAnalytics:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlDividendPaymentEvent:
+    """Dividend payment date — cash arrives in the account."""
+
+    amount: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlDividends:
     """Dividends response: payment history + computed analytics."""
 
@@ -629,6 +638,25 @@ class GqlDonchianChannelsData:
     lower: float | None = None
     middle: float | None = None
     upper: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlEarningsEvent:
+    """Upcoming earnings report with analyst estimate data."""
+
+    is_estimate: bool
+    eps_estimate_avg: float | None = None
+    eps_estimate_high: float | None = None
+    eps_estimate_low: float | None = None
+    revenue_estimate_avg: int | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "eps_estimate_avg": "epsEstimateAvg",
+        "eps_estimate_high": "epsEstimateHigh",
+        "eps_estimate_low": "epsEstimateLow",
+        "is_estimate": "isEstimate",
+        "revenue_estimate_avg": "revenueEstimateAvg",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -659,6 +687,18 @@ class GqlEarningsTranscript:
     quarter: str | None = None
     symbol: str | None = None
     year: int | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlEconomicReleaseEvent:
+    """Economic data release (requires the `fred` feature)."""
+
+    name: str
+    series_id: str
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "series_id": "seriesId",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -813,6 +853,13 @@ class GqlEtfSectorWeighting:
 
     sector: str | None = None
     weight: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlExDividendEvent:
+    """Ex-dividend date — shares must be held before this date to receive the dividend."""
+
+    amount: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1228,7 +1275,7 @@ class GqlHeikinAshiCandle:
     low: float | None = None
     open: float | None = None
     timestamp: int | None = None
-    volume: int | None = None
+    volume: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "adj_close": "adjClose",
@@ -1663,10 +1710,96 @@ class GqlMarketCalendarEntry:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlMarketDividendDetail:
+    adj_dividend: float | None = None
+    declaration_date: str | None = None
+    dividend: float | None = None
+    payment_date: str | None = None
+    record_date: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "adj_dividend": "adjDividend",
+        "declaration_date": "declarationDate",
+        "payment_date": "paymentDate",
+        "record_date": "recordDate",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketEarningsDetail:
+    company: str | None = None
+    eps: float | None = None
+    eps_estimated: float | None = None
+    estimate_count: int | None = None
+    fiscal_date_ending: str | None = None
+    market_cap: float | None = None
+    previous_eps: float | None = None
+    previous_report_date: str | None = None
+    revenue: float | None = None
+    revenue_estimated: float | None = None
+    surprise_percent: float | None = None
+    time: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "eps_estimated": "epsEstimated",
+        "estimate_count": "estimateCount",
+        "fiscal_date_ending": "fiscalDateEnding",
+        "market_cap": "marketCap",
+        "previous_eps": "previousEps",
+        "previous_report_date": "previousReportDate",
+        "revenue_estimated": "revenueEstimated",
+        "surprise_percent": "surprisePercent",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketEconomicDetail:
+    actual: float | None = None
+    change: float | None = None
+    change_percentage: float | None = None
+    country: str | None = None
+    estimate: float | None = None
+    event: str | None = None
+    impact: str | None = None
+    previous: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "change_percentage": "changePercentage",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketHolidayDetail:
+    """Also used for `MarketStatus` entries — providers report exchange
+open/closed status through this same shape (`status` carries "open"/"closed")."""
+
+    close: str | None = None
+    exchange: str | None = None
+    name: str | None = None
+    open: str | None = None
+    status: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlMarketHours:
     """Market hours for one or more markets."""
 
     markets: list[GqlMarketTime]
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketIpoDetail:
+    actions: str | None = None
+    company: str | None = None
+    exchange: str | None = None
+    market_cap: float | None = None
+    price_range: str | None = None
+    shares: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "market_cap": "marketCap",
+        "price_range": "priceRange",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1693,6 +1826,12 @@ class GqlMarketSectorPerformance:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "change_percent": "changePercent",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketSplitDetail:
+    denominator: float | None = None
+    numerator: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1745,6 +1884,15 @@ class GqlMarketTime:
         "gmt_offset": "gmtOffset",
         "timezone_short": "timezoneShort",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlMarketUnknownDetail:
+    """Fallback for `CalendarDetail` variants added to the library after this
+schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+keeps the conversion total instead of panicking on a future variant."""
+
+    raw: typing.Any
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1812,6 +1960,17 @@ options chains plus any per-symbol fetch errors."""
 
     errors: list[GqlBatchError]
     options: Page_GqlSymbolOptions
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlOptionsExpirationEvent:
+    """Standard monthly options expiration (3rd Friday) for a ticker."""
+
+    contract_count: int | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "contract_count": "contractCount",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3305,6 +3464,15 @@ class GqlTvlPoint:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlUnknownEvent:
+    """Fallback for `EventKind` variants added to the library after this schema
+was written — `EventKind` is `#[non_exhaustive]`, so this keeps the
+conversion total instead of panicking on a future variant."""
+
+    raw: typing.Any
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlUpcomingAuction:
     """A US Treasury auction scheduled but not yet held. `offeringAmt` stays
 `null` until Treasury formally announces the auction's terms."""
@@ -3569,11 +3737,11 @@ FilingSectionFormParam = typing.Literal["ten-k", "eight-k"]
 
 Frequency = typing.Literal["annual", "quarterly"]
 
-GqlEventKind = typing.Any | typing.Any | typing.Any | typing.Any | typing.Any | typing.Any
+GqlEventKind = typing.Annotated[GqlEarningsEvent | GqlExDividendEvent | GqlDividendPaymentEvent | GqlOptionsExpirationEvent | GqlEconomicReleaseEvent | GqlUnknownEvent, _Tagged("__typename", ("GqlEarningsEvent", GqlEarningsEvent), ("GqlExDividendEvent", GqlExDividendEvent), ("GqlDividendPaymentEvent", GqlDividendPaymentEvent), ("GqlOptionsExpirationEvent", GqlOptionsExpirationEvent), ("GqlEconomicReleaseEvent", GqlEconomicReleaseEvent), ("GqlUnknownEvent", GqlUnknownEvent))]
 
 GqlFormattedValue = int | float | str | GqlFormattedObject | typing.Any
 
-GqlMarketCalendarDetail = typing.Any | typing.Any | typing.Any | typing.Any | typing.Any | typing.Any | typing.Any
+GqlMarketCalendarDetail = typing.Annotated[GqlMarketEarningsDetail | GqlMarketIpoDetail | GqlMarketDividendDetail | GqlMarketSplitDetail | GqlMarketHolidayDetail | GqlMarketEconomicDetail | GqlMarketUnknownDetail, _Tagged("__typename", ("GqlMarketEarningsDetail", GqlMarketEarningsDetail), ("GqlMarketIpoDetail", GqlMarketIpoDetail), ("GqlMarketDividendDetail", GqlMarketDividendDetail), ("GqlMarketSplitDetail", GqlMarketSplitDetail), ("GqlMarketHolidayDetail", GqlMarketHolidayDetail), ("GqlMarketEconomicDetail", GqlMarketEconomicDetail), ("GqlMarketUnknownDetail", GqlMarketUnknownDetail))]
 
 HolderType = typing.Literal["major", "institutional", "mutualfund", "insider-transactions", "insider-purchases", "insider-roster"]
 

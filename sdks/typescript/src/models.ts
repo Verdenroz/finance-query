@@ -371,6 +371,11 @@ export interface GqlDividendAnalytics {
   totalPaid: number;
 }
 
+/** Dividend payment date — cash arrives in the account. */
+export interface GqlDividendPaymentEvent {
+  amount?: number;
+}
+
 /** Dividends response: payment history + computed analytics. */
 export interface GqlDividends {
   analytics: GqlDividendAnalytics;
@@ -389,6 +394,15 @@ export interface GqlDonchianChannelsData {
   lower?: number;
   middle?: number;
   upper?: number;
+}
+
+/** Upcoming earnings report with analyst estimate data. */
+export interface GqlEarningsEvent {
+  epsEstimateAvg?: number;
+  epsEstimateHigh?: number;
+  epsEstimateLow?: number;
+  isEstimate: boolean;
+  revenueEstimateAvg?: number;
 }
 
 export interface GqlEarningsSurprise {
@@ -410,6 +424,12 @@ export interface GqlEarningsTranscript {
   symbol?: string;
   text: string;
   year?: number;
+}
+
+/** Economic data release (requires the `fred` feature). */
+export interface GqlEconomicReleaseEvent {
+  name: string;
+  seriesId: string;
 }
 
 /** Result of resolving a ticker symbol to its SEC CIK number. */
@@ -505,6 +525,11 @@ export interface GqlEtfProfile {
 export interface GqlEtfSectorWeighting {
   sector?: string;
   weight?: number;
+}
+
+/** Ex-dividend date — shares must be held before this date to receive the dividend. */
+export interface GqlExDividendEvent {
+  amount?: number;
 }
 
 /** A supported stock exchange with its symbol suffix and data provider. */
@@ -1022,9 +1047,61 @@ export interface GqlMarketCalendarEntry {
   symbol?: string;
 }
 
+export interface GqlMarketDividendDetail {
+  adjDividend?: number;
+  declarationDate?: string;
+  dividend?: number;
+  paymentDate?: string;
+  recordDate?: string;
+}
+
+export interface GqlMarketEarningsDetail {
+  company?: string;
+  eps?: number;
+  epsEstimated?: number;
+  estimateCount?: number;
+  fiscalDateEnding?: string;
+  marketCap?: number;
+  previousEps?: number;
+  previousReportDate?: string;
+  revenue?: number;
+  revenueEstimated?: number;
+  surprisePercent?: number;
+  time?: string;
+}
+
+export interface GqlMarketEconomicDetail {
+  actual?: number;
+  change?: number;
+  changePercentage?: number;
+  country?: string;
+  estimate?: number;
+  event?: string;
+  impact?: string;
+  previous?: number;
+}
+
+/** Also used for `MarketStatus` entries — providers report exchange open/closed status through this same shape (`status` carries "open"/"closed"). */
+export interface GqlMarketHolidayDetail {
+  close?: string;
+  exchange?: string;
+  name?: string;
+  open?: string;
+  status?: string;
+}
+
 /** Market hours for one or more markets. */
 export interface GqlMarketHours {
   markets: GqlMarketTime[];
+}
+
+export interface GqlMarketIpoDetail {
+  actions?: string;
+  company?: string;
+  exchange?: string;
+  marketCap?: number;
+  priceRange?: string;
+  shares?: number;
 }
 
 /** A sector's aggregate price/earnings ratio, provider-routed via `Providers::market()`. */
@@ -1040,6 +1117,11 @@ export interface GqlMarketSectorPerformance {
   changePercent?: number;
   exchange?: string;
   sector: string;
+}
+
+export interface GqlMarketSplitDetail {
+  denominator?: number;
+  numerator?: number;
 }
 
 /** A market summary quote (major index / currency / commodity). */
@@ -1071,6 +1153,11 @@ export interface GqlMarketTime {
   time?: string;
   timezone?: string;
   timezoneShort?: string;
+}
+
+/** Fallback for `CalendarDetail` variants added to the library after this schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+export interface GqlMarketUnknownDetail {
+  raw: unknown;
 }
 
 /** A scraped news article. */
@@ -1120,6 +1207,11 @@ export interface GqlOptionsBatch {
   errors: GqlBatchError[];
   /** Successfully fetched per-symbol options chains. */
   options: Page_GqlSymbolOptions;
+}
+
+/** Standard monthly options expiration (3rd Friday) for a ticker. */
+export interface GqlOptionsExpirationEvent {
+  contractCount?: number;
 }
 
 /** Pagination metadata for fields whose pagination genuinely happens at the *input* level (an `offset`/`size`-style arg the upstream API already consumes to fetch the requested slice directly — screener's `customScreener`, EDGAR's `edgarSearch`) rather than by fetching everything and slicing in Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node` wrapping — that would just be redundant pagination vocabulary layered on top of the offset/size that already did the real work) and add this as a `pageInfo` sibling field alongside their existing `total`/`totalHits`. */
@@ -1975,6 +2067,11 @@ export interface GqlTvlPoint {
   tvl: number;
 }
 
+/** Fallback for `EventKind` variants added to the library after this schema was written — `EventKind` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+export interface GqlUnknownEvent {
+  raw: unknown;
+}
+
 /** A US Treasury auction scheduled but not yet held. `offeringAmt` stays `null` until Treasury formally announces the auction's terms. */
 export interface GqlUpcomingAuction {
   announcementDate: string;
@@ -2131,11 +2228,11 @@ export type FilingSectionFormParam = "ten-k" | "eight-k";
 
 export type Frequency = "annual" | "quarterly";
 
-export type GqlEventKind = unknown | unknown | unknown | unknown | unknown | unknown;
+export type GqlEventKind = ({ __typename: "GqlEarningsEvent" } & GqlEarningsEvent) | ({ __typename: "GqlExDividendEvent" } & GqlExDividendEvent) | ({ __typename: "GqlDividendPaymentEvent" } & GqlDividendPaymentEvent) | ({ __typename: "GqlOptionsExpirationEvent" } & GqlOptionsExpirationEvent) | ({ __typename: "GqlEconomicReleaseEvent" } & GqlEconomicReleaseEvent) | ({ __typename: "GqlUnknownEvent" } & GqlUnknownEvent);
 
 export type GqlFormattedValue = number | number | string | GqlFormattedObject | unknown;
 
-export type GqlMarketCalendarDetail = unknown | unknown | unknown | unknown | unknown | unknown | unknown;
+export type GqlMarketCalendarDetail = ({ __typename: "GqlMarketEarningsDetail" } & GqlMarketEarningsDetail) | ({ __typename: "GqlMarketIpoDetail" } & GqlMarketIpoDetail) | ({ __typename: "GqlMarketDividendDetail" } & GqlMarketDividendDetail) | ({ __typename: "GqlMarketSplitDetail" } & GqlMarketSplitDetail) | ({ __typename: "GqlMarketHolidayDetail" } & GqlMarketHolidayDetail) | ({ __typename: "GqlMarketEconomicDetail" } & GqlMarketEconomicDetail) | ({ __typename: "GqlMarketUnknownDetail" } & GqlMarketUnknownDetail);
 
 export type HolderType = "major" | "institutional" | "mutualfund" | "insider-transactions" | "insider-purchases" | "insider-roster";
 
