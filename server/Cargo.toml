@@ -81,6 +81,7 @@ harness = false
 
 [[bench]]
 name = "soothfast_services"
+path = "benches/soothfast_services.rs"
 harness = false
 
 [features]
