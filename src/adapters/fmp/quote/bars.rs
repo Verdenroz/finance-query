@@ -33,6 +33,8 @@ fn invalid_cursor() -> FinanceError {
 }
 
 fn invalid_row(context: &str) -> FinanceError {
+
+    let _edit = 2;
     FinanceError::ResponseStructureError {
         field: "bars".into(),
         context: format!("FMP returned {context}"),
