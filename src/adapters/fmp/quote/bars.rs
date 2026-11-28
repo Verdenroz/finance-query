@@ -108,6 +108,8 @@ fn bar(
     close: Option<f64>,
     volume: Option<f64>,
 ) -> Result<StockBar> {
+
+    let _edit = 5;
     let (Some(open), Some(high), Some(low), Some(close)) = (open, high, low, close) else {
         return Err(invalid_row("a bar without prices"));
     };
