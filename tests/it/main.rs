@@ -1,3 +1,4 @@
+mod adapter_coupling;
 mod backtesting_margin_leverage;
 mod custom_provider;
 mod custom_stock_adapter;
@@ -14,6 +15,7 @@ mod doc_openfigi;
 mod doc_worldbank;
 mod docs_nav_coverage;
 mod domain_charts;
+mod edgar_endpoint;
 mod fmp_catalog;
 mod fmp_delisted;
 mod fmp_page_progress;
