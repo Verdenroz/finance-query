@@ -1,0 +1,44 @@
+{
+  "request_id": "abc123",
+  "status": "OK",
+  "ticker": {
+    "ticker": "AAPL",
+    "todaysChange": 1.5,
+    "todaysChangePerc": 0.81,
+    "updated": 1705363200000000000,
+    "day": {
+      "o": 185.09,
+      "h": 187.01,
+      "l": 184.35,
+      "c": 186.19,
+      "v": 65076600.0,
+      "vw": 185.87
+    },
+    "prevDay": {
+      "o": 184.0,
+      "h": 185.5,
+      "l": 183.5,
+      "c": 184.69,
+      "v": 55000000.0
+    },
+    "lastTrade": {
+      "price": 186.19,
+      "size": 100.0,
+      "exchange": 4,
+      "sip_timestamp": 1705363200000000000
+    },
+    "lastQuote": {
+      "bid_price": 186.18,
+      "ask_price": 186.25,
+      "bid_size": 2.0,
+      "ask_size": 3.0
+    },
+    "min": {
+      "o": 186.0,
+      "h": 186.25,
+      "l": 185.9,
+      "c": 186.19,
+      "v": 1500000.0
+    }
+  }
+}
