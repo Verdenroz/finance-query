@@ -5,6 +5,7 @@
 //! market over a date range, unlike [`CalendarEvent`](super::CalendarEvent),
 //! which builds a per-symbol timeline from already-fetched Yahoo quote data.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Which market-wide calendar to fetch.
@@ -55,7 +56,7 @@ impl MarketCalendarEntry {
 }
 
 /// The event-specific payload of a [`MarketCalendarEntry`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CalendarDetail {
