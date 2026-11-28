@@ -6,6 +6,7 @@
 //! This data includes historical financial statement values (revenue, assets,
 //! liabilities, etc.) extracted from 10-K and 10-Q filings.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 
@@ -47,7 +48,7 @@ fn deserialize_cik<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<
 /// }
 /// # }
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct CompanyFacts {
     /// CIK number (SEC returns this as either a number or a zero-padded string)
@@ -98,7 +99,7 @@ pub struct FactsByTaxonomy(pub BTreeMap<String, FactConcept>);
 /// A single XBRL concept (e.g., "Revenue") with all reported values.
 ///
 /// Values are organized by unit of measure (e.g., "USD", "shares", "pure").
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[non_exhaustive]
 pub struct FactConcept {
     /// Human-readable label
@@ -266,7 +267,7 @@ fn long_frame<'a, const N: usize>(
 /// A single data point for an XBRL fact.
 ///
 /// Represents one reported value from a specific filing and period.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

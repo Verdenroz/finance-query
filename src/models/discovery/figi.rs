@@ -3,6 +3,7 @@
 //! Populated by the OpenFIGI adapter, which resolves a CUSIP, ISIN, SEDOL, or
 //! FIGI to the instruments carrying it.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// One instrument matching a security identifier.
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `openfigi::resolve_cusip` and
 /// friends.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -41,7 +42,7 @@ pub struct SecurityMapping {
 /// Narrows which instruments a mapping returns.
 ///
 /// The default matches every venue and only currently listed equities.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Init)]
 #[non_exhaustive]
 pub struct MappingFilter {
     /// Keep only instruments on this exchange code, e.g. `"US"` for the

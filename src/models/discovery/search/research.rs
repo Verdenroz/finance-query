@@ -2,6 +2,7 @@
 //!
 //! Represents research reports from search results
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -48,7 +49,7 @@ impl ResearchReports {
 }
 
 /// A research report result from search
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

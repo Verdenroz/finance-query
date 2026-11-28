@@ -2,10 +2,11 @@
 //!
 //! Contains information about insider stockholders and their holdings.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Insider holders data
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct InsiderHolders {

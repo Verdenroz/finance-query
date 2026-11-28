@@ -3,6 +3,7 @@
 //! Represents news articles from search results
 
 use super::thumbnail::NewsThumbnail;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -80,7 +81,7 @@ impl crate::ToDataFrame for SearchNewsList {
 /// When the `dataframe` feature is enabled, scalar fields can be converted
 /// to a DataFrame. `related_tickers` becomes a `List(String)` column; the thumbnail is reached with
 /// `thumbnail_dataframe()`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

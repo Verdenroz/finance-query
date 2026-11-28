@@ -2,10 +2,11 @@
 //!
 //! Contains historical earnings data comparing actual vs estimated earnings.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Historical earnings data
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EarningsHistory {

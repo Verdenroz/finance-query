@@ -276,6 +276,7 @@ fn main() {
         symbol: "^GSPC".to_string(),
         meta: init!(ChartMeta {
             symbol: "^GSPC".to_string(),
+            ..Default::default()
         }),
         candles: vec![init!(Candle {
             timestamp: 1_700_000_000,
@@ -283,8 +284,10 @@ fn main() {
             high: 5150.0,
             low: 5080.0,
             close: 5123.45,
-            volume: 2_400_000_000,
+            volume: 2_400_000_000.0,
+            ..Default::default()
         })],
+        ..Default::default()
     });
 
     println!("quote: {} = {:?}", quote.symbol, quote.price);

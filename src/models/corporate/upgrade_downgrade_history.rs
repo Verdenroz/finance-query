@@ -2,10 +2,11 @@
 //!
 //! Contains analyst rating changes and price target updates.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Analyst upgrade/downgrade history
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct UpgradeDowngradeHistory {

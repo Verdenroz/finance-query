@@ -1,5 +1,6 @@
 //! Offline lexicon-based sentiment scoring (VADER)
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use vader_sentiment::SentimentIntensityAnalyzer;
@@ -39,7 +40,7 @@ impl std::fmt::Display for SentimentLabel {
 /// Sentiment score for a news article or transcript segment.
 ///
 /// Only present when the `sentiment` feature is enabled.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

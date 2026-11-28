@@ -2,10 +2,11 @@
 //!
 //! Contains recent insider transaction data (buys, sells, etc.).
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Insider transaction history
-#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct InsiderTransactions {

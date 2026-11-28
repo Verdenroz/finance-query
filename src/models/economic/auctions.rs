@@ -5,6 +5,7 @@
 //! have been announced or settled; [`UpcomingAuction`] covers the announced
 //! schedule ahead of the auction date.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// One US Treasury securities auction.
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 /// [`high_investment_rate`](Self::high_investment_rate) and leaves
 /// [`high_yield`](Self::high_yield) unset, while notes and bonds do the
 /// reverse.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -83,7 +84,7 @@ pub struct TreasuryAuction {
 ///
 /// Treasury announces terms in stages, so [`offering_amt`](Self::offering_amt)
 /// is unset until the formal announcement lands.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -117,7 +118,7 @@ pub struct UpcomingAuction {
 /// Every field is optional; the default asks for the most recent auctions of
 /// every type. Build one with [`TreasuryAuctionQuery::new`] and the chainable
 /// setters.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Init)]
 #[non_exhaustive]
 pub struct TreasuryAuctionQuery {
     /// Restrict to one security class (`"Bill"`, `"Note"`, `"Bond"`, …).
