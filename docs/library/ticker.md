@@ -456,7 +456,7 @@ pub struct Candle {
     pub high: f64,
     pub low: f64,
     pub close: f64,
-    pub volume: i64,            // Signed integer
+    pub volume: f64,            // Fractional for crypto and FX
     pub adj_close: Option<f64>, // Adjusted close (accounts for splits/dividends)
 }
 ```

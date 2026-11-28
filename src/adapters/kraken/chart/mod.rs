@@ -35,8 +35,7 @@ pub(super) fn interval_minutes(interval: Interval) -> Option<u32> {
 
 /// Turn Kraken candles into canonical candles.
 ///
-/// Kraken already timestamps in seconds. Volume is base-asset and is truncated
-/// to an integer to fit `Candle::volume`, so sub-unit volumes round toward zero.
+/// Kraken already timestamps in seconds. Volume is base-asset, fractional part kept.
 pub(super) fn to_candles(raw: Vec<KrakenCandle>) -> Vec<Candle> {
     raw.into_iter()
         .map(|c| {

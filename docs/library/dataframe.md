@@ -116,7 +116,7 @@ shape: (21, 8)
 - `high` (f64) - High price
 - `low` (f64) - Low price
 - `close` (f64) - Closing price
-- `volume` (i64) - Trading volume
+- `volume` (f64) - Trading volume
 - `adj_close` (Option<f64>) - Adjusted close price (accounts for splits/dividends)
 
 <!-- /soothfast:bind -->

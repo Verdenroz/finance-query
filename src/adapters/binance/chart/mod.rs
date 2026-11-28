@@ -46,8 +46,7 @@ pub(super) fn interval_code(interval: Interval) -> Option<&'static str> {
 /// Turn Binance klines into canonical candles.
 ///
 /// Binance timestamps candles in **milliseconds**; the canonical model uses
-/// seconds. Volume is the base-asset amount and is truncated to an integer to
-/// fit `Candle::volume`, so sub-unit crypto volumes round toward zero.
+/// seconds. Volume is the base-asset amount, fractional part kept.
 pub(super) fn to_candles(klines: Vec<Kline>) -> Vec<Candle> {
     klines
         .into_iter()
