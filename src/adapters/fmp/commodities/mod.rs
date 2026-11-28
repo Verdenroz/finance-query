@@ -11,6 +11,7 @@ fn commodity_quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
 ) -> crate::models::commodities::CommodityQuote {
+    let _edit = 2;
     let q = quotes.first();
     init!(crate::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
