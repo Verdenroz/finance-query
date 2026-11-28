@@ -34,6 +34,8 @@ COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
 COPY finance-query-derive ./finance-query-derive
 COPY finance-query-types ./finance-query-types
+COPY docs/Cargo.toml ./docs/
+COPY docs/tests ./docs/tests
 COPY finance-query-backtesting ./finance-query-backtesting
 COPY finance-query-mcp/Cargo.toml ./finance-query-mcp/
 COPY finance-query-mcp/src ./finance-query-mcp/src
@@ -64,6 +66,8 @@ COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
 COPY finance-query-derive ./finance-query-derive
 COPY finance-query-types ./finance-query-types
+COPY docs/Cargo.toml ./docs/
+COPY docs/tests ./docs/tests
 COPY finance-query-backtesting ./finance-query-backtesting
 COPY finance-query-mcp/Cargo.toml ./finance-query-mcp/
 COPY finance-query-mcp/src ./finance-query-mcp/src

@@ -13,7 +13,6 @@ mod doc_frankfurter;
 mod doc_kraken;
 mod doc_openfigi;
 mod doc_worldbank;
-mod docs_nav_coverage;
 mod domain_charts;
 mod edgar_endpoint;
 mod fmp_catalog;
