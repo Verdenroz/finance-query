@@ -120,3 +120,8 @@ macro_rules! __init_val {
         $v
     };
 }
+
+#[doc(hidden)]
+pub trait __InitFields {
+    type Fields;
+}

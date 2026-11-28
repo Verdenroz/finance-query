@@ -48,6 +48,7 @@
 #![warn(rustdoc::missing_crate_level_docs)]
 
 mod dataframe;
+mod init;
 
 use proc_macro::TokenStream;
 use quote::quote;
@@ -475,6 +476,25 @@ pub fn derive_format_convert(input: TokenStream) -> TokenStream {
     };
 
     TokenStream::from(expanded)
+}
+
+/// Derive macro that generates the hidden exhaustive initializer behind `init!`.
+///
+/// For `struct X { .. }` it emits `#[doc(hidden)] pub struct __XInit { .. }` with every
+/// field public, `impl From<__XInit> for X`, and `impl finance_query::__InitFields for X`
+/// naming the initializer. For an enum it does the same with a `__XInit` enum holding
+/// one struct-like variant per `#[non_exhaustive]` variant of `X`. Unlike `X`, the
+/// initializer can be built with a struct literal from any crate, and the literal still
+/// has to set every field.
+///
+/// The generated code refers to `::finance_query`, so the deriving crate is
+/// `finance-query` or depends on it.
+#[proc_macro_derive(Init)]
+pub fn derive_init(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    init::expand(&input)
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 /// Returns true if `ty` is `Option<PARAM::Value<T>>` for the given format param name.
