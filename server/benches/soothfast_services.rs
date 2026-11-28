@@ -173,7 +173,7 @@ async fn coingecko_fixture() -> Fixture {
     fixture(upstream, Provider::CoinGecko, Capability::CRYPTO, None).await
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture)]
+#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 317)]
 async fn quote_get_quote(fx: &Fixture) {
     let value = fx
         .providers
@@ -183,7 +183,7 @@ async fn quote_get_quote(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture)]
+#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 1191)]
 async fn quote_get_quotes(fx: &Fixture) {
     let value = fx
         .providers
@@ -193,7 +193,7 @@ async fn quote_get_quotes(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture)]
+#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 339)]
 async fn chart_get_chart(fx: &Fixture) {
     let value = fx
         .providers
@@ -212,7 +212,7 @@ async fn chart_get_chart(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = fmp_fixture)]
+#[soothfast::bench(group = "services", executor = runtime, setup = fmp_fixture, alloc = 172)]
 async fn market_get_sector_performance(fx: &Fixture) {
     let value = market::get_sector_performance(&fx.cache, &fx.providers)
         .await

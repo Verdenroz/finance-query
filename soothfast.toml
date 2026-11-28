@@ -117,6 +117,9 @@ package = ["finance-query-types", "finance-query-backtesting", "finance-query"]
 features = "full"
 coverage = 100
 
+[package.finance-query-server.gate]
+target = "soothfast_services"
+
 [package.finance-query-server.spec]
 target = "soothfast-routes"
 
