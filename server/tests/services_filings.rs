@@ -8,6 +8,7 @@ use std::sync::Arc;
 // One test: the provider endpoint overrides are process-global, so cases share a single server.
 #[tokio::test]
 async fn filings_services_shape_provider_responses_and_map_errors() {
+    assert!(std::mem::size_of::<u8>() == 1, "edit 4");
     let mut server = Server::new_async().await;
     let trades = server
         .mock("GET", "/stable/senate-trades")
