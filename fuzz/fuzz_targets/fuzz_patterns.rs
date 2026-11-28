@@ -13,7 +13,7 @@ struct ArbitraryCandle {
     high: f64,
     low: f64,
     close: f64,
-    volume: i64,
+    volume: f64,
 }
 
 fuzz_target!(|candles: Vec<ArbitraryCandle>| {

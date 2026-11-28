@@ -337,7 +337,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let high_volume = df
         .clone()
         .lazy()
-        .filter(col("volume").gt(lit(50_000_000i64)))
+        .filter(col("volume").gt(lit(50_000_000.0)))
         .collect()?;
 
     println!(
@@ -1070,7 +1070,7 @@ DataFrame created: 21 rows
         let high_volume = df
             .clone()
             .lazy()
-            .filter(col("volume").gt(lit(50_000_000i64)))
+            .filter(col("volume").gt(lit(50_000_000.0)))
             .collect()?;
         let recent = df.tail(Some(5));
 
