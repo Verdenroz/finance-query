@@ -5,7 +5,7 @@
 /// Redirects are refused so a key carried in the query string never follows a
 /// redirect to another origin.
 #[cfg(any(feature = "polygon", feature = "fmp"))]
-pub(crate) fn http_client(
+pub fn http_client(
     scoped: Option<&crate::adapters::keys::ScopedKey>,
     provider: &'static str,
     timeout: std::time::Duration,
@@ -29,7 +29,7 @@ pub(crate) fn http_client(
 
 /// HTTP 429, honouring the provider's `Retry-After` and defaulting to a minute.
 #[cfg(any(feature = "polygon", feature = "fmp"))]
-pub(crate) fn rate_limited(headers: &reqwest::header::HeaderMap) -> crate::FinanceError {
+pub fn rate_limited(headers: &reqwest::header::HeaderMap) -> crate::FinanceError {
     crate::FinanceError::RateLimited {
         retry_after: retry_after_at(headers, chrono::Utc::now()).or(Some(60)),
     }
@@ -54,7 +54,7 @@ fn retry_after_at(
 }
 
 #[cfg(any(feature = "polygon", feature = "fmp"))]
-pub(crate) async fn bounded_body(
+pub async fn bounded_body(
     mut response: reqwest::Response,
     limit: usize,
     api: &str,
@@ -88,7 +88,7 @@ pub(crate) async fn bounded_body(
     feature = "fred",
     feature = "polygon"
 ))]
-pub(crate) fn transport_error(
+pub fn transport_error(
     api: &str,
     timeout: std::time::Duration,
     error: &reqwest::Error,
@@ -109,7 +109,7 @@ pub(crate) fn transport_error(
 ///
 /// Several providers quote the submitted key back in their authentication
 /// failures, which would otherwise be forwarded verbatim into an error.
-pub(crate) fn redact_key(message: &str, api_key: &str) -> String {
+pub fn redact_key(message: &str, api_key: &str) -> String {
     if api_key.trim().is_empty() {
         return message.to_string();
     }
@@ -126,7 +126,7 @@ pub(crate) fn redact_key(message: &str, api_key: &str) -> String {
     feature = "fred",
     feature = "polygon"
 ))]
-pub(crate) fn is_auth_error(normalized_message: &str) -> bool {
+pub fn is_auth_error(normalized_message: &str) -> bool {
     normalized_message.contains("api key")
         || normalized_message.contains("apikey")
         || normalized_message.contains("api_key")

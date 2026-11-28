@@ -1,0 +1,30 @@
+[package]
+name = "finance-query-fmp"
+version = "3.4.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+finance-query = { path = "../..", features = ["fmp"] }
+reqwest = { version = "0.13", features = ["json", "cookies", "gzip", "brotli", "query"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+csv = "1"
+async-trait = "0.1"
+futures = "0.3"
+tracing = "0.1"
+percent-encoding = "2"
+const_format = "0.2"
+regex = "1"
+
+[dev-dependencies]
+mockito = "1"
+serial_test = "3"
+tokio = { version = "1", features = ["full", "test-util"] }
+tokio-test = "0.4"

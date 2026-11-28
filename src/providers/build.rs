@@ -32,8 +32,6 @@ const REGISTRY: &[(Provider, Factory)] = &[
     }),
     #[cfg(feature = "polygon")]
     plain!(Provider::Polygon, polygon::PolygonProvider),
-    #[cfg(feature = "fmp")]
-    plain!(Provider::Fmp, fmp::FmpProvider),
     #[cfg(feature = "alphavantage")]
     plain!(Provider::AlphaVantage, alphavantage::AlphaVantageProvider),
     #[cfg(feature = "crypto")]
@@ -80,6 +78,35 @@ const REGISTRY: &[(Provider, Factory)] = &[
     ),
 ];
 
+type External = fn() -> Arc<dyn ProviderAdapter>;
+
+static EXTERNAL: std::sync::RwLock<Vec<(Provider, External)>> = std::sync::RwLock::new(Vec::new());
+
+/// Registers a provider built outside this crate.
+#[doc(hidden)]
+pub fn register_external(id: Provider, factory: External) {
+    let mut external = EXTERNAL.write().unwrap();
+    if !external.iter().any(|(provider, _)| *provider == id) {
+        external.push((id, factory));
+    }
+}
+
+fn build_adapter(
+    id: Provider,
+    config: &ClientConfig,
+    yahoo_session: &mut Option<Arc<LazySession>>,
+) -> Result<Arc<dyn ProviderAdapter>> {
+    let external = EXTERNAL
+        .read()
+        .unwrap()
+        .iter()
+        .find_map(|(provider, factory)| (*provider == id).then_some(*factory));
+    match external {
+        Some(factory) => Ok(factory()),
+        None => factory_for(id)?(config, yahoo_session),
+    }
+}
+
 fn factory_for(id: Provider) -> Result<Factory> {
     REGISTRY
         .iter()
@@ -118,7 +145,7 @@ pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
 /// A set holding only `id`, routed for `cap`. The adapter is not initialized,
 /// so a missing key surfaces from the call that needs it.
 pub(crate) fn solo_set(id: Provider, cap: Capability) -> Result<ProviderSet> {
-    let adapter = factory_for(id)?(&ClientConfig::default(), &mut None)?;
+    let adapter = build_adapter(id, &ClientConfig::default(), &mut None)?;
     Ok(ProviderSet::new(
         vec![adapter],
         Routes::new(Fetch::Sequential).route(cap, [id]),
@@ -134,7 +161,7 @@ pub(crate) async fn build_providers(
     let mut providers: Vec<Arc<dyn ProviderAdapter>> = Vec::new();
     let mut yahoo_session: Option<Arc<LazySession>> = None;
     for &id in ids {
-        let adapter = factory_for(id)?(config, &mut yahoo_session)?;
+        let adapter = build_adapter(id, config, &mut yahoo_session)?;
         adapter.initialize().await?;
         providers.push(adapter);
     }

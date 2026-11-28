@@ -3,7 +3,7 @@ use finance_query::{Capability, Provider, Providers};
 use mockito::{Matcher, Server};
 
 async fn client(server: &Server) -> Providers {
-    Providers::builder()
+    finance_query_fmp::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "page-fixture")
         .endpoint(Provider::Fmp, server.url())

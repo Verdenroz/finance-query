@@ -6,13 +6,13 @@ use serde::Serialize;
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone, Serialize)]
 pub struct StockBarsRequest {
-    pub(crate) symbol: String,
-    pub(crate) from: String,
-    pub(crate) to: String,
-    pub(crate) timespan: String,
-    pub(crate) adjustment: PriceAdjustment,
-    pub(crate) sort: SortType,
-    pub(crate) limit: u32,
+    pub symbol: String,
+    pub from: String,
+    pub to: String,
+    pub timespan: String,
+    pub adjustment: PriceAdjustment,
+    pub sort: SortType,
+    pub limit: u32,
 }
 
 impl StockBarsRequest {
@@ -111,11 +111,11 @@ impl StockBarsRequest {
     }
 
     #[cfg(any(feature = "polygon", feature = "fmp"))]
-    pub(crate) fn split_adjusted(&self) -> bool {
+    pub fn split_adjusted(&self) -> bool {
         self.adjustment == PriceAdjustment::SplitAdjusted
     }
 
-    pub(crate) fn sort_param(&self) -> &'static str {
+    pub fn sort_param(&self) -> &'static str {
         match self.sort {
             SortType::Asc => "asc",
             SortType::Desc => "desc",
@@ -123,7 +123,7 @@ impl StockBarsRequest {
     }
 
     /// The fields a continuation must match. Changing them requires a new cursor version.
-    pub(crate) fn cursor_identity(&self) -> String {
+    pub fn cursor_identity(&self) -> String {
         let adjustment = match self.adjustment {
             PriceAdjustment::Unadjusted => "unadjusted",
             PriceAdjustment::SplitAdjusted => "split",

@@ -283,6 +283,7 @@ pub async fn fetch_market_calendar_response(
                 )
             })
             .collect(),
+        _ => unreachable!(),
     })
 }
 

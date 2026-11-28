@@ -3,7 +3,7 @@
 use crate::{FinanceError, Result};
 use serde::Serialize;
 
-pub(crate) fn date(value: &str) -> Result<()> {
+pub fn date(value: &str) -> Result<()> {
     if chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
         .is_ok_and(|d| d.format("%Y-%m-%d").to_string() == value)
     {
@@ -19,11 +19,11 @@ pub(crate) fn date(value: &str) -> Result<()> {
 /// A stock directory snapshot; independent of free-text search.
 #[derive(Debug, Clone, Serialize)]
 pub struct StockListingRequest {
-    pub(crate) date: String,
-    pub(crate) active: bool,
-    pub(crate) stock_type: Option<String>,
-    pub(crate) locale: String,
-    pub(crate) limit: u32,
+    pub date: String,
+    pub active: bool,
+    pub stock_type: Option<String>,
+    pub locale: String,
+    pub limit: u32,
 }
 
 impl StockListingRequest {
@@ -77,7 +77,7 @@ impl StockListingRequest {
     }
 
     /// The fields a continuation must match. Changing them requires a new cursor version.
-    pub(crate) fn cursor_identity(&self) -> String {
+    pub fn cursor_identity(&self) -> String {
         serde_json::json!([
             self.date,
             self.active,

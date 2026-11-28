@@ -64,7 +64,7 @@ async fn market_services_shape_fmp_responses_and_map_errors() {
         .await;
 
     let providers = Arc::new(
-        Providers::builder()
+        finance_query_fmp::builder()
             .providers([Provider::Fmp])
             .api_key(Provider::Fmp, "market-service-fixture")
             .endpoint(Provider::Fmp, server.url())

@@ -46,9 +46,9 @@
 //! - Error mapping to [`crate::FinanceError`] variants
 //! - Full mockito test coverage (no API key needed to run tests)
 
-pub(crate) mod common;
-pub(crate) mod keys;
-pub(crate) mod singleton;
+pub mod common;
+pub mod keys;
+pub mod singleton;
 
 /// Alpha Vantage financial data API (requires `alphavantage` feature).
 #[cfg(feature = "alphavantage")]
@@ -59,8 +59,6 @@ pub(crate) mod alphavantage;
 pub(crate) mod polygon;
 
 /// Financial Modeling Prep (FMP) financial data API (requires `fmp` feature).
-#[cfg(feature = "fmp")]
-pub(crate) mod fmp;
 
 /// CoinGecko cryptocurrency data API (keyless, requires `crypto` feature).
 #[cfg(feature = "crypto")]

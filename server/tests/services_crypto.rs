@@ -31,7 +31,7 @@ async fn crypto_news_service_shapes_fmp_response_and_maps_errors() {
         .await;
 
     let providers = Arc::new(
-        Providers::builder()
+        finance_query_fmp::builder()
             .providers([Provider::Fmp])
             .api_key(Provider::Fmp, "crypto-service-fixture")
             .endpoint(Provider::Fmp, server.url())
@@ -101,7 +101,7 @@ async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
         .await;
 
     let providers = Arc::new(
-        Providers::builder()
+        finance_query_fmp::builder()
             .providers([Provider::DefiLlama])
             .endpoint(Provider::DefiLlama, server.url())
             .route(Capability::CRYPTO, [Provider::DefiLlama])

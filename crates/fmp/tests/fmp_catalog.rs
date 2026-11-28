@@ -4,7 +4,7 @@ use finance_query::{Capability, FinanceError, Provider, Providers};
 use mockito::{Matcher, Server};
 
 async fn providers(server: &Server) -> Providers {
-    Providers::builder()
+    finance_query_fmp::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, format!("fixture-{}", server.url()))
         .endpoint(Provider::Fmp, server.url())

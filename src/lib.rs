@@ -61,7 +61,8 @@ extern crate self as finance_query;
 // === Modules ===
 // Public modules
 /// External data source adapters (internal — use the public API modules).
-pub(crate) mod adapters;
+#[doc(hidden)]
+pub mod adapters;
 /// Error types and result definitions.
 pub mod error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
@@ -81,11 +82,14 @@ pub mod edgar {
 mod backoff;
 mod init;
 use finance_query_types::constants;
-mod models;
+#[doc(hidden)]
+pub mod models;
 #[cfg(feature = "risk")]
 use finance_query_types::perf_metrics;
-mod providers;
-pub(crate) mod rate_limiter;
+#[doc(hidden)]
+pub mod providers;
+#[doc(hidden)]
+pub mod rate_limiter;
 mod scrapers;
 mod ticker;
 mod tickers;
@@ -99,16 +103,6 @@ pub mod alphavantage {
     //! Call [`init`] before constructing a provider when the API key should
     //! come from application configuration instead of the process environment.
     pub use crate::adapters::alphavantage::{init, init_with_timeout};
-}
-
-#[cfg(feature = "fmp")]
-pub mod fmp {
-    //! Financial Modeling Prep configuration (requires the `fmp` feature).
-    //!
-    //! Quotes, charts, fundamentals, corporate, and research data are served
-    //! through [`Providers`](crate::Providers). Only key configuration is
-    //! exposed here; the adapter's raw response types stay internal.
-    pub use crate::adapters::fmp::{init, init_with_timeout};
 }
 
 #[cfg(feature = "polygon")]

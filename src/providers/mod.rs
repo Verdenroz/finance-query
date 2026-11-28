@@ -27,8 +27,6 @@ pub(crate) mod edgar;
 pub(crate) mod finra;
 #[cfg(feature = "fiscaldata")]
 pub(crate) mod fiscaldata;
-#[cfg(feature = "fmp")]
-pub(crate) mod fmp;
 #[cfg(feature = "frankfurter")]
 pub(crate) mod frankfurter;
 #[cfg(feature = "fred")]
@@ -72,7 +70,7 @@ mod routes;
 mod set;
 pub(crate) mod statement_metrics;
 mod stock_bars;
-pub(crate) mod stock_listing;
+pub mod stock_listing;
 
 #[cfg(any(
     feature = "fmp",
@@ -81,9 +79,11 @@ pub(crate) mod stock_listing;
     feature = "fred"
 ))]
 pub(crate) use build::solo_set;
+#[doc(hidden)]
+pub use build::register_external;
 pub(crate) use build::{build_providers, shared_yahoo_set};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge
-pub(crate) use convert::{build_financial_statement, build_options, range_to_dates};
+pub use convert::{build_financial_statement, build_options, range_to_dates};
 pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;
