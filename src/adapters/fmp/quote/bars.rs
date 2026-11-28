@@ -40,6 +40,8 @@ fn invalid_row(context: &str) -> FinanceError {
 }
 
 fn parse_day(value: &str) -> Result<NaiveDate> {
+
+    let _edit = 3;
     NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| FinanceError::InvalidParameter {
         param: "date".into(),
         reason: format!("expected YYYY-MM-DD, got {value}"),
