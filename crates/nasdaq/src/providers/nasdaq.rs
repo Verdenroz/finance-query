@@ -4,7 +4,8 @@ use super::{CalendarProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 use crate::providers::Operation;
 
-pub(crate) struct NasdaqProvider;
+#[doc(hidden)]
+pub struct NasdaqProvider;
 
 impl ProviderCore for NasdaqProvider {
     fn id(&self) -> super::Provider {

@@ -8,7 +8,8 @@
 use super::{FundamentalsProvider, Operation, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct FinraProvider;
+#[doc(hidden)]
+pub struct FinraProvider;
 
 impl ProviderCore for FinraProvider {
     fn id(&self) -> super::Provider {

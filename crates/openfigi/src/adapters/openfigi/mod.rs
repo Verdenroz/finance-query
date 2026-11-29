@@ -2,8 +2,8 @@
 //!
 //! Requires the **`openfigi`** feature flag.
 //!
-//! Exposed through [`crate::openfigi`], alongside [`crate::edgar`] and
-//! [`crate::fred`], rather than through the Providers API: identifier
+//! Exposed through [`api`], alongside `edgar` and
+//! `fred`, rather than through the Providers API: identifier
 //! resolution is not tied to a symbol handle and maps onto no existing
 //! [`Capability`](crate::Capability).
 //!

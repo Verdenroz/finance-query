@@ -3,7 +3,8 @@
 use super::{IndicesProvider, Operation, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct WikipediaProvider;
+#[doc(hidden)]
+pub struct WikipediaProvider;
 
 impl ProviderCore for WikipediaProvider {
     fn id(&self) -> super::Provider {

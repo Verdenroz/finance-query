@@ -5,7 +5,8 @@ use super::{
 };
 use crate::error::Result;
 
-pub(crate) struct GdeltProvider;
+#[doc(hidden)]
+pub struct GdeltProvider;
 
 impl ProviderCore for GdeltProvider {
     fn id(&self) -> super::Provider {
