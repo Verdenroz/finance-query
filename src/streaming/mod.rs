@@ -68,16 +68,19 @@ pub use alerts::{
 };
 pub use batch::{Batched, StreamBatchExt};
 #[cfg(feature = "polygon")]
-pub use book::{BookLevel, DepthStream, DepthStreamBuilder, OrderBookUpdate};
+pub use book::{BookLevel, OrderBookUpdate};
 pub use client::{PriceStream, StreamError, StreamResult};
 #[cfg(feature = "fred")]
 pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
 #[cfg(feature = "polygon")]
-pub use options::{Greeks, OptionContractUpdate, OptionsChainStream, OptionsChainStreamBuilder};
+pub use options::{Greeks, OptionContractUpdate};
 #[cfg(feature = "polygon")]
-pub use polygon::AssetClass;
+pub use polygon::{
+    AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
+    TradeStream, TradeStreamBuilder,
+};
 pub use price_source::{PriceSource, PriceStreamBuilder};
 pub use pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 #[cfg(feature = "polygon")]
-pub use trades::{TradeStream, TradeStreamBuilder, TradeTick};
+pub use trades::TradeTick;
