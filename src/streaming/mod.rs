@@ -40,12 +40,10 @@
 //! ```
 
 pub use finance_query_core::streaming::*;
-#[cfg(feature = "polygon")]
-pub(crate) use finance_query_core::support::streaming::{book, handle, options, trades};
 pub(crate) use finance_query_core::support::streaming::{client, pricing, source, yahoo};
 
 #[cfg(feature = "polygon")]
-mod polygon;
+use finance_query_polygon::streaming::polygon;
 mod price_source;
 
 #[cfg(feature = "polygon")]

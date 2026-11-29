@@ -55,7 +55,7 @@ pub(crate) mod alphavantage;
 
 /// Massive financial data API (formerly Polygon.io; requires `polygon` feature).
 #[cfg(feature = "polygon")]
-pub(crate) mod polygon;
+pub(crate) use finance_query_polygon::adapters::polygon;
 
 /// Financial Modeling Prep (FMP) financial data API (requires `fmp` feature).
 #[cfg(feature = "fmp")]

@@ -32,7 +32,7 @@ pub(crate) mod kraken;
 #[cfg(feature = "nasdaq")]
 pub(crate) mod nasdaq;
 #[cfg(feature = "polygon")]
-pub(crate) mod polygon;
+pub(crate) use finance_query_polygon::providers::polygon;
 mod registry;
 #[cfg(feature = "wikipedia")]
 pub(crate) mod wikipedia;

@@ -17,12 +17,12 @@ use crate::streaming::source::{Ready, StreamCommand, StreamSource};
 use super::{AssetClass, SessionHandler, prune_symbols, run_polygon_session};
 
 /// Real-time price source backed by one Polygon cluster.
-pub(crate) struct PolygonPriceSource {
+pub struct PolygonPriceSource {
     class: AssetClass,
 }
 
 impl PolygonPriceSource {
-    pub(crate) fn new(class: AssetClass) -> Self {
+    pub fn new(class: AssetClass) -> Self {
         Self { class }
     }
 }

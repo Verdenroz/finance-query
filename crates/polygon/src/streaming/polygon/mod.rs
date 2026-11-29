@@ -33,7 +33,7 @@ pub use trade_stream::{TradeStream, TradeStreamBuilder};
 
 pub(crate) use book::PolygonBookSource;
 pub(crate) use options::PolygonOptionsSource;
-pub(crate) use price::PolygonPriceSource;
+pub use price::PolygonPriceSource;
 pub(crate) use trades::PolygonTradeSource;
 
 /// Asset class of a Polygon real-time cluster.

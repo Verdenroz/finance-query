@@ -6,7 +6,7 @@
 //!
 //! # Example
 //!
-//! ```no_run
+//! ```text
 //! use finance_query::streaming::PriceStream;
 //! use futures::StreamExt;
 //!

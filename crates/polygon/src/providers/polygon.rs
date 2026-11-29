@@ -10,6 +10,7 @@ use crate::error::Result;
 use crate::models::quote::QuoteSummaryResponse;
 use crate::providers::Operation;
 
+#[doc(hidden)]
 pub struct PolygonProvider;
 
 impl ProviderCore for PolygonProvider {
