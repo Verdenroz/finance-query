@@ -29,7 +29,7 @@ mod client;
 pub(crate) mod models;
 
 // Capability-mapped subdirectory modules
-mod chart; // CHART
+pub(crate) mod chart; // CHART
 mod corporate; // CORPORATE
 mod discovery; // DISCOVERY
 mod economic; // ECONOMIC

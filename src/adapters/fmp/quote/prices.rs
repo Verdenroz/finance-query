@@ -25,7 +25,7 @@ pub struct HistoricalPriceParams {
 // ============================================================================
 
 /// Convert FMP quote DTOs into a canonical QuoteSummaryResponse.
-fn quote_to_canonical(
+pub(crate) fn quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
 ) -> crate::models::quote::QuoteSummaryResponse {
@@ -109,7 +109,9 @@ pub async fn fetch_canonical_quotes_batch(
 ///
 /// FMP serves newest-first; candles are returned ascending by timestamp, which
 /// is what the backtesting engine and every consumer of `Chart` expect.
-fn historical_to_candles(historical: Vec<HistoricalPriceDTO>) -> Vec<crate::models::chart::Candle> {
+pub(crate) fn historical_to_candles(
+    historical: Vec<HistoricalPriceDTO>,
+) -> Vec<crate::models::chart::Candle> {
     let mut candles: Vec<crate::models::chart::Candle> = historical
         .into_iter()
         .filter_map(|r| {
@@ -138,7 +140,9 @@ fn historical_to_candles(historical: Vec<HistoricalPriceDTO>) -> Vec<crate::mode
 ///
 /// As with the daily series, FMP serves newest-first and callers expect ascending.
 /// FMP reports intraday times in New York local time.
-fn intraday_to_candles(intraday: Vec<IntradayPriceDTO>) -> Vec<crate::models::chart::Candle> {
+pub(crate) fn intraday_to_candles(
+    intraday: Vec<IntradayPriceDTO>,
+) -> Vec<crate::models::chart::Candle> {
     let mut candles: Vec<crate::models::chart::Candle> = intraday
         .into_iter()
         .filter_map(|r| {

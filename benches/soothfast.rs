@@ -3103,6 +3103,59 @@ fn de_yahoo_quote_summary() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_JSON)).unwrap());
 }
 
+static FMP_QUOTE_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/quote.json");
+static FMP_DAILY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_daily.json");
+static FMP_INTRADAY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_intraday.json");
+static FMP_INCOME_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/income_statement.json");
+
+#[bench(group = "wire_serde", alloc = 8, covers = "finance_query::Quote")]
+fn de_fmp_quote() {
+    keep(__bench::parse_fmp_quote(keep(FMP_QUOTE_JSON)).unwrap());
+}
+
+#[bench(group = "wire_serde", alloc = 65, covers = "finance_query::Candle")]
+fn de_fmp_daily_chart() {
+    keep(__bench::parse_fmp_daily_chart(keep(FMP_DAILY_JSON)).unwrap());
+}
+
+#[bench(group = "wire_serde", alloc = 66, covers = "finance_query::Candle")]
+fn de_fmp_intraday_chart() {
+    keep(__bench::parse_fmp_intraday_chart(keep(FMP_INTRADAY_JSON)).unwrap());
+}
+
+#[bench(
+    group = "wire_serde",
+    alloc = 627,
+    covers = "finance_query::FinancialStatement"
+)]
+fn de_fmp_income() {
+    keep(__bench::parse_fmp_income(keep(FMP_INCOME_JSON)).unwrap());
+}
+
+static POLYGON_SNAPSHOT_JSON: &[u8] = include_bytes!("../tests/fixtures/polygon/snapshot.json");
+static POLYGON_AGGREGATES_JSON: &[u8] = include_bytes!("../tests/fixtures/polygon/aggregates.json");
+static POLYGON_INCOME_JSON: &[u8] =
+    include_bytes!("../tests/fixtures/polygon/income_statements.json");
+
+#[bench(group = "wire_serde", alloc = 5, covers = "finance_query::Quote")]
+fn de_polygon_quote() {
+    keep(__bench::parse_polygon_quote(keep(POLYGON_SNAPSHOT_JSON)).unwrap());
+}
+
+#[bench(group = "wire_serde", alloc = 8, covers = "finance_query::StockBar")]
+fn de_polygon_bars() {
+    keep(__bench::parse_polygon_bars(keep(POLYGON_AGGREGATES_JSON)).unwrap());
+}
+
+#[bench(
+    group = "wire_serde",
+    alloc = 583,
+    covers = "finance_query::FinancialStatement"
+)]
+fn de_polygon_income() {
+    keep(__bench::parse_polygon_income(keep(POLYGON_INCOME_JSON)).unwrap());
+}
+
 // ── FRED economic series + Treasury yield curve (feature: fred) ───────────────
 
 static FRED_SERIES_JSON: &str = include_str!("fixtures/fred_series.json");
