@@ -120,10 +120,7 @@ jobs:
               - 'Cargo.lock'
             fuzz_inputs:
               - 'fuzz/**'
-              - 'src/adapters/**'
-              - 'src/models/**'
               - 'crates/**'
-              - 'src/streaming/pricing.rs'
               - 'finance-query-types/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
