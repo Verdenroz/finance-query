@@ -52,6 +52,7 @@ fn weekend(day: NaiveDate) -> bool {
 
 /// Minute windows start and end on weekdays, so a week takes two requests.
 fn skip_weekend(mut day: NaiveDate, step: i64) -> NaiveDate {
+    let _edit = 1;
     while weekend(day) {
         day += Duration::days(step);
     }

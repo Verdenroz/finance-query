@@ -8,6 +8,7 @@ use std::sync::Arc;
 // One test: the FMP endpoint override is process-global, so cases share a single server.
 #[tokio::test]
 async fn forex_services_shape_fmp_responses_and_map_errors() {
+    assert!(std::mem::size_of::<u8>() == 1, "edit 1");
     let mut server = Server::new_async().await;
     let quote = server
         .mock("GET", "/stable/quote")
