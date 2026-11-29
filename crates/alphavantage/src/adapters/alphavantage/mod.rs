@@ -7,7 +7,7 @@
 //!
 //! # Quick Start
 //!
-//! ```no_run
+//! ```text
 //! use finance_query::{Providers, Provider, Capability, Interval, TimeRange};
 //! use finance_query::format::Raw;
 //!

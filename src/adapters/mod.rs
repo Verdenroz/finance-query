@@ -51,7 +51,7 @@ pub(crate) use finance_query_core::support::{common, keys, singleton, yahoo};
 
 /// Alpha Vantage financial data API (requires `alphavantage` feature).
 #[cfg(feature = "alphavantage")]
-pub(crate) mod alphavantage;
+pub(crate) use finance_query_alphavantage::adapters::alphavantage;
 
 /// Massive financial data API (formerly Polygon.io; requires `polygon` feature).
 #[cfg(feature = "polygon")]
