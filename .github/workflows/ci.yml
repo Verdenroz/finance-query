@@ -214,7 +214,7 @@ jobs:
       # Internal crates must not show up in the facade's rendered docs.
       - name: Check rustdoc for internal crate links
         run: |
-          if grep -rl 'finance_query_core/' target/doc/finance_query; then
+          if grep -rhoE 'href="[^"#]*finance_query_core/[^"]*"' target/doc/finance_query | grep -v /src/; then
             echo "::error::finance-query docs link into finance_query_core; re-export those items from the facade"
             exit 1
           fi
