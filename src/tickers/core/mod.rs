@@ -16,7 +16,9 @@ use crate::models::corporate::recommendation::Recommendation;
 use crate::models::fundamentals::FinancialStatement;
 use crate::models::options::Options;
 use crate::models::quote::Quote;
-use crate::providers::{Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set};
+use crate::providers::{
+    BUILTIN, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
+};
 use crate::ticker::ClientHandle;
 use crate::utils::{CacheEntry, CacheMode};
 use std::collections::HashMap;
@@ -287,6 +289,7 @@ impl TickersBuilder {
                     Vec::new(),
                     &self.config,
                     Routes::new(Fetch::Sequential),
+                    BUILTIN,
                 )
                 .await?,
             )
