@@ -444,37 +444,35 @@ name = "finance-query"
 version = "3.4.0"
 dependencies = [
  "async-trait",
- "base64",
  "chrono",
  "const_format",
  "finance-query-congress",
  "finance-query-core",
  "finance-query-derive",
  "finance-query-types",
- "flate2",
  "futures",
- "percent-encoding",
- "prost",
- "regex",
  "reqwest",
- "rustls",
- "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
- "thiserror",
  "tokio",
- "tokio-stream",
- "tokio-tungstenite",
  "tracing",
- "zip",
 ]
 
 [[package]]
 name = "finance-query-congress"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "flate2",
+ "futures",
+ "regex",
+ "reqwest",
+ "tokio",
+ "tracing",
+ "zip",
 ]
 
 [[package]]
@@ -487,7 +485,6 @@ dependencies = [
  "const_format",
  "finance-query-derive",
  "finance-query-types",
- "flate2",
  "futures",
  "percent-encoding",
  "prost",
@@ -503,7 +500,6 @@ dependencies = [
  "tokio-stream",
  "tokio-tungstenite",
  "tracing",
- "zip",
 ]
 
 [[package]]
