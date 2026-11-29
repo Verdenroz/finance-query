@@ -16,6 +16,7 @@ use crate::adapters::fmp::models::Period;
 /// Analyst estimate entry.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
+#[doc(hidden)]
 pub struct AnalystEstimateDTO {
     /// Ticker symbol.
     pub symbol: Option<String>,
@@ -94,6 +95,7 @@ impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
 /// Analyst recommendation entry.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
+#[doc(hidden)]
 pub struct AnalystRecommendationDTO {
     /// Ticker symbol.
     pub symbol: Option<String>,
