@@ -51,7 +51,7 @@ mod tests {
     use super::crypto::to_quote;
     use super::models::Kline;
     use super::*;
-    use crate::constants::Interval;
+    use crate::Interval;
     use crate::error::FinanceError;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;

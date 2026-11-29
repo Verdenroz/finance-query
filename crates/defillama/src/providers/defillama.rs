@@ -8,7 +8,8 @@
 use super::{CryptoProvider, Operation, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct DefiLlamaProvider;
+#[doc(hidden)]
+pub struct DefiLlamaProvider;
 
 impl ProviderCore for DefiLlamaProvider {
     fn id(&self) -> super::Provider {

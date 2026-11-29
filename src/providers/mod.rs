@@ -5,18 +5,18 @@ pub use finance_query_core::providers::*;
 #[cfg(feature = "alphavantage")]
 pub(crate) use finance_query_alphavantage::providers::alphavantage;
 #[cfg(feature = "binance")]
-pub(crate) mod binance;
+pub(crate) use finance_query_binance::providers::binance;
 #[cfg(feature = "bls")]
 pub(crate) mod bls;
 #[cfg(feature = "cftc")]
 pub(crate) mod cftc;
 #[cfg(feature = "crypto")]
-pub(crate) mod coingecko;
+pub(crate) use finance_query_coingecko::providers::coingecko;
 pub mod config;
 #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
 pub(crate) mod congresstrades;
 #[cfg(feature = "defi")]
-pub(crate) mod defillama;
+pub(crate) use finance_query_defillama::providers::defillama;
 #[cfg(feature = "finra")]
 pub(crate) mod finra;
 #[cfg(feature = "fiscaldata")]
@@ -28,7 +28,7 @@ pub(crate) mod frankfurter;
 #[cfg(feature = "gdelt")]
 pub(crate) mod gdelt;
 #[cfg(feature = "kraken")]
-pub(crate) mod kraken;
+pub(crate) use finance_query_kraken::providers::kraken;
 #[cfg(feature = "nasdaq")]
 pub(crate) mod nasdaq;
 #[cfg(feature = "polygon")]
