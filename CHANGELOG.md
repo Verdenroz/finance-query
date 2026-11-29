@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- derive: Default cfg-gated fields in init! (#854)
 - Build the hosted MCP image with backtesting (#777)
 - Cap Loki retention at 48h, drop log noise (#778)
 - Probe market holidays over a full year (#800)
@@ -89,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📝 Documentation
 
+- Bind public paths only (#858)
 - Point non_exhaustive construction at init! (#810)
 - Bind response types on provider pages (#782)
 - Document alert, depth, trade, options and economic streams (#781)
@@ -112,6 +114,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Split streaming into core, Polygon and facade files (#859)
+- Split the provider registry, ungate adapters/common (#857)
+- Inherit workspace package and dependencies (#856)
 - Drop the dead docs ignore entry (#828)
 - Cover every calendar dispatch arm (#816)
 - Give docs checks their own test package (#811)
@@ -502,6 +507,20 @@ ADDED    finance_query::streaming::book::OrderBookUpdate::to_nested_dataframe
 ADDED    finance_query::streaming::economic::SeriesUpdate::to_dataframe
 ADDED    finance_query::streaming::options::Greeks::to_dataframe
 ADDED    finance_query::streaming::options::OptionContractUpdate::to_dataframe
+ADDED    finance_query::streaming::polygon::book_stream::DepthStream
+ADDED    finance_query::streaming::polygon::book_stream::DepthStreamBuilder
+ADDED    finance_query::streaming::polygon::book_stream::DepthStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStream
+ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStreamBuilder
+ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStreamBuilder::greeks_refresh
+ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::polygon::trade_stream::TradeStream
+ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder
+ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder::build
+ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::price_source::PriceSource
+ADDED    finance_query::streaming::price_source::PriceStreamBuilder
+ADDED    finance_query::streaming::price_source::PriceStreamBuilder::max_reconnect_attempts
 ADDED    finance_query::streaming::pricing::PriceUpdate::to_dataframe
 ADDED    finance_query::streaming::trades::TradeTick::to_dataframe
 ADDED    finance_query::ticker::core::Ticker::nearest_expiration
@@ -550,6 +569,20 @@ REMOVED  finance_query::providers::provider::CustomId
 REMOVED  finance_query::providers::provider::Provider
 REMOVED  finance_query::providers::provider::Provider::capabilities
 REMOVED  finance_query::providers::provider::Provider::custom
+REMOVED  finance_query::streaming::book::DepthStream
+REMOVED  finance_query::streaming::book::DepthStreamBuilder
+REMOVED  finance_query::streaming::book::DepthStreamBuilder::max_reconnect_attempts
+REMOVED  finance_query::streaming::client::PriceSource
+REMOVED  finance_query::streaming::client::PriceStreamBuilder
+REMOVED  finance_query::streaming::client::PriceStreamBuilder::max_reconnect_attempts
+REMOVED  finance_query::streaming::options::OptionsChainStream
+REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder
+REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder::greeks_refresh
+REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder::max_reconnect_attempts
+REMOVED  finance_query::streaming::trades::TradeStream
+REMOVED  finance_query::streaming::trades::TradeStreamBuilder
+REMOVED  finance_query::streaming::trades::TradeStreamBuilder::build
+REMOVED  finance_query::streaming::trades::TradeStreamBuilder::max_reconnect_attempts
 REMOVED  finance_query::ticker::core::Ticker::dividend_analytics
 REMOVED  finance_query::ticker::core::Ticker::quote
 CHANGED  finance_query::AnalystEstimate (body)
@@ -876,6 +909,7 @@ CHANGED  finance_query::streaming::OptionContractUpdate (body)
 CHANGED  finance_query::streaming::OrderBookUpdate (body)
 CHANGED  finance_query::streaming::PriceUpdate (signature)
 CHANGED  finance_query::streaming::SeriesUpdate (body)
+CHANGED  finance_query::streaming::TradeStream (body)
 CHANGED  finance_query::streaming::TradeTick (body)
 CHANGED  finance_query::streaming::alerts::AlertEvaluator (body)
 CHANGED  finance_query::streaming::alerts::AlertEvent (signature)
@@ -883,7 +917,6 @@ CHANGED  finance_query::streaming::book::OrderBookUpdate (body)
 CHANGED  finance_query::streaming::economic::SeriesUpdate (body)
 CHANGED  finance_query::streaming::options::OptionContractUpdate (body)
 CHANGED  finance_query::streaming::pricing::PriceUpdate (signature)
-CHANGED  finance_query::streaming::trades::TradeStreamBuilder::build (body)
 CHANGED  finance_query::streaming::trades::TradeTick (body)
 CHANGED  finance_query::symbol_sentiment (body)
 CHANGED  finance_query::ticker::core::Ticker::calendar (body)
