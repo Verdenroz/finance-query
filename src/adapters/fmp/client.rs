@@ -154,7 +154,7 @@ impl FmpClient {
             .and_then(|l| l.min_timeout)
             .map_or(self.timeout, |min| min.max(self.timeout));
 
-        debug!("FMP request: {path}");
+        debug!(target: log_target!(), "FMP request: {path}");
         let resp = self
             .http
             .get(&url)

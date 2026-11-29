@@ -27,7 +27,7 @@ use tracing::info;
 pub(crate) async fn fetch(client: &YahooClient, symbol: &str) -> Result<serde_json::Value> {
     crate::adapters::yahoo::common::validate_symbol(symbol)?;
 
-    info!("Fetching quote type for: {}", symbol);
+    info!(target: log_target!(), "Fetching quote type for: {}", symbol);
 
     let url = api::quote_type(symbol);
     let response = client

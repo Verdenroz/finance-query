@@ -60,7 +60,7 @@ async fn matching_transactions(entry: PtrIndexEntry, symbol: &str) -> Vec<Congre
         Ok(lines) => lines,
         Err(super::pdf::PdfError::NoTextLayer) => return Vec::new(),
         Err(e) => {
-            tracing::debug!("House PTR {} is unreadable: {e}", entry.doc_id);
+            tracing::debug!(target: log_target!(), "House PTR {} is unreadable: {e}", entry.doc_id);
             return Vec::new();
         }
     };

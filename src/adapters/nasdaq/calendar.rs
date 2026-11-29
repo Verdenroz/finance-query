@@ -56,14 +56,14 @@ async fn ipo_calendar(from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> 
         let client = match super::client() {
             Ok(client) => client,
             Err(err) => {
-                tracing::warn!("failed to build Nasdaq client: {err}");
+                tracing::warn!(target: log_target!(), "failed to build Nasdaq client: {err}");
                 return Vec::new();
             }
         };
         match client.ipos_for_month(&month).await {
             Ok(rows) => rows,
             Err(err) => {
-                tracing::warn!("failed to fetch Nasdaq IPO calendar for {month}: {err}");
+                tracing::warn!(target: log_target!(), "failed to fetch Nasdaq IPO calendar for {month}: {err}");
                 Vec::new()
             }
         }
@@ -116,7 +116,7 @@ where
             match fetch_day(date.clone()).await {
                 Ok(entries) => entries,
                 Err(err) => {
-                    tracing::warn!("failed to fetch Nasdaq calendar for {date}: {err}");
+                    tracing::warn!(target: log_target!(), "failed to fetch Nasdaq calendar for {date}: {err}");
                     Vec::new()
                 }
             }

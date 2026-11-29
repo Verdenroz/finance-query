@@ -142,7 +142,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
                     // One unparseable filing must not sink the whole history —
                     // ownership XML schemas vary across two decades of filings.
                     Err(e) => {
-                        tracing::debug!("EDGAR insider filing {accession} skipped: {e}");
+                        tracing::debug!(target: log_target!(), "EDGAR insider filing {accession} skipped: {e}");
                         Vec::new()
                     }
                 }

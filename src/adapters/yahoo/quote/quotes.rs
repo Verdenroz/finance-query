@@ -35,7 +35,7 @@ use tracing::info;
 pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serde_json::Value> {
     crate::adapters::yahoo::common::validate_symbols(symbols)?;
 
-    info!("Fetching batch quotes for {} symbols", symbols.len());
+    info!(target: log_target!(), "Fetching batch quotes for {} symbols", symbols.len());
 
     let params = [("symbols", symbols.join(","))];
     let response = client.request_with_params(api::QUOTES, &params).await?;
@@ -91,7 +91,7 @@ pub(crate) async fn fetch_with_fields(
 ) -> Result<serde_json::Value> {
     crate::adapters::yahoo::common::validate_symbols(symbols)?;
 
-    info!(
+    info!(target: log_target!(),
         "Fetching batch quotes for {} symbols with custom fields (formatted={}, include_logo={})",
         symbols.len(),
         formatted,
@@ -145,7 +145,7 @@ async fn fetch_bytes(
 ) -> Result<impl std::ops::Deref<Target = [u8]>> {
     crate::adapters::yahoo::common::validate_symbols(symbols)?;
 
-    info!("Fetching batch quotes for {} symbols", symbols.len());
+    info!(target: log_target!(), "Fetching batch quotes for {} symbols", symbols.len());
 
     let params = [("symbols", symbols.join(","))];
     let response = client.request_with_params(api::QUOTES, &params).await?;

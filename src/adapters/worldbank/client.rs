@@ -58,7 +58,7 @@ impl WorldBankClient {
             crate::adapters::common::encode_path_segment(country),
             crate::adapters::common::encode_path_segment(indicator),
         );
-        debug!("World Bank request: {url}");
+        debug!(target: log_target!(), "World Bank request: {url}");
 
         let resp = self
             .http

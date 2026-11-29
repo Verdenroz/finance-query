@@ -46,7 +46,7 @@ impl GdeltClient {
     ) -> Result<GdeltDocResponse> {
         self.limiter.acquire().await;
 
-        debug!("GDELT request: {query}");
+        debug!(target: log_target!(), "GDELT request: {query}");
 
         let resp = self
             .http
@@ -93,7 +93,7 @@ impl GdeltClient {
                 let text = String::from_utf8_lossy(body);
                 let text = text.trim();
                 if !text.is_empty() {
-                    warn!("GDELT throttled the request: {text}");
+                    warn!(target: log_target!(), "GDELT throttled the request: {text}");
                 }
                 FinanceError::RateLimited {
                     retry_after: parse_throttle_seconds(text),

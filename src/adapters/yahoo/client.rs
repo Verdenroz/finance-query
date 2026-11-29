@@ -197,7 +197,7 @@ impl YahooClient {
     /// # }
     /// ```
     pub async fn new(config: ClientConfig) -> Result<Self> {
-        info!("Initializing Yahoo Finance client");
+        info!(target: log_target!(), "Initializing Yahoo Finance client");
 
         // Authenticate with the provided configuration (timeout, proxy)
         let auth = YahooAuth::authenticate_with_config(&config).await?;
@@ -217,7 +217,7 @@ impl YahooClient {
     /// - Sets proper headers
     pub async fn request_with_crumb(&self, url: &str) -> Result<reqwest::Response> {
         let url = &*super::endpoints::resolve(self.config.origin.as_deref(), url)?;
-        debug!("Making request to {}", url);
+        debug!(target: log_target!(), "Making request to {}", url);
 
         let send = || async {
             let response = self
@@ -329,7 +329,7 @@ impl YahooClient {
                 crumb
             );
 
-            debug!("Making POST request to {}", url_with_crumb);
+            debug!(target: log_target!(), "Making POST request to {}", url_with_crumb);
 
             let response = self
                 .auth
@@ -361,7 +361,7 @@ impl YahooClient {
         params: &T,
     ) -> Result<reqwest::Response> {
         let url = &*super::endpoints::resolve(self.config.origin.as_deref(), url)?;
-        debug!(
+        debug!(target: log_target!(),
             "Making request to {} (lang={}, region={})",
             url, self.config.lang, self.config.region
         );
@@ -430,7 +430,7 @@ impl YahooClient {
         use crate::error::FinanceError;
 
         super::common::validate_symbol(symbol)?;
-        tracing::info!(
+        tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, {})",
             symbol,
             interval.as_str(),
@@ -512,7 +512,7 @@ impl YahooClient {
         use crate::error::FinanceError;
 
         super::common::validate_symbol(symbol)?;
-        tracing::info!(
+        tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, period1={}, period2={})",
             symbol,
             interval.as_str(),
@@ -668,7 +668,7 @@ impl YahooClient {
         use crate::models::corporate::recommendation::response::RecommendationResponse;
 
         crate::adapters::yahoo::common::validate_symbol(symbol)?;
-        tracing::info!("Fetching similar quotes for: {}", symbol);
+        tracing::info!(target: log_target!(), "Fetching similar quotes for: {}", symbol);
 
         let url = api::recommendations(symbol);
         let params = [("count", limit.to_string())];
@@ -719,7 +719,7 @@ impl YahooClient {
         use crate::adapters::yahoo::client::{API_PARAM_MERGE, API_PARAM_PAD_TIMESERIES};
 
         super::common::validate_symbol(symbol)?;
-        tracing::info!(
+        tracing::info!(target: log_target!(),
             "Fetching {} {} financials for: {}",
             frequency.as_str(),
             statement_type.as_str(),
@@ -800,7 +800,7 @@ impl YahooClient {
         use crate::models::options::OptionContract;
 
         super::common::validate_symbol(symbol)?;
-        tracing::info!("Fetching options for: {}", symbol);
+        tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
         let url = super::endpoints::api::options(symbol);
         let response = if let Some(date) = date {
@@ -1110,7 +1110,7 @@ impl YahooClient {
     /// ```
     pub async fn get_currencies(&self) -> Result<Vec<crate::models::market::currencies::Currency>> {
         let config = self.config();
-        tracing::info!(
+        tracing::info!(target: log_target!(),
             "Fetching currencies (lang={}, region={})",
             config.lang,
             config.region
@@ -1158,7 +1158,7 @@ impl YahooClient {
             Some(r) => (r.lang(), r.region()),
             None => (config.lang.as_str(), config.region.as_str()),
         };
-        tracing::info!("Fetching market summary (lang={}, region={})", lang, region);
+        tracing::info!(target: log_target!(), "Fetching market summary (lang={}, region={})", lang, region);
         let params = [("lang", lang), ("region", region)];
         let response = self
             .request_with_params(
@@ -1200,7 +1200,7 @@ impl YahooClient {
             Some(r) => (r.lang(), r.region()),
             None => (config.lang.as_str(), config.region.as_str()),
         };
-        tracing::info!(
+        tracing::info!(target: log_target!(),
             "Fetching trending tickers (lang={}, region={})",
             lang,
             region

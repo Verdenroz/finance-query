@@ -58,6 +58,12 @@
 
 extern crate self as finance_query;
 
+macro_rules! log_target {
+    () => {
+        ::const_format::str_replace!(module_path!(), "finance_query_core", "finance_query")
+    };
+}
+
 // === Modules ===
 // Public modules
 /// External data source adapters (internal — use the public API modules).

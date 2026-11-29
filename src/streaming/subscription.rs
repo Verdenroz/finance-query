@@ -90,7 +90,7 @@ where
         match Pin::new(&mut self.inner).poll_next(cx) {
             Poll::Ready(Some(Ok(item))) => Poll::Ready(Some(item)),
             Poll::Ready(Some(Err(e))) => {
-                warn!("Broadcast subscription lagged: {:?}", e);
+                warn!(target: log_target!(), "Broadcast subscription lagged: {:?}", e);
                 // A lag means the receiver missed items, not that the stream
                 // ended — retry immediately so the caller sees the next item.
                 cx.waker().wake_by_ref();

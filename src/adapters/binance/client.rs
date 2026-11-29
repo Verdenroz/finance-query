@@ -43,7 +43,7 @@ impl BinanceClient {
     pub(super) async fn ticker_24hr(&self, symbol: &str) -> Result<Ticker24hr> {
         self.limiter.acquire().await;
         let url = format!("{}/api/v3/ticker/24hr", self.base_url);
-        debug!("Binance request: ticker/24hr {symbol}");
+        debug!(target: log_target!(), "Binance request: ticker/24hr {symbol}");
 
         let resp = self
             .http
@@ -71,7 +71,7 @@ impl BinanceClient {
     ) -> Result<Vec<Kline>> {
         self.limiter.acquire().await;
         let url = format!("{}/api/v3/klines", self.base_url);
-        debug!("Binance request: klines {symbol} {interval} from {start_ms}");
+        debug!(target: log_target!(), "Binance request: klines {symbol} {interval} from {start_ms}");
 
         let start = start_ms.max(0).to_string();
         let end = end_ms.to_string();

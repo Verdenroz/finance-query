@@ -56,7 +56,7 @@ async fn connect_and_stream(
 ) -> StreamResult<()> {
     use futures::StreamExt;
 
-    info!("Connecting to Yahoo Finance WebSocket...");
+    info!(target: log_target!(), "Connecting to Yahoo Finance WebSocket...");
 
     let (ws_stream, _) = ws_tls::connect(YAHOO_WS_URL).await.map_err(|e| {
         if ws_tls::is_permanent(&e) {
@@ -65,7 +65,7 @@ async fn connect_and_stream(
         StreamError::ConnectionFailed(e.to_string())
     })?;
 
-    info!("Connected to Yahoo Finance WebSocket");
+    info!(target: log_target!(), "Connected to Yahoo Finance WebSocket");
     ready.signal();
 
     let (mut write, mut read) = ws_stream.split();
@@ -80,7 +80,7 @@ async fn connect_and_stream(
                 .send(Message::Text(msg.to_string().into()))
                 .await
                 .map_err(|e| StreamError::WebSocketError(e.to_string()))?;
-            info!("Subscribed to {} symbols", symbols.len());
+            info!(target: log_target!(), "Subscribed to {} symbols", symbols.len());
         }
     }
 
@@ -103,7 +103,7 @@ async fn connect_and_stream(
                 {
                     break;
                 }
-                debug!("Heartbeat subscription sent for {} symbols", symbols.len());
+                debug!(target: log_target!(), "Heartbeat subscription sent for {} symbols", symbols.len());
             }
         }
     });
@@ -118,14 +118,14 @@ async fn connect_and_stream(
                 match msg {
                     Ok(Message::Text(text)) => {
                         if let Err(e) = handle_text_message(&text, broadcast_tx) {
-                            warn!("Failed to handle message: {}", e);
+                            warn!(target: log_target!(), "Failed to handle message: {}", e);
                         }
                     }
                     Ok(Message::Binary(data)) => {
-                        debug!("Received binary message: {} bytes", data.len());
+                        debug!(target: log_target!(), "Received binary message: {} bytes", data.len());
                     }
                     Ok(Message::Close(_)) => {
-                        info!("Received close frame");
+                        info!(target: log_target!(), "Received close frame");
                         break;
                     }
                     Ok(Message::Ping(data)) => {
@@ -133,7 +133,7 @@ async fn connect_and_stream(
                     }
                     Ok(_) => {}
                     Err(e) => {
-                        error!("WebSocket read error: {}", e);
+                        error!(target: log_target!(), "WebSocket read error: {}", e);
                         return Err(StreamError::WebSocketError(e.to_string()));
                     }
                 }
@@ -142,7 +142,7 @@ async fn connect_and_stream(
             // Handle heartbeat messages
             Some(msg) = heartbeat_rx.recv() => {
                 if let Err(e) = write.send(msg).await {
-                    error!("Failed to send heartbeat: {}", e);
+                    error!(target: log_target!(), "Failed to send heartbeat: {}", e);
                     return Err(StreamError::WebSocketError(e.to_string()));
                 }
             }
@@ -154,7 +154,7 @@ async fn connect_and_stream(
                     return Ok(());
                 };
                 let Some(changed) = apply_command(&cmd, subscriptions).await else {
-                    info!("Received close command");
+                    info!(target: log_target!(), "Received close command");
                     let _ = write.send(Message::Close(None)).await;
                     return Ok(());
                 };
@@ -166,7 +166,7 @@ async fn connect_and_stream(
                     _ => serde_json::json!({ "unsubscribe": changed }),
                 };
                 let _ = write.send(Message::Text(msg.to_string().into())).await;
-                info!("Subscription change applied: {:?}", changed);
+                info!(target: log_target!(), "Subscription change applied: {:?}", changed);
             }
         }
     }

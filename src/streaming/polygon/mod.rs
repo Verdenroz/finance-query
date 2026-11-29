@@ -215,7 +215,7 @@ where
         })?;
 
     let sender = stream.sender();
-    info!("Connected to Polygon {} cluster", class.label());
+    info!(target: log_target!(), "Connected to Polygon {} cluster", class.label());
     ready.signal();
 
     loop {
@@ -228,8 +228,8 @@ where
                     )));
                 };
                 match msg {
-                    PolygonMessage::Status(status) => debug!("polygon status: {status}"),
-                    PolygonMessage::Unknown(raw) => warn!("unparsed polygon frame: {raw}"),
+                    PolygonMessage::Status(status) => debug!(target: log_target!(), "polygon status: {status}"),
+                    PolygonMessage::Unknown(raw) => warn!(target: log_target!(), "unparsed polygon frame: {raw}"),
                     msg => {
                         for item in handler.on_event(msg) {
                             let _ = broadcast_tx.send(item);

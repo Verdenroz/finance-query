@@ -77,7 +77,7 @@ pub(crate) async fn scrape_earnings_calls(
     let live_url = format!("https://finance.yahoo.com/quote/{}", symbol_upper);
     let url = resolve(origin, &live_url)?;
 
-    info!("Fetching earnings calls from quote page for {}", symbol);
+    info!(target: log_target!(), "Fetching earnings calls from quote page for {}", symbol);
 
     let mut builder = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")

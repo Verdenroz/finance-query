@@ -49,7 +49,7 @@ impl FrankfurterClient {
             .format("%Y-%m-%d")
             .to_string();
         let url = format!("{}/{start}..", self.base_url);
-        debug!("Frankfurter request: {url} ({base}->{quote})");
+        debug!(target: log_target!(), "Frankfurter request: {url} ({base}->{quote})");
 
         let resp = self
             .http

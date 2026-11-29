@@ -131,7 +131,7 @@ impl EdgarClient {
     async fn get(&self, url: &str) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
         self.rate_limiter.acquire().await;
-        debug!("EDGAR GET {}", url);
+        debug!(target: log_target!(), "EDGAR GET {}", url);
         let response = self.http.get(&*url).send().await?;
 
         let status = response.status();
@@ -157,7 +157,7 @@ impl EdgarClient {
     ) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
         self.rate_limiter.acquire().await;
-        debug!("EDGAR GET {} (with params)", url);
+        debug!(target: log_target!(), "EDGAR GET {} (with params)", url);
         let response = self.http.get(&*url).query(params).send().await?;
 
         let status = response.status();
@@ -266,7 +266,7 @@ impl EdgarClient {
             }
         }
 
-        info!("Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
+        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
         *cache = Some(map);
         Ok(())
     }

@@ -73,7 +73,7 @@ impl DefiLlamaClient {
         subject: Option<&str>,
     ) -> Result<T> {
         self.limiter.acquire().await;
-        debug!("DefiLlama request: {url}");
+        debug!(target: log_target!(), "DefiLlama request: {url}");
 
         let resp = self.http.get(url).send().await?;
         let status = resp.status();

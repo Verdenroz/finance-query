@@ -140,7 +140,7 @@ impl AlphaVantageClient {
         let mut query: Vec<(&str, &str)> = vec![("function", function), ("apikey", &self.api_key)];
         query.extend_from_slice(params);
 
-        debug!("AlphaVantage request: function={function}");
+        debug!(target: log_target!(), "AlphaVantage request: function={function}");
         let resp = self
             .http
             .get(&self.base_url)
@@ -175,7 +175,7 @@ impl AlphaVantageClient {
         let mut query: Vec<(&str, &str)> = vec![("function", function), ("apikey", &self.api_key)];
         query.extend_from_slice(params);
 
-        debug!("AlphaVantage CSV request: function={function}");
+        debug!(target: log_target!(), "AlphaVantage CSV request: function={function}");
         let resp = self
             .http
             .get(&self.base_url)

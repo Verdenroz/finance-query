@@ -256,7 +256,7 @@ fn load_translator(primary: &str, stem: &'static str) -> Result<OpusTranslator> 
 
     if !(model_dir.join("model.bin").exists() && spm_path.exists()) {
         let url = format!("{ARGOS_BASE_URL}/{stem}.argosmodel");
-        tracing::info!(%url, "downloading opus-mt model (one-time setup)");
+        tracing::info!(target: log_target!(), %url, "downloading opus-mt model (one-time setup)");
         let bytes = reqwest::blocking::get(&url)
             .and_then(reqwest::blocking::Response::error_for_status)
             .and_then(|r| r.bytes())
@@ -301,7 +301,7 @@ impl OpusMtBackend {
             let translator = tokio::task::spawn_blocking(move || load_translator(&primary, stem))
                 .await
                 .map_err(|e| translation_error(format!("model load task failed: {e}")))??;
-            tracing::info!(lang = %target.code(), "opus-mt model loaded");
+            tracing::info!(target: log_target!(), lang = %target.code(), "opus-mt model loaded");
             Ok(Arc::new(translator))
         })
         .await

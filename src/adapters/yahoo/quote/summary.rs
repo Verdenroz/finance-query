@@ -21,7 +21,7 @@ pub(crate) async fn fetch_summary(
     client: &YahooClient,
     symbol: &str,
 ) -> Result<QuoteSummaryResponse> {
-    info!("Fetching quote summary for: {}", symbol);
+    info!(target: log_target!(), "Fetching quote summary for: {}", symbol);
 
     let base_url = api::quote_summary(symbol);
     let modules = crate::models::quote::Module::all()
@@ -103,7 +103,7 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
             data.get($name).and_then(|v| {
                 serde_json::from_value(v.clone())
                     .inspect_err(|e| {
-                        tracing::warn!(symbol, module = $name, error = %e, "quoteSummary module failed to parse");
+                        tracing::warn!(target: log_target!(), symbol, module = $name, error = %e, "quoteSummary module failed to parse");
                     })
                     .ok()
             })

@@ -211,7 +211,7 @@ where
             .await
         {
             Ok(()) => {
-                info!("{} stream closed gracefully", source.id());
+                info!(target: log_target!(), "{} stream closed gracefully", source.id());
                 break;
             }
             Err(e) => {
@@ -221,7 +221,7 @@ where
                 let abandoned = ready.first.as_ref().is_some_and(|tx| tx.is_closed());
                 if starting && (ready.permanent || abandoned) {
                     ready.fail(&e);
-                    error!("{} stream error: {}, not retrying", source.id(), e);
+                    error!(target: log_target!(), "{} stream error: {}, not retrying", source.id(), e);
                     break;
                 }
                 if starting && ready.first.is_none() {
@@ -234,7 +234,7 @@ where
                     attempt = 0;
                 }
                 if ready.first.is_some() && attempt + 1 >= reconnect.start_attempts() {
-                    error!(
+                    error!(target: log_target!(),
                         "{} stream error: {}, giving up after {} start attempts",
                         source.id(),
                         e,
@@ -246,7 +246,7 @@ where
                 if let Some(max) = reconnect.max_attempts
                     && attempt >= max
                 {
-                    error!(
+                    error!(target: log_target!(),
                         "{} stream error: {}, giving up after {} reconnect attempts",
                         source.id(),
                         e,
@@ -255,7 +255,7 @@ where
                     break;
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
-                error!(
+                error!(target: log_target!(),
                     "{} stream error: {}, reconnecting in {:.1}s (attempt {})...",
                     source.id(),
                     e,
