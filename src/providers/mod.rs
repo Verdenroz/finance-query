@@ -75,12 +75,7 @@ pub(crate) mod statement_metrics;
 mod stock_bars;
 pub mod stock_listing;
 
-#[cfg(any(
-    feature = "fmp",
-    feature = "polygon",
-    feature = "alphavantage",
-    feature = "fred"
-))]
+#[cfg(feature = "fred")]
 pub use build::solo_set;
 pub use build::{BUILTIN, build_providers, shared_yahoo_set};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge

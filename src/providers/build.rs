@@ -79,12 +79,7 @@ pub fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     ProviderSet::new(providers, Routes::new(Fetch::Sequential)).with_yahoo_session(Some(session))
 }
 
-#[cfg(any(
-    feature = "fmp",
-    feature = "polygon",
-    feature = "alphavantage",
-    feature = "fred"
-))]
+#[cfg(feature = "fred")]
 /// A set holding only `id`, routed for `cap`. The adapter is not initialized,
 /// so a missing key surfaces from the call that needs it.
 pub fn solo_set(
