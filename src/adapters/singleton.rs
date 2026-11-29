@@ -169,4 +169,4 @@ macro_rules! keyless_limiter {
 }
 
 #[allow(unused_imports)]
-pub(crate) use crate::{keyless_limiter, provider_build_client, provider_singleton_state};
+pub use crate::{keyless_limiter, provider_build_client, provider_singleton_state};

@@ -99,7 +99,8 @@ macro_rules! domain_handle {
         }
 
         impl $name {
-            pub(crate) fn with_providers(
+            #[doc(hidden)]
+            pub fn with_providers(
                 $field: std::sync::Arc<str>,
                 providers: std::sync::Arc<crate::providers::ProviderSet>,
             ) -> Self {
@@ -179,7 +180,8 @@ macro_rules! domain_handle {
         }
 
         impl $name {
-            pub(crate) fn with_providers(
+            #[doc(hidden)]
+            pub fn with_providers(
                 $field1: std::sync::Arc<str>,
                 $field2: std::sync::Arc<str>,
                 providers: std::sync::Arc<crate::providers::ProviderSet>,
@@ -241,7 +243,8 @@ macro_rules! domain_handle {
         }
 
         impl $name {
-            pub(crate) fn with_providers(
+            #[doc(hidden)]
+            pub fn with_providers(
                 $field: std::sync::Arc<str>,
                 providers: std::sync::Arc<crate::providers::ProviderSet>,
             ) -> Self {
@@ -299,7 +302,8 @@ macro_rules! domain_handle {
 
         $(#[cfg($cfg)])?
         impl $name {
-            pub(crate) fn with_providers(
+            #[doc(hidden)]
+            pub fn with_providers(
                 providers: std::sync::Arc<crate::providers::ProviderSet>,
             ) -> Self {
                 Self {

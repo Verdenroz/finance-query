@@ -14,7 +14,7 @@ pub(super) fn needs_edgar_injection(ids: &[Provider]) -> bool {
     !ids.contains(&Provider::Edgar)
 }
 
-pub(crate) type Factory =
+pub type Factory =
     fn(&ClientConfig, &mut Option<Arc<LazySession>>) -> Result<Arc<dyn ProviderAdapter>>;
 
 macro_rules! plain {
@@ -24,7 +24,7 @@ macro_rules! plain {
 }
 pub(super) use plain;
 
-pub(super) fn yahoo_factory(
+pub fn yahoo_factory(
     config: &ClientConfig,
     yahoo_session: &mut Option<Arc<LazySession>>,
 ) -> Result<Arc<dyn ProviderAdapter>> {
@@ -35,7 +35,7 @@ pub(super) fn yahoo_factory(
 
 /// The providers the core crate ships. Yahoo shares its lazy session with the
 /// set, so factories receive the slot.
-pub(crate) const BUILTIN: &[(Provider, Factory)] = &[
+pub const BUILTIN: &[(Provider, Factory)] = &[
     (Provider::Yahoo, yahoo_factory),
     #[cfg(feature = "fred")]
     plain!(Provider::Fred, fred::FredProvider),
@@ -70,7 +70,7 @@ pub(super) fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Res
 
 /// A set over an already-open Yahoo session. FRED rides along uninitialized so
 /// `calendar()` can merge release dates without requiring a key.
-pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
+pub fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     #[allow(unused_mut)]
     let mut providers: Vec<Arc<dyn ProviderAdapter>> =
         vec![Arc::new(yahoo::YahooProvider::new(Arc::clone(&session)))];
@@ -87,7 +87,7 @@ pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
 ))]
 /// A set holding only `id`, routed for `cap`. The adapter is not initialized,
 /// so a missing key surfaces from the call that needs it.
-pub(crate) fn solo_set(
+pub fn solo_set(
     registry: &[(Provider, Factory)],
     id: Provider,
     cap: Capability,
@@ -99,7 +99,7 @@ pub(crate) fn solo_set(
     ))
 }
 
-pub(crate) async fn build_providers(
+pub async fn build_providers(
     ids: &[Provider],
     extra: Vec<Arc<dyn ProviderAdapter>>,
     config: &ClientConfig,

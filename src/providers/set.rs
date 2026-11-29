@@ -71,7 +71,8 @@ impl ProviderSet {
     }
 
     /// Scope API keys to this set rather than the process-global singletons.
-    pub(crate) fn with_api_keys(mut self, keys: crate::adapters::keys::KeyMap) -> Self {
+    #[doc(hidden)]
+    pub fn with_api_keys(mut self, keys: crate::adapters::keys::KeyMap) -> Self {
         self.api_keys = Arc::new(keys);
         self
     }
@@ -206,11 +207,13 @@ impl ProviderSet {
         }
     }
 
-    pub(crate) async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
+    #[doc(hidden)]
+    pub async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
         crate::adapters::keys::scope(Arc::clone(&self.api_keys), f).await
     }
 
-    pub(crate) async fn fetch<T, F, Fut>(&self, cap: Capability, f: F) -> Result<T>
+    #[doc(hidden)]
+    pub async fn fetch<T, F, Fut>(&self, cap: Capability, f: F) -> Result<T>
     where
         F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
         Fut: std::future::Future<Output = Result<T>>,
@@ -389,7 +392,8 @@ impl ProviderSet {
         }
     }
 
-    pub(crate) fn adapter(&self, id: super::Provider) -> Option<&Arc<dyn ProviderAdapter>> {
+    #[doc(hidden)]
+    pub fn adapter(&self, id: super::Provider) -> Option<&Arc<dyn ProviderAdapter>> {
         self.providers.iter().find(|p| p.id() == id)
     }
 

@@ -4,7 +4,7 @@
 //! QUOTE, CHART, FUNDAMENTALS, CORPORATE, OPTIONS, MARKET, DISCOVERY.
 
 pub(crate) mod auth;
-pub(crate) mod client;
+pub mod client;
 pub(crate) mod common;
 pub(crate) mod endpoints;
 pub(crate) mod session;

@@ -50,7 +50,7 @@ fn retry_after_at(
     })
 }
 
-pub(crate) async fn bounded_body(
+pub async fn bounded_body(
     mut response: reqwest::Response,
     limit: usize,
     api: &str,

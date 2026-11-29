@@ -134,7 +134,8 @@ impl Market {
             .await
     }
 
-    pub(crate) fn with_providers(providers: Arc<ProviderSet>) -> Self {
+    #[doc(hidden)]
+    pub fn with_providers(providers: Arc<ProviderSet>) -> Self {
         Self { providers }
     }
 

@@ -37,7 +37,7 @@ pub struct ClientConfig {
     /// Region code for API requests (e.g., "US", "JP", "DE")
     pub region: String,
     /// Origin that replaces every Yahoo host, set by a provider endpoint override.
-    pub(crate) origin: Option<Arc<str>>,
+    pub origin: Option<Arc<str>>,
 }
 
 impl Default for ClientConfig {

@@ -46,9 +46,9 @@
 //! - Error mapping to [`crate::FinanceError`] variants
 //! - Full mockito test coverage (no API key needed to run tests)
 
-pub(crate) mod common;
-pub(crate) mod keys;
-pub(crate) mod singleton;
+pub mod common;
+pub mod keys;
+pub mod singleton;
 
 /// Alpha Vantage financial data API (requires `alphavantage` feature).
 #[cfg(feature = "alphavantage")]
@@ -68,7 +68,7 @@ pub(crate) mod coingecko;
 
 /// FRED economic data API (requires `fred` feature).
 #[cfg(feature = "fred")]
-pub(crate) mod fred;
+pub mod fred;
 
 /// World Bank Open Data global macro indicators (keyless, requires `worldbank` feature).
 #[cfg(feature = "worldbank")]
@@ -131,7 +131,7 @@ pub(crate) mod housetrades;
 pub(crate) mod senatetrades;
 
 /// SEC EDGAR API client (always available, requires init with contact email).
-pub(crate) mod edgar;
+pub mod edgar;
 
 /// Yahoo Finance API endpoints (always available — the canonical data source).
-pub(crate) mod yahoo;
+pub mod yahoo;

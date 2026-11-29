@@ -6,13 +6,19 @@ use serde::Serialize;
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone, Serialize)]
 pub struct StockBarsRequest {
-    pub(crate) symbol: String,
-    pub(crate) from: String,
-    pub(crate) to: String,
-    pub(crate) timespan: String,
+    #[doc(hidden)]
+    pub symbol: String,
+    #[doc(hidden)]
+    pub from: String,
+    #[doc(hidden)]
+    pub to: String,
+    #[doc(hidden)]
+    pub timespan: String,
     pub(crate) adjustment: PriceAdjustment,
-    pub(crate) sort: SortType,
-    pub(crate) limit: u32,
+    #[doc(hidden)]
+    pub sort: SortType,
+    #[doc(hidden)]
+    pub limit: u32,
 }
 
 impl StockBarsRequest {
@@ -111,11 +117,13 @@ impl StockBarsRequest {
     }
 
     #[cfg(any(feature = "polygon", feature = "fmp"))]
-    pub(crate) fn split_adjusted(&self) -> bool {
+    #[doc(hidden)]
+    pub fn split_adjusted(&self) -> bool {
         self.adjustment == PriceAdjustment::SplitAdjusted
     }
 
-    pub(crate) fn sort_param(&self) -> &'static str {
+    #[doc(hidden)]
+    pub fn sort_param(&self) -> &'static str {
         match self.sort {
             SortType::Asc => "asc",
             SortType::Desc => "desc",

@@ -28,7 +28,7 @@ const YAHOO_WS_URL: &str = "wss://streamer.finance.yahoo.com/?version=2";
 const HEARTBEAT_INTERVAL_SECS: u64 = 15;
 
 /// Real-time price source backed by Yahoo Finance's WebSocket.
-pub(crate) struct YahooStreamSource;
+pub struct YahooStreamSource;
 
 #[async_trait::async_trait]
 impl StreamSource<PriceUpdate> for YahooStreamSource {

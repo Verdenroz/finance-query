@@ -10,7 +10,7 @@ use super::{
 use crate::error::Result;
 use crate::models::filings::ProviderFilings;
 
-pub(crate) struct EdgarProvider;
+pub struct EdgarProvider;
 
 impl ProviderCore for EdgarProvider {
     fn id(&self) -> super::Provider {

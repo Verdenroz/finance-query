@@ -8,7 +8,7 @@ use crate::error::Result;
 use crate::init;
 use crate::models::discovery::reference::{ExchangeInfo, SymbolMatch};
 
-pub(crate) struct LocalExchangeProvider;
+pub struct LocalExchangeProvider;
 
 impl ProviderCore for LocalExchangeProvider {
     fn id(&self) -> super::Provider {
