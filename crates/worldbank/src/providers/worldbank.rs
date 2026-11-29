@@ -3,7 +3,8 @@
 use super::{EconomicProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct WorldBankProvider;
+#[doc(hidden)]
+pub struct WorldBankProvider;
 
 impl ProviderCore for WorldBankProvider {
     fn id(&self) -> super::Provider {

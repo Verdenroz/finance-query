@@ -1754,14 +1754,32 @@ dependencies = [
 name = "finance-query-bls"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-cftc"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1846,7 +1864,16 @@ dependencies = [
 name = "finance-query-fiscaldata"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1873,7 +1900,16 @@ dependencies = [
 name = "finance-query-frankfurter"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1989,7 +2025,15 @@ dependencies = [
 name = "finance-query-worldbank"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

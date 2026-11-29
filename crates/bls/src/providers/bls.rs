@@ -5,7 +5,8 @@
 use super::{EconomicProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct BlsProvider;
+#[doc(hidden)]
+pub struct BlsProvider;
 
 impl ProviderCore for BlsProvider {
     fn id(&self) -> super::Provider {
