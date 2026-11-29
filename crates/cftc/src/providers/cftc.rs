@@ -8,7 +8,8 @@
 use super::{FuturesProvider, Operation, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct CftcProvider;
+#[doc(hidden)]
+pub struct CftcProvider;
 
 impl ProviderCore for CftcProvider {
     fn id(&self) -> super::Provider {
