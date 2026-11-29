@@ -1,7 +1,7 @@
 //! The core crate's `adapters` and `providers` stay provider-neutral, and
 //! `adapters/common` must not know which providers exist.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
