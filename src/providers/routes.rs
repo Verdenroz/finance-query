@@ -15,6 +15,7 @@ pub enum Fetch {
     Parallel,
 }
 
+/// The providers tried for one capability, in order, and how they are fetched.
 #[derive(Debug)]
 pub struct Route {
     pub providers: Vec<Provider>,
