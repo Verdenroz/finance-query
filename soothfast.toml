@@ -162,7 +162,7 @@ struct = "PricingData"
 ci = false
 inputs = [".github/workflows/ci.yml"]
 ignore = [
-  "*.md", "docs/**", "monitoring/**", ".github/**", "sdks/**", "v1/**", "fuzz/**", "proto/**",
+  "*.md", "monitoring/**", ".github/**", "sdks/**", "v1/**", "fuzz/**", "proto/**",
   "Makefile", "Caddyfile", "docker-compose*.yml", "**/Dockerfile", "deny.toml", "server.json",
   "LICENSE", ".dockerignore",
 ]
