@@ -67,19 +67,23 @@ pub(crate) mod coingecko;
 
 /// World Bank Open Data global macro indicators (keyless, requires `worldbank` feature).
 #[cfg(feature = "worldbank")]
-pub(crate) mod worldbank;
+#[allow(unused_imports)]
+pub(crate) use finance_query_worldbank::adapters::worldbank;
 
 /// US Treasury FiscalData federal fiscal statistics (keyless, requires `fiscaldata` feature).
 #[cfg(feature = "fiscaldata")]
-pub(crate) mod fiscaldata;
+#[allow(unused_imports)]
+pub(crate) use finance_query_fiscaldata::adapters::fiscaldata;
 
 /// BLS labor and inflation statistics (keyless v1 / keyed v2, requires `bls` feature).
 #[cfg(feature = "bls")]
-pub(crate) mod bls;
+#[allow(unused_imports)]
+pub(crate) use finance_query_bls::adapters::bls;
 
 /// Frankfurter ECB reference exchange rates (keyless, requires `frankfurter` feature).
 #[cfg(feature = "frankfurter")]
-pub(crate) mod frankfurter;
+#[allow(unused_imports)]
+pub(crate) use finance_query_frankfurter::adapters::frankfurter;
 
 /// Binance public market data (keyless, requires `binance` feature).
 #[cfg(feature = "binance")]
@@ -108,7 +112,7 @@ pub(crate) use finance_query_gdelt::adapters::gdelt;
 
 /// CFTC Commitments of Traders futures positioning (keyless, requires `cftc` feature).
 #[cfg(feature = "cftc")]
-pub(crate) mod cftc;
+pub(crate) use finance_query_cftc::adapters::cftc;
 
 /// Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless, requires `nasdaq` feature).
 #[cfg(feature = "nasdaq")]
