@@ -211,10 +211,11 @@ jobs:
         env:
           RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links
         run: cargo doc --workspace --exclude finance-query-server --exclude finance-query-mcp --exclude docs-check --no-deps --features finance-query/full,finance-query-types/indicators,finance-query-types/dataframe,finance-query-backtesting/dataframe
-      # Internal crates must not show up in the facade's rendered docs.
+      # Unpublished crates must not show up in the facade's rendered docs;
+      # finance-query-types and finance-query-backtesting are published.
       - name: Check rustdoc for internal crate links
         run: |
-          if grep -rhoE 'href="[^"#]*finance_query_[a-z_]+/[^"]*"' target/doc/finance_query | grep -v /src/; then
+          if grep -rhoE 'href="[^"#]*finance_query_[a-z_]+/[^"]*"' target/doc/finance_query | grep -v /src/ | grep -vE 'finance_query_(types|backtesting)/'; then
             echo "::error::finance-query docs link into an internal crate; re-export those items from the facade"
             exit 1
           fi
