@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use crate::rate_limiter::RateLimiter;
 
+/// One provider's key and client settings, published for the duration of a dispatch call.
 #[derive(Clone)]
 pub struct ScopedKey {
     pub api_key: String,
