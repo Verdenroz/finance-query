@@ -91,11 +91,12 @@ pub(crate) mod kraken;
 
 /// FINRA daily short-sale volume (keyless, requires `finra` feature).
 #[cfg(feature = "finra")]
-pub(crate) mod finra;
+#[allow(unused_imports)]
+pub(crate) use finance_query_finra::adapters::finra;
 
 /// OpenFIGI security-identifier mapping (keyless, requires `openfigi` feature).
 #[cfg(feature = "openfigi")]
-pub(crate) mod openfigi;
+pub(crate) use finance_query_openfigi::adapters::openfigi;
 
 /// DefiLlama DeFi TVL and stablecoin data (keyless, requires `defi` feature).
 #[cfg(feature = "defi")]
@@ -103,7 +104,7 @@ pub(crate) mod defillama;
 
 /// GDELT DOC 2.0 global news search (keyless, requires `gdelt` feature).
 #[cfg(feature = "gdelt")]
-pub(crate) mod gdelt;
+pub(crate) use finance_query_gdelt::adapters::gdelt;
 
 /// CFTC Commitments of Traders futures positioning (keyless, requires `cftc` feature).
 #[cfg(feature = "cftc")]
@@ -111,11 +112,13 @@ pub(crate) mod cftc;
 
 /// Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless, requires `nasdaq` feature).
 #[cfg(feature = "nasdaq")]
-pub(crate) mod nasdaq;
+#[allow(unused_imports)]
+pub(crate) use finance_query_nasdaq::adapters::nasdaq;
 
 /// Wikipedia S&P 500 index-constituent table scraping (keyless, requires `wikipedia` feature).
 #[cfg(feature = "wikipedia")]
-pub(crate) mod wikipedia;
+#[allow(unused_imports)]
+pub(crate) use finance_query_wikipedia::adapters::wikipedia;
 
 /// House of Representatives PTR stock-trade disclosures (keyless, requires `housetrades` feature).
 #[cfg(feature = "housetrades")]

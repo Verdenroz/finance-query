@@ -18,7 +18,7 @@ pub(crate) mod congresstrades;
 #[cfg(feature = "defi")]
 pub(crate) mod defillama;
 #[cfg(feature = "finra")]
-pub(crate) mod finra;
+pub(crate) use finance_query_finra::providers::finra;
 #[cfg(feature = "fiscaldata")]
 pub(crate) mod fiscaldata;
 #[cfg(feature = "fmp")]
@@ -26,16 +26,16 @@ pub(crate) use finance_query_fmp::providers::fmp;
 #[cfg(feature = "frankfurter")]
 pub(crate) mod frankfurter;
 #[cfg(feature = "gdelt")]
-pub(crate) mod gdelt;
+pub(crate) use finance_query_gdelt::providers::gdelt;
 #[cfg(feature = "kraken")]
 pub(crate) mod kraken;
 #[cfg(feature = "nasdaq")]
-pub(crate) mod nasdaq;
+pub(crate) use finance_query_nasdaq::providers::nasdaq;
 #[cfg(feature = "polygon")]
 pub(crate) mod polygon;
 mod registry;
 #[cfg(feature = "wikipedia")]
-pub(crate) mod wikipedia;
+pub(crate) use finance_query_wikipedia::providers::wikipedia;
 #[cfg(feature = "worldbank")]
 pub(crate) mod worldbank;
 

@@ -1839,7 +1839,16 @@ dependencies = [
 name = "finance-query-finra"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1880,7 +1889,16 @@ dependencies = [
 name = "finance-query-gdelt"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1917,14 +1935,31 @@ dependencies = [
 name = "finance-query-nasdaq"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-openfigi"
 version = "3.4.0"
 dependencies = [
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1982,7 +2017,11 @@ dependencies = [
 name = "finance-query-wikipedia"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "tokio",
 ]
 
 [[package]]
