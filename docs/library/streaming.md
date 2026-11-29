@@ -7,7 +7,7 @@ Subscribe to live price updates via WebSocket. The streaming API uses a Flow-lik
 
 ## Quick Start
 
-```rust no_run covers=finance_query::streaming::pricing::PriceUpdate
+```rust no_run covers=finance_query::streaming::PriceUpdate
 use finance_query::streaming::PriceStream;
 use futures::StreamExt;
 
@@ -122,7 +122,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Each update yielded by the stream contains:
 
-<!-- soothfast:bind finance_query::streaming::pricing::PriceUpdate -->
+<!-- soothfast:bind finance_query::streaming::PriceUpdate -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -188,11 +188,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## News Streaming
 
-<!-- soothfast:bind finance_query::streaming::news::NewsStream -->
+<!-- soothfast:bind finance_query::streaming::NewsStream -->
 `NewsStream` gives RSS/Atom feeds (see [Feeds](feeds.md)) the same `Stream` interface as `PriceStream`. Since RSS/Atom has no server push, it works by polling the configured sources on an interval instead of holding a WebSocket connection — yielding an initial batch of entries on subscribe, then only newly-seen ones (deduplicated by URL) on each subsequent poll.
 <!-- /soothfast:bind -->
 
-```rust no_run covers=finance_query::streaming::news::NewsStream
+```rust no_run covers=finance_query::streaming::NewsStream
 use finance_query::streaming::NewsStream;
 use finance_query::feeds::FeedSource;
 use futures::StreamExt;
@@ -259,7 +259,7 @@ async fn main() {
 
 `AlertExt::alerts` wraps any `PriceStream` (or any `Stream<Item = PriceUpdate>`) and yields an `AlertEvent` only when a rule fires, so you stop filtering every tick by hand. Each `AlertRule` pairs a symbol with an `AlertCondition`; a rule fires once unless you call `repeating()`, which re-arms it whenever the condition stops holding.
 
-```rust no_run covers=finance_query::streaming::alerts::AlertEvent
+```rust no_run covers=finance_query::streaming::AlertEvent
 use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
 use futures::StreamExt;
 
@@ -286,7 +286,7 @@ If you already own a stream, `AlertEvaluator` applies the same rules to one tick
 <!-- soothfast:claim finance_query::alerts_evaluate.perfcnt.instructions < 58000 -->
 - Evaluating 32 ticks against five rules stays **under 58 thousand CPU instructions**, so the check is cheap enough to run on every tick.
 
-<!-- soothfast:bind finance_query::streaming::alerts::AlertEvent -->
+<!-- soothfast:bind finance_query::streaming::AlertEvent -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -300,7 +300,7 @@ If you already own a stream, `AlertEvaluator` applies the same rules to one tick
 
 `DepthStream` pushes level-2 order-book depth: the full ladder of price levels on each side, where `PriceUpdate` carries only the top of book. It is backed by Polygon's crypto level-2 feed, so pairs are crypto pairs such as `"BTC-USD"`. It needs the `polygon` feature and `POLYGON_API_KEY` in the environment.
 
-```rust no_run feature=polygon covers=finance_query::streaming::book::OrderBookUpdate
+```rust no_run feature=polygon covers=finance_query::streaming::OrderBookUpdate
 use finance_query::streaming::DepthStream;
 use futures::StreamExt;
 
@@ -317,7 +317,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `DepthStreamBuilder` sets the reconnect delay and attempt limit, and `add_pairs` / `remove_pairs` change the subscription after the stream starts.
 
-<!-- soothfast:bind finance_query::streaming::book::OrderBookUpdate -->
+<!-- soothfast:bind finance_query::streaming::OrderBookUpdate -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -335,7 +335,7 @@ Each `BookLevel` has a `price` and the total `size` resting at it. `best_bid`, `
 
 `TradeStream` pushes every executed trade print for the symbols you subscribe to, where `PriceStream` coalesces activity into a last-price tick. Use it for execution-quality and microstructure work. It needs the `polygon` feature and `POLYGON_API_KEY`.
 
-```rust no_run feature=polygon covers=finance_query::streaming::trades::TradeTick
+```rust no_run feature=polygon covers=finance_query::streaming::TradeTick
 use finance_query::streaming::TradeStream;
 use futures::StreamExt;
 
@@ -353,7 +353,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts.
 
-<!-- soothfast:bind finance_query::streaming::trades::TradeTick -->
+<!-- soothfast:bind finance_query::streaming::TradeTick -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -371,7 +371,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. It needs the `polygon` feature and `POLYGON_API_KEY`.
 
-```rust no_run feature=polygon covers=finance_query::streaming::options::OptionContractUpdate
+```rust no_run feature=polygon covers=finance_query::streaming::OptionContractUpdate
 use finance_query::streaming::OptionsChainStream;
 use futures::StreamExt;
 
@@ -388,7 +388,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `OptionsChainStreamBuilder::greeks_refresh` changes the snapshot interval, and `None` turns the snapshot off so only WebSocket fields arrive.
 
-<!-- soothfast:bind finance_query::streaming::options::OptionContractUpdate -->
+<!-- soothfast:bind finance_query::streaming::OptionContractUpdate -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -415,7 +415,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `EconomicStream` polls FRED series on an interval (15 minutes by default) and yields a `SeriesUpdate` only when a series' latest observation is new or revised. Macro data has no push transport, so this is a poll loop. It needs the `fred` feature and [`fred::init`](providers/fred.md).
 
-```rust no_run feature=fred covers=finance_query::streaming::economic::SeriesUpdate
+```rust no_run feature=fred covers=finance_query::streaming::SeriesUpdate
 use finance_query::streaming::EconomicStream;
 use futures::StreamExt;
 
@@ -431,7 +431,7 @@ async fn main() {
 
 `EconomicStreamBuilder::poll_interval` changes the interval, and `add_series` / `remove_series` change the subscription after the stream starts.
 
-<!-- soothfast:bind finance_query::streaming::economic::SeriesUpdate -->
+<!-- soothfast:bind finance_query::streaming::SeriesUpdate -->
 
 | Field | Type | Description |
 |-------|------|-------------|
