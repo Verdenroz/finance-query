@@ -1,10 +1,10 @@
 [package]
 name = "finance-query-mcp"
-version = "3.4.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "MCP server exposing finance-query tools to AI agents"
-license = "MIT"
-repository = "https://github.com/Verdenroz/finance-query"
+license.workspace = true
+repository.workspace = true
 publish = false
 
 [lib]
@@ -16,7 +16,7 @@ name = "fq-mcp"
 path = "src/main.rs"
 
 [dependencies]
-finance-query = { path = "..", features = [
+finance-query = { workspace = true, features = [
     "indicators",
     "fred",
     "crypto",
@@ -40,11 +40,11 @@ rmcp = { version = "3.9", features = [
 ] }
 
 # Async runtime
-tokio = { version = "1", features = ["full"] }
+tokio = { workspace = true, features = ["full"] }
 
 # Serialization
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 schemars = "1"
 
 # Error handling
@@ -58,7 +58,7 @@ lazy_static = "1.5"
 clap = { version = "4", features = ["derive", "env"] }
 
 # Logging
-tracing = "0.1"
+tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # Environment config

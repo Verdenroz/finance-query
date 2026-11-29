@@ -1,6 +1,6 @@
 [package]
 name = "docs-check"
 version = "0.0.0"
-edition = "2024"
+edition.workspace = true
 publish = false
-license = "MIT"
+license.workspace = true
