@@ -93,7 +93,7 @@ impl BlsClient {
             ),
             Tier::V2(_) => format!("{}/v2/timeseries/data/", self.base_url),
         };
-        debug!("BLS request ({}): {series_id}", self.tier.version());
+        debug!(target: log_target!(), "BLS request ({}): {series_id}", self.tier.version());
 
         let request = match &self.tier {
             Tier::V1 => self.http.get(&url),

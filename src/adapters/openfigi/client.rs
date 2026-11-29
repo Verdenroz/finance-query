@@ -60,7 +60,7 @@ impl OpenFigiClient {
         self.limiter.acquire().await;
 
         let url = format!("{}/mapping", self.base_url);
-        debug!("OpenFIGI request: {} job(s)", jobs.len());
+        debug!(target: log_target!(), "OpenFIGI request: {} job(s)", jobs.len());
 
         let mut request = self.http.post(&url).json(jobs);
         if let Some(key) = &self.api_key {

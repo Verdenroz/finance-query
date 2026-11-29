@@ -119,7 +119,7 @@ async fn fetch_direct(
     interval: Interval,
     range: TimeRange,
 ) -> Result<serde_json::Value> {
-    info!(
+    info!(target: log_target!(),
         "Fetching chart for {} ({}, {})",
         symbol,
         interval.as_str(),
@@ -154,7 +154,7 @@ async fn fetch_max_chunked(
     let earliest_data = fetch_direct(client, symbol, Interval::OneMonth, TimeRange::Max).await?;
     let earliest_timestamp = extract_earliest_timestamp(&earliest_data)?;
 
-    debug!(
+    debug!(target: log_target!(),
         "Detected earliest timestamp for {}: {} ({})",
         symbol,
         earliest_timestamp,
@@ -485,7 +485,7 @@ pub async fn fetch_with_dates(
 ) -> Result<serde_json::Value> {
     super::common::validate_symbol(symbol)?;
 
-    info!(
+    info!(target: log_target!(),
         "Fetching chart for {} ({}, period1={}, period2={})",
         symbol,
         interval.as_str(),

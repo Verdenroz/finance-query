@@ -22,6 +22,7 @@ mod fmp_page_progress;
 mod fmp_pages;
 mod init_macro;
 mod keyless_endpoints;
+mod log_targets;
 mod minute_bar_sources;
 mod polygon_filings;
 mod provider_handles;

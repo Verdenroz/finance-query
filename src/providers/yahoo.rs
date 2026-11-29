@@ -738,7 +738,7 @@ impl MarketProvider for YahooProvider {
             match crate::adapters::yahoo::market::sectors::fetch(client, sector).await {
                 Ok(data) => Some(sector_data_to_performance(data)),
                 Err(err) => {
-                    tracing::warn!("failed to fetch {sector:?} sector performance: {err}");
+                    tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector performance: {err}");
                     None
                 }
             }
@@ -796,7 +796,7 @@ impl MarketProvider for YahooProvider {
                     })
                 }),
                 Err(err) => {
-                    tracing::warn!("failed to fetch {sector:?} sector P/E: {err}");
+                    tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector P/E: {err}");
                     None
                 }
             }
@@ -971,7 +971,7 @@ impl DiscoveryProvider for YahooProvider {
                 details.sic_description = subs.sic_description;
             }
             Err(err) => {
-                tracing::debug!("no EDGAR submissions for {symbol}: {err}");
+                tracing::debug!(target: log_target!(), "no EDGAR submissions for {symbol}: {err}");
             }
         }
 

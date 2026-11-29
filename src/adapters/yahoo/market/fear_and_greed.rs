@@ -69,7 +69,7 @@ fn parse_history(resp: FearAndGreedApiResponse) -> Result<Vec<FearAndGreed>> {
             Ok(parsed) => entries.push(parsed),
             Err(e) if index == 0 => return Err(e),
             Err(e) => {
-                tracing::warn!(index, error = %e, "skipping unparseable fear and greed entry");
+                tracing::warn!(target: log_target!(), index, error = %e, "skipping unparseable fear and greed entry");
             }
         }
     }

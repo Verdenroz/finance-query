@@ -23,7 +23,7 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
         "{TREASURY_CSV_BASE}/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&submit=time+series+1"
     );
 
-    info!("Fetching Treasury yields for {year}");
+    info!(target: log_target!(), "Fetching Treasury yields for {year}");
 
     // Per-call client construction is intentional: treasury_yields is called at most
     // once per year-fetch, so connection-pool reuse provides no measurable benefit.

@@ -36,7 +36,7 @@ fn merge_sources(
         match result {
             Ok(mut rows) => trades.append(&mut rows),
             Err(e) => {
-                tracing::warn!("congressional trades source unavailable: {e}");
+                tracing::warn!(target: log_target!(), "congressional trades source unavailable: {e}");
                 last_err = Some(e);
             }
         }

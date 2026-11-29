@@ -111,7 +111,7 @@ pub async fn fetch_all_for_symbol(
                         transcript,
                     }),
                     Err(e) => {
-                        tracing::warn!(
+                        tracing::warn!(target: log_target!(),
                             "Failed to fetch transcript for Q{} {}: {}",
                             call.quarter.as_deref().unwrap_or("?"),
                             call.year.map(|y| y.to_string()).unwrap_or_default(),

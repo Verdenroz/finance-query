@@ -161,7 +161,7 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
     let client = build_client()?;
 
     for url in urls {
-        info!("Trying URL: {}", url);
+        info!(target: log_target!(), "Trying URL: {}", url);
 
         match client.get(&url).send().await {
             Ok(response) if response.status().is_success() => {
@@ -187,7 +187,7 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
 pub(crate) async fn scrape_general_news() -> Result<Vec<News>> {
     let url = "https://stockanalysis.com/news/";
 
-    info!("Fetching general news");
+    info!(target: log_target!(), "Fetching general news");
 
     let client = build_client()?;
 

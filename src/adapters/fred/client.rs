@@ -140,7 +140,7 @@ impl FredClient {
         let mut query: Vec<(&str, &str)> = vec![("api_key", &self.api_key), ("file_type", "json")];
         query.extend_from_slice(params);
 
-        debug!("FRED request: {path}");
+        debug!(target: log_target!(), "FRED request: {path}");
         let response = self
             .http
             .get(&url)

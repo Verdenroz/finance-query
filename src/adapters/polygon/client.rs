@@ -281,7 +281,7 @@ impl PolygonClient {
         let mut query: Vec<(&str, &str)> = vec![("apiKey", &self.api_key)];
         query.extend_from_slice(params);
 
-        debug!("Polygon request: {path}");
+        debug!(target: log_target!(), "Polygon request: {path}");
         let resp = self
             .http
             .get(&url)

@@ -82,7 +82,7 @@ impl YahooAuth {
     ///
     /// Allows specifying timeout and proxy settings for the HTTP client.
     pub async fn authenticate_with_config(config: &ClientConfig) -> Result<Self> {
-        info!("Starting Yahoo Finance authentication");
+        info!(target: log_target!(), "Starting Yahoo Finance authentication");
 
         // Create HTTP client with configuration
         let mut builder = reqwest::Client::builder()
@@ -96,7 +96,7 @@ impl YahooAuth {
 
         // Apply proxy if configured
         if let Some(proxy_url) = &config.proxy {
-            debug!("Configuring proxy: {}", proxy_url);
+            debug!(target: log_target!(), "Configuring proxy: {}", proxy_url);
             let proxy = Proxy::all(proxy_url)
                 .map_err(|e| FinanceError::InternalError(format!("Invalid proxy URL: {}", e)))?;
             builder = builder.proxy(proxy);
@@ -108,21 +108,21 @@ impl YahooAuth {
 
         // Visit fc.yahoo.com to establish session
         let (fc, crumb_url) = urls(config.origin.as_deref())?;
-        debug!("Visiting {} to establish session", fc);
+        debug!(target: log_target!(), "Visiting {} to establish session", fc);
         client.get(fc.as_ref()).send().await.map_err(|e| {
             FinanceError::InternalError(format!("Failed to establish session: {}", e))
         })?;
 
         // Try to get crumb from query1
-        debug!("Attempting to fetch crumb from query1");
+        debug!(target: log_target!(), "Attempting to fetch crumb from query1");
         let crumb = get_crumb(&client, &crumb_url).await.map_err(|e| {
-            warn!("Failed to fetch crumb: {}", e);
+            warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
             FinanceError::AuthenticationFailed {
                 context: format!("Failed to fetch crumb: {}", e),
             }
         })?;
 
-        info!("Successfully authenticated with Yahoo Finance");
+        info!(target: log_target!(), "Successfully authenticated with Yahoo Finance");
         Ok(Self {
             crumb: RwLock::new(crumb.into()),
             refresh_guard: tokio::sync::Mutex::new(()),
@@ -158,7 +158,7 @@ async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> 
         ));
     }
 
-    debug!(
+    debug!(target: log_target!(),
         "Successfully fetched crumb: {}",
         &crumb[..10.min(crumb.len())]
     );

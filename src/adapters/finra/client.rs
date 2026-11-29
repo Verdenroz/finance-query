@@ -65,7 +65,7 @@ impl FinraClient {
                 end_date: end,
             }],
         };
-        debug!("FINRA request: regShoDaily {symbol}");
+        debug!(target: log_target!(), "FINRA request: regShoDaily {symbol}");
 
         let resp = self
             .http

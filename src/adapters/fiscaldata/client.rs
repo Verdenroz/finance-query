@@ -101,7 +101,7 @@ impl FiscalDataClient {
             .await?;
 
         if meta.total_pages.is_some_and(|pages| pages > MAX_PAGES) {
-            warn!(
+            warn!(target: log_target!(),
                 "FiscalData series {}/{} has {} pages; truncated at {MAX_PAGES}",
                 query.dataset,
                 query.value_field,
@@ -164,7 +164,7 @@ impl FiscalDataClient {
             params.push(("filter", filter));
         }
 
-        debug!("FiscalData request: {url} page {page}");
+        debug!(target: log_target!(), "FiscalData request: {url} page {page}");
         let resp = self.http.get(&url).query(&params).send().await?;
         let status = resp.status();
         let bytes = resp.bytes().await?;

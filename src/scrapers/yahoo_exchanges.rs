@@ -14,7 +14,7 @@ const EXCHANGES_URL: &str = "https://help.yahoo.com/kb/finance-for-web/SLN2310.h
 ///
 /// Returns a list of exchanges with their suffixes and data delay information.
 pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
-    info!("Fetching exchanges from Yahoo Finance help page");
+    info!(target: log_target!(), "Fetching exchanges from Yahoo Finance help page");
 
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36")
@@ -75,7 +75,7 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
         });
     }
 
-    info!("Found {} exchanges", exchanges.len());
+    info!(target: log_target!(), "Found {} exchanges", exchanges.len());
     Ok(exchanges)
 }
 

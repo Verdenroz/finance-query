@@ -51,7 +51,7 @@ impl CftcClient {
         self.limiter.acquire().await;
 
         let where_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
-        debug!("CFTC request: {where_clause}");
+        debug!(target: log_target!(), "CFTC request: {where_clause}");
 
         let resp = self
             .http
