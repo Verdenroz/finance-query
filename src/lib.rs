@@ -203,54 +203,10 @@ pub mod openfigi {
     //! # }
     //! ```
 
-    use crate::error::Result;
+    pub use crate::adapters::openfigi::api::{
+        resolve, resolve_cusip, resolve_isin, resolve_many, resolve_many_with, resolve_sedol,
+    };
     pub use crate::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
-
-    /// Resolve a CUSIP to every instrument carrying it.
-    ///
-    /// Returns an empty list when the identifier is well-formed but matches
-    /// nothing; a malformed identifier is an error.
-    pub async fn resolve_cusip(cusip: &str) -> Result<Vec<SecurityMapping>> {
-        crate::adapters::openfigi::resolve(SecurityIdKind::Cusip, cusip).await
-    }
-
-    /// Resolve an ISIN to every instrument carrying it.
-    pub async fn resolve_isin(isin: &str) -> Result<Vec<SecurityMapping>> {
-        crate::adapters::openfigi::resolve(SecurityIdKind::Isin, isin).await
-    }
-
-    /// Resolve a SEDOL to every instrument carrying it.
-    pub async fn resolve_sedol(sedol: &str) -> Result<Vec<SecurityMapping>> {
-        crate::adapters::openfigi::resolve(SecurityIdKind::Sedol, sedol).await
-    }
-
-    /// Resolve an identifier of any supported [`SecurityIdKind`].
-    pub async fn resolve(kind: SecurityIdKind, id: &str) -> Result<Vec<SecurityMapping>> {
-        crate::adapters::openfigi::resolve(kind, id).await
-    }
-
-    /// Resolve many identifiers of the same kind in as few requests as
-    /// possible (OpenFIGI accepts 10 per request without a key).
-    ///
-    /// The result is positional: element `i` answers `ids[i]`, with an empty
-    /// list where nothing matched.
-    pub async fn resolve_many(
-        kind: SecurityIdKind,
-        ids: &[&str],
-    ) -> Result<Vec<Vec<SecurityMapping>>> {
-        crate::adapters::openfigi::resolve_many(kind, ids).await
-    }
-
-    /// [`resolve_many`] narrowed to one exchange code, optionally including
-    /// delisted equities. A ticker resolves to its current holder, so check a
-    /// returned name before trusting it for a delisted company.
-    pub async fn resolve_many_with(
-        kind: SecurityIdKind,
-        ids: &[&str],
-        filter: &MappingFilter,
-    ) -> Result<Vec<Vec<SecurityMapping>>> {
-        crate::adapters::openfigi::resolve_many_with(kind, ids, filter).await
-    }
 }
 
 #[cfg(feature = "defi")]
@@ -276,23 +232,10 @@ pub mod defi {
     //! # }
     //! ```
 
-    use crate::error::Result;
+    pub use crate::adapters::defillama::api::{chains, stablecoins};
     pub use crate::models::crypto::defi::{
         ChainAllocation, ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint,
     };
-
-    /// Fetch aggregate total value locked for every chain, largest first.
-    pub async fn chains() -> Result<Vec<ChainTvl>> {
-        crate::adapters::defillama::chains().await
-    }
-
-    /// Fetch circulating supply for every tracked stablecoin, largest first.
-    ///
-    /// Supplies are denominated in the coin's pegged asset — read `peg_type`
-    /// before summing across coins pegged to different currencies.
-    pub async fn stablecoins() -> Result<Vec<StablecoinSupply>> {
-        crate::adapters::defillama::stablecoins().await
-    }
 }
 
 pub mod feeds;

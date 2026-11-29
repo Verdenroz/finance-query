@@ -48,7 +48,7 @@ const ALLOWED_DIRS: &[&str] = &["src/streaming/polygon/"];
 
 /// `src/lib.rs` may re-export adapters (`pub use`) and wrap them in `__` items.
 /// These public wrappers, with their reference counts, are the rest.
-const LIB_WRAPPERS: &[(&str, usize)] = &[("adapters::openfigi", 6), ("adapters::defillama", 2)];
+const LIB_WRAPPERS: &[(&str, usize)] = &[];
 
 /// Files in `adapters/common` that still name a provider or provider feature,
 /// with their violation counts. These modules stay feature-gated until
