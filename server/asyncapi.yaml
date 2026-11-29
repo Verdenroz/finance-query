@@ -23,8 +23,8 @@ channels:
     messages:
       PriceStreamMessage:
         $ref: "#/components/messages/PriceStreamMessage"
-      params_StreamCommand:
-        $ref: "#/components/messages/params_StreamCommand"
+      StreamCommand:
+        $ref: "#/components/messages/StreamCommand"
 operations:
   receiveFeedEntry:
     summary: Newly-seen RSS/Atom feed entries as the server polls each source.
@@ -53,7 +53,7 @@ operations:
     channel:
       $ref: "#/channels/v2Stream"
     messages:
-      - $ref: "#/channels/v2Stream/messages/params_StreamCommand"
+      - $ref: "#/channels/v2Stream/messages/StreamCommand"
 components:
   messages:
     FeedStreamCommand:
@@ -65,9 +65,9 @@ components:
     PriceStreamMessage:
       payload:
         $ref: "#/components/schemas/PriceStreamMessage"
-    params_StreamCommand:
+    StreamCommand:
       payload:
-        $ref: "#/components/schemas/params_StreamCommand"
+        $ref: "#/components/schemas/StreamCommand"
   schemas:
     AlertCondition:
       description: A predicate over incoming price ticks.
@@ -339,6 +339,25 @@ components:
         - lastMarket
         - circulatingSupply
         - marketCap
+    StreamCommand:
+      description: "Inbound control message for `/v2/stream`."
+      type: object
+      properties:
+        alerts:
+          description: "Replace the connection's alert rule set. While a non-empty rule set is\nactive the server sends alert events instead of raw price updates;\nsend an empty array to revert to raw ticks. Symbols named by rules\nare subscribed automatically."
+          type: array
+          items:
+            $ref: "#/components/schemas/WsAlertRule"
+        subscribe:
+          description: Ticker symbols to subscribe to.
+          type: array
+          items:
+            type: string
+        unsubscribe:
+          description: Ticker symbols to unsubscribe from.
+          type: array
+          items:
+            type: string
     WsAlertRule:
       description: One alert rule as sent over the wire.
       type: object
@@ -360,25 +379,6 @@ components:
         - symbol
         - condition
         - value
-    params_StreamCommand:
-      description: "Inbound control message for `/v2/stream`."
-      type: object
-      properties:
-        alerts:
-          description: "Replace the connection's alert rule set. While a non-empty rule set is\nactive the server sends alert events instead of raw price updates;\nsend an empty array to revert to raw ticks. Symbols named by rules\nare subscribed automatically."
-          type: array
-          items:
-            $ref: "#/components/schemas/WsAlertRule"
-        subscribe:
-          description: Ticker symbols to subscribe to.
-          type: array
-          items:
-            type: string
-        unsubscribe:
-          description: Ticker symbols to unsubscribe from.
-          type: array
-          items:
-            type: string
     pricing_QuoteType:
       description: Quote type enumeration
       type: string
