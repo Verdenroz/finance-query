@@ -210,7 +210,7 @@ async fn run_feed_loop(
                             }
                         }
                     }
-                    Err(e) => warn!("news stream poll failed: {e}"),
+                    Err(e) => warn!(target: log_target!(), "news stream poll failed: {e}"),
                 }
             }
             cmd = command_rx.recv() => {

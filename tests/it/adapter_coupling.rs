@@ -51,13 +51,8 @@ const ALLOWED_DIRS: &[&str] = &["src/streaming/polygon/"];
 const LIB_WRAPPERS: &[(&str, usize)] = &[];
 
 /// Files in `adapters/common` that still name a provider or provider feature,
-/// with their violation counts. These modules stay feature-gated until
-/// `adapters/common` becomes `core::support` (`#[doc(hidden)] pub`), which
-/// removes their dead-code lints. Lower a count when it shrinks; never raise one.
-const COMMON_PENDING: &[(&str, usize)] = &[
-    ("src/adapters/common/keyed.rs", 18),
-    ("src/adapters/common/mod.rs", 15),
-];
+/// with their violation counts. Lower a count when it shrinks; never raise one.
+const COMMON_PENDING: &[(&str, usize)] = &[];
 
 /// Files still calling provider adapters directly, with their reference counts.
 /// Lower a count when it shrinks; never raise one or add a file.

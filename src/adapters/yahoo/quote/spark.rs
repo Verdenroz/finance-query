@@ -52,7 +52,7 @@ pub async fn fetch(
     }
 
     let symbols_joined = symbols.join(",");
-    info!(
+    info!(target: log_target!(),
         "Fetching spark for {} symbols ({}, {})",
         symbols.len(),
         interval.as_str(),

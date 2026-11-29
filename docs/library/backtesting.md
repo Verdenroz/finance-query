@@ -252,9 +252,9 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 Customize backtesting behavior with `BacktestConfig`:
 
-<!-- soothfast:bind finance_query::backtesting::config::BacktestConfig -->
+<!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
-```rust no_run feature=backtesting covers=finance_query::backtesting::config::BacktestConfig
+```rust no_run feature=backtesting covers=finance_query::backtesting::BacktestConfig
 use finance_query::backtesting::{BacktestConfig, PositionSizing, SmaCrossover};
 use finance_query::{Interval, Ticker, TimeRange};
 
@@ -416,11 +416,11 @@ the active scheme, though they do draw on leveraged buying power.
 
 ## Offline Backtesting
 
-<!-- soothfast:bind finance_query::backtesting::engine::BacktestEngine -->
+<!-- soothfast:bind finance_query::backtesting::BacktestEngine -->
 `Ticker::backtest` is a thin wrapper: it fetches chart data (and dividends), then hands the candles to `BacktestEngine`. You can drive the engine directly on any candle slice — your own database, another provider, or a synthetic series — with no network at all. This example runs as a real test:
 <!-- /soothfast:bind -->
 
-```rust capture-output feature=backtesting covers=finance_query::backtesting::engine::BacktestEngine,finance_query::bt_sma_crossover
+```rust capture-output feature=backtesting covers=finance_query::backtesting::BacktestEngine,finance_query::bt_sma_crossover
 use finance_query::backtesting::{BacktestConfig, BacktestEngine, SmaCrossover};
 use finance_query::{Candle, init};
 

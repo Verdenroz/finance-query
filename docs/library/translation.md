@@ -127,11 +127,11 @@ async fn main() {
 
 ## Language Tags
 
-<!-- soothfast:bind finance_query::translation::lang::Lang -->
+<!-- soothfast:bind finance_query::translation::Lang -->
 Targets are BCP 47 language tags, parsed and normalized by `Lang`. This
 example runs as a real test:
 
-```rust capture-output feature=translation covers=finance_query::translation::lang::Lang
+```rust capture-output feature=translation covers=finance_query::translation::Lang
 use finance_query::translation::Lang;
 
 let lang = Lang::parse("zh-TW").unwrap();
@@ -231,7 +231,7 @@ client-side, or warm the cache ahead of time.
 
 Plug any translation engine (e.g. a hosted API) by implementing `TranslationBackend` (requires the [`async-trait`](https://crates.io/crates/async-trait) crate) and registering it process-wide. A custom backend takes precedence over the built-in offline backend:
 
-```rust capture-output feature=translation covers=finance_query::translation::backend::TranslationBackend
+```rust capture-output feature=translation covers=finance_query::translation::TranslationBackend
 use finance_query::translation::{self, Lang, TranslationBackend};
 use std::sync::Arc;
 
@@ -272,7 +272,7 @@ async fn main() {
 ["Quantum flux capacitor"]
 ```
 
-<!-- soothfast:bind finance_query::translation::backend::TranslationBackend -->
+<!-- soothfast:bind finance_query::translation::TranslationBackend -->
 Inputs are English and may contain multiple sentences; implementations must return one translated string per input, preserving order. Results are memoized process-wide, so repeated fields (e.g. the same sector name across symbols) hit the backend only once.
 <!-- /soothfast:bind -->
 

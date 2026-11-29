@@ -131,7 +131,7 @@ pub(crate) async fn fetch_bytes(
         });
     }
 
-    info!("Searching for: {} (options: {:?})", query, options);
+    info!(target: log_target!(), "Searching for: {} (options: {:?})", query, options);
 
     let quotes_count = options.quotes_count.to_string();
     let news_count = options.news_count.to_string();

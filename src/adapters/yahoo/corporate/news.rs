@@ -22,8 +22,6 @@ pub(crate) async fn fetch_news(symbol: &str) -> Result<Vec<News>> {
                 img: n.img,
                 time: n.time,
                 provider_id: Some(Provider::Yahoo),
-                #[cfg(feature = "sentiment")]
-                sentiment: None,
             })
         })
         .collect())

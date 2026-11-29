@@ -10,7 +10,7 @@ use crate::models::chart::{Candle, Chart, ChartMeta};
 use crate::providers::Provider;
 
 /// How an exchange names itself in canonical chart metadata.
-pub(crate) struct CryptoExchange {
+pub struct CryptoExchange {
     /// The routed provider the candles came from.
     pub provider: Provider,
     /// Uppercase exchange code (e.g. `"BINANCE"`).
@@ -23,7 +23,7 @@ pub(crate) struct CryptoExchange {
 ///
 /// `quote_currency` is the pair's quote asset in the library's spelling — each
 /// exchange derives it from its own market symbol before calling.
-pub(crate) fn crypto_chart(
+pub fn crypto_chart(
     exchange: &CryptoExchange,
     symbol: &str,
     quote_currency: Option<String>,

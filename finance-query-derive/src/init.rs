@@ -1,7 +1,8 @@
 use proc_macro2::{TokenStream, TokenTree};
-use quote::{ToTokens, format_ident, quote};
+use quote::{ToTokens, format_ident, quote, quote_spanned};
 use syn::{
-    Attribute, Data, DataEnum, DataStruct, DeriveInput, Fields, FieldsNamed, GenericParam, Variant,
+    Attribute, Data, DataEnum, DataStruct, DeriveInput, Field, Fields, FieldsNamed, GenericParam,
+    Variant, spanned::Spanned,
 };
 
 pub(crate) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
@@ -29,9 +30,12 @@ fn expand_struct(input: &DeriveInput, data: &DataStruct) -> syn::Result<TokenStr
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let decls = field_decls(named, quote!(pub))?;
     let moves = named.named.iter().map(|f| {
-        let cfgs = cfg_attrs(&f.attrs);
         let ident = &f.ident;
-        quote! { #(#cfgs)* #ident: init.#ident }
+        if is_gated(f) {
+            gated_default(f)
+        } else {
+            quote! { #ident: init.#ident }
+        }
     });
 
     Ok(quote! {
@@ -86,12 +90,19 @@ fn expand_enum(input: &DeriveInput, data: &DataEnum) -> syn::Result<TokenStream>
     let arms = variants.iter().map(|(v, named)| {
         let cfgs = cfg_attrs(&v.attrs);
         let ident = &v.ident;
-        let fields = named.named.iter().map(|f| {
-            let cfgs = cfg_attrs(&f.attrs);
+        let fields = named
+            .named
+            .iter()
+            .filter(|f| !is_gated(f))
+            .map(|f| &f.ident);
+        let moved = named.named.iter().map(|f| {
             let ident = &f.ident;
-            quote! { #(#cfgs)* #ident }
+            if is_gated(f) {
+                gated_default(f)
+            } else {
+                quote! { #ident }
+            }
         });
-        let moved = fields.clone();
         quote! {
             #(#cfgs)*
             #init::#ident { #(#fields,)* } => Self::#ident { #(#moved,)* }
@@ -148,12 +159,23 @@ fn cfg_attrs(attrs: &[Attribute]) -> impl Iterator<Item = &Attribute> + Clone {
     attrs.iter().filter(|a| a.path().is_ident("cfg"))
 }
 
+fn is_gated(field: &Field) -> bool {
+    cfg_attrs(&field.attrs).next().is_some()
+}
+
+fn gated_default(field: &Field) -> TokenStream {
+    let cfgs = cfg_attrs(&field.attrs);
+    let ident = &field.ident;
+    let default = quote_spanned! { field.ty.span() => ::core::default::Default::default() };
+    quote! { #(#cfgs)* #ident: #default }
+}
+
 fn field_decls(named: &FieldsNamed, vis: TokenStream) -> syn::Result<Vec<TokenStream>> {
     named
         .named
         .iter()
+        .filter(|f| !is_gated(f))
         .map(|f| {
-            let cfgs = cfg_attrs(&f.attrs);
             let ident = &f.ident;
             let ty = &f.ty;
             if mentions_self(ty.to_token_stream()) {
@@ -162,7 +184,7 @@ fn field_decls(named: &FieldsNamed, vis: TokenStream) -> syn::Result<Vec<TokenSt
                     "Init: field types may not mention `Self`; spell the type out",
                 ));
             }
-            Ok(quote! { #(#cfgs)* #vis #ident: #ty })
+            Ok(quote! { #vis #ident: #ty })
         })
         .collect()
 }

@@ -84,7 +84,7 @@ pub(crate) async fn fetch_sector_performance_history(
         {
             Ok(chart) => Some((sector, daily_changes(&chart.candles))),
             Err(err) => {
-                tracing::warn!("failed to fetch {ticker} sector-ETF chart: {err}");
+                tracing::warn!(target: log_target!(), "failed to fetch {ticker} sector-ETF chart: {err}");
                 None
             }
         }

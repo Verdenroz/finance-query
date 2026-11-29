@@ -56,7 +56,7 @@ impl CoinGeckoClient {
             "{base}/coins/markets?vs_currency={vs_currency}&order=market_cap_desc&per_page={per_page}&page=1&sparkline=false"
         );
 
-        debug!("CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
+        debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
@@ -71,7 +71,7 @@ impl CoinGeckoClient {
             "{base}/coins/markets?vs_currency={vs_currency}&ids={id}&order=market_cap_desc&per_page=1&page=1&sparkline=false"
         );
 
-        debug!("CoinGecko request: coin(id={id})");
+        debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         let mut list: Vec<CoinQuote> = resp.json().await?;
@@ -97,7 +97,7 @@ impl CoinGeckoClient {
 
         let base = &self.base_url;
         let url = format!("{base}/coins/{id}/ohlc?vs_currency={vs_currency}&days={days}");
-        debug!("CoinGecko request: ohlc(id={id}, vs={vs_currency}, days={days})");
+        debug!(target: log_target!(), "CoinGecko request: ohlc(id={id}, vs={vs_currency}, days={days})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
@@ -109,7 +109,7 @@ impl CoinGeckoClient {
 
         let base = &self.base_url;
         let url = format!("{base}/search");
-        debug!("CoinGecko request: search(query={query})");
+        debug!(target: log_target!(), "CoinGecko request: search(query={query})");
         let resp = self
             .http
             .get(&url)
@@ -126,7 +126,7 @@ impl CoinGeckoClient {
 
         let base = &self.base_url;
         let url = format!("{base}/search/trending");
-        debug!("CoinGecko request: trending()");
+        debug!(target: log_target!(), "CoinGecko request: trending()");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
@@ -138,7 +138,7 @@ impl CoinGeckoClient {
 
         let base = &self.base_url;
         let url = format!("{base}/global");
-        debug!("CoinGecko request: global()");
+        debug!(target: log_target!(), "CoinGecko request: global()");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)

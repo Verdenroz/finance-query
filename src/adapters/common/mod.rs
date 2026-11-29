@@ -6,36 +6,30 @@ use reqwest::StatusCode;
 use crate::error::{FinanceError, Result};
 
 /// Coin id / ticker vocabulary shared by the keyless crypto exchanges.
-#[cfg(any(feature = "binance", feature = "kraken"))]
+#[allow(dead_code)] // only feature-gated adapters call it
 pub(crate) mod coins;
 
 /// Canonical chart assembly shared by the keyless crypto exchanges.
-#[cfg(any(feature = "binance", feature = "kraken"))]
+#[allow(dead_code)]
 pub(crate) mod crypto_chart;
 
 /// `YYYY-MM-DD` date-range parsing shared by calendar-style adapters.
 pub(crate) mod date_range;
 
 /// Error hygiene shared by the adapters that carry an API key.
-#[cfg(any(
-    feature = "alphavantage",
-    feature = "bls",
-    feature = "fmp",
-    feature = "fred",
-    feature = "polygon"
-))]
+#[allow(dead_code)]
 pub(crate) mod keyed;
 
 /// Numeric parsing shared by the macro-data adapters.
-#[cfg(any(feature = "bls", feature = "fiscaldata"))]
+#[allow(dead_code)]
 pub(crate) mod numbers;
 
 /// Period-label resolution shared by the macro-data adapters.
-#[cfg(any(feature = "bls", feature = "worldbank"))]
+#[allow(dead_code)]
 pub(crate) mod periods;
 
 /// Percent-string parsing shared by the adapters that report `"N%"` values.
-#[cfg(any(feature = "alphavantage", feature = "fmp"))]
+#[allow(dead_code)]
 pub(crate) mod percent;
 
 /// TLS-pinned WebSocket connect shared by the streaming sources.

@@ -134,7 +134,7 @@ pub(crate) async fn fetch_results(
         });
     }
 
-    info!(
+    info!(target: log_target!(),
         "Looking up: {} (type: {}, count: {}, include_logo: {})",
         query, options.lookup_type, options.count, options.include_logo
     );
@@ -206,7 +206,7 @@ async fn enrich_with_logos(
         return Ok(json);
     }
 
-    info!("Fetching logos for {} symbols", symbols.len());
+    info!(target: log_target!(), "Fetching logos for {} symbols", symbols.len());
 
     // Fetch logos from quotes endpoint
     let symbol_refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();

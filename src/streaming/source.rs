@@ -16,7 +16,8 @@ use tracing::{error, info};
 use super::client::{StreamError, StreamResult};
 
 /// Tells the caller starting a stream that its first session connected.
-pub(crate) struct Ready {
+#[doc(hidden)]
+pub struct Ready {
     first: Option<oneshot::Sender<StreamResult<()>>>,
     permanent: bool,
     last_error: watch::Sender<Option<StreamError>>,
@@ -24,7 +25,7 @@ pub(crate) struct Ready {
 
 impl Ready {
     /// Report the connection as established. Only the first call has an effect.
-    pub(crate) fn signal(&mut self) {
+    pub fn signal(&mut self) {
         if let Some(tx) = self.first.take() {
             let _ = tx.send(Ok(()));
         }
@@ -32,7 +33,7 @@ impl Ready {
 
     /// Mark the failure being returned as one a retry cannot fix (bad
     /// certificate, rejected credentials), so a pending start fails at once.
-    pub(crate) fn permanent(&mut self) {
+    pub fn permanent(&mut self) {
         self.permanent = true;
     }
 
@@ -44,7 +45,8 @@ impl Ready {
 }
 
 /// Commands sent to a running streaming session.
-pub(crate) enum StreamCommand {
+#[doc(hidden)]
+pub enum StreamCommand {
     /// Add symbols to the subscription.
     Subscribe(Vec<String>),
     /// Remove symbols from the subscription.
@@ -59,7 +61,8 @@ pub(crate) enum StreamCommand {
 /// of type `T` onto `broadcast_tx`. Reconnection and the public stream API are
 /// provided generically by [`run_stream_loop`].
 #[async_trait::async_trait]
-pub(crate) trait StreamSource<T>: Send + Sync + 'static
+#[doc(hidden)]
+pub trait StreamSource<T>: Send + Sync + 'static
 where
     T: Clone + Send + 'static,
 {
@@ -98,7 +101,8 @@ where
 /// (`start_attempts` within `start_timeout`) so a caller awaiting a stream's
 /// start is never held indefinitely.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct ReconnectConfig {
+#[doc(hidden)]
+pub struct ReconnectConfig {
     base_delay: Duration,
     max_delay: Duration,
     multiplier: f64,
@@ -110,7 +114,7 @@ pub(crate) struct ReconnectConfig {
 }
 
 impl ReconnectConfig {
-    pub(crate) fn new(base_delay: Duration) -> Self {
+    pub fn new(base_delay: Duration) -> Self {
         Self {
             base_delay,
             max_delay: Duration::from_secs(60),
@@ -123,7 +127,7 @@ impl ReconnectConfig {
         }
     }
 
-    pub(crate) fn start_timeout(&self) -> Duration {
+    pub fn start_timeout(&self) -> Duration {
         self.start_timeout
     }
 
@@ -138,7 +142,7 @@ impl ReconnectConfig {
     /// Bound the stream's start. Test hook; production uses 3 attempts
     /// within 30s.
     #[cfg(test)]
-    pub(crate) fn start_bound(mut self, attempts: u32, timeout: Duration) -> Self {
+    pub fn start_bound(mut self, attempts: u32, timeout: Duration) -> Self {
         self.start_attempts = attempts;
         self.start_timeout = timeout;
         self
@@ -146,7 +150,7 @@ impl ReconnectConfig {
 
     /// Cap the number of consecutive reconnect attempts before the loop gives
     /// up and ends. `None` (the default) retries forever.
-    pub(crate) fn max_attempts(mut self, max: Option<u32>) -> Self {
+    pub fn max_attempts(mut self, max: Option<u32>) -> Self {
         self.max_attempts = max;
         self
     }
@@ -154,7 +158,7 @@ impl ReconnectConfig {
     /// How long a session must stay up before its failure resets the attempt
     /// counter. Test hook — production uses the 60s default.
     #[cfg(test)]
-    pub(crate) fn healthy_after(mut self, healthy_after: Duration) -> Self {
+    pub fn healthy_after(mut self, healthy_after: Duration) -> Self {
         self.healthy_after = healthy_after;
         self
     }
@@ -182,7 +186,8 @@ impl ReconnectConfig {
 /// delay would let a source that accepts the connection and then fails a few
 /// seconds in — auth rejection, subscription error, idle kill — reset the
 /// counter every cycle and reconnect forever despite `max_attempts`.
-pub(crate) async fn run_stream_loop<T>(
+#[doc(hidden)]
+pub async fn run_stream_loop<T>(
     source: Arc<dyn StreamSource<T>>,
     initial_symbols: Vec<String>,
     broadcast_tx: broadcast::Sender<T>,
@@ -211,7 +216,7 @@ where
             .await
         {
             Ok(()) => {
-                info!("{} stream closed gracefully", source.id());
+                info!(target: log_target!(), "{} stream closed gracefully", source.id());
                 break;
             }
             Err(e) => {
@@ -221,7 +226,7 @@ where
                 let abandoned = ready.first.as_ref().is_some_and(|tx| tx.is_closed());
                 if starting && (ready.permanent || abandoned) {
                     ready.fail(&e);
-                    error!("{} stream error: {}, not retrying", source.id(), e);
+                    error!(target: log_target!(), "{} stream error: {}, not retrying", source.id(), e);
                     break;
                 }
                 if starting && ready.first.is_none() {
@@ -234,7 +239,7 @@ where
                     attempt = 0;
                 }
                 if ready.first.is_some() && attempt + 1 >= reconnect.start_attempts() {
-                    error!(
+                    error!(target: log_target!(),
                         "{} stream error: {}, giving up after {} start attempts",
                         source.id(),
                         e,
@@ -246,7 +251,7 @@ where
                 if let Some(max) = reconnect.max_attempts
                     && attempt >= max
                 {
-                    error!(
+                    error!(target: log_target!(),
                         "{} stream error: {}, giving up after {} reconnect attempts",
                         source.id(),
                         e,
@@ -255,7 +260,7 @@ where
                     break;
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
-                error!(
+                error!(target: log_target!(),
                     "{} stream error: {}, reconnecting in {:.1}s (attempt {})...",
                     source.id(),
                     e,
@@ -275,7 +280,8 @@ where
 ///
 /// Returns the symbols that actually changed state, so sources only send
 /// wire-level (un)subscribes for real deltas. `Close` returns `None`.
-pub(crate) async fn apply_command(
+#[doc(hidden)]
+pub async fn apply_command(
     command: &StreamCommand,
     subscriptions: &Arc<RwLock<HashSet<String>>>,
 ) -> Option<Vec<String>> {

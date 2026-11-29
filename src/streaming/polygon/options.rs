@@ -195,7 +195,7 @@ async fn refresh_snapshots(
                             let _ = sender.send(update);
                         }
                     }
-                    Err(e) => warn!("options snapshot refresh failed for {underlying}: {e}"),
+                    Err(e) => warn!(target: log_target!(), "options snapshot refresh failed for {underlying}: {e}"),
                 }
             })
             .await;

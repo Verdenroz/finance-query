@@ -6,8 +6,11 @@
 //! WebSocket client in the crate.
 
 mod book;
+mod book_stream;
 mod options;
+mod options_stream;
 mod price;
+mod trade_stream;
 mod trades;
 
 use std::collections::{HashMap, HashSet};
@@ -23,6 +26,10 @@ use crate::error::FinanceError;
 
 use super::client::{StreamError, StreamResult};
 use super::source::{Ready, StreamCommand, apply_command};
+
+pub use book_stream::{DepthStream, DepthStreamBuilder};
+pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
+pub use trade_stream::{TradeStream, TradeStreamBuilder};
 
 pub(crate) use book::PolygonBookSource;
 pub(crate) use options::PolygonOptionsSource;
@@ -215,7 +222,7 @@ where
         })?;
 
     let sender = stream.sender();
-    info!("Connected to Polygon {} cluster", class.label());
+    info!(target: log_target!(), "Connected to Polygon {} cluster", class.label());
     ready.signal();
 
     loop {
@@ -228,8 +235,8 @@ where
                     )));
                 };
                 match msg {
-                    PolygonMessage::Status(status) => debug!("polygon status: {status}"),
-                    PolygonMessage::Unknown(raw) => warn!("unparsed polygon frame: {raw}"),
+                    PolygonMessage::Status(status) => debug!(target: log_target!(), "polygon status: {status}"),
+                    PolygonMessage::Unknown(raw) => warn!(target: log_target!(), "unparsed polygon frame: {raw}"),
                     msg => {
                         for item in handler.on_event(msg) {
                             let _ = broadcast_tx.send(item);

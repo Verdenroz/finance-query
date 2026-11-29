@@ -163,14 +163,14 @@ where
                 }
             }
             Some(_) => {
-                tracing::debug!(
+                tracing::debug!(target: log_target!(),
                     lang = %lang_code,
                     count = pending.len(),
                     "translation backend does not support this language; leaving free-form text untranslated"
                 );
             }
             None => {
-                tracing::debug!(
+                tracing::debug!(target: log_target!(),
                     lang = %lang_code,
                     count = pending.len(),
                     "no translation backend available; leaving free-form text untranslated"

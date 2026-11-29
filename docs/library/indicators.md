@@ -105,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example runs as a real test — no network needed:
 
-```rust capture-output feature=indicators covers=finance_query::indicators::macd::MacdResult
+```rust capture-output feature=indicators covers=finance_query::MacdResult
 use finance_query::indicators::{macd, rsi, sma};
 
 // Any price series works; with live data use the Chart convenience
@@ -142,7 +142,7 @@ MACD Line: -2.1479
 
 Some indicators return multiple series in a result struct. Here's how to use them with direct functions (this example also runs as a real test):
 
-```rust capture-output feature=indicators covers=finance_query::indicators::bollinger::BollingerBands
+```rust capture-output feature=indicators covers=finance_query::BollingerBands
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
 // Synthetic OHLC series — with live data: chart.close_prices() etc.
@@ -200,8 +200,8 @@ MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 
 Direct indicator functions return these result types:
 
-<!-- soothfast:bind finance_query::indicators::macd::MacdResult -->
-<!-- soothfast:bind finance_query::indicators::bollinger::BollingerBands -->
+<!-- soothfast:bind finance_query::MacdResult -->
+<!-- soothfast:bind finance_query::BollingerBands -->
 
 - **Simple indicators** (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
 - **MACD**: `MacdResult { macd_line, signal_line, histogram }`
@@ -367,7 +367,7 @@ The scan makes exactly one allocation — the output vector — regardless of ho
 
 **Pattern catalogue:**
 
-<!-- soothfast:bind finance_query::indicators::patterns::CandlePattern -->
+<!-- soothfast:bind finance_query::CandlePattern -->
 
 | Bars | Pattern | Signal |
 |------|---------|--------|
@@ -405,7 +405,7 @@ The scan makes exactly one allocation — the output vector — regardless of ho
 
 Every pattern maps to a `PatternSentiment` (`Bullish`, `Bearish`, or `Neutral`), so signal vectors can be summarized without matching on individual variants. This example runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::indicators::patterns::CandlePattern
+```rust capture-output feature=indicators covers=finance_query::CandlePattern
 use finance_query::indicators::{CandlePattern, PatternSentiment};
 
 // `signals` has the shape returned by `patterns()` / `chart.patterns()`

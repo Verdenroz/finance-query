@@ -44,14 +44,14 @@ impl HouseTradesClient {
     pub(super) async fn fetch_year_archive(&self, year: i32) -> Result<Vec<u8>> {
         self.limiter.acquire().await;
         let url = format!("{}/public_disc/financial-pdfs/{year}FD.zip", self.base_url);
-        debug!("House disclosures request: {year}FD.zip");
+        debug!(target: log_target!(), "House disclosures request: {year}FD.zip");
         self.fetch_bytes(&url).await
     }
 
     pub(super) async fn fetch_filing_pdf(&self, year: i32, doc_id: &str) -> Result<Vec<u8>> {
         self.limiter.acquire().await;
         let url = format!("{}/public_disc/ptr-pdfs/{year}/{doc_id}.pdf", self.base_url);
-        debug!("House disclosures request: ptr-pdfs/{year}/{doc_id}.pdf");
+        debug!(target: log_target!(), "House disclosures request: ptr-pdfs/{year}/{doc_id}.pdf");
         self.fetch_bytes(&url).await
     }
 

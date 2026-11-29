@@ -93,7 +93,7 @@ impl KrakenClient {
     ) -> Result<T> {
         self.limiter.acquire().await;
         let url = format!("{}/{endpoint}", self.base_url);
-        debug!("Kraken request: {endpoint} {pair}");
+        debug!(target: log_target!(), "Kraken request: {endpoint} {pair}");
 
         let resp = self.http.get(&url).query(params).send().await?;
         let status = resp.status();
