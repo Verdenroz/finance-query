@@ -81,19 +81,15 @@ fn generic_struct_keeps_params_and_bounds() {
 }
 
 #[test]
-fn field_cfgs_are_kept() {
-    let built: Cfgd = Fields::<Cfgd> {
-        always: 1,
-        only_test: 2,
-    }
-    .into();
-    assert_eq!(built.only_test, 2);
+fn cfg_gated_fields_default_outside_the_companion() {
+    let built: Cfgd = Fields::<Cfgd> { always: 1 }.into();
+    assert_eq!(built.only_test, 0);
 }
 
 #[test]
 fn enum_companion_covers_non_exhaustive_variants_only() {
-    let wide: Kind = KindFields::Wide { a: 1, b: 2 }.into();
-    assert_eq!(wide, Kind::Wide { a: 1, b: 2 });
+    let wide: Kind = KindFields::Wide { a: 1 }.into();
+    assert_eq!(wide, Kind::Wide { a: 1, b: 0 });
     let narrow: Kind = KindFields::Narrow { d: None }.into();
     assert_eq!(narrow, Kind::Narrow { d: None });
 }

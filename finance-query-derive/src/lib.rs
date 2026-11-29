@@ -481,7 +481,7 @@ pub fn derive_format_convert(input: TokenStream) -> TokenStream {
 /// Derive macro that generates the hidden exhaustive initializer behind `init!`.
 ///
 /// For `struct X { .. }` it emits `#[doc(hidden)] pub struct __XInit { .. }` with every
-/// field public, `impl From<__XInit> for X`, and `impl finance_query::__InitFields for X`
+/// ungated field public, `impl From<__XInit> for X`, and `impl finance_query::__InitFields for X`
 /// naming the initializer. For an enum it does the same with a `__XInit` enum holding
 /// one struct-like variant per `#[non_exhaustive]` variant of `X`. Unlike `X`, the
 /// initializer can be built with a struct literal from any crate, and the literal still
@@ -490,6 +490,22 @@ pub fn derive_format_convert(input: TokenStream) -> TokenStream {
 /// Only variants marked with a plain `#[non_exhaustive]` attribute and named fields get a
 /// companion variant. `cfg_attr(.., non_exhaustive)` and `cfg_attr(.., cfg(..))` forms are
 /// not recognized.
+///
+/// Fields carrying `#[cfg]` are left out of the initializer. The generated `From` fills them
+/// with `Default::default()` under the same cfg, so the cfg is only ever evaluated in the
+/// defining crate. Their types must implement `Default`:
+///
+/// ```compile_fail,E0277
+/// use finance_query_derive::Init;
+///
+/// struct NoDefault;
+///
+/// #[derive(Init)]
+/// struct Gated {
+///     #[cfg(all())]
+///     extra: NoDefault,
+/// }
+/// ```
 ///
 /// Field types may not mention `Self`, since the companion would resolve it to itself:
 ///
