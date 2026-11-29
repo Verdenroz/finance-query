@@ -66,6 +66,7 @@ const CHANNEL_CAPACITY: usize = 1024;
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::streaming::PriceStream;
 /// use futures::StreamExt;
 ///
@@ -98,6 +99,7 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -164,6 +166,7 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -185,6 +188,7 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

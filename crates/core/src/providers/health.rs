@@ -1,5 +1,5 @@
 //! Lightweight in-memory provider health tracking ([`ProviderHealth`]),
-//! exposed via [`crate::Providers::health`].
+//! exposed via `Providers::health`.
 
 use super::Provider;
 use std::collections::{HashMap, VecDeque};

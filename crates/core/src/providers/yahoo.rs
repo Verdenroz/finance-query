@@ -8,9 +8,7 @@ use super::{
     FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider, OptionsProvider,
     ProviderAdapter, ProviderCore, QuoteProvider,
 };
-#[cfg(test)]
-use crate::adapters::yahoo::client::ClientConfig;
-use crate::adapters::yahoo::client::YahooClient;
+use crate::adapters::yahoo::client::{ClientConfig, YahooClient};
 use crate::adapters::yahoo::session::LazySession;
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
@@ -18,19 +16,19 @@ use crate::init;
 use crate::providers::Operation;
 use std::sync::Arc;
 
-pub(crate) struct YahooProvider {
+#[doc(hidden)]
+pub struct YahooProvider {
     session: Arc<LazySession>,
 }
 
 impl YahooProvider {
-    pub(crate) fn new(session: Arc<LazySession>) -> Self {
+    pub fn new(session: Arc<LazySession>) -> Self {
         Self { session }
     }
 
     /// A provider whose session has not authenticated yet, for capability
     /// introspection; no request is made until a fetch needs the client.
-    #[cfg(test)]
-    pub(crate) fn unauthenticated() -> Self {
+    pub fn unauthenticated() -> Self {
         Self::new(Arc::new(LazySession::new(ClientConfig::default())))
     }
 

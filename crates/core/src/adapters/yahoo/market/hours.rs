@@ -14,6 +14,7 @@ use crate::models::market::hours::MarketHours;
 /// # Example
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// # let client = finance_query::YahooClient::new(Default::default()).await?;
 /// // Use client's default region

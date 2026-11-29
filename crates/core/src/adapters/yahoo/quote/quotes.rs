@@ -24,6 +24,7 @@ use tracing::info;
 /// # Example
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// # let client = finance_query::YahooClient::new(Default::default()).await?;
 /// use finance_query::endpoints::quotes;
@@ -66,6 +67,7 @@ pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serd
 /// # Example
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// # let client = finance_query::YahooClient::new(Default::default()).await?;
 /// use finance_query::endpoints::quotes;
@@ -538,7 +540,7 @@ mod tests {
     use crate::models::quote::Quote;
 
     const BATCH_FIXTURE: &[u8] =
-        include_bytes!("../../../../tests/fixtures/yahoo/batch_quote.json");
+        include_bytes!("../../../../../../tests/fixtures/yahoo/batch_quote.json");
 
     fn fixture_quotes() -> Vec<(String, Quote)> {
         parse_quotes_batch(BATCH_FIXTURE)

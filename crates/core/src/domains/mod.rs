@@ -1,6 +1,6 @@
 //! Domain-specific query handles — non-equity asset classes.
 //!
-//! These types are constructable only through [`Providers`](crate::Providers)
+//! These types are constructable only through `Providers`
 //! factory methods — they share the same provider connections and configuration.
 //!
 //! Each handle maps to a [`Capability`](crate::Capability) and routes through

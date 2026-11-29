@@ -1674,6 +1674,7 @@ dependencies = [
  "csv",
  "ct2rs",
  "finance-query-backtesting",
+ "finance-query-core",
  "finance-query-derive",
  "finance-query-types",
  "flate2",
@@ -1715,6 +1716,45 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "finance-query-core"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "chrono-tz",
+ "const_format",
+ "csv",
+ "ct2rs",
+ "finance-query-backtesting",
+ "finance-query-derive",
+ "finance-query-types",
+ "flate2",
+ "futures",
+ "mockito",
+ "percent-encoding",
+ "polars",
+ "prost",
+ "regex",
+ "reqwest 0.13.5",
+ "rustls",
+ "rustls-native-certs",
+ "ryu",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "syn 2.0.119",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tokio-test",
+ "tokio-tungstenite 0.28.0",
+ "tracing",
+ "vader_sentiment",
+ "zip",
 ]
 
 [[package]]

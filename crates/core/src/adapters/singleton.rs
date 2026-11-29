@@ -32,7 +32,7 @@ macro_rules! provider_singleton_state {
         struct $struct_name {
             api_key: ::std::string::String,
             timeout: ::std::time::Duration,
-            limiter: ::std::sync::Arc<$crate::rate_limiter::RateLimiter>,
+            limiter: ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>,
         }
 
         static $static_name: ::std::sync::OnceLock<$struct_name> = ::std::sync::OnceLock::new();
@@ -54,9 +54,9 @@ macro_rules! provider_singleton_state {
                 .set($struct_name {
                     api_key,
                     timeout,
-                    limiter: ::std::sync::Arc::new($crate::rate_limiter::RateLimiter::new(
-                        $rate_const,
-                    )),
+                    limiter: ::std::sync::Arc::new(
+                        $crate::support::rate_limiter::RateLimiter::new($rate_const),
+                    ),
                 })
                 .map_err(|_| $crate::error::FinanceError::InvalidParameter {
                     param: $provider_key.to_string(),
@@ -68,7 +68,7 @@ macro_rules! provider_singleton_state {
         /// health/budget introspection. `None` before `init`/
         /// `init_with_timeout` has been called.
         pub(crate) fn rate_limiter()
-        -> ::std::option::Option<::std::sync::Arc<$crate::rate_limiter::RateLimiter>> {
+        -> ::std::option::Option<::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>> {
             $static_name
                 .get()
                 .map(|s| ::std::sync::Arc::clone(&s.limiter))
@@ -101,7 +101,7 @@ macro_rules! provider_build_client {
         ///
         /// Used internally by all query functions.
         pub(crate) fn build_client() -> $crate::error::Result<$client_ty> {
-            if let Some(scoped) = $crate::adapters::keys::scoped_key($provider_key) {
+            if let Some(scoped) = $crate::support::keys::scoped_key($provider_key) {
                 let limiter = scoped.limiter($provider_key, $rate_const);
                 return <$builder>::new(&scoped.api_key)
                     .timeout(scoped.timeout)
@@ -114,9 +114,9 @@ macro_rules! provider_build_client {
                 let _ = $static_name.set($struct_name {
                     api_key: key,
                     timeout: ::std::time::Duration::from_secs(30),
-                    limiter: ::std::sync::Arc::new($crate::rate_limiter::RateLimiter::new(
-                        $rate_const,
-                    )),
+                    limiter: ::std::sync::Arc::new(
+                        $crate::support::rate_limiter::RateLimiter::new($rate_const),
+                    ),
                 });
             }
             let s = $static_name.get().ok_or_else(|| {
@@ -137,7 +137,7 @@ macro_rules! provider_build_client {
                 .timeout(::std::time::Duration::from_secs(5))
                 .base_url(base_url)
                 .build_with_limiter(::std::sync::Arc::new(
-                    $crate::rate_limiter::RateLimiter::new(100.0),
+                    $crate::support::rate_limiter::RateLimiter::new(100.0),
                 ))
         }
     };
@@ -155,14 +155,15 @@ macro_rules! provider_build_client {
 macro_rules! keyless_limiter {
     (rate = $rate_const:expr $(,)?) => {
         static SHARED_LIMITER: ::std::sync::OnceLock<
-            ::std::sync::Arc<$crate::rate_limiter::RateLimiter>,
+            ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>,
         > = ::std::sync::OnceLock::new();
 
         /// The process-global token bucket shared by every client this adapter
         /// builds, so pacing is respected across calls.
-        pub(crate) fn shared_limiter() -> ::std::sync::Arc<$crate::rate_limiter::RateLimiter> {
+        pub(crate) fn shared_limiter()
+        -> ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter> {
             ::std::sync::Arc::clone(SHARED_LIMITER.get_or_init(|| {
-                ::std::sync::Arc::new($crate::rate_limiter::RateLimiter::new($rate_const))
+                ::std::sync::Arc::new($crate::support::rate_limiter::RateLimiter::new($rate_const))
             }))
         }
     };

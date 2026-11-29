@@ -86,7 +86,7 @@ impl ProviderSet {
     }
 
     /// Snapshot recent health for every configured provider, in the order
-    /// they were added (see [`crate::Providers::health`]).
+    /// they were added (see `Providers::health`).
     pub fn health(&self) -> Vec<ProviderHealth> {
         self.providers
             .iter()

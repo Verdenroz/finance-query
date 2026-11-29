@@ -18,6 +18,7 @@
 //! # Quick Start
 //!
 //! ```no_run
+//! # use finance_query_core as finance_query;
 //! use finance_query::fred;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {

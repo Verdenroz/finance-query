@@ -1,6 +1,6 @@
 //! Cross-market snapshot handle.
 //!
-//! Created via [`Providers::snapshot`](crate::Providers::snapshot).
+//! Created via `Providers::snapshot`.
 
 use std::sync::Arc;
 
@@ -17,8 +17,6 @@ domain_handle! {
     /// `"X:BTCUSD"`, `"I:SPX"`, `"C:EURUSD"`, `"O:NCLH221014C00005000"`) and
     /// returns one flattened row each. Polygon is currently the only provider whose
     /// snapshot endpoint spans markets.
-    ///
-    /// Created via [`Providers::snapshot`](crate::Providers::snapshot).
     pub struct Snapshot
     caches: { cache: Vec<MarketSnapshot> }
 }

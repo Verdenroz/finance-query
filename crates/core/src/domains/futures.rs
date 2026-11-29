@@ -1,6 +1,6 @@
 //! Futures contract quote handle.
 //!
-//! Created via [`Providers::futures`](crate::Providers::futures).
+//! Created via `Providers::futures`.
 
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
@@ -8,8 +8,6 @@ use crate::models::chart::Chart;
 
 domain_handle! {
     /// A futures contract backed by configured data providers.
-    ///
-    /// Created via [`Providers::futures`](crate::Providers::futures).
     pub struct FuturesContract { symbol, symbol }
     cache: crate::models::futures::FuturesQuote, chart,
     extra: {

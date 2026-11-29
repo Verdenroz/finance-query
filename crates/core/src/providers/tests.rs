@@ -746,24 +746,6 @@ async fn route_with_parallel_overrides_a_sequential_default() {
     assert_eq!(chart_calls_under(routes).await, (1, 1));
 }
 
-#[tokio::test]
-async fn an_empty_api_key_is_rejected_at_build() {
-    let err = crate::Providers::builder()
-        .api_key(Provider::Yahoo, "   ")
-        .build()
-        .await
-        .expect_err("an empty key is refused");
-    assert!(matches!(err, FinanceError::InvalidParameter { .. }));
-}
-
-#[test]
-fn debug_names_keyed_providers_without_their_keys() {
-    let builder = crate::Providers::builder().api_key(Provider::Yahoo, "super-secret");
-    let rendered = format!("{builder:?}");
-    assert!(rendered.contains("yahoo"));
-    assert!(!rendered.contains("super-secret"));
-}
-
 struct KeyObservingProvider {
     id: Provider,
     seen: std::sync::Mutex<Option<Option<String>>>,

@@ -25,6 +25,7 @@
 //! # Example
 //!
 //! ```no_run
+//! # use finance_query_core as finance_query;
 //! use finance_query::Ticker;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -41,6 +42,7 @@
 //! explicitly:
 //!
 //! ```no_run
+//! # use finance_query_core as finance_query;
 //! use finance_query::{SearchOptions, finance, translation};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {

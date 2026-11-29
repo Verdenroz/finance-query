@@ -10,19 +10,22 @@ use crate::error::{FinanceError, Result};
 /// Keyed on identity, not `capabilities().contains(FILINGS)`: a provider may
 /// advertise FILINGS only to reach a secondary op (Alpha Vantage does, for
 /// insider trades), which would otherwise suppress the real filings source.
-pub(super) fn needs_edgar_injection(ids: &[Provider]) -> bool {
+#[doc(hidden)]
+pub fn needs_edgar_injection(ids: &[Provider]) -> bool {
     !ids.contains(&Provider::Edgar)
 }
 
 pub type Factory =
     fn(&ClientConfig, &mut Option<Arc<LazySession>>) -> Result<Arc<dyn ProviderAdapter>>;
 
+#[macro_export]
+#[doc(hidden)]
 macro_rules! plain {
     ($id:expr, $provider:expr) => {
-        ($id, |_, _| Ok(Arc::new($provider)))
+        ($id, |_, _| Ok(::std::sync::Arc::new($provider)))
     };
 }
-pub(super) use plain;
+pub use crate::plain;
 
 pub fn yahoo_factory(
     config: &ClientConfig,
@@ -50,7 +53,8 @@ pub const BUILTIN: &[(Provider, Factory)] = &[
     ),
 ];
 
-pub(super) fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Factory> {
+#[doc(hidden)]
+pub fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Factory> {
     registry
         .iter()
         .find_map(|(provider, factory)| (*provider == id).then_some(*factory))

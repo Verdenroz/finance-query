@@ -1,14 +1,12 @@
 //! SEC filing query handle.
 //!
-//! Created via [`Providers::filings`](crate::Providers::filings). Always
+//! Created via `Providers::filings`. Always
 //! available — backed by EDGAR (keyless) with optional Polygon fallback.
 
 use crate::error::Result;
 
 domain_handle! {
     /// SEC filing data backed by configured data providers.
-    ///
-    /// Created via [`Providers::filings`](crate::Providers::filings).
     pub struct Filings { symbol, symbol }
     cache: crate::models::filings::ProviderFilings
 }

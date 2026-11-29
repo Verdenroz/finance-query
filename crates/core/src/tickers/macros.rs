@@ -10,6 +10,7 @@
 /// # Usage
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// define_batch_response! {
 ///     /// Response containing quotes for multiple symbols.
 ///     BatchQuotesResponse => quotes: Quote
@@ -103,6 +104,7 @@ macro_rules! define_batch_response {
 /// # Example
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// pub async fn financials(
 ///     &self,
 ///     statement_type: StatementType,

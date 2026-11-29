@@ -91,6 +91,7 @@ impl std::str::FromStr for SortType {
 /// # Example
 ///
 /// ```
+/// # use finance_query_core as finance_query;
 /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
 ///
 /// // Find US large-cap value stocks
@@ -230,6 +231,7 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     /// # Example
     ///
     /// ```
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityField, EquityScreenerQuery};
     ///
     /// let query = EquityScreenerQuery::new()
@@ -273,6 +275,7 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     /// # Example
     ///
     /// ```
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
     ///
     /// let query = EquityScreenerQuery::new()
@@ -290,6 +293,7 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     /// # Example
     ///
     /// ```
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
     ///
     /// // Accept US or GB region
@@ -319,6 +323,7 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, average daily volume > 200K.
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -338,6 +343,7 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, forward dividend yield > 3%, average daily volume > 100K.
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -358,6 +364,7 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, market cap > $10B, positive EPS growth.
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

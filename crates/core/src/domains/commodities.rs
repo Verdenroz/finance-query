@@ -1,6 +1,6 @@
 //! Commodity price quote handle.
 //!
-//! Created via [`Providers::commodity`](crate::Providers::commodity).
+//! Created via `Providers::commodity`.
 
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
@@ -8,8 +8,6 @@ use crate::models::chart::Chart;
 
 domain_handle! {
     /// A commodity backed by configured data providers.
-    ///
-    /// Created via [`Providers::commodity`](crate::Providers::commodity).
     pub struct Commodity { symbol, symbol }
     cache: crate::models::commodities::CommodityQuote, chart
 }

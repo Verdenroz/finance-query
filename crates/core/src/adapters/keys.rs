@@ -1,4 +1,4 @@
-//! API keys scoped to one [`Providers`](crate::Providers) instance.
+//! API keys scoped to one `Providers` instance.
 //!
 //! The keyed adapters read their credentials from process-global
 //! [`OnceLock`](std::sync::OnceLock) singletons, which allows exactly one key

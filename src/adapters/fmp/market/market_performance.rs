@@ -218,6 +218,11 @@ pub async fn fetch_market_movers_response(
         MoverDirection::Gainers => stock_market_gainers().await?,
         MoverDirection::Losers => stock_market_losers().await?,
         MoverDirection::MostActive => stock_market_most_active().await?,
+        _ => {
+            return Err(
+                crate::providers::Operation::MarketMovers.not_supported(crate::Provider::Fmp)
+            );
+        }
     };
     Ok(movers
         .into_iter()

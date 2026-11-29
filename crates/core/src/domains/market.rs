@@ -1,7 +1,7 @@
 //! Market-wide calendar and performance handles.
 //!
-//! Created via [`Providers::calendar`](crate::Providers::calendar) and
-//! [`Providers::market`](crate::Providers::market).
+//! Created via `Providers::calendar` and
+//! `Providers::market`.
 
 use std::sync::Arc;
 
@@ -21,8 +21,6 @@ domain_handle! {
     /// Routes through [`Capability::CALENDAR`]. Unlike
     /// [`Ticker::calendar`](crate::Ticker::calendar), which builds a per-symbol
     /// timeline, these span the whole market over a date range.
-    ///
-    /// Created via [`Providers::calendar`](crate::Providers::calendar).
     pub struct MarketCalendar
     caches: { cache: Vec<MarketCalendarEntry> }
 }
@@ -101,8 +99,6 @@ impl MarketCalendar {
 /// Routes through [`crate::Capability::MARKET`]. Unlike [`crate::finance::sector`] and
 /// [`crate::finance::market_summary`] — Yahoo-only convenience shortcuts — these
 /// honour the configured provider priority.
-///
-/// Created via [`Providers::market`](crate::Providers::market).
 pub struct Market {
     providers: Arc<ProviderSet>,
 }

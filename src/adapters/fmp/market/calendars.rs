@@ -184,16 +184,6 @@ pub async fn fetch_market_calendar_response(
     };
 
     Ok(match kind {
-        // FMP serves neither; dispatch falls through to a provider that does
-        // (Polygon for holidays, Alpha Vantage for live status).
-        CalendarKind::MarketHoliday | CalendarKind::MarketStatus => {
-            let operation = Operation::from_calendar(kind);
-            return Err(crate::error::FinanceError::NotSupported {
-                provider: crate::Provider::Fmp,
-                operation,
-                candidates: operation.capability().candidate_providers(),
-            });
-        }
         CalendarKind::Earnings => earnings_calendar(from, to)
             .await?
             .into_iter()
@@ -283,6 +273,16 @@ pub async fn fetch_market_calendar_response(
                 )
             })
             .collect(),
+        // FMP serves neither; dispatch falls through to a provider that does
+        // (Polygon for holidays, Alpha Vantage for live status).
+        _ => {
+            let operation = Operation::from_calendar(kind);
+            return Err(crate::error::FinanceError::NotSupported {
+                provider: crate::Provider::Fmp,
+                operation,
+                candidates: operation.capability().candidate_providers(),
+            });
+        }
     })
 }
 

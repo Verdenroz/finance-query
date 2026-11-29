@@ -219,14 +219,14 @@ mod tests {
         use crate::models::quote::Quote;
 
         let summary_json: Value = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/yahoo/quote_summary_price.json"
+            "../../../../../../tests/fixtures/yahoo/quote_summary_price.json"
         ))
         .unwrap();
         let summary = parse_summary(summary_json, "AAPL").unwrap();
         let from_summary = Quote::from_response(&summary, None, None);
 
         let batch = parse_quotes_batch(include_bytes!(
-            "../../../../tests/fixtures/yahoo/batch_quote.json"
+            "../../../../../../tests/fixtures/yahoo/batch_quote.json"
         ))
         .unwrap();
         let from_batch = Quote::from_response(&batch[0].1, None, None);

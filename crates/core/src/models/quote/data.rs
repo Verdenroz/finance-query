@@ -26,6 +26,7 @@ use super::{
 ///
 /// Quote instances can only be obtained through the Ticker API:
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// # use finance_query::Ticker;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let ticker = Ticker::builder("AAPL").logo().build().await?;
@@ -49,6 +50,7 @@ use super::{
 ///
 /// With the `dataframe` feature enabled, call `.to_dataframe()` to convert to a polars DataFrame:
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// let df = quote.to_dataframe()?;
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize, FormatConvert, Init)]

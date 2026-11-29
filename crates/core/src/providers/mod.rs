@@ -1,53 +1,18 @@
 //! Multi-provider financial data aggregation.
 
 pub(crate) mod adapter;
-pub mod config;
 pub(crate) mod health;
 pub(crate) mod retry;
 
 #[cfg(test)]
 pub(crate) mod mock;
 
-#[cfg(feature = "alphavantage")]
-pub(crate) mod alphavantage;
-#[cfg(feature = "binance")]
-pub(crate) mod binance;
-#[cfg(feature = "bls")]
-pub(crate) mod bls;
-#[cfg(feature = "cftc")]
-pub(crate) mod cftc;
-#[cfg(feature = "crypto")]
-pub(crate) mod coingecko;
-#[cfg(any(feature = "housetrades", feature = "senatetrades"))]
-pub(crate) mod congresstrades;
-#[cfg(feature = "defi")]
-pub(crate) mod defillama;
 pub mod edgar;
-#[cfg(feature = "finra")]
-pub(crate) mod finra;
-#[cfg(feature = "fiscaldata")]
-pub(crate) mod fiscaldata;
-#[cfg(feature = "fmp")]
-pub(crate) mod fmp;
-#[cfg(feature = "frankfurter")]
-pub(crate) mod frankfurter;
 #[cfg(feature = "fred")]
 pub mod fred;
-#[cfg(feature = "gdelt")]
-pub(crate) mod gdelt;
-#[cfg(feature = "kraken")]
-pub(crate) mod kraken;
 pub mod local_exchanges;
 pub mod market_calendar;
-#[cfg(feature = "nasdaq")]
-pub(crate) mod nasdaq;
-#[cfg(feature = "polygon")]
-pub(crate) mod polygon;
 pub(crate) mod types;
-#[cfg(feature = "wikipedia")]
-pub(crate) mod wikipedia;
-#[cfg(feature = "worldbank")]
-pub(crate) mod worldbank;
 pub mod yahoo;
 mod yahoo_ttm;
 
@@ -68,10 +33,9 @@ pub mod build;
 mod convert;
 mod operation;
 mod page;
-mod registry;
 pub mod routes;
 mod set;
-pub(crate) mod statement_metrics;
+pub mod statement_metrics;
 mod stock_bars;
 pub mod stock_listing;
 
@@ -84,13 +48,10 @@ pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;
 pub use page::{PageCursor, ProviderPage};
-pub(crate) use registry::REGISTRY;
 pub use routes::{Fetch, Routes};
 pub use set::ProviderSet;
 pub use stock_bars::StockBarsRequest;
 pub use stock_listing::StockListingRequest;
 
-#[cfg(test)]
-mod registry_tests;
 #[cfg(test)]
 mod tests;

@@ -37,7 +37,7 @@ impl Greeks {
 ///
 /// Quote and trade fields arrive from the real-time WebSocket; `greeks`,
 /// `implied_volatility` and `open_interest` come from the periodic chain
-/// snapshot (see [`OptionsChainStreamBuilder::greeks_refresh`](crate::streaming::OptionsChainStreamBuilder::greeks_refresh)) because the
+/// snapshot (see `OptionsChainStreamBuilder::greeks_refresh`) because the
 /// real-time feed does not carry them.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

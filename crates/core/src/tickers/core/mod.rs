@@ -211,6 +211,7 @@ impl TickersBuilder {
     /// # Example
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// use finance_query::Tickers;
     /// use std::time::Duration;
@@ -252,7 +253,7 @@ impl TickersBuilder {
         self
     }
 
-    /// Pre-inject a shared provider set (used by [`Providers::tickers`]).
+    /// Pre-inject a shared provider set (used by `Providers::tickers`).
     ///
     /// Not part of the stable public API — see [`ProviderAdapter`](crate::ProviderAdapter).
     #[doc(hidden)]
@@ -340,6 +341,7 @@ impl TickersBuilder {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::Tickers;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -411,6 +413,7 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
+    /// # use finance_query_core as finance_query;
     /// use finance_query::Tickers;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -458,9 +461,9 @@ impl Tickers {
     ///
     /// # Panics
     ///
-    /// Panics if these tickers were created via [`Providers`](crate::Providers) with
+    /// Panics if these tickers were created via `Providers` with
     /// no Yahoo provider configured. For session sharing across multiple tickers,
-    /// prefer [`Providers::tickers`](crate::Providers::tickers) instead.
+    /// prefer `Providers::tickers` instead.
     pub fn client_handle(&self) -> ClientHandle {
         ClientHandle(
             self.providers

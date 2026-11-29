@@ -394,6 +394,7 @@ where
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
 /// use futures::StreamExt;
 ///

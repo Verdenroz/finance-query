@@ -152,6 +152,8 @@ where
 /// methods use, so everything else — the newtype, `resubscribe`, `close` and
 /// the `Stream` impl — is generated here instead of copied per file.
 #[cfg(any(feature = "polygon", feature = "fred"))]
+#[macro_export]
+#[doc(hidden)]
 macro_rules! stream_handle {
     (
         $(#[$attr:meta])*
@@ -161,7 +163,7 @@ macro_rules! stream_handle {
     ) => {
         $(#[$attr])*
         pub struct $name {
-            inner: $crate::streaming::handle::SourceStream<$item>,
+            inner: $crate::support::streaming::handle::SourceStream<$item>,
         }
 
         impl $name {
@@ -217,6 +219,8 @@ macro_rules! stream_handle {
 /// `Default` for a builder whose fields are `$field: Vec<String>`,
 /// `retry_delay: Duration` and `max_reconnect_attempts: Option<u32>`.
 #[cfg(feature = "polygon")]
+#[macro_export]
+#[doc(hidden)]
 macro_rules! stream_builder {
     ($builder:ident, $field:ident = $doc:literal) => {
         impl $builder {
@@ -257,6 +261,6 @@ macro_rules! stream_builder {
 }
 
 #[cfg(feature = "polygon")]
-pub(crate) use stream_builder;
+pub use crate::stream_builder;
 #[cfg(any(feature = "polygon", feature = "fred"))]
-pub(crate) use stream_handle;
+pub use crate::stream_handle;

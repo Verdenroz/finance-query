@@ -22,7 +22,7 @@ pub trait ProviderAdapter: ProviderCore {
 
     /// Best-effort estimate of remaining rate-limit budget — tokens
     /// currently available in this provider's own token bucket, for
-    /// [`crate::Providers::health`]. Peeking never consumes a
+    /// `Providers::health`. Peeking never consumes a
     /// token.
     ///
     /// `None` by default: providers with no local rate limiter to peek (e.g.
@@ -33,7 +33,7 @@ pub trait ProviderAdapter: ProviderCore {
     }
 
     /// Whether requests go to an origin set with
-    /// [`ProvidersBuilder::endpoint`](crate::ProvidersBuilder::endpoint).
+    /// `ProvidersBuilder::endpoint`.
     ///
     /// `false` by default, and the builder rejects an endpoint for a provider
     /// that would ignore it.
@@ -42,7 +42,7 @@ pub trait ProviderAdapter: ProviderCore {
     }
 
     /// Whether this provider's API-key budget follows
-    /// [`ProvidersBuilder::requests_per_minute`](crate::ProvidersBuilder::requests_per_minute).
+    /// `ProvidersBuilder::requests_per_minute`.
     ///
     /// `false` by default, and the builder rejects a budget for a provider that
     /// would ignore it.

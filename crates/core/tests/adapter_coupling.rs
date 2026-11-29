@@ -1,5 +1,5 @@
-//! Core code must not reach into provider adapters, and `adapters/common`
-//! must not know which providers exist.
+//! The core crate's `adapters` and `providers` stay provider-neutral, and
+//! `adapters/common` must not know which providers exist.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -8,21 +8,21 @@ use std::sync::OnceLock;
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Attribute, Expr, Item, ItemFn, ItemMod, ItemUse, LitStr, Macro, Token, UseTree};
+use syn::{Attribute, Expr, Item, ItemUse, LitStr, Macro, Token, UseTree};
 
-/// Modules of `src/adapters` that are not provider adapters. Edgar and Yahoo
-/// stay in core by design.
-const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar", "yahoo"];
+/// Modules of `crates/core/src/adapters` that are not provider adapters.
+/// Edgar, FRED and Yahoo stay in core by design.
+const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar", "fred", "yahoo"];
 
-/// Modules of `src/providers` that are not provider bridges. Edgar and Yahoo
-/// stay in core by design; the helper functions re-exported at the root are not
+/// Modules of `crates/core/src/providers` that are not provider bridges. Edgar,
+/// FRED and Yahoo stay in core by design; the helper functions re-exported at the root are not
 /// modules, so they never count.
 const PROVIDERS_NEUTRAL: &[&str] = &[
     "adapter",
     "build",
-    "config",
     "convert",
     "edgar",
+    "fred",
     "health",
     "local_exchanges",
     "market_calendar",
@@ -41,29 +41,10 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "yahoo_ttm",
 ];
 
-/// Files that may re-export adapters (`pub use`) and wrap them in `__` items.
-const FACADES: &[&str] = &["src/lib.rs", "src/finance.rs"];
-
-const ALLOWED_DIRS: &[&str] = &["src/streaming/polygon/"];
-
-/// `src/lib.rs` may re-export adapters (`pub use`) and wrap them in `__` items.
-/// These public wrappers, with their reference counts, are the rest.
-const LIB_WRAPPERS: &[(&str, usize)] = &[];
-
-/// Files in `adapters/common` that still name a provider or provider feature,
-/// with their violation counts. Lower a count when it shrinks; never raise one.
-const COMMON_PENDING: &[(&str, usize)] = &[];
-
-/// Files still calling provider adapters directly, with their reference counts.
-/// Lower a count when it shrinks; never raise one or add a file.
-const PENDING: &[(&str, usize)] = &[];
-
 #[derive(Default)]
 struct Names {
     adapters: BTreeSet<String>,
     providers: BTreeSet<String>,
-    /// Public `lib.rs` modules that re-export a provider adapter (`crate::fred`).
-    reexports: BTreeSet<String>,
     /// Cargo features gating a provider adapter or bridge.
     features: BTreeSet<String>,
 }
@@ -72,7 +53,6 @@ struct Names {
 enum Mode {
     Core,
     Common,
-    Lib,
 }
 
 enum End {
@@ -190,8 +170,8 @@ impl Names {
     fn derive() -> Self {
         let mut names = Names::default();
         for (module, neutral, set) in [
-            ("src/adapters/mod.rs", ADAPTERS_NEUTRAL, true),
-            ("src/providers/mod.rs", PROVIDERS_NEUTRAL, false),
+            ("../../src/adapters/mod.rs", ADAPTERS_NEUTRAL, true),
+            ("../../src/providers/mod.rs", PROVIDERS_NEUTRAL, false),
         ] {
             for (name, features) in bridges(module, neutral) {
                 names.features.extend(features);
@@ -200,22 +180,6 @@ impl Names {
                 } else {
                     names.providers.insert(name);
                 }
-            }
-        }
-        for item in &parse_at("src/lib.rs").items {
-            let Item::Mod(module) = item else { continue };
-            let Some((_, items)) = &module.content else {
-                continue;
-            };
-            let reexports_adapter = items.iter().any(|inner| match inner {
-                Item::Use(item) => use_paths(item).iter().any(|(segments, _)| {
-                    matches!(segments.as_slice(), [root, adapters, name, ..]
-                        if root == "crate" && adapters == "adapters" && names.adapters.contains(name))
-                }),
-                _ => false,
-            });
-            if reexports_adapter {
-                names.reexports.insert(module.ident.to_string());
             }
         }
         names
@@ -227,7 +191,6 @@ impl Names {
             .take_while(|segment| matches!(segment.as_str(), "crate" | "self" | "super"))
             .count();
         let (head, rest) = segments.split_at(lead);
-        let anchored = head.first().is_some_and(|segment| segment == "crate");
         let from_super = head.iter().any(|segment| segment == "super");
         let first = rest.first()?.as_str();
         match (first, rest.get(1)) {
@@ -242,7 +205,6 @@ impl Names {
                 End::Rename => Some(format!("{first} as alias")),
                 End::Plain => None,
             },
-            _ if anchored && self.reexports.contains(first) => Some(format!("crate::{first}")),
             _ if from_super && mode == Mode::Common && self.adapters.contains(first) => {
                 Some(format!("adapters::{first}"))
             }
@@ -262,17 +224,8 @@ struct Scanner<'a> {
     found: Vec<String>,
 }
 
-impl Scanner<'_> {
-    fn is_exempt(&self, ident: &syn::Ident) -> bool {
-        self.mode == Mode::Lib && ident.to_string().starts_with("__")
-    }
-}
-
 impl<'ast> Visit<'ast> for Scanner<'_> {
     fn visit_item_use(&mut self, item: &'ast ItemUse) {
-        if self.mode == Mode::Lib && matches!(item.vis, syn::Visibility::Public(_)) {
-            return;
-        }
         let mut seen = BTreeSet::new();
         for (segments, end) in use_paths(item) {
             if let Some(name) = self.names.resolve(&segments, &end, self.mode)
@@ -280,18 +233,6 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
             {
                 self.found.push(name);
             }
-        }
-    }
-
-    fn visit_item_fn(&mut self, item: &'ast ItemFn) {
-        if !self.is_exempt(&item.sig.ident) {
-            syn::visit::visit_item_fn(self, item);
-        }
-    }
-
-    fn visit_item_mod(&mut self, item: &'ast ItemMod) {
-        if !self.is_exempt(&item.ident) {
-            syn::visit::visit_item_mod(self, item);
         }
     }
 
@@ -357,73 +298,35 @@ fn scan_at(relative: &str, mode: Mode) -> Vec<String> {
     scan(&source, names(), mode)
 }
 
-fn lookup(list: &[(&str, usize)], key: &str) -> usize {
-    list.iter()
-        .find(|(name, _)| *name == key)
-        .map_or(0, |(_, count)| *count)
-}
-
-fn tally(found: &[String]) -> BTreeMap<&str, usize> {
-    let mut counts = BTreeMap::new();
-    for name in found {
-        *counts.entry(name.as_str()).or_insert(0) += 1;
-    }
-    counts
-}
-
-fn lowered(list: &[(&str, usize)], actual: impl Fn(&str) -> usize) -> Vec<String> {
-    list.iter()
-        .filter_map(|(key, allowed)| {
-            let now = actual(key);
-            (now < *allowed).then(|| format!("{key}: lower the count to {now}"))
+fn derived_mods(relative: &str) -> Vec<String> {
+    parse_at(relative)
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Mod(module) if module.content.is_none() => Some(module.ident.to_string()),
+            _ => None,
         })
         .collect()
 }
 
-fn exceeded(rel: &str, found: &[String], allowed: usize) -> Option<String> {
-    (found.len() > allowed).then(|| {
-        format!(
-            "{rel}: {} found, {allowed} allowed: {}",
-            found.len(),
-            found.join(", ")
-        )
-    })
-}
-
 #[test]
-fn core_code_does_not_call_provider_adapters() {
+fn core_module_lists_name_only_neutral_modules() {
     let mut offenders = Vec::new();
-    for facade in FACADES {
-        let found = scan_at(facade, Mode::Lib);
-        for (name, count) in tally(&found) {
-            let allowed = lookup(LIB_WRAPPERS, name);
-            if count > allowed {
-                offenders.push(format!("{facade}: {name} {count} found, {allowed} allowed"));
+    for (relative, neutral) in [
+        ("src/adapters/mod.rs", ADAPTERS_NEUTRAL),
+        ("src/providers/mod.rs", PROVIDERS_NEUTRAL),
+    ] {
+        for name in derived_mods(relative) {
+            if !neutral.contains(&name.as_str()) {
+                offenders.push(format!("{relative}: {name}"));
             }
-        }
-    }
-    for path in files_under("src") {
-        let rel = relative(&path);
-        let exempt = FACADES.contains(&rel.as_str())
-            || rel.starts_with("src/adapters/")
-            || rel.starts_with("src/providers/")
-            || ALLOWED_DIRS.iter().any(|dir| rel.starts_with(dir));
-        if !exempt {
-            let found = scan_at(&rel, Mode::Core);
-            offenders.extend(exceeded(&rel, &found, lookup(PENDING, &rel)));
         }
     }
     assert!(
         offenders.is_empty(),
-        "core code references provider adapters:\n{}",
+        "core names provider modules:\n{}",
         offenders.join("\n")
     );
-}
-
-#[test]
-fn pending_files_still_call_provider_adapters() {
-    let fixed = lowered(PENDING, |rel| scan_at(rel, Mode::Core).len());
-    assert!(fixed.is_empty(), "PENDING shrank:\n{}", fixed.join("\n"));
 }
 
 #[test]
@@ -432,7 +335,9 @@ fn adapters_common_is_provider_neutral() {
     for path in files_under("src/adapters/common") {
         let rel = relative(&path);
         let found = scan_at(&rel, Mode::Common);
-        offenders.extend(exceeded(&rel, &found, lookup(COMMON_PENDING, &rel)));
+        if !found.is_empty() {
+            offenders.push(format!("{rel}: {}", found.join(", ")));
+        }
     }
     assert!(
         offenders.is_empty(),
@@ -441,34 +346,11 @@ fn adapters_common_is_provider_neutral() {
     );
 }
 
-#[test]
-fn common_pending_files_are_still_feature_gated() {
-    let fixed = lowered(COMMON_PENDING, |rel| scan_at(rel, Mode::Common).len());
-    assert!(
-        fixed.is_empty(),
-        "COMMON_PENDING shrank:\n{}",
-        fixed.join("\n")
-    );
-}
-
-#[test]
-fn lib_wrappers_still_call_their_adapters() {
-    let lib = scan_at("src/lib.rs", Mode::Lib);
-    let counts = tally(&lib);
-    let fixed = lowered(LIB_WRAPPERS, |name| counts.get(name).copied().unwrap_or(0));
-    assert!(
-        fixed.is_empty(),
-        "LIB_WRAPPERS shrank:\n{}",
-        fixed.join("\n")
-    );
-}
-
 fn fixture() -> Names {
     let set = |items: &[&str]| items.iter().map(|s| s.to_string()).collect();
     Names {
         adapters: set(&["fmp", "polygon", "fred"]),
         providers: set(&["fmp", "bls", "kraken", "polygon"]),
-        reexports: set(&["fred", "crypto"]),
         features: set(&["fmp", "crypto"]),
     }
 }
@@ -482,11 +364,10 @@ fn found_in_common(source: &str) -> Vec<String> {
 }
 
 #[test]
-fn derived_names_cover_providers_and_reexports() {
+fn derived_names_cover_providers() {
     let names = names();
     assert!(names.adapters.contains("fmp") && !names.adapters.contains("edgar"));
     assert!(names.providers.contains("fmp") && !names.providers.contains("yahoo"));
-    assert!(names.reexports.contains("fred") && !names.reexports.contains("edgar"));
     assert!(names.features.contains("fmp") && !names.features.contains("dataframe"));
 }
 
@@ -562,12 +443,6 @@ fn scanner_ignores_docs_comments_and_strings() {
 }
 
 #[test]
-fn scanner_flags_a_reexport_path() {
-    assert_eq!(found("fn f() { crate::fred::series(); }"), ["crate::fred"]);
-    assert_eq!(found("use crate::crypto::{a, b};"), ["crate::crypto"]);
-}
-
-#[test]
 fn scanner_flags_paths_in_macro_arguments() {
     assert_eq!(
         found("fn f() { println!(\"{}\", crate::adapters::fmp::x()); }"),
@@ -625,12 +500,4 @@ fn scanner_flags_provider_bridges() {
         found("use crate::providers::{Capability, bls::BlsProvider, polygon};"),
         ["providers::bls", "providers::polygon"]
     );
-}
-
-#[test]
-fn lib_scan_exempts_pub_use_and_hidden_items() {
-    let source = "pub mod fmp { pub use crate::adapters::fmp::init; }\n\
-                  pub fn __fuzz() { crate::adapters::fmp::x(); }\n\
-                  pub fn wrap() { crate::adapters::polygon::x(); }";
-    assert_eq!(scan(source, &fixture(), Mode::Lib), ["adapters::polygon"]);
 }

@@ -4,6 +4,7 @@
 //! type-safe screener conditions with full IDE autocomplete:
 //!
 //! ```
+//! # use finance_query_core as finance_query;
 //! use finance_query::{EquityField, ScreenerFieldExt};
 //!
 //! let pe_filter     = EquityField::PeRatio.between(10.0, 25.0);
@@ -30,6 +31,7 @@ use serde::Serialize;
 /// # Example
 ///
 /// ```
+/// # use finance_query_core as finance_query;
 /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
 ///
 /// let query = EquityScreenerQuery::new()
@@ -500,6 +502,7 @@ impl ScreenerField for EquityField {
 /// # Example
 ///
 /// ```
+/// # use finance_query_core as finance_query;
 /// use finance_query::{FundField, FundScreenerQuery, ScreenerFieldExt};
 ///
 /// let query = FundScreenerQuery::new()

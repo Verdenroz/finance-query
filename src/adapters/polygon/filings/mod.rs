@@ -277,6 +277,7 @@ pub async fn fetch_filing_sections_response(
             })
         })
         .collect(),
+        _ => Vec::new(),
     };
     if sections.is_empty() {
         return Err(FinanceError::SymbolNotFound {

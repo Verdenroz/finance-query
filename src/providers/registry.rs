@@ -1,7 +1,5 @@
 //! Every provider bridge the facade can build.
 
-use std::sync::Arc;
-
 use super::build::{Factory, plain, yahoo_factory};
 use super::*;
 

@@ -1,6 +1,6 @@
 //! Stock market index quote handle.
 //!
-//! Created via [`Providers::index`](crate::Providers::index).
+//! Created via `Providers::index`.
 
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
@@ -8,8 +8,6 @@ use crate::models::chart::Chart;
 
 domain_handle! {
     /// A stock market index backed by configured data providers.
-    ///
-    /// Created via [`Providers::index`](crate::Providers::index).
     pub struct Index { symbol, symbol }
     cache: crate::models::indices::IndexQuote, chart
 }

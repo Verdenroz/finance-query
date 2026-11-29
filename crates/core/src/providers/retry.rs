@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 /// Retry policy for [`super::ProviderSet`] dispatch, opt-in via
-/// [`crate::Providers::builder`]`().`[`retry`](super::config::ProvidersBuilder::retry)`(..)`.
+/// `Providers::builder().retry(..)`.
 ///
 /// When configured, a candidate provider that returns
 /// [`FinanceError::RateLimited`](crate::error::FinanceError::RateLimited) is
@@ -18,23 +18,8 @@ use std::time::Duration;
 /// (auth failures, 5xx, not-found, ...) is left to the existing
 /// sequential/parallel provider fallback.
 ///
-/// **Default is no retry** — a [`Providers`](crate::Providers) built without
+/// **Default is no retry** — a `Providers` built without
 /// calling `.retry(..)` behaves exactly as before this policy existed.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::{Providers, RetryPolicy};
-/// use std::time::Duration;
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// let providers = Providers::builder()
-///     .retry(RetryPolicy::new(3).base_delay(Duration::from_millis(500)))
-///     .build()
-///     .await?;
-/// # Ok(())
-/// # }
-/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct RetryPolicy {

@@ -1,6 +1,6 @@
 //! Macro-economic indicator query handle.
 //!
-//! Created via [`Providers::economic`](crate::Providers::economic).
+//! Created via `Providers::economic`.
 
 use std::sync::Arc;
 
@@ -12,8 +12,6 @@ use crate::providers::{Capability, Operation, ProviderSet};
 
 domain_handle! {
     /// A macro-economic data series backed by configured data providers.
-    ///
-    /// Created via [`Providers::economic`](crate::Providers::economic).
     pub struct EconomicIndicator { series_id, series_id }
     cache: crate::models::economic::EconomicSeries
 }
@@ -67,8 +65,6 @@ impl EconomicIndicator {
 /// Routes through [`Capability::ECONOMIC`]. [`EconomicIndicator`] needs a
 /// series id you already know; this handle is how you find one. FRED serves
 /// the catalog searches; US Treasury FiscalData serves the auction methods.
-///
-/// Created via [`Providers::economic_catalog`](crate::Providers::economic_catalog).
 pub struct EconomicCatalog {
     providers: Arc<ProviderSet>,
 }

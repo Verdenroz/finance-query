@@ -21,6 +21,7 @@ use crate::models::fundamentals::FinancialStatement;
 /// # Example
 ///
 /// ```ignore
+/// # use finance_query_core as finance_query;
 /// use finance_query::{Ticker, StatementType, Frequency};
 ///
 /// let ticker = Ticker::new("AAPL").await?;

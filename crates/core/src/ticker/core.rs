@@ -54,6 +54,7 @@ type MapCache<K, V> = Arc<RwLock<HashMap<K, CacheEntry<V>>>>;
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::Ticker;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -122,7 +123,7 @@ impl TickerBuilder {
         self.config = c;
         self
     }
-    /// Pre-inject a shared provider set (used by [`Providers::ticker`](crate::Providers::ticker)).
+    /// Pre-inject a shared provider set (used by `Providers::ticker`).
     ///
     /// Not part of the stable public API — see [`ProviderAdapter`](crate::ProviderAdapter).
     #[doc(hidden)]
@@ -277,9 +278,9 @@ impl Ticker {
     ///
     /// # Panics
     ///
-    /// Panics if this ticker was created via [`Providers`](crate::Providers) with
+    /// Panics if this ticker was created via `Providers` with
     /// no Yahoo provider configured. For session sharing across multiple tickers,
-    /// prefer [`Providers::ticker`](crate::Providers::ticker) instead.
+    /// prefer `Providers::ticker` instead.
     pub fn client_handle(&self) -> ClientHandle {
         ClientHandle(
             self.providers

@@ -27,10 +27,8 @@ pub(crate) async fn fetch_index_constituents_response(
             let page = super::client()?.page_html(SP500_ARTICLE).await?;
             parse_sp500_constituents(&page)
         }
-        MajorIndex::Nasdaq100 | MajorIndex::DowJones => {
-            Err(crate::providers::Operation::IndexConstituents
-                .not_supported(crate::Provider::Wikipedia))
-        }
+        _ => Err(crate::providers::Operation::IndexConstituents
+            .not_supported(crate::Provider::Wikipedia)),
     }
 }
 
@@ -42,10 +40,8 @@ pub(crate) async fn fetch_index_constituent_changes_response(
             let page = super::client()?.page_html(SP500_CHANGES_ARTICLE).await?;
             parse_sp500_changes(&page)
         }
-        MajorIndex::Nasdaq100 | MajorIndex::DowJones => {
-            Err(crate::providers::Operation::IndexConstituentChanges
-                .not_supported(crate::Provider::Wikipedia))
-        }
+        _ => Err(crate::providers::Operation::IndexConstituentChanges
+            .not_supported(crate::Provider::Wikipedia)),
     }
 }
 

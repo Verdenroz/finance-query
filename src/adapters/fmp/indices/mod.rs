@@ -127,6 +127,11 @@ pub async fn fetch_index_constituents_response(
         MajorIndex::Sp500 => sp500_constituents().await?,
         MajorIndex::Nasdaq100 => nasdaq_constituents().await?,
         MajorIndex::DowJones => dow_constituents().await?,
+        _ => {
+            return Err(
+                crate::providers::Operation::IndexConstituents.not_supported(crate::Provider::Fmp)
+            );
+        }
     };
     Ok(dtos.into_iter().map(constituent_to_canonical).collect())
 }

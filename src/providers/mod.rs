@@ -1,0 +1,47 @@
+//! Multi-provider financial data aggregation.
+
+pub use finance_query_core::providers::*;
+
+#[cfg(feature = "alphavantage")]
+pub(crate) mod alphavantage;
+#[cfg(feature = "binance")]
+pub(crate) mod binance;
+#[cfg(feature = "bls")]
+pub(crate) mod bls;
+#[cfg(feature = "cftc")]
+pub(crate) mod cftc;
+#[cfg(feature = "crypto")]
+pub(crate) mod coingecko;
+pub mod config;
+#[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+pub(crate) mod congresstrades;
+#[cfg(feature = "defi")]
+pub(crate) mod defillama;
+#[cfg(feature = "finra")]
+pub(crate) mod finra;
+#[cfg(feature = "fiscaldata")]
+pub(crate) mod fiscaldata;
+#[cfg(feature = "fmp")]
+pub(crate) mod fmp;
+#[cfg(feature = "frankfurter")]
+pub(crate) mod frankfurter;
+#[cfg(feature = "gdelt")]
+pub(crate) mod gdelt;
+#[cfg(feature = "kraken")]
+pub(crate) mod kraken;
+#[cfg(feature = "nasdaq")]
+pub(crate) mod nasdaq;
+#[cfg(feature = "polygon")]
+pub(crate) mod polygon;
+mod registry;
+#[cfg(feature = "wikipedia")]
+pub(crate) mod wikipedia;
+#[cfg(feature = "worldbank")]
+pub(crate) mod worldbank;
+
+pub(crate) use registry::REGISTRY;
+
+#[cfg(test)]
+mod registry_tests;
+#[cfg(all(test, any(feature = "fmp", feature = "polygon")))]
+mod statement_metrics_tests;

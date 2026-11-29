@@ -80,6 +80,17 @@ pub fn canonicalize(
     out
 }
 
+/// Source field names `provider` renames for `statement_type`.
+#[doc(hidden)]
+pub fn source_keys(
+    provider: Provider,
+    statement_type: StatementType,
+) -> impl Iterator<Item = &'static str> {
+    table(provider, statement_type)
+        .iter()
+        .map(|entry| entry.from)
+}
+
 fn table(provider: Provider, statement_type: StatementType) -> Table {
     match (provider, statement_type) {
         (Provider::Yahoo, StatementType::CashFlow) => YAHOO_CASHFLOW,
@@ -272,44 +283,16 @@ mod tests {
         }
     }
 
-    #[cfg(any(feature = "fmp", feature = "polygon"))]
-    fn dto_keys<T: serde::de::DeserializeOwned + serde::Serialize>() -> BTreeSet<String> {
-        let blank: T = serde_json::from_value(serde_json::json!({})).unwrap();
-        serde_json::to_value(blank)
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect()
-    }
-
-    #[cfg(any(feature = "fmp", feature = "polygon"))]
-    fn assert_dtos_cover_table(provider: Provider, name: &str, dtos: [BTreeSet<String>; 3]) {
-        for (statement_type, keys) in STATEMENTS.into_iter().zip(dtos) {
-            let table = table(provider, statement_type);
-            assert_table_is_canonical(name, statement_type, table);
-            for Entry { from, .. } in table {
-                assert!(keys.contains(*from), "{statement_type:?}: {from}");
-            }
-        }
-    }
-
     #[cfg(feature = "fmp")]
     mod fmp {
         use super::*;
-        use crate::adapters::fmp::fundamentals::core::{
-            BalanceSheetDTO, CashFlowDTO, IncomeStatementDTO,
-        };
 
         #[test]
-        fn tables_are_canonical_and_name_real_fields() {
-            let dtos = [
-                dto_keys::<IncomeStatementDTO>(),
-                dto_keys::<BalanceSheetDTO>(),
-                dto_keys::<CashFlowDTO>(),
-            ];
-            assert_dtos_cover_table(Provider::Fmp, "fmp", dtos);
+        fn tables_are_canonical() {
+            for statement_type in STATEMENTS {
+                let table = table(Provider::Fmp, statement_type);
+                assert_table_is_canonical("fmp", statement_type, table);
+            }
         }
 
         #[test]
@@ -366,16 +349,13 @@ mod tests {
     #[cfg(feature = "polygon")]
     mod polygon {
         use super::*;
-        use crate::adapters::polygon::{BalanceSheetDTO, CashFlowStatementDTO, IncomeStatementDTO};
 
         #[test]
-        fn tables_are_canonical_and_name_real_fields() {
-            let dtos = [
-                dto_keys::<IncomeStatementDTO>(),
-                dto_keys::<BalanceSheetDTO>(),
-                dto_keys::<CashFlowStatementDTO>(),
-            ];
-            assert_dtos_cover_table(Provider::Polygon, "polygon", dtos);
+        fn tables_are_canonical() {
+            for statement_type in STATEMENTS {
+                let table = table(Provider::Polygon, statement_type);
+                assert_table_is_canonical("polygon", statement_type, table);
+            }
         }
 
         #[test]

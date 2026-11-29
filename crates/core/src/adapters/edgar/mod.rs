@@ -11,6 +11,7 @@
 //! Initialize once at application startup, then use anywhere:
 //!
 //! ```no_run
+//! # use finance_query_core as finance_query;
 //! use finance_query::edgar;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -88,6 +89,7 @@ static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -116,6 +118,7 @@ pub fn init(email: impl Into<String>) -> Result<()> {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 /// use std::time::Duration;
 ///
@@ -144,6 +147,7 @@ pub fn init_with_config(
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 /// use std::time::Duration;
 ///
@@ -257,6 +261,7 @@ fn is_dashed_accession(s: &str) -> bool {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -285,6 +290,7 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -307,6 +313,7 @@ pub async fn submissions(cik: u64) -> Result<EdgarSubmissions> {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -334,6 +341,7 @@ pub async fn company_facts(cik: u64) -> Result<CompanyFacts> {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -387,6 +395,7 @@ fn is_archive_url(url: &str, origin: Option<&str>) -> bool {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -414,6 +423,7 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 /// # Example
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::edgar;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

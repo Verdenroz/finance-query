@@ -218,7 +218,7 @@ fn sec_filings_wrapper_skips_exhibit_list() {
 #[test]
 fn captured_sec_filings_dates_match_epochs() {
     let body: Value = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/yahoo/quote_summary_sec_filings.json"
+        "../../../../../tests/fixtures/yahoo/quote_summary_sec_filings.json"
     ))
     .unwrap();
     let filings: SecFilings = parse(body["quoteSummary"]["result"][0]["secFilings"].clone());

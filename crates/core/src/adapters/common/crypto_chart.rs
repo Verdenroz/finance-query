@@ -1,7 +1,7 @@
-//! Canonical [`Chart`] assembly shared by the keyless crypto exchange adapters.
+//! Canonical [`Chart`](crate::Chart) assembly shared by the keyless crypto exchange adapters.
 //!
 //! Binance and Kraken return different candle wire shapes (each adapter
-//! converts its own), but the surrounding [`ChartMeta`] is identical apart from
+//! converts its own), but the surrounding [`ChartMeta`](crate::ChartMeta) is identical apart from
 //! the exchange's identity, so it is built in one place.
 
 use crate::constants::{Interval, TimeRange};

@@ -31,6 +31,7 @@ pub use crate::adapters::yahoo::discovery::search::SearchOptions;
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, SearchOptions, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -77,6 +78,7 @@ pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResult
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, LookupOptions, LookupType, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -116,6 +118,7 @@ pub async fn lookup(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, Screener};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -149,6 +152,7 @@ pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerRes
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, EquityField, EquityScreenerQuery, ScreenerFieldExt};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -177,6 +181,7 @@ pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerFie
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -215,6 +220,7 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -257,6 +263,7 @@ pub async fn earnings_transcript(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -301,6 +308,7 @@ pub async fn earnings_transcripts(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -328,6 +336,7 @@ pub async fn hours(region: Option<Region>) -> Result<crate::models::market::hour
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, IndicesRegion};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -367,6 +376,7 @@ pub async fn indices(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, Sector};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -397,6 +407,7 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -422,6 +433,7 @@ pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -442,6 +454,7 @@ pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Curre
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -467,6 +480,7 @@ pub async fn exchanges() -> Result<Vec<crate::models::market::exchanges::Exchang
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -495,6 +509,7 @@ pub async fn market_summary(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -519,6 +534,7 @@ pub async fn trending(
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -546,6 +562,7 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
 /// # Examples
 ///
 /// ```no_run
+/// # use finance_query_core as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -664,13 +681,7 @@ pub struct AnalystRecommendation {
     pub analyst_ratings_strong_sell: Option<i32>,
 }
 
-#[cfg(feature = "fmp")]
-pub use crate::adapters::fmp::api::{analyst_estimates, analyst_recommendations, insider_trading};
-
 // ── Polygon.io ──────────────────────────────────────────────────────
-
-#[cfg(feature = "polygon")]
-pub use crate::adapters::polygon::api::symbol_sentiment;
 
 // ── Alpha Vantage ───────────────────────────────────────────────────
 
@@ -716,9 +727,6 @@ pub struct IpoCalendarEntry {
     /// Exchange.
     pub exchange: Option<String>,
 }
-
-#[cfg(feature = "alphavantage")]
-pub use crate::adapters::alphavantage::api::{earnings_calendar, ipo_calendar};
 
 #[cfg(test)]
 mod tests {

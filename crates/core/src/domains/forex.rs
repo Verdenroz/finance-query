@@ -1,6 +1,6 @@
 //! Forex currency-pair query handle.
 //!
-//! Created via [`Providers::forex`](crate::Providers::forex).
+//! Created via `Providers::forex`.
 
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
@@ -8,8 +8,6 @@ use crate::models::chart::Chart;
 
 domain_handle! {
     /// A foreign-exchange currency pair backed by configured data providers.
-    ///
-    /// Created via [`Providers::forex`](crate::Providers::forex).
     pub struct ForexPair {
         /// The base (from) currency code (e.g., `"USD"`).
         from, from,

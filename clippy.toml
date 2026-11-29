@@ -1,0 +1,5 @@
+# `type_name` output would expose the internal crate paths.
+disallowed-methods = [
+    "std::any::type_name",
+    "std::any::type_name_of_val",
+]

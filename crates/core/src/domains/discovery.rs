@@ -1,6 +1,6 @@
 //! Symbol discovery handle.
 //!
-//! Created via [`Providers::discovery`](crate::Providers::discovery).
+//! Created via `Providers::discovery`.
 
 use std::sync::Arc;
 
@@ -15,10 +15,8 @@ domain_handle! {
     ///
     /// Unlike [`crate::finance::search`] — a Yahoo-only convenience shortcut —
     /// this routes through [`Capability::DISCOVERY`], so it honours the provider
-    /// priority configured on [`Providers::builder`](crate::Providers::builder)
+    /// priority configured on `Providers::builder`
     /// and falls back across providers.
-    ///
-    /// Created via [`Providers::discovery`](crate::Providers::discovery).
     pub struct Discovery
     caches: {
         cache: Vec<SymbolMatch>,
