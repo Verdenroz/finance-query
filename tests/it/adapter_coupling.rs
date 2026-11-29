@@ -41,6 +41,9 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "yahoo_ttm",
 ];
 
+/// Files that may re-export adapters (`pub use`) and wrap them in `__` items.
+const FACADES: &[&str] = &["src/lib.rs", "src/finance.rs"];
+
 const ALLOWED_DIRS: &[&str] = &["src/streaming/polygon/"];
 
 /// `src/lib.rs` may re-export adapters (`pub use`) and wrap them in `__` items.
@@ -395,18 +398,18 @@ fn exceeded(rel: &str, found: &[String], allowed: usize) -> Option<String> {
 #[test]
 fn core_code_does_not_call_provider_adapters() {
     let mut offenders = Vec::new();
-    let lib = scan_at("src/lib.rs", Mode::Lib);
-    for (name, count) in tally(&lib) {
-        let allowed = lookup(LIB_WRAPPERS, name);
-        if count > allowed {
-            offenders.push(format!(
-                "src/lib.rs: {name} {count} found, {allowed} allowed"
-            ));
+    for facade in FACADES {
+        let found = scan_at(facade, Mode::Lib);
+        for (name, count) in tally(&found) {
+            let allowed = lookup(LIB_WRAPPERS, name);
+            if count > allowed {
+                offenders.push(format!("{facade}: {name} {count} found, {allowed} allowed"));
+            }
         }
     }
     for path in files_under("src") {
         let rel = relative(&path);
-        let exempt = rel == "src/lib.rs"
+        let exempt = FACADES.contains(&rel.as_str())
             || rel.starts_with("src/adapters/")
             || rel.starts_with("src/providers/")
             || ALLOWED_DIRS.iter().any(|dir| rel.starts_with(dir));
