@@ -14,7 +14,7 @@ pub mod adapters {
     pub mod housetrades;
     #[cfg(feature = "senate")]
     pub mod senatetrades;
-    pub(crate) use finance_query_core::support::{common, keys, singleton};
+    pub(crate) use finance_query_core::support::{common, singleton};
 }
 
 pub mod providers {
