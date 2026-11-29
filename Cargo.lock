@@ -1665,14 +1665,9 @@ name = "finance-query"
 version = "3.4.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
- "chromiumoxide",
  "chrono",
- "chrono-tz",
  "const_format",
  "criterion",
- "csv",
- "ct2rs",
  "finance-query-alphavantage",
  "finance-query-backtesting",
  "finance-query-binance",
@@ -1695,37 +1690,34 @@ dependencies = [
  "finance-query-types",
  "finance-query-wikipedia",
  "finance-query-worldbank",
- "flate2",
  "futures",
  "mockito",
- "percent-encoding",
  "polars",
- "prost",
- "regex",
  "reqwest 0.13.5",
- "rustls",
- "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
  "serial_test",
  "soothfast",
  "syn 2.0.119",
- "thiserror 2.0.21",
  "tokio",
- "tokio-stream",
  "tokio-test",
- "tokio-tungstenite 0.28.0",
  "tracing",
- "vader_sentiment",
- "zip",
 ]
 
 [[package]]
 name = "finance-query-alphavantage"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1747,7 +1739,16 @@ dependencies = [
 name = "finance-query-binance"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1786,14 +1787,32 @@ dependencies = [
 name = "finance-query-coingecko"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-congress"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chromiumoxide",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "flate2",
+ "futures",
+ "mockito",
+ "regex",
+ "reqwest 0.13.5",
+ "tokio",
+ "tracing",
+ "zip",
 ]
 
 [[package]]
@@ -1803,14 +1822,12 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "chrono",
- "chrono-tz",
  "const_format",
  "csv",
  "ct2rs",
  "finance-query-backtesting",
  "finance-query-derive",
  "finance-query-types",
- "flate2",
  "futures",
  "mockito",
  "percent-encoding",
@@ -1839,7 +1856,15 @@ dependencies = [
 name = "finance-query-defillama"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1857,7 +1882,16 @@ dependencies = [
 name = "finance-query-finra"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1916,14 +1950,32 @@ dependencies = [
 name = "finance-query-gdelt"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-kraken"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1953,21 +2005,50 @@ dependencies = [
 name = "finance-query-nasdaq"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-openfigi"
 version = "3.4.0"
 dependencies = [
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "finance-query-polygon"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+ "tracing",
 ]
 
 [[package]]
@@ -2018,7 +2099,11 @@ dependencies = [
 name = "finance-query-wikipedia"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "tokio",
 ]
 
 [[package]]

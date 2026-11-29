@@ -34,7 +34,7 @@ fn assert_dtos_cover_table(provider: Provider, dtos: [BTreeSet<String>; 3]) {
 #[cfg(feature = "fmp")]
 #[test]
 fn fmp_tables_name_real_fields() {
-    use crate::adapters::fmp::fundamentals::core::{
+    use finance_query_fmp::adapters::fmp::fundamentals::core::{
         BalanceSheetDTO, CashFlowDTO, IncomeStatementDTO,
     };
 
@@ -51,7 +51,9 @@ fn fmp_tables_name_real_fields() {
 #[cfg(feature = "polygon")]
 #[test]
 fn polygon_tables_name_real_fields() {
-    use crate::adapters::polygon::{BalanceSheetDTO, CashFlowStatementDTO, IncomeStatementDTO};
+    use finance_query_polygon::adapters::polygon::{
+        BalanceSheetDTO, CashFlowStatementDTO, IncomeStatementDTO,
+    };
 
     assert_dtos_cover_table(
         Provider::Polygon,

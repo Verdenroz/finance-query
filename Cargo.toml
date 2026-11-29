@@ -86,18 +86,9 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time",
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-ryu = "1"
-
-# Error handling
-thiserror = "2.0.18"
 
 # Date and time
 chrono = { workspace = true, features = ["serde"] }
-
-percent-encoding = "2"
-
-# Regex for parsing
-regex = "1"
 
 # Async utilities
 async-trait = "0.1"
@@ -108,14 +99,6 @@ const_format = "0.2"
 
 # Logging and tracing
 tracing.workspace = true
-
-# WebSocket streaming support
-tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
-rustls-native-certs = "0.8"
-tokio-stream = { version = "0.1", features = ["sync", "time"] }
-prost = "0.14.3"
-base64 = "0.22"
 
 # Optional: DataFrame support
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "timezones", "streaming"] }
@@ -145,22 +128,15 @@ finance-query-wikipedia = { workspace = true, optional = true }
 finance-query-congress = { workspace = true, optional = true }
 
 # Optional: CSV parsing for macro-economic data (Treasury yields)
-csv = { version = "1", optional = true }
-chrono-tz = { version = "0.10", optional = true }
 
 # Optional: offline VADER lexicon-based news/text sentiment scoring
-vader_sentiment = { version = "0.1", optional = true }
 
 # Optional: fully local machine translation (CTranslate2 + opus-mt bilingual)
-ct2rs = { version = "0.9.19", optional = true, default-features = false, features = ["dnnl", "tokenizers", "sentencepiece"] }
 # Extract Argos `.argosmodel` packages (zip: CT2 model dir + SentencePiece)
-zip = { version = "9", optional = true, default-features = false, features = ["deflate"] }
 
 # Optional: inflate PDF content streams for House PTR text extraction
-flate2 = { version = "1", optional = true }
 
 # Optional: headless-Chromium browser automation for the Senate eFD adapter
-chromiumoxide = { version = "0.9", optional = true }
 
 [features]
 default = []
@@ -202,7 +178,7 @@ indicators = ["finance-query-types/indicators", "finance-query-core/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
 backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-core/backtesting"]
 # Enable FRED API and US Treasury yield curve
-fred = ["dep:csv", "finance-query-types/fred", "finance-query-core/fred"]
+fred = ["finance-query-types/fred", "finance-query-core/fred"]
 # Enable CoinGecko cryptocurrency data
 crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-core/crypto"]
 # Enable World Bank Open Data global macro indicators (keyless)
@@ -232,11 +208,11 @@ nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq", "finance-que
 # Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
 wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia", "finance-query-core/wikipedia"]
 # Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
-secftd = ["dep:zip", "finance-query-core/secftd"]
+secftd = ["finance-query-core/secftd"]
 # Enable House of Representatives Periodic Transaction Report disclosures (keyless)
-housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "dep:zip", "dep:flate2", "finance-query-types/housetrades", "finance-query-core/housetrades"]
+housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-core/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
-senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "dep:chromiumoxide", "finance-query-types/senatetrades", "finance-query-core/senatetrades"]
+senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-core/senatetrades"]
 # Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
 # normal build: it widens the public surface for fuzzing only.
 fuzzing = ["finance-query-core/fuzzing", "finance-query-congress?/fuzzing"]
@@ -244,13 +220,13 @@ fuzzing = ["finance-query-core/fuzzing", "finance-query-congress?/fuzzing"]
 # `bench-gate` only.
 bench-internals = ["finance-query-core/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
-sentiment = ["dep:vader_sentiment", "finance-query-core/sentiment"]
+sentiment = ["finance-query-core/sentiment"]
 # Enable Alpha Vantage financial data API
 alphavantage = ["dep:finance-query-alphavantage", "finance-query-types/alphavantage", "finance-query-core/alphavantage"]
 # Enable Polygon.io financial data API
 polygon = ["dep:finance-query-polygon", "finance-query-types/polygon", "finance-query-core/polygon"]
 # Enable Financial Modeling Prep (FMP) financial data API
-fmp = ["dep:finance-query-fmp", "dep:csv", "dep:chrono-tz", "finance-query-types/fmp", "finance-query-core/fmp"]
+fmp = ["dep:finance-query-fmp", "finance-query-types/fmp", "finance-query-core/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
 risk = ["indicators", "finance-query-core/risk"]
 # Enable translation of human-readable response fields: built-in dictionary
@@ -260,7 +236,7 @@ translation = ["finance-query-core/translation"]
 # models via CTranslate2, distributed as Argos packages). Heavy native build:
 # compiles CTranslate2 + SentencePiece from source (needs cmake + a C++
 # toolchain). Downloads a small (~80-210 MB) per-language model on first use.
-translation-offline = ["translation", "dep:ct2rs", "dep:zip", "reqwest/blocking", "finance-query-core/translation-offline"]
+translation-offline = ["translation", "reqwest/blocking", "finance-query-core/translation-offline"]
 # Regression-gate aggregate: every feature whose representative work is pure-Rust
 # compute or serde. HTTP-only providers (alphavantage) hit the same
 # public models already covered by the wire parsers; translation-offline is excluded (native build).
