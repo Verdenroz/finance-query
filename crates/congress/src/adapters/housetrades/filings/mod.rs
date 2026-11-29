@@ -122,7 +122,7 @@ mod tests {
     /// captured from this extractor.
     fn rows(fixture: &str) -> Vec<transactions::ParsedTransaction> {
         let path = format!(
-            "{}/tests/fixtures/housetrades/{fixture}",
+            "{}/../../tests/fixtures/housetrades/{fixture}",
             env!("CARGO_MANIFEST_DIR")
         );
         let bytes = std::fs::read(path).expect("fixture");
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn a_scanned_filing_reports_no_text_layer() {
         let path = format!(
-            "{}/tests/fixtures/housetrades/ptr_scanned_8217876.pdf",
+            "{}/../../tests/fixtures/housetrades/ptr_scanned_8217876.pdf",
             env!("CARGO_MANIFEST_DIR")
         );
         let bytes = std::fs::read(path).expect("fixture");

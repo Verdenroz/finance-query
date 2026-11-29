@@ -1799,7 +1799,19 @@ dependencies = [
 name = "finance-query-congress"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chromiumoxide",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "flate2",
+ "futures",
+ "mockito",
+ "regex",
+ "reqwest 0.13.5",
+ "tokio",
+ "tracing",
+ "zip",
 ]
 
 [[package]]

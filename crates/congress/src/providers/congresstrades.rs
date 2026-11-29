@@ -17,7 +17,8 @@ use super::{FilingsProvider, Operation, Provider, ProviderAdapter, ProviderCore}
 use crate::error::Result;
 use crate::models::filings::CongressionalTrade;
 
-pub(crate) struct CongressTradesProvider;
+#[doc(hidden)]
+pub struct CongressTradesProvider;
 
 impl ProviderCore for CongressTradesProvider {
     fn id(&self) -> Provider {
@@ -25,7 +26,7 @@ impl ProviderCore for CongressTradesProvider {
     }
 }
 
-#[cfg(all(feature = "housetrades", feature = "senatetrades"))]
+#[cfg(all(feature = "house", feature = "senate"))]
 fn merge_sources(
     house: Result<Vec<CongressionalTrade>>,
     senate: Result<Vec<CongressionalTrade>>,
@@ -60,7 +61,7 @@ impl FilingsProvider for CongressTradesProvider {
     }
 
     async fn fetch_congressional_trades(&self, symbol: &str) -> Result<Vec<CongressionalTrade>> {
-        #[cfg(all(feature = "housetrades", feature = "senatetrades"))]
+        #[cfg(all(feature = "house", feature = "senate"))]
         {
             let (house, senate) = tokio::join!(
                 crate::adapters::housetrades::fetch_congressional_trades_response(symbol),
@@ -68,11 +69,11 @@ impl FilingsProvider for CongressTradesProvider {
             );
             return merge_sources(house, senate);
         }
-        #[cfg(all(feature = "housetrades", not(feature = "senatetrades")))]
+        #[cfg(all(feature = "house", not(feature = "senate")))]
         {
             return crate::adapters::housetrades::fetch_congressional_trades_response(symbol).await;
         }
-        #[cfg(all(feature = "senatetrades", not(feature = "housetrades")))]
+        #[cfg(all(feature = "senate", not(feature = "house")))]
         {
             return crate::adapters::senatetrades::fetch_congressional_trades_response(symbol)
                 .await;

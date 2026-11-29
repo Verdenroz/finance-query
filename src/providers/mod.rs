@@ -14,7 +14,7 @@ pub(crate) mod cftc;
 pub(crate) use finance_query_coingecko::providers::coingecko;
 pub mod config;
 #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
-pub(crate) mod congresstrades;
+pub(crate) use finance_query_congress::providers::congresstrades;
 #[cfg(feature = "defi")]
 pub(crate) use finance_query_defillama::providers::defillama;
 #[cfg(feature = "finra")]

@@ -121,8 +121,10 @@ pub(crate) mod wikipedia;
 
 /// House of Representatives PTR stock-trade disclosures (keyless, requires `housetrades` feature).
 #[cfg(feature = "housetrades")]
-pub(crate) mod housetrades;
+#[allow(unused_imports)] // reached only by fuzz and bench hooks
+pub(crate) use finance_query_congress::adapters::housetrades;
 
 /// Senate PTR stock-trade disclosures (keyless, browser-driven, requires `senatetrades` feature).
 #[cfg(feature = "senatetrades")]
-pub(crate) mod senatetrades;
+#[allow(unused_imports)] // nothing in the root reaches the Senate adapter directly
+pub(crate) use finance_query_congress::adapters::senatetrades;
