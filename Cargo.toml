@@ -2,15 +2,39 @@
 members = ["docs", "server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
 resolver = "2"
 
-[package]
-name = "finance-query"
+[workspace.package]
 version = "3.4.0"
 edition = "2024"
 authors = ["Harvey Tseng <harveytseng2@gmail.com>"]
-description = "A Rust library for querying financial data"
 license = "MIT"
 repository = "https://github.com/Verdenroz/finance-query"
 homepage = "https://github.com/Verdenroz/finance-query"
+
+# Internal crates are pinned with `=` so the facade can never resolve two copies.
+[workspace.dependencies]
+finance-query = { version = "=3.4.0", path = "." }
+finance-query-types = { version = "=3.4.0", path = "finance-query-types" }
+finance-query-derive = { version = "=3.4.0", path = "finance-query-derive" }
+finance-query-backtesting = { version = "=3.4.0", path = "finance-query-backtesting" }
+reqwest = "0.13"
+tokio = "1"
+serde = "1"
+serde_json = "1"
+chrono = "0.4"
+tracing = "0.1"
+mockito = "1"
+serial_test = "3"
+tokio-test = "0.4"
+
+[package]
+name = "finance-query"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description = "A Rust library for querying financial data"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/finance-query"
 readme = "README.md"
 keywords = ["finance", "yahoo", "stocks", "quotes", "market-data"]
@@ -35,21 +59,21 @@ path = "src/lib.rs"
 
 [dependencies]
 # HTTP client (core dependency)
-reqwest = { version = "0.13", features = ["json", "cookies", "gzip", "brotli", "query"] }
+reqwest = { workspace = true, features = ["json", "cookies", "gzip", "brotli", "query"] }
 
 # Async runtime
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
 
 # Serialization
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 ryu = "1"
 
 # Error handling
 thiserror = "2.0.18"
 
 # Date and time
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { workspace = true, features = ["serde"] }
 
 percent-encoding = "2"
 
@@ -64,7 +88,7 @@ futures = "0.3"
 const_format = "0.2"
 
 # Logging and tracing
-tracing = "0.1"
+tracing.workspace = true
 
 # WebSocket streaming support
 tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
@@ -76,9 +100,9 @@ base64 = "0.22"
 
 # Optional: DataFrame support
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "timezones", "streaming"] }
-finance-query-derive = { version = "3.4.0", path = "finance-query-derive" }
-finance-query-types = { version = "3.4.0", path = "finance-query-types" }
-finance-query-backtesting = { version = "3.4.0", path = "finance-query-backtesting", optional = true }
+finance-query-derive.workspace = true
+finance-query-types.workspace = true
+finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: CSV parsing for macro-economic data (Treasury yields)
 csv = { version = "1", optional = true }
@@ -239,10 +263,10 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
 # Testing
-tokio-test = "0.4"
-mockito = "1"
-serial_test = "3"
-tokio = { version = "1", features = ["full", "test-util"] }
+tokio-test.workspace = true
+mockito.workspace = true
+serial_test.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
 syn = { version = "2", features = ["full", "visit"] }
 # Benchmarking
 criterion = { version = "0.5", features = ["html_reports", "async_tokio"] }

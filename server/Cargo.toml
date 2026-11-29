@@ -1,10 +1,10 @@
 [package]
 name = "finance-query-server"
-version = "3.4.0"
-edition = "2024"
-authors = ["Harvey Tseng <harveytseng2@gmail.com>"]
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
 description = "High-performance financial data API server built on finance-query library"
-license = "MIT"
+license.workspace = true
 publish = false  # Server binary not published to crates.io
 
 # Exclude from cargo-dist releases
@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Finance library (our own)
-finance-query = { path = "..", features = ["indicators", "fred", "crypto", "risk", "sentiment", "gdelt", "cftc", "alphavantage", "fmp", "worldbank", "fiscaldata", "frankfurter", "binance", "kraken", "secftd", "housetrades", "nasdaq", "wikipedia", "polygon", "bls", "finra", "defi", "backtesting"] }
+finance-query = { workspace = true, features = ["indicators", "fred", "crypto", "risk", "sentiment", "gdelt", "cftc", "alphavantage", "fmp", "worldbank", "fiscaldata", "frankfurter", "binance", "kraken", "secftd", "housetrades", "nasdaq", "wikipedia", "polygon", "bls", "finra", "defi", "backtesting"] }
 
 # GraphQL
 async-graphql = { version = "7", features = ["graphiql"] }
@@ -29,12 +29,12 @@ async-graphql-axum = "7"
 
 # Web framework
 axum = { version = "0.8.9", features = ["ws", "macros"] }
-tokio = { version = "1", features = ["full"] }
+tokio = { workspace = true, features = ["full"] }
 tower-http = { version = "0.6.11", features = ["fs", "trace", "cors", "timeout", "limit"] }
 
 # Serialization
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 
 # Redis caching (optional)
 redis = { version = "1.2.2", features = ["tokio-comp", "connection-manager"], optional = true }
@@ -44,14 +44,14 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 futures-util = "0.3"
 
 # Logging and tracing
-tracing = "0.1"
+tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
 # Environment and configuration
 dotenvy = "0.15"
 
 # Date and time
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { workspace = true, features = ["serde"] }
 chrono-tz = "0.10"
 
 # UUID for request IDs
@@ -63,13 +63,13 @@ lazy_static = "1.5"
 
 [dev-dependencies]
 # Testing
-tokio-test = "0.4"
+tokio-test.workspace = true
 tower = "0.5"
-mockito = "1"
+mockito.workspace = true
 # Only to construct a real timeout `reqwest::Error` for the error-mapping test.
-reqwest = "0.13"
-serial_test = "3"
-tokio = { version = "1", features = ["full", "test-util"] }
+reqwest.workspace = true
+serial_test.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the published binary (this crate isn't published anyway).
 soothfast = { version = "0.12.0", features = ["runner", "tokio"] }
