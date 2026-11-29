@@ -3,7 +3,7 @@
 use super::{ChartProvider, CryptoProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct BinanceProvider;
+pub struct BinanceProvider;
 
 impl ProviderCore for BinanceProvider {
     fn id(&self) -> super::Provider {

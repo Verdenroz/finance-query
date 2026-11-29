@@ -63,7 +63,7 @@ pub(crate) use finance_query_fmp::adapters::fmp;
 
 /// CoinGecko cryptocurrency data API (keyless, requires `crypto` feature).
 #[cfg(feature = "crypto")]
-pub(crate) mod coingecko;
+pub(crate) use finance_query_coingecko::adapters::coingecko;
 
 /// World Bank Open Data global macro indicators (keyless, requires `worldbank` feature).
 #[cfg(feature = "worldbank")]
@@ -83,11 +83,13 @@ pub(crate) mod frankfurter;
 
 /// Binance public market data (keyless, requires `binance` feature).
 #[cfg(feature = "binance")]
-pub(crate) mod binance;
+#[allow(unused_imports)]
+pub(crate) use finance_query_binance::adapters::binance;
 
 /// Kraken public market data (keyless, requires `kraken` feature).
 #[cfg(feature = "kraken")]
-pub(crate) mod kraken;
+#[allow(unused_imports)]
+pub(crate) use finance_query_kraken::adapters::kraken;
 
 /// FINRA daily short-sale volume (keyless, requires `finra` feature).
 #[cfg(feature = "finra")]
@@ -99,7 +101,7 @@ pub(crate) mod openfigi;
 
 /// DefiLlama DeFi TVL and stablecoin data (keyless, requires `defi` feature).
 #[cfg(feature = "defi")]
-pub(crate) mod defillama;
+pub(crate) use finance_query_defillama::adapters::defillama;
 
 /// GDELT DOC 2.0 global news search (keyless, requires `gdelt` feature).
 #[cfg(feature = "gdelt")]

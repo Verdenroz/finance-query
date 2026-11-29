@@ -1747,7 +1747,16 @@ dependencies = [
 name = "finance-query-binance"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1768,7 +1777,13 @@ dependencies = [
 name = "finance-query-coingecko"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1821,7 +1836,15 @@ dependencies = [
 name = "finance-query-defillama"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1887,7 +1910,16 @@ dependencies = [
 name = "finance-query-kraken"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

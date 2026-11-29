@@ -9,10 +9,10 @@
 use crate::init;
 use serde::Deserialize;
 
-use crate::constants::{Interval, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::models::chart::{Candle, Chart};
 use crate::providers::Provider;
+use crate::{Interval, TimeRange};
 
 /// `/coins/{id}/ohlc` rows are `[timestamp_ms, open, high, low, close]`.
 #[derive(Debug, Clone, Deserialize)]

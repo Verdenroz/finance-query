@@ -11,7 +11,7 @@
 //!   [`CryptoCoin::tvl`](crate::CryptoCoin::tvl) and
 //!   [`tvl_history`](crate::CryptoCoin::tvl_history).
 //! - Market-wide views have no symbol to hang off, so they are crate-level
-//!   functions in [`crate::defi`].
+//!   functions in [`api`].
 
 pub mod api;
 pub(crate) mod client;

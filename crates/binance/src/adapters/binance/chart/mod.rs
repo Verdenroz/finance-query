@@ -1,10 +1,10 @@
 //! `CHART` capability for Binance public market data.
 
 use crate::adapters::common::crypto_chart::{CryptoExchange, crypto_chart};
-use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
 use crate::models::chart::{Candle, Chart};
 use crate::providers::{Operation, Provider};
+use crate::{Interval, TimeRange};
 
 use super::client::MAX_KLINES;
 use super::models::Kline;

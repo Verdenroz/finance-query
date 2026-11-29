@@ -3,7 +3,7 @@
 use super::{ChartProvider, CryptoProvider, DiscoveryProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct CoinGeckoProvider;
+pub struct CoinGeckoProvider;
 
 impl ProviderCore for CoinGeckoProvider {
     fn id(&self) -> super::Provider {

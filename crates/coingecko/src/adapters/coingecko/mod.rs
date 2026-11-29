@@ -7,7 +7,7 @@
 //!
 //! # Quick Start
 //!
-//! ```no_run
+//! ```text
 //! use finance_query::crypto;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
