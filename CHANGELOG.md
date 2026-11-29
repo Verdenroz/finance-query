@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Make init! as strict as a struct literal (#812)
 - Make candle volume an f64 (#808)
 - Route core callers through ProviderSet (#807)
 - Init! macro for non_exhaustive models (#806)
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ Features
 
+- Endpoint overrides for Nasdaq and Alpha Vantage (#820)
 - CoinGecko, FRED and EDGAR endpoint overrides (#803)
 - Yahoo endpoint override and Providers::scope (#802)
 - Calendar payload and COT market columns in frames (#795)
@@ -72,6 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚡ Performance
 
+- Gate the server's service layer (#815)
+- Bench the FMP and Polygon wire parsers (#819)
 - Measure real dispatch, decode and wire parsing (#785)
 - Pass time lists as slices, not per-row Vecs (#770)
 - Fewer allocations in backtest frames (#766)
@@ -93,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
+- Bump soothfast to 0.12.0 (#821)
 - Bump soothfast to 0.11.0 (#809)
 - Bump soothfast to 0.10.0 (#789)
 - Bump soupsieve to 4.1.3 in v1 (#755)
@@ -106,6 +111,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Drop the dead docs ignore entry (#828)
+- Cover every calendar dispatch arm (#816)
+- Give docs checks their own test package (#811)
 - Fail when core code calls provider adapters (#805)
 - Table-driven provider registry (#804)
 - Offline tests for five more server services (#797)
@@ -830,6 +838,9 @@ CHANGED  finance_query::models::options::chain::OptionsQuote (body)
 CHANGED  finance_query::models::options::contract::OptionContract (body)
 CHANGED  finance_query::models::options::response::Options (signature)
 CHANGED  finance_query::models::quote::data::Quote (body)
+CHANGED  finance_query::models::quote::data::Quote::as_raw (signature)
+CHANGED  finance_query::models::quote::data::Quote::into_pretty (signature)
+CHANGED  finance_query::models::quote::data::Quote::into_raw (signature)
 CHANGED  finance_query::models::quote::formatted_value::FormattedValue (signature)
 CHANGED  finance_query::models::quote::price::Price (body)
 CHANGED  finance_query::models::quote::quote_type::QuoteTypeData (body)
