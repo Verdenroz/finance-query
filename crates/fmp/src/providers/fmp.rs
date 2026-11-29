@@ -8,6 +8,7 @@ use super::{
 use crate::error::Result;
 use crate::init;
 
+#[doc(hidden)]
 pub struct FmpProvider;
 
 impl ProviderCore for FmpProvider {
