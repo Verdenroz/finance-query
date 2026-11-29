@@ -72,11 +72,16 @@ serial_test = "3"
 tokio = { version = "1", features = ["full", "test-util"] }
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the published binary (this crate isn't published anyway).
-soothfast = { version = "0.12.0", features = ["runner"] }
+soothfast = { version = "0.12.0", features = ["runner", "tokio"] }
 
 [[bench]]
 name = "soothfast-routes"
 path = "spec/routes.rs"
+harness = false
+
+[[bench]]
+name = "soothfast_services"
+path = "benches/soothfast_services.rs"
 harness = false
 
 [features]
