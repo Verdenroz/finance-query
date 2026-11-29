@@ -17,6 +17,8 @@
 
 pub(crate) mod client;
 pub(crate) mod filings;
+#[cfg(any(feature = "fuzzing", feature = "bench-internals"))]
+pub mod fuzz;
 pub(crate) mod models;
 pub(crate) mod pdf;
 

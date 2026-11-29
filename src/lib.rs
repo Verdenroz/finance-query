@@ -571,24 +571,8 @@ const _: () = {
     let _ = assert_send_sync::<Tickers>;
 };
 
-/// Parse PDF text lines from arbitrary bytes, for `fuzz/fuzz_targets`.
-///
-/// Not part of the public API. Requires the `fuzzing` feature, which no normal
-/// build enables.
 #[cfg(all(feature = "fuzzing", feature = "housetrades"))]
-#[doc(hidden)]
-pub fn __fuzz_pdf_extract_lines(bytes: Vec<u8>) -> Option<Vec<String>> {
-    crate::adapters::housetrades::pdf::extract_lines(bytes).ok()
-}
-
-/// Drive the PDF parsers that need no decryption, for `fuzz/fuzz_targets`.
-///
-/// Not part of the public API. Requires the `fuzzing` feature.
-#[cfg(all(feature = "fuzzing", feature = "housetrades"))]
-#[doc(hidden)]
-pub fn __fuzz_pdf_unencrypted(bytes: &[u8]) {
-    crate::adapters::housetrades::pdf::fuzz_unencrypted(bytes);
-}
+pub use crate::adapters::housetrades::fuzz::{__fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted};
 
 /// Decode a Yahoo pricing frame from arbitrary bytes, for `fuzz/fuzz_targets`.
 ///
@@ -674,97 +658,15 @@ pub mod __bench {
         Ok(Quote::from_response(&response, None, None))
     }
 
-    /// Parse an FMP quote body and convert it to a [`Quote`].
     #[cfg(feature = "fmp")]
-    pub fn parse_fmp_quote(body: &[u8]) -> crate::Result<Quote> {
-        let quotes: Vec<crate::adapters::fmp::FmpQuoteDTO> = serde_json::from_slice(body)?;
-        let response = crate::adapters::fmp::quote::prices::quote_to_canonical("AAPL", &quotes);
-        Ok(Quote::from_response(&response, None, None))
-    }
-
-    /// Parse an FMP daily historical-price body into candles.
-    #[cfg(feature = "fmp")]
-    pub fn parse_fmp_daily_chart(body: &[u8]) -> crate::Result<Vec<crate::Candle>> {
-        Ok(crate::adapters::fmp::quote::prices::historical_to_candles(
-            serde_json::from_slice(body)?,
-        ))
-    }
-
-    /// Parse an FMP intraday-price body into candles.
-    #[cfg(feature = "fmp")]
-    pub fn parse_fmp_intraday_chart(body: &[u8]) -> crate::Result<Vec<crate::Candle>> {
-        Ok(crate::adapters::fmp::quote::prices::intraday_to_candles(
-            serde_json::from_slice(body)?,
-        ))
-    }
-
-    /// Parse an FMP income-statement body into a [`FinancialStatement`](crate::FinancialStatement).
-    #[cfg(feature = "fmp")]
-    pub fn parse_fmp_income(body: &[u8]) -> crate::Result<crate::FinancialStatement> {
-        let rows: Vec<crate::adapters::fmp::fundamentals::IncomeStatementDTO> =
-            serde_json::from_slice(body)?;
-        Ok(crate::providers::build_financial_statement(
-            "AAPL".to_string(),
-            crate::StatementType::Income,
-            "annual".to_string(),
-            crate::Provider::Fmp,
-            crate::adapters::fmp::fundamentals::pivot_financials(rows),
-        ))
-    }
-
-    /// Parse a Polygon single-ticker snapshot body and convert it to a [`Quote`].
-    #[cfg(feature = "polygon")]
-    pub fn parse_polygon_quote(body: &[u8]) -> crate::Result<Quote> {
-        let snapshot: crate::adapters::polygon::models::SingleSnapshotResponseDTO =
-            serde_json::from_slice(body)?;
-        let response =
-            crate::adapters::polygon::snapshot_to_canonical("AAPL", snapshot.ticker.as_ref());
-        Ok(Quote::from_response(&response, None, None))
-    }
-
-    /// Parse a Polygon aggregates body into [`StockBar`](crate::StockBar)s.
-    #[cfg(feature = "polygon")]
-    pub fn parse_polygon_bars(body: &[u8]) -> crate::Result<Vec<crate::StockBar>> {
-        let response: crate::adapters::polygon::models::AggregateResponseDTO =
-            serde_json::from_slice(body)?;
-        response
-            .results
-            .unwrap_or_default()
-            .into_iter()
-            .map(crate::adapters::polygon::chart::bars::bar_to_canonical)
-            .collect()
-    }
-
-    /// Parse a Polygon income-statements body into a [`FinancialStatement`](crate::FinancialStatement).
-    #[cfg(feature = "polygon")]
-    pub fn parse_polygon_income(body: &[u8]) -> crate::Result<crate::FinancialStatement> {
-        let response: crate::adapters::polygon::models::PaginatedResponseDTO<
-            crate::adapters::polygon::IncomeStatementDTO,
-        > = serde_json::from_slice(body)?;
-        Ok(crate::providers::build_financial_statement(
-            "AAPL".to_string(),
-            crate::StatementType::Income,
-            "quarterly".to_string(),
-            crate::Provider::Polygon,
-            crate::adapters::polygon::pivot_statements(response.results.unwrap_or_default()),
-        ))
-    }
-
-    /// Canonicalize an FMP cash-flow statement's metric map.
-    #[cfg(feature = "fmp")]
-    pub fn canonicalize_fmp_cashflow(
-        metrics: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>,
-    ) -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>> {
-        crate::providers::statement_metrics::canonicalize(
-            crate::Provider::Fmp,
-            crate::StatementType::CashFlow,
-            metrics.clone(),
-        )
-    }
-
-    /// Extract the text lines of a House PTR disclosure PDF.
+    pub use crate::adapters::fmp::bench::{
+        canonicalize_fmp_cashflow, parse_fmp_daily_chart, parse_fmp_income,
+        parse_fmp_intraday_chart, parse_fmp_quote,
+    };
     #[cfg(feature = "housetrades")]
-    pub fn house_ptr_lines(pdf: &[u8]) -> Option<Vec<String>> {
-        crate::adapters::housetrades::pdf::extract_lines(pdf.to_vec()).ok()
-    }
+    pub use crate::adapters::housetrades::fuzz::house_ptr_lines;
+    #[cfg(feature = "polygon")]
+    pub use crate::adapters::polygon::bench::{
+        parse_polygon_bars, parse_polygon_income, parse_polygon_quote,
+    };
 }
