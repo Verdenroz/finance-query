@@ -3,6 +3,7 @@
 use super::{ChartProvider, CryptoProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
+#[doc(hidden)]
 pub struct KrakenProvider;
 
 impl ProviderCore for KrakenProvider {
