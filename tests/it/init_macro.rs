@@ -1,4 +1,4 @@
-use finance_query::{CalendarDetail, ForexQuote, init};
+use finance_query::{CalendarDetail, ForexQuote, News, init};
 use finance_query_derive::Init;
 
 #[derive(Debug, Default, PartialEq, Init)]
@@ -186,6 +186,19 @@ fn cfg_gated_fields() {
         ..base
     });
     assert_eq!(quote.ask, Some(2.0));
+}
+
+#[test]
+fn cfg_gated_field_is_left_out_of_the_strict_list() {
+    let news = init!(News {
+        title: "t".to_string(),
+        link: "l".to_string(),
+        source: "s".to_string(),
+        img: "i".to_string(),
+        time: "now".to_string(),
+        provider_id: None,
+    });
+    assert_eq!(news.title, "t");
 }
 
 fn earnings_fields(detail: CalendarDetail) -> (Option<f64>, Option<String>, Option<f64>) {

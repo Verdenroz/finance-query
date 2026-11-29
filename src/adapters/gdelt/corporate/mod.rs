@@ -78,8 +78,6 @@ pub(crate) fn to_news_at(article: GdeltArticle, now: DateTime<Utc>) -> News {
             .map(|d| relative_time_at(d, now))
             .unwrap_or_default(),
         provider_id: Some(crate::Provider::Gdelt),
-        #[cfg(feature = "sentiment")]
-        sentiment: None,
     })
 }
 
