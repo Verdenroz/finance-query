@@ -22,7 +22,7 @@ pub(crate) mod coingecko;
 pub(crate) mod congresstrades;
 #[cfg(feature = "defi")]
 pub(crate) mod defillama;
-pub(crate) mod edgar;
+pub mod edgar;
 #[cfg(feature = "finra")]
 pub(crate) mod finra;
 #[cfg(feature = "fiscaldata")]
@@ -32,13 +32,13 @@ pub(crate) mod fmp;
 #[cfg(feature = "frankfurter")]
 pub(crate) mod frankfurter;
 #[cfg(feature = "fred")]
-pub(crate) mod fred;
+pub mod fred;
 #[cfg(feature = "gdelt")]
 pub(crate) mod gdelt;
 #[cfg(feature = "kraken")]
 pub(crate) mod kraken;
-pub(crate) mod local_exchanges;
-pub(crate) mod market_calendar;
+pub mod local_exchanges;
+pub mod market_calendar;
 #[cfg(feature = "nasdaq")]
 pub(crate) mod nasdaq;
 #[cfg(feature = "polygon")]
@@ -48,7 +48,7 @@ pub(crate) mod types;
 pub(crate) mod wikipedia;
 #[cfg(feature = "worldbank")]
 pub(crate) mod worldbank;
-pub(crate) mod yahoo;
+pub mod yahoo;
 mod yahoo_ttm;
 
 pub use adapter::CryptoProvider;
@@ -64,22 +64,22 @@ pub use adapter::{
 pub use health::ProviderHealth;
 pub use retry::RetryPolicy;
 
-mod build;
+pub mod build;
 mod convert;
 mod operation;
 mod page;
 mod registry;
-mod routes;
+pub mod routes;
 mod set;
 pub(crate) mod statement_metrics;
 mod stock_bars;
-pub(crate) mod stock_listing;
+pub mod stock_listing;
 
 #[cfg(feature = "fred")]
-pub(crate) use build::solo_set;
-pub(crate) use build::{BUILTIN, build_providers, shared_yahoo_set};
+pub use build::solo_set;
+pub use build::{BUILTIN, build_providers, shared_yahoo_set};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge
-pub(crate) use convert::{build_financial_statement, build_options, range_to_dates};
+pub use convert::{build_financial_statement, build_options, range_to_dates};
 pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;

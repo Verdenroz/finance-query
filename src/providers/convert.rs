@@ -18,7 +18,7 @@ pub(crate) fn json_value_to_f64(value: serde_json::Value) -> Option<f64> {
 }
 
 #[allow(dead_code)] // used by fmp, polygon, alphavantage feature-gated providers
-pub(crate) fn build_financial_statement(
+pub fn build_financial_statement(
     symbol: String,
     statement_type: StatementType,
     frequency: String,
@@ -48,7 +48,7 @@ pub(crate) fn build_financial_statement(
     }
 }
 
-pub(crate) fn build_options(
+pub fn build_options(
     symbol: String,
     provider_id: Provider,
     expiration_dates: Vec<i64>,
@@ -148,7 +148,7 @@ pub(crate) fn build_options(
 }
 
 #[allow(dead_code)] // used by fmp feature-gated provider
-pub(crate) fn range_to_dates(range: crate::TimeRange) -> (String, String) {
+pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
     use chrono::{Datelike, Utc};
     let end = Utc::now();
     if range == crate::TimeRange::YearToDate {

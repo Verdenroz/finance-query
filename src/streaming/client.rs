@@ -53,7 +53,7 @@ impl From<StreamError> for FinanceError {
 }
 
 /// Reconnection backoff duration
-pub(crate) const RECONNECT_BACKOFF_SECS: u64 = 3;
+pub const RECONNECT_BACKOFF_SECS: u64 = 3;
 
 /// Channel capacity for price updates
 const CHANNEL_CAPACITY: usize = 1024;

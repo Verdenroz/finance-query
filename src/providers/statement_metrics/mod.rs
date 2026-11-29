@@ -48,7 +48,7 @@ const fn negate(from: &'static str, to: &'static str) -> Entry {
 const YAHOO_CASHFLOW: Table = &[rename("ChangesinCash", "changes_in_cash")];
 
 /// Rewrites a statement's metric names to the canonical vocabulary.
-pub(crate) fn canonicalize(
+pub fn canonicalize(
     provider: Provider,
     statement_type: StatementType,
     metrics: Metrics,

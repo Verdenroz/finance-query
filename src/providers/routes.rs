@@ -15,10 +15,11 @@ pub enum Fetch {
     Parallel,
 }
 
+/// The providers tried for one capability, in order, and how they are fetched.
 #[derive(Debug)]
-pub(crate) struct Route {
-    pub(crate) providers: Vec<Provider>,
-    pub(crate) fetch: Option<Fetch>,
+pub struct Route {
+    pub providers: Vec<Provider>,
+    pub fetch: Option<Fetch>,
 }
 
 /// Per-capability provider routing table.
@@ -33,8 +34,10 @@ pub(crate) struct Route {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Routes {
-    pub(crate) map: HashMap<Capability, Route>,
-    pub(crate) fetch: Fetch,
+    #[doc(hidden)]
+    pub map: HashMap<Capability, Route>,
+    #[doc(hidden)]
+    pub fetch: Fetch,
 }
 
 impl Routes {

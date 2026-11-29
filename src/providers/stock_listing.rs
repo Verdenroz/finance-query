@@ -3,7 +3,7 @@
 use crate::{FinanceError, Result};
 use serde::Serialize;
 
-pub(crate) fn date(value: &str) -> Result<()> {
+pub fn date(value: &str) -> Result<()> {
     if chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
         .is_ok_and(|d| d.format("%Y-%m-%d").to_string() == value)
     {
@@ -19,11 +19,16 @@ pub(crate) fn date(value: &str) -> Result<()> {
 /// A stock directory snapshot; independent of free-text search.
 #[derive(Debug, Clone, Serialize)]
 pub struct StockListingRequest {
-    pub(crate) date: String,
-    pub(crate) active: bool,
-    pub(crate) stock_type: Option<String>,
-    pub(crate) locale: String,
-    pub(crate) limit: u32,
+    #[doc(hidden)]
+    pub date: String,
+    #[doc(hidden)]
+    pub active: bool,
+    #[doc(hidden)]
+    pub stock_type: Option<String>,
+    #[doc(hidden)]
+    pub locale: String,
+    #[doc(hidden)]
+    pub limit: u32,
 }
 
 impl StockListingRequest {

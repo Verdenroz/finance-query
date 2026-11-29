@@ -76,7 +76,7 @@ pub(crate) async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient
 ///
 /// Clones of the owning `Arc` share one handshake: the first caller to need the
 /// client runs [`get_or_auth`], and a failed attempt is retried on the next call.
-pub(crate) struct LazySession {
+pub struct LazySession {
     config: ClientConfig,
     client: tokio::sync::OnceCell<Arc<YahooClient>>,
 }
