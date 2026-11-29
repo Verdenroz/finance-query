@@ -79,16 +79,68 @@ pub use models::quote::response::QuoteSummaryResponse;
 /// [`Ticker::price`], [`Ticker::asset_profile`] and the other module
 /// accessors return.
 pub mod quote {
+    pub use crate::models::corporate::calendar_events::EarningsCalendar;
+    pub use crate::models::corporate::earnings::EarningsChart;
+    pub use crate::models::corporate::earnings::FinancialsChart;
+    pub use crate::models::corporate::earnings::QuarterlyEarnings;
+    pub use crate::models::corporate::earnings::QuarterlyFinancials;
+    pub use crate::models::corporate::earnings::YearlyFinancials;
+    pub use crate::models::corporate::earnings_history::EarningsHistoryEntry;
+    pub use crate::models::corporate::earnings_trend::EarningsEstimate;
+    pub use crate::models::corporate::earnings_trend::EarningsTrendPeriod;
+    pub use crate::models::corporate::earnings_trend::EpsRevisions;
+    pub use crate::models::corporate::earnings_trend::EpsTrend;
+    pub use crate::models::corporate::earnings_trend::RevenueEstimate;
+    pub use crate::models::corporate::equity_performance::Benchmark;
+    pub use crate::models::corporate::fund_ownership::FundOwner;
+    pub use crate::models::corporate::fund_performance::AnnualReturn;
+    pub use crate::models::corporate::fund_performance::AnnualTotalReturns;
+    pub use crate::models::corporate::fund_performance::PastQuarterlyReturns;
+    pub use crate::models::corporate::fund_performance::PerformanceOverviewCat;
+    pub use crate::models::corporate::fund_performance::RiskOverviewStatistics;
+    pub use crate::models::corporate::fund_performance::RiskOverviewStatisticsCat;
+    pub use crate::models::corporate::fund_performance::RiskStatistic;
+    pub use crate::models::corporate::fund_performance::TrailingReturns;
+    pub use crate::models::corporate::fund_performance::TrailingReturnsCat;
+    pub use crate::models::corporate::fund_performance::TrailingReturnsNav;
+    pub use crate::models::corporate::fund_profile::FeesExpenses;
+    pub use crate::models::corporate::fund_profile::FeesExpensesCat;
+    pub use crate::models::corporate::fund_profile::ManagementInfo;
+    pub use crate::models::corporate::insider_holders::InsiderHolder;
+    pub use crate::models::corporate::insider_transactions::InsiderTransaction;
+    pub use crate::models::corporate::institution_ownership::InstitutionOwner;
+    pub use crate::models::corporate::recommendation_trend::RecommendationPeriod;
+    pub use crate::models::corporate::sec_filings::SecExhibit;
+    pub use crate::models::corporate::sec_filings::SecFiling;
+    pub use crate::models::corporate::top_holdings::BondRating;
+    pub use crate::models::corporate::top_holdings::EquityHoldings;
+    pub use crate::models::corporate::top_holdings::Holding;
+    pub use crate::models::corporate::top_holdings::SectorWeighting;
+    pub use crate::models::corporate::upgrade_downgrade_history::GradeChange;
     pub use crate::models::corporate::{
         AssetProfile, CalendarEvents, CompanyOfficer, Earnings, EarningsHistory, EarningsTrend,
         EquityPerformance, FundOwnership, FundPerformance, FundProfile, InsiderHolders,
         InsiderTransactions, InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity,
         RecommendationTrend, SecFilings, SummaryProfile, TopHoldings, UpgradeDowngradeHistory,
     };
+    pub use crate::models::fundamentals::balance_sheet_history::BalanceSheetHistory;
+    pub use crate::models::fundamentals::balance_sheet_history::BalanceSheetHistoryQuarterly;
+    pub use crate::models::fundamentals::cashflow_statement_history::CashflowStatementHistory;
+    pub use crate::models::fundamentals::cashflow_statement_history::CashflowStatementHistoryQuarterly;
+    pub use crate::models::fundamentals::income_statement_history::IncomeStatementHistory;
+    pub use crate::models::fundamentals::income_statement_history::IncomeStatementHistoryQuarterly;
     pub use crate::models::fundamentals::{DefaultKeyStatistics, FinancialData, SummaryDetail};
     pub use crate::models::market::{IndexTrend, IndustryTrend, SectorTrend, TrendEstimate};
     pub use crate::models::quote::price::Price;
     pub use crate::models::quote::quote_type::QuoteTypeData;
+    /// Types of the `equity_performance` module whose names repeat in this one.
+    pub mod equity_performance {
+        pub use crate::models::corporate::equity_performance::PerformanceOverview;
+    }
+    /// Types of the `fund_performance` module whose names repeat in this one.
+    pub mod fund_performance {
+        pub use crate::models::corporate::fund_performance::PerformanceOverview;
+    }
 }
 pub use providers::CryptoProvider;
 pub use providers::EconomicProvider;
@@ -232,13 +284,17 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 pub use models::{
     chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
     corporate::recommendation::SimilarSymbol,
+    corporate::transcript::{
+        Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
+        TranscriptMetadata, Word,
+    },
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
         ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
         ThumbnailResolution,
     },
-    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexItem},
+    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
         CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
         EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
@@ -290,7 +346,7 @@ pub mod streaming;
 /// # }
 /// ```
 pub mod format {
-    pub use crate::models::format::{Both, Pretty, Raw};
+    pub use crate::models::format::{Both, Format, Pretty, Raw};
 }
 
 // ============================================================================

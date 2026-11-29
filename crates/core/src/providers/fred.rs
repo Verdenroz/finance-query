@@ -4,6 +4,7 @@ use super::{CalendarProvider, EconomicProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 use crate::providers::Operation;
 
+#[doc(hidden)]
 pub struct FredProvider;
 
 impl ProviderCore for FredProvider {

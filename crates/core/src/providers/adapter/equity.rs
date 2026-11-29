@@ -8,6 +8,7 @@ use super::ProviderCore;
 
 /// [`crate::Capability::QUOTE`] — single and batch equity quotes.
 #[async_trait::async_trait]
+#[doc(hidden)]
 pub trait QuoteProvider: ProviderCore {
     /// Fetch every quote module this provider serves for one symbol.
     async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse>;

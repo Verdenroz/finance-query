@@ -14,6 +14,7 @@ use super::markets::*;
 /// [`capabilities`](Self::capabilities) is derived from which accessors are
 /// overridden, so a provider cannot advertise a capability it does not serve.
 #[async_trait::async_trait]
+#[doc(hidden)]
 pub trait ProviderAdapter: ProviderCore {
     /// Initialize this provider. Called once during construction.
     async fn initialize(&self) -> Result<()> {

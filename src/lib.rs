@@ -418,13 +418,17 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 pub use models::{
     chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
     corporate::recommendation::SimilarSymbol,
+    corporate::transcript::{
+        Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
+        TranscriptMetadata, Word,
+    },
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
         ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
         ThumbnailResolution,
     },
-    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexItem},
+    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
         CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
         EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
