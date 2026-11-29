@@ -18,7 +18,7 @@ use crate::models::market::sectors::SectorData;
 use serde::{Deserialize, Serialize};
 
 #[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
-use crate::providers::{Capability, Operation, Provider, ProviderAdapter, solo_set};
+use crate::providers::{Capability, Operation, Provider, ProviderAdapter, REGISTRY, solo_set};
 #[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
 use std::sync::Arc;
 
@@ -676,7 +676,9 @@ where
     F: Fn(Arc<dyn ProviderAdapter>) -> Fut,
     Fut: std::future::Future<Output = Result<T>>,
 {
-    solo_set(id, cap)?.fetch(cap, |p| f(Arc::clone(p))).await
+    solo_set(REGISTRY, id, cap)?
+        .fetch(cap, |p| f(Arc::clone(p)))
+        .await
 }
 
 /// Fetch insider trading transactions for a symbol.
