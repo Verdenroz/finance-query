@@ -168,7 +168,7 @@ grows as O(n log n) — verified by a measured size sweep from 1,000 to
 - *Historical VaR*: computed from the empirical return distribution (no distributional assumption).
 - *Parametric VaR*: assumes normally distributed returns; uses mean and standard deviation.
 
-<!-- soothfast:bind finance_query::risk::ratios::sharpe_ratio -->
+<!-- soothfast:bind finance_query::risk::sharpe_ratio -->
 **Sharpe Ratio** — `(mean_return - rf) / std_dev * sqrt(periods_per_year)`. Higher is better. Penalises all volatility equally.
 <!-- /soothfast:bind -->
 
@@ -176,7 +176,7 @@ grows as O(n log n) — verified by a measured size sweep from 1,000 to
 
 **Calmar Ratio** — `annualised_return / max_drawdown`. Measures return per unit of drawdown risk.
 
-<!-- soothfast:bind finance_query::risk::beta::beta -->
+<!-- soothfast:bind finance_query::risk::beta -->
 **Beta** — covariance of returns with the benchmark divided by the benchmark variance. A beta > 1 indicates the asset amplifies market moves.
 <!-- /soothfast:bind -->
 

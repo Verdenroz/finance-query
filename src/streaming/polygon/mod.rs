@@ -6,8 +6,11 @@
 //! WebSocket client in the crate.
 
 mod book;
+mod book_stream;
 mod options;
+mod options_stream;
 mod price;
+mod trade_stream;
 mod trades;
 
 use std::collections::{HashMap, HashSet};
@@ -23,6 +26,10 @@ use crate::error::FinanceError;
 
 use super::client::{StreamError, StreamResult};
 use super::source::{Ready, StreamCommand, apply_command};
+
+pub use book_stream::{DepthStream, DepthStreamBuilder};
+pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
+pub use trade_stream::{TradeStream, TradeStreamBuilder};
 
 pub(crate) use book::PolygonBookSource;
 pub(crate) use options::PolygonOptionsSource;

@@ -27,10 +27,12 @@ const COMMAND_CAPACITY: usize = 32;
 
 /// Delay between reconnection attempts, shared by every socket-backed handle.
 #[cfg(feature = "polygon")]
-pub(crate) const RECONNECT_BACKOFF: Duration = Duration::from_secs(3);
+#[doc(hidden)]
+pub const RECONNECT_BACKOFF: Duration = Duration::from_secs(3);
 
 /// A `Stream<Item = T>` fed by a [`StreamSource`] with automatic reconnection.
-pub(crate) struct SourceStream<T>
+#[doc(hidden)]
+pub struct SourceStream<T>
 where
     T: Clone + Send + 'static,
 {
@@ -45,7 +47,7 @@ where
     ///
     /// Resolves once the first session has connected, or with the error that
     /// kept it from connecting.
-    pub(crate) async fn start(
+    pub async fn start(
         source: Arc<dyn StreamSource<T>>,
         symbols: Vec<String>,
         reconnect: ReconnectConfig,
@@ -90,7 +92,7 @@ where
     ///
     /// For producers with no socket to reconnect (a poll loop, say) that still
     /// want subscribe/unsubscribe/close and shared receivers.
-    pub(crate) fn spawn<F, Fut>(capacity: usize, run: F) -> Self
+    pub fn spawn<F, Fut>(capacity: usize, run: F) -> Self
     where
         F: FnOnce(broadcast::Sender<T>, mpsc::Receiver<StreamCommand>) -> Fut,
         Fut: Future<Output = ()> + Send + 'static,
@@ -101,14 +103,14 @@ where
     }
 
     /// Create an independent receiver sharing the same background task.
-    pub(crate) fn resubscribe(&self) -> Self {
+    pub fn resubscribe(&self) -> Self {
         SourceStream {
             inner: self.inner.resubscribe(),
         }
     }
 
     /// Add symbols to the live subscription.
-    pub(crate) async fn add<S, I>(&self, symbols: I)
+    pub async fn add<S, I>(&self, symbols: I)
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -118,7 +120,7 @@ where
     }
 
     /// Remove symbols from the live subscription.
-    pub(crate) async fn remove<S, I>(&self, symbols: I)
+    pub async fn remove<S, I>(&self, symbols: I)
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -128,7 +130,7 @@ where
     }
 
     /// Close the session and stop reconnecting.
-    pub(crate) async fn close(&self) {
+    pub async fn close(&self) {
         self.inner.send(StreamCommand::Close).await;
     }
 }

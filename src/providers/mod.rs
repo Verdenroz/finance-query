@@ -68,30 +68,29 @@ mod build;
 mod convert;
 mod operation;
 mod page;
+mod registry;
 mod routes;
 mod set;
 pub(crate) mod statement_metrics;
 mod stock_bars;
 pub(crate) mod stock_listing;
 
-#[cfg(any(
-    feature = "fmp",
-    feature = "polygon",
-    feature = "alphavantage",
-    feature = "fred"
-))]
+#[cfg(feature = "fred")]
 pub(crate) use build::solo_set;
-pub(crate) use build::{build_providers, shared_yahoo_set};
+pub(crate) use build::{BUILTIN, build_providers, shared_yahoo_set};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge
 pub(crate) use convert::{build_financial_statement, build_options, range_to_dates};
 pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;
 pub use page::{PageCursor, ProviderPage};
+pub(crate) use registry::REGISTRY;
 pub use routes::{Fetch, Routes};
 pub use set::ProviderSet;
 pub use stock_bars::StockBarsRequest;
 pub use stock_listing::StockListingRequest;
 
+#[cfg(test)]
+mod registry_tests;
 #[cfg(test)]
 mod tests;

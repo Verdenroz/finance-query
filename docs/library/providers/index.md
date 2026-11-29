@@ -117,7 +117,7 @@ If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGA
 
 Capabilities are bitflags — compose them with `|` and test membership with `contains`. This example runs as a real test, no network needed:
 
-```rust capture-output covers=finance_query::providers::Capability
+```rust capture-output covers=finance_query::Capability
 use finance_query::Capability;
 
 let market_data = Capability::QUOTE | Capability::CHART;
@@ -138,7 +138,7 @@ QUOTE.name() = "quote"
 
 `Fetch` controls how the provider list is queried:
 
-<!-- soothfast:bind finance_query::providers::routes::Fetch -->
+<!-- soothfast:bind finance_query::Fetch -->
 
 | Strategy | Behavior | Best for |
 |----------|----------|----------|
@@ -149,7 +149,7 @@ QUOTE.name() = "quote"
 
 `Fetch` and `Provider` are plain enums — constructing them never touches the network:
 
-```rust capture-output covers=finance_query::providers::Provider
+```rust capture-output covers=finance_query::Provider
 use finance_query::{Fetch, Provider};
 
 let strategy = Fetch::Sequential;
@@ -168,7 +168,7 @@ default provider = Yahoo
 Edgar.as_str()   = "edgar"
 ```
 
-```rust no_run feature=polygon covers=finance_query::providers::Fetch
+```rust no_run feature=polygon covers=finance_query::Fetch
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
@@ -212,7 +212,7 @@ Capabilities supported by each provider. Providers that don't support a given ca
 This table is printed by the program below rather than maintained by hand, so
 it cannot fall behind `Provider::capabilities()`.
 
-```rust capture-output covers=finance_query::providers::Provider
+```rust capture-output covers=finance_query::Provider
 use finance_query::{Capability, Provider};
 
 println!("| Provider | Capabilities |");

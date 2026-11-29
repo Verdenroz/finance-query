@@ -1,7 +1,7 @@
 use crate::adapters::yahoo::client::ClientConfig;
 use crate::error::Result;
 use crate::providers::{
-    Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, RetryPolicy, Routes,
+    Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, REGISTRY, RetryPolicy, Routes,
     build_providers,
 };
 use std::sync::Arc;
@@ -635,7 +635,13 @@ impl ProvidersBuilder {
         // construction as well as dispatch.
         let set = crate::adapters::keys::scope(
             Arc::new(keys.clone()),
-            build_providers(&self.provider_ids, self.adapters, &self.config, self.routes),
+            build_providers(
+                &self.provider_ids,
+                self.adapters,
+                &self.config,
+                self.routes,
+                REGISTRY,
+            ),
         )
         .await?
         .with_api_keys(keys)

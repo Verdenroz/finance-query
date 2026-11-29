@@ -16,7 +16,7 @@ use tracing::warn;
 
 use super::handle::{SourceStream, stream_handle};
 use super::source::StreamCommand;
-use crate::providers::{Capability, Operation, Provider, solo_set};
+use crate::providers::{BUILTIN, Capability, Operation, Provider, solo_set};
 
 /// Default interval between polls of all subscribed series.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(900);
@@ -168,7 +168,7 @@ impl ReleaseSource for DefaultReleaseSource {
         // Only the newest observation matters here; the full series is decades
         // of rows to discard.
         let observation = async {
-            solo_set(Provider::Fred, Capability::ECONOMIC)?
+            solo_set(BUILTIN, Provider::Fred, Capability::ECONOMIC)?
                 .fetch(Capability::ECONOMIC, |p| {
                     let p = p.clone();
                     async move {

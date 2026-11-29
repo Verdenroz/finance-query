@@ -1,0 +1,130 @@
+//! Tests that need the full provider registry.
+
+use super::*;
+
+// Holds because `initialize` builds the keyed client, joining the shared bucket
+// during `build`.
+#[cfg(feature = "fmp")]
+#[tokio::test]
+async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
+    async fn build(rpm: u32) -> crate::Providers {
+        crate::Providers::builder()
+            .providers([Provider::Fmp])
+            .api_key(Provider::Fmp, "budget-at-build")
+            .requests_per_minute(Provider::Fmp, rpm)
+            .route(Capability::CHART, [Provider::Fmp])
+            .build()
+            .await
+            .unwrap()
+    }
+    async fn bucket(
+        providers: &crate::Providers,
+    ) -> std::sync::Arc<crate::rate_limiter::RateLimiter> {
+        providers
+            .set
+            .fetch(Capability::CHART, |_| async {
+                Ok(crate::adapters::keys::scoped_key("fmp")
+                    .unwrap()
+                    .limiter("fmp", 0.1))
+            })
+            .await
+            .unwrap()
+    }
+
+    let fast = build(6000).await;
+    let slow = build(60).await;
+    let limiter = bucket(&slow).await;
+    assert!(std::sync::Arc::ptr_eq(&limiter, &bucket(&fast).await));
+    limiter.acquire().await;
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(200), limiter.acquire())
+            .await
+            .is_err()
+    );
+}
+
+fn adapter_capabilities(provider: Provider) -> Capability {
+    match provider {
+        Provider::Yahoo => ProviderAdapter::capabilities(&yahoo::YahooProvider::unauthenticated()),
+        #[cfg(feature = "polygon")]
+        Provider::Polygon => ProviderAdapter::capabilities(&polygon::PolygonProvider),
+        #[cfg(feature = "fmp")]
+        Provider::Fmp => ProviderAdapter::capabilities(&fmp::FmpProvider),
+        #[cfg(feature = "alphavantage")]
+        Provider::AlphaVantage => {
+            ProviderAdapter::capabilities(&alphavantage::AlphaVantageProvider)
+        }
+        #[cfg(feature = "crypto")]
+        Provider::CoinGecko => ProviderAdapter::capabilities(&coingecko::CoinGeckoProvider),
+        #[cfg(feature = "fred")]
+        Provider::Fred => ProviderAdapter::capabilities(&fred::FredProvider),
+        #[cfg(feature = "worldbank")]
+        Provider::WorldBank => ProviderAdapter::capabilities(&worldbank::WorldBankProvider),
+        #[cfg(feature = "fiscaldata")]
+        Provider::FiscalData => ProviderAdapter::capabilities(&fiscaldata::FiscalDataProvider),
+        #[cfg(feature = "bls")]
+        Provider::Bls => ProviderAdapter::capabilities(&bls::BlsProvider),
+        #[cfg(feature = "frankfurter")]
+        Provider::Frankfurter => ProviderAdapter::capabilities(&frankfurter::FrankfurterProvider),
+        #[cfg(feature = "binance")]
+        Provider::Binance => ProviderAdapter::capabilities(&binance::BinanceProvider),
+        #[cfg(feature = "kraken")]
+        Provider::Kraken => ProviderAdapter::capabilities(&kraken::KrakenProvider),
+        #[cfg(feature = "finra")]
+        Provider::Finra => ProviderAdapter::capabilities(&finra::FinraProvider),
+        #[cfg(feature = "defi")]
+        Provider::DefiLlama => ProviderAdapter::capabilities(&defillama::DefiLlamaProvider),
+        #[cfg(feature = "gdelt")]
+        Provider::Gdelt => ProviderAdapter::capabilities(&gdelt::GdeltProvider),
+        #[cfg(feature = "cftc")]
+        Provider::Cftc => ProviderAdapter::capabilities(&cftc::CftcProvider),
+        #[cfg(feature = "nasdaq")]
+        Provider::Nasdaq => ProviderAdapter::capabilities(&nasdaq::NasdaqProvider),
+        #[cfg(feature = "wikipedia")]
+        Provider::Wikipedia => ProviderAdapter::capabilities(&wikipedia::WikipediaProvider),
+        #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+        Provider::CongressTrades => {
+            ProviderAdapter::capabilities(&congresstrades::CongressTradesProvider)
+        }
+        Provider::Edgar => ProviderAdapter::capabilities(&edgar::EdgarProvider),
+        Provider::LocalMarketCalendar => {
+            ProviderAdapter::capabilities(&market_calendar::LocalMarketCalendarProvider)
+        }
+        Provider::LocalExchange => {
+            ProviderAdapter::capabilities(&local_exchanges::LocalExchangeProvider)
+        }
+        Provider::Custom(_) => Capability::NONE,
+        other => unreachable!("unmapped provider {other}"),
+    }
+}
+
+#[test]
+fn provider_capability_table_matches_adapters() {
+    for provider in Provider::all() {
+        assert_eq!(
+            provider.capabilities(),
+            adapter_capabilities(provider),
+            "{provider} table drifted from its adapter accessors"
+        );
+    }
+}
+
+#[cfg(feature = "fred")]
+#[tokio::test]
+async fn builds_without_a_fred_key() {
+    let providers = crate::Providers::builder().build().await;
+
+    assert!(providers.is_ok());
+}
+
+/// Alpha Vantage advertises FILINGS for insider trades only, so a
+/// capability-based check would drop EDGAR and break `filings()`.
+#[test]
+#[cfg(feature = "alphavantage")]
+fn a_filings_advertising_provider_does_not_suppress_edgar() {
+    assert!(
+        ProviderAdapter::capabilities(&alphavantage::AlphaVantageProvider)
+            .contains(Capability::FILINGS)
+    );
+    assert!(build::needs_edgar_injection(&[Provider::AlphaVantage]));
+}
