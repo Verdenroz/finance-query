@@ -7,43 +7,91 @@ use super::*;
 pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
     (Provider::Yahoo, yahoo_factory),
     #[cfg(feature = "polygon")]
-    plain!(Provider::Polygon, polygon::PolygonProvider),
+    plain!(
+        Provider::Polygon,
+        finance_query_polygon::providers::polygon::PolygonProvider
+    ),
     #[cfg(feature = "fmp")]
-    plain!(Provider::Fmp, fmp::FmpProvider),
+    plain!(
+        Provider::Fmp,
+        finance_query_fmp::providers::fmp::FmpProvider
+    ),
     #[cfg(feature = "alphavantage")]
-    plain!(Provider::AlphaVantage, alphavantage::AlphaVantageProvider),
+    plain!(
+        Provider::AlphaVantage,
+        finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider
+    ),
     #[cfg(feature = "crypto")]
-    plain!(Provider::CoinGecko, coingecko::CoinGeckoProvider),
+    plain!(
+        Provider::CoinGecko,
+        finance_query_coingecko::providers::coingecko::CoinGeckoProvider
+    ),
     #[cfg(feature = "fred")]
     plain!(Provider::Fred, fred::FredProvider),
     #[cfg(feature = "worldbank")]
-    plain!(Provider::WorldBank, worldbank::WorldBankProvider),
+    plain!(
+        Provider::WorldBank,
+        finance_query_worldbank::providers::worldbank::WorldBankProvider
+    ),
     #[cfg(feature = "fiscaldata")]
-    plain!(Provider::FiscalData, fiscaldata::FiscalDataProvider),
+    plain!(
+        Provider::FiscalData,
+        finance_query_fiscaldata::providers::fiscaldata::FiscalDataProvider
+    ),
     #[cfg(feature = "bls")]
-    plain!(Provider::Bls, bls::BlsProvider),
+    plain!(
+        Provider::Bls,
+        finance_query_bls::providers::bls::BlsProvider
+    ),
     #[cfg(feature = "frankfurter")]
-    plain!(Provider::Frankfurter, frankfurter::FrankfurterProvider),
+    plain!(
+        Provider::Frankfurter,
+        finance_query_frankfurter::providers::frankfurter::FrankfurterProvider
+    ),
     #[cfg(feature = "binance")]
-    plain!(Provider::Binance, binance::BinanceProvider),
+    plain!(
+        Provider::Binance,
+        finance_query_binance::providers::binance::BinanceProvider
+    ),
     #[cfg(feature = "kraken")]
-    plain!(Provider::Kraken, kraken::KrakenProvider),
+    plain!(
+        Provider::Kraken,
+        finance_query_kraken::providers::kraken::KrakenProvider
+    ),
     #[cfg(feature = "finra")]
-    plain!(Provider::Finra, finra::FinraProvider),
+    plain!(
+        Provider::Finra,
+        finance_query_finra::providers::finra::FinraProvider
+    ),
     #[cfg(feature = "defi")]
-    plain!(Provider::DefiLlama, defillama::DefiLlamaProvider),
+    plain!(
+        Provider::DefiLlama,
+        finance_query_defillama::providers::defillama::DefiLlamaProvider
+    ),
     #[cfg(feature = "gdelt")]
-    plain!(Provider::Gdelt, gdelt::GdeltProvider),
+    plain!(
+        Provider::Gdelt,
+        finance_query_gdelt::providers::gdelt::GdeltProvider
+    ),
     #[cfg(feature = "cftc")]
-    plain!(Provider::Cftc, cftc::CftcProvider),
+    plain!(
+        Provider::Cftc,
+        finance_query_cftc::providers::cftc::CftcProvider
+    ),
     #[cfg(feature = "nasdaq")]
-    plain!(Provider::Nasdaq, nasdaq::NasdaqProvider),
+    plain!(
+        Provider::Nasdaq,
+        finance_query_nasdaq::providers::nasdaq::NasdaqProvider
+    ),
     #[cfg(feature = "wikipedia")]
-    plain!(Provider::Wikipedia, wikipedia::WikipediaProvider),
+    plain!(
+        Provider::Wikipedia,
+        finance_query_wikipedia::providers::wikipedia::WikipediaProvider
+    ),
     #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
     plain!(
         Provider::CongressTrades,
-        congresstrades::CongressTradesProvider
+        finance_query_congress::providers::congresstrades::CongressTradesProvider
     ),
     plain!(Provider::Edgar, edgar::EdgarProvider),
     plain!(
@@ -60,7 +108,7 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
 mod tests {
     use super::super::build::factory_for;
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use finance_query_core::support::yahoo::client::ClientConfig;
 
     #[test]
     fn every_built_in_provider_has_an_adapter() {

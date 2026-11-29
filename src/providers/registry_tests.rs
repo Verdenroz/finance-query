@@ -24,7 +24,7 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
         providers
             .set
             .fetch(Capability::CHART, |_| async {
-                Ok(crate::adapters::keys::scoped_key("fmp")
+                Ok(finance_query_core::support::keys::scoped_key("fmp")
                     .unwrap()
                     .limiter("fmp", 0.1))
             })
@@ -48,45 +48,75 @@ fn adapter_capabilities(provider: Provider) -> Capability {
     match provider {
         Provider::Yahoo => ProviderAdapter::capabilities(&yahoo::YahooProvider::unauthenticated()),
         #[cfg(feature = "polygon")]
-        Provider::Polygon => ProviderAdapter::capabilities(&polygon::PolygonProvider),
+        Provider::Polygon => ProviderAdapter::capabilities(
+            &finance_query_polygon::providers::polygon::PolygonProvider,
+        ),
         #[cfg(feature = "fmp")]
-        Provider::Fmp => ProviderAdapter::capabilities(&fmp::FmpProvider),
-        #[cfg(feature = "alphavantage")]
-        Provider::AlphaVantage => {
-            ProviderAdapter::capabilities(&alphavantage::AlphaVantageProvider)
+        Provider::Fmp => {
+            ProviderAdapter::capabilities(&finance_query_fmp::providers::fmp::FmpProvider)
         }
+        #[cfg(feature = "alphavantage")]
+        Provider::AlphaVantage => ProviderAdapter::capabilities(
+            &finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider,
+        ),
         #[cfg(feature = "crypto")]
-        Provider::CoinGecko => ProviderAdapter::capabilities(&coingecko::CoinGeckoProvider),
+        Provider::CoinGecko => ProviderAdapter::capabilities(
+            &finance_query_coingecko::providers::coingecko::CoinGeckoProvider,
+        ),
         #[cfg(feature = "fred")]
         Provider::Fred => ProviderAdapter::capabilities(&fred::FredProvider),
         #[cfg(feature = "worldbank")]
-        Provider::WorldBank => ProviderAdapter::capabilities(&worldbank::WorldBankProvider),
+        Provider::WorldBank => ProviderAdapter::capabilities(
+            &finance_query_worldbank::providers::worldbank::WorldBankProvider,
+        ),
         #[cfg(feature = "fiscaldata")]
-        Provider::FiscalData => ProviderAdapter::capabilities(&fiscaldata::FiscalDataProvider),
+        Provider::FiscalData => ProviderAdapter::capabilities(
+            &finance_query_fiscaldata::providers::fiscaldata::FiscalDataProvider,
+        ),
         #[cfg(feature = "bls")]
-        Provider::Bls => ProviderAdapter::capabilities(&bls::BlsProvider),
-        #[cfg(feature = "frankfurter")]
-        Provider::Frankfurter => ProviderAdapter::capabilities(&frankfurter::FrankfurterProvider),
-        #[cfg(feature = "binance")]
-        Provider::Binance => ProviderAdapter::capabilities(&binance::BinanceProvider),
-        #[cfg(feature = "kraken")]
-        Provider::Kraken => ProviderAdapter::capabilities(&kraken::KrakenProvider),
-        #[cfg(feature = "finra")]
-        Provider::Finra => ProviderAdapter::capabilities(&finra::FinraProvider),
-        #[cfg(feature = "defi")]
-        Provider::DefiLlama => ProviderAdapter::capabilities(&defillama::DefiLlamaProvider),
-        #[cfg(feature = "gdelt")]
-        Provider::Gdelt => ProviderAdapter::capabilities(&gdelt::GdeltProvider),
-        #[cfg(feature = "cftc")]
-        Provider::Cftc => ProviderAdapter::capabilities(&cftc::CftcProvider),
-        #[cfg(feature = "nasdaq")]
-        Provider::Nasdaq => ProviderAdapter::capabilities(&nasdaq::NasdaqProvider),
-        #[cfg(feature = "wikipedia")]
-        Provider::Wikipedia => ProviderAdapter::capabilities(&wikipedia::WikipediaProvider),
-        #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
-        Provider::CongressTrades => {
-            ProviderAdapter::capabilities(&congresstrades::CongressTradesProvider)
+        Provider::Bls => {
+            ProviderAdapter::capabilities(&finance_query_bls::providers::bls::BlsProvider)
         }
+        #[cfg(feature = "frankfurter")]
+        Provider::Frankfurter => ProviderAdapter::capabilities(
+            &finance_query_frankfurter::providers::frankfurter::FrankfurterProvider,
+        ),
+        #[cfg(feature = "binance")]
+        Provider::Binance => ProviderAdapter::capabilities(
+            &finance_query_binance::providers::binance::BinanceProvider,
+        ),
+        #[cfg(feature = "kraken")]
+        Provider::Kraken => {
+            ProviderAdapter::capabilities(&finance_query_kraken::providers::kraken::KrakenProvider)
+        }
+        #[cfg(feature = "finra")]
+        Provider::Finra => {
+            ProviderAdapter::capabilities(&finance_query_finra::providers::finra::FinraProvider)
+        }
+        #[cfg(feature = "defi")]
+        Provider::DefiLlama => ProviderAdapter::capabilities(
+            &finance_query_defillama::providers::defillama::DefiLlamaProvider,
+        ),
+        #[cfg(feature = "gdelt")]
+        Provider::Gdelt => {
+            ProviderAdapter::capabilities(&finance_query_gdelt::providers::gdelt::GdeltProvider)
+        }
+        #[cfg(feature = "cftc")]
+        Provider::Cftc => {
+            ProviderAdapter::capabilities(&finance_query_cftc::providers::cftc::CftcProvider)
+        }
+        #[cfg(feature = "nasdaq")]
+        Provider::Nasdaq => {
+            ProviderAdapter::capabilities(&finance_query_nasdaq::providers::nasdaq::NasdaqProvider)
+        }
+        #[cfg(feature = "wikipedia")]
+        Provider::Wikipedia => ProviderAdapter::capabilities(
+            &finance_query_wikipedia::providers::wikipedia::WikipediaProvider,
+        ),
+        #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+        Provider::CongressTrades => ProviderAdapter::capabilities(
+            &finance_query_congress::providers::congresstrades::CongressTradesProvider,
+        ),
         Provider::Edgar => ProviderAdapter::capabilities(&edgar::EdgarProvider),
         Provider::LocalMarketCalendar => {
             ProviderAdapter::capabilities(&market_calendar::LocalMarketCalendarProvider)
@@ -124,8 +154,10 @@ async fn builds_without_a_fred_key() {
 #[cfg(feature = "alphavantage")]
 fn a_filings_advertising_provider_does_not_suppress_edgar() {
     assert!(
-        ProviderAdapter::capabilities(&alphavantage::AlphaVantageProvider)
-            .contains(Capability::FILINGS)
+        ProviderAdapter::capabilities(
+            &finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider
+        )
+        .contains(Capability::FILINGS)
     );
     assert!(build::needs_edgar_injection(&[Provider::AlphaVantage]));
 }

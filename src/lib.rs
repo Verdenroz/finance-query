@@ -67,8 +67,6 @@ macro_rules! log_target {
 
 // === Modules ===
 // Public modules
-/// External data source adapters (internal — use the public API modules).
-pub(crate) mod adapters;
 /// Error types and result definitions.
 pub use finance_query_core::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
@@ -76,13 +74,15 @@ pub mod finance {
     pub use finance_query_core::finance::*;
 
     #[cfg(feature = "alphavantage")]
-    pub use crate::adapters::alphavantage::api::{earnings_calendar, ipo_calendar};
+    pub use finance_query_alphavantage::adapters::alphavantage::api::{
+        earnings_calendar, ipo_calendar,
+    };
     #[cfg(feature = "fmp")]
-    pub use crate::adapters::fmp::api::{
+    pub use finance_query_fmp::adapters::fmp::api::{
         analyst_estimates, analyst_recommendations, insider_trading,
     };
     #[cfg(feature = "polygon")]
-    pub use crate::adapters::polygon::api::symbol_sentiment;
+    pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
 }
 pub use finance_query_core::edgar;
 
@@ -103,7 +103,7 @@ pub mod alphavantage {
     //!
     //! Call [`init`] before constructing a provider when the API key should
     //! come from application configuration instead of the process environment.
-    pub use crate::adapters::alphavantage::{init, init_with_timeout};
+    pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fmp")]
@@ -113,7 +113,7 @@ pub mod fmp {
     //! Quotes, charts, fundamentals, corporate, and research data are served
     //! through [`Providers`](crate::Providers). Only key configuration is
     //! exposed here; the adapter's raw response types stay internal.
-    pub use crate::adapters::fmp::{init, init_with_timeout};
+    pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
 }
 
 #[cfg(feature = "polygon")]
@@ -125,7 +125,7 @@ pub mod polygon {
     //! Polygon's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use crate::adapters::polygon::{init, init_with_timeout};
+    pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fred")]
@@ -139,12 +139,12 @@ pub mod crypto {
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
     //! [`crypto_global`](crate::domains::Market::crypto_global) reach the same
     //! data through provider routing when other CRYPTO providers are configured.
-    pub use crate::adapters::coingecko::{
+    pub use crate::models::crypto::{GlobalCryptoStats, TrendingCoin};
+    pub use crate::models::discovery::reference::SymbolMatch;
+    pub use finance_query_coingecko::adapters::coingecko::{
         CoinQuote, coin, coins, fetch_crypto_global_response as global,
         fetch_crypto_trending_response as trending, fetch_symbol_search_response as search,
     };
-    pub use crate::models::crypto::{GlobalCryptoStats, TrendingCoin};
-    pub use crate::models::discovery::reference::SymbolMatch;
 }
 
 #[cfg(feature = "gdelt")]
@@ -154,8 +154,8 @@ pub mod gdelt {
     //! Keyless shortcut for callers that want GDELT specifically;
     //! [`Ticker::news`](crate::Ticker::news) reaches the same data through
     //! `Capability::CORPORATE` when GDELT is routed.
-    pub use crate::adapters::gdelt::fetch_news_response as news;
     pub use crate::models::corporate::news::News;
+    pub use finance_query_gdelt::adapters::gdelt::fetch_news_response as news;
 }
 
 #[cfg(feature = "cftc")]
@@ -165,8 +165,8 @@ pub mod cftc {
     //! Keyless shortcut;
     //! [`FuturesContract::commitments_of_traders`](crate::FuturesContract::commitments_of_traders)
     //! reaches the same data through `Capability::FUTURES` when CFTC is routed.
-    pub use crate::adapters::cftc::fetch_commitments_of_traders_response as commitments_of_traders;
     pub use crate::models::futures::cot::{CommitmentsOfTraders, CotObservation};
+    pub use finance_query_cftc::adapters::cftc::fetch_commitments_of_traders_response as commitments_of_traders;
 }
 
 #[cfg(feature = "openfigi")]
@@ -198,10 +198,10 @@ pub mod openfigi {
     //! # }
     //! ```
 
-    pub use crate::adapters::openfigi::api::{
+    pub use crate::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
+    pub use finance_query_openfigi::adapters::openfigi::api::{
         resolve, resolve_cusip, resolve_isin, resolve_many, resolve_many_with, resolve_sedol,
     };
-    pub use crate::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
 }
 
 #[cfg(feature = "defi")]
@@ -227,10 +227,10 @@ pub mod defi {
     //! # }
     //! ```
 
-    pub use crate::adapters::defillama::api::{chains, stablecoins};
     pub use crate::models::crypto::defi::{
         ChainAllocation, ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint,
     };
+    pub use finance_query_defillama::adapters::defillama::api::{chains, stablecoins};
 }
 
 pub use finance_query_core::feeds;
@@ -541,7 +541,9 @@ const _: () = {
 };
 
 #[cfg(all(feature = "fuzzing", feature = "housetrades"))]
-pub use crate::adapters::housetrades::fuzz::{__fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted};
+pub use finance_query_congress::adapters::housetrades::fuzz::{
+    __fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted,
+};
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
@@ -555,15 +557,15 @@ pub use finance_query_core::__fuzz_pricing;
 pub mod __bench {
     pub use finance_query_core::__bench::*;
 
+    #[cfg(feature = "housetrades")]
+    pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;
     #[cfg(feature = "fmp")]
-    pub use crate::adapters::fmp::bench::{
+    pub use finance_query_fmp::adapters::fmp::bench::{
         canonicalize_fmp_cashflow, parse_fmp_daily_chart, parse_fmp_income,
         parse_fmp_intraday_chart, parse_fmp_quote,
     };
-    #[cfg(feature = "housetrades")]
-    pub use crate::adapters::housetrades::fuzz::house_ptr_lines;
     #[cfg(feature = "polygon")]
-    pub use crate::adapters::polygon::bench::{
+    pub use finance_query_polygon::adapters::polygon::bench::{
         parse_polygon_bars, parse_polygon_income, parse_polygon_quote,
     };
 }
