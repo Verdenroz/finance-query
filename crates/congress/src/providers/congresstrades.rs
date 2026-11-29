@@ -17,6 +17,7 @@ use super::{FilingsProvider, Operation, Provider, ProviderAdapter, ProviderCore}
 use crate::error::Result;
 use crate::models::filings::CongressionalTrade;
 
+#[doc(hidden)]
 pub struct CongressTradesProvider;
 
 impl ProviderCore for CongressTradesProvider {
