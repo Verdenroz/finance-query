@@ -10,9 +10,24 @@ publish = false
 
 [dependencies]
 finance-query-core.workspace = true
+reqwest = { workspace = true, features = ["json"] }
+tokio = { workspace = true, features = ["rt", "macros"] }
+chrono.workspace = true
+regex = "1"
+async-trait = "0.1"
+futures = "0.3"
+const_format = "0.2"
+tracing.workspace = true
+zip = { version = "9", optional = true, default-features = false, features = ["deflate"] }
+flate2 = { version = "1", optional = true }
+chromiumoxide = { version = "0.9", optional = true }
+
+[dev-dependencies]
+mockito.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [features]
-house = ["finance-query-core/housetrades"]
-senate = ["finance-query-core/senatetrades"]
+house = ["finance-query-core/housetrades", "dep:zip", "dep:flate2"]
+senate = ["finance-query-core/senatetrades", "dep:chromiumoxide"]
 fuzzing = []
 bench-internals = []
