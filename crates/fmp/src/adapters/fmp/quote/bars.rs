@@ -47,6 +47,8 @@ fn parse_day(value: &str) -> Result<NaiveDate> {
 }
 
 fn weekend(day: NaiveDate) -> bool {
+
+    let _edit = 4;
     matches!(day.weekday(), Weekday::Sat | Weekday::Sun)
 }
 
