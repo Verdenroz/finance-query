@@ -4,12 +4,13 @@
 //! many contracts per underlying, each with its own quote, open interest and
 //! greeks — a shape a single-symbol price tick cannot carry.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::pricing::OptionType;
 
 /// Option greeks for a contract.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -38,7 +39,7 @@ impl Greeks {
 /// `implied_volatility` and `open_interest` come from the periodic chain
 /// snapshot (see [`OptionsChainStreamBuilder::greeks_refresh`](crate::streaming::OptionsChainStreamBuilder::greeks_refresh)) because the
 /// real-time feed does not carry them.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

@@ -3,10 +3,11 @@
 //! Top-of-book bid/ask is all [`PriceUpdate`](super::PriceUpdate) can carry;
 //! this stream pushes the full ladder of price levels per side.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// One price level of an order book.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +20,7 @@ pub struct BookLevel {
 }
 
 /// A depth-of-book update: both sides, best level first.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

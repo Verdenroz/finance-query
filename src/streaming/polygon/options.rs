@@ -14,6 +14,7 @@ use tracing::warn;
 
 use crate::adapters::polygon::options::snapshots::options_chain_snapshot;
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::init;
 use crate::streaming::client::StreamResult;
 use crate::streaming::options::{
     ContractParts, Greeks, OptionContractUpdate, parse_contract_symbol,
@@ -134,14 +135,14 @@ impl ContractMerger {
 }
 
 fn new_contract(symbol: &str, parts: &ContractParts) -> OptionContractUpdate {
-    OptionContractUpdate {
+    init!(OptionContractUpdate {
         contract_symbol: symbol.to_string(),
         underlying: parts.underlying.clone(),
         expiration: Some(parts.expiration),
         strike: Some(parts.strike),
         option_type: Some(parts.option_type),
         ..Default::default()
-    }
+    })
 }
 
 /// Underlyings to snapshot, derived from the live subscription set.
@@ -212,14 +213,16 @@ pub(crate) fn snapshot_to_update(
 
     let quote = snapshot.last_quote.as_ref();
     let trade = snapshot.last_trade.as_ref();
-    let greeks = snapshot.greeks.as_ref().map(|g| Greeks {
-        delta: g.delta,
-        gamma: g.gamma,
-        theta: g.theta,
-        vega: g.vega,
+    let greeks = snapshot.greeks.as_ref().map(|g| {
+        init!(Greeks {
+            delta: g.delta,
+            gamma: g.gamma,
+            theta: g.theta,
+            vega: g.vega,
+        })
     });
 
-    Some(OptionContractUpdate {
+    Some(init!(OptionContractUpdate {
         contract_symbol: symbol,
         underlying: parts.underlying,
         expiration: Some(parts.expiration),
@@ -244,7 +247,7 @@ pub(crate) fn snapshot_to_update(
             .or_else(|| trade.and_then(|t| t.sip_timestamp))
             .map(|nanos| nanos / 1_000_000)
             .unwrap_or_default(),
-    })
+    }))
 }
 
 #[cfg(test)]

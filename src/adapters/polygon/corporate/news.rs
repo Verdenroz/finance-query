@@ -133,5 +133,8 @@ pub async fn fetch_symbol_sentiment_response(
         (None, None)
     };
 
-    Ok(crate::models::sentiment::SymbolSentiment { score, label })
+    Ok(init!(crate::models::sentiment::SymbolSentiment {
+        score,
+        label
+    }))
 }

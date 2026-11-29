@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::init;
 use crate::streaming::book::{BookLevel, OrderBookUpdate};
 use crate::streaming::client::StreamResult;
 use crate::streaming::source::{Ready, StreamCommand, StreamSource};
@@ -58,21 +59,23 @@ pub(crate) fn to_book(msg: PolygonMessage) -> Option<OrderBookUpdate> {
     bids.sort_by(|a, b| b.price.total_cmp(&a.price));
     asks.sort_by(|a, b| a.price.total_cmp(&b.price));
 
-    Some(OrderBookUpdate {
+    Some(init!(OrderBookUpdate {
         symbol: book.pair.clone()?,
         bids,
         asks,
         exchange: book.x,
         time: book.t.unwrap_or_default(),
-    })
+    }))
 }
 
 fn levels(side: Option<&[[f64; 2]]>) -> Vec<BookLevel> {
     side.unwrap_or_default()
         .iter()
-        .map(|[price, size]| BookLevel {
-            price: *price,
-            size: *size,
+        .map(|[price, size]| {
+            init!(BookLevel {
+                price: *price,
+                size: *size,
+            })
         })
         .collect()
 }
