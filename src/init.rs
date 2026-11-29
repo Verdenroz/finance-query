@@ -16,6 +16,11 @@
 ///   allocates still pays for the full value, so on hot paths prefer a base
 ///   that already exists.
 ///
+/// A field behind `#[cfg]` is not part of the strict list: the model fills it with
+/// `Default::default()` when its cfg holds, so callers in other crates never name a
+/// feature they do not own. Naming one in `init!` is E0560; set it with the `..base`
+/// form or assign it afterwards.
+///
 /// An enum variant takes the same two forms with the enum written in angle
 /// brackets: `init!(<CalendarDetail>::Earnings { all fields })` is strict, and
 /// `init!(<CalendarDetail>::Earnings { eps: Some(1.2), ..CalendarDetail::earnings() })`

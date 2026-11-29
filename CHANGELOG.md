@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Build the hosted MCP image with backtesting (#777)
 - Cap Loki retention at 48h, drop log noise (#778)
 - Probe market holidays over a full year (#800)
 - Keep columns on an empty FactConcept frame (#791)

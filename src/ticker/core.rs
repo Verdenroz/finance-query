@@ -30,7 +30,7 @@ use crate::models::quote::{
 use super::macros::ticker_fetch;
 use crate::providers::types::recommendation_from_similar;
 use crate::providers::{
-    Capability, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
+    BUILTIN, Capability, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
 };
 #[cfg(feature = "risk")]
 use crate::risk;
@@ -184,6 +184,7 @@ impl TickerBuilder {
                     Vec::new(),
                     &self.config,
                     Routes::new(Fetch::Sequential),
+                    BUILTIN,
                 )
                 .await?,
             )
