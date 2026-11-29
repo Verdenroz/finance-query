@@ -11,7 +11,8 @@ use crate::adapters::common::keyed::{is_auth_error, redact_key, transport_error}
 use crate::error::{FinanceError, Result};
 use crate::rate_limiter::RateLimiter;
 
-const AV_BASE: &str = "https://www.alphavantage.co/query";
+const AV_ORIGIN: &str = "https://www.alphavantage.co";
+const AV_PATH: &str = "/query";
 
 pub(crate) struct AlphaVantageClientBuilder {
     api_key: String,
@@ -51,12 +52,19 @@ impl AlphaVantageClientBuilder {
             ))
             .build()?;
 
+        let base_url = self.base_url.unwrap_or_else(|| {
+            let origin = crate::adapters::keys::scoped_key("alphavantage")
+                .and_then(|scoped| scoped.base_url)
+                .unwrap_or_else(|| AV_ORIGIN.to_string());
+            format!("{origin}{AV_PATH}")
+        });
+
         Ok(AlphaVantageClient {
             api_key: self.api_key,
             http,
             limiter,
             timeout: self.timeout,
-            base_url: self.base_url.unwrap_or_else(|| AV_BASE.to_string()),
+            base_url,
         })
     }
 }
@@ -200,6 +208,14 @@ mod tests {
             .timeout(Duration::from_secs(5))
             .build_with_limiter(Arc::new(RateLimiter::new(100.0)))
             .unwrap()
+    }
+
+    #[test]
+    fn unscoped_client_targets_the_live_query_url() {
+        let built = AlphaVantageClientBuilder::new("key")
+            .build_with_limiter(Arc::new(RateLimiter::new(100.0)))
+            .unwrap();
+        assert_eq!(built.base_url, "https://www.alphavantage.co/query");
     }
 
     #[tokio::test]

@@ -241,3 +241,192 @@ async fn unsupported_kind_falls_through_to_the_next_provider() {
             .any(|e| e.date.as_deref() == Some("2026-12-25"))
     );
 }
+
+#[cfg(feature = "nasdaq")]
+async fn nasdaq_serves(
+    path: &str,
+    query: (&str, &str),
+    body: serde_json::Value,
+    kind: CalendarKind,
+    from: &str,
+    to: &str,
+) -> Vec<finance_query::MarketCalendarEntry> {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", path)
+        .match_query(Matcher::UrlEncoded(query.0.into(), query.1.into()))
+        .with_body(body.to_string())
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = Providers::builder()
+        .providers([Provider::Nasdaq])
+        .endpoint(Provider::Nasdaq, server.url())
+        .route(Capability::CALENDAR, [Provider::Nasdaq])
+        .build()
+        .await
+        .unwrap();
+    let entries = providers.calendar().fetch(kind, from, to).await.unwrap();
+    mock.assert_async().await;
+    entries
+}
+
+#[cfg(feature = "nasdaq")]
+#[tokio::test]
+async fn nasdaq_serves_earnings() {
+    let entries = nasdaq_serves(
+        "/api/calendar/earnings",
+        ("date", "2026-08-25"),
+        json!({"data": {"rows": [{"symbol": "BMO", "fiscalQuarterEnding": "Jul/2026"}]}}),
+        CalendarKind::Earnings,
+        "2026-08-25",
+        "2026-08-25",
+    )
+    .await;
+    assert!(matches!(entries[0].detail, CalendarDetail::Earnings { .. }));
+}
+
+#[cfg(feature = "nasdaq")]
+#[tokio::test]
+async fn nasdaq_serves_ipos() {
+    let entries = nasdaq_serves(
+        "/api/ipo/calendar",
+        ("date", "2026-08"),
+        json!({"data": {
+            "priced": {"rows": [{"proposedTickerSymbol": "LYNX", "pricedDate": "8/19/2026"}]},
+            "upcoming": {"upcomingTable": {"rows": []}},
+            "filed": {"rows": []},
+            "withdrawn": {"rows": []}
+        }}),
+        CalendarKind::Ipo,
+        "2026-08-01",
+        "2026-08-31",
+    )
+    .await;
+    assert!(matches!(entries[0].detail, CalendarDetail::Ipo { .. }));
+}
+
+#[cfg(feature = "nasdaq")]
+#[tokio::test]
+async fn nasdaq_serves_dividends() {
+    let entries = nasdaq_serves(
+        "/api/calendar/dividends",
+        ("date", "2026-08-25"),
+        json!({"data": {"calendar": {"rows": [
+            {"symbol": "CDW", "dividend_Ex_Date": "8/25/2026", "dividend_Rate": 0.63}
+        ]}}}),
+        CalendarKind::Dividend,
+        "2026-08-25",
+        "2026-08-25",
+    )
+    .await;
+    assert!(matches!(entries[0].detail, CalendarDetail::Dividend { .. }));
+}
+
+#[cfg(feature = "nasdaq")]
+#[tokio::test]
+async fn nasdaq_serves_splits() {
+    let entries = nasdaq_serves(
+        "/api/calendar/splits",
+        ("date", "2026-09-08"),
+        json!({"data": {"rows": [
+            {"symbol": "APH", "ratio": "2 : 1", "executionDate": "9/08/2026"}
+        ]}}),
+        CalendarKind::Split,
+        "2026-09-08",
+        "2026-09-08",
+    )
+    .await;
+    assert!(matches!(entries[0].detail, CalendarDetail::Split { .. }));
+}
+
+#[cfg(feature = "alphavantage")]
+async fn alphavantage_providers(server: &Server) -> Providers {
+    Providers::builder()
+        .providers([Provider::AlphaVantage])
+        .api_key(Provider::AlphaVantage, "calendar-fixture")
+        .endpoint(Provider::AlphaVantage, server.url())
+        .requests_per_minute(Provider::AlphaVantage, 600_000)
+        .route(Capability::CALENDAR, [Provider::AlphaVantage])
+        .build()
+        .await
+        .unwrap()
+}
+
+#[cfg(feature = "alphavantage")]
+#[tokio::test]
+async fn alphavantage_serves_market_status() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/query")
+        .match_query(Matcher::UrlEncoded(
+            "function".into(),
+            "MARKET_STATUS".into(),
+        ))
+        .with_body(
+            json!({"markets": [{
+                "market_type": "Equity", "region": "United States",
+                "primary_exchanges": "NASDAQ, NYSE", "local_open": "09:30",
+                "local_close": "16:15", "current_status": "open", "notes": ""
+            }]})
+            .to_string(),
+        )
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = alphavantage_providers(&server).await;
+    let entries = providers.calendar().market_status().await.unwrap();
+    assert!(matches!(
+        entries[0].detail,
+        CalendarDetail::MarketHoliday { .. }
+    ));
+    mock.assert_async().await;
+}
+
+#[cfg(feature = "alphavantage")]
+#[tokio::test]
+async fn alphavantage_serves_the_earnings_calendar() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/query")
+        .match_query(Matcher::UrlEncoded(
+            "function".into(),
+            "EARNINGS_CALENDAR".into(),
+        ))
+        .with_body(
+            "symbol,name,reportDate,fiscalDateEnding,estimate,currency\nIBM,IBM Corp,2026-01-28,2025-12-31,3.5,USD\n",
+        )
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = alphavantage_providers(&server).await;
+    let entries = providers
+        .scope(finance_query::finance::earnings_calendar())
+        .await
+        .unwrap();
+    assert_eq!(entries[0].symbol, "IBM");
+    mock.assert_async().await;
+}
+
+#[cfg(feature = "alphavantage")]
+#[tokio::test]
+async fn alphavantage_serves_the_ipo_calendar() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/query")
+        .match_query(Matcher::UrlEncoded(
+            "function".into(),
+            "IPO_CALENDAR".into(),
+        ))
+        .with_body("symbol,name,ipoDate,priceRangeLow,exchange\nNEW,New Co,2026-02-01,15,NASDAQ\n")
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = alphavantage_providers(&server).await;
+    let entries = providers
+        .scope(finance_query::finance::ipo_calendar())
+        .await
+        .unwrap();
+    assert_eq!(entries[0].symbol.as_deref(), Some("NEW"));
+    mock.assert_async().await;
+}
