@@ -114,6 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Move provider API functions into their adapters (#860)
+- Pin tracing targets to finance_query::* (#855)
 - Split streaming into core, Polygon and facade files (#859)
 - Split the provider registry, ungate adapters/common (#857)
 - Inherit workspace package and dependencies (#856)
@@ -180,6 +182,20 @@ ADDED    finance_query::SymbolMap
 ADDED    finance_query::ThumbnailResolution
 ADDED    finance_query::TimeRange::as_str
 ADDED    finance_query::ToDataFrame
+ADDED    finance_query::adapters::alphavantage::api::earnings_calendar
+ADDED    finance_query::adapters::alphavantage::api::ipo_calendar
+ADDED    finance_query::adapters::defillama::api::chains
+ADDED    finance_query::adapters::defillama::api::stablecoins
+ADDED    finance_query::adapters::fmp::api::analyst_estimates
+ADDED    finance_query::adapters::fmp::api::analyst_recommendations
+ADDED    finance_query::adapters::fmp::api::insider_trading
+ADDED    finance_query::adapters::openfigi::api::resolve
+ADDED    finance_query::adapters::openfigi::api::resolve_cusip
+ADDED    finance_query::adapters::openfigi::api::resolve_isin
+ADDED    finance_query::adapters::openfigi::api::resolve_many
+ADDED    finance_query::adapters::openfigi::api::resolve_many_with
+ADDED    finance_query::adapters::openfigi::api::resolve_sedol
+ADDED    finance_query::adapters::polygon::api::symbol_sentiment
 ADDED    finance_query::backtesting::comparison::ComparisonRow::to_dataframe
 ADDED    finance_query::backtesting::optimizer::OptimizationReport::to_dataframe
 ADDED    finance_query::backtesting::optimizer::pareto::ParetoReport::to_dataframe
@@ -716,6 +732,8 @@ CHANGED  finance_query::cftc::CotObservation (body)
 CHANGED  finance_query::crypto::SymbolMatch (body)
 CHANGED  finance_query::defi::ProtocolTvl (signature)
 CHANGED  finance_query::defi::TvlPoint (body)
+CHANGED  finance_query::defi::chains (body)
+CHANGED  finance_query::defi::stablecoins (body)
 CHANGED  finance_query::earnings_calendar (body)
 CHANGED  finance_query::edgar::archive (body)
 CHANGED  finance_query::feeds::FeedEntry (body)
@@ -880,6 +898,12 @@ CHANGED  finance_query::models::quote::price::Price (body)
 CHANGED  finance_query::models::quote::quote_type::QuoteTypeData (body)
 CHANGED  finance_query::models::quote::response::QuoteSummaryResponse (body)
 CHANGED  finance_query::models::sentiment::response::FearAndGreed (body)
+CHANGED  finance_query::openfigi::resolve (body)
+CHANGED  finance_query::openfigi::resolve_cusip (body)
+CHANGED  finance_query::openfigi::resolve_isin (body)
+CHANGED  finance_query::openfigi::resolve_many (signature)
+CHANGED  finance_query::openfigi::resolve_many_with (body)
+CHANGED  finance_query::openfigi::resolve_sedol (body)
 CHANGED  finance_query::providers::adapter::equity::CorporateProvider (body)
 CHANGED  finance_query::providers::adapter::equity::FilingsProvider (body)
 CHANGED  finance_query::providers::adapter::equity::FundamentalsProvider (body)
@@ -934,6 +958,7 @@ CHANGED  finance_query::tickers::core::BatchRecommendationsResponse (signature)
 CHANGED  finance_query::tickers::core::BatchSparksResponse (signature)
 CHANGED  finance_query::tickers::core::BatchSplitsResponse (signature)
 CHANGED  finance_query::tickers::core::Tickers::charts (body)
+CHANGED  finance_query::translation::translate_texts (body)
 ```
 
 
