@@ -1725,7 +1725,16 @@ dependencies = [
 name = "finance-query-alphavantage"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
  "finance-query-core",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

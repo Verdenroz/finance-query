@@ -10,3 +10,15 @@ publish = false
 
 [dependencies]
 finance-query-core = { workspace = true, features = ["alphavantage"] }
+reqwest = { workspace = true, features = ["json"] }
+tokio = { workspace = true, features = ["rt", "macros"] }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+async-trait = "0.1"
+const_format = "0.2"
+tracing.workspace = true
+
+[dev-dependencies]
+mockito.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }

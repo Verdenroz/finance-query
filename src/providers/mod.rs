@@ -3,7 +3,7 @@
 pub use finance_query_core::providers::*;
 
 #[cfg(feature = "alphavantage")]
-pub(crate) mod alphavantage;
+pub(crate) use finance_query_alphavantage::providers::alphavantage;
 #[cfg(feature = "binance")]
 pub(crate) mod binance;
 #[cfg(feature = "bls")]
