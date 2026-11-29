@@ -1,5 +1,5 @@
 [workspace]
-members = ["server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
+members = ["docs", "server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
 resolver = "2"
 
 [package]
@@ -248,7 +248,7 @@ syn = { version = "2", features = ["full", "visit"] }
 criterion = { version = "0.5", features = ["html_reports", "async_tokio"] }
 # Measured, gated benchmarks + living docs (`cargo soothfast`). Dev-only —
 # never compiled into the published `finance-query` crate.
-soothfast = { version = "0.11.0", features = ["runner"] }
+soothfast = { version = "0.12.0", features = ["runner"] }
 
 [[bench]]
 name = "ticker"

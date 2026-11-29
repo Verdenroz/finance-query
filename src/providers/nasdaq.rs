@@ -37,6 +37,10 @@ impl CalendarProvider for NasdaqProvider {
 
 #[async_trait::async_trait]
 impl ProviderAdapter for NasdaqProvider {
+    fn accepts_endpoint(&self) -> bool {
+        true
+    }
+
     fn as_calendar(&self) -> Option<&dyn CalendarProvider> {
         Some(self)
     }

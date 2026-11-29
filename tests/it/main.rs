@@ -1,5 +1,6 @@
 mod adapter_coupling;
 mod backtesting_margin_leverage;
+mod calendar_dispatch;
 mod custom_provider;
 mod custom_stock_adapter;
 #[cfg(feature = "dataframe")]
@@ -13,7 +14,6 @@ mod doc_frankfurter;
 mod doc_kraken;
 mod doc_openfigi;
 mod doc_worldbank;
-mod docs_nav_coverage;
 mod domain_charts;
 mod edgar_endpoint;
 mod fmp_catalog;
