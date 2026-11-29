@@ -7,9 +7,9 @@ pub(crate) use finance_query_alphavantage::providers::alphavantage;
 #[cfg(feature = "binance")]
 pub(crate) mod binance;
 #[cfg(feature = "bls")]
-pub(crate) mod bls;
+pub(crate) use finance_query_bls::providers::bls;
 #[cfg(feature = "cftc")]
-pub(crate) mod cftc;
+pub(crate) use finance_query_cftc::providers::cftc;
 #[cfg(feature = "crypto")]
 pub(crate) mod coingecko;
 pub mod config;
@@ -20,11 +20,11 @@ pub(crate) mod defillama;
 #[cfg(feature = "finra")]
 pub(crate) mod finra;
 #[cfg(feature = "fiscaldata")]
-pub(crate) mod fiscaldata;
+pub(crate) use finance_query_fiscaldata::providers::fiscaldata;
 #[cfg(feature = "fmp")]
 pub(crate) use finance_query_fmp::providers::fmp;
 #[cfg(feature = "frankfurter")]
-pub(crate) mod frankfurter;
+pub(crate) use finance_query_frankfurter::providers::frankfurter;
 #[cfg(feature = "gdelt")]
 pub(crate) mod gdelt;
 #[cfg(feature = "kraken")]
@@ -37,7 +37,7 @@ mod registry;
 #[cfg(feature = "wikipedia")]
 pub(crate) mod wikipedia;
 #[cfg(feature = "worldbank")]
-pub(crate) mod worldbank;
+pub(crate) use finance_query_worldbank::providers::worldbank;
 
 pub(crate) use registry::REGISTRY;
 
