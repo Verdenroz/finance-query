@@ -12,6 +12,7 @@ use crate::adapters::alphavantage as av;
 use crate::error::Result;
 use crate::models::quote::QuoteSummaryResponse;
 
+#[doc(hidden)]
 pub struct AlphaVantageProvider;
 
 impl ProviderCore for AlphaVantageProvider {
