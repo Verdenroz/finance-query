@@ -132,7 +132,8 @@ impl PriceStream {
     ///
     /// Yahoo is the default ([`subscribe`](Self::subscribe)); this is the
     /// generic entry point shared with [`PriceStreamBuilder`].
-    pub(crate) async fn subscribe_with_source<S, I>(
+    #[doc(hidden)]
+    pub async fn subscribe_with_source<S, I>(
         source: Arc<dyn StreamSource<PriceUpdate>>,
         symbols: I,
         reconnect: ReconnectConfig,

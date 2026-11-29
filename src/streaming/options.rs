@@ -83,18 +83,20 @@ pub struct OptionContractUpdate {
 
 /// Contract metadata decoded from an OCC symbol.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ContractParts {
-    pub(crate) underlying: String,
-    pub(crate) expiration: i64,
-    pub(crate) option_type: OptionType,
-    pub(crate) strike: f64,
+#[doc(hidden)]
+pub struct ContractParts {
+    pub underlying: String,
+    pub expiration: i64,
+    pub option_type: OptionType,
+    pub strike: f64,
 }
 
 /// Decode an OCC-style contract symbol (`O:AAPL250117C00150000`).
 ///
 /// Returns `None` for anything that does not match the layout, so a malformed
 /// upstream ticker is skipped rather than mislabeled.
-pub(crate) fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
+#[doc(hidden)]
+pub fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
     let body = symbol.strip_prefix("O:").unwrap_or(symbol);
     // Trailing fixed-width fields: 6 date + 1 type + 8 strike.
     if body.len() < 16 {
