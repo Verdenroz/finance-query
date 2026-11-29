@@ -3,7 +3,8 @@
 use super::{ForexProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct FrankfurterProvider;
+#[doc(hidden)]
+pub struct FrankfurterProvider;
 
 impl ProviderCore for FrankfurterProvider {
     fn id(&self) -> super::Provider {

@@ -3,7 +3,8 @@
 use super::{EconomicProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 
-pub(crate) struct FiscalDataProvider;
+#[doc(hidden)]
+pub struct FiscalDataProvider;
 
 impl ProviderCore for FiscalDataProvider {
     fn id(&self) -> super::Provider {
