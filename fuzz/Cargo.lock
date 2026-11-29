@@ -447,6 +447,7 @@ dependencies = [
  "base64",
  "chrono",
  "const_format",
+ "finance-query-congress",
  "finance-query-core",
  "finance-query-derive",
  "finance-query-types",
@@ -467,6 +468,13 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "zip",
+]
+
+[[package]]
+name = "finance-query-congress"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
 ]
 
 [[package]]

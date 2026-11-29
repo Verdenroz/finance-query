@@ -1673,10 +1673,28 @@ dependencies = [
  "criterion",
  "csv",
  "ct2rs",
+ "finance-query-alphavantage",
  "finance-query-backtesting",
+ "finance-query-binance",
+ "finance-query-bls",
+ "finance-query-cftc",
+ "finance-query-coingecko",
+ "finance-query-congress",
  "finance-query-core",
+ "finance-query-defillama",
  "finance-query-derive",
+ "finance-query-finra",
+ "finance-query-fiscaldata",
+ "finance-query-fmp",
+ "finance-query-frankfurter",
+ "finance-query-gdelt",
+ "finance-query-kraken",
+ "finance-query-nasdaq",
+ "finance-query-openfigi",
+ "finance-query-polygon",
  "finance-query-types",
+ "finance-query-wikipedia",
+ "finance-query-worldbank",
  "flate2",
  "futures",
  "mockito",
@@ -1704,6 +1722,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-alphavantage"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
 name = "finance-query-backtesting"
 version = "3.4.0"
 dependencies = [
@@ -1716,6 +1741,41 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "finance-query-binance"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-bls"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-cftc"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-coingecko"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-congress"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
 ]
 
 [[package]]
@@ -1758,6 +1818,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-defillama"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
 name = "finance-query-derive"
 version = "3.4.0"
 dependencies = [
@@ -1766,6 +1833,48 @@ dependencies = [
  "quote",
  "serde_json",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "finance-query-finra"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-fiscaldata"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-fmp"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-frankfurter"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-gdelt"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-kraken"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
 ]
 
 [[package]]
@@ -1789,6 +1898,27 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "finance-query-nasdaq"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-openfigi"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-polygon"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
 ]
 
 [[package]]
@@ -1833,6 +1963,20 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "finance-query-wikipedia"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-worldbank"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
 ]
 
 [[package]]
