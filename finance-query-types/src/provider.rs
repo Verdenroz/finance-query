@@ -199,55 +199,56 @@ impl Provider {
         }
     }
 
+    pub(crate) const BUILT_IN: &'static [Self] = &[
+        Self::Yahoo,
+        #[cfg(feature = "polygon")]
+        Self::Polygon,
+        #[cfg(feature = "fmp")]
+        Self::Fmp,
+        #[cfg(feature = "alphavantage")]
+        Self::AlphaVantage,
+        #[cfg(feature = "crypto")]
+        Self::CoinGecko,
+        #[cfg(feature = "fred")]
+        Self::Fred,
+        #[cfg(feature = "worldbank")]
+        Self::WorldBank,
+        #[cfg(feature = "fiscaldata")]
+        Self::FiscalData,
+        #[cfg(feature = "bls")]
+        Self::Bls,
+        #[cfg(feature = "frankfurter")]
+        Self::Frankfurter,
+        #[cfg(feature = "binance")]
+        Self::Binance,
+        #[cfg(feature = "kraken")]
+        Self::Kraken,
+        #[cfg(feature = "finra")]
+        Self::Finra,
+        #[cfg(feature = "defi")]
+        Self::DefiLlama,
+        #[cfg(feature = "gdelt")]
+        Self::Gdelt,
+        #[cfg(feature = "cftc")]
+        Self::Cftc,
+        #[cfg(feature = "nasdaq")]
+        Self::Nasdaq,
+        #[cfg(feature = "wikipedia")]
+        Self::Wikipedia,
+        #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+        Self::CongressTrades,
+        Self::Edgar,
+        Self::LocalMarketCalendar,
+        Self::LocalExchange,
+    ];
+
     /// Every built-in provider variant compiled into this build, whether or
     /// not it is configured.
     ///
     /// Custom providers are absent: they exist only once registered, and this
     /// answers from the enum rather than from a live `ProviderSet`.
-    /// Returns a `Vec` rather than an iterator because the variants are
-    /// feature-gated and assembled at runtime.
     pub fn all() -> Vec<Self> {
-        let mut v = vec![Self::Yahoo];
-        #[cfg(feature = "polygon")]
-        v.push(Self::Polygon);
-        #[cfg(feature = "fmp")]
-        v.push(Self::Fmp);
-        #[cfg(feature = "alphavantage")]
-        v.push(Self::AlphaVantage);
-        #[cfg(feature = "crypto")]
-        v.push(Self::CoinGecko);
-        #[cfg(feature = "fred")]
-        v.push(Self::Fred);
-        #[cfg(feature = "worldbank")]
-        v.push(Self::WorldBank);
-        #[cfg(feature = "fiscaldata")]
-        v.push(Self::FiscalData);
-        #[cfg(feature = "bls")]
-        v.push(Self::Bls);
-        #[cfg(feature = "frankfurter")]
-        v.push(Self::Frankfurter);
-        #[cfg(feature = "binance")]
-        v.push(Self::Binance);
-        #[cfg(feature = "kraken")]
-        v.push(Self::Kraken);
-        #[cfg(feature = "finra")]
-        v.push(Self::Finra);
-        #[cfg(feature = "defi")]
-        v.push(Self::DefiLlama);
-        #[cfg(feature = "gdelt")]
-        v.push(Self::Gdelt);
-        #[cfg(feature = "cftc")]
-        v.push(Self::Cftc);
-        #[cfg(feature = "nasdaq")]
-        v.push(Self::Nasdaq);
-        #[cfg(feature = "wikipedia")]
-        v.push(Self::Wikipedia);
-        #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
-        v.push(Self::CongressTrades);
-        v.push(Self::Edgar);
-        v.push(Self::LocalMarketCalendar);
-        v.push(Self::LocalExchange);
-        v
+        Self::BUILT_IN.to_vec()
     }
 
     /// Capability bitflags for this provider variant.

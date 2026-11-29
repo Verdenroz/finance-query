@@ -139,8 +139,9 @@ impl Capability {
     /// Built-ins only. A registered custom provider never appears here, since
     /// [`Provider::capabilities`] cannot see an adapter's accessors.
     pub fn candidate_providers(self) -> Vec<Provider> {
-        Provider::all()
-            .into_iter()
+        Provider::BUILT_IN
+            .iter()
+            .copied()
             .filter(|p| p.capabilities().contains(self))
             .collect()
     }
