@@ -15,6 +15,7 @@ use crate::adapters::fmp::build_client;
 /// Insider trading transaction record.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
+#[doc(hidden)]
 pub struct InsiderTradeDTO {
     /// Ticker symbol.
     pub symbol: Option<String>,
