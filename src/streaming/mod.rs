@@ -54,6 +54,7 @@ mod news;
 mod options;
 #[cfg(feature = "polygon")]
 mod polygon;
+mod price_source;
 pub(crate) mod pricing;
 mod source;
 mod subscription;
@@ -68,7 +69,7 @@ pub use alerts::{
 pub use batch::{Batched, StreamBatchExt};
 #[cfg(feature = "polygon")]
 pub use book::{BookLevel, DepthStream, DepthStreamBuilder, OrderBookUpdate};
-pub use client::{PriceSource, PriceStream, PriceStreamBuilder, StreamError, StreamResult};
+pub use client::{PriceStream, StreamError, StreamResult};
 #[cfg(feature = "fred")]
 pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
@@ -76,6 +77,7 @@ pub use news::{NewsStream, NewsStreamBuilder};
 pub use options::{Greeks, OptionContractUpdate, OptionsChainStream, OptionsChainStreamBuilder};
 #[cfg(feature = "polygon")]
 pub use polygon::AssetClass;
+pub use price_source::{PriceSource, PriceStreamBuilder};
 pub use pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 #[cfg(feature = "polygon")]
 pub use trades::{TradeStream, TradeStreamBuilder, TradeTick};
