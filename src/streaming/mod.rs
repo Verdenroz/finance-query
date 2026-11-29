@@ -39,48 +39,18 @@
 //! # }
 //! ```
 
-mod alerts;
-mod batch;
+pub use finance_query_core::streaming::*;
 #[cfg(feature = "polygon")]
-mod book;
-mod client;
-#[cfg(all(test, feature = "dataframe"))]
-mod dataframe_tests;
-#[cfg(feature = "fred")]
-mod economic;
-mod handle;
-mod news;
-#[cfg(feature = "polygon")]
-mod options;
+pub(crate) use finance_query_core::support::streaming::{book, handle, options, trades};
+pub(crate) use finance_query_core::support::streaming::{client, pricing, source, yahoo};
+
 #[cfg(feature = "polygon")]
 mod polygon;
 mod price_source;
-pub(crate) mod pricing;
-mod source;
-mod subscription;
-#[cfg(feature = "polygon")]
-mod trades;
-mod yahoo;
 
-pub use alerts::{
-    AlertCondition, AlertConditionKind, AlertEvaluator, AlertEvent, AlertExt, AlertRule,
-    AlertStream,
-};
-pub use batch::{Batched, StreamBatchExt};
-#[cfg(feature = "polygon")]
-pub use book::{BookLevel, OrderBookUpdate};
-pub use client::{PriceStream, StreamError, StreamResult};
-#[cfg(feature = "fred")]
-pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
-pub use news::{NewsStream, NewsStreamBuilder};
-#[cfg(feature = "polygon")]
-pub use options::{Greeks, OptionContractUpdate};
 #[cfg(feature = "polygon")]
 pub use polygon::{
     AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
     TradeStream, TradeStreamBuilder,
 };
 pub use price_source::{PriceSource, PriceStreamBuilder};
-pub use pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
-#[cfg(feature = "polygon")]
-pub use trades::TradeTick;

@@ -154,7 +154,7 @@ capture_paths = [
 [[proto]]
 proto = "proto/pricing.proto"
 message = "PricingData"
-source = "src/streaming/pricing.rs"
+source = "crates/core/src/streaming/pricing.rs"
 struct = "PricingData"
 
 # `cargo soothfast test`: the root package owns every file outside the member

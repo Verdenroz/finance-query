@@ -1,4 +1,3 @@
-mod adapter_coupling;
 mod backtesting_margin_leverage;
 mod calendar_dispatch;
 mod custom_provider;

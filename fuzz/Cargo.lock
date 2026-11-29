@@ -441,19 +441,61 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
 name = "finance-query"
-version = "3.3.1"
+version = "3.4.0"
 dependencies = [
  "async-trait",
  "base64",
  "chrono",
  "const_format",
+ "finance-query-congress",
+ "finance-query-core",
  "finance-query-derive",
+ "finance-query-types",
  "flate2",
  "futures",
  "percent-encoding",
  "prost",
  "regex",
  "reqwest",
+ "rustls",
+ "rustls-native-certs",
+ "ryu",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tokio-tungstenite",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "finance-query-congress"
+version = "3.4.0"
+dependencies = [
+ "finance-query-core",
+]
+
+[[package]]
+name = "finance-query-core"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "const_format",
+ "finance-query-derive",
+ "finance-query-types",
+ "flate2",
+ "futures",
+ "percent-encoding",
+ "prost",
+ "regex",
+ "reqwest",
+ "rustls",
+ "rustls-native-certs",
+ "ryu",
  "serde",
  "serde_json",
  "thiserror",
@@ -466,7 +508,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-derive"
-version = "3.3.1"
+version = "3.4.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -481,6 +523,15 @@ dependencies = [
  "finance-query",
  "libfuzzer-sys",
  "serde_json",
+]
+
+[[package]]
+name = "finance-query-types"
+version = "3.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

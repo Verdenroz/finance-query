@@ -172,7 +172,7 @@ soothfast: soothfast-cli ## Run every soothfast check + refresh: gate, baseline,
 	$(SOOTHFAST) coverage docs -p finance-query --features full --min 100
 	@echo "$(GREEN)Reconciling pricing.proto against PricingData...$(NC)"
 	$(SOOTHFAST) spec check-proto -p finance-query --proto proto/pricing.proto \
-		--message PricingData --source src/streaming/pricing.rs --struct PricingData
+		--message PricingData --source crates/core/src/streaming/pricing.rs --struct PricingData
 	@echo "$(GREEN)Regenerating derived doc pages...$(NC)"
 	@$(MAKE) docs-pages
 	@echo "$(GREEN)Appending performance trend point...$(NC)"

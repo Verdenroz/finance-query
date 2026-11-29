@@ -495,6 +495,21 @@ impl ProvidersBuilder {
     /// **Default is no retry** — omitting this call preserves the exact
     /// prior behavior: a `RateLimited` error is treated like any other
     /// failure and dispatch moves straight to the next routed provider.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use finance_query::{Providers, RetryPolicy};
+    /// use std::time::Duration;
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let providers = Providers::builder()
+    ///     .retry(RetryPolicy::new(3).base_delay(Duration::from_millis(500)))
+    ///     .build()
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn retry(mut self, policy: RetryPolicy) -> Self {
         self.retry = Some(policy);
         self

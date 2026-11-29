@@ -58,6 +58,7 @@
 
 extern crate self as finance_query;
 
+#[allow(unused_macros)] // only provider modules use it
 macro_rules! log_target {
     () => {
         ::const_format::str_replace!(module_path!(), "finance_query_core", "finance_query")
@@ -69,35 +70,31 @@ macro_rules! log_target {
 /// External data source adapters (internal — use the public API modules).
 pub(crate) mod adapters;
 /// Error types and result definitions.
-pub mod error;
+pub use finance_query_core::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
-pub mod finance;
-pub mod edgar {
-    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
-    //!
-    //!
-    //! Requires a one-time [`init`] call with a contact email address.
-    pub use crate::adapters::edgar::{
-        archive, company_facts, filing_index, init, init_with_config, init_with_rate, resolve_cik,
-        search, submissions,
+pub mod finance {
+    pub use finance_query_core::finance::*;
+
+    #[cfg(feature = "alphavantage")]
+    pub use crate::adapters::alphavantage::api::{earnings_calendar, ipo_calendar};
+    #[cfg(feature = "fmp")]
+    pub use crate::adapters::fmp::api::{
+        analyst_estimates, analyst_recommendations, insider_trading,
     };
+    #[cfg(feature = "polygon")]
+    pub use crate::adapters::polygon::api::symbol_sentiment;
 }
+pub use finance_query_core::edgar;
 
 // Internal modules
-mod backoff;
-mod init;
-use finance_query_types::constants;
 #[doc(hidden)]
-pub use init::__InitFields;
-mod models;
-#[cfg(feature = "risk")]
-use finance_query_types::perf_metrics;
+pub use finance_query_core::__InitFields;
+pub use finance_query_core::init;
+pub(crate) use finance_query_core::models;
+#[allow(unused_imports)] // each is used only by a feature-gated provider adapter
+pub(crate) use finance_query_core::support::{rate_limiter, scrapers};
+use finance_query_types::constants;
 mod providers;
-pub(crate) mod rate_limiter;
-mod scrapers;
-mod ticker;
-mod tickers;
-mod utils;
 
 // Feature-gated external data source modules
 #[cfg(feature = "alphavantage")]
@@ -132,15 +129,7 @@ pub mod polygon {
 }
 
 #[cfg(feature = "fred")]
-pub mod fred {
-    //! FRED economic data API (requires `fred` feature).
-    //!
-    //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
-    pub use crate::adapters::fred::{
-        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
-    };
-    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
-}
+pub use finance_query_core::fred;
 
 #[cfg(feature = "crypto")]
 pub mod crypto {
@@ -244,50 +233,36 @@ pub mod defi {
     };
 }
 
-pub mod feeds;
+pub use finance_query_core::feeds;
 
 #[cfg(feature = "risk")]
-pub mod risk;
+pub use finance_query_core::risk;
 
 #[cfg(feature = "translation")]
-pub mod translation;
+pub use finance_query_core::translation;
 
 // ============================================================================
 // High-level API - Primary interface for most use cases
 // ============================================================================
-pub mod domains;
+pub use finance_query_core::domains;
 pub use models::quote::response::QuoteSummaryResponse;
 
-/// Yahoo `quoteSummary` module types carried by [`QuoteSummaryResponse`].
-///
-/// A [`QuoteProvider`] implementation populates these; they are also what
-/// [`Ticker::price`], [`Ticker::asset_profile`] and the other module
-/// accessors return.
-pub mod quote {
-    pub use crate::models::corporate::{
-        AssetProfile, CalendarEvents, CompanyOfficer, Earnings, EarningsHistory, EarningsTrend,
-        EquityPerformance, FundOwnership, FundPerformance, FundProfile, InsiderHolders,
-        InsiderTransactions, InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity,
-        RecommendationTrend, SecFilings, SummaryProfile, TopHoldings, UpgradeDowngradeHistory,
-    };
-    pub use crate::models::fundamentals::{DefaultKeyStatistics, FinancialData, SummaryDetail};
-    pub use crate::models::market::{IndexTrend, IndustryTrend, SectorTrend, TrendEstimate};
-    pub use crate::models::quote::price::Price;
-    pub use crate::models::quote::quote_type::QuoteTypeData;
-}
+pub use finance_query_core::quote;
 pub use providers::CryptoProvider;
 pub use providers::EconomicProvider;
 pub use providers::ForexProvider;
 pub use providers::config::{Providers, ProvidersBuilder};
+#[doc(hidden)]
 pub use providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, DiscoveryProvider,
     FilingsProvider, FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider,
-    OptionsProvider, ProviderAdapter, ProviderCore, ProviderSet, QuoteProvider, Routes,
+    OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 pub use providers::{
     Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderPage,
     RetryPolicy, StockBarsRequest, StockListingRequest,
 };
+pub use providers::{ProviderSet, Routes};
 
 /// The attribute every capability trait implementation needs.
 ///
@@ -296,24 +271,37 @@ pub use providers::{
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use ticker::{ClientHandle, Ticker, TickerBuilder};
+pub use finance_query_core::{ClientHandle, Ticker, TickerBuilder};
 
 // Domain-specific query handles — constructable via Providers factory methods.
+/// Created via [`Providers::crypto`].
 pub use domains::CryptoCoin;
+/// Created via [`Providers::economic_catalog`].
+pub use domains::EconomicCatalog;
+/// Created via [`Providers::economic`].
+pub use domains::EconomicIndicator;
+/// Created via [`Providers::forex`].
 pub use domains::ForexPair;
-pub use domains::{EconomicCatalog, EconomicIndicator};
 
 // Remaining Capability handles — indices, futures, commodities, filings, discovery
+/// Created via [`Providers::commodity`].
 pub use domains::Commodity;
+/// Created via [`Providers::discovery`].
 pub use domains::Discovery;
+/// Created via [`Providers::filings`].
 pub use domains::Filings;
+/// Created via [`Providers::futures`].
 pub use domains::FuturesContract;
+/// Created via [`Providers::index`].
 pub use domains::Index;
+/// Created via [`Providers::snapshot`].
 pub use domains::Snapshot;
 // `Market` is unconditional — its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
 // requiring fmp/polygon/alphavantage.
+/// Created via [`Providers::market`].
 pub use domains::Market;
+/// Created via [`Providers::calendar`].
 pub use domains::MarketCalendar;
 
 // Provider-specific financial data functions
@@ -328,7 +316,7 @@ pub use finance::{
 #[cfg(feature = "alphavantage")]
 pub use finance::{EarningsCalendarEntry, IpoCalendarEntry, earnings_calendar, ipo_calendar};
 
-pub use tickers::{
+pub use finance_query_core::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
@@ -336,7 +324,7 @@ pub use tickers::{
 };
 
 #[cfg(feature = "indicators")]
-pub use tickers::BatchIndicatorsResponse;
+pub use finance_query_core::BatchIndicatorsResponse;
 
 // ============================================================================
 // Error types and results
@@ -430,13 +418,17 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 pub use models::{
     chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
     corporate::recommendation::SimilarSymbol,
+    corporate::transcript::{
+        Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
+        TranscriptMetadata, Word,
+    },
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
         ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
         ThumbnailResolution,
     },
-    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexItem},
+    filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
         CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
         EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
@@ -469,48 +461,19 @@ pub mod streaming;
 // Format type parameters — phantom types for compile-time format selection
 // ============================================================================
 
-/// Compile-time format type parameters for [`Quote`] and other
-/// `FormattedValue`-bearing structs.
-///
-/// | Marker | `F::Value<f64>` | Access pattern |
-/// |---|---|---|
-/// | [`format::Both`]  | `FormattedValue<f64>` | `.raw` / `.fmt` / `.long_fmt` |
-/// | [`format::Raw`]   | `f64`                 | direct (no unwrapping) |
-/// | [`format::Pretty`] | `String`             | human-readable string |
-///
-/// ```no_run
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// use finance_query::{format, Ticker};
-/// let ticker = Ticker::new("AAPL").await?;
-/// let quote: finance_query::Quote<format::Raw> = ticker.quote().await?;
-/// # Ok(())
-/// # }
-/// ```
-pub mod format {
-    pub use crate::models::format::{Both, Pretty, Raw};
-}
+pub use finance_query_core::format;
 
 // ============================================================================
 // DataFrame support (requires "dataframe" feature)
 // ============================================================================
 // When enabled, structs with #[derive(ToDataFrame)] get to_dataframe() and the ToDataFrame trait.
 #[cfg(feature = "dataframe")]
-mod dataframe;
-#[cfg(feature = "dataframe")]
 #[doc(hidden)]
 pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
 pub use finance_query_types::ToDataFrame;
 
-/// Traits to import for method syntax on collections.
-///
-/// With the `dataframe` feature, `use finance_query::prelude::*;` brings
-/// [`ToDataFrame`] into scope so `Vec<T>` and `[T]` convert with
-/// `.to_dataframe()`.
-pub mod prelude {
-    #[cfg(feature = "dataframe")]
-    pub use crate::ToDataFrame;
-}
+pub use finance_query_core::prelude;
 
 /// The polars version used in this crate's public signatures.
 ///
@@ -580,18 +543,9 @@ const _: () = {
 #[cfg(all(feature = "fuzzing", feature = "housetrades"))]
 pub use crate::adapters::housetrades::fuzz::{__fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted};
 
-/// Decode a Yahoo pricing frame from arbitrary bytes, for `fuzz/fuzz_targets`.
-///
-/// Not part of the public API. Requires the `fuzzing` feature.
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub fn __fuzz_pricing(bytes: &[u8]) {
-    use crate::streaming::pricing::PricingData;
-
-    let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-    let _ = PricingData::from_base64(&encoded).map(streaming::PriceUpdate::from);
-    let _ = PricingData::from_base64(&String::from_utf8_lossy(bytes));
-}
+pub use finance_query_core::__fuzz_pricing;
 
 /// Wrappers over internal parsers for `benches/`.
 ///
@@ -599,70 +553,7 @@ pub fn __fuzz_pricing(bytes: &[u8]) {
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod __bench {
-    use crate::adapters::yahoo::quote::quotes::parse_quotes_batch;
-    use crate::models::quote::Quote;
-    use crate::streaming::PriceUpdate;
-    use crate::streaming::pricing::{MarketHoursTypeProto, PricingData, QuoteTypeProto};
-
-    /// A base64 pricing frame shaped like a live equity tick.
-    pub fn pricing_frame() -> String {
-        let data = PricingData {
-            id: "AAPL".into(),
-            price: 189.5,
-            time: 1_700_000_000_000,
-            currency: "USD".into(),
-            exchange: "NMS".into(),
-            quote_type: QuoteTypeProto::Equity as i32,
-            market_hours: MarketHoursTypeProto::RegularMarket as i32,
-            change_percent: -0.25,
-            day_volume: 51_234_567,
-            day_high: 190.1,
-            day_low: 188.2,
-            change: -0.48,
-            short_name: "Apple Inc.".into(),
-            open_price: 189.0,
-            previous_close: 189.98,
-            bid: 189.25,
-            bid_size: 4,
-            ask: 189.75,
-            ask_size: 2,
-            price_hint: 2,
-            ..Default::default()
-        };
-        base64::Engine::encode(
-            &base64::engine::general_purpose::STANDARD,
-            prost::Message::encode_to_vec(&data),
-        )
-    }
-
-    /// Decode a base64 pricing frame into the public update type.
-    pub fn decode_pricing(encoded: &str) -> Option<PriceUpdate> {
-        PricingData::from_base64(encoded)
-            .ok()
-            .map(PriceUpdate::from)
-    }
-
-    /// Parse a Yahoo batch-quote body and convert each row to a [`Quote`].
-    pub fn parse_quote_batch(body: &[u8]) -> crate::Result<Vec<(String, Quote)>> {
-        Ok(parse_quotes_batch(body)?
-            .into_iter()
-            .map(|(symbol, response)| (symbol, Quote::from_response(&response, None, None)))
-            .collect())
-    }
-
-    /// Parse a Yahoo chart body into a [`Chart`](crate::Chart).
-    pub fn parse_chart(body: &[u8]) -> crate::Result<crate::Chart> {
-        crate::adapters::yahoo::chart::parse_chart_data(serde_json::from_slice(body)?, "AAPL")
-    }
-
-    /// Parse a Yahoo quote-summary body and convert it to a [`Quote`].
-    pub fn parse_quote_summary(body: &[u8]) -> crate::Result<Quote> {
-        let response = crate::adapters::yahoo::quote::summary::parse_summary(
-            serde_json::from_slice(body)?,
-            "AAPL",
-        )?;
-        Ok(Quote::from_response(&response, None, None))
-    }
+    pub use finance_query_core::__bench::*;
 
     #[cfg(feature = "fmp")]
     pub use crate::adapters::fmp::bench::{

@@ -328,6 +328,7 @@ fn movers_to_canonical(
         MoverDirection::Gainers => movers.top_gainers,
         MoverDirection::Losers => movers.top_losers,
         MoverDirection::MostActive => movers.most_actively_traded,
+        _ => Vec::new(),
     };
     list.into_iter()
         .map(|t| {

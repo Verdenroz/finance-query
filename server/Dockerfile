@@ -30,6 +30,7 @@ FROM chef AS planner
 
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
@@ -62,6 +63,7 @@ RUN cargo chef cook --locked --profile ${CARGO_PROFILE} -p finance-query-server 
 
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
