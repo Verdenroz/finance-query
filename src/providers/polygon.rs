@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::models::quote::QuoteSummaryResponse;
 use crate::providers::Operation;
 
-pub(crate) struct PolygonProvider;
+pub struct PolygonProvider;
 
 impl ProviderCore for PolygonProvider {
     fn id(&self) -> super::Provider {

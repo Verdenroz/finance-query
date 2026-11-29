@@ -25,6 +25,9 @@
 //! # }
 //! ```
 
+pub mod api;
+#[cfg(feature = "bench-internals")]
+pub mod bench;
 mod client;
 pub(crate) mod models;
 

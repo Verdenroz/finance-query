@@ -8,7 +8,7 @@ use super::{
 use crate::error::Result;
 use crate::init;
 
-pub(crate) struct FmpProvider;
+pub struct FmpProvider;
 
 impl ProviderCore for FmpProvider {
     fn id(&self) -> Provider {

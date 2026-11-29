@@ -13,6 +13,7 @@
 //! - Market-wide views have no symbol to hang off, so they are crate-level
 //!   functions in [`crate::defi`].
 
+pub mod api;
 pub(crate) mod client;
 pub(crate) mod crypto;
 pub(crate) mod models;

@@ -17,11 +17,6 @@ use crate::models::market::sectors::SectorData;
 #[cfg(any(feature = "fmp", feature = "alphavantage"))]
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
-use crate::providers::{Capability, Operation, Provider, ProviderAdapter, REGISTRY, solo_set};
-#[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
-use std::sync::Arc;
-
 // Re-export options for convenience
 pub use crate::adapters::yahoo::discovery::lookup::{LookupOptions, LookupType};
 pub use crate::adapters::yahoo::discovery::search::SearchOptions;
@@ -669,67 +664,13 @@ pub struct AnalystRecommendation {
     pub analyst_ratings_strong_sell: Option<i32>,
 }
 
-/// Runs `f` against a set holding only `id`, routed for `cap`.
-#[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
-async fn via<T, F, Fut>(id: Provider, cap: Capability, f: F) -> Result<T>
-where
-    F: Fn(Arc<dyn ProviderAdapter>) -> Fut,
-    Fut: std::future::Future<Output = Result<T>>,
-{
-    solo_set(REGISTRY, id, cap)?
-        .fetch(cap, |p| f(Arc::clone(p)))
-        .await
-}
-
-/// Fetch insider trading transactions for a symbol.
 #[cfg(feature = "fmp")]
-pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTransaction>> {
-    via(Provider::Fmp, Capability::FILINGS, |p| async move {
-        p.as_filings()
-            .ok_or_else(|| p.not_supported(Operation::InsiderTrades))?
-            .fetch_insider_transactions(symbol, limit)
-            .await
-    })
-    .await
-}
-
-/// Fetch analyst estimates for a symbol.
-#[cfg(feature = "fmp")]
-pub async fn analyst_estimates(symbol: &str, period: Period) -> Result<Vec<AnalystEstimate>> {
-    via(Provider::Fmp, Capability::FUNDAMENTALS, |p| async move {
-        p.as_fundamentals()
-            .ok_or_else(|| p.not_supported(Operation::AnalystEstimates))?
-            .fetch_analyst_estimates(symbol, period)
-            .await
-    })
-    .await
-}
-
-/// Fetch analyst stock recommendations for a symbol.
-#[cfg(feature = "fmp")]
-pub async fn analyst_recommendations(symbol: &str) -> Result<Vec<AnalystRecommendation>> {
-    via(Provider::Fmp, Capability::FUNDAMENTALS, |p| async move {
-        p.as_fundamentals()
-            .ok_or_else(|| p.not_supported(Operation::AnalystRecommendations))?
-            .fetch_analyst_recommendations(symbol)
-            .await
-    })
-    .await
-}
+pub use crate::adapters::fmp::api::{analyst_estimates, analyst_recommendations, insider_trading};
 
 // ── Polygon.io ──────────────────────────────────────────────────────
 
-/// Fetch sentiment analysis for a symbol based on recent Polygon.io news.
 #[cfg(feature = "polygon")]
-pub async fn symbol_sentiment(symbol: &str) -> Result<crate::models::sentiment::SymbolSentiment> {
-    via(Provider::Polygon, Capability::CORPORATE, |p| async move {
-        p.as_corporate()
-            .ok_or_else(|| p.not_supported(Operation::SymbolSentiment))?
-            .fetch_symbol_sentiment(symbol)
-            .await
-    })
-    .await
-}
+pub use crate::adapters::polygon::api::symbol_sentiment;
 
 // ── Alpha Vantage ───────────────────────────────────────────────────
 
@@ -776,37 +717,8 @@ pub struct IpoCalendarEntry {
     pub exchange: Option<String>,
 }
 
-/// Fetch the upcoming earnings calendar (market-wide, not symbol-filtered).
 #[cfg(feature = "alphavantage")]
-pub async fn earnings_calendar() -> Result<Vec<EarningsCalendarEntry>> {
-    via(
-        Provider::AlphaVantage,
-        Capability::CALENDAR,
-        |p| async move {
-            p.as_calendar()
-                .ok_or_else(|| p.not_supported(Operation::EarningsCalendar))?
-                .fetch_earnings_calendar()
-                .await
-        },
-    )
-    .await
-}
-
-/// Fetch the upcoming IPO calendar (market-wide, not symbol-filtered).
-#[cfg(feature = "alphavantage")]
-pub async fn ipo_calendar() -> Result<Vec<IpoCalendarEntry>> {
-    via(
-        Provider::AlphaVantage,
-        Capability::CALENDAR,
-        |p| async move {
-            p.as_calendar()
-                .ok_or_else(|| p.not_supported(Operation::IpoCalendar))?
-                .fetch_ipo_calendar()
-                .await
-        },
-    )
-    .await
-}
+pub use crate::adapters::alphavantage::api::{earnings_calendar, ipo_calendar};
 
 #[cfg(test)]
 mod tests {

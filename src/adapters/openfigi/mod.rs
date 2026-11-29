@@ -13,6 +13,7 @@
 //! 25 requests/minute and 10 jobs per request to 25 requests/6 seconds and
 //! 100 jobs per request.
 
+pub mod api;
 pub(crate) mod client;
 pub(crate) mod models;
 
