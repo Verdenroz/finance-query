@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::init;
 use crate::streaming::client::{StreamError, StreamResult};
 use crate::streaming::source::{Ready, StreamCommand, StreamSource};
 use crate::streaming::trades::TradeTick;
@@ -60,7 +61,7 @@ pub(crate) fn to_tick(msg: PolygonMessage) -> Option<TradeTick> {
         return None;
     };
     let symbol = trade.symbol()?.to_string();
-    Some(TradeTick {
+    Some(init!(TradeTick {
         symbol,
         price: trade.p?,
         size: trade.s.unwrap_or_default(),
@@ -68,7 +69,7 @@ pub(crate) fn to_tick(msg: PolygonMessage) -> Option<TradeTick> {
         conditions: trade.c.unwrap_or_default(),
         trade_id: trade.i,
         time: trade.t.unwrap_or_default(),
-    })
+    }))
 }
 
 #[cfg(test)]

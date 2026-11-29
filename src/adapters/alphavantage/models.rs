@@ -1,5 +1,6 @@
 //! Shared types and deserialization helpers for Alpha Vantage responses.
 
+use crate::init;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize a string value to `Option<f64>`.
@@ -649,14 +650,14 @@ pub struct EarningsCalendarEntryDTO {
 
 impl From<EarningsCalendarEntryDTO> for crate::finance::EarningsCalendarEntry {
     fn from(d: EarningsCalendarEntryDTO) -> Self {
-        Self {
+        init!(Self {
             symbol: d.symbol,
             name: d.name,
             report_date: d.report_date,
             fiscal_date_ending: d.fiscal_date_ending,
             estimate: d.estimate,
             currency: d.currency,
-        }
+        })
     }
 }
 
@@ -678,13 +679,13 @@ pub struct IpoCalendarEntryDTO {
 
 impl From<IpoCalendarEntryDTO> for crate::finance::IpoCalendarEntry {
     fn from(d: IpoCalendarEntryDTO) -> Self {
-        Self {
+        init!(Self {
             symbol: d.symbol,
             name: d.name,
             ipo_date: d.ipo_date,
             price_range: d.price_range,
             exchange: d.exchange,
-        }
+        })
     }
 }
 

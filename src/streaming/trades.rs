@@ -4,10 +4,11 @@
 //! tick; this stream pushes every individual print, which is what
 //! execution-quality and microstructure work needs.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// A single executed trade.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
