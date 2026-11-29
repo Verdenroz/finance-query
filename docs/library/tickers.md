@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 For advanced configuration (region, timeout, proxy), use the builder:
 
-```rust capture-output covers=finance_query::tickers::core::TickersBuilder
+```rust capture-output covers=finance_query::TickersBuilder
 use finance_query::{Region, Tickers};
 use std::time::Duration;
 
@@ -53,7 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Builder Options
 
-<!-- soothfast:bind finance_query::tickers::core::TickersBuilder -->
+<!-- soothfast:bind finance_query::TickersBuilder -->
 
 | Method | Description |
 |--------|-------------|
@@ -764,7 +764,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 All batch response types expose three convenience methods:
 
-```rust capture-output covers=finance_query::tickers::core::BatchQuotesResponse
+```rust capture-output covers=finance_query::BatchQuotesResponse
 use finance_query::Tickers;
 
 #[tokio::main]
@@ -789,7 +789,7 @@ Successful: 2
 Failed:     0
 ```
 
-<!-- soothfast:bind finance_query::tickers::core::BatchQuotesResponse -->
+<!-- soothfast:bind finance_query::BatchQuotesResponse -->
 
 | Method | Description |
 |--------|-------------|

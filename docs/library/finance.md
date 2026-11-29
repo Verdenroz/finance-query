@@ -11,7 +11,7 @@ The `finance` module provides market-wide operations that don't require a specif
 
 Search for stocks, ETFs, funds, and other securities by name or symbol:
 
-```rust capture-output covers=finance_query::adapters::yahoo::discovery::search::SearchOptions
+```rust capture-output covers=finance_query::SearchOptions
 use finance_query::{Region, SearchOptions, finance};
 
 #[tokio::main]
@@ -54,7 +54,7 @@ Found 15 results
 
 **SearchOptions Methods:**
 
-<!-- soothfast:bind finance_query::adapters::yahoo::discovery::search::SearchOptions -->
+<!-- soothfast:bind finance_query::SearchOptions -->
 
 - `.quotes_count(u32)` - Number of quote results (default: 6)
 - `.news_count(u32)` - Number of news results (default: 4)
@@ -82,7 +82,7 @@ Found 15 results
 
 Lookup symbols filtered by asset type (equity, ETF, mutual fund, index, etc.):
 
-```rust capture-output covers=finance_query::adapters::yahoo::discovery::lookup::LookupType
+```rust capture-output covers=finance_query::LookupType
 use finance_query::{LookupOptions, LookupType, finance};
 
 #[tokio::main]
@@ -122,7 +122,7 @@ DELL: Dell Technologies Inc. - Some("https://s.yimg.com/lb/brands/50x50_delltech
 
 **Available LookupTypes:**
 
-<!-- soothfast:bind finance_query::adapters::yahoo::discovery::lookup::LookupType -->
+<!-- soothfast:bind finance_query::LookupType -->
 
 - `All` - All asset types (default)
 - `Equity` - Stocks
