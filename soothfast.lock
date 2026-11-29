@@ -70,7 +70,7 @@
     "finance_query::streaming::TradeTick": "f1efca4ff3bce5e3",
     "finance_query::translation::Lang": "d59ce7ea855f675b",
     "finance_query::translation::TranslationBackend": "9af696e0efb0cbc0",
-    "finance_query::translation::translate_texts": "010270852be78c8c"
+    "finance_query::translation::translate_texts": "225dbddc37b88784"
   },
   "version": 2
 }
