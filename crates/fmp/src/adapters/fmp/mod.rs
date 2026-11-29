@@ -7,7 +7,7 @@
 //!
 //! # Quick Start
 //!
-//! ```no_run
+//! ```text
 //! use finance_query::{Providers, Provider, Capability, StatementType, Frequency};
 //! use finance_query::format::Raw;
 //!
@@ -37,7 +37,7 @@ pub(crate) mod corporate; // CORPORATE
 pub(crate) mod crypto; // CRYPTO
 pub(crate) mod discovery; // DISCOVERY
 pub(crate) mod forex; // FOREX
-pub(crate) mod fundamentals; // FUNDAMENTALS
+pub mod fundamentals; // FUNDAMENTALS
 pub(crate) mod indices; // INDICES
 pub(crate) mod market; // CALENDAR + MARKET
 pub(crate) mod quote; // QUOTE

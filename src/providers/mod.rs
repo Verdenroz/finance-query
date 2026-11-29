@@ -22,7 +22,7 @@ pub(crate) mod finra;
 #[cfg(feature = "fiscaldata")]
 pub(crate) mod fiscaldata;
 #[cfg(feature = "fmp")]
-pub(crate) mod fmp;
+pub(crate) use finance_query_fmp::providers::fmp;
 #[cfg(feature = "frankfurter")]
 pub(crate) mod frankfurter;
 #[cfg(feature = "gdelt")]

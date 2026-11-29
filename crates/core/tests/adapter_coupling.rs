@@ -161,6 +161,19 @@ fn bridges(relative: &str, neutral: &[&str]) -> Vec<(String, Vec<String>)> {
                 }
                 Some((module.ident.to_string(), features))
             }
+            Item::Use(item) => match use_paths(item).as_slice() {
+                [(segments, End::Plain)]
+                    if segments[0].starts_with("finance_query_")
+                        && segments[0] != "finance_query_core" =>
+                {
+                    let mut features = Vec::new();
+                    for attr in &item.attrs {
+                        cfg_features(attr, &mut features);
+                    }
+                    Some((segments[segments.len() - 1].clone(), features))
+                }
+                _ => None,
+            },
             _ => None,
         })
         .collect()

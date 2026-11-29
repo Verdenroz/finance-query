@@ -1853,7 +1853,20 @@ dependencies = [
 name = "finance-query-fmp"
 version = "3.4.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "chrono-tz",
+ "const_format",
+ "csv",
  "finance-query-core",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

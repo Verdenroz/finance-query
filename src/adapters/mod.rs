@@ -59,7 +59,7 @@ pub(crate) mod polygon;
 
 /// Financial Modeling Prep (FMP) financial data API (requires `fmp` feature).
 #[cfg(feature = "fmp")]
-pub(crate) mod fmp;
+pub(crate) use finance_query_fmp::adapters::fmp;
 
 /// CoinGecko cryptocurrency data API (keyless, requires `crypto` feature).
 #[cfg(feature = "crypto")]

@@ -1,11 +1,11 @@
 //! FMP trailing-twelve-month snapshot endpoints (`key-metrics-ttm`, `ratios-ttm`).
 //!
-//! Distinct from the period-based endpoints in [`analysis`](super::analysis):
+//! Distinct from the period-based endpoints in [`core`](super::core):
 //! these return one always-current rollup rather than a fiscal-period series,
 //! and FMP handles partial periods and restatements server-side.
 //!
 //! FMP's `*TTM`-suffixed keys deserialize straight into the public models via
-//! their `serde` aliases — see [`crate::models::fundamentals::ttm`].
+//! their `serde` aliases — see [`crate::models::fundamentals`].
 
 use crate::adapters::fmp::{build_client, first_or_missing};
 use crate::error::Result;
