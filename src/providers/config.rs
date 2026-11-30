@@ -3,7 +3,7 @@ use crate::providers::{
     Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, REGISTRY, RetryPolicy, Routes,
     build_providers,
 };
-use finance_query_core::support::yahoo::client::ClientConfig;
+use finance_query_base::support::yahoo::client::ClientConfig;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -627,7 +627,7 @@ impl ProvidersBuilder {
             .get("yahoo")
             .map(|endpoint| Arc::from(endpoint.trim_end_matches('/')));
         let lang = self.config.lang.clone();
-        let mut keys = finance_query_core::support::keys::KeyMap::new();
+        let mut keys = finance_query_base::support::keys::KeyMap::new();
         for (provider_key, api_key) in self.api_keys {
             if api_key.trim().is_empty() {
                 return Err(crate::FinanceError::InvalidParameter {
@@ -636,14 +636,14 @@ impl ProvidersBuilder {
                 });
             }
             let mut key =
-                finance_query_core::support::keys::ScopedKey::new(api_key, self.config.timeout);
+                finance_query_base::support::keys::ScopedKey::new(api_key, self.config.timeout);
             key.rpm = self.request_limits.get(provider_key).copied();
             keys.insert(provider_key, key);
         }
         for (provider_key, endpoint) in &self.endpoints {
             keys.entry(provider_key)
                 .or_insert_with(|| {
-                    finance_query_core::support::keys::ScopedKey::new(
+                    finance_query_base::support::keys::ScopedKey::new(
                         String::new(),
                         self.config.timeout,
                     )
@@ -652,7 +652,7 @@ impl ProvidersBuilder {
         }
         // `initialize` builds each keyed client, so the scope has to cover
         // construction as well as dispatch.
-        let set = finance_query_core::support::keys::scope(
+        let set = finance_query_base::support::keys::scope(
             Arc::new(keys.clone()),
             build_providers(
                 &self.provider_ids,

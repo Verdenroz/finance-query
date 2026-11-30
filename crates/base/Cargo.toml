@@ -1,5 +1,5 @@
 [package]
-name = "finance-query-core"
+name = "finance-query-base"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -9,7 +9,7 @@ homepage.workspace = true
 publish = false
 
 [lib]
-name = "finance_query_core"
+name = "finance_query_base"
 path = "src/lib.rs"
 
 [dependencies]

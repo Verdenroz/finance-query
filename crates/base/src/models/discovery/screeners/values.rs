@@ -29,7 +29,7 @@
 //! # Example
 //!
 //! ```
-//! # use finance_query_core as finance_query;
+//! # use finance_query_base as finance_query;
 //! use finance_query::{
 //!     EquityField, EquityScreenerQuery, FundField, FundScreenerQuery, ScreenerFieldExt,
 //!     Region, Sector, Industry, ExchangeCode,
@@ -64,7 +64,7 @@
 /// # Example
 ///
 /// ```
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt, ScreenerPeerGroup};
 ///
 /// let query = EquityScreenerQuery::new()
@@ -388,7 +388,7 @@ impl From<ScreenerPeerGroup> for String {
 /// # Example
 ///
 /// ```
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{FundField, FundScreenerQuery, ScreenerFieldExt, ScreenerFundCategory};
 ///
 /// let query = FundScreenerQuery::new()

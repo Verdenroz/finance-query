@@ -108,7 +108,7 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
 mod tests {
     use super::super::build::factory_for;
     use super::*;
-    use finance_query_core::support::yahoo::client::ClientConfig;
+    use finance_query_base::support::yahoo::client::ClientConfig;
 
     #[test]
     fn every_built_in_provider_has_an_adapter() {

@@ -31,7 +31,7 @@
 /// before the closing bracket, `<Slot<T> >::Full`, because `>>` is one token.
 ///
 /// ```
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{ForexQuote, init};
 ///
 /// let quote = init!(ForexQuote {
@@ -54,7 +54,7 @@
 /// A field left out fails to compile:
 ///
 /// ```compile_fail,E0063
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{ForexQuote, init};
 ///
 /// let _ = init!(ForexQuote { symbol: "EURUSD".to_string() });
@@ -63,7 +63,7 @@
 /// A repeated field fails to compile:
 ///
 /// ```compile_fail,E0062
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{ForexQuote, init};
 ///
 /// let _ = init!(ForexQuote { bid: Some(1.0), bid: Some(2.0) });
@@ -72,7 +72,7 @@
 /// So does a field the model does not have:
 ///
 /// ```compile_fail,E0560
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{ForexQuote, init};
 ///
 /// let _ = init!(ForexQuote { prcie: Some(1.0) });
@@ -81,14 +81,14 @@
 /// The same checks apply to a variant:
 ///
 /// ```compile_fail,E0063
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{CalendarDetail, init};
 ///
 /// let _ = init!(<CalendarDetail>::Earnings { eps: Some(1.0) });
 /// ```
 ///
 /// ```compile_fail,E0025
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{CalendarDetail, init};
 ///
 /// let _ = init!(<CalendarDetail>::Earnings {
@@ -99,7 +99,7 @@
 /// ```
 ///
 /// ```compile_fail,E0026
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{CalendarDetail, init};
 ///
 /// let _ = init!(<CalendarDetail>::Earnings {

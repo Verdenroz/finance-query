@@ -262,11 +262,11 @@ async fn get_options(
 Each provider is its own crate under `crates/<name>/`, holding the HTTP adapter (`src/adapters/<name>/`) and the bridge that implements the capability traits (`src/providers/<name>.rs`). The root `finance-query` only wires it in.
 
 1. Copy the closest existing crate (for example `crates/fmp` for a keyed API or `crates/nasdaq` for a keyless one) and rename it. `crates/*` is a workspace glob, so the crate needs no member entry.
-2. Add the `Provider` variant in `finance-query-types/src/provider.rs`, gated on a `<name>` feature that you also declare in `finance-query-types` and `crates/core`.
+2. Add the `Provider` variant in `finance-query-types/src/provider.rs`, gated on a `<name>` feature that you also declare in `finance-query-types` and `crates/base`.
 3. Add the root wiring in `Cargo.toml`: a `finance-query-<name>` entry under `[workspace.dependencies]`, an optional dependency, and a feature.
 
     ```toml
-    <name> = ["dep:finance-query-<name>", "finance-query-types/<name>", "finance-query-core/<name>"]
+    <name> = ["dep:finance-query-<name>", "finance-query-types/<name>", "finance-query-base/<name>"]
     ```
 
     Add the feature to `full` and to `[package.metadata.docs.rs]`.

@@ -14,7 +14,7 @@ homepage = "https://github.com/Verdenroz/finance-query"
 [workspace.dependencies]
 finance-query = { version = "=3.4.0", path = "." }
 finance-query-types = { version = "=3.4.0", path = "finance-query-types" }
-finance-query-core = { version = "=3.4.0", path = "crates/core" }
+finance-query-base = { version = "=3.4.0", path = "crates/base" }
 finance-query-derive = { version = "=3.4.0", path = "finance-query-derive" }
 finance-query-backtesting = { version = "=3.4.0", path = "finance-query-backtesting" }
 finance-query-alphavantage = { version = "=3.4.0", path = "crates/alphavantage" }
@@ -104,7 +104,7 @@ tracing.workspace = true
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "timezones", "streaming"] }
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
-finance-query-core.workspace = true
+finance-query-base.workspace = true
 finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: provider crates, each pulled in by its feature
@@ -172,71 +172,71 @@ full = [
     "senatetrades",
 ]
 # Enable DataFrame conversions with polars
-dataframe = ["dep:polars", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe", "finance-query-core/dataframe"]
+dataframe = ["dep:polars", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe", "finance-query-base/dataframe"]
 # Enable technical analysis indicators
-indicators = ["finance-query-types/indicators", "finance-query-core/indicators"]
+indicators = ["finance-query-types/indicators", "finance-query-base/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
-backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-core/backtesting"]
+backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-base/backtesting"]
 # Enable FRED API and US Treasury yield curve
-fred = ["finance-query-types/fred", "finance-query-core/fred"]
+fred = ["finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
-crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-core/crypto"]
+crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-base/crypto"]
 # Enable World Bank Open Data global macro indicators (keyless)
-worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank", "finance-query-core/worldbank"]
+worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank", "finance-query-base/worldbank"]
 # Enable US Treasury FiscalData federal debt/interest statistics (keyless)
-fiscaldata = ["dep:finance-query-fiscaldata", "finance-query-types/fiscaldata", "finance-query-core/fiscaldata"]
+fiscaldata = ["dep:finance-query-fiscaldata", "finance-query-types/fiscaldata", "finance-query-base/fiscaldata"]
 # Enable BLS labor/inflation statistics (keyless v1; BLS_API_KEY upgrades to v2)
-bls = ["dep:finance-query-bls", "finance-query-types/bls", "finance-query-core/bls"]
+bls = ["dep:finance-query-bls", "finance-query-types/bls", "finance-query-base/bls"]
 # Enable Frankfurter ECB reference exchange rates (keyless forex)
-frankfurter = ["dep:finance-query-frankfurter", "finance-query-types/frankfurter", "finance-query-core/frankfurter"]
+frankfurter = ["dep:finance-query-frankfurter", "finance-query-types/frankfurter", "finance-query-base/frankfurter"]
 # Enable Binance public market data (keyless crypto quotes + OHLCV)
-binance = ["dep:finance-query-binance", "finance-query-types/binance", "finance-query-core/binance"]
+binance = ["dep:finance-query-binance", "finance-query-types/binance", "finance-query-base/binance"]
 # Enable Kraken public market data (keyless crypto, US-accessible)
-kraken = ["dep:finance-query-kraken", "finance-query-types/kraken", "finance-query-core/kraken"]
+kraken = ["dep:finance-query-kraken", "finance-query-types/kraken", "finance-query-base/kraken"]
 # Enable FINRA daily short-sale volume (free, non-commercial use)
-finra = ["dep:finance-query-finra", "finance-query-types/finra", "finance-query-core/finra"]
+finra = ["dep:finance-query-finra", "finance-query-types/finra", "finance-query-base/finra"]
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
-openfigi = ["dep:finance-query-openfigi", "finance-query-core/openfigi"]
+openfigi = ["dep:finance-query-openfigi", "finance-query-base/openfigi"]
 # Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defi = ["dep:finance-query-defillama", "finance-query-types/defi", "finance-query-core/defi"]
+defi = ["dep:finance-query-defillama", "finance-query-types/defi", "finance-query-base/defi"]
 # Enable GDELT DOC 2.0 global news search (keyless)
-gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt", "finance-query-core/gdelt"]
+gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt", "finance-query-base/gdelt"]
 # Enable CFTC Commitments of Traders futures positioning data (keyless)
-cftc = ["dep:finance-query-cftc", "finance-query-types/cftc", "finance-query-core/cftc"]
+cftc = ["dep:finance-query-cftc", "finance-query-types/cftc", "finance-query-base/cftc"]
 # Enable Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless)
-nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq", "finance-query-core/nasdaq"]
+nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq", "finance-query-base/nasdaq"]
 # Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
-wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia", "finance-query-core/wikipedia"]
+wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia", "finance-query-base/wikipedia"]
 # Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
-secftd = ["finance-query-core/secftd"]
+secftd = ["finance-query-base/secftd"]
 # Enable House of Representatives Periodic Transaction Report disclosures (keyless)
-housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-core/housetrades"]
+housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-base/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
-senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-core/senatetrades"]
+senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-base/senatetrades"]
 # Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
 # normal build: it widens the public surface for fuzzing only.
-fuzzing = ["finance-query-core/fuzzing", "finance-query-congress?/fuzzing"]
+fuzzing = ["finance-query-base/fuzzing", "finance-query-congress?/fuzzing"]
 # Expose thin wrappers over internal parsers to `benches/`. Enabled by
 # `bench-gate` only.
-bench-internals = ["finance-query-core/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
+bench-internals = ["finance-query-base/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
-sentiment = ["finance-query-core/sentiment"]
+sentiment = ["finance-query-base/sentiment"]
 # Enable Alpha Vantage financial data API
-alphavantage = ["dep:finance-query-alphavantage", "finance-query-types/alphavantage", "finance-query-core/alphavantage"]
+alphavantage = ["dep:finance-query-alphavantage", "finance-query-types/alphavantage", "finance-query-base/alphavantage"]
 # Enable Polygon.io financial data API
-polygon = ["dep:finance-query-polygon", "finance-query-types/polygon", "finance-query-core/polygon"]
+polygon = ["dep:finance-query-polygon", "finance-query-types/polygon", "finance-query-base/polygon"]
 # Enable Financial Modeling Prep (FMP) financial data API
-fmp = ["dep:finance-query-fmp", "finance-query-types/fmp", "finance-query-core/fmp"]
+fmp = ["dep:finance-query-fmp", "finance-query-types/fmp", "finance-query-base/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
-risk = ["indicators", "finance-query-core/risk"]
+risk = ["indicators", "finance-query-base/risk"]
 # Enable translation of human-readable response fields: built-in dictionary
 # for finite finance terms + pluggable ML backend (pure Rust, no heavy deps)
-translation = ["finance-query-core/translation"]
+translation = ["finance-query-base/translation"]
 # Add the fully local CPU machine-translation backend (opus-mt bilingual
 # models via CTranslate2, distributed as Argos packages). Heavy native build:
 # compiles CTranslate2 + SentencePiece from source (needs cmake + a C++
 # toolchain). Downloads a small (~80-210 MB) per-language model on first use.
-translation-offline = ["translation", "reqwest/blocking", "finance-query-core/translation-offline"]
+translation-offline = ["translation", "reqwest/blocking", "finance-query-base/translation-offline"]
 # Regression-gate aggregate: every feature whose representative work is pure-Rust
 # compute or serde. HTTP-only providers (alphavantage) hit the same
 # public models already covered by the wire parsers; translation-offline is excluded (native build).

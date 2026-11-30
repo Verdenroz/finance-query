@@ -25,7 +25,7 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -131,7 +131,7 @@ impl Tickers {
     /// instance:
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, Interval, TimeRange};
     /// use finance_query::backtesting::{SmaCrossover, BacktestConfig};
     /// use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};

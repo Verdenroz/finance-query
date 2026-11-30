@@ -7,7 +7,7 @@ extern crate self as finance_query;
 
 macro_rules! log_target {
     () => {
-        ::const_format::str_replace!(module_path!(), "finance_query_core", "finance_query")
+        ::const_format::str_replace!(module_path!(), "finance_query_base", "finance_query")
     };
 }
 
@@ -337,7 +337,7 @@ pub mod streaming;
 /// | [`format::Pretty`] | `String`             | human-readable string |
 ///
 /// ```no_run
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// use finance_query::{format, Ticker};
 /// let ticker = Ticker::new("AAPL").await?;

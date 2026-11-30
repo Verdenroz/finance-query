@@ -38,7 +38,7 @@ fn deserialize_cik<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// # use finance_query::CompanyFacts;
 /// # fn example(facts: CompanyFacts) {
 /// // Get US-GAAP revenue data
@@ -127,7 +127,7 @@ impl FactConcept {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// # #[cfg(feature = "dataframe")]
     /// # use finance_query::CompanyFacts;
     /// # #[cfg(feature = "dataframe")]
@@ -159,7 +159,7 @@ impl FactConcept {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// # #[cfg(feature = "dataframe")]
     /// # use finance_query::CompanyFacts;
     /// # #[cfg(feature = "dataframe")]

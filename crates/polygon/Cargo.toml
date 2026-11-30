@@ -9,7 +9,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-finance-query-core = { workspace = true, features = ["polygon"] }
+finance-query-base = { workspace = true, features = ["polygon"] }
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros", "net", "sync", "time"] }
 tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }

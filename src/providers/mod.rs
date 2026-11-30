@@ -1,6 +1,6 @@
 //! Multi-provider financial data aggregation.
 
-pub use finance_query_core::providers::*;
+pub use finance_query_base::providers::*;
 
 pub mod config;
 mod registry;

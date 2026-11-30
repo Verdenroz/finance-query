@@ -185,8 +185,8 @@ jobs:
       - name: Check lib (default features)
         run: cargo check -p finance-query --verbose
       - name: Check core (default features)
-        if: hashFiles('crates/core/Cargo.toml') != ''
-        run: cargo check -p finance-query-core --verbose
+        if: hashFiles('crates/base/Cargo.toml') != ''
+        run: cargo check -p finance-query-base --verbose
       # Deliberately not --workspace/--all-targets: those unify the server's and
       # dev-deps' wider feature sets over the library's, hiding a feature a
       # crates.io consumer would need.

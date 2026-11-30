@@ -43,7 +43,7 @@ enum FeedCommand {
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::streaming::NewsStream;
 /// use finance_query::feeds::FeedSource;
 /// use futures::StreamExt;
@@ -91,7 +91,7 @@ impl NewsStream {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::NewsStream;
     /// use finance_query::feeds::FeedSource;
     ///
@@ -111,7 +111,7 @@ impl NewsStream {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::NewsStream;
     /// use finance_query::feeds::FeedSource;
     ///

@@ -24,7 +24,7 @@ use tracing::info;
 /// # Example
 ///
 /// ```ignore
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// # let client = finance_query::YahooClient::new(Default::default()).await?;
 /// use finance_query::endpoints::quotes;
@@ -67,7 +67,7 @@ pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serd
 /// # Example
 ///
 /// ```ignore
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// # let client = finance_query::YahooClient::new(Default::default()).await?;
 /// use finance_query::endpoints::quotes;

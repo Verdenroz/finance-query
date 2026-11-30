@@ -72,7 +72,7 @@ stream_handle! {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::EconomicStream;
     /// use futures::StreamExt;
     ///

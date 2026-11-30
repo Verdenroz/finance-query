@@ -140,7 +140,7 @@ pub enum ConditionValue {
 /// # Example
 ///
 /// ```
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{EquityField, ScreenerFieldExt};
 ///
 /// let volume_filter = EquityField::AvgDailyVol3M.gt(200_000.0);
@@ -229,7 +229,7 @@ pub enum QueryOperand<F: ScreenerField> {
 /// # Example
 ///
 /// ```
-/// # use finance_query_core as finance_query;
+/// # use finance_query_base as finance_query;
 /// use finance_query::{EquityField, ScreenerFieldExt};
 ///
 /// // Numeric comparisons

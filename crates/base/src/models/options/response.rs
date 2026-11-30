@@ -168,7 +168,7 @@ impl Options {
     ///
     /// # Example
     /// ```ignore
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// let options = ticker.options(None).await?;
     /// for call in &*options.calls() {
     ///     println!("{}: strike={}", call.contract_symbol, call.strike);
@@ -200,7 +200,7 @@ impl Options {
     ///
     /// # Example
     /// ```ignore
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// let options = ticker.options(None).await?;
     /// for put in &*options.puts() {
     ///     println!("{}: strike={}", put.contract_symbol, put.strike);

@@ -195,7 +195,7 @@ impl EdgarFilingRecent {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// # use finance_query::EdgarSubmissions;
     /// # fn example(submissions: EdgarSubmissions) {
     /// if let Some(filings) = &submissions.filings {
@@ -238,7 +238,7 @@ impl EdgarFilingRecent {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// # #[cfg(feature = "dataframe")]
     /// # use finance_query::EdgarSubmissions;
     /// # #[cfg(feature = "dataframe")]
@@ -330,7 +330,7 @@ impl EdgarFiling {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_core as finance_query;
+    /// # use finance_query_base as finance_query;
     /// use finance_query::edgar;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
