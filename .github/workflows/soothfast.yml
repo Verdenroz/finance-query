@@ -23,7 +23,7 @@ jobs:
       contents: read
       pull-requests: write
       id-token: write
-    uses: Verdenroz/soothfast/.github/workflows/run.yml@1e9d47b2b55accbb843e2b85bfe5a295b9ce62c5 # v0.12.0
+    uses: Verdenroz/soothfast/.github/workflows/run.yml@f24e57481c5b4a339d59a20c42d4c06713ae80ca # v0.12.1
     with:
       soothfast_ref: "1e9d47b2b55accbb843e2b85bfe5a295b9ce62c5"
       bot: true
@@ -33,4 +33,4 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    uses: Verdenroz/soothfast/.github/workflows/pages.yml@1e9d47b2b55accbb843e2b85bfe5a295b9ce62c5 # v0.12.0
+    uses: Verdenroz/soothfast/.github/workflows/pages.yml@f24e57481c5b4a339d59a20c42d4c06713ae80ca # v0.12.1
