@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Bump soothfast to 0.12.1 (#884)
 - Drop moved paths from the fuzz filter (#876)
 - Finalize the facade (#875)
 - Move World Bank, FiscalData, BLS, Frankfurter, CFTC into crates (#873)
