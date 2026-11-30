@@ -61,17 +61,17 @@ extern crate self as finance_query;
 #[allow(unused_macros)] // only provider modules use it
 macro_rules! log_target {
     () => {
-        ::const_format::str_replace!(module_path!(), "finance_query_core", "finance_query")
+        ::const_format::str_replace!(module_path!(), "finance_query_base", "finance_query")
     };
 }
 
 // === Modules ===
 // Public modules
 /// Error types and result definitions.
-pub use finance_query_core::error;
+pub use finance_query_base::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
 pub mod finance {
-    pub use finance_query_core::finance::*;
+    pub use finance_query_base::finance::*;
 
     #[cfg(feature = "alphavantage")]
     pub use finance_query_alphavantage::adapters::alphavantage::api::{
@@ -84,15 +84,15 @@ pub mod finance {
     #[cfg(feature = "polygon")]
     pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
 }
-pub use finance_query_core::edgar;
+pub use finance_query_base::edgar;
 
 // Internal modules
 #[doc(hidden)]
-pub use finance_query_core::__InitFields;
-pub use finance_query_core::init;
-pub(crate) use finance_query_core::models;
+pub use finance_query_base::__InitFields;
+pub use finance_query_base::init;
+pub(crate) use finance_query_base::models;
 #[allow(unused_imports)] // each is used only by a feature-gated provider adapter
-pub(crate) use finance_query_core::support::{rate_limiter, scrapers};
+pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
 use finance_query_types::constants;
 mod providers;
 
@@ -129,7 +129,7 @@ pub mod polygon {
 }
 
 #[cfg(feature = "fred")]
-pub use finance_query_core::fred;
+pub use finance_query_base::fred;
 
 #[cfg(feature = "crypto")]
 pub mod crypto {
@@ -233,21 +233,21 @@ pub mod defi {
     pub use finance_query_defillama::adapters::defillama::api::{chains, stablecoins};
 }
 
-pub use finance_query_core::feeds;
+pub use finance_query_base::feeds;
 
 #[cfg(feature = "risk")]
-pub use finance_query_core::risk;
+pub use finance_query_base::risk;
 
 #[cfg(feature = "translation")]
-pub use finance_query_core::translation;
+pub use finance_query_base::translation;
 
 // ============================================================================
 // High-level API - Primary interface for most use cases
 // ============================================================================
-pub use finance_query_core::domains;
+pub use finance_query_base::domains;
 pub use models::quote::response::QuoteSummaryResponse;
 
-pub use finance_query_core::quote;
+pub use finance_query_base::quote;
 pub use providers::CryptoProvider;
 pub use providers::EconomicProvider;
 pub use providers::ForexProvider;
@@ -271,7 +271,7 @@ pub use providers::{ProviderSet, Routes};
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use finance_query_core::{ClientHandle, Ticker, TickerBuilder};
+pub use finance_query_base::{ClientHandle, Ticker, TickerBuilder};
 
 // Domain-specific query handles — constructable via Providers factory methods.
 /// Created via [`Providers::crypto`].
@@ -316,7 +316,7 @@ pub use finance::{
 #[cfg(feature = "alphavantage")]
 pub use finance::{EarningsCalendarEntry, IpoCalendarEntry, earnings_calendar, ipo_calendar};
 
-pub use finance_query_core::{
+pub use finance_query_base::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
@@ -324,7 +324,7 @@ pub use finance_query_core::{
 };
 
 #[cfg(feature = "indicators")]
-pub use finance_query_core::BatchIndicatorsResponse;
+pub use finance_query_base::BatchIndicatorsResponse;
 
 // ============================================================================
 // Error types and results
@@ -461,7 +461,7 @@ pub mod streaming;
 // Format type parameters — phantom types for compile-time format selection
 // ============================================================================
 
-pub use finance_query_core::format;
+pub use finance_query_base::format;
 
 // ============================================================================
 // DataFrame support (requires "dataframe" feature)
@@ -473,7 +473,7 @@ pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
 pub use finance_query_types::ToDataFrame;
 
-pub use finance_query_core::prelude;
+pub use finance_query_base::prelude;
 
 /// The polars version used in this crate's public signatures.
 ///
@@ -547,7 +547,7 @@ pub use finance_query_congress::adapters::housetrades::fuzz::{
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub use finance_query_core::__fuzz_pricing;
+pub use finance_query_base::__fuzz_pricing;
 
 /// Wrappers over internal parsers for `benches/`.
 ///
@@ -555,7 +555,7 @@ pub use finance_query_core::__fuzz_pricing;
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod __bench {
-    pub use finance_query_core::__bench::*;
+    pub use finance_query_base::__bench::*;
 
     #[cfg(feature = "housetrades")]
     pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;

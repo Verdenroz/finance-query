@@ -24,7 +24,7 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
         providers
             .set
             .fetch(Capability::CHART, |_| async {
-                Ok(finance_query_core::support::keys::scoped_key("fmp")
+                Ok(finance_query_base::support::keys::scoped_key("fmp")
                     .unwrap()
                     .limiter("fmp", 0.1))
             })

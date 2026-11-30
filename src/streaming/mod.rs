@@ -39,8 +39,8 @@
 //! # }
 //! ```
 
-pub use finance_query_core::streaming::*;
-pub(crate) use finance_query_core::support::streaming::{client, pricing, source, yahoo};
+pub use finance_query_base::streaming::*;
+pub(crate) use finance_query_base::support::streaming::{client, pricing, source, yahoo};
 
 #[cfg(feature = "polygon")]
 use finance_query_polygon::streaming::polygon;

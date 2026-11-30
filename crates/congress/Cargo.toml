@@ -9,7 +9,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-finance-query-core.workspace = true
+finance-query-base.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 chrono.workspace = true
@@ -27,7 +27,7 @@ mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 
 [features]
-house = ["finance-query-core/housetrades", "dep:zip", "dep:flate2"]
-senate = ["finance-query-core/senatetrades", "dep:chromiumoxide"]
+house = ["finance-query-base/housetrades", "dep:zip", "dep:flate2"]
+senate = ["finance-query-base/senatetrades", "dep:chromiumoxide"]
 fuzzing = []
 bench-internals = []

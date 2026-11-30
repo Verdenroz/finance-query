@@ -9,7 +9,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-finance-query-core = { workspace = true, features = ["wikipedia"] }
+finance-query-base = { workspace = true, features = ["wikipedia"] }
 reqwest = { workspace = true, features = ["json"] }
 async-trait = "0.1"
 

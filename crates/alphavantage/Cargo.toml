@@ -9,7 +9,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-finance-query-core = { workspace = true, features = ["alphavantage"] }
+finance-query-base = { workspace = true, features = ["alphavantage"] }
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 chrono.workspace = true
