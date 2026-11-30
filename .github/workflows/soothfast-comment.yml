@@ -20,4 +20,4 @@ jobs:
       pull-requests: write
     uses: Verdenroz/soothfast/.github/workflows/comment.yml@3fb17465ebb97d13e345fa70b16e36a379192473 # v0.13.0
     with:
-      soothfast_ref: "1e9d47b2b55accbb843e2b85bfe5a295b9ce62c5"
+      soothfast_ref: "3fb17465ebb97d13e345fa70b16e36a379192473"
