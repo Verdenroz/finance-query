@@ -114,6 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Drop moved paths from the fuzz filter (#876)
+- Finalize the facade (#875)
 - Move World Bank, FiscalData, BLS, Frankfurter, CFTC into crates (#873)
 - Cover workspace crates under crates/ (#865)
 - Build cross-crate models with init! (#863)
@@ -379,17 +381,6 @@ ADDED    finance_query::TrendingQuote::to_dataframe
 ADDED    finance_query::UpcomingAuction::to_dataframe
 ADDED    finance_query::Word
 ADDED    finance_query::Word::to_dataframe
-ADDED    finance_query::adapters::alphavantage::api::earnings_calendar
-ADDED    finance_query::adapters::alphavantage::api::ipo_calendar
-ADDED    finance_query::adapters::defillama::api::chains
-ADDED    finance_query::adapters::defillama::api::stablecoins
-ADDED    finance_query::adapters::openfigi::api::resolve
-ADDED    finance_query::adapters::openfigi::api::resolve_cusip
-ADDED    finance_query::adapters::openfigi::api::resolve_isin
-ADDED    finance_query::adapters::openfigi::api::resolve_many
-ADDED    finance_query::adapters::openfigi::api::resolve_many_with
-ADDED    finance_query::adapters::openfigi::api::resolve_sedol
-ADDED    finance_query::adapters::polygon::api::symbol_sentiment
 ADDED    finance_query::backtesting::comparison::ComparisonRow::to_dataframe
 ADDED    finance_query::backtesting::optimizer::OptimizationReport::to_dataframe
 ADDED    finance_query::backtesting::optimizer::pareto::ParetoReport::to_dataframe
@@ -610,6 +601,10 @@ ADDED    finance_query::risk::drawdown::DrawdownSpan
 ADDED    finance_query::risk::drawdown::max_drawdown_span
 ADDED    finance_query::risk::max_drawdown_span
 ADDED    finance_query::risk::returns
+ADDED    finance_query::streaming::DepthStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::OptionsChainStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::TradeStreamBuilder::build
+ADDED    finance_query::streaming::TradeStreamBuilder::max_reconnect_attempts
 ADDED    finance_query::streaming::alerts::AlertEvent::to_dataframe
 ADDED    finance_query::streaming::book::BookLevel::to_dataframe
 ADDED    finance_query::streaming::book::OrderBookUpdate::to_dataframe
@@ -618,23 +613,22 @@ ADDED    finance_query::streaming::client::RECONNECT_BACKOFF_SECS
 ADDED    finance_query::streaming::economic::SeriesUpdate::to_dataframe
 ADDED    finance_query::streaming::options::Greeks::to_dataframe
 ADDED    finance_query::streaming::options::OptionContractUpdate::to_dataframe
-ADDED    finance_query::streaming::polygon::book_stream::DepthStream
-ADDED    finance_query::streaming::polygon::book_stream::DepthStreamBuilder
-ADDED    finance_query::streaming::polygon::book_stream::DepthStreamBuilder::max_reconnect_attempts
-ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStream
-ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStreamBuilder
-ADDED    finance_query::streaming::polygon::options_stream::OptionsChainStreamBuilder::max_reconnect_attempts
-ADDED    finance_query::streaming::polygon::trade_stream::TradeStream
-ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder
-ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder::build
-ADDED    finance_query::streaming::polygon::trade_stream::TradeStreamBuilder::max_reconnect_attempts
 ADDED    finance_query::streaming::price_source::PriceSource
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder::max_reconnect_attempts
 ADDED    finance_query::streaming::pricing::PriceUpdate::to_dataframe
 ADDED    finance_query::streaming::trades::TradeTick::to_dataframe
 ADDED    finance_query::streaming::yahoo::YahooStreamSource
+REMOVED  finance_query::adapters::alphavantage::init
+REMOVED  finance_query::adapters::alphavantage::init_with_timeout
+REMOVED  finance_query::adapters::alphavantage::models::EarningsCalendarEntryDTO
+REMOVED  finance_query::adapters::alphavantage::models::IpoCalendarEntryDTO
 REMOVED  finance_query::adapters::cftc::futures::fetch_commitments_of_traders_response
+REMOVED  finance_query::adapters::coingecko::coin
+REMOVED  finance_query::adapters::coingecko::coins
+REMOVED  finance_query::adapters::coingecko::discovery::fetch_symbol_search_response
+REMOVED  finance_query::adapters::coingecko::fetch_crypto_global_response
+REMOVED  finance_query::adapters::coingecko::fetch_crypto_trending_response
 REMOVED  finance_query::adapters::edgar::archive
 REMOVED  finance_query::adapters::edgar::company_facts
 REMOVED  finance_query::adapters::edgar::filing_index
@@ -655,6 +649,9 @@ REMOVED  finance_query::adapters::fred::models::ReleaseDate
 REMOVED  finance_query::adapters::fred::release_dates
 REMOVED  finance_query::adapters::fred::series
 REMOVED  finance_query::adapters::fred::treasury_yields
+REMOVED  finance_query::adapters::gdelt::corporate::fetch_news_response
+REMOVED  finance_query::adapters::polygon::init
+REMOVED  finance_query::adapters::polygon::init_with_timeout
 REMOVED  finance_query::adapters::yahoo::discovery::lookup::LookupOptions
 REMOVED  finance_query::adapters::yahoo::discovery::lookup::LookupType
 REMOVED  finance_query::adapters::yahoo::discovery::search::SearchOptions
@@ -1021,6 +1018,7 @@ REMOVED  finance_query::streaming::options::OptionsChainStream
 REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder
 REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder::greeks_refresh
 REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder::max_reconnect_attempts
+REMOVED  finance_query::streaming::polygon::AssetClass
 REMOVED  finance_query::streaming::trades::TradeStream
 REMOVED  finance_query::streaming::trades::TradeStreamBuilder
 REMOVED  finance_query::streaming::trades::TradeStreamBuilder::build
@@ -1293,8 +1291,10 @@ CHANGED  finance_query::risk::drawdown::max_drawdown (body)
 CHANGED  finance_query::risk::max_drawdown (body)
 CHANGED  finance_query::streaming::AlertEvaluator (body)
 CHANGED  finance_query::streaming::AlertEvent (signature)
+CHANGED  finance_query::streaming::DepthStream (body)
 CHANGED  finance_query::streaming::EconomicStream (body)
 CHANGED  finance_query::streaming::OptionContractUpdate (body)
+CHANGED  finance_query::streaming::OptionsChainStream (body)
 CHANGED  finance_query::streaming::OrderBookUpdate (body)
 CHANGED  finance_query::streaming::PriceUpdate (signature)
 CHANGED  finance_query::streaming::SeriesUpdate (body)
