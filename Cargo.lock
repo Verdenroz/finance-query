@@ -1725,6 +1725,7 @@ name = "finance-query-backtesting"
 version = "3.4.0"
 dependencies = [
  "chrono",
+ "const_format",
  "finance-query",
  "finance-query-types",
  "polars",

@@ -67,10 +67,10 @@ jobs:
               - 'src/**'
               - 'crates/**'
               - 'server/**'
-              - 'finance-query-mcp/**'
-              - 'finance-query-derive/**'
-              - 'finance-query-types/**'
-              - 'finance-query-backtesting/**'
+              - 'mcp/**'
+              - 'crates/derive/**'
+              - 'crates/types/**'
+              - 'crates/backtesting/**'
               - 'benches/**'
               - 'tests/**'
               - 'fuzz/**'
@@ -78,31 +78,31 @@ jobs:
               - 'Cargo.lock'
               - '.github/workflows/ci.yml'
               - '!server/CHANGELOG.md'
-              - '!finance-query-mcp/CHANGELOG.md'
+              - '!mcp/CHANGELOG.md'
             server_docker:
               - 'src/**'
               - 'crates/**'
               - 'server/**'
-              - 'finance-query-derive/**'
-              - 'finance-query-types/**'
-              - 'finance-query-backtesting/**'
+              - 'crates/derive/**'
+              - 'crates/types/**'
+              - 'crates/backtesting/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '!server/CHANGELOG.md'
             mcp_docker:
               - 'src/**'
               - 'crates/**'
-              - 'finance-query-mcp/**'
-              - 'finance-query-derive/**'
-              - 'finance-query-types/**'
-              - 'finance-query-backtesting/**'
+              - 'mcp/**'
+              - 'crates/derive/**'
+              - 'crates/types/**'
+              - 'crates/backtesting/**'
               - 'Cargo.toml'
-              - '!finance-query-mcp/CHANGELOG.md'
+              - '!mcp/CHANGELOG.md'
               - 'Cargo.lock'
             fuzz:
               - 'src/**'
               - 'crates/**'
-              - 'finance-query-types/**'
+              - 'crates/types/**'
               - 'fuzz/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
@@ -113,7 +113,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
             mcp_image:
-              - 'finance-query-mcp/Dockerfile'
+              - 'mcp/Dockerfile'
               - 'docker-compose*.yml'
               - '.dockerignore'
               - 'Cargo.toml'
@@ -121,7 +121,7 @@ jobs:
             fuzz_inputs:
               - 'fuzz/**'
               - 'crates/**'
-              - 'finance-query-types/**'
+              - 'crates/types/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.github/workflows/ci.yml'
@@ -512,7 +512,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: finance-query-mcp/Dockerfile
+          file: mcp/Dockerfile
           # dev profile: this job smoke-tests the image and scans its dependency
           # manifest; deploy.yml builds the optimized image that ships.
           build-args: |

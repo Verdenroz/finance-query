@@ -232,5 +232,5 @@ endif
 	@echo "$(YELLOW)Remember to also hand-edit:$(NC)"
 	@echo "  - CHANGELOG.md (library)"
 	@echo "  - server/CHANGELOG.md"
-	@echo "  - finance-query-mcp/CHANGELOG.md"
+	@echo "  - mcp/CHANGELOG.md"
 	@echo "  - server/soothfast.toml (API spec versions, if the API changed)"

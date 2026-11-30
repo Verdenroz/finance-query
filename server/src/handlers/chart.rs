@@ -232,7 +232,7 @@ fn build_rest_spark_selection(fields: Option<&str>) -> String {
 
 /// Build the `chart { ... }` (or nested `charts.chart { ... }`) selection
 /// set, expanding `meta`/`candles` with their required nested sub-selection
-/// — mirrors `build_chart_selection` in finance-query-mcp/src/tools/chart.rs.
+/// — mirrors `build_chart_selection` in mcp/src/tools/chart.rs.
 /// `candles` is a paginated Connection field; `limit`/`cursor` are `None` for
 /// batch callers (which don't expose pagination params for the nested list).
 pub(crate) fn build_rest_chart_selection(
