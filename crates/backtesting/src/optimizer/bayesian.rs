@@ -418,6 +418,7 @@ where
         Err(BacktestError::InsufficientData { .. }) => None,
         Err(e) => {
             tracing::warn!(
+                target: log_target!(),
                 params = ?params,
                 error = %e,
                 "BayesianSearch: skipping candidate due to unexpected error"

@@ -13,6 +13,7 @@ categories = ["finance"]
 
 [dependencies]
 finance-query-types = { workspace = true, features = ["indicators"] }
+const_format = "0.2"
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror = "2.0.18"
