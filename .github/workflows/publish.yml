@@ -73,11 +73,32 @@ jobs:
             exit 1
           fi
 
-      # Publishes in dependency order and waits for each crate to index.
-      - name: Publish workspace crates
-        run: cargo publish --workspace --exclude finance-query-server --exclude finance-query-mcp --exclude docs-check
+      # finance-query-derive and finance-query already exist, so trusted
+      # publishing updates them. A crate's first publish cannot use trusted
+      # publishing, so the others go out with CARGO_REGISTRY_TOKEN, scoped to
+      # publish-new on finance-query-*. Without that secret, OIDC covers them too.
+      - name: Publish finance-query-derive
+        run: cargo publish -p finance-query-derive
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Publish the library crates
+        run: >-
+          cargo publish --workspace
+          --exclude finance-query --exclude finance-query-derive
+          --exclude finance-query-server --exclude finance-query-mcp --exclude docs-check
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
+
+      # The first OIDC token can expire while the library crates index.
+      - name: Authenticate to crates.io again (OIDC)
+        id: auth-facade
+        uses: rust-lang/crates-io-auth-action@bbd81622f20ce9e2dd9622e3218b975523e45bbe # v1.0.4
+
+      - name: Publish finance-query
+        run: cargo publish -p finance-query
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth-facade.outputs.token }}
 
       - name: Extract CHANGELOG for this version
         id: changelog
