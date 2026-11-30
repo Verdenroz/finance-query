@@ -26,7 +26,7 @@ default = []
 dataframe = ["dep:polars", "finance-query-types/dataframe"]
 
 [dev-dependencies]
-finance-query = { path = "..", features = ["full"] }
+finance-query = { path = "../..", features = ["full"] }
 
 [package.metadata.docs.rs]
 all-features = true
