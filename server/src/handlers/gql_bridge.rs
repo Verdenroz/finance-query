@@ -1,7 +1,7 @@
 //! REST → GraphQL execution bridge: shared by every `handlers/*` module that
 //! delegates field selection/execution to the in-process `FinanceSchema`.
 //!
-//! Mirrors the MCP bridge in `finance-query-mcp/src/tools/gql.rs` — REST and
+//! Mirrors the MCP bridge in `mcp/src/tools/gql.rs` — REST and
 //! MCP both splice a validated selection set into a query string, execute
 //! against the same shared schema, and map GraphQL errors back to their
 //! respective transport's error shape.

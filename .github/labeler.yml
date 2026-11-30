@@ -2,7 +2,7 @@ docker:
   - changed-files:
       - any-glob-to-any-file:
           - "server/Dockerfile"
-          - "finance-query-mcp/Dockerfile"
+          - "mcp/Dockerfile"
           - "v1/Dockerfile*"
 
 ci:

@@ -40,7 +40,7 @@ jobs:
             build-args: ""
           - name: MCP
             context: .
-            file: finance-query-mcp/Dockerfile
+            file: mcp/Dockerfile
             suffix: mcp
             no-cache-filters: runtime
             # translation-offline disabled temporarily

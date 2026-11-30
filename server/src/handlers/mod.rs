@@ -1,6 +1,6 @@
 //! REST route handlers, one module per domain — mirrors the domain split
 //! already used by `finance_query_server::services` and by
-//! `finance-query-mcp/src/tools/`. `support`/`gql_bridge` hold helpers shared
+//! `mcp/src/tools/`. `support`/`gql_bridge` hold helpers shared
 //! across 2+ domain modules; anything used by only one domain lives there
 //! instead.
 

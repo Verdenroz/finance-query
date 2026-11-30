@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", "docs", "server", "finance-query-derive", "finance-query-types", "finance-query-backtesting", "finance-query-mcp"]
+members = ["crates/*", "docs", "server", "mcp"]
 resolver = "2"
 
 [workspace.package]
@@ -13,10 +13,10 @@ homepage = "https://github.com/Verdenroz/finance-query"
 # Internal crates are pinned with `=` so the facade can never resolve two copies.
 [workspace.dependencies]
 finance-query = { version = "=3.4.0", path = "." }
-finance-query-types = { version = "=3.4.0", path = "finance-query-types" }
+finance-query-types = { version = "=3.4.0", path = "crates/types" }
 finance-query-base = { version = "=3.4.0", path = "crates/base" }
-finance-query-derive = { version = "=3.4.0", path = "finance-query-derive" }
-finance-query-backtesting = { version = "=3.4.0", path = "finance-query-backtesting" }
+finance-query-derive = { version = "=3.4.0", path = "crates/derive" }
+finance-query-backtesting = { version = "=3.4.0", path = "crates/backtesting" }
 finance-query-alphavantage = { version = "=3.4.0", path = "crates/alphavantage" }
 finance-query-polygon = { version = "=3.4.0", path = "crates/polygon" }
 finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
