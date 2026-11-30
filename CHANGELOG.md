@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Rename finance-query-core to finance-query-base (#886)
 - Bump soothfast to 0.12.1 (#884)
 - Drop moved paths from the fuzz filter (#876)
 - Finalize the facade (#875)
