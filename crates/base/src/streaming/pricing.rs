@@ -370,17 +370,18 @@ pub struct PriceUpdate {
     /// Expiry as Unix seconds, `0` when not provided.
     #[cfg_attr(
         feature = "dataframe",
-        dataframe(date = "s", nonzero, rename = "expiration")
+        dataframe(date = "s", nonzero, rename = "expiration", only_if = "is_option_tick")
     )]
     pub expire_date: i64,
     pub open_price: f64,
     pub previous_close: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub strike_price: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub underlying_symbol: String,
-    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_option_tick"))]
     pub open_interest: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub options_type: OptionType,
     pub mini_option: i64,
     #[cfg_attr(feature = "dataframe", dataframe(float))]
@@ -392,18 +393,29 @@ pub struct PriceUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub ask_size: i64,
     pub price_hint: i64,
-    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_crypto_tick"))]
     pub vol_24hr: i64,
-    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_crypto_tick"))]
     pub vol_all_currencies: i64,
     #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub from_currency: String,
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub last_market: String,
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub circulating_supply: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
+    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub market_cap: f64,
+}
+
+#[cfg(feature = "dataframe")]
+impl PriceUpdate {
+    fn is_option_tick(&self) -> bool {
+        self.quote_type == QuoteType::Option
+    }
+
+    fn is_crypto_tick(&self) -> bool {
+        self.quote_type == QuoteType::Cryptocurrency
+    }
 }
 
 const ROUND: f64 = 6_755_399_441_055_744.0;

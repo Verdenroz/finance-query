@@ -95,6 +95,7 @@ fn price_update_time_is_epoch_millis_as_microseconds() {
 fn equity_tick_leaves_option_and_crypto_fields_null() {
     let df = PriceUpdate::default().to_dataframe().unwrap();
     for name in [
+        "options_type",
         "strike_price",
         "underlying_symbol",
         "open_interest",
@@ -114,6 +115,7 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
 #[test]
 fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     let update = PriceUpdate {
+        quote_type: QuoteType::Option,
         strike_price: 150.0,
         underlying_symbol: "AAPL".into(),
         open_interest: 12,
@@ -130,6 +132,32 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     assert_eq!(float("open_interest"), Some(12.0));
     assert_eq!(float("day_volume"), Some(5.0));
     assert_eq!(float("bid_size"), Some(3.0));
+    assert_eq!(df.column("vol_24hr").unwrap().null_count(), 1);
+}
+
+#[test]
+fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
+    let option = PriceUpdate {
+        quote_type: QuoteType::Option,
+        ..Default::default()
+    };
+    let df = option.to_dataframe().unwrap();
+    let open_interest = df.column("open_interest").unwrap().f64().unwrap().get(0);
+    assert_eq!(open_interest, Some(0.0));
+
+    let crypto = PriceUpdate {
+        quote_type: QuoteType::Cryptocurrency,
+        vol_24hr: 0,
+        market_cap: 5.0,
+        ..Default::default()
+    };
+    let df = crypto.to_dataframe().unwrap();
+    assert_eq!(
+        df.column("vol_24hr").unwrap().f64().unwrap().get(0),
+        Some(0.0)
+    );
+    assert_eq!(df.column("market_cap").unwrap().null_count(), 0);
+    assert_eq!(df.column("strike_price").unwrap().null_count(), 1);
 }
 
 #[cfg(feature = "polygon")]
