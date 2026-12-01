@@ -341,8 +341,8 @@ fn field_columns(
         }
         Mapping::StrList => return Ok(None),
         Mapping::Probe => quote! {{
-            use #krate::__dataframe::{ViaDisplay as _, ViaSkip as _};
-            (&&#krate::__dataframe::Probe::<#inner>(::core::marker::PhantomData))
+            use #krate::__dataframe::{ViaDisplay as _, ViaEnum as _, ViaSkip as _};
+            (&&&#krate::__dataframe::Probe::<#inner>(::core::marker::PhantomData))
                 .kind()
                 .column(#name, #values)
         }},

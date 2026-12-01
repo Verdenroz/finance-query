@@ -98,12 +98,14 @@ pub mod derive {
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
     use polars::prelude::{
-        ChunkedArray, Column, DataFrame, DataType, Int32Type, Int64Chunked, Int64Type, IntoColumn,
-        IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom, NewChunkedArray,
-        PlSmallStr, PolarsNumericType, PolarsResult, Series, TimeUnit, TimeZone,
+        Categorical8Type, CategoricalChunked, ChunkedArray, Column, DataFrame, DataType,
+        FrozenCategories, Int32Type, Int64Chunked, Int64Type, IntoColumn, IntoSeries,
+        ListBuilderTrait, ListStringChunkedBuilder, NamedFrom, NewChunkedArray, PlSmallStr,
+        PolarsNumericType, PolarsResult, Series, TimeUnit, TimeZone,
     };
 
     use super::ToDataFrame;
+    use crate::FrameEnum;
 
     /// Stacks one frame per item under the row type's zero-row schema.
     pub fn stack_rows<T>(
@@ -453,6 +455,14 @@ pub mod derive {
     /// Selects a column builder by whether `T: Display`, resolved by autoref at the call site.
     pub struct Probe<T>(pub PhantomData<T>);
 
+    pub trait ViaEnum {
+        fn kind(&self) -> EnumColumn {
+            EnumColumn
+        }
+    }
+
+    impl<T: FrameEnum> ViaEnum for &&Probe<T> {}
+
     pub trait ViaDisplay {
         fn kind(&self) -> DisplayColumn {
             DisplayColumn
@@ -481,6 +491,30 @@ pub mod derive {
             let values: Vec<Option<String>> = values.map(|v| v.map(T::to_string)).collect();
             Some(Column::from(Series::new(name.into(), values)))
         }
+    }
+
+    #[non_exhaustive]
+    pub struct EnumColumn;
+
+    impl EnumColumn {
+        pub fn column<'a, T: FrameEnum + 'a>(
+            self,
+            name: String,
+            values: impl Iterator<Item = Option<&'a T>>,
+        ) -> Option<Column> {
+            let chunked = CategoricalChunked::<Categorical8Type>::from_str_iter(
+                name.into(),
+                enum_dtype::<T>().ok()?,
+                values.map(|value| value.map(T::frame_value)),
+            )
+            .ok()?;
+            Some(chunked.into_series().into())
+        }
+    }
+
+    /// The `Enum` dtype of `T`, with its variants in `VARIANTS` order.
+    pub fn enum_dtype<T: FrameEnum>() -> PolarsResult<DataType> {
+        FrozenCategories::new(T::VARIANTS.iter().copied()).map(DataType::from_frozen_categories)
     }
 
     const STRONG_TIME_TOKENS: &[&str] = &["date", "time", "timestamp", "expiration", "ending"];

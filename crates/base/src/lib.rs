@@ -359,7 +359,7 @@ mod dataframe;
 #[doc(hidden)]
 pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
-pub use finance_query_types::ToDataFrame;
+pub use finance_query_types::{FrameEnum, ToDataFrame};
 
 /// Traits to import for method syntax on collections.
 ///

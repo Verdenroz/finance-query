@@ -471,7 +471,7 @@ pub use finance_query_base::format;
 #[doc(hidden)]
 pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
-pub use finance_query_types::ToDataFrame;
+pub use finance_query_types::{FrameEnum, ToDataFrame};
 
 pub use finance_query_base::prelude;
 

@@ -73,7 +73,8 @@ use syn::{
 /// - `usize` → `UInt64`; `isize` → `Int64`
 /// - `FormattedValue<T>` and `F::Value<T>` → `T`, from the `.raw` value
 /// - `Vec<String>` → `List(String)` with `#[dataframe(list)]`, otherwise skipped
-/// - any other type implementing `Display` (enums such as `Provider`) → `String`, via `to_string()`
+/// - any type implementing `FrameEnum` (closed sets such as `Provider`) → `Enum` of its `VARIANTS`
+/// - any other type implementing `Display` → `String`, via `to_string()`
 /// - chrono date/time types, `serde_json::Value`, non-`Display` structs, other `Vec`s and maps → skipped
 ///
 /// Types are matched by name, so a numeric type alias or a `Value` imported

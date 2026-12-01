@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use finance_query::ToDataFrame;
 use finance_query::polars::prelude::{CsvWriter, DataFrame, DataType, Field, SerWriter};
+use finance_query::{FrameEnum, ToDataFrame};
 
 #[derive(Clone, Copy)]
 enum Side {
@@ -18,6 +18,35 @@ impl fmt::Display for Side {
 }
 
 struct NotDisplay;
+
+#[derive(Clone, Copy)]
+enum Mood {
+    Happy,
+    Sad,
+}
+
+impl fmt::Display for Mood {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ignored")
+    }
+}
+
+impl FrameEnum for Mood {
+    const VARIANTS: &'static [&'static str] = &["happy", "sad"];
+
+    fn frame_value(&self) -> &'static str {
+        match self {
+            Mood::Happy => "happy",
+            Mood::Sad => "sad",
+        }
+    }
+}
+
+#[derive(ToDataFrame)]
+struct Moods {
+    mood: Mood,
+    maybe_mood: Option<Mood>,
+}
 
 #[derive(ToDataFrame)]
 struct Inner {
@@ -223,6 +252,38 @@ fn display_enums_marked_lists_and_flattened_structs_become_columns() {
             .len(),
         2
     );
+}
+
+#[test]
+fn frame_enums_become_enum_columns_over_display() {
+    let rows = [
+        Moods {
+            mood: Mood::Sad,
+            maybe_mood: None,
+        },
+        Moods {
+            mood: Mood::Happy,
+            maybe_mood: Some(Mood::Happy),
+        },
+    ];
+    let df = Moods::vec_to_dataframe(&rows).unwrap();
+    let empty = Moods::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(df.schema(), empty.schema());
+    for name in ["mood", "maybe_mood"] {
+        assert!(matches!(
+            df.column(name).unwrap().dtype(),
+            DataType::Enum(..)
+        ));
+    }
+    let values: Vec<_> = df
+        .column("mood")
+        .unwrap()
+        .cat8()
+        .unwrap()
+        .iter_str()
+        .collect();
+    assert_eq!(values, vec![Some("sad"), Some("happy")]);
+    assert_eq!(df.column("maybe_mood").unwrap().null_count(), 1);
 }
 
 #[test]
