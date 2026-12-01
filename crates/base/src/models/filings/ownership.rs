@@ -137,7 +137,9 @@ pub struct CongressionalTrade {
 impl CongressionalTrade {
     /// Splits a reported amount range such as `"$1,001 - $15,000"` into dollar bounds.
     ///
-    /// An open range (`"Over $50,000,000"`) has no upper bound and a single figure is both bounds.
+    /// Only an `"Over"` prefix marks an open range, which has no upper bound. A truncated
+    /// range (`"$15,001 -"`) also leaves the upper bound `None`, so `amount` tells the two
+    /// apart. A single figure is both bounds.
     pub fn amount_range(amount: &str) -> (Option<f64>, Option<f64>) {
         let dollars = |text: &str| {
             let text = text.trim();
@@ -145,7 +147,7 @@ impl CongressionalTrade {
             text.strip_prefix('$')
                 .and_then(|digits| digits.replace(',', "").parse::<f64>().ok())
         };
-        match amount.split_once('-') {
+        match amount.split_once(['-', '\u{2013}']) {
             Some((low, high)) => (dollars(low), dollars(high)),
             None if amount.trim_start().starts_with("Over") => (dollars(amount), None),
             None => {
@@ -188,6 +190,9 @@ mod tests {
         assert_eq!(range("Over $50,000,000"), (Some(50_000_000.0), None));
         assert_eq!(range("$1,001 -"), (Some(1001.0), None));
         assert_eq!(range("$5,000"), (Some(5000.0), Some(5000.0)));
+        assert_eq!(range("$15,001 \u{2013} $50,000"), (Some(15001.0), Some(50000.0)));
+        assert_eq!(range("$15,001 \u{2013}"), (Some(15001.0), None));
+        assert_eq!(range("Over $1,000,000"), (Some(1_000_000.0), None));
         assert_eq!(range("n/a"), (None, None));
     }
 }
