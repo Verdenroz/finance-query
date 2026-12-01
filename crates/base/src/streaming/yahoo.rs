@@ -175,7 +175,7 @@ async fn connect_and_stream(
 }
 
 /// Handle incoming text message from Yahoo WebSocket.
-fn handle_text_message(
+pub(crate) fn handle_text_message(
     text: &str,
     broadcast_tx: &broadcast::Sender<PriceUpdate>,
 ) -> std::result::Result<(), PricingDecodeError> {

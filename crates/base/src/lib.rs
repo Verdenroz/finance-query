@@ -501,6 +501,14 @@ pub mod __bench {
             .map(PriceUpdate::from)
     }
 
+    /// Run a Yahoo WebSocket text frame through the stream handler and return
+    /// the update it broadcast.
+    pub fn handle_text_frame(text: &str) -> Option<PriceUpdate> {
+        let (tx, mut rx) = tokio::sync::broadcast::channel(1);
+        crate::streaming::yahoo::handle_text_message(text, &tx).ok()?;
+        rx.try_recv().ok()
+    }
+
     /// Parse a Yahoo batch-quote body and convert each row to a [`Quote`].
     pub fn parse_quote_batch(body: &[u8]) -> crate::Result<Vec<(String, Quote)>> {
         Ok(parse_quotes_batch(body)?
