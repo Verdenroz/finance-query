@@ -76,8 +76,8 @@ fn earnings_row_frames() {
             "quarter:str",
             "actual:f64",
             "estimate:f64",
-            "difference:str",
-            "surprise_pct:str",
+            "difference:f64",
+            "surprise_pct:f64",
             "calendar_quarter:str",
             "fiscal_quarter:str",
         ]

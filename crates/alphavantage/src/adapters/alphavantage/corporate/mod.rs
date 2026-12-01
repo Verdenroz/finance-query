@@ -229,6 +229,7 @@ pub async fn fetch_news_response(
     symbol: &str,
 ) -> Result<Vec<crate::models::corporate::news::News>> {
     let articles = news_sentiment(Some(&[symbol]), None, Some(50)).await?;
+    let now = chrono::Utc::now();
     Ok(articles
         .into_iter()
         .map(|a| {
@@ -237,6 +238,10 @@ pub async fn fetch_news_response(
                 link: a.url,
                 source: a.source,
                 img: String::new(),
+                published_at: crate::models::corporate::news::News::parse_published_at(
+                    &a.time_published,
+                    now,
+                ),
                 time: a.time_published,
                 provider_id: Some(crate::Provider::AlphaVantage),
             })

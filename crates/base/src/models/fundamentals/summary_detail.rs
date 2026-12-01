@@ -69,7 +69,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Circulating supply (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub circulating_supply: Option<serde_json::Value>,
+    pub circulating_supply: Option<F::Value<f64>>,
 
     /// CoinMarketCap link (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -143,7 +143,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Maximum supply (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_supply: Option<serde_json::Value>,
+    pub max_supply: Option<F::Value<f64>>,
 
     /// Net asset value price (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,7 +155,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Open interest (for options/futures)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub open_interest: Option<serde_json::Value>,
+    pub open_interest: Option<F::Value<f64>>,
 
     /// Dividend payout ratio
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -175,7 +175,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Quarter-to-date return
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub qtd_return: Option<serde_json::Value>,
+    pub qtd_return: Option<F::Value<f64>>,
 
     /// Regular market day high
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -204,7 +204,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Strike price (for options)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub strike_price: Option<serde_json::Value>,
+    pub strike_price: Option<F::Value<f64>>,
 
     /// To currency (for currency pairs)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -240,11 +240,11 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// 24-hour trading volume (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume24_hr: Option<serde_json::Value>,
+    pub volume24_hr: Option<F::Value<f64>>,
 
     /// Volume across all currencies (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume_all_currencies: Option<serde_json::Value>,
+    pub volume_all_currencies: Option<F::Value<f64>>,
 
     /// Yield (for bonds/funds)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
@@ -252,7 +252,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Year-to-date return
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ytd_return: Option<serde_json::Value>,
+    pub ytd_return: Option<F::Value<f64>>,
 }
 
 #[cfg(test)]

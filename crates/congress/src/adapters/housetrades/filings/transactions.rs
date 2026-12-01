@@ -142,6 +142,11 @@ pub(super) fn to_congressional_trade(
     year: i32,
     tx: ParsedTransaction,
 ) -> CongressionalTrade {
+    let (amount_low, amount_high) = tx
+        .amount
+        .as_deref()
+        .map(CongressionalTrade::amount_range)
+        .unwrap_or_default();
     init!(CongressionalTrade {
         symbol: tx.symbol,
         first_name: Some(entry.first.clone()),
@@ -149,6 +154,8 @@ pub(super) fn to_congressional_trade(
         office: Some("House".to_string()),
         district: Some(format_district(&entry.state_dst)),
         trade_type: tx.trade_type,
+        amount_low,
+        amount_high,
         amount: tx.amount,
         asset_description: (!tx.asset_description.is_empty()).then_some(tx.asset_description),
         transaction_date: tx.transaction_date,

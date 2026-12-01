@@ -525,6 +525,8 @@ type GqlCongressionalTrade {
 	district: String
 	tradeType: String
 	amount: String
+	amountLow: Float
+	amountHigh: Float
 	assetDescription: String
 	transactionDate: String
 	disclosureDate: String

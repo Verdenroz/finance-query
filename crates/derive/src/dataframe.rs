@@ -387,6 +387,19 @@ fn time_columns(
             "a `Vec` time field requires `list`"
         });
     }
+    if is_chrono_datetime(element) {
+        if is_vec || time.unit.is_some() || !matches!(time.kind, TimeKind::Datetime) {
+            return fail("a `DateTime` field takes a plain `datetime` without a unit");
+        }
+        return Ok(quote! {
+            [#helpers::epoch_datetime(
+                #name,
+                #helpers::EpochUnit::Millis,
+                #nonzero,
+                #values.map(|v| v.map(|d| d.timestamp_millis())),
+            )]
+        });
+    }
     let Some(epoch) = epoch_source(element, format_param) else {
         if is_vec || !is_string(element) {
             return fail(
@@ -746,6 +759,10 @@ fn first_generic(arguments: &PathArguments) -> Option<&Type> {
         GenericArgument::Type(ty) => Some(ty),
         _ => None,
     })
+}
+
+fn is_chrono_datetime(ty: &Type) -> bool {
+    matches!(ty, Type::Path(tp) if tp.path.segments.last().is_some_and(|s| s.ident == "DateTime"))
 }
 
 fn is_string(ty: &Type) -> bool {

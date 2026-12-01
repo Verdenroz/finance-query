@@ -78,17 +78,20 @@ pub async fn stock_news(params: &[(&str, &str)]) -> Result<PaginatedResponseDTO<
 pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
     let limit = "50".to_string();
     let paginated = stock_news(&[("ticker", symbol), ("limit", &limit)]).await?;
+    let now = chrono::Utc::now();
     Ok(paginated
         .results
         .into_iter()
         .flatten()
         .map(|a| {
+            let time = a.published_utc.unwrap_or_default();
             init!(News {
                 title: a.title.unwrap_or_default(),
                 link: a.article_url.unwrap_or_default(),
                 source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
                 img: String::new(),
-                time: a.published_utc.unwrap_or_default(),
+                published_at: News::parse_published_at(&time, now),
+                time,
                 provider_id: Some(Provider::Polygon),
             })
         })

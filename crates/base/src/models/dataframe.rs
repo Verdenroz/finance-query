@@ -351,13 +351,14 @@ mod tests {
         );
         let df = news.to_dataframe().unwrap();
         assert_eq!(
-            schema(&df)[..6],
+            schema(&df)[..7],
             columns(&[
                 ("title", DataType::String),
                 ("link", DataType::String),
                 ("source", DataType::String),
                 ("img", DataType::String),
                 ("time", DataType::String),
+                ("published_at", crate::__dataframe::datetime_dtype()),
                 ("provider_id", DataType::String),
             ])
         );
@@ -378,7 +379,7 @@ mod tests {
             "img".into(),
             "time".into(),
         );
-        assert_eq!(schema(&news.to_dataframe().unwrap())[6..], sentiment);
+        assert_eq!(schema(&news.to_dataframe().unwrap())[7..], sentiment);
 
         let search = crate::SearchNews::vec_to_dataframe(&[]).unwrap();
         let search = schema(&search);

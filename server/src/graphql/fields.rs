@@ -857,6 +857,8 @@ pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "district",
     "tradeType",
     "amount",
+    "amountLow",
+    "amountHigh",
     "assetDescription",
     "transactionDate",
     "disclosureDate",

@@ -627,12 +627,9 @@ fn price_and_summary_to_futures_quote(
         price: price.as_ref().and_then(|p| p.current_price()),
         change: price.as_ref().and_then(|p| p.day_change()),
         change_percent: price.as_ref().and_then(|p| p.day_change_percent()),
-        // summaryDetail's openInterest is loosely typed (serde_json::Value);
-        // every other numeric field on this module uses the {raw, fmt} shape,
-        // so assume the same here rather than retyping it without a live check.
         open_interest: summary_detail
             .and_then(|s| s.open_interest)
-            .and_then(|v| v.get("raw").and_then(|r| r.as_f64())),
+            .and_then(|v| v.raw),
         volume: price
             .as_ref()
             .and_then(|p| p.regular_market_volume.as_ref())
