@@ -12,6 +12,7 @@ use finance_query_server::graphql::{
     self, FinanceSchema,
     fields::{GQL_QUOTE_VALID_FIELDS, unwrap_ticker_field},
 };
+use finance_query_server::rate_limit::bench_hooks::FullLimiter;
 use finance_query_server::services::{chart, market, quote};
 use finance_query_server::{AppState, FeedHub, StreamHub};
 use mockito::{Matcher, Server, ServerGuard};
@@ -241,4 +242,33 @@ async fn rest_quote_default_selection(fx: &GraphqlFixture) {
 )]
 async fn rest_quote_fields_subset(fx: &GraphqlFixture) {
     rest_quote(fx, "{ symbol regularMarketPrice }").await;
+}
+
+fn full_limiter_small() -> FullLimiter {
+    FullLimiter::new(1000)
+}
+
+fn full_limiter(clients: usize) -> FullLimiter {
+    FullLimiter::new(clients as u32)
+}
+
+#[soothfast::bench(
+    group = "rate_limit",
+    setup = full_limiter_small,
+    alloc = 0,
+    covers = "finance_query_server::rate_limit::bench_hooks::FullLimiter::check_seen"
+)]
+fn rate_limit_seen_ip(limiter: &FullLimiter) {
+    soothfast::keep(limiter.check_seen());
+}
+
+#[soothfast::bench(
+    group = "rate_limit",
+    setup_sized = full_limiter,
+    sizes(1000, 5000, 10000),
+    complexity = "n",
+    covers = "finance_query_server::rate_limit::bench_hooks::FullLimiter::check_new"
+)]
+fn rate_limit_new_ip_full_table(limiter: &FullLimiter) {
+    soothfast::keep(limiter.check_new());
 }

@@ -131,13 +131,19 @@ struct ClientBucket {
 struct PerIpLimiter {
     clients: HashMap<IpAddr, ClientBucket>,
     requests_per_minute: u32,
+    max_clients: usize,
 }
 
 impl PerIpLimiter {
     fn new(requests_per_minute: u32) -> Self {
+        Self::with_capacity(requests_per_minute, MAX_TRACKED_CLIENTS)
+    }
+
+    fn with_capacity(requests_per_minute: u32, max_clients: usize) -> Self {
         Self {
             clients: HashMap::new(),
             requests_per_minute,
+            max_clients,
         }
     }
 
@@ -146,14 +152,14 @@ impl PerIpLimiter {
 
         // Only a brand-new client can grow the map past capacity — a no-op
         // on the common path of already-seen IPs.
-        if !self.clients.contains_key(&ip) && self.clients.len() >= MAX_TRACKED_CLIENTS {
+        if !self.clients.contains_key(&ip) && self.clients.len() >= self.max_clients {
             self.clients
                 .retain(|_, c| now.duration_since(c.last_seen) < IDLE_EVICTION);
 
             // Sustained load with every tracked client still active: the idle
             // sweep freed nothing, so evict the least-recently-seen entry
             // rather than let the map grow past MAX_TRACKED_CLIENTS.
-            if self.clients.len() >= MAX_TRACKED_CLIENTS
+            if self.clients.len() >= self.max_clients
                 && let Some(oldest) = self
                     .clients
                     .iter()
@@ -207,6 +213,49 @@ impl RateLimiterState {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .check(ip)
+    }
+}
+
+/// Entry points for `benches/soothfast_services.rs`; not a stable API.
+#[doc(hidden)]
+pub mod bench_hooks {
+    use super::PerIpLimiter;
+    use std::net::{IpAddr, Ipv4Addr};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A limiter at capacity with `clients` tracked addresses.
+    pub struct FullLimiter {
+        limiter: Mutex<PerIpLimiter>,
+        next_new_ip: AtomicU32,
+    }
+
+    impl FullLimiter {
+        pub fn new(clients: u32) -> Self {
+            let mut limiter = PerIpLimiter::with_capacity(60, clients as usize);
+            for i in 0..clients {
+                let _ = limiter.check(IpAddr::from(Ipv4Addr::from(i)));
+            }
+            Self {
+                limiter: Mutex::new(limiter),
+                next_new_ip: AtomicU32::new(clients),
+            }
+        }
+
+        /// Check an address the table already tracks.
+        pub fn check_seen(&self) -> bool {
+            self.check(IpAddr::from(Ipv4Addr::from(0)))
+        }
+
+        /// Check an address the table has not seen, evicting another entry.
+        pub fn check_new(&self) -> bool {
+            let next = self.next_new_ip.fetch_add(1, Ordering::Relaxed);
+            self.check(IpAddr::from(Ipv4Addr::from(next)))
+        }
+
+        fn check(&self, ip: IpAddr) -> bool {
+            self.limiter.lock().unwrap().check(ip).is_ok()
+        }
     }
 }
 
