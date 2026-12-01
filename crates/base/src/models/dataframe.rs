@@ -166,6 +166,7 @@ delegate_to_inherent!(
     crate::FactConcept,
     crate::FactsByTaxonomy,
     crate::FinancialStatement,
+    crate::GroupedBars,
     crate::LookupResults,
     crate::MarketHours,
     crate::Options,

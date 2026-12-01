@@ -228,7 +228,9 @@ impl Options {
     /// Converts all option contracts (calls and puts) to a polars DataFrame.
     ///
     /// Flattens the contracts of every expiration in this response into a single DataFrame
-    /// with an additional `option_type` column ("call" or "put").
+    /// with a leading `symbol` column holding the underlying symbol (null when the chain has
+    /// none) and an additional
+    /// `option_type` column ("call" or "put").
     ///
     /// For separate DataFrames, use `options.calls().to_dataframe()` or
     /// `options.puts().to_dataframe()`.
@@ -256,7 +258,13 @@ impl Options {
         puts_df.with_column(put_types)?;
 
         // Combine into single DataFrame
-        calls_df.vstack(&puts_df)
+        let underlying = self
+            .first_result()
+            .and_then(|r| r.underlying_symbol.as_deref());
+        let mut frame = calls_df.vstack(&puts_df)?;
+        let symbol = Series::new("symbol".into(), vec![underlying; frame.height()]);
+        frame.insert_column(0, symbol.into())?;
+        Ok(frame)
     }
 }
 
@@ -293,6 +301,20 @@ mod tests {
         assert_eq!(puts, ["P1", "P2"]);
         assert_eq!(options.calls().len(), calls.len());
         assert_eq!(options.puts().len(), puts.len());
+    }
+
+    #[cfg(feature = "dataframe")]
+    #[test]
+    fn frame_leads_with_the_underlying_symbol() {
+        let unnamed = options().to_dataframe().unwrap();
+        assert_eq!(unnamed.column("symbol").unwrap().null_count(), 3);
+
+        let mut options = options();
+        options.option_chain.result[0].underlying_symbol = Some("AAPL".into());
+        let df = options.to_dataframe().unwrap();
+        let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+        assert_eq!(df.get_column_names()[0].as_str(), "symbol");
+        assert_eq!(symbols, [Some("AAPL"); 3]);
     }
 
     #[test]

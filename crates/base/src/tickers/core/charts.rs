@@ -96,8 +96,8 @@ impl Tickers {
 
         for (symbol, result) in results {
             match result {
-                Ok(data) => {
-                    let chart = data;
+                Ok(mut chart) => {
+                    chart.interval = Some(interval);
                     parsed_charts.push((symbol, chart));
                 }
                 Err(e) => {
@@ -213,8 +213,8 @@ impl Tickers {
 
         for (symbol, result) in results {
             match result {
-                Ok(data) => {
-                    let chart = data;
+                Ok(mut chart) => {
+                    chart.interval = Some(interval);
                     response.charts.push(symbol.to_string(), chart);
                 }
                 Err(e) => {

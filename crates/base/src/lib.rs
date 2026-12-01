@@ -283,7 +283,10 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // Nested types - Commonly accessed fields within response types
 // ============================================================================
 pub use models::{
-    chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
+    chart::{
+        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars,
+        Split,
+    },
     corporate::recommendation::SimilarSymbol,
     corporate::transcript::{
         Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
@@ -497,6 +500,14 @@ pub mod __bench {
         PricingData::from_base64(encoded)
             .ok()
             .map(PriceUpdate::from)
+    }
+
+    /// Run a Yahoo WebSocket text frame through the stream handler and return
+    /// the update it broadcast.
+    pub fn handle_text_frame(text: &str) -> Option<PriceUpdate> {
+        let (tx, mut rx) = tokio::sync::broadcast::channel(1);
+        crate::streaming::yahoo::handle_text_message(text, &tx).ok()?;
+        rx.try_recv().ok()
     }
 
     /// Parse a Yahoo batch-quote body and convert each row to a [`Quote`].

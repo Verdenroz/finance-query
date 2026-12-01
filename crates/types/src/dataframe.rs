@@ -98,10 +98,11 @@ pub mod derive {
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
     use polars::prelude::{
-        Categorical8Type, Categorical32Type, CategoricalChunked, Categories, ChunkedArray, Column,
-        DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked, Int64Type, IntoColumn,
-        IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom, NewChunkedArray,
-        PlSmallStr, PolarsNumericType, PolarsResult, Series, TimeUnit, TimeZone,
+        AnyValue, Categorical8Type, Categorical32Type, CategoricalChunked, Categories, ChunkedArray,
+        Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked, Int64Type,
+        IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
+        NewChunkedArray, PlSmallStr, PolarsNumericType, PolarsResult, Scalar, Series, TimeUnit,
+        TimeZone,
     };
 
     use super::ToDataFrame;
@@ -152,8 +153,13 @@ pub mod derive {
         name: &str,
         value: &str,
     ) -> PolarsResult<DataFrame> {
-        let column = Series::new(name.into(), vec![value; frame.height()]);
-        frame.insert_column(0, column.into())?;
+        let height = frame.height();
+        let column = Column::new_scalar(
+            name.into(),
+            Scalar::new(DataType::String, AnyValue::StringOwned(value.into())),
+            height,
+        );
+        frame.insert_column(0, column)?;
         Ok(frame)
     }
 
@@ -269,6 +275,11 @@ pub mod derive {
         value
             .filter(|value| !nonzero || *value != 0)
             .and_then(|value| i32::try_from(value.div_euclid(per_day)).ok())
+    }
+
+    /// `None` for the type's default, which a wire format sends for a field that does not apply.
+    pub fn unset<T: Default + PartialEq>(value: T) -> Option<T> {
+        (value != T::default()).then_some(value)
     }
 
     /// Pushes into a plain `Vec` until the first null, which is the common case and avoids
