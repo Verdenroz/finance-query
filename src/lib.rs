@@ -417,7 +417,8 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // ============================================================================
 pub use models::{
     chart::{
-        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars, Split,
+        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars,
+        Split,
     },
     corporate::recommendation::SimilarSymbol,
     corporate::transcript::{

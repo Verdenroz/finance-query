@@ -59,11 +59,15 @@ impl Chart {
     /// of two chart frames duplicates the column; drop or rename it before joining.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use ::polars::prelude::{
-            DataType, IntoSeries, NamedFrom, NonExistent, StringChunked, TimeZone, replace_time_zone,
+            DataType, IntoSeries, NamedFrom, NonExistent, StringChunked, TimeZone,
+            replace_time_zone,
         };
 
         let mut frame = Candle::vec_to_dataframe(&self.candles)?;
-        if self.interval.is_some_and(|interval| interval.duration_secs() >= 86_400) {
+        if self
+            .interval
+            .is_some_and(|interval| interval.duration_secs() >= 86_400)
+        {
             let timestamp = frame.column("timestamp")?.as_materialized_series();
             let zone = TimeZone::opt_try_new(self.meta.exchange_timezone_name.as_deref())?;
             let local = match zone {

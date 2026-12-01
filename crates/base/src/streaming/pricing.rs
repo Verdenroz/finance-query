@@ -351,7 +351,10 @@ pub struct PriceUpdate {
     pub id: String,
     pub price: f64,
     /// Milliseconds since the Unix epoch, `0` when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero, rename = "timestamp"))]
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+    )]
     pub time: i64,
     pub currency: String,
     pub exchange: String,

@@ -81,7 +81,10 @@ pub struct OptionContractUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub greeks: Option<Greeks>,
     /// Event timestamp (milliseconds).
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero, rename = "timestamp"))]
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+    )]
     pub time: i64,
 }
 

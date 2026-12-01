@@ -330,9 +330,9 @@ fn field_columns(
         }
     };
     let columns = match mapping(inner, format_param) {
-        Mapping::Str if attrs.unset => series(
-            quote! { |v| v.map(::std::string::String::as_str).filter(|v| !v.is_empty()) },
-        ),
+        Mapping::Str if attrs.unset => {
+            series(quote! { |v| v.map(::std::string::String::as_str).filter(|v| !v.is_empty()) })
+        }
         Mapping::Copy if attrs.unset || attrs.float => {
             let unset = if attrs.unset {
                 quote! { .filter(|v| *v != <#inner as ::core::default::Default>::default()) }
@@ -634,7 +634,8 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
             "`nonzero` requires `datetime = \"unit\"` or `date = \"unit\"`",
         ));
     }
-    if (attrs.unset || attrs.float) && (attrs.skip || attrs.flatten || attrs.nested || attrs.time.is_some())
+    if (attrs.unset || attrs.float)
+        && (attrs.skip || attrs.flatten || attrs.nested || attrs.time.is_some())
     {
         return Err(syn::Error::new_spanned(
             field,

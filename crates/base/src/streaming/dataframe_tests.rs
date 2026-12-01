@@ -259,25 +259,16 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
         update: PriceUpdate::default(),
     };
     let df = event.to_dataframe().unwrap();
-    assert_eq!(
-        columns(&df)[..2],
-        ["symbol:str", "previous_price:f64"]
-    );
+    assert_eq!(columns(&df)[..2], ["symbol:str", "previous_price:f64"]);
     assert_eq!(df.width(), 1 + 33 + 1);
-    assert_eq!(
-        columns(&df).last().unwrap(),
-        "condition_kind:str"
-    );
+    assert_eq!(columns(&df).last().unwrap(), "condition_kind:str");
     assert_eq!(
         df.column("condition_kind").unwrap().str().unwrap().get(0),
         Some("priceAbove")
     );
 
     let empty = AlertEvent::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(
-        columns(&empty),
-        columns(&df)
-    );
+    assert_eq!(columns(&empty), columns(&df));
     assert_eq!(empty.height(), 0);
 
     let two = AlertEvent::vec_to_dataframe(&[event.clone(), event]).unwrap();

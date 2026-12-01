@@ -1,4 +1,4 @@
-use super::{Chart, Dividend, GroupedBars, DividendAnalytics, StockBar};
+use super::{Chart, Dividend, DividendAnalytics, GroupedBars, StockBar};
 use crate::models::dataframe_test_util::{columns, days, micros};
 use serde_json::json;
 
@@ -76,14 +76,12 @@ fn daily_chart(zone: Option<&str>, interval: &str) -> Chart {
 
 #[test]
 fn daily_chart_frame_has_the_exchange_local_date() {
-    let tokyo = daily_chart(Some("Asia/Tokyo"), "1d").to_dataframe().unwrap();
+    let tokyo = daily_chart(Some("Asia/Tokyo"), "1d")
+        .to_dataframe()
+        .unwrap();
     assert_eq!(
         columns(&tokyo)[..3],
-        [
-            "symbol:str",
-            "timestamp:datetime[μs, UTC]",
-            "date:date"
-        ]
+        ["symbol:str", "timestamp:datetime[μs, UTC]", "date:date"]
     );
     assert_eq!(days(&tokyo, "date"), Some(19_727));
 
@@ -115,7 +113,9 @@ fn grouped_bars_frame_leads_with_the_ticker() {
 
 #[test]
 fn intraday_chart_frame_has_no_date() {
-    let df = daily_chart(Some("Asia/Tokyo"), "5m").to_dataframe().unwrap();
+    let df = daily_chart(Some("Asia/Tokyo"), "5m")
+        .to_dataframe()
+        .unwrap();
     assert!(df.column("date").is_err());
 }
 
