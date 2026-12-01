@@ -1,10 +1,10 @@
 //! Measured regression gate (`cargo soothfast`).
 //!
-//! Replaces the iai-callgrind/valgrind gate: `cargo soothfast measure` counts
-//! per-iteration CPU instructions natively via perf_event (plus allocations
-//! and walltime), and `cargo soothfast gate` fails CI when any benchmark
-//! regresses against the PR's merge-base, measured live in a temporary
-//! worktree — no committed baseline, no valgrind, no container.
+//! `cargo soothfast measure` counts per-iteration CPU instructions under
+//! callgrind (`[gate] cpu = "portable"`, so counts are deterministic), plus
+//! allocations and walltime. `cargo soothfast gate` fails CI when any
+//! benchmark regresses against the PR's merge-base, measured live in a
+//! temporary worktree, with no committed baseline.
 //!
 //! The gate spans every compute/parse/dispatch facet of the library:
 //! indicators, the backtesting engine, risk analytics, streaming
@@ -867,7 +867,7 @@ fn bt_sma_crossover(input: &(BacktestConfig, Vec<Candle>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::StrategyBuilder"
+    covers = "finance_query::backtesting::StrategyBuilder::build"
 )]
 fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
@@ -890,7 +890,7 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::GridSearch"
+    covers = "finance_query::backtesting::GridSearch::run"
 )]
 fn bt_grid_search(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
@@ -914,7 +914,7 @@ fn bt_grid_search(input: &(BacktestConfig, Vec<Candle>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::BayesianSearch"
+    covers = "finance_query::backtesting::BayesianSearch::run"
 )]
 fn bt_bayesian_search(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
@@ -1056,7 +1056,7 @@ fn backtest_result() -> finance_query::backtesting::BacktestResult {
 #[bench(
     group = "backtesting",
     setup = backtest_result,
-    covers = "finance_query::backtesting::MonteCarloConfig"
+    covers = "finance_query::backtesting::MonteCarloConfig::run"
 )]
 fn bt_monte_carlo(result: &finance_query::backtesting::BacktestResult) {
     let mc_config = MonteCarloConfig::new().num_simulations(500).seed(42);
@@ -1067,7 +1067,7 @@ fn bt_monte_carlo(result: &finance_query::backtesting::BacktestResult) {
     group = "dataframe",
     setup = backtest_result,
     alloc = 166,
-    covers = "finance_query::backtesting::BacktestResult"
+    covers = "finance_query::backtesting::BacktestResult::trades_dataframe"
 )]
 fn df_backtest_trades_signals(result: &finance_query::backtesting::BacktestResult) {
     keep(keep(result).trades_dataframe().unwrap());
@@ -1094,7 +1094,7 @@ fn optimization_report() -> finance_query::backtesting::OptimizationReport {
     group = "dataframe",
     setup = optimization_report,
     alloc = 382,
-    covers = "finance_query::backtesting::OptimizationReport"
+    covers = "finance_query::backtesting::OptimizationReport::to_dataframe"
 )]
 fn df_optimization_report(report: &finance_query::backtesting::OptimizationReport) {
     keep(keep(report).to_dataframe().unwrap());
@@ -1154,7 +1154,7 @@ fn bt_walk_forward(input: &(BacktestConfig, Vec<Candle>)) {
     group = "backtesting",
     setup = backtest_inputs,
     alloc = 273,
-    covers = "finance_query::backtesting::EnsembleStrategy"
+    covers = "finance_query::backtesting::EnsembleStrategy::build"
 )]
 fn bt_ensemble(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
@@ -1251,12 +1251,6 @@ macro_rules! ref_bench {
             run_ref_strategy(input, $entry, always_true());
         }
     };
-    ($fn_name:ident, $covers:literal, $entry:expr, tolerance = $tolerance:literal) => {
-        #[bench(group = "backtesting_refs", setup = backtest_inputs, covers = $covers, tolerance = $tolerance)]
-        fn $fn_name(input: &(BacktestConfig, Vec<Candle>)) {
-            run_ref_strategy(input, $entry, always_true());
-        }
-    };
 }
 
 ref_bench!(
@@ -1274,13 +1268,10 @@ ref_bench!(
     "finance_query::backtesting::refs::alma",
     ref_alma(9, 0.85, 6.0).above(0.0)
 );
-// Small enough that the engine's per-bar margin/sizing cost straddles
-// the default threshold run-to-run.
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::aroon",
-    tolerance = "8%"
+    covers = "finance_query::backtesting::refs::aroon"
 )]
 fn ref_bench_aroon(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, ref_aroon(25).up().above(0.0), always_true());
@@ -1387,13 +1378,10 @@ ref_bench!(
         .conversion_line()
         .above(0.0)
 );
-// The engine's accepted per-bar cost leaves this bench and the other
-// expanded ones below straddling their default limits run-to-run.
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::keltner",
-    tolerance = "8%"
+    covers = "finance_query::backtesting::refs::keltner"
 )]
 fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
@@ -1405,8 +1393,7 @@ fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::macd",
-    tolerance = "8%"
+    covers = "finance_query::backtesting::refs::macd"
 )]
 fn ref_bench_macd(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, ref_macd(12, 26, 9).line().above(0.0), always_true());
@@ -1459,8 +1446,7 @@ ref_bench!(
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::stochastic_rsi",
-    tolerance = "8%"
+    covers = "finance_query::backtesting::refs::stochastic_rsi"
 )]
 fn ref_bench_stochastic_rsi(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
@@ -1469,12 +1455,10 @@ fn ref_bench_stochastic_rsi(input: &(BacktestConfig, Vec<Candle>)) {
         always_true(),
     );
 }
-// Small enough that a codegen change alone crosses +5% with source unchanged.
 ref_bench!(
     ref_bench_supertrend,
     "finance_query::backtesting::refs::supertrend",
-    ref_supertrend(10, 3.0).value().above(0.0),
-    tolerance = "15%"
+    ref_supertrend(10, 3.0).value().above(0.0)
 );
 ref_bench!(
     ref_bench_tema,
@@ -1499,8 +1483,7 @@ ref_bench!(
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::williams_r",
-    tolerance = "16%"
+    covers = "finance_query::backtesting::refs::williams_r"
 )]
 fn ref_bench_williams_r(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, ref_williams_r(14).above(0.0), always_true());
@@ -1512,13 +1495,10 @@ ref_bench!(
 );
 
 // Price/candle-field refs — all zero-arg except `relative_volume`.
-// The two tiniest ref benches: the engine's accepted per-bar cost sits
-// near +14% of their bodies and pulls walltime past its limit with it.
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::candle_body",
-    tolerance = "16%"
+    covers = "finance_query::backtesting::refs::candle_body"
 )]
 fn ref_bench_candle_body(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, candle_body().above(0.0), always_true());
@@ -1551,8 +1531,7 @@ ref_bench!(
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::is_bullish",
-    tolerance = "16%"
+    covers = "finance_query::backtesting::refs::is_bullish"
 )]
 fn ref_bench_is_bullish(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, is_bullish().above(0.0), always_true());
@@ -1677,13 +1656,10 @@ condition_bench!(
     trailing_take_profit(0.05)
 );
 
-// As tiny as the smallest ref benches: the engine's accepted per-bar cost
-// sits near +17% of its body and pulls walltime past its limit with it.
 #[bench(
     group = "backtesting_conditions",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::condition::always_false",
-    tolerance = "20%"
+    covers = "finance_query::backtesting::condition::always_false"
 )]
 fn cond_bench_always_false(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(input, always_false(), always_true());
@@ -1718,12 +1694,10 @@ fn resampled_pair_sized(n: usize) -> (Vec<Candle>, Vec<Candle>) {
     (base, htf)
 }
 
-// ~20 instructions per element: one more already exceeds +5%, at any size.
 #[bench(
     group = "backtesting_resample",
     setup_sized = resampled_pair_sized,
     complexity = "n",
-    tolerance = "8%",
     covers = "finance_query::backtesting::resample::base_to_htf_index"
 )]
 fn bt_base_to_htf_index(pair: &(Vec<Candle>, Vec<Candle>)) {
@@ -2157,7 +2131,7 @@ fn provider_registry() -> Vec<Capability> {
     group = "providers",
     setup = provider_registry,
     alloc = 0,
-    covers = "finance_query::Capability"
+    covers = "finance_query::Capability::contains"
 )]
 fn dispatch_select(registry: &[Capability]) {
     let wanted = keep(Capability::QUOTE);
@@ -2956,23 +2930,23 @@ fn parsed_quote_etf() -> Quote {
     sizes(1000, 10000, 100000),
     complexity = "n",
     alloc = 80,
-    covers = "finance_query::Candle"
+    covers = "finance_query::Candle::vec_to_dataframe"
 )]
 fn df_candles(candles: &[Candle]) {
     keep(Candle::vec_to_dataframe(keep(candles)).unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_chart, alloc = 102, covers = "finance_query::Chart")]
+#[bench(group = "dataframe", setup = parsed_chart, alloc = 102, covers = "finance_query::Chart::to_dataframe")]
 fn df_chart(chart: &Chart) {
     keep(keep(chart).to_dataframe().unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_options, alloc = 113, covers = "finance_query::Options")]
+#[bench(group = "dataframe", setup = parsed_options, alloc = 113, covers = "finance_query::Options::calls")]
 fn df_option_calls(options: &Options) {
     keep(keep(options).calls().to_dataframe().unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_quote, alloc = 1538, covers = "finance_query::Quote")]
+#[bench(group = "dataframe", setup = parsed_quote, alloc = 1538, covers = "finance_query::Quote::to_dataframe")]
 fn df_quote(quote: &Quote) {
     keep(keep(quote).to_dataframe().unwrap());
 }
@@ -2981,7 +2955,7 @@ fn df_quote(quote: &Quote) {
     group = "dataframe",
     setup = parsed_quote_etf,
     alloc = 1691,
-    covers = "finance_query::Quote"
+    covers = "finance_query::Quote::to_dataframe"
 )]
 fn df_quote_etf(quote: &Quote) {
     keep(keep(quote).to_dataframe().unwrap());
@@ -2996,7 +2970,7 @@ fn parsed_sector() -> SectorData {
     group = "dataframe",
     setup = parsed_sector,
     alloc = 1582,
-    covers = "finance_query::SectorData"
+    covers = "finance_query::SectorData::to_nested_dataframe"
 )]
 fn df_sector_nested(sector: &SectorData) {
     keep(keep(sector).to_nested_dataframe().unwrap());
