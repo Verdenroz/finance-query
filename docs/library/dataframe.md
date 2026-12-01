@@ -985,11 +985,11 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `sample` | `WalkForwardReport::to_dataframe()` | `in_sample`, `out_of_sample` |
 | `metric` | `MonteCarloResult::to_dataframe()` | `total_return_dist`, `max_drawdown`, `sharpe_ratio`, `profit_factor` |
 
-A provider registered with `Provider::custom` is not in the `provider_id` set, so its rows hold null.
+`provider_id` is the one open set: it is a `Categorical` column, so a provider registered with `Provider::custom` keeps its own id next to the built-in ones.
 
-Read an `Enum` column with `cat8()` or cast it to strings. Cargo unifies the `dtype-categorical` and `dtype-u8` Polars features that `finance-query` enables, so your own `polars` dependency needs no extra feature to use them.
+Read an `Enum` column with `cat8()` (`cat32()` for `provider_id`) or cast it to strings. Cargo unifies the `dtype-categorical` and `dtype-u8` Polars features that `finance-query` enables, so your own `polars` dependency needs no extra feature to use them.
 
-Types that implement `finance_query::FrameEnum` get this treatment from `#[derive(ToDataFrame)]` for plain and `Option` fields. A type that only implements `Display` stays a `String` column.
+Types that implement `finance_query::FrameEnum` get this treatment from `#[derive(ToDataFrame)]` for plain and `Option` fields. A closed set holds at most 255 values and repeats none, which the compiler checks; a set with `OPEN = true` becomes a `Categorical` column instead. A type that only implements `Display` stays a `String` column.
 
 Portfolio frames list symbols in the order the symbols were passed to the engine, like the other multi-symbol frames. `PortfolioResult::symbols` is an `IndexMap` in that order, and each `AllocationSnapshot` lists its positions in it too.
 
