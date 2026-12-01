@@ -1,5 +1,9 @@
-use crate::__dataframe::{EpochUnit, epoch_date, stack_rows};
+use crate::__dataframe::{EpochUnit, epoch_date, stack_rows, str_date};
 use crate::ToDataFrame;
+use crate::constants::StatementType;
+use crate::providers::statement_metrics::canonicalize;
+use chrono::DateTime;
+use finance_query_types::Provider;
 use polars::prelude::{DataFrame, PolarsResult};
 
 macro_rules! delegate_to_inherent {
@@ -54,18 +58,14 @@ macro_rules! delegate_wrapped_rows {
     };
 }
 
-/// Long-format frame of untyped Yahoo statement entries: one row per numeric field.
+/// `(period, metric, value)` for every numeric field of untyped Yahoo statement entries.
 ///
 /// The period comes from `period_key` (a `{raw}` object, a number or a numeric
 /// string); fields that are neither a number nor a `{raw}` number are skipped.
-/// With `epoch` set, the period is an epoch timestamp in that unit and its column is a `Date`.
-fn metric_rows(
-    entries: &[serde_json::Value],
-    period_key: &str,
-    period_column: &str,
-    epoch: Option<EpochUnit>,
-) -> PolarsResult<DataFrame> {
-    use polars::prelude::{NamedFrom, Series};
+fn entry_values<'a>(
+    entries: &'a [serde_json::Value],
+    period_key: &'a str,
+) -> impl Iterator<Item = (Option<i64>, &'a str, f64)> + 'a {
     use serde_json::Value;
 
     fn number(value: &Value) -> Option<&serde_json::Number> {
@@ -76,28 +76,43 @@ fn metric_rows(
         }
     }
 
-    let mut periods = Vec::new();
-    let mut metrics = Vec::new();
-    let mut values = Vec::new();
-    for entry in entries.iter().filter_map(Value::as_object) {
-        let period = entry.get(period_key).and_then(|value| match value {
-            Value::String(s) => s.parse().ok(),
-            other => {
-                number(other).and_then(|n| n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)))
-            }
-        });
-        for (key, value) in entry {
-            if key == period_key || key == "maxAge" {
-                continue;
-            }
-            if let Some(n) = number(value).and_then(serde_json::Number::as_f64) {
-                periods.push(period);
-                metrics.push(key.as_str());
-                values.push(n);
-            }
-        }
-    }
+    entries
+        .iter()
+        .filter_map(Value::as_object)
+        .flat_map(move |entry| {
+            let period = entry.get(period_key).and_then(|value| match value {
+                Value::String(s) => s.parse().ok(),
+                other => {
+                    number(other).and_then(|n| n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)))
+                }
+            });
+            entry
+                .iter()
+                .filter(move |(key, _)| *key != period_key && *key != "maxAge")
+                .filter_map(move |(key, value)| {
+                    let value = number(value).and_then(serde_json::Number::as_f64)?;
+                    Some((period, key.as_str(), value))
+                })
+        })
+}
 
+/// Long-format frame of untyped entries: one row per numeric field.
+///
+/// With `epoch` set, the period is an epoch timestamp in that unit and its column is a `Date`.
+fn metric_rows(
+    entries: &[serde_json::Value],
+    period_key: &str,
+    period_column: &str,
+    epoch: Option<EpochUnit>,
+) -> PolarsResult<DataFrame> {
+    use polars::prelude::{NamedFrom, Series};
+
+    let (mut periods, mut metrics, mut values) = (Vec::new(), Vec::new(), Vec::new());
+    for (period, metric, value) in entry_values(entries, period_key) {
+        periods.push(period);
+        metrics.push(metric);
+        values.push(value);
+    }
     let periods = match epoch {
         Some(unit) => epoch_date(period_column.to_string(), unit, false, periods.into_iter()),
         None => Series::new(period_column.into(), periods).into(),
@@ -113,15 +128,100 @@ fn metric_rows(
     )
 }
 
+/// Long-format frame of Yahoo statement entries in the shape of `FinancialStatement`:
+/// `date`, canonical `metric` and `value`, sorted by metric then date.
+///
+/// Entries without a period date are dropped.
+fn statement_rows(
+    entries: &[serde_json::Value],
+    statement_type: StatementType,
+) -> PolarsResult<DataFrame> {
+    use polars::prelude::{NamedFrom, Series};
+    use std::collections::BTreeMap;
+
+    let mut metrics: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    for (period, metric, value) in entry_values(entries, "endDate") {
+        let Some(date) = period.and_then(|secs| DateTime::from_timestamp(secs, 0)) else {
+            continue;
+        };
+        metrics
+            .entry(metric.to_string())
+            .or_default()
+            .insert(date.date_naive().to_string(), value);
+    }
+    let metrics = canonicalize(Provider::Yahoo, statement_type, metrics);
+
+    let rows: Vec<(&str, &str, f64)> = metrics
+        .iter()
+        .flat_map(|(metric, by_date)| {
+            by_date
+                .iter()
+                .map(move |(date, value)| (date.as_str(), metric.as_str(), *value))
+        })
+        .collect();
+    DataFrame::new(
+        rows.len(),
+        vec![
+            str_date("date".to_string(), rows.iter().map(|row| Some(row.0))),
+            Series::new(
+                "metric".into(),
+                rows.iter().map(|row| row.1).collect::<Vec<_>>(),
+            )
+            .into(),
+            Series::new(
+                "value".into(),
+                rows.iter().map(|row| row.2).collect::<Vec<_>>(),
+            )
+            .into(),
+        ],
+    )
+}
+
+macro_rules! impl_statement_rows {
+    ($($ty:ty => $field:ident, $statement_type:expr),* $(,)?) => {
+        $(
+            impl $ty {
+                /// Converts the entries to a long-format polars DataFrame, one row per numeric field.
+                ///
+                /// Columns match `FinancialStatement`: `date` (Date, the period end), `metric`
+                /// (the canonical snake_case name, `total_revenue`) and `value` (f64, the `raw`
+                /// of `{raw, fmt}` fields). Rows are sorted by metric, then date. An empty or
+                /// missing list yields a zero-row frame with the same columns.
+                pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+                    statement_rows(self.$field.as_deref().unwrap_or_default(), $statement_type)
+                }
+            }
+
+            impl ToDataFrame for $ty {
+                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+                    <$ty>::to_dataframe(self)
+                }
+
+                fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
+                    stack_rows(statement_rows(&[], $statement_type), items, Self::to_dataframe)
+                }
+            }
+        )*
+    };
+}
+
+impl_statement_rows!(
+    crate::models::fundamentals::BalanceSheetHistory => balance_sheet_statements, StatementType::Balance,
+    crate::models::fundamentals::BalanceSheetHistoryQuarterly => balance_sheet_statements, StatementType::Balance,
+    crate::models::fundamentals::CashflowStatementHistory => cashflow_statements, StatementType::CashFlow,
+    crate::models::fundamentals::CashflowStatementHistoryQuarterly => cashflow_statements, StatementType::CashFlow,
+    crate::models::fundamentals::IncomeStatementHistory => income_statement_history, StatementType::Income,
+    crate::models::fundamentals::IncomeStatementHistoryQuarterly => income_statement_history, StatementType::Income,
+);
+
 macro_rules! impl_metric_rows {
     ($($ty:ty => $field:ident, $key:literal, $column:literal, $epoch:expr),* $(,)?) => {
         $(
             impl $ty {
                 /// Converts the entries to a long-format polars DataFrame, one row per numeric field.
                 ///
-                /// Columns are the entry's period (a Date for `end_date`, else i64; null when
-                /// absent), `metric` (the Yahoo field name) and `value` (f64, the `raw` of
-                /// `{raw, fmt}` fields).
+                /// Columns are the entry's period (an i64 year), `metric` (the Yahoo field name)
+                /// and `value` (f64, the `raw` of `{raw, fmt}` fields).
                 /// An empty or missing list yields a zero-row frame with the same columns.
                 pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
                     metric_rows(self.$field.as_deref().unwrap_or_default(), $key, $column, $epoch)
@@ -142,12 +242,6 @@ macro_rules! impl_metric_rows {
 }
 
 impl_metric_rows!(
-    crate::models::fundamentals::BalanceSheetHistory => balance_sheet_statements, "endDate", "end_date", Some(EpochUnit::Seconds),
-    crate::models::fundamentals::BalanceSheetHistoryQuarterly => balance_sheet_statements, "endDate", "end_date", Some(EpochUnit::Seconds),
-    crate::models::fundamentals::CashflowStatementHistory => cashflow_statements, "endDate", "end_date", Some(EpochUnit::Seconds),
-    crate::models::fundamentals::CashflowStatementHistoryQuarterly => cashflow_statements, "endDate", "end_date", Some(EpochUnit::Seconds),
-    crate::models::fundamentals::IncomeStatementHistory => income_statement_history, "endDate", "end_date", Some(EpochUnit::Seconds),
-    crate::models::fundamentals::IncomeStatementHistoryQuarterly => income_statement_history, "endDate", "end_date", Some(EpochUnit::Seconds),
     crate::models::corporate::fund_performance::PastQuarterlyReturns => returns, "year", "year", None,
 );
 
@@ -257,14 +351,15 @@ mod tests {
     }
 
     #[test]
-    fn statement_entries_convert_to_long_metric_rows() {
+    fn statement_entries_convert_to_canonical_metric_rows() {
         use crate::models::fundamentals::IncomeStatementHistory;
 
         let history: IncomeStatementHistory = serde_json::from_value(serde_json::json!({
             "maxAge": 1,
             "incomeStatementHistory": [
                 {"maxAge": 1, "endDate": {"raw": 1759017600, "fmt": "x"},
-                 "totalRevenue": {"raw": 5.0, "fmt": "5"}, "netIncome": 2, "label": "skip"},
+                 "totalRevenue": {"raw": 5.0, "fmt": "5"}, "incomeBeforeTax": 2, "label": "skip"},
+                {"endDate": {"raw": 1727654400}, "totalRevenue": {"raw": 4.0}},
                 {"totalRevenue": {"raw": 6.0}}
             ]
         }))
@@ -273,15 +368,19 @@ mod tests {
         assert_eq!(
             schema(&df),
             columns(&[
-                ("end_date", DataType::Date),
+                ("date", DataType::Date),
                 ("metric", DataType::String),
                 ("value", DataType::Float64),
             ])
         );
+        let metrics = df.column("metric").unwrap().str().unwrap();
+        assert_eq!(metrics.get(0), Some("pretax_income"));
+        assert_eq!(metrics.get(1), Some("total_revenue"));
+        assert_eq!(metrics.get(2), Some("total_revenue"));
         assert_eq!(df.height(), 3);
-        assert_eq!(df.column("end_date").unwrap().null_count(), 1);
-        let day = df.column("end_date").unwrap().date().unwrap();
-        assert_eq!(day.phys.get(0), Some(20_359));
+        let days = df.column("date").unwrap().date().unwrap();
+        assert_eq!(days.phys.get(1), Some(19_996));
+        assert_eq!(days.phys.get(2), Some(20_359));
 
         let empty: IncomeStatementHistory = serde_json::from_value(serde_json::json!({})).unwrap();
         assert_eq!(schema(&empty.to_dataframe().unwrap()), schema(&df));
