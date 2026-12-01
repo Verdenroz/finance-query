@@ -20,7 +20,7 @@ thiserror = "2.0.18"
 chrono = { workspace = true, features = ["serde"] }
 rayon = "1"
 tracing.workspace = true
-polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-datetime", "dtype-date", "dtype-categorical", "timezones"] }
+polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones"] }
 
 [features]
 default = []

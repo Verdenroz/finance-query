@@ -17,7 +17,7 @@ fn provider_page_frame_is_its_items() {
     let expected = [
         "timestamp:datetime[μs, UTC]",
         "amount:f64",
-        "provider_id:str",
+        "provider_id:enum",
     ];
     let df = page(&[1, 2]).to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);

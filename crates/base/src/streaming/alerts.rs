@@ -96,6 +96,16 @@ impl std::fmt::Display for AlertConditionKind {
     }
 }
 
+finance_query_types::impl_frame_enum!(AlertConditionKind {
+    CrossesAbove => "crosses_above",
+    CrossesBelow => "crosses_below",
+    PriceAbove => "price_above",
+    PriceBelow => "price_below",
+    PercentChangeAbove => "percent_change_above",
+    PercentChangeBelow => "percent_change_below",
+    VolumeAbove => "volume_above",
+});
+
 impl FromStr for AlertConditionKind {
     type Err = FinanceError;
 
@@ -211,7 +221,7 @@ impl AlertEvent {
     ///
     /// Columns are `previous_price`, then the columns of
     /// [`PriceUpdate`] as `update_{column}`, then
-    /// `condition_kind` (the [`AlertConditionKind`] name). The condition's
+    /// `condition_kind` (an enum of [`AlertConditionKind`] in snake_case). The condition's
     /// threshold is not in the frame.
     pub fn to_dataframe(&self) -> polars::prelude::PolarsResult<polars::prelude::DataFrame> {
         Self::vec_to_dataframe(std::slice::from_ref(self))
@@ -243,15 +253,11 @@ impl AlertEvent {
                 .into(),
             ],
         )?;
-        let kind = Series::new(
-            "condition_kind".into(),
-            items
-                .iter()
-                .map(|i| i.condition.kind().as_str())
-                .collect::<Vec<_>>(),
-        );
+        let kinds: Vec<_> = items.iter().map(|i| i.condition.kind()).collect();
+        let kind =
+            crate::__dataframe::enum_column("condition_kind".into(), kinds.iter().map(Some))?;
         let mut frame = head.hstack(update.columns())?;
-        frame.with_column(kind.into())?;
+        frame.with_column(kind)?;
         Ok(frame)
     }
 }

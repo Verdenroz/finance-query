@@ -28,7 +28,7 @@ fn company_profile_columns() {
         "is_fund:bool",
         "cik:str",
         "ipo_date:date",
-        "provider_id:str",
+        "provider_id:enum",
     ];
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);

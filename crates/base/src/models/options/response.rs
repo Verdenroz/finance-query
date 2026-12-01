@@ -233,7 +233,8 @@ impl Options {
     /// For separate DataFrames, use `options.calls().to_dataframe()` or
     /// `options.puts().to_dataframe()`.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use polars::prelude::*;
+        use crate::__dataframe::enum_column;
+        use crate::streaming::OptionType;
 
         let calls = self.calls();
         let puts = self.puts();
@@ -242,11 +243,17 @@ impl Options {
         let mut puts_df = puts.to_dataframe()?;
 
         // Add option_type column
-        let call_types = Series::new("option_type".into(), vec!["call"; calls.len()]);
-        let put_types = Series::new("option_type".into(), vec!["put"; puts.len()]);
+        let call_types = enum_column(
+            "option_type".into(),
+            std::iter::repeat_n(Some(&OptionType::Call), calls.len()),
+        )?;
+        let put_types = enum_column(
+            "option_type".into(),
+            std::iter::repeat_n(Some(&OptionType::Put), puts.len()),
+        )?;
 
-        calls_df.with_column(call_types.into())?;
-        puts_df.with_column(put_types.into())?;
+        calls_df.with_column(call_types)?;
+        puts_df.with_column(put_types)?;
 
         // Combine into single DataFrame
         calls_df.vstack(&puts_df)

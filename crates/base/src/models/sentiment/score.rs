@@ -37,6 +37,12 @@ impl std::fmt::Display for SentimentLabel {
     }
 }
 
+finance_query_types::impl_frame_enum!(SentimentLabel {
+    Bullish => "bullish",
+    Neutral => "neutral",
+    Bearish => "bearish",
+});
+
 /// Sentiment score for a news article or transcript segment.
 ///
 /// Only present when the `sentiment` feature is enabled.

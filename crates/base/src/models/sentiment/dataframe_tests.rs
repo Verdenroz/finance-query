@@ -23,15 +23,20 @@ fn fear_and_greed_columns() {
     .unwrap();
     let expected = [
         "value:u32",
-        "classification:str",
+        "classification:enum",
         "timestamp:datetime[μs, UTC]",
     ];
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
     assert_eq!(
-        df.column("classification").unwrap().str().unwrap().get(0),
-        Some("Extreme Fear")
+        df.column("classification")
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next(),
+        Some(Some("extreme_fear"))
     );
     assert_eq!(micros(&df, "timestamp"), Some(1_700_000_000_000_000));
 

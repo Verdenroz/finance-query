@@ -116,7 +116,7 @@ fn market_snapshot_columns() {
     let expected = [
         "symbol:str",
         "name:str",
-        "asset_class:str",
+        "asset_class:enum",
         "market_status:str",
         "last_price:f64",
         "bid:f64",

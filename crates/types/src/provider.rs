@@ -447,3 +447,55 @@ impl std::fmt::Display for Provider {
         f.write_str(self.as_str())
     }
 }
+
+/// Every built-in id, including those of providers not compiled in, so frame schemas do not
+/// depend on features. A custom provider is not in the set and renders as null.
+impl crate::FrameEnum for Provider {
+    const VARIANTS: &'static [&'static str] = &[
+        "yahoo",
+        "polygon",
+        "fmp",
+        "alphavantage",
+        "coingecko",
+        "fred",
+        "worldbank",
+        "fiscaldata",
+        "bls",
+        "frankfurter",
+        "binance",
+        "kraken",
+        "finra",
+        "defillama",
+        "gdelt",
+        "cftc",
+        "nasdaq",
+        "wikipedia",
+        "congresstrades",
+        "edgar",
+        "local_market_calendar",
+        "local_exchange",
+    ];
+
+    fn frame_value(&self) -> &'static str {
+        self.as_str()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::FrameEnum;
+
+    #[test]
+    fn frame_variants_cover_every_built_in() {
+        for provider in Provider::BUILT_IN {
+            assert!(Provider::VARIANTS.contains(&provider.frame_value()));
+        }
+    }
+
+    #[test]
+    fn custom_providers_fall_outside_the_frame_variants() {
+        let custom = Provider::custom("acme");
+        assert!(!Provider::VARIANTS.contains(&custom.frame_value()));
+    }
+}

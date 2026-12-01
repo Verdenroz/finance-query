@@ -85,6 +85,27 @@ impl std::fmt::Display for QuoteType {
     }
 }
 
+finance_query_types::impl_frame_enum!(QuoteType {
+    None => "none",
+    AltSymbol => "alt_symbol",
+    Heartbeat => "heartbeat",
+    Equity => "equity",
+    Index => "index",
+    MutualFund => "mutual_fund",
+    MoneyMarket => "money_market",
+    Option => "option",
+    Currency => "currency",
+    Warrant => "warrant",
+    Bond => "bond",
+    Future => "future",
+    Etf => "etf",
+    Commodity => "commodity",
+    EcnQuote => "ecn_quote",
+    Cryptocurrency => "cryptocurrency",
+    Indicator => "indicator",
+    Industry => "industry",
+});
+
 /// Option type enumeration
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
@@ -115,6 +136,11 @@ impl std::fmt::Display for OptionType {
         })
     }
 }
+
+finance_query_types::impl_frame_enum!(OptionType {
+    Call => "call",
+    Put => "put",
+});
 
 /// Market hours type enumeration
 #[derive(
@@ -152,6 +178,13 @@ impl std::fmt::Display for MarketHoursType {
         })
     }
 }
+
+finance_query_types::impl_frame_enum!(MarketHoursType {
+    PreMarket => "pre_market",
+    RegularMarket => "regular_market",
+    PostMarket => "post_market",
+    ExtendedHoursMarket => "extended_hours_market",
+});
 
 /// Internal protobuf struct for decoding Yahoo Finance WebSocket messages.
 ///

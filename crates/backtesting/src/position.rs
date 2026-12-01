@@ -29,6 +29,11 @@ impl std::fmt::Display for PositionSide {
     }
 }
 
+finance_query_types::impl_frame_enum!(PositionSide {
+    Long => "long",
+    Short => "short",
+});
+
 /// An open position
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]

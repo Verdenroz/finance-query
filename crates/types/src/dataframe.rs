@@ -502,14 +502,21 @@ pub mod derive {
             name: String,
             values: impl Iterator<Item = Option<&'a T>>,
         ) -> Option<Column> {
-            let chunked = CategoricalChunked::<Categorical8Type>::from_str_iter(
-                name.into(),
-                enum_dtype::<T>().ok()?,
-                values.map(|value| value.map(T::frame_value)),
-            )
-            .ok()?;
-            Some(chunked.into_series().into())
+            enum_column(name, values).ok()
         }
+    }
+
+    /// An `Enum` column of `T`; a value outside `T::VARIANTS` becomes null.
+    pub fn enum_column<'a, T: FrameEnum + 'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a T>>,
+    ) -> PolarsResult<Column> {
+        let chunked = CategoricalChunked::<Categorical8Type>::from_str_iter(
+            name.into(),
+            enum_dtype::<T>()?,
+            values.map(|value| value.map(T::frame_value)),
+        )?;
+        Ok(chunked.into_series().into())
     }
 
     /// The `Enum` dtype of `T`, with its variants in `VARIANTS` order.

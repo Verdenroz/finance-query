@@ -51,6 +51,15 @@ impl std::fmt::Display for SignalDirection {
     }
 }
 
+finance_query_types::impl_frame_enum!(SignalDirection {
+    Long => "long",
+    Short => "short",
+    Exit => "exit",
+    Hold => "hold",
+    ScaleIn => "scale_in",
+    ScaleOut => "scale_out",
+});
+
 /// Order type controlling how a signal's entry is executed.
 ///
 /// [`OrderType::Market`] (the default) preserves the existing behaviour:

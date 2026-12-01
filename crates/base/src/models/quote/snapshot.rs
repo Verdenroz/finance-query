@@ -45,6 +45,14 @@ impl std::fmt::Display for AssetClass {
     }
 }
 
+finance_query_types::impl_frame_enum!(AssetClass {
+    Stocks => "stocks",
+    Options => "options",
+    Fx => "fx",
+    Crypto => "crypto",
+    Indices => "indices",
+});
+
 /// One symbol's current market state, flattened across asset classes.
 ///
 /// Providers return a row per requested symbol even when the lookup failed, so

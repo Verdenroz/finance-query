@@ -114,8 +114,16 @@ impl CalendarEvent {
 }
 
 #[cfg(feature = "dataframe")]
-impl EventKind {
-    fn type_name(&self) -> &'static str {
+impl finance_query_types::FrameEnum for EventKind {
+    const VARIANTS: &'static [&'static str] = &[
+        "earnings",
+        "ex_dividend",
+        "dividend_payment",
+        "options_expiration",
+        "economic_release",
+    ];
+
+    fn frame_value(&self) -> &'static str {
         match self {
             Self::Earnings { .. } => "earnings",
             Self::ExDividend { .. } => "ex_dividend",
@@ -131,8 +139,8 @@ impl EventKind {
 impl CalendarEvent {
     /// Converts the events to a polars DataFrame, one row per event.
     ///
-    /// Columns are `timestamp` (`Datetime(us, UTC)`), `date` (`Date`), `symbol`
-    /// and `event_type` (strings), then one nullable column per payload field
+    /// Columns are `timestamp` (`Datetime(us, UTC)`), `date` (`Date`), `symbol` (string)
+    /// and `event_type` (an enum of the event kinds), then one nullable column per payload field
     /// (`eps_estimate_low`, `eps_estimate_avg`, `eps_estimate_high`,
     /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, and
     /// with the `fred` feature `name` and `series_id`), null for the event
@@ -140,7 +148,7 @@ impl CalendarEvent {
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use crate::__dataframe::{EpochUnit, epoch_datetime, str_date};
+        use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, str_date};
         use polars::prelude::*;
 
         DataFrame::new(
@@ -161,14 +169,7 @@ impl CalendarEvent {
                         .collect::<Vec<_>>(),
                 )
                 .into(),
-                Series::new(
-                    "event_type".into(),
-                    events
-                        .iter()
-                        .map(|e| e.event.type_name())
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                enum_column("event_type".into(), events.iter().map(|e| Some(&e.event)))?,
                 payload_column!(events, event, EventKind, eps_estimate_low: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_avg: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_high: f64, Earnings),

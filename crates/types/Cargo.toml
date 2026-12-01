@@ -15,7 +15,7 @@ categories = ["api-bindings", "finance"]
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror = "2.0.18"
-polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "timezones", "streaming"] }
+polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 chrono = { version = "0.4", optional = true, default-features = false, features = ["std"] }
 finance-query-derive = { workspace = true, optional = true }
 
