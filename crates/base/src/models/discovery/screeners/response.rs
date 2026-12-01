@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 /// Raw response structure from Yahoo Finance screener API (predefined screeners)
 ///
 /// This matches Yahoo's nested response format with finance.result[] wrapper.
-/// Use `ScreenersResponse::from_response()` to convert to user-friendly format.
+/// Use `ScreenerResults::from_response()` to convert to user-friendly format.
 #[derive(Debug, Clone, Deserialize)]
 struct RawScreenersResponse {
     finance: RawFinance,
@@ -114,7 +114,11 @@ impl ScreenerResults {
             .ok_or_else(|| "No screener data in response".to_string())?;
 
         Ok(Self {
-            quotes: result.quotes,
+            quotes: result
+                .quotes
+                .into_iter()
+                .map(ScreenerQuote::with_percent_units)
+                .collect(),
             screener_type: result.canonical_name,
             description: result.description,
             last_updated: result.last_updated,
@@ -158,6 +162,7 @@ impl ScreenerResults {
             .records
             .into_iter()
             .filter_map(|record| map_custom_record_to_quote(record).ok())
+            .map(ScreenerQuote::with_percent_units)
             .collect();
 
         Ok(Self {
@@ -352,6 +357,24 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_average_change_percents_are_percent_points() {
+        let response = ScreenerResults::from_response(serde_json::json!({
+            "finance": {"result": [{"quotes": [{
+                "symbol": "AAPL",
+                "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
+                "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
+                "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
+            }]}]}
+        }))
+        .unwrap();
+        let quote = &response.quotes[0];
+        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| v.as_ref().and_then(|v| v.raw).unwrap();
+        assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
+        assert!((raw(&quote.two_hundred_day_average_change_percent) + 2.0).abs() < 1e-9);
+        assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
+    }
 
     #[test]
     fn custom_screener_trailing_pe_maps_from_the_response_field_name() {

@@ -215,3 +215,18 @@ pub struct ScreenerQuote {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
 }
+
+impl ScreenerQuote {
+    /// Rescales the moving-average change percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            fifty_day_average_change_percent: self
+                .fifty_day_average_change_percent
+                .map(FormattedValue::fraction_to_percent),
+            two_hundred_day_average_change_percent: self
+                .two_hundred_day_average_change_percent
+                .map(FormattedValue::fraction_to_percent),
+            ..self
+        }
+    }
+}
