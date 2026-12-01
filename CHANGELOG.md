@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚡ Performance
 
+- Gate server GraphQL path, fix O(n) rate-limit eviction (#902)
+- Gate hot quote, chart, stream and dispatch paths (#901)
 - Gate the server's service layer (#815)
 - Bench the FMP and Polygon wire parsers (#819)
 - Measure real dispatch, decode and wire parsing (#785)
@@ -114,6 +116,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Publish every workspace crate in dependency order (#887)
+- Bump soothfast to 0.13.1 (#890)
+- Move library crates under crates/, MCP to mcp/ (#889)
 - Rename finance-query-core to finance-query-base (#886)
 - Bump soothfast to 0.12.1 (#884)
 - Drop moved paths from the fuzz filter (#876)

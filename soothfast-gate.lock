@@ -1,47 +1,4 @@
 {
-  "entries": {
-    "finance_query::cond_bench_always_false": {
-      "base_fingerprint": "2aca2db448c98756",
-      "head_fingerprint": "2aca2db448c98756",
-      "justifications": [
-        {
-          "accepted_unix": 1787881813,
-          "text": "margin/leverage/sizing feature plus 33 audited correctness fixes changed measured work by design; deltas bisected and reviewed in PR #409"
-        }
-      ],
-      "metrics": {
-        "callgrind_ir": 250390.0,
-        "instructions": 250390.0
-      }
-    },
-    "finance_query::ref_bench_candle_body": {
-      "base_fingerprint": "e6ebc3f39ef638d3",
-      "head_fingerprint": "e6ebc3f39ef638d3",
-      "justifications": [
-        {
-          "accepted_unix": 1787881813,
-          "text": "margin/leverage/sizing feature plus 33 audited correctness fixes changed measured work by design; deltas bisected and reviewed in PR #409"
-        }
-      ],
-      "metrics": {
-        "callgrind_ir": 254372.0,
-        "instructions": 254372.0
-      }
-    },
-    "finance_query::ref_bench_is_bullish": {
-      "base_fingerprint": "12f8a02407a9a4b3",
-      "head_fingerprint": "12f8a02407a9a4b3",
-      "justifications": [
-        {
-          "accepted_unix": 1787881813,
-          "text": "margin/leverage/sizing feature plus 33 audited correctness fixes changed measured work by design; deltas bisected and reviewed in PR #409"
-        }
-      ],
-      "metrics": {
-        "callgrind_ir": 255371.0,
-        "instructions": 255371.0
-      }
-    }
-  },
+  "entries": {},
   "version": 1
 }
