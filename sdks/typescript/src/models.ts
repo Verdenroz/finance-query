@@ -313,6 +313,8 @@ export interface GqlCompanyProfile {
 /** Mirrors `finance_query::CongressionalTrade`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
 export interface GqlCongressionalTrade {
   amount?: string;
+  amountHigh?: number;
+  amountLow?: number;
   assetDescription?: string;
   disclosureDate?: string;
   district?: string;
@@ -1341,6 +1343,7 @@ export interface GqlQuote {
   exchangeDataDelayedBy?: number;
   exchangeName?: string;
   fiftyDayAverage?: GqlFormattedValue;
+  fiftyTwoWeekChangePercent?: GqlFormattedValue;
   fiftyTwoWeekHigh?: GqlFormattedValue;
   fiftyTwoWeekLow?: GqlFormattedValue;
   financialCurrency?: string;
@@ -1426,7 +1429,6 @@ export interface GqlQuote {
   returnOnEquity?: GqlFormattedValue;
   revenueGrowth?: GqlFormattedValue;
   revenuePerShare?: GqlFormattedValue;
-  sandP52WeekChange?: GqlFormattedValue;
   secFilings?: unknown;
   sector?: string;
   sectorDisp?: string;
@@ -1440,6 +1442,7 @@ export interface GqlQuote {
   shortName?: string;
   shortPercentOfFloat?: GqlFormattedValue;
   shortRatio?: GqlFormattedValue;
+  sp500FiftyTwoWeekChangePercent?: GqlFormattedValue;
   state?: string;
   symbol?: string;
   targetHighPrice?: GqlFormattedValue;
@@ -1463,7 +1466,6 @@ export interface GqlQuote {
   upgradeDowngradeHistory?: unknown;
   volume?: GqlFormattedValue;
   website?: string;
-  week52Change?: GqlFormattedValue;
   yieldValue?: GqlFormattedValue;
   zip?: string;
 }
