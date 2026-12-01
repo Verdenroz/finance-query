@@ -104,10 +104,12 @@ pub struct Price<F: Format = Both> {
 
     /// Average daily volume over 10 days
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
     pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
     pub average_daily_volume3_month: Option<F::Value<f64>>,
 
     /// Regular market previous close

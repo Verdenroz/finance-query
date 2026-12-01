@@ -45,6 +45,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Average daily trading volume (10 day)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
     pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average trading volume
@@ -53,6 +54,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
     pub average_volume10days: Option<F::Value<f64>>,
 
     /// Beta coefficient (volatility vs market)
@@ -171,6 +173,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
     pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
 
     /// Quarter-to-date return
@@ -240,6 +243,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// 24-hour trading volume (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "volume_24h"))]
     pub volume24_hr: Option<F::Value<f64>>,
 
     /// Volume across all currencies (for crypto)

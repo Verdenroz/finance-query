@@ -221,10 +221,12 @@ pub struct Quote<F: Format = Both> {
     // ===== VOLUME DATA =====
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
     pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
     pub average_daily_volume3_month: Option<F::Value<f64>>,
 
     /// Average trading volume
@@ -233,6 +235,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
     pub average_volume10days: Option<F::Value<f64>>,
 
     // ===== VALUATION METRICS =====
@@ -258,6 +261,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
     pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
 
     // ===== PE RATIOS =====
@@ -549,6 +553,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
     pub sector_disp: Option<String>,
 
     /// Industry
@@ -561,6 +566,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
     pub industry_disp: Option<String>,
 
     /// Long business summary
@@ -577,6 +583,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Street address line 1
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
     pub address1: Option<String>,
 
     /// City
@@ -643,6 +650,7 @@ pub struct Quote<F: Format = Both> {
 
     /// GMT offset in milliseconds
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "gmt_offset_ms"))]
     pub gmt_off_set_milliseconds: Option<i64>,
 
     /// First trade date (Unix epoch UTC)

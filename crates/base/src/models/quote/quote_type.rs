@@ -57,6 +57,7 @@ pub struct QuoteTypeData {
 
     /// GMT offset in milliseconds
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "gmt_offset_ms"))]
     pub gmt_off_set_milliseconds: Option<i64>,
 
     /// Full company name

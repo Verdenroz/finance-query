@@ -27,8 +27,8 @@ fn price_columns() {
         "regular_market_day_high:f64",
         "regular_market_day_low:f64",
         "regular_market_volume:f64",
-        "average_daily_volume10_day:f64",
-        "average_daily_volume3_month:f64",
+        "average_daily_volume_10d:f64",
+        "average_daily_volume_3m:f64",
         "regular_market_previous_close:f64",
         "regular_market_source:str",
         "regular_market_open:f64",
@@ -89,7 +89,7 @@ fn quote_type_data_columns() {
     let expected = [
         "exchange:str",
         "first_trade_date:datetime[μs, UTC]",
-        "gmt_off_set_milliseconds:i64",
+        "gmt_offset_ms:i64",
         "long_name:str",
         "max_age:i64",
         "message_board_id:str",
@@ -213,4 +213,34 @@ fn chart_meta_epoch_fields_are_typed() {
         .datetime()
         .unwrap();
     assert_eq!(time.phys.get(0), Some(1_794_603_601_000_000));
+}
+
+#[test]
+fn quote_frame_uses_plain_english_column_names() {
+    let quote: Quote = serde_json::from_value(json!({"symbol": "AAPL"})).unwrap();
+    let columns = columns(&quote.to_dataframe().unwrap());
+    for name in [
+        "average_daily_volume_10d:f64",
+        "average_daily_volume_3m:f64",
+        "average_volume_10d:f64",
+        "price_to_sales_ttm:f64",
+        "fifty_two_week_change_percent:f64",
+        "sp500_fifty_two_week_change_percent:f64",
+        "gmt_offset_ms:i64",
+        "address_line1:str",
+        "sector_display:str",
+        "industry_display:str",
+    ] {
+        assert!(columns.contains(&name.to_string()), "{name}");
+    }
+    for stale in [
+        "sand_p",
+        "week_52",
+        "disp:",
+        "address1",
+        "off_set",
+        "trailing12",
+    ] {
+        assert!(!columns.iter().any(|c| c.contains(stale)), "{stale}");
+    }
 }

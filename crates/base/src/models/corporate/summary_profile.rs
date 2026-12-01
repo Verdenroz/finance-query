@@ -16,6 +16,7 @@ use serde_json::Value;
 pub struct SummaryProfile {
     /// Street address line 1
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
     pub address1: Option<String>,
 
     /// City
@@ -44,6 +45,7 @@ pub struct SummaryProfile {
 
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
     pub industry_disp: Option<String>,
 
     /// Industry key/slug
@@ -72,6 +74,7 @@ pub struct SummaryProfile {
 
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
     pub sector_disp: Option<String>,
 
     /// Sector key/slug
