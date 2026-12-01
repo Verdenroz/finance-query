@@ -184,8 +184,13 @@ fn option_contract_flattens_greeks() {
         .unwrap();
     assert_eq!(days.i32().unwrap().get(0), Some(20_105));
     assert_eq!(
-        df.column("option_type").unwrap().str().unwrap().get(0),
-        Some("PUT")
+        df.column("option_type")
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next(),
+        Some(Some("put"))
     );
     assert_eq!(
         columns(&OptionContractUpdate::vec_to_dataframe(&[]).unwrap()),
