@@ -1,5 +1,5 @@
 use super::{Chart, Dividend, DividendAnalytics, StockBar};
-use crate::models::dataframe_test_util::{columns, micros};
+use crate::models::dataframe_test_util::{columns, days, micros};
 use serde_json::json;
 
 #[test]
@@ -60,6 +60,41 @@ fn dividend_analytics_flattens_both_payments() {
     let empty = <DividendAnalytics>::vec_to_dataframe(&[]).unwrap();
     assert_eq!(columns(&empty), expected);
     assert_eq!(empty.height(), 0);
+}
+
+fn daily_chart(zone: Option<&str>, interval: &str) -> Chart {
+    serde_json::from_value(json!({
+        "symbol": "7203.T",
+        "meta": {"symbol": "7203.T", "exchangeTimezoneName": zone},
+        "interval": interval,
+        "candles": [
+            {"timestamp": 1_704_380_400, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn daily_chart_frame_has_the_exchange_local_date() {
+    let tokyo = daily_chart(Some("Asia/Tokyo"), "1d").to_dataframe().unwrap();
+    assert_eq!(
+        columns(&tokyo)[..3],
+        [
+            "symbol:str",
+            "timestamp:datetime[μs, UTC]",
+            "date:date"
+        ]
+    );
+    assert_eq!(days(&tokyo, "date"), Some(19_727));
+
+    let utc = daily_chart(None, "1wk").to_dataframe().unwrap();
+    assert_eq!(days(&utc, "date"), Some(19_726));
+}
+
+#[test]
+fn intraday_chart_frame_has_no_date() {
+    let df = daily_chart(Some("Asia/Tokyo"), "5m").to_dataframe().unwrap();
+    assert!(df.column("date").is_err());
 }
 
 #[test]

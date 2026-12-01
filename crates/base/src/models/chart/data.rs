@@ -48,15 +48,41 @@ impl Chart {
     /// volume, adj_close and provider_id. `symbol` repeats the chart's symbol, so frames of
     /// several charts can be stacked and told apart.
     ///
+    /// Daily-or-longer charts (`1d`, `5d`, `1wk`, `1mo`, `3mo`) add a `date` column after
+    /// `timestamp`: the trading date in the exchange's own time zone
+    /// ([`ChartMeta::exchange_timezone_name`], UTC when absent), since a bar that opens at
+    /// 09:00 in Tokyo has a UTC `timestamp` on the previous day. Intraday charts have no
+    /// `date` column, so the schema depends on the interval.
+    ///
     /// `provider_id` is the provider that served each candle (e.g. `"yahoo"`), null when
     /// unknown. It repeats the chart's own [`provider_id`](Self::provider_id), so a join
     /// of two chart frames duplicates the column; drop or rename it before joining.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        crate::__dataframe::with_leading_column(
-            Candle::vec_to_dataframe(&self.candles)?,
-            "symbol",
-            &self.symbol,
-        )
+        use ::polars::prelude::{
+            DataType, IntoSeries, NamedFrom, NonExistent, StringChunked, TimeZone, replace_time_zone,
+        };
+
+        let mut frame = Candle::vec_to_dataframe(&self.candles)?;
+        if self.interval.is_some_and(|interval| interval.duration_secs() >= 86_400) {
+            let timestamp = frame.column("timestamp")?.as_materialized_series();
+            let zone = TimeZone::opt_try_new(self.meta.exchange_timezone_name.as_deref())?;
+            let local = match zone {
+                Some(zone) => {
+                    let zoned = timestamp.cast(&DataType::Datetime(
+                        crate::__dataframe::DATETIME_UNIT,
+                        Some(zone),
+                    ))?;
+                    let raise = StringChunked::new("ambiguous".into(), ["raise"]);
+                    replace_time_zone(zoned.datetime()?, None, &raise, NonExistent::Raise)?
+                        .into_series()
+                }
+                None => timestamp.clone(),
+            };
+            let mut date = local.cast(&DataType::Date)?;
+            date.rename("date".into());
+            frame.insert_column(1, date.into())?;
+        }
+        crate::__dataframe::with_leading_column(frame, "symbol", &self.symbol)
     }
 }
 

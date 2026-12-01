@@ -56,7 +56,8 @@ impl BatchChartsResponse {
     ///
     /// Columns are `symbol` followed by the columns of `Chart::to_dataframe`.
     /// Rows are grouped by symbol in input order, candles in chart order.
-    /// Failed symbols in `errors` are omitted.
+    /// Failed symbols in `errors` are omitted. Daily-or-longer charts carry the `date`
+    /// column of `Chart::to_dataframe`; a frame with no charts has the intraday columns.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         stack_keyed(
             "symbol",
