@@ -160,7 +160,7 @@ fn option_contract_flattens_greeks() {
     };
     let df = update.to_dataframe().unwrap();
     let names = columns(&df);
-    assert!(names.contains(&"option_type:str".to_string()));
+    assert!(names.contains(&"option_type:enum".to_string()));
     assert_eq!(
         names[names.len() - 5..names.len() - 1],
         [
