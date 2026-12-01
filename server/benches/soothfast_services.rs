@@ -104,7 +104,13 @@ async fn fmp_fixture() -> Fixture {
     fixture(upstream, Provider::Fmp, Capability::MARKET, Some("bench")).await
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 317)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 317,
+    covers = "finance_query_server::services::quote::get_quote"
+)]
 async fn quote_get_quote(fx: &Fixture) {
     let value = fx
         .providers
@@ -114,7 +120,13 @@ async fn quote_get_quote(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 1191)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 1191,
+    covers = "finance_query_server::services::quote::get_quotes"
+)]
 async fn quote_get_quotes(fx: &Fixture) {
     let value = fx
         .providers
@@ -124,7 +136,13 @@ async fn quote_get_quotes(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 339)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 339,
+    covers = "finance_query_server::services::chart::get_chart"
+)]
 async fn chart_get_chart(fx: &Fixture) {
     let value = fx
         .providers
@@ -143,7 +161,13 @@ async fn chart_get_chart(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = fmp_fixture, alloc = 172)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = fmp_fixture,
+    alloc = 172,
+    covers = "finance_query_server::services::market::get_sector_performance"
+)]
 async fn market_get_sector_performance(fx: &Fixture) {
     let value = market::get_sector_performance(&fx.cache, &fx.providers)
         .await
