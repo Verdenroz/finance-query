@@ -370,7 +370,9 @@ mod tests {
         }))
         .unwrap();
         let quote = &response.quotes[0];
-        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| v.as_ref().and_then(|v| v.raw).unwrap();
+        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+            v.as_ref().and_then(|v| v.raw).unwrap()
+        };
         assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
         assert!((raw(&quote.two_hundred_day_average_change_percent) + 2.0).abs() < 1e-9);
         assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);

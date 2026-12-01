@@ -131,7 +131,11 @@ impl EquityPerformance {
 
     /// Returns the stock's year-to-date return as a fraction (`0.15` is +15%)
     pub fn ytd_return(&self) -> Option<f64> {
-        let points = self.performance_overview.as_ref()?.ytd_return_pct.as_ref()?;
+        let points = self
+            .performance_overview
+            .as_ref()?
+            .ytd_return_pct
+            .as_ref()?;
         points.raw.map(|v| v / 100.0)
     }
 
