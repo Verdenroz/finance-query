@@ -632,12 +632,11 @@ fn price_and_summary_to_futures_quote(
         // so assume the same here rather than retyping it without a live check.
         open_interest: summary_detail
             .and_then(|s| s.open_interest)
-            .and_then(|v| v.get("raw").and_then(|r| r.as_u64())),
+            .and_then(|v| v.get("raw").and_then(|r| r.as_f64())),
         volume: price
             .as_ref()
             .and_then(|p| p.regular_market_volume.as_ref())
-            .and_then(|v| v.raw)
-            .map(|v| v as u64),
+            .and_then(|v| v.raw),
         timestamp: price.and_then(|p| p.regular_market_time),
     })
 }
@@ -1697,8 +1696,8 @@ mod tests {
         assert_eq!(quote.price, Some(5678.9));
         assert_eq!(quote.change, Some(12.3));
         assert_eq!(quote.change_percent, Some(0.22));
-        assert_eq!(quote.open_interest, Some(42_000));
-        assert_eq!(quote.volume, Some(150_000));
+        assert_eq!(quote.open_interest, Some(42_000.0));
+        assert_eq!(quote.volume, Some(150_000.0));
         assert_eq!(quote.timestamp, Some(1_700_000_000));
     }
 }

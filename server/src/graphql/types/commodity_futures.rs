@@ -31,8 +31,8 @@ pub struct GqlFuturesQuote {
     pub price: Option<f64>,
     pub change: Option<f64>,
     pub change_percent: Option<f64>,
-    pub open_interest: Option<u64>,
-    pub volume: Option<u64>,
+    pub open_interest: Option<f64>,
+    pub volume: Option<f64>,
     pub timestamp: Option<i64>,
 }
 

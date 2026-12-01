@@ -19,8 +19,8 @@ fn futures_quote_columns() {
             "price:f64",
             "change:f64",
             "change_percent:f64",
-            "open_interest:u64",
-            "volume:u64",
+            "open_interest:f64",
+            "volume:f64",
             "timestamp:datetime[μs, UTC]",
         ]
     );

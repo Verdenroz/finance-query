@@ -55,13 +55,13 @@ pub struct ScreenerQuote {
     // Volume & Market Cap
     /// Regular market volume (may be None for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<FormattedValue<i64>>,
+    pub regular_market_volume: Option<FormattedValue<f64>>,
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume3_month: Option<FormattedValue<i64>>,
+    pub average_daily_volume3_month: Option<FormattedValue<f64>>,
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<FormattedValue<i64>>,
+    pub average_daily_volume10_day: Option<FormattedValue<f64>>,
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<i64>>,
@@ -158,13 +158,13 @@ pub struct ScreenerQuote {
     pub bid: Option<FormattedValue<f64>>,
     /// Bid size
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<FormattedValue<i64>>,
+    pub bid_size: Option<FormattedValue<f64>>,
     /// Current ask price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ask: Option<FormattedValue<f64>>,
     /// Ask size
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<FormattedValue<i64>>,
+    pub ask_size: Option<FormattedValue<f64>>,
 
     // Post/Pre Market (Optional)
     /// Post-market price

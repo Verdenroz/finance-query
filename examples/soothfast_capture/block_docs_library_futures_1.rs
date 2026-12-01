@@ -14,8 +14,8 @@ pub fn main() {
         price: Some(5432.25),
         change: Some(12.50),
         change_percent: Some(0.23),
-        open_interest: Some(1_850_000),
-        volume: Some(920_000),
+        open_interest: Some(1_850_000.0),
+        volume: Some(920_000.0),
         timestamp: Some(1_718_000_000),
     });
 
@@ -28,8 +28,8 @@ pub fn main() {
         let _: Option<f64> = q.price;
         let _: Option<f64> = q.change;
         let _: Option<f64> = q.change_percent;
-        let _: Option<u64> = q.open_interest;
-        let _: Option<u64> = q.volume;
+        let _: Option<f64> = q.open_interest;
+        let _: Option<f64> = q.volume;
         let _: Option<i64> = q.timestamp;
     }
     verify_futures_quote_fields(quote.clone());

@@ -147,7 +147,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Regular market volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<F::Value<i64>>,
+    pub regular_market_volume: Option<F::Value<f64>>,
 
     /// Current market state (e.g., "REGULAR", "POST", "PRE")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -172,7 +172,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume: Option<F::Value<i64>>,
+    pub volume: Option<F::Value<f64>>,
 
     // ===== PRICE HISTORY =====
     /// All-time high price
@@ -221,19 +221,19 @@ pub struct Quote<F: Format = Both> {
     // ===== VOLUME DATA =====
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<F::Value<i64>>,
+    pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume3_month: Option<F::Value<i64>>,
+    pub average_daily_volume3_month: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume: Option<F::Value<i64>>,
+    pub average_volume: Option<F::Value<f64>>,
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume10days: Option<F::Value<i64>>,
+    pub average_volume10days: Option<F::Value<f64>>,
 
     // ===== VALUATION METRICS =====
     /// Market capitalization
@@ -345,7 +345,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Bid size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<F::Value<i64>>,
+    pub bid_size: Option<F::Value<f64>>,
 
     /// Current ask price
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -353,7 +353,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Ask size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<F::Value<i64>>,
+    pub ask_size: Option<F::Value<f64>>,
 
     // ===== SHARES & OWNERSHIP =====
     /// Number of shares outstanding

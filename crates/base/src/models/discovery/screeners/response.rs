@@ -277,12 +277,12 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
             .or_else(|| extract_formatted(&mut record, "regularMarketDayLow")),
         regular_market_previous_close: extract_formatted(&mut record, "regularMarketPreviousClose"),
         regular_market_time: extract_int(&mut record, "regularMarketTime"),
-        regular_market_volume: extract_int(&mut record, "dayvolume")
-            .or_else(|| extract_int(&mut record, "regularMarketVolume")),
-        average_daily_volume3_month: extract_int(&mut record, "avgdailyvol3m")
-            .or_else(|| extract_int(&mut record, "avgDailyVol3m"))
-            .or_else(|| extract_int(&mut record, "averageDailyVolume3Month")),
-        average_daily_volume10_day: extract_int(&mut record, "averageDailyVolume10Day"),
+        regular_market_volume: extract_formatted(&mut record, "dayvolume")
+            .or_else(|| extract_formatted(&mut record, "regularMarketVolume")),
+        average_daily_volume3_month: extract_formatted(&mut record, "avgdailyvol3m")
+            .or_else(|| extract_formatted(&mut record, "avgDailyVol3m"))
+            .or_else(|| extract_formatted(&mut record, "averageDailyVolume3Month")),
+        average_daily_volume10_day: extract_formatted(&mut record, "averageDailyVolume10Day"),
         market_cap: extract_int(&mut record, "intradaymarketcap")
             .or_else(|| extract_int(&mut record, "marketCap")),
         shares_outstanding: extract_int(&mut record, "sharesOutstanding"),
@@ -330,9 +330,9 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
             "trailingAnnualDividendYield",
         ),
         bid: extract_formatted(&mut record, "bid"),
-        bid_size: extract_int(&mut record, "bidSize"),
+        bid_size: extract_formatted(&mut record, "bidSize"),
         ask: extract_formatted(&mut record, "ask"),
-        ask_size: extract_int(&mut record, "askSize"),
+        ask_size: extract_formatted(&mut record, "askSize"),
         post_market_price: extract_formatted(&mut record, "postMarketPrice"),
         post_market_change: extract_formatted(&mut record, "postMarketChange"),
         post_market_change_percent: extract_formatted(&mut record, "postMarketChangePercent"),
@@ -377,11 +377,11 @@ mod tests {
         assert_eq!(quote.market_cap.and_then(|v| v.raw), Some(4975383080382));
         assert_eq!(
             quote.average_daily_volume3_month.and_then(|v| v.raw),
-            Some(42880494)
+            Some(42880493.75)
         );
         assert_eq!(
             quote.regular_market_volume.and_then(|v| v.raw),
-            Some(43750861)
+            Some(43750861.0)
         );
     }
 

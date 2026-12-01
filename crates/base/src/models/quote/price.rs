@@ -100,15 +100,15 @@ pub struct Price<F: Format = Both> {
 
     /// Regular market volume
     #[serde(default)]
-    pub regular_market_volume: Option<F::Value<i64>>,
+    pub regular_market_volume: Option<F::Value<f64>>,
 
     /// Average daily volume over 10 days
     #[serde(default)]
-    pub average_daily_volume10_day: Option<F::Value<i64>>,
+    pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(default)]
-    pub average_daily_volume3_month: Option<F::Value<i64>>,
+    pub average_daily_volume3_month: Option<F::Value<f64>>,
 
     /// Regular market previous close
     #[serde(default)]

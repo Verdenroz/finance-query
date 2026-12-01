@@ -346,7 +346,7 @@ type GqlChartMeta {
 	fiftyTwoWeekLow: Float
 	regularMarketDayHigh: Float
 	regularMarketDayLow: Float
-	regularMarketVolume: Int
+	regularMarketVolume: Float
 	chartPreviousClose: Float
 	previousClose: Float
 	priceHint: Int
@@ -1510,8 +1510,8 @@ type GqlFuturesQuote {
 	price: Float
 	change: Float
 	changePercent: Float
-	openInterest: Int
-	volume: Int
+	openInterest: Float
+	volume: Float
 	timestamp: Int
 }
 
@@ -2383,8 +2383,8 @@ type GqlOptionContract {
 	lastPrice: Float
 	change: Float
 	percentChange: Float
-	volume: Int
-	openInterest: Int
+	volume: Float
+	openInterest: Float
 	bid: Float
 	ask: Float
 	contractSize: String

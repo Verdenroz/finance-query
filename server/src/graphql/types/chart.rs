@@ -40,7 +40,7 @@ pub struct GqlChartMeta {
     pub fifty_two_week_low: Option<f64>,
     pub regular_market_day_high: Option<f64>,
     pub regular_market_day_low: Option<f64>,
-    pub regular_market_volume: Option<i64>,
+    pub regular_market_volume: Option<f64>,
     pub chart_previous_close: Option<f64>,
     pub previous_close: Option<f64>,
     pub price_hint: Option<i32>,

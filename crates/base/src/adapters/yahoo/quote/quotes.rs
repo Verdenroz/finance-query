@@ -382,8 +382,8 @@ struct QuoteRow {
     eps_trailing_twelve_months: Option<f64>,
     #[serde(deserialize_with = "lenient_f64")]
     eps_forward: Option<f64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    regular_market_volume: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    regular_market_volume: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     regular_market_time: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
@@ -392,18 +392,18 @@ struct QuoteRow {
     post_market_time: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     market_cap: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    average_daily_volume3_month: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    average_daily_volume10_day: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    average_daily_volume3_month: Option<f64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    average_daily_volume10_day: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     exchange_data_delayed_by: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     price_hint: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    bid_size: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    ask_size: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    bid_size: Option<f64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    ask_size: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     shares_outstanding: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
@@ -585,7 +585,7 @@ mod tests {
             aapl.average_daily_volume3_month
                 .as_ref()
                 .and_then(|v| v.raw),
-            Some(42_760_568)
+            Some(42_760_568.0)
         );
         assert_eq!(
             aapl.shares_outstanding.as_ref().and_then(|v| v.raw),
@@ -673,7 +673,7 @@ mod tests {
         let env: QuotesEnvelope = serde_json::from_str(body).unwrap();
         let row = &env.quote_response.result[0];
         assert_eq!(row.market_cap, None);
-        assert_eq!(row.regular_market_volume, None);
+        assert_eq!(row.regular_market_volume, Some(1000.0));
     }
 
     #[test]

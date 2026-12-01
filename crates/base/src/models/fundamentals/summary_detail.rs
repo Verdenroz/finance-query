@@ -41,19 +41,19 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Ask size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<F::Value<i64>>,
+    pub ask_size: Option<F::Value<f64>>,
 
     /// Average daily trading volume (10 day)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<F::Value<i64>>,
+    pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume: Option<F::Value<i64>>,
+    pub average_volume: Option<F::Value<f64>>,
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume10days: Option<F::Value<i64>>,
+    pub average_volume10days: Option<F::Value<f64>>,
 
     /// Beta coefficient (volatility vs market)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,7 +65,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Bid size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<F::Value<i64>>,
+    pub bid_size: Option<F::Value<f64>>,
 
     /// Circulating supply (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -195,7 +195,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Regular market trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<F::Value<i64>>,
+    pub regular_market_volume: Option<F::Value<f64>>,
 
     /// Start date (for funds/special assets)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -236,7 +236,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume: Option<F::Value<i64>>,
+    pub volume: Option<F::Value<f64>>,
 
     /// 24-hour trading volume (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]

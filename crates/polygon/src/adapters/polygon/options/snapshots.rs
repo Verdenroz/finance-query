@@ -174,8 +174,8 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> OptionContract {
             .zip(day.and_then(|d| d.open))
             .map(|(price, open)| price - open),
         percent_change: None,
-        volume: day.and_then(|d| d.volume).map(|v| v as i64),
-        open_interest: s.open_interest.map(|v| v as i64),
+        volume: day.and_then(|d| d.volume),
+        open_interest: s.open_interest.map(|v| v as f64),
         bid: last_quote.and_then(|q| q.bid),
         ask: last_quote.and_then(|q| q.ask),
         contract_size: None,

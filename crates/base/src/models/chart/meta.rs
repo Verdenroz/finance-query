@@ -49,7 +49,7 @@ pub struct ChartMeta {
     /// Regular market day low
     pub regular_market_day_low: Option<f64>,
     /// Regular market volume
-    pub regular_market_volume: Option<i64>,
+    pub regular_market_volume: Option<f64>,
     /// Chart previous close
     pub chart_previous_close: Option<f64>,
     /// Previous close
