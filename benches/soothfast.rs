@@ -82,15 +82,17 @@ use finance_query::translation::{
 };
 use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
-    Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinancialStatement,
-    ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours, MarketSummaryQuote,
-    News, Operation, Options, Provider, ProviderAdapter, ProviderSet, Providers, Quote,
-    QuoteSummaryResponse, Recommendation, Region, Routes, ScreenerResults, SearchResults,
-    SectorData, Ticker, Tickers, TimeRange, Transcript, TrendingQuote, analyze_sentiment,
+    Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinanceError,
+    FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
+    MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
+    Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
+    ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
+    TrendingQuote, analyze_sentiment,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 soothfast::bench_main!();
 
@@ -2013,6 +2015,21 @@ fn stream_decode_pricing_captured(frame: &str) {
     keep(__bench::decode_pricing(keep(frame)).unwrap());
 }
 
+#[fixture]
+fn pricing_text_frame() -> String {
+    serde_json::json!({ "type": "pricing", "message": __bench::pricing_frame() }).to_string()
+}
+
+#[bench(
+    group = "streaming",
+    setup = pricing_text_frame,
+    alloc = 16,
+    covers = "finance_query::streaming::PriceUpdate"
+)]
+fn stream_handle_text_frame(frame: &str) {
+    keep(__bench::handle_text_frame(keep(frame)).unwrap());
+}
+
 // ── House PTR PDF parser (internal entrypoint) ───────────────────────────────
 
 static HOUSE_PTR_PDF: &[u8] = include_bytes!("../tests/fixtures/housetrades/ptr_20023717.pdf");
@@ -2383,6 +2400,101 @@ fn dispatch_parallel(input: &(tokio::runtime::Runtime, Ticker)) {
     );
 }
 
+#[fixture]
+fn unsupported_ticker() -> (tokio::runtime::Runtime, Ticker) {
+    no_cache_ticker(Arc::new(ProviderSet::new(
+        vec![
+            Arc::new(CannedProvider::charts_only("a")) as Arc<dyn ProviderAdapter>,
+            Arc::new(CannedProvider::charts_only("b")),
+        ],
+        Routes::new(Fetch::Sequential).route(
+            Capability::QUOTE,
+            [Provider::custom("a"), Provider::custom("b")],
+        ),
+    )))
+}
+
+#[bench(
+    group = "dispatch",
+    setup = unsupported_ticker,
+    alloc = 8,
+    covers = "finance_query::Ticker::quote"
+)]
+fn dispatch_all_unsupported(input: &(tokio::runtime::Runtime, Ticker)) {
+    let (rt, ticker) = input;
+    keep(
+        rt.block_on(ticker.quote::<finance_query::format::Raw>())
+            .unwrap_err(),
+    );
+}
+
+/// Rate limits every other call, so each quote is retried once.
+struct FlakyProvider {
+    calls: AtomicUsize,
+}
+
+impl finance_query::ProviderCore for FlakyProvider {
+    fn id(&self) -> Provider {
+        Provider::custom("flaky")
+    }
+}
+
+#[async_trait::async_trait]
+impl finance_query::QuoteProvider for FlakyProvider {
+    async fn fetch_quote(&self, symbol: &str) -> finance_query::Result<QuoteSummaryResponse> {
+        if self.calls.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
+            return Err(FinanceError::RateLimited {
+                retry_after: Some(0),
+            });
+        }
+        Ok(canned_quote(symbol))
+    }
+}
+
+impl ProviderAdapter for FlakyProvider {
+    fn as_quote(&self) -> Option<&dyn finance_query::QuoteProvider> {
+        Some(self)
+    }
+}
+
+#[fixture]
+fn rate_limited_ticker() -> (tokio::runtime::Runtime, Ticker) {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let set = ProviderSet::new(
+        vec![Arc::new(FlakyProvider {
+            calls: AtomicUsize::new(0),
+        }) as Arc<dyn ProviderAdapter>],
+        Routes::new(Fetch::Sequential).route(Capability::QUOTE, [Provider::custom("flaky")]),
+    )
+    .with_retry_policy(Some(RetryPolicy::new(2)));
+    let ticker = rt
+        .block_on(
+            Ticker::builder("AAPL")
+                .with_provider_set(Arc::new(set))
+                .no_cache()
+                .build(),
+        )
+        .unwrap();
+    (rt, ticker)
+}
+
+#[bench(
+    group = "dispatch",
+    setup = rate_limited_ticker,
+    alloc = 6,
+    covers = "finance_query::Ticker::quote"
+)]
+fn dispatch_rate_limited_retry(input: &(tokio::runtime::Runtime, Ticker)) {
+    let (rt, ticker) = input;
+    keep(
+        rt.block_on(ticker.quote::<finance_query::format::Raw>())
+            .unwrap(),
+    );
+}
+
 struct CannedMarkets;
 
 impl finance_query::ProviderCore for CannedMarkets {
@@ -2549,6 +2661,25 @@ fn tickers_batch_quote_large_cached(input: &(tokio::runtime::Runtime, Tickers)) 
     let (rt, tickers) = input;
     let first = rt.block_on(tickers.quotes()).unwrap();
     let second = rt.block_on(tickers.quotes()).unwrap();
+    keep((first, second));
+}
+
+#[bench(
+    group = "tickers",
+    setup_sized = canned_tickers_sized,
+    sizes(125, 250, 500),
+    complexity = "n",
+    alloc = 11002,
+    covers = "finance_query::Tickers::charts"
+)]
+fn tickers_batch_charts_large_cached(input: &(tokio::runtime::Runtime, Tickers)) {
+    let (rt, tickers) = input;
+    let first = rt
+        .block_on(tickers.charts(Interval::OneDay, TimeRange::OneMonth))
+        .unwrap();
+    let second = rt
+        .block_on(tickers.charts(Interval::OneDay, TimeRange::OneMonth))
+        .unwrap();
     keep((first, second));
 }
 
@@ -3075,6 +3206,69 @@ fn de_yahoo_chart() {
 #[bench(group = "wire_serde", alloc = 88, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_JSON)).unwrap());
+}
+
+static YAHOO_QUOTE_SUMMARY_FULL_JSON: &[u8] =
+    include_bytes!("../tests/fixtures/yahoo/quote_summary_full.json");
+
+#[bench(group = "wire_serde", alloc = 52901, covers = "finance_query::Quote")]
+fn de_yahoo_quote_summary_full() {
+    keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_FULL_JSON)).unwrap());
+}
+
+fn yahoo_chart_body_sized(n: usize) -> Vec<u8> {
+    let mut body: serde_json::Value = serde_json::from_slice(YAHOO_CHART_JSON).unwrap();
+    let closes = synthetic_closes(n);
+    let result = &mut body["chart"]["result"][0];
+    result["timestamp"] = (0..n)
+        .map(|i| 1_700_000_000_i64 + i as i64 * 86_400)
+        .collect();
+    result["indicators"]["quote"][0] = serde_json::json!({
+        "open": closes,
+        "high": closes.iter().map(|c| c + 1.0).collect::<Vec<_>>(),
+        "low": closes.iter().map(|c| c - 1.0).collect::<Vec<_>>(),
+        "close": closes,
+        "volume": vec![1_000_000_i64; n],
+    });
+    result["indicators"]["adjclose"][0]["adjclose"] = closes.into();
+    serde_json::to_vec(&body).unwrap()
+}
+
+#[bench(
+    group = "wire_serde",
+    setup_sized = yahoo_chart_body_sized,
+    sizes(252, 2520, 25200),
+    complexity = "n",
+    alloc = 245,
+    covers = "finance_query::Chart"
+)]
+fn de_yahoo_chart_sized(body: &[u8]) {
+    keep(__bench::parse_chart(keep(body)).unwrap());
+}
+
+fn yahoo_quote_batch_body_sized(n: usize) -> Vec<u8> {
+    let mut body: serde_json::Value = serde_json::from_slice(YAHOO_BATCH_QUOTE_JSON).unwrap();
+    let template = body["quoteResponse"]["result"][0].clone();
+    body["quoteResponse"]["result"] = (0..n)
+        .map(|i| {
+            let mut quote = template.clone();
+            quote["symbol"] = format!("SYM{i}").into();
+            quote
+        })
+        .collect();
+    serde_json::to_vec(&body).unwrap()
+}
+
+#[bench(
+    group = "wire_serde",
+    setup_sized = yahoo_quote_batch_body_sized,
+    sizes(50, 250, 500),
+    complexity = "n",
+    alloc = 11010,
+    covers = "finance_query::Quote"
+)]
+fn de_yahoo_quote_batch_sized(body: &[u8]) {
+    keep(__bench::parse_quote_batch(keep(body)).unwrap());
 }
 
 static FMP_QUOTE_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/quote.json");
