@@ -25,6 +25,7 @@ jobs:
       id-token: write
     uses: Verdenroz/soothfast/.github/workflows/run.yml@a0b4229bd54b8fd657530b9be4bc2372b856e510 # v0.13.1
     with:
+      soothfast_ref: "a0b4229bd54b8fd657530b9be4bc2372b856e510"
       bot: true
   pages:
     needs: soothfast
