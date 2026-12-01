@@ -232,12 +232,38 @@ mod tests {
         assert_eq!(
             df.column("provider_id")
                 .unwrap()
-                .cat8()
+                .cat32()
                 .unwrap()
                 .iter_str()
                 .next(),
             Some(Some("yahoo"))
         );
+    }
+
+    #[test]
+    fn custom_provider_ids_stay_in_the_frame() {
+        let candles = [
+            Candle::__new(0, 0.0, 0.0, 0.0, 0.0, 0.0, None, Some(Provider::Yahoo)),
+            Candle::__new(
+                1,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                None,
+                Some(Provider::custom("acme")),
+            ),
+        ];
+        let df = Candle::vec_to_dataframe(&candles).unwrap();
+        let ids: Vec<_> = df
+            .column("provider_id")
+            .unwrap()
+            .cat32()
+            .unwrap()
+            .iter_str()
+            .collect();
+        assert_eq!(ids, [Some("yahoo"), Some("acme")]);
     }
 
     #[test]

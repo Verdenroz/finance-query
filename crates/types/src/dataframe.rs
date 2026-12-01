@@ -98,10 +98,10 @@ pub mod derive {
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
     use polars::prelude::{
-        Categorical8Type, CategoricalChunked, ChunkedArray, Column, DataFrame, DataType,
-        FrozenCategories, Int32Type, Int64Chunked, Int64Type, IntoColumn, IntoSeries,
-        ListBuilderTrait, ListStringChunkedBuilder, NamedFrom, NewChunkedArray, PlSmallStr,
-        PolarsNumericType, PolarsResult, Series, TimeUnit, TimeZone,
+        Categorical8Type, Categorical32Type, CategoricalChunked, Categories, ChunkedArray, Column,
+        DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked, Int64Type, IntoColumn,
+        IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom, NewChunkedArray,
+        PlSmallStr, PolarsNumericType, PolarsResult, Series, TimeUnit, TimeZone,
     };
 
     use super::ToDataFrame;
@@ -502,25 +502,38 @@ pub mod derive {
             name: String,
             values: impl Iterator<Item = Option<&'a T>>,
         ) -> Option<Column> {
-            enum_column(name, values).ok()
+            Some(
+                enum_column(name, values)
+                    .unwrap_or_else(|error| panic!("FrameEnum column cannot be built: {error}")),
+            )
         }
     }
 
-    /// An `Enum` column of `T`; a value outside `T::VARIANTS` becomes null.
+    /// An `Enum` column of `T`, or a `Categorical` one when `T::OPEN`.
+    ///
+    /// In an `Enum` column a value outside `T::VARIANTS` becomes null.
     pub fn enum_column<'a, T: FrameEnum + 'a>(
         name: String,
         values: impl Iterator<Item = Option<&'a T>>,
     ) -> PolarsResult<Column> {
-        let chunked = CategoricalChunked::<Categorical8Type>::from_str_iter(
-            name.into(),
-            enum_dtype::<T>()?,
-            values.map(|value| value.map(T::frame_value)),
-        )?;
-        Ok(chunked.into_series().into())
+        let dtype = enum_dtype::<T>()?;
+        let values = values.map(|value| value.map(T::frame_value));
+        let series = if T::OPEN {
+            CategoricalChunked::<Categorical32Type>::from_str_iter(name.into(), dtype, values)?
+                .into_series()
+        } else {
+            CategoricalChunked::<Categorical8Type>::from_str_iter(name.into(), dtype, values)?
+                .into_series()
+        };
+        Ok(series.into())
     }
 
-    /// The `Enum` dtype of `T`, with its variants in `VARIANTS` order.
+    /// The dtype of a `T` column: `Enum` in `VARIANTS` order, or the global `Categorical` when `T::OPEN`.
     pub fn enum_dtype<T: FrameEnum>() -> PolarsResult<DataType> {
+        let () = T::VALID;
+        if T::OPEN {
+            return Ok(DataType::from_categories(Categories::global()));
+        }
         FrozenCategories::new(T::VARIANTS.iter().copied()).map(DataType::from_frozen_categories)
     }
 

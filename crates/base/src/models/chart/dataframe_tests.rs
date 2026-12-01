@@ -37,10 +37,10 @@ fn dividend_analytics_flattens_both_payments() {
         "cagr:f64",
         "last_payment_timestamp:datetime[μs, UTC]",
         "last_payment_amount:f64",
-        "last_payment_provider_id:enum",
+        "last_payment_provider_id:cat",
         "first_payment_timestamp:datetime[μs, UTC]",
         "first_payment_amount:f64",
-        "first_payment_provider_id:enum",
+        "first_payment_provider_id:cat",
     ];
     let df = analytics.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);

@@ -449,8 +449,10 @@ impl std::fmt::Display for Provider {
 }
 
 /// Every built-in id, including those of providers not compiled in, so frame schemas do not
-/// depend on features. A custom provider is not in the set and renders as null.
+/// depend on features. The set is open: a custom provider keeps its own id as a category.
 impl crate::FrameEnum for Provider {
+    const OPEN: bool = true;
+
     const VARIANTS: &'static [&'static str] = &[
         "yahoo",
         "polygon",
