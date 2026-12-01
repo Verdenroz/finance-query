@@ -46,6 +46,7 @@ impl Greeks {
 #[non_exhaustive]
 pub struct OptionContractUpdate {
     /// OCC contract symbol (e.g. `"O:AAPL250117C00150000"`).
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "symbol"))]
     pub contract_symbol: String,
     /// Underlying symbol parsed from the contract (e.g. `"AAPL"`).
     #[cfg_attr(feature = "dataframe", dataframe(rename = "underlying_symbol"))]
