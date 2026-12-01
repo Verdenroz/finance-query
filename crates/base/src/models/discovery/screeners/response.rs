@@ -361,8 +361,13 @@ mod tests {
     #[test]
     fn moving_average_change_percents_are_percent_points() {
         let response = ScreenerResults::from_response(serde_json::json!({
-            "finance": {"result": [{"quotes": [{
+            "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "quotes": [{
                 "symbol": "AAPL",
+                "quoteType": "EQUITY",
+                "exchange": "NMS",
+                "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
+                "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
+                "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
                 "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
                 "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
                 "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
