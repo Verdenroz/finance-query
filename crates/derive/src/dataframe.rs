@@ -44,6 +44,8 @@ struct FieldAttrs {
     list: bool,
     nested: bool,
     nonzero: bool,
+    unset: bool,
+    float: bool,
     rename: Option<String>,
     prefix: Option<String>,
     time_exempt: Option<LitStr>,
@@ -226,6 +228,12 @@ fn field_columns(
             "`flatten` and `list` cannot be used in a `columnar` struct",
         ));
     }
+    if columnar && (attrs.unset || attrs.float) {
+        return Err(syn::Error::new_spanned(
+            field,
+            "`unset` and `float` cannot be used in a `columnar` struct",
+        ));
+    }
     let column = attrs.rename.unwrap_or_else(|| ident.to_string());
     let (inner, access) = match option_inner(&field.ty) {
         Some(inner) => (inner, quote! { item.#ident.as_ref() }),
@@ -322,6 +330,22 @@ fn field_columns(
         }
     };
     let columns = match mapping(inner, format_param) {
+        Mapping::Str if attrs.unset => series(
+            quote! { |v| v.map(::std::string::String::as_str).filter(|v| !v.is_empty()) },
+        ),
+        Mapping::Copy if attrs.unset || attrs.float => {
+            let unset = if attrs.unset {
+                quote! { .filter(|v| *v != <#inner as ::core::default::Default>::default()) }
+            } else {
+                TokenStream::new()
+            };
+            let float = if attrs.float {
+                quote! { .map(|v| v as f64) }
+            } else {
+                TokenStream::new()
+            };
+            series(quote! { |v| v.copied() #unset #float })
+        }
         Mapping::Str => series(quote! { |v| v.map(::std::string::String::as_str) }),
         Mapping::Copy if owned_copy => series(quote! { |v| v }),
         Mapping::Copy => series(quote! { |v| v.copied() }),
@@ -528,6 +552,10 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
                 attrs.nested = true;
             } else if meta.path.is_ident("nonzero") {
                 attrs.nonzero = true;
+            } else if meta.path.is_ident("unset") {
+                attrs.unset = true;
+            } else if meta.path.is_ident("float") {
+                attrs.float = true;
             } else if meta.path.is_ident("rename") {
                 attrs.rename = Some(meta.value()?.parse::<LitStr>()?.value());
             } else if meta.path.is_ident("time_exempt") {
@@ -576,7 +604,7 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
                 attrs.time = Some(TimeAttr { kind, unit });
             } else {
                 return Err(meta.error(
-                    "expected `skip`, `flatten`, `list`, `nested`, `nonzero`, `datetime`, `date`, `rename = \"...\"`, `prefix = \"...\"` or `time_exempt = \"...\"`",
+                    "expected `skip`, `flatten`, `list`, `nested`, `nonzero`, `unset`, `float`, `datetime`, `date`, `rename = \"...\"`, `prefix = \"...\"` or `time_exempt = \"...\"`",
                 ));
             }
             Ok(())
@@ -604,6 +632,13 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
         return Err(syn::Error::new_spanned(
             field,
             "`nonzero` requires `datetime = \"unit\"` or `date = \"unit\"`",
+        ));
+    }
+    if (attrs.unset || attrs.float) && (attrs.skip || attrs.flatten || attrs.nested || attrs.time.is_some())
+    {
+        return Err(syn::Error::new_spanned(
+            field,
+            "`unset` and `float` apply to plain numeric or `String` columns only",
         ));
     }
     if attrs.nested && (attrs.skip || attrs.list || attrs.flatten) {

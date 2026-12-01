@@ -358,35 +358,48 @@ pub struct PriceUpdate {
     pub quote_type: QuoteType,
     pub market_hours: MarketHoursType,
     pub change_percent: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub day_volume: i64,
     pub day_high: f64,
     pub day_low: f64,
     pub change: f64,
     pub short_name: String,
-    /// Expiry as Yahoo sends it, `0` when not provided.
+    /// Expiry as Unix seconds, `0` when not provided.
     #[cfg_attr(
         feature = "dataframe",
-        dataframe(time_exempt = "unit unverified; Yahoo sends 0")
+        dataframe(date = "s", nonzero, rename = "expiration")
     )]
     pub expire_date: i64,
     pub open_price: f64,
     pub previous_close: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub strike_price: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub underlying_symbol: String,
+    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
     pub open_interest: i64,
     pub options_type: OptionType,
     pub mini_option: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub last_size: i64,
     pub bid: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub bid_size: i64,
     pub ask: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub ask_size: i64,
     pub price_hint: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
     pub vol_24hr: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(float, unset))]
     pub vol_all_currencies: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub from_currency: String,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub last_market: String,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub circulating_supply: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub market_cap: f64,
 }
 

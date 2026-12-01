@@ -8,7 +8,7 @@ use super::options::{Greeks, OptionContractUpdate};
 use super::pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 #[cfg(feature = "polygon")]
 use super::trades::TradeTick;
-use crate::models::dataframe_test_util::{columns, columns_exempt, micros};
+use crate::models::dataframe_test_util::{columns, micros};
 use polars::prelude::DataType;
 use serde_json::json;
 
@@ -58,7 +58,7 @@ fn price_update_columns() {
     let df = update.to_dataframe().unwrap();
     assert_eq!(df.width(), 33);
     assert_eq!(
-        columns_exempt(&df, &["expire_date"])[..8],
+        columns(&df)[..8],
         [
             "symbol:str",
             "price:f64",
@@ -89,7 +89,47 @@ fn price_update_time_is_epoch_millis_as_microseconds() {
     };
     let df = update.to_dataframe().unwrap();
     assert_eq!(micros(&df, "timestamp"), Some(1_700_000_000_000_000));
-    assert_eq!(df.column("expire_date").unwrap().dtype(), &DataType::Int64);
+}
+
+#[test]
+fn equity_tick_leaves_option_and_crypto_fields_null() {
+    let df = PriceUpdate::default().to_dataframe().unwrap();
+    for name in [
+        "strike_price",
+        "underlying_symbol",
+        "open_interest",
+        "expiration",
+        "vol_24hr",
+        "vol_all_currencies",
+        "from_currency",
+        "last_market",
+        "circulating_supply",
+        "market_cap",
+    ] {
+        assert_eq!(df.column(name).unwrap().null_count(), 1, "{name}");
+    }
+    assert_eq!(df.column("expiration").unwrap().dtype(), &DataType::Date);
+}
+
+#[test]
+fn option_tick_keeps_its_fields_and_sizes_are_floats() {
+    let update = PriceUpdate {
+        strike_price: 150.0,
+        underlying_symbol: "AAPL".into(),
+        open_interest: 12,
+        expire_date: 1_737_072_000,
+        day_volume: 5,
+        bid_size: 3,
+        ..Default::default()
+    };
+    let df = update.to_dataframe().unwrap();
+    assert_eq!(df.column("strike_price").unwrap().null_count(), 0);
+    assert_eq!(df.column("underlying_symbol").unwrap().null_count(), 0);
+    assert_eq!(df.column("expiration").unwrap().null_count(), 0);
+    let float = |name| df.column(name).unwrap().f64().unwrap().get(0);
+    assert_eq!(float("open_interest"), Some(12.0));
+    assert_eq!(float("day_volume"), Some(5.0));
+    assert_eq!(float("bid_size"), Some(3.0));
 }
 
 #[cfg(feature = "polygon")]
@@ -220,12 +260,12 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
     };
     let df = event.to_dataframe().unwrap();
     assert_eq!(
-        columns_exempt(&df, &["update_expire_date"])[..2],
+        columns(&df)[..2],
         ["symbol:str", "previous_price:f64"]
     );
     assert_eq!(df.width(), 1 + 33 + 1);
     assert_eq!(
-        columns_exempt(&df, &["update_expire_date"]).last().unwrap(),
+        columns(&df).last().unwrap(),
         "condition_kind:str"
     );
     assert_eq!(
@@ -235,8 +275,8 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
 
     let empty = AlertEvent::vec_to_dataframe(&[]).unwrap();
     assert_eq!(
-        columns_exempt(&empty, &["update_expire_date"]),
-        columns_exempt(&df, &["update_expire_date"])
+        columns(&empty),
+        columns(&df)
     );
     assert_eq!(empty.height(), 0);
 

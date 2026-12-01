@@ -93,6 +93,9 @@ use syn::{
 ///   below. The reason must not be empty. It cannot be combined with `skip`,
 ///   `flatten` or `nested`; a parent that flattens a child must exempt the child's
 ///   columns itself.
+/// - `#[dataframe(unset)]` on a number or `String` turns the type's default (`0`, `""`)
+///   into null, for fields a wire format zero-fills when they do not apply.
+/// - `#[dataframe(float)]` on a number emits an `f64` column. It combines with `unset`.
 /// - `#[dataframe(list)]` on a `Vec<String>` field emits a `List(String)` column.
 /// - `#[dataframe(nested)]` on a `Vec<T>`, `Option<Vec<T>>`, `T` or `Option<T>`
 ///   field, where `T: ToDataFrame`, keeps the rows out of `to_dataframe` and adds

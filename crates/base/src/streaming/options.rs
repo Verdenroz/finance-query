@@ -70,8 +70,10 @@ pub struct OptionContractUpdate {
     /// Last traded size.
     pub last_size: Option<f64>,
     /// Day volume, when the snapshot supplies it.
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub volume: Option<i64>,
     /// Open interest, from the snapshot refresh.
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub open_interest: Option<i64>,
     /// Implied volatility, from the snapshot refresh.
     pub implied_volatility: Option<f64>,
