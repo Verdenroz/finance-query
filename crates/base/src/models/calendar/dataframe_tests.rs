@@ -15,7 +15,7 @@ fn calendar_event_frame() {
     let df = CalendarEvent::vec_to_dataframe(&events).unwrap();
 
     assert_eq!(
-        columns(&df)[..11],
+        columns(&df)[..13],
         [
             "timestamp:datetime[μs, UTC]",
             "date:date",
@@ -28,6 +28,8 @@ fn calendar_event_frame() {
             "is_estimate:bool",
             "amount:f64",
             "contract_count:u64",
+            "name:str",
+            "series_id:str",
         ]
     );
     assert_eq!(
@@ -50,10 +52,7 @@ fn calendar_event_frame() {
 #[test]
 fn calendar_event_empty_keeps_schema() {
     let df = CalendarEvent::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(
-        (df.height(), df.width()),
-        (0, 11 + 2 * usize::from(cfg!(feature = "fred")))
-    );
+    assert_eq!((df.height(), df.width()), (0, 13));
 }
 
 #[test]

@@ -372,7 +372,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "sentiment")]
     #[test]
     fn news_frames_flatten_sentiment() {
         let sentiment = columns(&[
