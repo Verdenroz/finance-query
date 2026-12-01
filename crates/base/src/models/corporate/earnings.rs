@@ -3,6 +3,9 @@
 //! Contains quarterly and annual earnings chart data.
 
 use finance_query_derive::Init;
+use std::fmt;
+
+use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::adapters::common::percent::strip_percent;
@@ -75,17 +78,45 @@ pub struct EarningsChart {
 }
 
 fn number_or_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<f64>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum NumberOrString {
-        Number(f64),
-        Text(String),
+    struct NumberOrString;
+
+    impl<'de> Visitor<'de> for NumberOrString {
+        type Value = Option<f64>;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a number or a numeric string")
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
+            Ok(Some(v))
+        }
+
+        fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
+            Ok(Some(v as f64))
+        }
+
+        fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
+            Ok(Some(v as f64))
+        }
+
+        fn visit_str<E>(self, s: &str) -> Result<Self::Value, E> {
+            Ok(strip_percent(s))
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+            d.deserialize_any(self)
+        }
     }
-    Ok(match Option::<NumberOrString>::deserialize(deserializer)? {
-        Some(NumberOrString::Number(v)) => Some(v),
-        Some(NumberOrString::Text(s)) => strip_percent(&s),
-        None => None,
-    })
+
+    deserializer.deserialize_option(NumberOrString)
 }
 
 /// Quarterly earnings entry
