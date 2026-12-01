@@ -99,6 +99,16 @@
 //! - **Position Management**: `stop_loss()`, `take_profit()`, `trailing_stop()`, `trailing_take_profit()`
 //! - **Position State**: `has_position()`, `no_position()`, `is_long()`, `is_short()`, `in_profit()`, `in_loss()`
 
+macro_rules! log_target {
+    () => {
+        ::const_format::str_replace!(
+            module_path!(),
+            "finance_query_backtesting",
+            "finance_query::backtesting"
+        )
+    };
+}
+
 pub mod comparison;
 pub mod condition;
 mod config;

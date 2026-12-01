@@ -54,7 +54,7 @@ updates:
   - package-ecosystem: "docker"
     directories:
       - "/server"
-      - "/finance-query-mcp"
+      - "/mcp"
     schedule:
       interval: "weekly"
       day: "monday"

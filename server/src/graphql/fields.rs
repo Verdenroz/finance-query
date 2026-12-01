@@ -1,5 +1,5 @@
 //! GraphQL field-selection primitives shared by REST (`main.rs`) and MCP
-//! (`finance-query-mcp/src/tools/gql.rs`) — the single source of truth for
+//! (`mcp/src/tools/gql.rs`) — the single source of truth for
 //! valid GraphQL field names, composite (nested-object) sub-selections, and
 //! the escaping/selection-building helpers both transports need to safely
 //! splice caller-requested field names into query text.
@@ -50,7 +50,7 @@ pub fn unwrap_field(mut data: serde_json::Value, field: &str) -> serde_json::Val
 //
 // Selection-set *building* stays consumer-local (`build_rest_composite_selection`
 // in `server/src/main.rs`, `build_type_spec_selection` in
-// `finance-query-mcp/src/tools/gql.rs`) since REST and MCP take field lists in
+// `mcp/src/tools/gql.rs`) since REST and MCP take field lists in
 // different shapes (raw CSV `&str` vs. pre-split `Vec<String>`) and have
 // different "fields omitted" defaults (REST: everything; MCP: a curated
 // subset). Only the field-name/composite-sub-selection *data* below —

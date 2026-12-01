@@ -1725,6 +1725,7 @@ name = "finance-query-backtesting"
 version = "3.4.0"
 dependencies = [
  "chrono",
+ "const_format",
  "finance-query",
  "finance-query-types",
  "polars",
@@ -5277,9 +5278,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast"
-version = "0.12.1"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4095939369957b1d5b1817bd6e60e00b9ea5ce6228b4667ff21bb7626857dd09"
+checksum = "7391f74eea4c8a5e315c6242be2270dc0c0ee8b9a360651022840cbf4a1129fa"
 dependencies = [
  "soothfast-macros",
  "soothfast-measure",
@@ -5288,9 +5289,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-macros"
-version = "0.12.1"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b849745c48f353365994541c324cdc8a53ac171002fb13b548c54403a10be6f7"
+checksum = "dd1e029c0d356a30a38ca95a042d0fae6e0e7193c089fe134683cadaffd94f5c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5299,9 +5300,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-measure"
-version = "0.12.1"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9f5be82f499f1a13b5c74660c569e3712e74a50ddd61fe4a4e7b4ee699a7f2c"
+checksum = "3f132797a5283f2e7edd6b5729c007bc977c797a60fb6fa044ecadb1e65b489b"
 dependencies = [
  "libc",
  "soothfast-registry",
@@ -5309,9 +5310,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-registry"
-version = "0.12.1"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bdb1144c7b32bd6de08263899ff09f669bb33c8d1915f5386f4fa52a146f028"
+checksum = "3df0a6bdb11ab577153585d4647d56ab21fc34f81e4db85db181b4fc9509bed9"
 dependencies = [
  "linkme",
  "tokio",
