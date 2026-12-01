@@ -161,18 +161,20 @@ impl PortfolioEngine {
         let margin_enabled = self.config.base.max_leverage > 1.0 || self.config.base.allow_short;
         let per_bar = 1.0 / self.config.base.bars_per_year;
 
+        // HashMap iteration order is unspecified; sort so ScaleIn/ScaleOut
+        // cash contention resolves the same way on every run.
+        let mut symbols: Vec<String> = states.keys().cloned().collect();
+        symbols.sort();
+        let mut active_symbols: Vec<&String> = Vec::with_capacity(symbols.len());
+
         // ── Main simulation loop ───────────────────────────────────────────────
         for &timestamp in &master_timeline {
-            // Collect present symbols for this bar (parallel mutable iteration
-            // is not possible, so we collect keys then iterate)
-            let mut active_symbols: Vec<String> = states
-                .keys()
-                .filter(|sym| states[*sym].ts_index.contains_key(&timestamp))
-                .cloned()
-                .collect();
-            // HashMap iteration order is unspecified; sort so ScaleIn/ScaleOut
-            // cash contention resolves the same way on every run.
-            active_symbols.sort();
+            active_symbols.clear();
+            active_symbols.extend(
+                symbols
+                    .iter()
+                    .filter(|sym| states[*sym].ts_index.contains_key(&timestamp)),
+            );
 
             // Margin interest on a debit cash balance, split across open
             // positions by gross exposure so it exits through their trades.
@@ -204,7 +206,7 @@ impl PortfolioEngine {
             // --- Step 1: Update position values, dividends, trailing stops ----
             let mut auto_exits: Vec<(String, Signal)> = Vec::new();
 
-            for sym in &active_symbols {
+            for &sym in &active_symbols {
                 let state = states.get_mut(sym).unwrap();
                 let candle_idx = state.ts_index[&timestamp];
                 let close = state.candles[candle_idx].close;
@@ -370,7 +372,7 @@ impl PortfolioEngine {
             });
 
             // Record per-symbol equity curves for symbols active this bar
-            for sym in &active_symbols {
+            for &sym in &active_symbols {
                 let state = states.get_mut(sym).unwrap();
                 let candle_idx = state.ts_index[&timestamp];
                 let close = state.candles[candle_idx].close;

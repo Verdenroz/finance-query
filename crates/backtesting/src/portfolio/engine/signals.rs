@@ -15,7 +15,7 @@ use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity};
 pub(super) fn dispatch_bar_signals<S: Strategy>(
     config: &PortfolioConfig,
     states: &mut HashMap<String, SymbolState<S>>,
-    active_symbols: &[String],
+    active_symbols: &[&String],
     exited_this_bar: &HashSet<String>,
     timestamp: i64,
     cash: &mut f64,
@@ -23,7 +23,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
     // --- Step 2: Collect strategy signals --------------------------------
     let mut pending_entries: Vec<(String, Signal)> = Vec::new();
 
-    for sym in active_symbols {
+    for &sym in active_symbols {
         // Skip symbols that already auto-exited this bar
         if exited_this_bar.contains(sym) {
             continue;
