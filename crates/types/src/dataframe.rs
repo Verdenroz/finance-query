@@ -98,9 +98,9 @@ pub mod derive {
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
     use polars::prelude::{
-        AnyValue, Categorical8Type, Categorical32Type, CategoricalChunked, Categories, ChunkedArray,
-        Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked, Int64Type,
-        IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
+        AnyValue, Categorical8Type, Categorical32Type, CategoricalChunked, Categories,
+        ChunkedArray, Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked,
+        Int64Type, IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
         NewChunkedArray, PlSmallStr, PolarsNumericType, PolarsResult, Scalar, Series, TimeUnit,
         TimeZone,
     };
