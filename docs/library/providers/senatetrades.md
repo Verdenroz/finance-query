@@ -67,6 +67,7 @@ The browser session is not pooled: each call to `congressional_trades()` launche
 | `office` | Always `"Senate"` for this adapter |
 | `district` | Always `None`; senators represent a whole state |
 | `trade_type` / `amount` / `asset_description` | Read directly from the report's transaction table |
+| `amount_low` / `amount_high` | Dollar bounds parsed from `amount`; `amount_high` is `None` for an `"Over ..."` range |
 | `transaction_date` / `disclosure_date` | `YYYY-MM-DD` |
 | `link` | Direct URL to the source report page |
 <!-- /soothfast:bind -->
