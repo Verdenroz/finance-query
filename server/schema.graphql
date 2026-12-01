@@ -2715,8 +2715,8 @@ type GqlQuote {
 	beta: JSON
 	fiftyTwoWeekHigh: JSON
 	fiftyTwoWeekLow: JSON
-	week52Change: JSON
-	sandP52WeekChange: JSON
+	fiftyTwoWeekChangePercent: JSON
+	sp500FiftyTwoWeekChangePercent: JSON
 	fiftyDayAverage: JSON
 	twoHundredDayAverage: JSON
 	dividendRate: JSON

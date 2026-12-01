@@ -291,13 +291,13 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub two_hundred_day_average: Option<F::Value<f64>>,
 
-    /// 52-week price change as a fraction (`0.15` is +15%)
-    #[serde(rename = "52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub week_52_change: Option<F::Value<f64>>,
+    /// 52-week price change in percent (`15.0` is +15%)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fifty_two_week_change_percent: Option<F::Value<f64>>,
 
-    /// S&P 500 52-week change as a fraction (`0.15` is +15%)
-    #[serde(rename = "SandP52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub sand_p_52_week_change: Option<F::Value<f64>>,
+    /// S&P 500 52-week change in percent (`15.0` is +15%)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sp500_fifty_two_week_change_percent: Option<F::Value<f64>>,
 
     // ===== DIVIDENDS =====
     /// Annual dividend rate
@@ -368,11 +368,11 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub implied_shares_outstanding: Option<F::Value<i64>>,
 
-    /// Percentage of shares held by insiders
+    /// Share of shares held by insiders, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_insiders: Option<F::Value<f64>>,
 
-    /// Percentage of shares held by institutions
+    /// Share of shares held by institutions, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_institutions: Option<F::Value<f64>>,
 
@@ -388,11 +388,11 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_ratio: Option<F::Value<f64>>,
 
-    /// Short interest as percentage of float
+    /// Short interest as a percent of the float
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_percent_of_float: Option<F::Value<f64>>,
 
-    /// Short interest as percentage of shares outstanding
+    /// Short interest as a percent of shares outstanding
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares_percent_shares_out: Option<F::Value<f64>>,
 
@@ -980,8 +980,10 @@ impl Quote<Both> {
             fifty_two_week_low: summary_detail.and_then(|s| s.fifty_two_week_low.clone()),
             fifty_day_average: summary_detail.and_then(|s| s.fifty_day_average.clone()),
             two_hundred_day_average: summary_detail.and_then(|s| s.two_hundred_day_average.clone()),
-            week_52_change: key_stats.and_then(|k| k.week_52_change.clone()),
-            sand_p_52_week_change: key_stats.and_then(|k| k.sand_p_52_week_change.clone()),
+            fifty_two_week_change_percent: key_stats
+                .and_then(|k| k.fifty_two_week_change_percent.clone()),
+            sp500_fifty_two_week_change_percent: key_stats
+                .and_then(|k| k.sp500_fifty_two_week_change_percent.clone()),
 
             // ===== DIVIDENDS =====
             dividend_rate: summary_detail.and_then(|s| s.dividend_rate.clone()),

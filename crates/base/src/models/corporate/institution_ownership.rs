@@ -33,7 +33,7 @@ pub struct InstitutionOwner {
     #[serde(default)]
     pub organization: Option<String>,
 
-    /// Percentage of shares held
+    /// Share of the company held, in percent (`7.79` is 7.79%)
     #[serde(default)]
     pub pct_held: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -45,7 +45,7 @@ pub struct InstitutionOwner {
     #[serde(default)]
     pub value: Option<crate::models::quote::FormattedValue<i64>>,
 
-    /// Percentage change in position
+    /// Change in position, in percent (`-1.5` is a 1.5% reduction)
     #[serde(default)]
     pub pct_change: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -53,6 +53,28 @@ pub struct InstitutionOwner {
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub report_date: Option<crate::models::quote::FormattedValue<i64>>,
+}
+
+impl InstitutionOwnership {
+    /// Rescales the held and change percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            ownership_list: self
+                .ownership_list
+                .into_iter()
+                .map(|o| InstitutionOwner {
+                    pct_held: o
+                        .pct_held
+                        .map(crate::models::quote::FormattedValue::fraction_to_percent),
+                    pct_change: o
+                        .pct_change
+                        .map(crate::models::quote::FormattedValue::fraction_to_percent),
+                    ..o
+                })
+                .collect(),
+            ..self
+        }
+    }
 }
 
 #[cfg(feature = "dataframe")]

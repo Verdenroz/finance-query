@@ -106,8 +106,8 @@ fn rating_consensus_columns() {
 fn default_key_statistics_columns() {
     let row: DefaultKeyStatistics = serde_json::from_value(json!({})).unwrap();
     let expected = [
-        "week_52_change:f64",
-        "sand_p_52_week_change:f64",
+        "fifty_two_week_change_percent:f64",
+        "sp500_fifty_two_week_change_percent:f64",
         "beta:f64",
         "book_value:f64",
         "category:str",

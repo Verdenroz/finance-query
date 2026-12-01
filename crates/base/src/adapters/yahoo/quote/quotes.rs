@@ -488,7 +488,7 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
         forward_eps: formatted(row.eps_forward),
         shares_outstanding: formatted(row.shares_outstanding),
         implied_shares_outstanding: formatted(row.implied_shares_outstanding),
-        week_52_change: formatted(fraction_from_percent(row.fifty_two_week_change_percent)),
+        fifty_two_week_change_percent: formatted(row.fifty_two_week_change_percent),
         ..Default::default()
     });
     let quote_type = init!(QuoteTypeData {
@@ -513,8 +513,7 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
 ///
 /// The batch endpoint carries the price, valuation, 52-week and dividend fields but no
 /// profile or risk data. Rows are returned in the order Yahoo sends them; a dividend yield
-/// arrives in percent and a 52-week change in percent, and both are stored as fractions to
-/// match quoteSummary.
+/// arrives in percent and is stored as a fraction to match quoteSummary.
 pub(crate) async fn fetch_quotes_batch(
     client: &YahooClient,
     symbols: &[&str],
@@ -609,7 +608,7 @@ mod tests {
         assert!((raw(&aapl.post_market_change_percent) + 0.24843556).abs() < 1e-9);
         assert!((raw(&aapl.dividend_yield) - 0.003).abs() < 1e-9);
         assert!((raw(&aapl.trailing_annual_dividend_yield) - 0.002986925).abs() < 1e-9);
-        assert!((raw(&aapl.week_52_change) - 0.3320496).abs() < 1e-9);
+        assert!((raw(&aapl.fifty_two_week_change_percent) - 33.20496).abs() < 1e-9);
     }
 
     #[test]

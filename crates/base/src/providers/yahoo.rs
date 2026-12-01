@@ -499,10 +499,7 @@ fn earnings_history_to_surprises(
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
                 estimated_eps: e.eps_estimate.and_then(|v| v.raw),
                 surprise: e.eps_difference.and_then(|v| v.raw),
-                surprise_percent: e
-                    .surprise_percent
-                    .map(crate::models::quote::FormattedValue::fraction_to_percent)
-                    .and_then(|v| v.raw),
+                surprise_percent: e.surprise_percent.and_then(|v| v.raw),
             })
         })
         .collect()
@@ -554,7 +551,7 @@ fn fund_modules_to_etf_profile(
             .map(|h| init!(crate::models::fundamentals::EtfHolding {
                 symbol: h.symbol,
                 description: h.holding_name,
-                weight: h.holding_percent.and_then(|v| v.raw),
+                weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
             }))
             .collect(),
         sector_weightings: sector_weightings
@@ -1602,7 +1599,7 @@ mod tests {
                     "epsActual": {"raw": 1.5, "fmt": "1.50"},
                     "epsEstimate": {"raw": 1.4, "fmt": "1.40"},
                     "epsDifference": {"raw": 0.1, "fmt": "0.10"},
-                    "surprisePercent": {"raw": 0.0634, "fmt": "6.34%"}
+                    "surprisePercent": {"raw": 6.34, "fmt": "6.34%"}
                 }]
             }))
             .unwrap();
@@ -1639,7 +1636,7 @@ mod tests {
                 "holdings": [{
                     "symbol": "MSFT",
                     "holdingName": "Microsoft Corp",
-                    "holdingPercent": {"raw": 0.081, "fmt": "8.10%"}
+                    "holdingPercent": {"raw": 8.1, "fmt": "8.10%"}
                 }],
                 "sectorWeightings": [
                     {"technology": {"raw": 0.45, "fmt": "45.00%"}},
@@ -1664,7 +1661,7 @@ mod tests {
         assert_eq!(profile.inception_date, None);
         assert_eq!(profile.holdings.len(), 1);
         assert_eq!(profile.holdings[0].symbol.as_deref(), Some("MSFT"));
-        assert_eq!(profile.holdings[0].weight, Some(0.081));
+        assert!((profile.holdings[0].weight.unwrap() - 0.081).abs() < 1e-12);
         assert_eq!(profile.sector_weightings.len(), 2);
         assert!(
             profile

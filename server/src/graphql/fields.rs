@@ -118,8 +118,8 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     // 52-week range & moving averages
     "fiftyTwoWeekHigh",
     "fiftyTwoWeekLow",
-    "week52Change",
-    "sandP52WeekChange",
+    "fiftyTwoWeekChangePercent",
+    "sp500FiftyTwoWeekChangePercent",
     "fiftyDayAverage",
     "twoHundredDayAverage",
     // Dividends

@@ -101,6 +101,24 @@ pub struct TopHoldings {
     pub sector_weightings: Option<SectorWeighting>,
 }
 
+impl TopHoldings {
+    /// Rescales each holding's percent from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            holdings: self.holdings.map(|holdings| {
+                holdings
+                    .into_iter()
+                    .map(|h| Holding {
+                        holding_percent: h.holding_percent.map(FormattedValue::fraction_to_percent),
+                        ..h
+                    })
+                    .collect()
+            }),
+            ..self
+        }
+    }
+}
+
 /// Individual holding in the fund
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -115,7 +133,7 @@ pub struct Holding {
     #[serde(default)]
     pub holding_name: Option<String>,
 
-    /// Percentage of portfolio in this holding
+    /// Share of the portfolio in this holding, in percent
     #[serde(default)]
     pub holding_percent: Option<FormattedValue<f64>>,
 }

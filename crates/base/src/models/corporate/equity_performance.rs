@@ -75,7 +75,7 @@ pub struct PerformanceOverview {
     #[serde(default)]
     pub six_month_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// Year-to-date return percentage
+    /// Year-to-date return, in percent
     #[serde(default)]
     pub ytd_return_pct: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -104,7 +104,31 @@ pub struct PerformanceOverview {
     pub max_return: Option<crate::models::quote::FormattedValue<f64>>,
 }
 
+impl PerformanceOverview {
+    fn with_percent_units(self) -> Self {
+        Self {
+            ytd_return_pct: self
+                .ytd_return_pct
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            ..self
+        }
+    }
+}
+
 impl EquityPerformance {
+    /// Rescales both overviews' year-to-date percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            performance_overview: self
+                .performance_overview
+                .map(PerformanceOverview::with_percent_units),
+            performance_overview_benchmark: self
+                .performance_overview_benchmark
+                .map(PerformanceOverview::with_percent_units),
+            ..self
+        }
+    }
+
     /// Returns the stock's year-to-date return percentage
     pub fn ytd_return(&self) -> Option<f64> {
         self.performance_overview

@@ -63,6 +63,31 @@ pub struct FundPerformance {
     pub risk_overview_statistics_cat: Option<RiskOverviewStatisticsCat>,
 }
 
+impl FundPerformance {
+    /// Rescales the overview return percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            performance_overview: self.performance_overview.map(|o| PerformanceOverview {
+                ytd_return_pct: o.ytd_return_pct.map(FormattedValue::fraction_to_percent),
+                five_yr_avg_return_pct: o
+                    .five_yr_avg_return_pct
+                    .map(FormattedValue::fraction_to_percent),
+                ..o
+            }),
+            performance_overview_cat: self.performance_overview_cat.map(|o| {
+                PerformanceOverviewCat {
+                    ytd_return_pct: o.ytd_return_pct.map(FormattedValue::fraction_to_percent),
+                    five_yr_avg_return_pct: o
+                        .five_yr_avg_return_pct
+                        .map(FormattedValue::fraction_to_percent),
+                    ..o
+                }
+            }),
+            ..self
+        }
+    }
+}
+
 /// Performance overview with key return metrics
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -74,11 +99,11 @@ pub struct PerformanceOverview {
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub as_of_date: Option<FormattedValue<i64>>,
 
-    /// Year-to-date return percentage
+    /// Year-to-date return, in percent
     #[serde(default)]
     pub ytd_return_pct: Option<FormattedValue<f64>>,
 
-    /// 5-year average return percentage
+    /// 5-year average return, in percent
     #[serde(default)]
     pub five_yr_avg_return_pct: Option<FormattedValue<f64>>,
 
@@ -97,11 +122,11 @@ pub struct PerformanceOverview {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 pub struct PerformanceOverviewCat {
-    /// Year-to-date return percentage (category average)
+    /// Year-to-date return, in percent (category average)
     #[serde(default)]
     pub ytd_return_pct: Option<FormattedValue<f64>>,
 
-    /// 5-year average return percentage (category average)
+    /// 5-year average return, in percent (category average)
     #[serde(default)]
     pub five_yr_avg_return_pct: Option<FormattedValue<f64>>,
 
