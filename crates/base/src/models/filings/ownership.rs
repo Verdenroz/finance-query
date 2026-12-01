@@ -190,7 +190,10 @@ mod tests {
         assert_eq!(range("Over $50,000,000"), (Some(50_000_000.0), None));
         assert_eq!(range("$1,001 -"), (Some(1001.0), None));
         assert_eq!(range("$5,000"), (Some(5000.0), Some(5000.0)));
-        assert_eq!(range("$15,001 \u{2013} $50,000"), (Some(15001.0), Some(50000.0)));
+        assert_eq!(
+            range("$15,001 \u{2013} $50,000"),
+            (Some(15001.0), Some(50000.0))
+        );
         assert_eq!(range("$15,001 \u{2013}"), (Some(15001.0), None));
         assert_eq!(range("Over $1,000,000"), (Some(1_000_000.0), None));
         assert_eq!(range("n/a"), (None, None));

@@ -1,6 +1,6 @@
 //! Scraped news article model.
 
-use chrono::{DateTime, Duration, NaiveDateTime, Utc};
+use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +29,8 @@ pub struct News {
     )]
     pub time: String,
 
-    /// Publication instant resolved from `time`, `None` when `time` is not understood
+    /// Publication instant resolved from `time`, `None` when `time` is not understood.
+    /// A time without a zone is read as UTC as sent.
     #[cfg_attr(feature = "dataframe", dataframe(datetime))]
     pub published_at: Option<DateTime<Utc>>,
 
@@ -77,18 +78,25 @@ fn relative_time(time: &str, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
         _ => {}
     }
     let mut words = text.strip_suffix(" ago")?.split_whitespace();
-    let amount = match words.next()? {
-        "a" | "an" => 1,
-        count => count.parse::<i64>().ok()?,
+    let first = words.next()?;
+    let (amount, unit) = match first.find(|c: char| !c.is_ascii_digit()) {
+        Some(split) if split > 0 => (first[..split].parse::<i64>().ok()?, &first[split..]),
+        _ => {
+            let amount = match first {
+                "a" | "an" => 1,
+                count => count.parse::<i64>().ok()?,
+            };
+            (amount, words.next()?)
+        }
     };
-    let span = match words.next()?.trim_end_matches('s') {
-        "second" | "sec" => Duration::try_seconds(amount),
-        "minute" | "min" => Duration::try_minutes(amount),
-        "hour" | "hr" => Duration::try_hours(amount),
-        "day" => Duration::try_days(amount),
-        "week" => Duration::try_weeks(amount),
-        "month" => Duration::try_days(amount.checked_mul(30)?),
-        "year" => Duration::try_days(amount.checked_mul(365)?),
+    let span = match unit.trim_end_matches('s') {
+        "second" | "sec" | "s" => Duration::try_seconds(amount),
+        "minute" | "min" | "m" => Duration::try_minutes(amount),
+        "hour" | "hr" | "h" => Duration::try_hours(amount),
+        "day" | "d" => Duration::try_days(amount),
+        "week" | "w" => Duration::try_weeks(amount),
+        "month" | "mo" => Duration::try_days(amount.checked_mul(30)?),
+        "year" | "y" => Duration::try_days(amount.checked_mul(365)?),
         _ => None,
     }?;
     if words.next().is_some() {
@@ -104,6 +112,11 @@ fn absolute_time(time: &str) -> Option<DateTime<Utc>> {
     ["%Y-%m-%d %H:%M:%S", "%Y%m%dT%H%M%S"]
         .iter()
         .find_map(|format| NaiveDateTime::parse_from_str(time, format).ok())
+        .or_else(|| {
+            NaiveDate::parse_from_str(time, "%b %d, %Y")
+                .ok()
+                .and_then(|date| date.and_hms_opt(0, 0, 0))
+        })
         .map(|naive| naive.and_utc())
 }
 
@@ -126,6 +139,9 @@ mod tests {
         assert_eq!(at("a week ago"), now() - Duration::weeks(1));
         assert_eq!(at("3 months ago"), now() - Duration::days(90));
         assert_eq!(at("just now"), now());
+        assert_eq!(at("2h ago"), now() - Duration::hours(2));
+        assert_eq!(at("3d ago"), now() - Duration::days(3));
+        assert_eq!(at("15m ago"), now() - Duration::minutes(15));
         assert_eq!(at("Yesterday"), now() - Duration::days(1));
     }
 
@@ -135,9 +151,14 @@ mod tests {
         let expected = DateTime::parse_from_rfc3339("2024-01-02T03:04:05Z")
             .unwrap()
             .with_timezone(&Utc);
+        let day = DateTime::parse_from_rfc3339("2025-11-26T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
         assert_eq!(at("2024-01-02T03:04:05Z"), Some(expected));
         assert_eq!(at("2024-01-02 03:04:05"), Some(expected));
         assert_eq!(at("20240102T030405"), Some(expected));
+        assert_eq!(at("Nov 26, 2025"), Some(day));
+        assert_eq!(at("Nov 6, 2025"), Some(day - Duration::days(20)));
         assert_eq!(at("soon"), None);
         assert_eq!(at("5 fortnights ago"), None);
         assert_eq!(at("2 hours ago today"), None);
