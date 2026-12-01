@@ -1,12 +1,12 @@
 [package]
 name = "finance-query-bls"
 version.workspace = true
+description = "BLS provider for the finance-query library"
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-publish = false
 
 [dependencies]
 finance-query-base = { workspace = true, features = ["bls"] }
