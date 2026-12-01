@@ -1073,10 +1073,7 @@ fn screener_quotes_to_screener_matches(
                 sector: None,
                 industry: None,
                 beta: None,
-                volume: q
-                    .regular_market_volume
-                    .and_then(|v| v.raw)
-                    .map(|v| v as f64),
+                volume: q.regular_market_volume.and_then(|v| v.raw),
                 exchange: Some(q.exchange),
                 country: None,
                 is_etf: Some(q.quote_type == "ETF"),
