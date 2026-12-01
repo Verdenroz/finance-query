@@ -31,7 +31,7 @@ pub fn parse_polygon_income(body: &[u8]) -> crate::Result<crate::FinancialStatem
     Ok(crate::providers::build_financial_statement(
         "AAPL".to_string(),
         crate::StatementType::Income,
-        "quarterly".to_string(),
+        crate::Frequency::Quarterly,
         crate::Provider::Polygon,
         crate::adapters::polygon::pivot_statements(response.results.unwrap_or_default()),
     ))

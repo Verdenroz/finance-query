@@ -138,8 +138,8 @@ impl BatchFinancialsResponse {
             || {
                 FinancialStatement {
                     symbol: String::new(),
-                    statement_type: String::new(),
-                    frequency: String::new(),
+                    statement_type: crate::constants::StatementType::Income,
+                    frequency: crate::constants::Frequency::Annual,
                     statement: BTreeMap::new(),
                     provider_id: None,
                 }

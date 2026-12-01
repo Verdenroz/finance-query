@@ -238,8 +238,8 @@ mod tests {
         // Verify financial statement structure
         for (symbol, stmt) in &result.financials {
             assert_eq!(stmt.symbol, *symbol);
-            assert_eq!(stmt.statement_type, "income");
-            assert_eq!(stmt.frequency, "annual");
+            assert_eq!(stmt.statement_type, StatementType::Income);
+            assert_eq!(stmt.frequency, Frequency::Annual);
             assert!(!stmt.statement.is_empty());
 
             // Common income statement fields
