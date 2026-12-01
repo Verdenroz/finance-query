@@ -92,8 +92,11 @@ impl<T: ToDataFrame> ToDataFrame for Vec<T> {
 /// Support code for `#[derive(ToDataFrame)]`. Not public API.
 #[doc(hidden)]
 pub mod derive {
+    use std::any::TypeId;
+    use std::collections::HashMap;
     use std::fmt::Display;
     use std::marker::PhantomData;
+    use std::sync::{LazyLock, Mutex, PoisonError};
 
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
@@ -508,7 +511,7 @@ pub mod derive {
     pub struct EnumColumn;
 
     impl EnumColumn {
-        pub fn column<'a, T: FrameEnum + 'a>(
+        pub fn column<'a, T: FrameEnum + 'static>(
             self,
             name: String,
             values: impl Iterator<Item = Option<&'a T>>,
@@ -523,7 +526,7 @@ pub mod derive {
     /// An `Enum` column of `T`, or a `Categorical` one when `T::OPEN`.
     ///
     /// In an `Enum` column a value outside `T::VARIANTS` becomes null.
-    pub fn enum_column<'a, T: FrameEnum + 'a>(
+    pub fn enum_column<'a, T: FrameEnum + 'static>(
         name: String,
         values: impl Iterator<Item = Option<&'a T>>,
     ) -> PolarsResult<Column> {
@@ -540,12 +543,21 @@ pub mod derive {
     }
 
     /// The dtype of a `T` column: `Enum` in `VARIANTS` order, or the global `Categorical` when `T::OPEN`.
-    pub fn enum_dtype<T: FrameEnum>() -> PolarsResult<DataType> {
+    pub fn enum_dtype<T: FrameEnum + 'static>() -> PolarsResult<DataType> {
         let () = T::VALID;
         if T::OPEN {
             return Ok(DataType::from_categories(Categories::global()));
         }
-        FrozenCategories::new(T::VARIANTS.iter().copied()).map(DataType::from_frozen_categories)
+        // Polars rebuilds the category mapping on every `FrozenCategories::new`, so keep one per type.
+        static CLOSED: LazyLock<Mutex<HashMap<TypeId, DataType>>> = LazyLock::new(Default::default);
+        let mut closed = CLOSED.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(dtype) = closed.get(&TypeId::of::<T>()) {
+            return Ok(dtype.clone());
+        }
+        let dtype = FrozenCategories::new(T::VARIANTS.iter().copied())
+            .map(DataType::from_frozen_categories)?;
+        closed.insert(TypeId::of::<T>(), dtype.clone());
+        Ok(dtype)
     }
 
     const STRONG_TIME_TOKENS: &[&str] = &["date", "time", "timestamp", "expiration", "ending"];
