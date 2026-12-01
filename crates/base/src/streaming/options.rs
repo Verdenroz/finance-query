@@ -48,6 +48,7 @@ pub struct OptionContractUpdate {
     /// OCC contract symbol (e.g. `"O:AAPL250117C00150000"`).
     pub contract_symbol: String,
     /// Underlying symbol parsed from the contract (e.g. `"AAPL"`).
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "underlying_symbol"))]
     pub underlying: String,
     /// Expiration date as a Unix timestamp (seconds).
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
@@ -78,7 +79,7 @@ pub struct OptionContractUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub greeks: Option<Greeks>,
     /// Event timestamp (milliseconds).
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero))]
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero, rename = "timestamp"))]
     pub time: i64,
 }
 

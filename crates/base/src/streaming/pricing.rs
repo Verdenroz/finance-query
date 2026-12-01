@@ -347,10 +347,11 @@ impl PricingData {
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
 pub struct PriceUpdate {
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "symbol"))]
     pub id: String,
     pub price: f64,
     /// Milliseconds since the Unix epoch, `0` when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero))]
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero, rename = "timestamp"))]
     pub time: i64,
     pub currency: String,
     pub exchange: String,

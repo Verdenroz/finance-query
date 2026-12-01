@@ -60,9 +60,9 @@ fn price_update_columns() {
     assert_eq!(
         columns_exempt(&df, &["expire_date"])[..8],
         [
-            "id:str",
+            "symbol:str",
             "price:f64",
-            "time:datetime[μs, UTC]",
+            "timestamp:datetime[μs, UTC]",
             "currency:str",
             "exchange:str",
             "quote_type:str",
@@ -88,7 +88,7 @@ fn price_update_time_is_epoch_millis_as_microseconds() {
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
-    assert_eq!(micros(&df, "time"), Some(1_700_000_000_000_000));
+    assert_eq!(micros(&df, "timestamp"), Some(1_700_000_000_000_000));
     assert_eq!(df.column("expire_date").unwrap().dtype(), &DataType::Int64);
 }
 
@@ -113,7 +113,7 @@ fn trade_tick_columns_leave_out_conditions() {
             "size:f64",
             "exchange:i32",
             "trade_id:str",
-            "time:datetime[μs, UTC]",
+            "timestamp:datetime[μs, UTC]",
         ],
     );
 }
@@ -129,7 +129,7 @@ fn order_book_nests_both_sides() {
     };
     assert_schema(
         &book,
-        &["symbol:str", "exchange:i32", "time:datetime[μs, UTC]"],
+        &["symbol:str", "exchange:i32", "timestamp:datetime[μs, UTC]"],
     );
     assert_eq!(book.bids_dataframe().unwrap().height(), 2);
     assert_eq!(book.asks_dataframe().unwrap().height(), 1);
@@ -165,7 +165,7 @@ fn option_contract_flattens_greeks() {
             "greeks_vega:f64",
         ]
     );
-    assert_eq!(names.last().unwrap(), "time:datetime[μs, UTC]");
+    assert_eq!(names.last().unwrap(), "timestamp:datetime[μs, UTC]");
     let expiration = OptionContractUpdate {
         expiration: Some(1_737_072_000),
         ..Default::default()
@@ -221,7 +221,7 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
     let df = event.to_dataframe().unwrap();
     assert_eq!(
         columns_exempt(&df, &["update_expire_date"])[..2],
-        ["previous_price:f64", "update_id:str"]
+        ["symbol:str", "previous_price:f64"]
     );
     assert_eq!(df.width(), 1 + 33 + 1);
     assert_eq!(
@@ -249,8 +249,8 @@ fn zero_stream_times_are_null() {
     #[cfg(feature = "polygon")]
     {
         let trade = TradeTick::default().to_dataframe().unwrap();
-        assert_eq!(trade.column("time").unwrap().null_count(), 1);
+        assert_eq!(trade.column("timestamp").unwrap().null_count(), 1);
     }
     let price = PriceUpdate::default().to_dataframe().unwrap();
-    assert_eq!(price.column("time").unwrap().null_count(), 1);
+    assert_eq!(price.column("timestamp").unwrap().null_count(), 1);
 }
