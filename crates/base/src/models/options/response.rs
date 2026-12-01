@@ -237,6 +237,7 @@ impl Options {
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use crate::__dataframe::enum_column;
         use crate::streaming::OptionType;
+        use ::polars::prelude::{NamedFrom, Series};
 
         let calls = self.calls();
         let puts = self.puts();
