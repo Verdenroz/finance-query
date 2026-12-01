@@ -108,12 +108,14 @@ jobs:
               - 'Cargo.lock'
             server_image:
               - 'server/Dockerfile'
+              - '.github/workflows/ci.yml'
               - 'docker-compose*.yml'
               - '.dockerignore'
               - 'Cargo.toml'
               - 'Cargo.lock'
             mcp_image:
               - 'mcp/Dockerfile'
+              - '.github/workflows/ci.yml'
               - 'docker-compose*.yml'
               - '.dockerignore'
               - 'Cargo.toml'
