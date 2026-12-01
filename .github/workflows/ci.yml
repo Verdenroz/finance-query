@@ -108,12 +108,14 @@ jobs:
               - 'Cargo.lock'
             server_image:
               - 'server/Dockerfile'
+              - '.github/workflows/ci.yml'
               - 'docker-compose*.yml'
               - '.dockerignore'
               - 'Cargo.toml'
               - 'Cargo.lock'
             mcp_image:
               - 'mcp/Dockerfile'
+              - '.github/workflows/ci.yml'
               - 'docker-compose*.yml'
               - '.dockerignore'
               - 'Cargo.toml'
@@ -439,6 +441,7 @@ jobs:
     if: (github.event_name == 'push' && needs.changes.outputs.server_docker == 'true') || (github.event_name == 'pull_request' && needs.changes.outputs.server_image == 'true')
     permissions:
       contents: read
+      packages: write # push the buildkit cache to GHCR
       security-events: write # upload Trivy SARIF to code scanning
     steps:
       - uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
@@ -449,6 +452,16 @@ jobs:
           persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Set cache ref
+        run: echo "CACHE_REF=ghcr.io/${GITHUB_REPOSITORY,,}/buildcache-server:cache" >> "$GITHUB_ENV"
+      # Login can fail on fork PRs; the build then runs uncached.
+      - name: Login to GHCR
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -462,10 +475,10 @@ jobs:
           push: false
           load: true
           tags: financequery:v2-ci
-          cache-from: type=gha,scope=docker-server
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
           no-cache-filters: runtime
-          # A PR's cache scope is invisible to other PRs; exporting there only evicts master's.
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=docker-server' || '' }}
+          # Only master writes, so PR builds read a stable cache.
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,mode=max,ref={0}', env.CACHE_REF) || '' }}
       - name: Test Docker image
         run: |
           docker run -d --name test-container -p 8000:8000 financequery:v2-ci
@@ -498,6 +511,7 @@ jobs:
     if: (github.event_name == 'push' && needs.changes.outputs.mcp_docker == 'true') || (github.event_name == 'pull_request' && needs.changes.outputs.mcp_image == 'true')
     permissions:
       contents: read
+      packages: write # push the buildkit cache to GHCR
       security-events: write # upload Trivy SARIF to code scanning
     steps:
       - uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
@@ -508,6 +522,16 @@ jobs:
           persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Set cache ref
+        run: echo "CACHE_REF=ghcr.io/${GITHUB_REPOSITORY,,}/buildcache-mcp:cache" >> "$GITHUB_ENV"
+      # Login can fail on fork PRs; the build then runs uncached.
+      - name: Login to GHCR
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build MCP Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -521,10 +545,10 @@ jobs:
           push: false
           load: true
           tags: financequery:mcp-ci
-          cache-from: type=gha,scope=docker-mcp
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
           no-cache-filters: runtime
-          # A PR's cache scope is invisible to other PRs; exporting there only evicts master's.
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=docker-mcp' || '' }}
+          # Only master writes, so PR builds read a stable cache.
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,mode=max,ref={0}', env.CACHE_REF) || '' }}
       - name: Test MCP Docker image
         run: |
           docker run -d --name test-mcp -p 3000:3000 -e MCP_TRANSPORT=http financequery:mcp-ci

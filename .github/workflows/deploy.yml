@@ -79,9 +79,9 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/${{ matrix.image.suffix }}:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/${{ matrix.image.suffix }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.image.suffix }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/buildcache-deploy-${{ matrix.image.suffix }}:cache
           no-cache-filters: ${{ matrix.image.no-cache-filters }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image.suffix }}
+          cache-to: type=registry,mode=max,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/buildcache-deploy-${{ matrix.image.suffix }}:cache
 
   deploy:
     name: Deploy to VPS
