@@ -1970,7 +1970,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
 #[bench(
     group = "streaming",
     setup = alert_inputs,
-    alloc = 99,
+    alloc = 85,
     covers = "finance_query::streaming::AlertEvaluator::evaluate"
 )]
 fn alerts_evaluate(input: &(Vec<AlertRule>, Vec<PriceUpdate>)) {
@@ -2093,7 +2093,7 @@ fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
     setup_sized = fmp_cashflow,
     sizes(5, 50, 500),
     complexity = "n",
-    alloc = 23700,
+    alloc = 23652,
     covers = "finance_query::__bench::canonicalize_fmp_cashflow"
 )]
 fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<String, f64>>) {
@@ -2342,7 +2342,7 @@ fn parallel_ticker() -> (tokio::runtime::Runtime, Ticker) {
 #[bench(
     group = "dispatch",
     setup = fallthrough_ticker,
-    alloc = 10,
+    alloc = 8,
     covers = "finance_query::Ticker::quote"
 )]
 fn dispatch_fallthrough(input: &(tokio::runtime::Runtime, Ticker)) {
