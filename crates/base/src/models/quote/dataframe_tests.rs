@@ -244,3 +244,17 @@ fn quote_frame_uses_plain_english_column_names() {
         assert!(!columns.iter().any(|c| c.contains(stale)), "{stale}");
     }
 }
+
+#[test]
+fn quote_accepts_the_old_52_week_keys() {
+    let quote: Quote = serde_json::from_value(json!({
+        "symbol": "AAPL",
+        "52WeekChange": 17.38,
+        "SandP52WeekChange": 11.35
+    }))
+    .unwrap();
+    assert_eq!(
+        quote.fifty_two_week_change_percent.and_then(|v| v.raw),
+        Some(17.38)
+    );
+}

@@ -296,11 +296,11 @@ pub struct Quote<F: Format = Both> {
     pub two_hundred_day_average: Option<F::Value<f64>>,
 
     /// 52-week price change in percent (`15.0` is +15%)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "52WeekChange", skip_serializing_if = "Option::is_none")]
     pub fifty_two_week_change_percent: Option<F::Value<f64>>,
 
     /// S&P 500 52-week change in percent (`15.0` is +15%)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "SandP52WeekChange", skip_serializing_if = "Option::is_none")]
     pub sp500_fifty_two_week_change_percent: Option<F::Value<f64>>,
 
     // ===== DIVIDENDS =====
