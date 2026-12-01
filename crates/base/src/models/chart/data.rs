@@ -44,14 +44,19 @@ pub struct Chart {
 impl Chart {
     /// Converts the candles to a polars DataFrame.
     ///
-    /// Each candle becomes a row with columns for timestamp, open, high, low, close, volume,
-    /// adj_close and provider_id.
+    /// Each candle becomes a row with columns for symbol, timestamp, open, high, low, close,
+    /// volume, adj_close and provider_id. `symbol` repeats the chart's symbol, so frames of
+    /// several charts can be stacked and told apart.
     ///
     /// `provider_id` is the provider that served each candle (e.g. `"yahoo"`), null when
     /// unknown. It repeats the chart's own [`provider_id`](Self::provider_id), so a join
     /// of two chart frames duplicates the column; drop or rename it before joining.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        Candle::vec_to_dataframe(&self.candles)
+        crate::__dataframe::with_leading_column(
+            Candle::vec_to_dataframe(&self.candles)?,
+            "symbol",
+            &self.symbol,
+        )
     }
 }
 

@@ -8,11 +8,11 @@ use super::{
 };
 use crate::__dataframe::{Columns, stack_keyed};
 use crate::models::chart::spark::Spark;
-use crate::models::chart::{Candle, CapitalGain, Chart, Dividend, Split};
+use crate::models::chart::{Candle, CapitalGain, Dividend, Split};
 use crate::models::corporate::news::News;
 use crate::models::corporate::recommendation::SimilarSymbol;
 use crate::models::fundamentals::FinancialStatement;
-use crate::models::options::{Contracts, Options};
+use crate::models::options::Contracts;
 use polars::prelude::{DataFrame, NamedFrom, PolarsResult, Series};
 use std::collections::BTreeMap;
 
@@ -58,9 +58,12 @@ impl BatchChartsResponse {
     /// Rows are grouped by symbol in input order, candles in chart order.
     /// Failed symbols in `errors` are omitted.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        stack_keyed("symbol", &self.charts, Chart::to_dataframe, || {
-            Candle::vec_to_dataframe(&[])
-        })
+        stack_keyed(
+            "symbol",
+            &self.charts,
+            |chart| chart.to_dataframe()?.drop("symbol"),
+            || Candle::vec_to_dataframe(&[]),
+        )
     }
 }
 
@@ -189,12 +192,17 @@ impl BatchOptionsResponse {
     /// including `option_type`. Rows are grouped by symbol in input order.
     /// Failed symbols in `errors` are omitted.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        stack_keyed("symbol", &self.options, Options::to_dataframe, || {
-            let mut frame = Contracts(Vec::new()).to_dataframe()?;
-            let option_type = Series::new("option_type".into(), Vec::<&str>::new());
-            frame.with_column(option_type.into())?;
-            Ok(frame)
-        })
+        stack_keyed(
+            "symbol",
+            &self.options,
+            |options| options.to_dataframe()?.drop("symbol"),
+            || {
+                let mut frame = Contracts(Vec::new()).to_dataframe()?;
+                let option_type = Series::new("option_type".into(), Vec::<&str>::new());
+                frame.with_column(option_type.into())?;
+                Ok(frame)
+            },
+        )
     }
 }
 

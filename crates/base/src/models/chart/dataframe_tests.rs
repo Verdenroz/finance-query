@@ -1,4 +1,4 @@
-use super::{Dividend, DividendAnalytics, StockBar};
+use super::{Chart, Dividend, DividendAnalytics, StockBar};
 use crate::models::dataframe_test_util::{columns, micros};
 use serde_json::json;
 
@@ -60,4 +60,24 @@ fn dividend_analytics_flattens_both_payments() {
     let empty = <DividendAnalytics>::vec_to_dataframe(&[]).unwrap();
     assert_eq!(columns(&empty), expected);
     assert_eq!(empty.height(), 0);
+}
+
+#[test]
+fn chart_frame_leads_with_its_symbol() {
+    let chart: Chart = serde_json::from_value(json!({
+        "symbol": "AAPL",
+        "meta": {"symbol": "AAPL"},
+        "candles": [
+            {"timestamp": 1, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0},
+            {"timestamp": 2, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}
+        ]
+    }))
+    .unwrap();
+    let df = chart.to_dataframe().unwrap();
+    assert_eq!(
+        columns(&df)[..2],
+        ["symbol:str", "timestamp:datetime[μs, UTC]"]
+    );
+    let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+    assert_eq!(symbols, [Some("AAPL"), Some("AAPL")]);
 }
