@@ -266,7 +266,7 @@ fn rate_limit_seen_ip(limiter: &FullLimiter) {
     group = "rate_limit",
     setup_sized = full_limiter,
     sizes(1000, 5000, 10000),
-    complexity = "n",
+    complexity = "1",
     covers = "finance_query_server::rate_limit::bench_hooks::FullLimiter::check_new"
 )]
 fn rate_limit_new_ip_full_table(limiter: &FullLimiter) {

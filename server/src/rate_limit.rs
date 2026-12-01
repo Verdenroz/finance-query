@@ -33,7 +33,7 @@ use axum::{
     response::IntoResponse,
 };
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -121,15 +121,21 @@ impl TokenBucket {
     }
 }
 
-/// One client's bucket plus the last time it was touched, for idle eviction.
+/// One client's bucket plus its slot in the recency index, for eviction.
 struct ClientBucket {
     bucket: TokenBucket,
     last_seen: Instant,
+    seq: u64,
 }
 
 /// Bounded map of per-IP token buckets, sharing one `requests_per_minute` quota.
+///
+/// `by_recency` orders clients by last touch, so eviction under the global
+/// lock pops from the front instead of scanning every tracked client.
 struct PerIpLimiter {
     clients: HashMap<IpAddr, ClientBucket>,
+    by_recency: BTreeMap<(Instant, u64), IpAddr>,
+    next_seq: u64,
     requests_per_minute: u32,
     max_clients: usize,
 }
@@ -142,6 +148,8 @@ impl PerIpLimiter {
     fn with_capacity(requests_per_minute: u32, max_clients: usize) -> Self {
         Self {
             clients: HashMap::new(),
+            by_recency: BTreeMap::new(),
+            next_seq: 0,
             requests_per_minute,
             max_clients,
         }
@@ -150,33 +158,56 @@ impl PerIpLimiter {
     fn check(&mut self, ip: IpAddr) -> Result<(), Duration> {
         let now = Instant::now();
 
-        // Only a brand-new client can grow the map past capacity — a no-op
-        // on the common path of already-seen IPs.
+        // Only a brand-new client can grow the map past capacity.
         if !self.clients.contains_key(&ip) && self.clients.len() >= self.max_clients {
-            self.clients
-                .retain(|_, c| now.duration_since(c.last_seen) < IDLE_EVICTION);
-
-            // Sustained load with every tracked client still active: the idle
-            // sweep freed nothing, so evict the least-recently-seen entry
-            // rather than let the map grow past MAX_TRACKED_CLIENTS.
-            if self.clients.len() >= self.max_clients
-                && let Some(oldest) = self
-                    .clients
-                    .iter()
-                    .min_by_key(|(_, c)| c.last_seen)
-                    .map(|(ip, _)| *ip)
-            {
-                self.clients.remove(&oldest);
-            }
+            self.make_room(now);
         }
 
+        let seq = self.next_seq;
+        self.next_seq += 1;
         let requests_per_minute = self.requests_per_minute;
         let client = self.clients.entry(ip).or_insert_with(|| ClientBucket {
             bucket: TokenBucket::new(requests_per_minute),
             last_seen: now,
+            seq,
         });
+        self.by_recency.remove(&(client.last_seen, client.seq));
         client.last_seen = now;
+        client.seq = seq;
+        self.by_recency.insert((now, seq), ip);
         client.bucket.check()
+    }
+
+    fn make_room(&mut self, now: Instant) {
+        while let Some(entry) = self.by_recency.first_entry()
+            && now.duration_since(entry.key().0) >= IDLE_EVICTION
+        {
+            self.clients.remove(&entry.remove());
+        }
+
+        // Sustained load with every tracked client still active: the idle
+        // sweep freed nothing, so evict the least-recently-seen entry
+        // rather than let the map grow past the cap.
+        if self.clients.len() >= self.max_clients
+            && let Some((_, oldest)) = self.by_recency.pop_first()
+        {
+            self.clients.remove(&oldest);
+        }
+    }
+
+    #[cfg(test)]
+    fn insert(&mut self, ip: IpAddr, last_seen: Instant) {
+        let seq = self.next_seq;
+        self.next_seq += 1;
+        self.clients.insert(
+            ip,
+            ClientBucket {
+                bucket: TokenBucket::new(self.requests_per_minute),
+                last_seen,
+                seq,
+            },
+        );
+        self.by_recency.insert((last_seen, seq), ip);
     }
 }
 
@@ -436,13 +467,7 @@ mod tests {
         let mut limiter = PerIpLimiter::new(10);
         let stale = Instant::now() - IDLE_EVICTION - Duration::from_secs(1);
         for i in 0..MAX_TRACKED_CLIENTS as u32 {
-            limiter.clients.insert(
-                IpAddr::from(std::net::Ipv4Addr::from(i)),
-                ClientBucket {
-                    bucket: TokenBucket::new(10),
-                    last_seen: stale,
-                },
-            );
+            limiter.insert(IpAddr::from(std::net::Ipv4Addr::from(i)), stale);
         }
         assert_eq!(limiter.clients.len(), MAX_TRACKED_CLIENTS);
 
@@ -462,12 +487,9 @@ mod tests {
         // Staggered by milliseconds (not seconds) so even the oldest entry
         // stays well under the 600s IDLE_EVICTION threshold.
         for i in 0..MAX_TRACKED_CLIENTS as u32 {
-            limiter.clients.insert(
+            limiter.insert(
                 IpAddr::from(std::net::Ipv4Addr::from(i)),
-                ClientBucket {
-                    bucket: TokenBucket::new(10),
-                    last_seen: now - Duration::from_millis(i as u64),
-                },
+                now - Duration::from_millis(i as u64),
             );
         }
         let lru_ip = IpAddr::from(std::net::Ipv4Addr::from(MAX_TRACKED_CLIENTS as u32 - 1));
@@ -480,6 +502,22 @@ mod tests {
         assert_eq!(limiter.clients.len(), MAX_TRACKED_CLIENTS);
         assert!(!limiter.clients.contains_key(&lru_ip));
         assert!(limiter.clients.contains_key(&fresh));
+    }
+
+    #[test]
+    fn recently_checked_client_survives_eviction() {
+        let mut limiter = PerIpLimiter::with_capacity(10, 2);
+        let a: IpAddr = "10.0.0.1".parse().unwrap();
+        let b: IpAddr = "10.0.0.2".parse().unwrap();
+        let c: IpAddr = "10.0.0.3".parse().unwrap();
+        limiter.check(a).unwrap();
+        limiter.check(b).unwrap();
+        limiter.check(a).unwrap();
+        limiter.check(c).unwrap();
+
+        assert!(limiter.clients.contains_key(&a));
+        assert!(!limiter.clients.contains_key(&b));
+        assert_eq!(limiter.by_recency.len(), limiter.clients.len());
     }
 
     #[test]
