@@ -1,5 +1,6 @@
 //! Multi-symbol portfolio backtesting engine.
 
+use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::engine::{BacktestEngine, update_position_extremes, update_trailing_hwm};
@@ -401,17 +402,16 @@ impl PortfolioEngine {
             }
 
             // Record allocation snapshot
-            let position_values: HashMap<String, f64> = states
+            let position_values: IndexMap<String, f64> = symbol_data
                 .iter()
-                .filter_map(|(sym, s)| {
-                    s.position.as_ref().and_then(|pos| {
-                        close_at_or_before(s, timestamp).map(|close| {
-                            (
-                                sym.clone(),
-                                pos.current_value(close) + pos.unreinvested_dividends,
-                            )
-                        })
-                    })
+                .filter_map(|data| {
+                    let s = states.get(&data.symbol)?;
+                    let pos = s.position.as_ref()?;
+                    let close = close_at_or_before(s, timestamp)?;
+                    Some((
+                        data.symbol.clone(),
+                        pos.current_value(close) + pos.unreinvested_dividends,
+                    ))
                 })
                 .collect();
 
@@ -493,6 +493,7 @@ impl PortfolioEngine {
         Ok(build_portfolio_result(
             &self.config,
             states,
+            symbol_data,
             portfolio_equity_curve,
             allocation_history,
             initial_capital,

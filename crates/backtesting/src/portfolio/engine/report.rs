@@ -2,12 +2,15 @@
 
 use std::collections::HashMap;
 
+use indexmap::IndexMap;
+
 use crate::position::Trade;
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::strategy::Strategy;
 
 use super::super::config::PortfolioConfig;
 use super::super::result::{AllocationSnapshot, PortfolioResult};
+use super::SymbolData;
 use super::state::SymbolState;
 
 /// Fraction of portfolio backtest time with at least one open position.
@@ -73,15 +76,17 @@ pub(super) fn sync_terminal_equity_point(
 /// Assemble per-symbol results and aggregate portfolio metrics.
 pub(super) fn build_portfolio_result<S: Strategy>(
     config: &PortfolioConfig,
-    states: HashMap<String, SymbolState<S>>,
+    mut states: HashMap<String, SymbolState<S>>,
+    symbol_data: &[SymbolData],
     portfolio_equity_curve: Vec<EquityPoint>,
     allocation_history: Vec<AllocationSnapshot>,
     initial_capital: f64,
     final_equity: f64,
 ) -> PortfolioResult {
     // ── Build per-symbol BacktestResult ────────────────────────────────────
-    let symbol_results: HashMap<String, BacktestResult> = states
-        .into_iter()
+    let symbol_results: IndexMap<String, BacktestResult> = symbol_data
+        .iter()
+        .filter_map(|data| states.remove_entry(&data.symbol))
         .map(|(sym, state)| {
             // Per-symbol final equity: sym_initial_capital + all realized P&L + open position value.
             // sym_initial_capital is the expected allocation (not the full portfolio capital),

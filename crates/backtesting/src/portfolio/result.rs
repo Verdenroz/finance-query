@@ -1,7 +1,6 @@
 //! Portfolio backtest results.
 
-use std::collections::HashMap;
-
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
@@ -16,8 +15,8 @@ pub struct AllocationSnapshot {
     /// Uninvested cash at this point
     pub cash: f64,
 
-    /// Market value of each open position (symbol → value)
-    pub positions: HashMap<String, f64>,
+    /// Market value of each open position (symbol → value), in input symbol order
+    pub positions: IndexMap<String, f64>,
 }
 
 impl AllocationSnapshot {
@@ -35,7 +34,8 @@ pub struct PortfolioResult {
     ///
     /// Each value is the standalone result for that symbol's trades as if the
     /// strategy had been run in isolation (same trades, same P&L, same metrics).
-    pub symbols: HashMap<String, BacktestResult>,
+    /// Entries follow the input symbol order.
+    pub symbols: IndexMap<String, BacktestResult>,
 
     /// Combined portfolio equity curve over the entire backtest period.
     pub portfolio_equity_curve: Vec<EquityPoint>,
