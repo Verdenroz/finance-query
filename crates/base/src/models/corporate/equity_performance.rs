@@ -59,19 +59,19 @@ pub struct PerformanceOverview {
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub as_of_date: Option<crate::models::quote::FormattedValue<i64>>,
 
-    /// 5-day return percentage
+    /// 5-day return as a fraction
     #[serde(default)]
     pub five_days_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 1-month return percentage
+    /// 1-month return as a fraction
     #[serde(default)]
     pub one_month_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 3-month return percentage
+    /// 3-month return as a fraction
     #[serde(default)]
     pub three_month_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 6-month return percentage
+    /// 6-month return as a fraction
     #[serde(default)]
     pub six_month_return: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -79,27 +79,27 @@ pub struct PerformanceOverview {
     #[serde(default)]
     pub ytd_return_pct: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 1-year total return percentage
+    /// 1-year total return as a fraction
     #[serde(default)]
     pub one_year_total_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 2-year total return percentage
+    /// 2-year total return as a fraction
     #[serde(default)]
     pub two_year_total_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 3-year total return percentage
+    /// 3-year total return as a fraction
     #[serde(default)]
     pub three_year_total_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 5-year total return percentage
+    /// 5-year total return as a fraction
     #[serde(default)]
     pub five_year_total_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// 10-year total return percentage
+    /// 10-year total return as a fraction
     #[serde(default)]
     pub ten_year_total_return: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// Maximum return percentage (all-time)
+    /// Maximum return as a fraction (all-time)
     #[serde(default)]
     pub max_return: Option<crate::models::quote::FormattedValue<f64>>,
 }
@@ -129,32 +129,30 @@ impl EquityPerformance {
         }
     }
 
-    /// Returns the stock's year-to-date return percentage
+    /// Returns the stock's year-to-date return as a fraction (`0.15` is +15%)
     pub fn ytd_return(&self) -> Option<f64> {
-        self.performance_overview
-            .as_ref()?
-            .ytd_return_pct
-            .as_ref()?
-            .raw
+        let points = self.performance_overview.as_ref()?.ytd_return_pct.as_ref()?;
+        points.raw.map(|v| v / 100.0)
     }
 
-    /// Returns the benchmark's year-to-date return percentage
+    /// Returns the benchmark's year-to-date return as a fraction
     pub fn benchmark_ytd_return(&self) -> Option<f64> {
-        self.performance_overview_benchmark
+        let points = self
+            .performance_overview_benchmark
             .as_ref()?
             .ytd_return_pct
-            .as_ref()?
-            .raw
+            .as_ref()?;
+        points.raw.map(|v| v / 100.0)
     }
 
-    /// Returns the stock's outperformance vs benchmark for YTD (positive = outperforming)
+    /// Returns the stock's outperformance vs benchmark for YTD as a fraction (positive = outperforming)
     pub fn ytd_vs_benchmark(&self) -> Option<f64> {
         let stock_ytd = self.ytd_return()?;
         let benchmark_ytd = self.benchmark_ytd_return()?;
         Some(stock_ytd - benchmark_ytd)
     }
 
-    /// Returns the stock's 1-year total return percentage
+    /// Returns the stock's 1-year total return as a fraction
     pub fn one_year_return(&self) -> Option<f64> {
         self.performance_overview
             .as_ref()?
@@ -163,7 +161,7 @@ impl EquityPerformance {
             .raw
     }
 
-    /// Returns the benchmark's 1-year total return percentage
+    /// Returns the benchmark's 1-year total return as a fraction
     pub fn benchmark_one_year_return(&self) -> Option<f64> {
         self.performance_overview_benchmark
             .as_ref()?
@@ -179,7 +177,7 @@ impl EquityPerformance {
         Some(stock_return - benchmark_return)
     }
 
-    /// Returns the stock's 5-year total return percentage
+    /// Returns the stock's 5-year total return as a fraction
     pub fn five_year_return(&self) -> Option<f64> {
         self.performance_overview
             .as_ref()?
@@ -188,7 +186,7 @@ impl EquityPerformance {
             .raw
     }
 
-    /// Returns the benchmark's 5-year total return percentage
+    /// Returns the benchmark's 5-year total return as a fraction
     pub fn benchmark_five_year_return(&self) -> Option<f64> {
         self.performance_overview_benchmark
             .as_ref()?
@@ -230,7 +228,7 @@ mod tests {
                 "oneMonthReturn": {"raw": -0.06551842},
                 "threeMonthReturn": {"raw": 0.092266984},
                 "sixMonthReturn": {"raw": 0.30325815},
-                "ytdReturnPct": {"raw": 0.35870054},
+                "ytdReturnPct": {"raw": 35.870054},
                 "oneYearTotalReturn": {"raw": 0.2578236},
                 "twoYearTotalReturn": {"raw": 2.919418},
                 "threeYearTotalReturn": {"raw": 9.992929},
@@ -244,7 +242,7 @@ mod tests {
                 "oneMonthReturn": {"raw": 0.010904458},
                 "threeMonthReturn": {"raw": 0.060001526},
                 "sixMonthReturn": {"raw": 0.15676934},
-                "ytdReturnPct": {"raw": 0.16811156},
+                "ytdReturnPct": {"raw": 16.811156},
                 "oneYearTotalReturn": {"raw": 0.13090958},
                 "twoYearTotalReturn": {"raw": 0.504298},
                 "threeYearTotalReturn": {"raw": 0.71809816},
@@ -257,8 +255,8 @@ mod tests {
         let equity_performance: EquityPerformance = serde_json::from_value(json).unwrap();
         assert_eq!(equity_performance.max_age, Some(1));
         assert_eq!(equity_performance.benchmark_name(), Some("S&P 500"));
-        assert_eq!(equity_performance.ytd_return(), Some(0.35870054));
-        assert_eq!(equity_performance.benchmark_ytd_return(), Some(0.16811156));
+        assert!((equity_performance.ytd_return().unwrap() - 0.35870054).abs() < 1e-9);
+        assert!((equity_performance.benchmark_ytd_return().unwrap() - 0.16811156).abs() < 1e-9);
     }
 
     #[test]
@@ -277,7 +275,7 @@ mod tests {
                 one_month_return: Some(FormattedValue::new(-0.06551842)),
                 three_month_return: Some(FormattedValue::new(0.092266984)),
                 six_month_return: Some(FormattedValue::new(0.30325815)),
-                ytd_return_pct: Some(FormattedValue::new(0.35870054)),
+                ytd_return_pct: Some(FormattedValue::new(35.870054)),
                 one_year_total_return: Some(FormattedValue::new(0.2578236)),
                 two_year_total_return: Some(FormattedValue::new(2.919418)),
                 three_year_total_return: Some(FormattedValue::new(9.992929)),
@@ -291,7 +289,7 @@ mod tests {
                 one_month_return: Some(FormattedValue::new(0.010904458)),
                 three_month_return: Some(FormattedValue::new(0.060001526)),
                 six_month_return: Some(FormattedValue::new(0.15676934)),
-                ytd_return_pct: Some(FormattedValue::new(0.16811156)),
+                ytd_return_pct: Some(FormattedValue::new(16.811156)),
                 one_year_total_return: Some(FormattedValue::new(0.13090958)),
                 two_year_total_return: Some(FormattedValue::new(0.504298)),
                 three_year_total_return: Some(FormattedValue::new(0.71809816)),
