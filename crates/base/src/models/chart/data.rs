@@ -71,31 +71,26 @@ impl Chart {
         &self,
         with_date: bool,
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use ::polars::prelude::{
-            DataType, IntoSeries, NamedFrom, NonExistent, StringChunked, TimeZone,
-            replace_time_zone,
-        };
+        use ::polars::prelude::{Int32Chunked, IntoSeries, NewChunkedArray};
 
         let mut frame = Candle::vec_to_dataframe(&self.candles)?;
         if with_date {
-            let timestamp = frame.column("timestamp")?.as_materialized_series();
-            let zone = TimeZone::opt_try_new(self.meta.exchange_timezone_name.as_deref())
-                .ok()
-                .flatten();
-            let local = match zone {
-                Some(zone) => {
-                    let zoned = timestamp.cast(&DataType::Datetime(
-                        crate::__dataframe::DATETIME_UNIT,
-                        Some(zone),
-                    ))?;
-                    let raise = StringChunked::new("ambiguous".into(), ["raise"]);
-                    replace_time_zone(zoned.datetime()?, None, &raise, NonExistent::Raise)?
-                        .into_series()
-                }
-                None => timestamp.clone(),
-            };
-            let mut date = local.cast(&DataType::Date)?;
-            date.rename("date".into());
+            let zone: Option<chrono_tz::Tz> = self
+                .meta
+                .exchange_timezone_name
+                .as_deref()
+                .and_then(|name| name.parse().ok());
+            let days = self.candles.iter().map(|candle| {
+                let instant = chrono::DateTime::from_timestamp(candle.timestamp, 0)?;
+                let date = match zone {
+                    Some(zone) => instant.with_timezone(&zone).date_naive(),
+                    None => instant.date_naive(),
+                };
+                Some((date - chrono::NaiveDate::default()).num_days() as i32)
+            });
+            let date = Int32Chunked::from_iter_options("date".into(), days)
+                .into_date()
+                .into_series();
             frame.insert_column(1, date.into())?;
         }
         crate::__dataframe::with_leading_column(frame, "symbol", &self.symbol)
