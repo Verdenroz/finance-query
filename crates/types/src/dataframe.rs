@@ -269,6 +269,11 @@ pub mod derive {
             .and_then(|value| i32::try_from(value.div_euclid(per_day)).ok())
     }
 
+    /// `None` for the type's default, which a wire format sends for a field that does not apply.
+    pub fn unset<T: Default + PartialEq>(value: T) -> Option<T> {
+        (value != T::default()).then_some(value)
+    }
+
     /// Pushes into a plain `Vec` until the first null, which is the common case and avoids
     /// the per-value builder; only a column with a null pays for the validity mask.
     fn numeric<T: PolarsNumericType>(

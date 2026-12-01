@@ -46,6 +46,7 @@ struct FieldAttrs {
     nonzero: bool,
     unset: bool,
     float: bool,
+    only_if: Option<Ident>,
     rename: Option<String>,
     prefix: Option<String>,
     time_exempt: Option<LitStr>,
@@ -228,13 +229,13 @@ fn field_columns(
             "`flatten` and `list` cannot be used in a `columnar` struct",
         ));
     }
-    if columnar && (attrs.unset || attrs.float) {
+    if columnar && (attrs.unset || attrs.float || attrs.only_if.is_some()) {
         return Err(syn::Error::new_spanned(
             field,
-            "`unset` and `float` cannot be used in a `columnar` struct",
+            "`unset`, `float` and `only_if` cannot be used in a `columnar` struct",
         ));
     }
-    let column = attrs.rename.unwrap_or_else(|| ident.to_string());
+    let column = attrs.rename.clone().unwrap_or_else(|| ident.to_string());
     let (inner, access) = match option_inner(&field.ty) {
         Some(inner) => (inner, quote! { item.#ident.as_ref() }),
         None => (
@@ -242,7 +243,12 @@ fn field_columns(
             quote! { ::core::option::Option::Some(&item.#ident) },
         ),
     };
-    let mut values = quote! { rows.iter().map(|row| row.and_then(|item| #access)) };
+    let mut values = match &attrs.only_if {
+        Some(applies) => {
+            quote! { rows.iter().map(|row| row.filter(|item| item.#applies()).and_then(|item| #access)) }
+        }
+        None => quote! { rows.iter().map(|row| row.and_then(|item| #access)) },
+    };
     let mut inner = inner;
     // A series of `Option<Copy>` is already the column's values, so it skips the per-element `as_ref` and `copied`.
     let owned_copy = columnar
@@ -329,13 +335,28 @@ fn field_columns(
             ))]
         }
     };
-    let columns = match mapping(inner, format_param) {
+    let mapping = mapping(inner, format_param);
+    check_scalar_modifiers(field, &mapping, &attrs)?;
+    let columns = match mapping {
         Mapping::Str if attrs.unset => {
             series(quote! { |v| v.map(::std::string::String::as_str).filter(|v| !v.is_empty()) })
         }
-        Mapping::Copy if attrs.unset || attrs.float => {
+        scalar @ (Mapping::Copy
+        | Mapping::WidenSigned
+        | Mapping::WidenUnsigned
+        | Mapping::Usize
+        | Mapping::Isize)
+            if attrs.unset || attrs.float =>
+        {
+            let base = match scalar {
+                Mapping::WidenSigned => quote! { v.map(|v| i32::from(*v)) },
+                Mapping::WidenUnsigned => quote! { v.map(|v| u32::from(*v)) },
+                Mapping::Usize => quote! { v.map(|v| *v as u64) },
+                Mapping::Isize => quote! { v.map(|v| *v as i64) },
+                _ => quote! { v.copied() },
+            };
             let unset = if attrs.unset {
-                quote! { .filter(|v| *v != <#inner as ::core::default::Default>::default()) }
+                quote! { .and_then(#krate::__dataframe::unset) }
             } else {
                 TokenStream::new()
             };
@@ -344,7 +365,7 @@ fn field_columns(
             } else {
                 TokenStream::new()
             };
-            series(quote! { |v| v.copied() #unset #float })
+            series(quote! { |v| #base #unset #float })
         }
         Mapping::Str => series(quote! { |v| v.map(::std::string::String::as_str) }),
         Mapping::Copy if owned_copy => series(quote! { |v| v }),
@@ -534,6 +555,29 @@ fn mapping(ty: &Type, format_param: Option<&Ident>) -> Mapping {
     }
 }
 
+fn check_scalar_modifiers(field: &Field, mapping: &Mapping, attrs: &FieldAttrs) -> syn::Result<()> {
+    if !(attrs.unset || attrs.float) {
+        return Ok(());
+    }
+    let supported = match mapping {
+        Mapping::Str => !attrs.float,
+        Mapping::Copy
+        | Mapping::WidenSigned
+        | Mapping::WidenUnsigned
+        | Mapping::Usize
+        | Mapping::Isize => true,
+        _ => false,
+    };
+    if supported {
+        Ok(())
+    } else {
+        Err(syn::Error::new_spanned(
+            &field.ty,
+            "`unset` applies to numbers and `String`, and `float` to numbers only",
+        ))
+    }
+}
+
 fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
     let mut attrs = FieldAttrs::default();
     for attr in field
@@ -556,6 +600,8 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
                 attrs.unset = true;
             } else if meta.path.is_ident("float") {
                 attrs.float = true;
+            } else if meta.path.is_ident("only_if") {
+                attrs.only_if = Some(meta.value()?.parse::<LitStr>()?.parse()?);
             } else if meta.path.is_ident("rename") {
                 attrs.rename = Some(meta.value()?.parse::<LitStr>()?.value());
             } else if meta.path.is_ident("time_exempt") {
@@ -604,7 +650,7 @@ fn field_attrs(field: &Field) -> syn::Result<FieldAttrs> {
                 attrs.time = Some(TimeAttr { kind, unit });
             } else {
                 return Err(meta.error(
-                    "expected `skip`, `flatten`, `list`, `nested`, `nonzero`, `unset`, `float`, `datetime`, `date`, `rename = \"...\"`, `prefix = \"...\"` or `time_exempt = \"...\"`",
+                    "expected `skip`, `flatten`, `list`, `nested`, `nonzero`, `unset`, `float`, `only_if = \"...\"`, `datetime`, `date`, `rename = \"...\"`, `prefix = \"...\"` or `time_exempt = \"...\"`",
                 ));
             }
             Ok(())
