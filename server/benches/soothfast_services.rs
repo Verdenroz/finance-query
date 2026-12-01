@@ -5,9 +5,16 @@
 //! the client side only (cache key, dispatch, parsing, JSON shaping); `alloc`
 //! counts every thread, so its numbers include the mock's allocations.
 
+use async_graphql::{Name, Variables};
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
 use finance_query_server::cache::Cache;
+use finance_query_server::graphql::{
+    self, FinanceSchema,
+    fields::{GQL_QUOTE_VALID_FIELDS, unwrap_ticker_field},
+};
+use finance_query_server::rate_limit::bench_hooks::FullLimiter;
 use finance_query_server::services::{chart, market, quote};
+use finance_query_server::{AppState, FeedHub, StreamHub};
 use mockito::{Matcher, Server, ServerGuard};
 use serde_json::json;
 use std::sync::Arc;
@@ -18,6 +25,11 @@ struct Fixture {
     _upstream: ServerGuard,
     providers: Arc<Providers>,
     cache: Cache,
+}
+
+struct GraphqlFixture {
+    _fixture: Fixture,
+    schema: FinanceSchema,
 }
 
 fn runtime() -> tokio::runtime::Runtime {
@@ -87,6 +99,20 @@ async fn yahoo_fixture() -> Fixture {
     fixture(upstream, Provider::Yahoo, Capability::QUOTE, None).await
 }
 
+async fn graphql_fixture() -> GraphqlFixture {
+    let fixture = yahoo_fixture().await;
+    let schema = graphql::build_schema(AppState {
+        cache: fixture.cache.clone(),
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: fixture.providers.clone(),
+    });
+    GraphqlFixture {
+        _fixture: fixture,
+        schema,
+    }
+}
+
 async fn fmp_fixture() -> Fixture {
     let mut upstream = Server::new_async().await;
     upstream
@@ -104,7 +130,13 @@ async fn fmp_fixture() -> Fixture {
     fixture(upstream, Provider::Fmp, Capability::MARKET, Some("bench")).await
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 317)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 317,
+    covers = "finance_query_server::services::quote::get_quote"
+)]
 async fn quote_get_quote(fx: &Fixture) {
     let value = fx
         .providers
@@ -114,7 +146,13 @@ async fn quote_get_quote(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 1191)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 1191,
+    covers = "finance_query_server::services::quote::get_quotes"
+)]
 async fn quote_get_quotes(fx: &Fixture) {
     let value = fx
         .providers
@@ -124,7 +162,13 @@ async fn quote_get_quotes(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = yahoo_fixture, alloc = 339)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = yahoo_fixture,
+    alloc = 339,
+    covers = "finance_query_server::services::chart::get_chart"
+)]
 async fn chart_get_chart(fx: &Fixture) {
     let value = fx
         .providers
@@ -143,10 +187,88 @@ async fn chart_get_chart(fx: &Fixture) {
     soothfast::keep(value);
 }
 
-#[soothfast::bench(group = "services", executor = runtime, setup = fmp_fixture, alloc = 172)]
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = fmp_fixture,
+    alloc = 172,
+    covers = "finance_query_server::services::market::get_sector_performance"
+)]
 async fn market_get_sector_performance(fx: &Fixture) {
     let value = market::get_sector_performance(&fx.cache, &fx.providers)
         .await
         .unwrap();
     soothfast::keep(value);
+}
+
+// Mirrors `GET /v2/quote/{symbol}`: the handler lives in the server binary, so
+// the bench rebuilds its query and runs it through the same schema.
+async fn rest_quote(fx: &GraphqlFixture, selection: &str) {
+    let query = format!(
+        "query GetQuote($symbol: String!, $logo: Boolean) {{ ticker(symbol: $symbol) {{ quote(logo: $logo, format: RAW) {selection} }} }}"
+    );
+    let mut variables = Variables::default();
+    variables.insert(Name::new("symbol"), "AAPL".into());
+    variables.insert(Name::new("logo"), false.into());
+    let response = fx
+        ._fixture
+        .providers
+        .scope(
+            fx.schema
+                .execute(async_graphql::Request::new(query).variables(variables)),
+        )
+        .await;
+    let data = response.data.into_json().unwrap();
+    soothfast::keep(unwrap_ticker_field(data, "quote"));
+}
+
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = graphql_fixture,
+    alloc = 1204,
+    covers = "finance_query_server::graphql::build_schema"
+)]
+async fn rest_quote_default_selection(fx: &GraphqlFixture) {
+    rest_quote(fx, &format!("{{ {} }}", GQL_QUOTE_VALID_FIELDS.join(" "))).await;
+}
+
+#[soothfast::bench(
+    group = "services",
+    executor = runtime,
+    setup = graphql_fixture,
+    alloc = 461,
+    covers = "finance_query_server::graphql::build_schema"
+)]
+async fn rest_quote_fields_subset(fx: &GraphqlFixture) {
+    rest_quote(fx, "{ symbol regularMarketPrice }").await;
+}
+
+fn full_limiter_small() -> FullLimiter {
+    FullLimiter::new(1000)
+}
+
+fn full_limiter(clients: usize) -> FullLimiter {
+    FullLimiter::new(clients as u32)
+}
+
+#[soothfast::bench(
+    group = "rate_limit",
+    setup = full_limiter_small,
+    alloc = 0,
+    covers = "finance_query_server::rate_limit::bench_hooks::FullLimiter::check_seen"
+)]
+fn rate_limit_seen_ip(limiter: &FullLimiter) {
+    soothfast::keep(limiter.check_seen());
+}
+
+#[soothfast::bench(
+    group = "rate_limit",
+    setup_sized = full_limiter,
+    sizes(1000, 5000, 10000),
+    complexity = "1",
+    covers = "finance_query_server::rate_limit::bench_hooks::FullLimiter::check_new"
+)]
+fn rate_limit_new_ip_full_table(limiter: &FullLimiter) {
+    soothfast::keep(limiter.check_new());
 }

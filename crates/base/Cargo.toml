@@ -29,6 +29,7 @@ thiserror = "2.0.18"
 
 # Date and time
 chrono = { workspace = true, features = ["serde"] }
+chrono-tz = { version = "0.10", optional = true }
 
 percent-encoding = "2"
 
@@ -54,7 +55,7 @@ prost = "0.14.3"
 base64 = "0.22"
 
 # Optional: DataFrame support
-polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "timezones", "streaming"] }
+polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-backtesting = { workspace = true, optional = true }
@@ -74,7 +75,7 @@ zip = { version = "9", optional = true, default-features = false, features = ["d
 [features]
 default = []
 # Enable DataFrame conversions with polars
-dataframe = ["dep:polars", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe"]
+dataframe = ["dep:polars", "dep:chrono-tz", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe"]
 # Enable technical analysis indicators
 indicators = ["finance-query-types/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)

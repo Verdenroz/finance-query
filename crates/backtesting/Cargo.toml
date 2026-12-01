@@ -19,8 +19,9 @@ serde_json.workspace = true
 thiserror = "2.0.18"
 chrono = { workspace = true, features = ["serde"] }
 rayon = "1"
+indexmap = { version = "2", features = ["serde"] }
 tracing.workspace = true
-polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-datetime", "dtype-date", "timezones"] }
+polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones"] }
 
 [features]
 default = []

@@ -30,7 +30,7 @@ pub fn parse_fmp_income(body: &[u8]) -> crate::Result<crate::FinancialStatement>
     Ok(crate::providers::build_financial_statement(
         "AAPL".to_string(),
         crate::StatementType::Income,
-        "annual".to_string(),
+        crate::Frequency::Annual,
         crate::Provider::Fmp,
         crate::adapters::fmp::fundamentals::pivot_financials(rows),
     ))

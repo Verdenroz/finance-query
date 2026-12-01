@@ -260,6 +260,7 @@ delegate_to_inherent!(
     crate::FactConcept,
     crate::FactsByTaxonomy,
     crate::FinancialStatement,
+    crate::GroupedBars,
     crate::LookupResults,
     crate::MarketHours,
     crate::Options,
@@ -287,6 +288,10 @@ mod tests {
     use polars::prelude::{DataFrame, DataType};
 
     use crate::{Candle, Dividend, News, Provider};
+
+    fn provider_dtype() -> DataType {
+        crate::__dataframe::enum_dtype::<Provider>().unwrap()
+    }
 
     fn schema(df: &DataFrame) -> Vec<(String, DataType)> {
         df.schema()
@@ -316,13 +321,44 @@ mod tests {
                 ("close", DataType::Float64),
                 ("volume", DataType::Float64),
                 ("adj_close", DataType::Float64),
-                ("provider_id", DataType::String),
+                ("provider_id", provider_dtype()),
             ])
         );
         assert_eq!(
-            df.column("provider_id").unwrap().str().unwrap().get(0),
-            Some(Provider::Yahoo.as_str())
+            df.column("provider_id")
+                .unwrap()
+                .cat32()
+                .unwrap()
+                .iter_str()
+                .next(),
+            Some(Some("yahoo"))
         );
+    }
+
+    #[test]
+    fn custom_provider_ids_stay_in_the_frame() {
+        let candles = [
+            Candle::__new(0, 0.0, 0.0, 0.0, 0.0, 0.0, None, Some(Provider::Yahoo)),
+            Candle::__new(
+                1,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                None,
+                Some(Provider::custom("acme")),
+            ),
+        ];
+        let df = Candle::vec_to_dataframe(&candles).unwrap();
+        let ids: Vec<_> = df
+            .column("provider_id")
+            .unwrap()
+            .cat32()
+            .unwrap()
+            .iter_str()
+            .collect();
+        assert_eq!(ids, [Some("yahoo"), Some("acme")]);
     }
 
     #[test]
@@ -433,7 +469,7 @@ mod tests {
             columns(&[
                 ("timestamp", crate::__dataframe::datetime_dtype()),
                 ("amount", DataType::Float64),
-                ("provider_id", DataType::String),
+                ("provider_id", provider_dtype()),
             ])
         );
         assert_eq!(df.column("provider_id").unwrap().null_count(), 1);
@@ -458,16 +494,18 @@ mod tests {
                 ("img", DataType::String),
                 ("time", DataType::String),
                 ("published_at", crate::__dataframe::datetime_dtype()),
-                ("provider_id", DataType::String),
+                ("provider_id", provider_dtype()),
             ])
         );
     }
 
-    #[cfg(feature = "sentiment")]
     #[test]
     fn news_frames_flatten_sentiment() {
         let sentiment = columns(&[
-            ("sentiment_label", DataType::String),
+            (
+                "sentiment_label",
+                crate::__dataframe::enum_dtype::<crate::SentimentLabel>().unwrap(),
+            ),
             ("sentiment_score", DataType::Float64),
             ("sentiment_confidence", DataType::Float64),
         ]);

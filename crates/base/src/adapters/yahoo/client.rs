@@ -496,7 +496,7 @@ impl YahooClient {
             symbol: symbol.to_string(),
             meta: chart_meta,
             candles,
-            interval: None,
+            interval: Some(interval),
             range: None,
             provider_id: Some(crate::Provider::Yahoo),
         }))
@@ -582,7 +582,7 @@ impl YahooClient {
             symbol: symbol.to_string(),
             meta: chart_meta,
             candles,
-            interval: None,
+            interval: Some(interval),
             range: None,
             provider_id: Some(crate::Provider::Yahoo),
         }))

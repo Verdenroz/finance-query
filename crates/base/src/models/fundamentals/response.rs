@@ -2,6 +2,7 @@
 //!
 //! Flattened, user-friendly financial statement response.
 
+use crate::constants::{Frequency, StatementType};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -32,10 +33,10 @@ pub struct FinancialStatement {
     pub symbol: String,
 
     /// Type of financial statement (income, balance, cashflow)
-    pub statement_type: String,
+    pub statement_type: StatementType,
 
     /// Frequency (annual or quarterly)
-    pub frequency: String,
+    pub frequency: Frequency,
 
     /// Financial data: canonical metric name -> (date -> value)
     /// Example: { "total_revenue": { "2024-09-30": 391035000000 } }
@@ -49,10 +50,11 @@ pub struct FinancialStatement {
 impl FinancialStatement {
     /// Converts the statement to a long-format polars DataFrame, one row per metric and date.
     ///
-    /// Columns are `symbol`, `statement_type`, `frequency`, `metric` (strings), `date` (Date)
-    /// and `value` (f64). `metric` holds the statement's metric name
+    /// Columns are `symbol` and `metric` (strings), `statement_type` and `frequency` (enums),
+    /// `date` (Date) and `value` (f64). `metric` holds the statement's metric name
     /// (`total_revenue`). Rows are sorted by metric, then date.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
+        use crate::__dataframe::enum_column;
         use polars::prelude::*;
 
         let rows: Vec<(&str, &str, f64)> = self
@@ -70,12 +72,14 @@ impl FinancialStatement {
             height,
             vec![
                 Series::new("symbol".into(), vec![self.symbol.as_str(); height]).into(),
-                Series::new(
+                enum_column(
                     "statement_type".into(),
-                    vec![self.statement_type.as_str(); height],
-                )
-                .into(),
-                Series::new("frequency".into(), vec![self.frequency.as_str(); height]).into(),
+                    std::iter::repeat_n(Some(&self.statement_type), height),
+                )?,
+                enum_column(
+                    "frequency".into(),
+                    std::iter::repeat_n(Some(&self.frequency), height),
+                )?,
                 Series::new(
                     "metric".into(),
                     rows.iter().map(|r| r.0).collect::<Vec<_>>(),

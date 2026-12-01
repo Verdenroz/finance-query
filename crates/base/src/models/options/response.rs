@@ -228,12 +228,16 @@ impl Options {
     /// Converts all option contracts (calls and puts) to a polars DataFrame.
     ///
     /// Flattens the contracts of every expiration in this response into a single DataFrame
-    /// with an additional `option_type` column ("call" or "put").
+    /// with a leading `symbol` column holding the underlying symbol (null when the chain has
+    /// none) and an additional
+    /// `option_type` column ("call" or "put").
     ///
     /// For separate DataFrames, use `options.calls().to_dataframe()` or
     /// `options.puts().to_dataframe()`.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use polars::prelude::*;
+        use crate::__dataframe::enum_column;
+        use crate::streaming::OptionType;
+        use ::polars::prelude::{NamedFrom, Series};
 
         let calls = self.calls();
         let puts = self.puts();
@@ -242,14 +246,26 @@ impl Options {
         let mut puts_df = puts.to_dataframe()?;
 
         // Add option_type column
-        let call_types = Series::new("option_type".into(), vec!["call"; calls.len()]);
-        let put_types = Series::new("option_type".into(), vec!["put"; puts.len()]);
+        let call_types = enum_column(
+            "option_type".into(),
+            std::iter::repeat_n(Some(&OptionType::Call), calls.len()),
+        )?;
+        let put_types = enum_column(
+            "option_type".into(),
+            std::iter::repeat_n(Some(&OptionType::Put), puts.len()),
+        )?;
 
-        calls_df.with_column(call_types.into())?;
-        puts_df.with_column(put_types.into())?;
+        calls_df.with_column(call_types)?;
+        puts_df.with_column(put_types)?;
 
         // Combine into single DataFrame
-        calls_df.vstack(&puts_df)
+        let underlying = self
+            .first_result()
+            .and_then(|r| r.underlying_symbol.as_deref());
+        let mut frame = calls_df.vstack(&puts_df)?;
+        let symbol = Series::new("symbol".into(), vec![underlying; frame.height()]);
+        frame.insert_column(0, symbol.into())?;
+        Ok(frame)
     }
 }
 
@@ -286,6 +302,20 @@ mod tests {
         assert_eq!(puts, ["P1", "P2"]);
         assert_eq!(options.calls().len(), calls.len());
         assert_eq!(options.puts().len(), puts.len());
+    }
+
+    #[cfg(feature = "dataframe")]
+    #[test]
+    fn frame_leads_with_the_underlying_symbol() {
+        let unnamed = options().to_dataframe().unwrap();
+        assert_eq!(unnamed.column("symbol").unwrap().null_count(), 3);
+
+        let mut options = options();
+        options.option_chain.result[0].underlying_symbol = Some("AAPL".into());
+        let df = options.to_dataframe().unwrap();
+        let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+        assert_eq!(df.get_column_names()[0].as_str(), "symbol");
+        assert_eq!(symbols, [Some("AAPL"); 3]);
     }
 
     #[test]

@@ -477,6 +477,10 @@ macro_rules! fetch_chart_via {
                                 .ok_or_else(|| p.not_supported(crate::providers::Operation::Chart))?
                                 .fetch_chart(&__s, __interval, __range)
                                 .await
+                                .map(|mut chart| {
+                                    chart.interval = Some(__interval);
+                                    chart
+                                })
                         }
                     })
                     .await

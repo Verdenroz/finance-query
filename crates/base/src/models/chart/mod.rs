@@ -9,6 +9,7 @@ pub use stock_bars::{PriceAdjustment, StockBar};
 mod data;
 pub mod dividend_analytics;
 pub mod events;
+mod grouped;
 pub use events::ChartEvents;
 pub mod indicators;
 mod meta;
@@ -21,6 +22,7 @@ pub use data::Chart;
 pub use dividend_analytics::DividendAnalytics;
 pub use events::{CapitalGain, Dividend, Split};
 pub use finance_query_types::Candle;
+pub use grouped::GroupedBars;
 pub use meta::ChartMeta;
 
 #[cfg(all(test, feature = "dataframe"))]

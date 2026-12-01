@@ -359,6 +359,7 @@ pub use constants::{Frequency, Interval, Region, StatementType, TimeRange, Value
 // ============================================================================
 // Response types - Top-level types returned by API methods
 // ============================================================================
+pub use models::sentiment::{Sentiment, SentimentLabel};
 pub use models::{
     calendar::{CalendarEvent, EventKind},
     chart::Chart,
@@ -396,7 +397,7 @@ pub use models::{
 };
 // Offline VADER sentiment scoring (feature-gated)
 #[cfg(feature = "sentiment")]
-pub use models::sentiment::{Sentiment, SentimentLabel, analyze as analyze_sentiment};
+pub use models::sentiment::analyze as analyze_sentiment;
 // Multi-provider capability response types (feature-gated)
 pub use models::commodities::CommodityQuote;
 pub use models::crypto::CryptoQuote;
@@ -416,7 +417,10 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // Nested types - Commonly accessed fields within response types
 // ============================================================================
 pub use models::{
-    chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
+    chart::{
+        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars,
+        Split,
+    },
     corporate::recommendation::SimilarSymbol,
     corporate::transcript::{
         Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
@@ -471,7 +475,7 @@ pub use finance_query_base::format;
 #[doc(hidden)]
 pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
-pub use finance_query_types::ToDataFrame;
+pub use finance_query_types::{FrameEnum, ToDataFrame};
 
 pub use finance_query_base::prelude;
 

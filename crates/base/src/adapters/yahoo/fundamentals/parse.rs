@@ -122,8 +122,8 @@ pub(crate) fn parse_statement(
 
     Ok(FinancialStatement {
         symbol: symbol.to_uppercase(),
-        statement_type: statement_type.as_str().to_string(),
-        frequency: frequency.as_str().to_string(),
+        statement_type,
+        frequency,
         statement,
         provider_id: None,
     })
@@ -262,8 +262,8 @@ mod tests {
 
         let statement = result.unwrap();
         assert_eq!(statement.symbol, "AAPL");
-        assert_eq!(statement.statement_type, "income");
-        assert_eq!(statement.frequency, "annual");
+        assert_eq!(statement.statement_type, StatementType::Income);
+        assert_eq!(statement.frequency, Frequency::Annual);
         assert!(statement.statement.contains_key("TotalRevenue"));
         assert!(statement.statement.contains_key("NetIncome"));
 

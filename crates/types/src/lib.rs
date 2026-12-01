@@ -9,6 +9,7 @@ mod chart;
 pub mod constants;
 #[cfg(feature = "dataframe")]
 mod dataframe;
+mod frame_enum;
 #[cfg(feature = "indicators")]
 pub mod indicators;
 #[doc(hidden)]
@@ -17,6 +18,7 @@ mod provider;
 
 pub use capability::Capability;
 pub use chart::{Candle, Dividend};
+pub use frame_enum::FrameEnum;
 pub use provider::{CustomId, Provider};
 
 #[cfg(feature = "dataframe")]

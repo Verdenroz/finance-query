@@ -105,7 +105,7 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     macro_rules! deserialize_module {
         ($name:expr) => {
             data.get($name).and_then(|v| {
-                serde_json::from_value(v.clone())
+                serde::Deserialize::deserialize(v)
                     .inspect_err(|e| {
                         tracing::warn!(target: log_target!(), symbol, module = $name, error = %e, "quoteSummary module failed to parse");
                     })

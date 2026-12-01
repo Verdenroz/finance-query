@@ -11,7 +11,8 @@ use crate::portfolio::PortfolioResult;
 use crate::result::dataframe::datetimes;
 use crate::result::{EquityPoint, PerformanceMetrics};
 use crate::walk_forward::WalkForwardReport;
-use finance_query_types::__dataframe::Columns;
+use finance_query_types::__dataframe::{Columns, enum_column};
+use finance_query_types::impl_frame_enum;
 
 fn column<U>(name: &str, values: Vec<U>) -> Column
 where
@@ -19,6 +20,30 @@ where
 {
     Series::new(name.into(), values).into()
 }
+
+enum Sample {
+    InSample,
+    OutOfSample,
+}
+
+impl_frame_enum!(Sample {
+    InSample => "in_sample",
+    OutOfSample => "out_of_sample",
+});
+
+enum SimulatedMetric {
+    TotalReturnDist,
+    MaxDrawdown,
+    SharpeRatio,
+    ProfitFactor,
+}
+
+impl_frame_enum!(SimulatedMetric {
+    TotalReturnDist => "total_return_dist",
+    MaxDrawdown => "max_drawdown",
+    SharpeRatio => "sharpe_ratio",
+    ProfitFactor => "profit_factor",
+});
 
 fn sorted<V>(map: &HashMap<String, V>) -> Vec<(&String, &V)> {
     let mut entries: Vec<_> = map.iter().collect();
@@ -72,14 +97,14 @@ impl ComparisonReport {
 impl MonteCarloResult {
     /// Converts the metric distributions to a polars DataFrame, one row per metric.
     ///
-    /// Columns are `metric` (string: `total_return_dist`, `max_drawdown`, `sharpe_ratio`,
+    /// Columns are `metric` (enum: `total_return_dist`, `max_drawdown`, `sharpe_ratio`,
     /// `profit_factor`) and `p5`, `p25`, `p50`, `p75`, `p95`, `mean` (f64).
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let stats = [
-            ("total_return_dist", &self.total_return_dist),
-            ("max_drawdown", &self.max_drawdown),
-            ("sharpe_ratio", &self.sharpe_ratio),
-            ("profit_factor", &self.profit_factor),
+            (SimulatedMetric::TotalReturnDist, &self.total_return_dist),
+            (SimulatedMetric::MaxDrawdown, &self.max_drawdown),
+            (SimulatedMetric::SharpeRatio, &self.sharpe_ratio),
+            (SimulatedMetric::ProfitFactor, &self.profit_factor),
         ];
         let stat = |get: fn(&crate::monte_carlo::PercentileStats) -> f64| {
             stats.iter().map(|(_, s)| get(s)).collect::<Vec<_>>()
@@ -87,7 +112,7 @@ impl MonteCarloResult {
         DataFrame::new(
             stats.len(),
             vec![
-                column("metric", stats.iter().map(|(name, _)| *name).collect()),
+                enum_column("metric".into(), stats.iter().map(|(name, _)| Some(name)))?,
                 column("p5", stat(|s| s.p5)),
                 column("p25", stat(|s| s.p25)),
                 column("p50", stat(|s| s.p50)),
@@ -102,12 +127,11 @@ impl MonteCarloResult {
 impl PortfolioResult {
     /// Converts the per-symbol metrics to a polars DataFrame, one row per symbol.
     ///
-    /// Columns are `symbol` (string, sorted ascending) followed by the
+    /// Columns are `symbol` (string, in input order) followed by the
     /// [`PerformanceMetrics`] columns. An empty portfolio keeps the schema.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        let symbols = sorted(&self.symbols);
-        let metrics: Vec<_> = symbols.iter().map(|(_, r)| &r.metrics).collect();
-        let names = symbols.iter().map(|(s, _)| s.as_str()).collect();
+        let metrics: Vec<_> = self.symbols.values().map(|r| &r.metrics).collect();
+        let names = self.symbols.keys().map(String::as_str).collect();
         metrics_rows(vec![column("symbol", names)], &metrics)
     }
 
@@ -121,7 +145,7 @@ impl PortfolioResult {
     /// Converts the allocation history to a long-format polars DataFrame.
     ///
     /// Columns are `timestamp` (datetime, UTC), `asset` (string, `cash` or a symbol) and `value`
-    /// (f64). Each snapshot emits `cash` first, then its positions sorted by symbol.
+    /// (f64). Each snapshot emits `cash` first, then its positions in input symbol order.
     pub fn allocation_dataframe(&self) -> PolarsResult<DataFrame> {
         let rows = self
             .allocation_history
@@ -137,7 +161,7 @@ impl PortfolioResult {
             timestamps.push(snapshot.timestamp);
             assets.push("cash");
             values.push(snapshot.cash);
-            for (symbol, value) in sorted(&snapshot.positions) {
+            for (symbol, value) in &snapshot.positions {
                 timestamps.push(snapshot.timestamp);
                 assets.push(symbol.as_str());
                 values.push(*value);
@@ -196,7 +220,7 @@ impl OptimizationReport {
 impl WalkForwardReport {
     /// Converts the window results to a polars DataFrame, two rows per window.
     ///
-    /// Columns are `window` (u64), `sample` (string, `in_sample` then `out_of_sample`)
+    /// Columns are `window` (u64), `sample` (enum, `in_sample` then `out_of_sample`)
     /// followed by the [`PerformanceMetrics`] columns.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let mut windows = Vec::new();
@@ -204,8 +228,8 @@ impl WalkForwardReport {
         let mut metrics = Vec::new();
         for w in &self.windows {
             for (sample, result) in [
-                ("in_sample", &w.in_sample),
-                ("out_of_sample", &w.out_of_sample),
+                (Sample::InSample, &w.in_sample),
+                (Sample::OutOfSample, &w.out_of_sample),
             ] {
                 windows.push(w.window as u64);
                 samples.push(sample);
@@ -213,7 +237,10 @@ impl WalkForwardReport {
             }
         }
         metrics_rows(
-            vec![column("window", windows), column("sample", samples)],
+            vec![
+                column("window", windows),
+                enum_column("sample".into(), samples.iter().map(Some))?,
+            ],
             &metrics,
         )
     }
@@ -234,15 +261,15 @@ impl WalkForwardReport {
 impl ParetoReport {
     /// Converts the front's scores to a long-format polars DataFrame.
     ///
-    /// Columns are `point` (u64, 1-based position in the front), `objective` (string, the
-    /// `OptimizeMetric` variant name) and `score` (f64), one row per point and objective.
+    /// Columns are `point` (u64, 1-based position in the front), `objective` (enum, the
+    /// `OptimizeMetric` in snake_case) and `score` (f64), one row per point and objective.
     /// Scores are the optimizer's maximised values, so `MinDrawdown` is the negated drawdown.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let (mut points, mut objectives, mut scores) = (Vec::new(), Vec::new(), Vec::new());
         for (point, p) in (1u64..).zip(&self.front) {
             for (objective, score) in self.objectives.iter().zip(&p.scores) {
                 points.push(point);
-                objectives.push(format!("{objective:?}"));
+                objectives.push(objective);
                 scores.push(*score);
             }
         }
@@ -250,7 +277,7 @@ impl ParetoReport {
             scores.len(),
             vec![
                 column("point", points),
-                column("objective", objectives),
+                enum_column("objective".into(), objectives.into_iter().map(Some))?,
                 column("score", scores),
             ],
         )
@@ -275,6 +302,7 @@ impl ParetoReport {
 mod tests {
     use std::collections::HashMap;
 
+    use indexmap::IndexMap;
     use polars::prelude::DataType;
 
     use super::*;
@@ -343,7 +371,7 @@ mod tests {
     #[test]
     fn portfolio_frames() {
         let report = PortfolioResult {
-            symbols: HashMap::from([("B".to_string(), result()), ("A".to_string(), result())]),
+            symbols: IndexMap::from([("B".to_string(), result()), ("A".to_string(), result())]),
             portfolio_equity_curve: vec![equity_point(1, 100.0, 0.0), equity_point(2, 90.0, 0.1)],
             portfolio_metrics: result().metrics,
             initial_capital: 100.0,
@@ -351,7 +379,7 @@ mod tests {
             allocation_history: vec![AllocationSnapshot {
                 timestamp: 1,
                 cash: 10.0,
-                positions: HashMap::from([("B".to_string(), 2.0), ("A".to_string(), 1.0)]),
+                positions: IndexMap::from([("B".to_string(), 2.0), ("A".to_string(), 1.0)]),
             }],
         };
 
@@ -361,7 +389,7 @@ mod tests {
         assert_eq!(names(&df)[..2], ["symbol", "total_return"]);
         assert_eq!(
             df.column("symbol").unwrap().str().unwrap().get(0),
-            Some("A")
+            Some("B")
         );
         assert_eq!(report.equity_dataframe().unwrap().height(), 2);
 
@@ -389,13 +417,13 @@ mod tests {
             .iter()
             .map(Option::unwrap)
             .collect();
-        assert_eq!(assets, ["cash", "A", "B"]);
+        assert_eq!(assets, ["cash", "B", "A"]);
     }
 
     #[test]
     fn empty_portfolio_keeps_schema() {
         let mut report = PortfolioResult {
-            symbols: HashMap::new(),
+            symbols: IndexMap::new(),
             portfolio_equity_curve: vec![],
             portfolio_metrics: result().metrics,
             initial_capital: 0.0,
@@ -428,7 +456,7 @@ mod tests {
             names(&df),
             ["metric", "p5", "p25", "p50", "p75", "p95", "mean"]
         );
-        assert_eq!(dtypes(&df)[0], DataType::String);
+        assert!(matches!(dtypes(&df)[0], DataType::Enum(..)));
         assert_eq!(dtypes(&df)[1], DataType::Float64);
         assert_eq!(df.height(), 4);
         assert_eq!(df.column("p50").unwrap().f64().unwrap().get(2), Some(5.0));
@@ -496,9 +524,9 @@ mod tests {
         let samples: Vec<_> = df
             .column("sample")
             .unwrap()
-            .str()
+            .cat8()
             .unwrap()
-            .iter()
+            .iter_str()
             .map(Option::unwrap)
             .collect();
         assert_eq!(
@@ -533,14 +561,18 @@ mod tests {
 
         let df = report.to_dataframe().unwrap();
         assert_eq!(names(&df), ["point", "objective", "score"]);
-        assert_eq!(
-            dtypes(&df),
-            [DataType::UInt64, DataType::String, DataType::Float64]
-        );
+        assert_eq!(dtypes(&df)[0], DataType::UInt64);
+        assert!(matches!(dtypes(&df)[1], DataType::Enum(..)));
+        assert_eq!(dtypes(&df)[2], DataType::Float64);
         assert_eq!(df.height(), 4);
         assert_eq!(
-            df.column("objective").unwrap().str().unwrap().get(1),
-            Some("SharpeRatio")
+            df.column("objective")
+                .unwrap()
+                .cat8()
+                .unwrap()
+                .iter_str()
+                .nth(1),
+            Some(Some("sharpe_ratio"))
         );
         assert_eq!(report.params_dataframe().unwrap().height(), 2);
 

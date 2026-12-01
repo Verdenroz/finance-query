@@ -184,8 +184,17 @@ impl CalendarDetail {
 }
 
 #[cfg(feature = "dataframe")]
-impl CalendarDetail {
-    fn type_name(&self) -> &'static str {
+impl finance_query_types::FrameEnum for CalendarDetail {
+    const VARIANTS: &'static [&'static str] = &[
+        "earnings",
+        "ipo",
+        "dividend",
+        "split",
+        "market_holiday",
+        "economic",
+    ];
+
+    fn frame_value(&self) -> &'static str {
         match self {
             Self::Earnings { .. } => "earnings",
             Self::Ipo { .. } => "ipo",
@@ -201,7 +210,7 @@ impl CalendarDetail {
 impl MarketCalendarEntry {
     /// Converts the entries to a polars DataFrame, one row per entry.
     ///
-    /// Columns are `symbol` and `event_type` (strings) and `date` (`Date`,
+    /// Columns are `symbol` (string), `event_type` (an enum of the entry kinds) and `date` (`Date`,
     /// from the leading `YYYY-MM-DD`), then one nullable column per detail field,
     /// null for the event types without it. Date-like fields are `Date` columns
     /// and an earnings release's `time` is `time_of_day`.
@@ -225,14 +234,10 @@ impl MarketCalendarEntry {
                     "date".into(),
                     entries.iter().map(|e| e.date.as_deref()),
                 ),
-                Series::new(
+                crate::__dataframe::enum_column(
                     "event_type".into(),
-                    entries
-                        .iter()
-                        .map(|e| e.detail.type_name())
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                    entries.iter().map(|e| Some(&e.detail)),
+                )?,
                 payload_column!(entries, detail, CalendarDetail, eps: f64, Earnings),
                 payload_column!(entries, detail, CalendarDetail, eps_estimated: f64, Earnings),
                 payload_column!(entries, detail, CalendarDetail, revenue: f64, Earnings),

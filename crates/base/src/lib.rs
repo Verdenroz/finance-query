@@ -225,6 +225,7 @@ pub use constants::{Frequency, Interval, Region, StatementType, TimeRange, Value
 // ============================================================================
 // Response types - Top-level types returned by API methods
 // ============================================================================
+pub use models::sentiment::{Sentiment, SentimentLabel};
 pub use models::{
     calendar::{CalendarEvent, EventKind},
     chart::Chart,
@@ -262,7 +263,7 @@ pub use models::{
 };
 // Offline VADER sentiment scoring (feature-gated)
 #[cfg(feature = "sentiment")]
-pub use models::sentiment::{Sentiment, SentimentLabel, analyze as analyze_sentiment};
+pub use models::sentiment::analyze as analyze_sentiment;
 // Multi-provider capability response types (feature-gated)
 pub use models::commodities::CommodityQuote;
 pub use models::crypto::CryptoQuote;
@@ -282,7 +283,10 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // Nested types - Commonly accessed fields within response types
 // ============================================================================
 pub use models::{
-    chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
+    chart::{
+        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars,
+        Split,
+    },
     corporate::recommendation::SimilarSymbol,
     corporate::transcript::{
         Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,
@@ -359,7 +363,7 @@ mod dataframe;
 #[doc(hidden)]
 pub use finance_query_types::__dataframe;
 #[cfg(feature = "dataframe")]
-pub use finance_query_types::ToDataFrame;
+pub use finance_query_types::{FrameEnum, ToDataFrame};
 
 /// Traits to import for method syntax on collections.
 ///
@@ -496,6 +500,14 @@ pub mod __bench {
         PricingData::from_base64(encoded)
             .ok()
             .map(PriceUpdate::from)
+    }
+
+    /// Run a Yahoo WebSocket text frame through the stream handler and return
+    /// the update it broadcast.
+    pub fn handle_text_frame(text: &str) -> Option<PriceUpdate> {
+        let (tx, mut rx) = tokio::sync::broadcast::channel(1);
+        crate::streaming::yahoo::handle_text_message(text, &tx).ok()?;
+        rx.try_recv().ok()
     }
 
     /// Parse a Yahoo batch-quote body and convert each row to a [`Quote`].

@@ -41,6 +41,12 @@ impl StatementType {
     }
 }
 
+crate::impl_frame_enum!(StatementType {
+    Income => "income",
+    Balance => "balance",
+    CashFlow => "cashflow",
+});
+
 impl std::str::FromStr for StatementType {
     type Err = ();
 

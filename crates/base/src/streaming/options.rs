@@ -46,8 +46,10 @@ impl Greeks {
 #[non_exhaustive]
 pub struct OptionContractUpdate {
     /// OCC contract symbol (e.g. `"O:AAPL250117C00150000"`).
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "symbol"))]
     pub contract_symbol: String,
     /// Underlying symbol parsed from the contract (e.g. `"AAPL"`).
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "underlying_symbol"))]
     pub underlying: String,
     /// Expiration date as a Unix timestamp (seconds).
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
@@ -69,8 +71,10 @@ pub struct OptionContractUpdate {
     /// Last traded size.
     pub last_size: Option<f64>,
     /// Day volume, when the snapshot supplies it.
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub volume: Option<i64>,
     /// Open interest, from the snapshot refresh.
+    #[cfg_attr(feature = "dataframe", dataframe(float))]
     pub open_interest: Option<i64>,
     /// Implied volatility, from the snapshot refresh.
     pub implied_volatility: Option<f64>,
@@ -78,7 +82,10 @@ pub struct OptionContractUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub greeks: Option<Greeks>,
     /// Event timestamp (milliseconds).
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero))]
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+    )]
     pub time: i64,
 }
 

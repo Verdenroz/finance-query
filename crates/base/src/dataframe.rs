@@ -104,7 +104,10 @@ mod tests {
             ("pivot_points_pivot", DataType::Float64),
             ("fibonacci_pivot_points_r3", DataType::Float64),
             ("heikin_ashi_close", DataType::Float64),
-            ("heikin_ashi_provider_id", DataType::String),
+            (
+                "heikin_ashi_provider_id",
+                crate::__dataframe::enum_dtype::<finance_query_types::Provider>().unwrap(),
+            ),
             ("zigzag_last_pivot_index", DataType::UInt64),
             ("zigzag_last_pivot_is_high", DataType::Boolean),
             ("fibonacci_retracement_50_level_61_8", DataType::Float64),

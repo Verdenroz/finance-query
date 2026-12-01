@@ -1,5 +1,5 @@
-use super::{Dividend, DividendAnalytics, StockBar};
-use crate::models::dataframe_test_util::{columns, micros};
+use super::{Chart, Dividend, DividendAnalytics, GroupedBars, StockBar};
+use crate::models::dataframe_test_util::{columns, days, micros};
 use serde_json::json;
 
 #[test]
@@ -37,10 +37,10 @@ fn dividend_analytics_flattens_both_payments() {
         "cagr:f64",
         "last_payment_timestamp:datetime[μs, UTC]",
         "last_payment_amount:f64",
-        "last_payment_provider_id:str",
+        "last_payment_provider_id:cat",
         "first_payment_timestamp:datetime[μs, UTC]",
         "first_payment_amount:f64",
-        "first_payment_provider_id:str",
+        "first_payment_provider_id:cat",
     ];
     let df = analytics.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -60,4 +60,81 @@ fn dividend_analytics_flattens_both_payments() {
     let empty = <DividendAnalytics>::vec_to_dataframe(&[]).unwrap();
     assert_eq!(columns(&empty), expected);
     assert_eq!(empty.height(), 0);
+}
+
+fn daily_chart(zone: Option<&str>, interval: &str) -> Chart {
+    serde_json::from_value(json!({
+        "symbol": "7203.T",
+        "meta": {"symbol": "7203.T", "exchangeTimezoneName": zone},
+        "interval": interval,
+        "candles": [
+            {"timestamp": 1_704_380_400, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn daily_chart_frame_has_the_exchange_local_date() {
+    let tokyo = daily_chart(Some("Asia/Tokyo"), "1d")
+        .to_dataframe()
+        .unwrap();
+    assert_eq!(
+        columns(&tokyo)[..3],
+        ["symbol:str", "timestamp:datetime[μs, UTC]", "date:date"]
+    );
+    assert_eq!(days(&tokyo, "date"), Some(19_727));
+
+    let utc = daily_chart(None, "1wk").to_dataframe().unwrap();
+    assert_eq!(days(&utc, "date"), Some(19_726));
+}
+
+#[test]
+fn grouped_bars_frame_leads_with_the_ticker() {
+    let candle = |timestamp| {
+        serde_json::from_value(json!({
+            "timestamp": timestamp, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0
+        }))
+        .unwrap()
+    };
+    let bars = GroupedBars(vec![("B".into(), candle(2)), ("A".into(), candle(1))]);
+    let df = bars.to_dataframe().unwrap();
+    assert_eq!(
+        columns(&df)[..2],
+        ["symbol:str", "timestamp:datetime[μs, UTC]"]
+    );
+    let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+    assert_eq!(symbols, [Some("B"), Some("A")]);
+
+    let empty = GroupedBars::default().to_dataframe().unwrap();
+    assert_eq!(columns(&empty), columns(&df));
+    assert_eq!(empty.height(), 0);
+}
+
+#[test]
+fn intraday_chart_frame_has_no_date() {
+    let df = daily_chart(Some("Asia/Tokyo"), "5m")
+        .to_dataframe()
+        .unwrap();
+    assert!(df.column("date").is_err());
+}
+
+#[test]
+fn chart_frame_leads_with_its_symbol() {
+    let chart: Chart = serde_json::from_value(json!({
+        "symbol": "AAPL",
+        "meta": {"symbol": "AAPL"},
+        "candles": [
+            {"timestamp": 1, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0},
+            {"timestamp": 2, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}
+        ]
+    }))
+    .unwrap();
+    let df = chart.to_dataframe().unwrap();
+    assert_eq!(
+        columns(&df)[..2],
+        ["symbol:str", "timestamp:datetime[μs, UTC]"]
+    );
+    let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+    assert_eq!(symbols, [Some("AAPL"), Some("AAPL")]);
 }

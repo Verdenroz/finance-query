@@ -12,7 +12,7 @@ use crate::models::chart::{Candle, CapitalGain, Chart, Dividend, Split};
 use crate::models::corporate::news::News;
 use crate::models::corporate::recommendation::SimilarSymbol;
 use crate::models::fundamentals::FinancialStatement;
-use crate::models::options::{Contracts, Options};
+use crate::models::options::Contracts;
 use polars::prelude::{DataFrame, NamedFrom, PolarsResult, Series};
 use std::collections::BTreeMap;
 
@@ -56,11 +56,16 @@ impl BatchChartsResponse {
     ///
     /// Columns are `symbol` followed by the columns of `Chart::to_dataframe`.
     /// Rows are grouped by symbol in input order, candles in chart order.
-    /// Failed symbols in `errors` are omitted.
+    /// Failed symbols in `errors` are omitted. If any chart is daily-or-longer, every row carries
+    /// the `date` column of `Chart::to_dataframe`; a frame with no charts has the intraday columns.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        stack_keyed("symbol", &self.charts, Chart::to_dataframe, || {
-            Candle::vec_to_dataframe(&[])
-        })
+        let daily = self.charts.values().any(Chart::is_daily_or_longer);
+        stack_keyed(
+            "symbol",
+            &self.charts,
+            |chart| chart.frame(daily)?.drop("symbol"),
+            || Candle::vec_to_dataframe(&[]),
+        )
     }
 }
 
@@ -138,8 +143,8 @@ impl BatchFinancialsResponse {
             || {
                 FinancialStatement {
                     symbol: String::new(),
-                    statement_type: String::new(),
-                    frequency: String::new(),
+                    statement_type: crate::constants::StatementType::Income,
+                    frequency: crate::constants::Frequency::Annual,
                     statement: BTreeMap::new(),
                     provider_id: None,
                 }
@@ -189,12 +194,17 @@ impl BatchOptionsResponse {
     /// including `option_type`. Rows are grouped by symbol in input order.
     /// Failed symbols in `errors` are omitted.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        stack_keyed("symbol", &self.options, Options::to_dataframe, || {
-            let mut frame = Contracts(Vec::new()).to_dataframe()?;
-            let option_type = Series::new("option_type".into(), Vec::<&str>::new());
-            frame.with_column(option_type.into())?;
-            Ok(frame)
-        })
+        stack_keyed(
+            "symbol",
+            &self.options,
+            |options| options.to_dataframe()?.drop("symbol"),
+            || {
+                let mut frame = Contracts(Vec::new()).to_dataframe()?;
+                let option_type = Series::new("option_type".into(), Vec::<&str>::new());
+                frame.with_column(option_type.into())?;
+                Ok(frame)
+            },
+        )
     }
 }
 
@@ -436,6 +446,40 @@ mod tests {
         assert_eq!(names(&df)[..2], ["symbol", "timestamp"]);
         assert_eq!(df.column("close").unwrap().dtype(), &DataType::Float64);
         assert_eq!(df.height(), 0);
+    }
+
+    #[test]
+    fn daily_charts_stack_with_date_even_when_one_lacks_an_interval() {
+        let chart = |symbol: &str, interval: Option<&str>, zone: &str| {
+            serde_json::json!({
+                "symbol": symbol,
+                "meta": {"symbol": symbol, "exchangeTimezoneName": zone},
+                "interval": interval,
+                "candles": [{
+                    "timestamp": 1_704_380_400,
+                    "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0
+                }]
+            })
+        };
+        let batch: BatchChartsResponse = response(serde_json::json!({
+            "charts": {
+                "7203.T": chart("7203.T", Some("1d"), "Asia/Tokyo"),
+                "AAPL": chart("AAPL", None, "Not/AZone")
+            },
+            "errors": {}
+        }));
+        let df = batch.to_dataframe().unwrap();
+
+        assert_eq!(names(&df)[..3], ["symbol", "timestamp", "date"]);
+        let days: Vec<_> = df
+            .column("date")
+            .unwrap()
+            .date()
+            .unwrap()
+            .phys
+            .iter()
+            .collect();
+        assert_eq!(days, [Some(19_727), Some(19_726)]);
     }
 
     #[test]

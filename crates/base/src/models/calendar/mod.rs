@@ -114,8 +114,16 @@ impl CalendarEvent {
 }
 
 #[cfg(feature = "dataframe")]
-impl EventKind {
-    fn type_name(&self) -> &'static str {
+impl finance_query_types::FrameEnum for EventKind {
+    const VARIANTS: &'static [&'static str] = &[
+        "earnings",
+        "ex_dividend",
+        "dividend_payment",
+        "options_expiration",
+        "economic_release",
+    ];
+
+    fn frame_value(&self) -> &'static str {
         match self {
             Self::Earnings { .. } => "earnings",
             Self::ExDividend { .. } => "ex_dividend",
@@ -131,18 +139,19 @@ impl EventKind {
 impl CalendarEvent {
     /// Converts the events to a polars DataFrame, one row per event.
     ///
-    /// Columns are `timestamp` (`Datetime(us, UTC)`), `date` (`Date`), `symbol`
-    /// and `event_type` (strings), then one nullable column per payload field
+    /// Columns are `timestamp` (`Datetime(us, UTC)`), `date` (`Date`), `symbol` (string)
+    /// and `event_type` (an enum of the event kinds), then one nullable column per payload field
     /// (`eps_estimate_low`, `eps_estimate_avg`, `eps_estimate_high`,
-    /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, and
-    /// with the `fred` feature `name` and `series_id`), null for the event
-    /// types without it.
+    /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, `name`
+    /// and `series_id`), null for the event types without it. `name` and
+    /// `series_id` are always present and null without the `fred` feature.
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use crate::__dataframe::{EpochUnit, epoch_datetime, str_date};
+        use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, str_date};
         use polars::prelude::*;
 
+        let (name, series_id) = release_fields(events);
         DataFrame::new(
             events.len(),
             vec![
@@ -161,14 +170,7 @@ impl CalendarEvent {
                         .collect::<Vec<_>>(),
                 )
                 .into(),
-                Series::new(
-                    "event_type".into(),
-                    events
-                        .iter()
-                        .map(|e| e.event.type_name())
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                enum_column("event_type".into(), events.iter().map(|e| Some(&e.event)))?,
                 payload_column!(events, event, EventKind, eps_estimate_low: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_avg: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_high: f64, Earnings),
@@ -198,32 +200,8 @@ impl CalendarEvent {
                         .collect::<Vec<_>>(),
                 )
                 .into(),
-                #[cfg(feature = "fred")]
-                Series::new(
-                    "name".into(),
-                    events
-                        .iter()
-                        .map(|e| match &e.event {
-                            EventKind::EconomicRelease { name, .. } => Some(name.as_str()),
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
-                #[cfg(feature = "fred")]
-                Series::new(
-                    "series_id".into(),
-                    events
-                        .iter()
-                        .map(|e| match &e.event {
-                            EventKind::EconomicRelease { series_id, .. } => {
-                                Some(series_id.as_str())
-                            }
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                Series::new("name".into(), name).into(),
+                Series::new("series_id".into(), series_id).into(),
             ],
         )
     }
@@ -232,6 +210,24 @@ impl CalendarEvent {
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         Self::vec_to_dataframe(std::slice::from_ref(self))
     }
+}
+
+#[cfg(all(feature = "dataframe", feature = "fred"))]
+fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
+    events
+        .iter()
+        .map(|e| match &e.event {
+            EventKind::EconomicRelease { name, series_id } => {
+                (Some(name.as_str()), Some(series_id.as_str()))
+            }
+            _ => (None, None),
+        })
+        .unzip()
+}
+
+#[cfg(all(feature = "dataframe", not(feature = "fred")))]
+fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
+    (vec![None; events.len()], vec![None; events.len()])
 }
 
 /// Format a Unix-second timestamp as an ISO `YYYY-MM-DD` UTC date string.

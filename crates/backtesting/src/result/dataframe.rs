@@ -1,7 +1,7 @@
 //! Polars conversions for backtest results.
 
 use super::{BacktestResult, EquityPoint};
-use finance_query_types::__dataframe::{EpochUnit, epoch_datetime};
+use finance_query_types::__dataframe::{EpochUnit, enum_column, epoch_datetime};
 use polars::prelude::{Column, DataFrame, NamedFrom, PolarsResult, Series};
 
 fn series<T, U>(name: &str, items: &[T], get: impl Fn(&T) -> U) -> Column
@@ -30,7 +30,7 @@ impl BacktestResult {
 
     /// Converts the trade log to a polars DataFrame, one row per trade, in log order.
     ///
-    /// Columns are `side` (string, `LONG` or `SHORT`), `entry_timestamp`, `exit_timestamp`
+    /// Columns are `side` (enum, `long` or `short`), `entry_timestamp`, `exit_timestamp`
     /// (datetime, UTC), `entry_price`, `exit_price`, `quantity`, `entry_quantity`, `commission`,
     /// `transaction_tax`, `pnl`, `net_return`, `dividend_income`, `unreinvested_dividends`,
     /// `financing_cost` (f64), `is_partial` (bool) and `scale_sequence` (u64). Entry and exit
@@ -40,7 +40,7 @@ impl BacktestResult {
         DataFrame::new(
             t.len(),
             vec![
-                series("side", t, |x| x.side.as_str()),
+                enum_column("side".into(), t.iter().map(|x| Some(&x.side)))?,
                 datetimes("entry_timestamp", t, |x| x.entry_timestamp),
                 datetimes("exit_timestamp", t, |x| x.exit_timestamp),
                 series("entry_price", t, |x| x.entry_price),
@@ -62,8 +62,8 @@ impl BacktestResult {
 
     /// Converts the generated signals to a polars DataFrame, one row per signal.
     ///
-    /// Columns are `timestamp` (datetime, UTC), `price` (f64), `direction` (string, the
-    /// `SignalDirection` display name), `strength` (f64), `reason` (nullable string)
+    /// Columns are `timestamp` (datetime, UTC), `price` (f64), `direction` (enum, a
+    /// `SignalDirection` in snake_case), `strength` (f64), `reason` (nullable string)
     /// and `executed` (bool). Tags are not included.
     pub fn signals_dataframe(&self) -> PolarsResult<DataFrame> {
         let s = &self.signals;
@@ -72,7 +72,7 @@ impl BacktestResult {
             vec![
                 datetimes("timestamp", s, |x| x.timestamp),
                 series("price", s, |x| x.price),
-                series("direction", s, |x| x.direction.as_str()),
+                enum_column("direction".into(), s.iter().map(|x| Some(&x.direction)))?,
                 series("strength", s, |x| x.strength),
                 Series::new(
                     "reason".into(),
@@ -156,7 +156,10 @@ mod tests {
                 "scale_sequence",
             ]
         );
-        assert_eq!(df.column("side").unwrap().dtype(), &DataType::String);
+        assert!(matches!(
+            df.column("side").unwrap().dtype(),
+            DataType::Enum(..)
+        ));
         assert_eq!(
             df.column("entry_timestamp").unwrap().dtype(),
             &finance_query_types::__dataframe::datetime_dtype()
@@ -170,12 +173,12 @@ mod tests {
         let sides: Vec<_> = df
             .column("side")
             .unwrap()
-            .str()
+            .cat8()
             .unwrap()
-            .iter()
+            .iter_str()
             .map(Option::unwrap)
             .collect();
-        assert_eq!(sides, ["LONG", "SHORT"]);
+        assert_eq!(sides, ["long", "short"]);
     }
 
     #[test]
@@ -201,13 +204,16 @@ mod tests {
                 "executed"
             ]
         );
-        assert_eq!(df.column("direction").unwrap().dtype(), &DataType::String);
+        assert!(matches!(
+            df.column("direction").unwrap().dtype(),
+            DataType::Enum(..)
+        ));
         assert_eq!(df.column("executed").unwrap().dtype(), &DataType::Boolean);
         let reason = df.column("reason").unwrap().str().unwrap();
         assert_eq!(reason.get(0), Some("cross"));
         assert_eq!(reason.get(1), None);
-        let direction = df.column("direction").unwrap().str().unwrap();
-        assert_eq!(direction.get(1), Some("EXIT"));
+        let direction = df.column("direction").unwrap().cat8().unwrap();
+        assert_eq!(direction.iter_str().nth(1), Some(Some("exit")));
     }
 
     #[test]

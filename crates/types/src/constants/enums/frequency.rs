@@ -39,6 +39,11 @@ impl Frequency {
     }
 }
 
+crate::impl_frame_enum!(Frequency {
+    Annual => "annual",
+    Quarterly => "quarterly",
+});
+
 impl std::str::FromStr for Frequency {
     type Err = ();
 

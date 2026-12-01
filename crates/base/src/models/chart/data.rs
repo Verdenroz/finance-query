@@ -44,14 +44,56 @@ pub struct Chart {
 impl Chart {
     /// Converts the candles to a polars DataFrame.
     ///
-    /// Each candle becomes a row with columns for timestamp, open, high, low, close, volume,
-    /// adj_close and provider_id.
+    /// Each candle becomes a row with columns for symbol, timestamp, open, high, low, close,
+    /// volume, adj_close and provider_id. `symbol` repeats the chart's symbol, so frames of
+    /// several charts can be stacked and told apart.
+    ///
+    /// Daily-or-longer charts (`1d`, `5d`, `1wk`, `1mo`, `3mo`) add a `date` column after
+    /// `timestamp`: the trading date in the exchange's own time zone
+    /// ([`ChartMeta::exchange_timezone_name`], UTC when absent or unrecognised), since a bar that opens at
+    /// 09:00 in Tokyo has a UTC `timestamp` on the previous day. Intraday charts have no
+    /// `date` column, so the schema depends on the interval.
     ///
     /// `provider_id` is the provider that served each candle (e.g. `"yahoo"`), null when
     /// unknown. It repeats the chart's own [`provider_id`](Self::provider_id), so a join
     /// of two chart frames duplicates the column; drop or rename it before joining.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        Candle::vec_to_dataframe(&self.candles)
+        self.frame(self.is_daily_or_longer())
+    }
+
+    pub(crate) fn is_daily_or_longer(&self) -> bool {
+        self.interval
+            .is_some_and(|interval| interval.duration_secs() >= 86_400)
+    }
+
+    /// The frame with or without the `date` column, so a batch can give every chart one schema.
+    pub(crate) fn frame(
+        &self,
+        with_date: bool,
+    ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
+        use ::polars::prelude::{Int32Chunked, IntoSeries, NewChunkedArray};
+
+        let mut frame = Candle::vec_to_dataframe(&self.candles)?;
+        if with_date {
+            let zone: Option<chrono_tz::Tz> = self
+                .meta
+                .exchange_timezone_name
+                .as_deref()
+                .and_then(|name| name.parse().ok());
+            let days = self.candles.iter().map(|candle| {
+                let instant = chrono::DateTime::from_timestamp(candle.timestamp, 0)?;
+                let date = match zone {
+                    Some(zone) => instant.with_timezone(&zone).date_naive(),
+                    None => instant.date_naive(),
+                };
+                Some((date - chrono::NaiveDate::default()).num_days() as i32)
+            });
+            let date = Int32Chunked::from_iter_options("date".into(), days)
+                .into_date()
+                .into_series();
+            frame.insert_column(1, date.into())?;
+        }
+        crate::__dataframe::with_leading_column(frame, "symbol", &self.symbol)
     }
 }
 

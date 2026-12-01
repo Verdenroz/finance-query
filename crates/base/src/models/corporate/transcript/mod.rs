@@ -181,9 +181,14 @@ pub struct Paragraph {
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub sentences: Vec<Sentence>,
     /// Sentiment score for this paragraph (VADER lexicon-based).
-    /// Only present when the `sentiment` feature is enabled.
+    /// Filled only when the `sentiment` feature is enabled.
     #[cfg(feature = "sentiment")]
     #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[cfg_attr(feature = "dataframe", dataframe(flatten))]
+    pub sentiment: Option<crate::models::sentiment::Sentiment>,
+    /// Sentiment is not scored without the `sentiment` feature, so this is always `None`.
+    #[cfg(not(feature = "sentiment"))]
+    #[serde(skip)]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub sentiment: Option<crate::models::sentiment::Sentiment>,
 }
