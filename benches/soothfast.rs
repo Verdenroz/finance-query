@@ -3203,7 +3203,7 @@ fn de_yahoo_chart() {
     keep(__bench::parse_chart(keep(YAHOO_CHART_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 88, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 59, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_JSON)).unwrap());
 }
@@ -3211,7 +3211,7 @@ fn de_yahoo_quote_summary() {
 static YAHOO_QUOTE_SUMMARY_FULL_JSON: &[u8] =
     include_bytes!("../tests/fixtures/yahoo/quote_summary_full.json");
 
-#[bench(group = "wire_serde", alloc = 52901, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 37049, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary_full() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_FULL_JSON)).unwrap());
 }
