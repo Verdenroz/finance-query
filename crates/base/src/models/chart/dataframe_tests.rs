@@ -1,4 +1,4 @@
-use super::{Chart, Dividend, DividendAnalytics, StockBar};
+use super::{Chart, Dividend, GroupedBars, DividendAnalytics, StockBar};
 use crate::models::dataframe_test_util::{columns, days, micros};
 use serde_json::json;
 
@@ -89,6 +89,28 @@ fn daily_chart_frame_has_the_exchange_local_date() {
 
     let utc = daily_chart(None, "1wk").to_dataframe().unwrap();
     assert_eq!(days(&utc, "date"), Some(19_726));
+}
+
+#[test]
+fn grouped_bars_frame_leads_with_the_ticker() {
+    let candle = |timestamp| {
+        serde_json::from_value(json!({
+            "timestamp": timestamp, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0
+        }))
+        .unwrap()
+    };
+    let bars = GroupedBars(vec![("B".into(), candle(2)), ("A".into(), candle(1))]);
+    let df = bars.to_dataframe().unwrap();
+    assert_eq!(
+        columns(&df)[..2],
+        ["symbol:str", "timestamp:datetime[μs, UTC]"]
+    );
+    let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
+    assert_eq!(symbols, [Some("B"), Some("A")]);
+
+    let empty = GroupedBars::default().to_dataframe().unwrap();
+    assert_eq!(columns(&empty), columns(&df));
+    assert_eq!(empty.height(), 0);
 }
 
 #[test]

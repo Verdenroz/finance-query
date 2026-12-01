@@ -282,7 +282,9 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // Nested types - Commonly accessed fields within response types
 // ============================================================================
 pub use models::{
-    chart::{Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, Split},
+    chart::{
+        Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars, Split,
+    },
     corporate::recommendation::SimilarSymbol,
     corporate::transcript::{
         Paragraph, Sentence, SpeakerData, SpeakerMapping, TranscriptContent, TranscriptData,

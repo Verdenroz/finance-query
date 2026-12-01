@@ -7,6 +7,7 @@ pub mod compute;
 mod stock_bars;
 pub use stock_bars::{PriceAdjustment, StockBar};
 mod data;
+mod grouped;
 pub mod dividend_analytics;
 pub mod events;
 pub use events::ChartEvents;
@@ -18,6 +19,7 @@ pub mod result;
 pub mod spark;
 
 pub use data::Chart;
+pub use grouped::GroupedBars;
 pub use dividend_analytics::DividendAnalytics;
 pub use events::{CapitalGain, Dividend, Split};
 pub use finance_query_types::Candle;
