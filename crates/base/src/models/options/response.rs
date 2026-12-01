@@ -228,7 +228,8 @@ impl Options {
     /// Converts all option contracts (calls and puts) to a polars DataFrame.
     ///
     /// Flattens the contracts of every expiration in this response into a single DataFrame
-    /// with a leading `symbol` column holding the underlying symbol and an additional
+    /// with a leading `symbol` column holding the underlying symbol (null when the chain has
+    /// none) and an additional
     /// `option_type` column ("call" or "put").
     ///
     /// For separate DataFrames, use `options.calls().to_dataframe()` or
@@ -252,9 +253,11 @@ impl Options {
         // Combine into single DataFrame
         let underlying = self
             .first_result()
-            .and_then(|r| r.underlying_symbol.as_deref())
-            .unwrap_or_default();
-        crate::__dataframe::with_leading_column(calls_df.vstack(&puts_df)?, "symbol", underlying)
+            .and_then(|r| r.underlying_symbol.as_deref());
+        let mut frame = calls_df.vstack(&puts_df)?;
+        let symbol = Series::new("symbol".into(), vec![underlying; frame.height()]);
+        frame.insert_column(0, symbol.into())?;
+        Ok(frame)
     }
 }
 
@@ -296,6 +299,9 @@ mod tests {
     #[cfg(feature = "dataframe")]
     #[test]
     fn frame_leads_with_the_underlying_symbol() {
+        let unnamed = options().to_dataframe().unwrap();
+        assert_eq!(unnamed.column("symbol").unwrap().null_count(), 3);
+
         let mut options = options();
         options.option_chain.result[0].underlying_symbol = Some("AAPL".into());
         let df = options.to_dataframe().unwrap();
