@@ -145,6 +145,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         // (e.g. a raw Strategy impl). StrategyBuilder-based strategies never hit
         // this path because the engine pre-computes the stretched arrays.
         tracing::warn!(
+            target: log_target!(),
             interval = %self.interval,
             "HtfCondition falling back to O(n²) dynamic resampling — \
              implement Strategy::htf_requirements() or use StrategyBuilder \
@@ -213,7 +214,7 @@ impl<C: Condition> HtfCondition<C> {
         let htf_indicators = match compute_for_candles(&htf_candles, required) {
             Ok(map) => map,
             Err(e) => {
-                tracing::warn!("HTF indicator computation failed: {}", e);
+                tracing::warn!(target: log_target!(), "HTF indicator computation failed: {}", e);
                 return false;
             }
         };

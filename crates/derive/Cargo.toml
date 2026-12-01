@@ -20,5 +20,5 @@ quote = "1"
 proc-macro2 = "1"
 
 [dev-dependencies]
-finance-query = { path = "..", features = ["dataframe"] }
+finance-query = { path = "../..", features = ["dataframe"] }
 serde_json.workspace = true

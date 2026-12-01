@@ -13,6 +13,7 @@ categories = ["finance"]
 
 [dependencies]
 finance-query-types = { workspace = true, features = ["indicators"] }
+const_format = "0.2"
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror = "2.0.18"
@@ -26,7 +27,7 @@ default = []
 dataframe = ["dep:polars", "finance-query-types/dataframe"]
 
 [dev-dependencies]
-finance-query = { path = "..", features = ["full"] }
+finance-query = { path = "../..", features = ["full"] }
 
 [package.metadata.docs.rs]
 all-features = true

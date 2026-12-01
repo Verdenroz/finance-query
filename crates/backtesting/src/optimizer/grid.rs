@@ -182,6 +182,7 @@ impl GridSearch {
 
         if total_combinations > 10_000 {
             tracing::warn!(
+                target: log_target!(),
                 total_combinations,
                 "grid search: large combination count — consider BayesianSearch or wider steps"
             );
@@ -197,6 +198,7 @@ impl GridSearch {
                     Err(BacktestError::InsufficientData { .. }) => None,
                     Err(e) => {
                         tracing::warn!(
+                            target: log_target!(),
                             params = ?params,
                             error = %e,
                             "grid search: skipping combination due to unexpected error"

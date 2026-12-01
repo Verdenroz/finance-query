@@ -34,13 +34,13 @@ COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
-COPY finance-query-derive ./finance-query-derive
-COPY finance-query-types ./finance-query-types
+COPY crates/derive ./crates/derive
+COPY crates/types ./crates/types
 COPY docs/Cargo.toml ./docs/
 COPY docs/tests ./docs/tests
-COPY finance-query-backtesting ./finance-query-backtesting
-COPY finance-query-mcp/Cargo.toml ./finance-query-mcp/
-COPY finance-query-mcp/src ./finance-query-mcp/src
+COPY crates/backtesting ./crates/backtesting
+COPY mcp/Cargo.toml ./mcp/
+COPY mcp/src ./mcp/src
 RUN cargo chef prepare --recipe-path recipe.json
 
 # ------------------------------------------------------------------------------
@@ -67,12 +67,12 @@ COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
-COPY finance-query-derive ./finance-query-derive
-COPY finance-query-types ./finance-query-types
+COPY crates/derive ./crates/derive
+COPY crates/types ./crates/types
 COPY docs/Cargo.toml ./docs/
 COPY docs/tests ./docs/tests
-COPY finance-query-backtesting ./finance-query-backtesting
-COPY finance-query-mcp/Cargo.toml ./finance-query-mcp/
+COPY crates/backtesting ./crates/backtesting
+COPY mcp/Cargo.toml ./mcp/
 
 RUN cargo auditable build --locked --profile ${CARGO_PROFILE} -p finance-query-server --features ${CARGO_FEATURES} && \
     OUT_DIR=$([ "${CARGO_PROFILE}" = "dev" ] && echo debug || echo "${CARGO_PROFILE}") && \

@@ -8,7 +8,7 @@
   "repository": {
     "url": "https://github.com/Verdenroz/finance-query",
     "source": "github",
-    "subfolder": "finance-query-mcp"
+    "subfolder": "mcp"
   },
   "remotes": [
     {

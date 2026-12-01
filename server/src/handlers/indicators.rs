@@ -116,7 +116,7 @@ pub(crate) async fn get_batch_indicators(
 /// Build the `indicators { ... }` selection set, expanding any composite
 /// field (stochastic, macd, aroon, ...) with its required nested
 /// sub-selection — mirrors `build_indicators_selection` in
-/// finance-query-mcp/src/tools/gql.rs.
+/// mcp/src/tools/gql.rs.
 fn build_rest_indicators_selection(fields: Option<&str>) -> String {
     build_rest_composite_selection(
         fields,

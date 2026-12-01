@@ -26,7 +26,7 @@ struct Cli {
 async fn main() -> Result<()> {
     // When run from workspace root (e.g. `cargo run -p finance-query-mcp`),
     // try the crate-local .env first, then fall back to the standard search.
-    dotenvy::from_path("finance-query-mcp/.env").ok();
+    dotenvy::from_path("mcp/.env").ok();
     dotenvy::dotenv().ok();
 
     tracing_subscriber::fmt()
