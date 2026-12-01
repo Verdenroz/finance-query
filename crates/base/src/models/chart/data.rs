@@ -50,7 +50,7 @@ impl Chart {
     ///
     /// Daily-or-longer charts (`1d`, `5d`, `1wk`, `1mo`, `3mo`) add a `date` column after
     /// `timestamp`: the trading date in the exchange's own time zone
-    /// ([`ChartMeta::exchange_timezone_name`], UTC when absent), since a bar that opens at
+    /// ([`ChartMeta::exchange_timezone_name`], UTC when absent or unrecognised), since a bar that opens at
     /// 09:00 in Tokyo has a UTC `timestamp` on the previous day. Intraday charts have no
     /// `date` column, so the schema depends on the interval.
     ///
@@ -58,18 +58,30 @@ impl Chart {
     /// unknown. It repeats the chart's own [`provider_id`](Self::provider_id), so a join
     /// of two chart frames duplicates the column; drop or rename it before joining.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
+        self.frame(self.is_daily_or_longer())
+    }
+
+    pub(crate) fn is_daily_or_longer(&self) -> bool {
+        self.interval
+            .is_some_and(|interval| interval.duration_secs() >= 86_400)
+    }
+
+    /// The frame with or without the `date` column, so a batch can give every chart one schema.
+    pub(crate) fn frame(
+        &self,
+        with_date: bool,
+    ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use ::polars::prelude::{
             DataType, IntoSeries, NamedFrom, NonExistent, StringChunked, TimeZone,
             replace_time_zone,
         };
 
         let mut frame = Candle::vec_to_dataframe(&self.candles)?;
-        if self
-            .interval
-            .is_some_and(|interval| interval.duration_secs() >= 86_400)
-        {
+        if with_date {
             let timestamp = frame.column("timestamp")?.as_materialized_series();
-            let zone = TimeZone::opt_try_new(self.meta.exchange_timezone_name.as_deref())?;
+            let zone = TimeZone::opt_try_new(self.meta.exchange_timezone_name.as_deref())
+                .ok()
+                .flatten();
             let local = match zone {
                 Some(zone) => {
                     let zoned = timestamp.cast(&DataType::Datetime(

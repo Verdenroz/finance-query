@@ -584,7 +584,9 @@ pub async fn fetch_chart(
     // Max range with daily/weekly intervals requires chunking
     if matches!(range, TimeRange::Max) && matches!(interval, Interval::OneDay | Interval::OneWeek) {
         let json = fetch(client, symbol, interval, range).await?;
-        return parse_chart_data(json, symbol);
+        let mut chart = parse_chart_data(json, symbol)?;
+        chart.interval = Some(interval);
+        return Ok(chart);
     }
     client.get_chart(symbol, interval, range).await
 }

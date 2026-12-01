@@ -8,7 +8,7 @@ use super::{
 };
 use crate::__dataframe::{Columns, stack_keyed};
 use crate::models::chart::spark::Spark;
-use crate::models::chart::{Candle, CapitalGain, Dividend, Split};
+use crate::models::chart::{Candle, CapitalGain, Chart, Dividend, Split};
 use crate::models::corporate::news::News;
 use crate::models::corporate::recommendation::SimilarSymbol;
 use crate::models::fundamentals::FinancialStatement;
@@ -56,13 +56,14 @@ impl BatchChartsResponse {
     ///
     /// Columns are `symbol` followed by the columns of `Chart::to_dataframe`.
     /// Rows are grouped by symbol in input order, candles in chart order.
-    /// Failed symbols in `errors` are omitted. Daily-or-longer charts carry the `date`
-    /// column of `Chart::to_dataframe`; a frame with no charts has the intraday columns.
+    /// Failed symbols in `errors` are omitted. If any chart is daily-or-longer, every row carries
+    /// the `date` column of `Chart::to_dataframe`; a frame with no charts has the intraday columns.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+        let daily = self.charts.values().any(Chart::is_daily_or_longer);
         stack_keyed(
             "symbol",
             &self.charts,
-            |chart| chart.to_dataframe()?.drop("symbol"),
+            |chart| chart.frame(daily)?.drop("symbol"),
             || Candle::vec_to_dataframe(&[]),
         )
     }
@@ -445,6 +446,40 @@ mod tests {
         assert_eq!(names(&df)[..2], ["symbol", "timestamp"]);
         assert_eq!(df.column("close").unwrap().dtype(), &DataType::Float64);
         assert_eq!(df.height(), 0);
+    }
+
+    #[test]
+    fn daily_charts_stack_with_date_even_when_one_lacks_an_interval() {
+        let chart = |symbol: &str, interval: Option<&str>, zone: &str| {
+            serde_json::json!({
+                "symbol": symbol,
+                "meta": {"symbol": symbol, "exchangeTimezoneName": zone},
+                "interval": interval,
+                "candles": [{
+                    "timestamp": 1_704_380_400,
+                    "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0
+                }]
+            })
+        };
+        let batch: BatchChartsResponse = response(serde_json::json!({
+            "charts": {
+                "7203.T": chart("7203.T", Some("1d"), "Asia/Tokyo"),
+                "AAPL": chart("AAPL", None, "Not/AZone")
+            },
+            "errors": {}
+        }));
+        let df = batch.to_dataframe().unwrap();
+
+        assert_eq!(names(&df)[..3], ["symbol", "timestamp", "date"]);
+        let days: Vec<_> = df
+            .column("date")
+            .unwrap()
+            .date()
+            .unwrap()
+            .phys
+            .iter()
+            .collect();
+        assert_eq!(days, [Some(19_727), Some(19_726)]);
     }
 
     #[test]

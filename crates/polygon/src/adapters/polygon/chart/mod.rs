@@ -201,7 +201,7 @@ pub async fn fetch_chart_range_response(
         symbol: symbol.to_string(),
         meta: Default::default(),
         candles,
-        interval: None,
+        interval: Some(interval),
         range: None,
         provider_id: Some(Provider::Polygon),
     }))
