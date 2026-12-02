@@ -85,21 +85,21 @@ fn build_config(p: &RunBacktestParams, interval: Interval) -> Result<BacktestCon
     let mut builder = BacktestConfig::builder()
         .bars_per_year(interval.bars_per_year())
         .initial_capital(p.initial_capital.unwrap_or(10_000.0))
-        .commission_pct(p.commission_pct.unwrap_or(0.001))
-        .slippage_pct(p.slippage_pct.unwrap_or(0.001))
-        .position_size_pct(p.position_size_pct.unwrap_or(1.0))
+        .commission_rate(p.commission_rate.unwrap_or(0.001))
+        .slippage_rate(p.slippage_rate.unwrap_or(0.001))
+        .position_size_fraction(p.position_size_fraction.unwrap_or(1.0))
         .allow_short(p.allow_short.unwrap_or(false));
-    if let Some(pct) = p.stop_loss_pct {
-        builder = builder.stop_loss_pct(pct);
+    if let Some(pct) = p.stop_loss_rate {
+        builder = builder.stop_loss_rate(pct);
     }
-    if let Some(pct) = p.take_profit_pct {
-        builder = builder.take_profit_pct(pct);
+    if let Some(pct) = p.take_profit_rate {
+        builder = builder.take_profit_rate(pct);
     }
     if let Some(leverage) = p.max_leverage {
         builder = builder.max_leverage(leverage);
     }
-    if let Some(pct) = p.maintenance_margin_pct {
-        builder = builder.maintenance_margin_pct(pct);
+    if let Some(pct) = p.maintenance_margin_rate {
+        builder = builder.maintenance_margin_rate(pct);
     }
     if let Some(rate) = p.short_borrow_rate {
         builder = builder.short_borrow_rate(rate);
@@ -211,18 +211,18 @@ mod tests {
             overbought: None,
             exit_at_middle: None,
             initial_capital: None,
-            commission_pct: None,
-            slippage_pct: None,
-            position_size_pct: None,
+            commission_rate: None,
+            slippage_rate: None,
+            position_size_fraction: None,
             allow_short: None,
-            stop_loss_pct: None,
-            take_profit_pct: None,
+            stop_loss_rate: None,
+            take_profit_rate: None,
             equity_limit: None,
             equity_cursor: None,
             trades_limit: None,
             trades_cursor: None,
             max_leverage: None,
-            maintenance_margin_pct: None,
+            maintenance_margin_rate: None,
             short_borrow_rate: None,
             margin_interest_rate: None,
         }
@@ -265,40 +265,43 @@ mod tests {
         let config = build_config(&p, Interval::OneDay).unwrap();
         let default = BacktestConfig::default();
         assert_eq!(config.initial_capital, default.initial_capital);
-        assert_eq!(config.commission_pct, default.commission_pct);
-        assert_eq!(config.position_size_pct, default.position_size_pct);
+        assert_eq!(config.commission_rate, default.commission_rate);
+        assert_eq!(
+            config.position_size_fraction,
+            default.position_size_fraction
+        );
         assert_eq!(config.max_leverage, default.max_leverage);
         assert_eq!(
-            config.maintenance_margin_pct,
-            default.maintenance_margin_pct
+            config.maintenance_margin_rate,
+            default.maintenance_margin_rate
         );
         assert_eq!(config.short_borrow_rate, default.short_borrow_rate);
         assert_eq!(config.margin_interest_rate, default.margin_interest_rate);
-        assert!(config.stop_loss_pct.is_none());
+        assert!(config.stop_loss_rate.is_none());
     }
 
     #[test]
     fn build_config_applies_overrides() {
         let mut p = base_params("sma_crossover");
-        p.position_size_pct = Some(0.5);
+        p.position_size_fraction = Some(0.5);
         p.allow_short = Some(true);
-        p.stop_loss_pct = Some(0.05);
+        p.stop_loss_rate = Some(0.05);
         let config = build_config(&p, Interval::OneDay).unwrap();
-        assert_eq!(config.position_size_pct, 0.5);
+        assert_eq!(config.position_size_fraction, 0.5);
         assert!(config.allow_short);
-        assert_eq!(config.stop_loss_pct, Some(0.05));
+        assert_eq!(config.stop_loss_rate, Some(0.05));
     }
 
     #[test]
     fn build_config_applies_margin_overrides() {
         let mut p = base_params("sma_crossover");
         p.max_leverage = Some(2.0);
-        p.maintenance_margin_pct = Some(0.3);
+        p.maintenance_margin_rate = Some(0.3);
         p.short_borrow_rate = Some(0.05);
         p.margin_interest_rate = Some(0.07);
         let config = build_config(&p, Interval::OneDay).unwrap();
         assert_eq!(config.max_leverage, 2.0);
-        assert_eq!(config.maintenance_margin_pct, 0.3);
+        assert_eq!(config.maintenance_margin_rate, 0.3);
         assert_eq!(config.short_borrow_rate, 0.05);
         assert_eq!(config.margin_interest_rate, 0.07);
     }

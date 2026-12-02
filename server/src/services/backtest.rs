@@ -58,29 +58,29 @@ fn build_config(p: &GqlBacktestParams, interval: Interval) -> Result<BacktestCon
     if let Some(v) = p.initial_capital {
         builder = builder.initial_capital(v);
     }
-    if let Some(v) = p.commission_pct {
-        builder = builder.commission_pct(v);
+    if let Some(v) = p.commission_rate {
+        builder = builder.commission_rate(v);
     }
-    if let Some(v) = p.slippage_pct {
-        builder = builder.slippage_pct(v);
+    if let Some(v) = p.slippage_rate {
+        builder = builder.slippage_rate(v);
     }
-    if let Some(v) = p.position_size_pct {
-        builder = builder.position_size_pct(v);
+    if let Some(v) = p.position_size_fraction {
+        builder = builder.position_size_fraction(v);
     }
     if let Some(v) = p.allow_short {
         builder = builder.allow_short(v);
     }
-    if let Some(v) = p.stop_loss_pct {
-        builder = builder.stop_loss_pct(v);
+    if let Some(v) = p.stop_loss_rate {
+        builder = builder.stop_loss_rate(v);
     }
-    if let Some(v) = p.take_profit_pct {
-        builder = builder.take_profit_pct(v);
+    if let Some(v) = p.take_profit_rate {
+        builder = builder.take_profit_rate(v);
     }
     if let Some(v) = p.max_leverage {
         builder = builder.max_leverage(v);
     }
-    if let Some(v) = p.maintenance_margin_pct {
-        builder = builder.maintenance_margin_pct(v);
+    if let Some(v) = p.maintenance_margin_rate {
+        builder = builder.maintenance_margin_rate(v);
     }
     if let Some(v) = p.short_borrow_rate {
         builder = builder.short_borrow_rate(v);
@@ -239,16 +239,16 @@ mod tests {
     fn config_knobs_are_applied() {
         let params = GqlBacktestParams {
             initial_capital: Some(50_000.0),
-            commission_pct: Some(0.002),
+            commission_rate: Some(0.002),
             allow_short: Some(true),
-            stop_loss_pct: Some(0.05),
+            stop_loss_rate: Some(0.05),
             ..Default::default()
         };
         let config = build_config(&params, Interval::OneDay).unwrap();
         assert_eq!(config.initial_capital, 50_000.0);
-        assert_eq!(config.commission_pct, 0.002);
+        assert_eq!(config.commission_rate, 0.002);
         assert!(config.allow_short);
-        assert_eq!(config.stop_loss_pct, Some(0.05));
+        assert_eq!(config.stop_loss_rate, Some(0.05));
     }
 
     #[test]
