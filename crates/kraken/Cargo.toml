@@ -1,12 +1,12 @@
 [package]
 name = "finance-query-kraken"
 version.workspace = true
+description = "Kraken provider for the finance-query library"
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-publish = false
 
 [dependencies]
 finance-query-base = { workspace = true, features = ["kraken"] }

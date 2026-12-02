@@ -1,12 +1,12 @@
 [package]
 name = "finance-query-base"
 version.workspace = true
+description = "Models, provider traits and dispatch for the finance-query library"
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-publish = false
 
 [lib]
 name = "finance_query_base"

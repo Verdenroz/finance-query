@@ -30,7 +30,7 @@ jobs:
       - name: Run tests
         # Not --all-features: that pulls in `translation-offline`, which builds
         # CTranslate2 from source and needs cmake + a C++ toolchain.
-        run: cargo test -p finance-query -p finance-query-types -p finance-query-backtesting --features finance-query/full,finance-query-types/indicators,finance-query-types/dataframe,finance-query-backtesting/dataframe --verbose
+        run: cargo test -p finance-query -p finance-query-base -p finance-query-types -p finance-query-backtesting --features finance-query/full,finance-query-types/indicators,finance-query-types/dataframe,finance-query-backtesting/dataframe --verbose
 
   publish:
     name: Publish to crates.io
@@ -64,34 +64,41 @@ jobs:
         id: auth
         uses: rust-lang/crates-io-auth-action@bbd81622f20ce9e2dd9622e3218b975523e45bbe # v1.0.4
 
+      # Every finance-query-* crate must resolve to one version; two copies of
+      # one internal crate would split its types and globals.
+      - name: Check for duplicate internal crates
+        run: |
+          if cargo tree -p finance-query --features full -d -e normal,build | grep -E '^finance-query'; then
+            echo "::error::two versions of an internal crate resolve under finance-query"
+            exit 1
+          fi
+
+      # finance-query-derive and finance-query already exist, so trusted
+      # publishing updates them. A crate's first publish cannot use trusted
+      # publishing, so the others go out with CARGO_REGISTRY_TOKEN, scoped to
+      # publish-new on finance-query-*. Without that secret, OIDC covers them too.
       - name: Publish finance-query-derive
         run: cargo publish -p finance-query-derive
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
-      - name: Wait for crates.io to index
-        run: sleep 30
-
-      - name: Publish finance-query-types
-        run: cargo publish -p finance-query-types
+      - name: Publish the library crates
+        run: >-
+          cargo publish --workspace
+          --exclude finance-query --exclude finance-query-derive
+          --exclude finance-query-server --exclude finance-query-mcp --exclude docs-check
         env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
 
-      - name: Wait for crates.io to index
-        run: sleep 30
-
-      - name: Publish finance-query-backtesting
-        run: cargo publish -p finance-query-backtesting
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-
-      - name: Wait for crates.io to index
-        run: sleep 30
+      # The first OIDC token can expire while the library crates index.
+      - name: Authenticate to crates.io again (OIDC)
+        id: auth-facade
+        uses: rust-lang/crates-io-auth-action@bbd81622f20ce9e2dd9622e3218b975523e45bbe # v1.0.4
 
       - name: Publish finance-query
         run: cargo publish -p finance-query
         env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth-facade.outputs.token }}
 
       - name: Extract CHANGELOG for this version
         id: changelog
