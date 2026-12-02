@@ -104,25 +104,25 @@ export interface GqlBacktestMetrics {
 /** Strategy and execution knobs. Every field falls back to the library default. */
 export interface GqlBacktestParams {
   allowShort?: boolean;
-  commissionPct?: number;
+  commissionRate?: number;
   exitAtMiddle?: boolean;
   fastPeriod?: number;
   initialCapital?: number;
-  maintenanceMarginPct?: number;
+  maintenanceMarginRate?: number;
   marginInterestRate?: number;
   maxLeverage?: number;
   multiplier?: number;
   overbought?: number;
   oversold?: number;
   period?: number;
-  positionSizePct?: number;
+  positionSizeFraction?: number;
   shortBorrowRate?: number;
   signalPeriod?: number;
-  slippagePct?: number;
+  slippageRate?: number;
   slowPeriod?: number;
   stdDev?: number;
-  stopLossPct?: number;
-  takeProfitPct?: number;
+  stopLossRate?: number;
+  takeProfitRate?: number;
 }
 
 /** A completed backtest. */
