@@ -262,23 +262,23 @@ use finance_query::{Interval, Ticker, TimeRange};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = BacktestConfig::builder()
         .initial_capital(50_000.0)
-        .commission_pct(0.001)          // 0.1% per trade
+        .commission_rate(0.001)          // 0.1% per trade
         .commission(1.0)                // $1 flat fee per trade
-        .slippage_pct(0.0005)           // 0.05% slippage
-        .spread_pct(0.0002)             // 0.02% bid-ask spread (half each side)
-        .transaction_tax_pct(0.005)     // 0.5% stamp duty on buys
-        .stop_loss_pct(0.05)            // 5% global stop-loss
-        .take_profit_pct(0.15)          // 15% global take-profit
-        .trailing_stop_pct(0.03)        // 3% trailing stop
+        .slippage_rate(0.0005)           // 0.05% slippage
+        .spread_rate(0.0002)             // 0.02% bid-ask spread (half each side)
+        .transaction_tax_rate(0.005)     // 0.5% stamp duty on buys
+        .stop_loss_rate(0.05)            // 5% global stop-loss
+        .take_profit_rate(0.15)          // 15% global take-profit
+        .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
-        .position_size_pct(0.5)         // use 50% of capital per trade
+        .position_size_fraction(0.5)         // use 50% of capital per trade
         .max_positions(3)               // at most 3 concurrent positions
         .bars_per_year(252.0)           // for annualized metric calculations
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
         .close_at_end(true)             // close open positions at final bar
         .max_leverage(2.0)              // up to 2x gross exposure
-        .maintenance_margin_pct(0.25)   // liquidate below 25% of exposure
+        .maintenance_margin_rate(0.25)   // liquidate below 25% of exposure
         .margin_interest_rate(0.06)     // 6% annual on the margin loan
         .short_borrow_rate(0.03)        // 3% annual to borrow shares
         .position_sizing(PositionSizing::FixedFraction)
@@ -333,7 +333,7 @@ free: `margin_interest_rate` accrues on the debit cash balance and
 `short_borrow_rate` accrues on the value of borrowed shares, both prorated by
 `bars_per_year`. Leave those at `0.0` and every leveraged result is flattered.
 
-When equity falls below `maintenance_margin_pct` of gross exposure the engine
+When equity falls below `maintenance_margin_rate` of gross exposure the engine
 liquidates the position at that bar's close and tags the exit `"Margin call"`.
 A stop-loss or take-profit on the same bar wins, since those fill intrabar and
 the maintenance check is measured on the close. Shorts are checked at every
@@ -341,7 +341,7 @@ leverage, `1.0` included: a short's exposure grows as price rises while its
 equity falls, so it can breach the floor without a margin loan. An unlevered
 long cannot, and is not checked.
 
-`max_leverage` above `1.0 / maintenance_margin_pct` is rejected: a full-size
+`max_leverage` above `1.0 / maintenance_margin_rate` is rejected: a full-size
 entry at that ratio is liquidated on the bar after it opens. With
 `allow_short` enabled the same rejection applies at any leverage, `1.0`
 included, since shorts are always maintenance-checked.
@@ -352,7 +352,7 @@ use finance_query::backtesting::{BacktestConfig, BacktestEngine, SmaCrossover};
 let config = BacktestConfig::builder()
     .initial_capital(10_000.0)
     .max_leverage(2.0)
-    .maintenance_margin_pct(0.25)
+    .maintenance_margin_rate(0.25)
     .margin_interest_rate(0.06)
     .build()
     .unwrap();
@@ -377,16 +377,16 @@ equity, since their entries draw on the shared cash pool.
 
 ### Position Sizing Schemes
 
-`position_size_pct` is the **risk budget** (`position_size_pct * max_leverage`
+`position_size_fraction` is the **risk budget** (`position_size_fraction * max_leverage`
 when levered): every scheme sizes at or below it, so switching schemes can only
 reduce exposure, never exceed what you authorized. Leverage raises that ceiling
-rather than multiplying what a scheme asked for, so `risk_pct: 0.02` still risks
+rather than multiplying what a scheme asked for, so `risk_fraction: 0.02` still risks
 2% of equity at the stop at 3x. A scheme that cannot compute its input falls back
 to the budget itself.
 
 | Scheme | Sizes by | Needs |
 |--------|----------|-------|
-| `FixedFraction` (default) | `position_size_pct` of equity | nothing |
+| `FixedFraction` (default) | `position_size_fraction` of equity | nothing |
 | `Atr` | risk over an ATR-derived stop distance | `atr_period` bars |
 | `VolatilityTarget` | inverse of realized volatility | `lookback` bars |
 | `FractionalKelly` | a fraction of the Kelly bet from recent trades | closed trades |
@@ -401,9 +401,9 @@ separate observations.
 use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
 let config = BacktestConfig::builder()
-    .position_size_pct(0.5)         // never commit more than 50% of equity
+    .position_size_fraction(0.5)         // never commit more than 50% of equity
     .position_sizing(PositionSizing::Atr {
-        risk_pct: 0.02,             // risk 2% of equity per trade
+        risk_fraction: 0.02,             // risk 2% of equity per trade
         atr_period: 14,
         atr_multiple: 2.0,          // stop sits 2 ATRs from entry
     })
@@ -446,7 +446,7 @@ fn synthetic_candles(n: usize) -> Vec<Candle> {
 
 let config = BacktestConfig::builder()
     .initial_capital(10_000.0)
-    .commission_pct(0.001)
+    .commission_rate(0.001)
     .build()
     .unwrap();
 
@@ -1015,7 +1015,7 @@ let grid = GridSearch::new()
 
 let config = BacktestConfig::builder()
     .initial_capital(10_000.0)
-    .commission_pct(0.001)
+    .commission_rate(0.001)
     .build()
     .unwrap();
 
@@ -1099,7 +1099,7 @@ println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
 
 Run the same strategy across multiple symbols with a shared capital pool. `PortfolioEngine` works on plain candle data, so this example runs as a real test.
 
-Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_pct` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the rebalance mode's allocation by the fraction of the risk budget they ask for.
+Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the rebalance mode's allocation by the fraction of the risk budget they ask for.
 
 ```rust feature=backtesting
 use finance_query::backtesting::portfolio::{
@@ -1124,7 +1124,7 @@ fn synthetic_candles(n: usize, base: f64) -> Vec<finance_query::Candle> {
 
 let config = PortfolioConfig::new(BacktestConfig::builder()
     .initial_capital(50_000.0)
-    .commission_pct(0.001)
+    .commission_rate(0.001)
     .build()
     .unwrap()
 )
@@ -1154,7 +1154,7 @@ for (sym, sym_result) in &result.symbols {
 
 | Mode | Description |
 |------|-------------|
-| `AvailableCapital` (default) | Each symbol uses `position_size_pct` of available cash |
+| `AvailableCapital` (default) | Each symbol uses `position_size_fraction` of available cash |
 | `EqualWeight` | Split initial capital equally among symbols |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
@@ -1282,8 +1282,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = BacktestConfig::builder()
         .initial_capital(100_000.0)
-        .commission_pct(0.001)
-        .slippage_pct(0.0005)
+        .commission_rate(0.001)
+        .slippage_rate(0.0005)
         .allow_short(false)
         .build()?;
 
@@ -1308,8 +1308,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Percent Units
 
-Every backtest output is a fraction, so `0.1652` means 16.52%. Inputs keep
-their `_pct` names and are fractions too (`stop_loss_pct(0.05)` is 5%). The one
+Every backtest output is a fraction, so `0.1652` means 16.52%. Inputs are
+fractions too, named `*_rate` or `*_fraction` (`stop_loss_rate(0.05)` is 5%). The one
 exception is `ulcer_index`, which is 0-100 by definition.
 
 | Field | Unit |
@@ -1321,7 +1321,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `max_drawdown`, `EquityPoint::drawdown` | fraction |
 | `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
 | `win_rate`, `time_in_market` | fraction |
-| `Position::bracket_*_pct`, `BacktestConfig` `*_pct` | fraction |
+| `Position::bracket_*_rate`, `BacktestConfig` `*_rate` and `*_fraction` | fraction |
 | `ulcer_index` | percent (0-100) |
 
 `ComparisonRow` carries the same units as the `PerformanceMetrics` field of the
@@ -1386,8 +1386,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Good: Realistic configuration with multiple confirmations
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.001)        // 0.1% per trade (realistic for retail)
-            .slippage_pct(0.0005)         // 0.05% slippage
+            .commission_rate(0.001)        // 0.1% per trade (realistic for retail)
+            .slippage_rate(0.0005)         // 0.05% slippage
             .allow_short(false)           // Match your actual trading permissions
             .build()?;
 

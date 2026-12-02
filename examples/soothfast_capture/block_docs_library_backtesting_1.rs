@@ -26,7 +26,7 @@ pub fn main() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .build()
         .unwrap();
 
