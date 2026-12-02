@@ -8,7 +8,7 @@ use super::BacktestConfig;
 /// A custom commission function: `f(size, price) -> commission_amount`.
 ///
 /// When set on [`BacktestConfig`] via [`BacktestConfigBuilder::commission_fn`],
-/// it **replaces** the flat `commission` + percentage `commission_pct` fields.
+/// it **replaces** the flat `commission` + fractional `commission_rate` fields.
 /// Use it to model broker-specific fee schedules such as per-share fees with
 /// a minimum, tiered rates, or Robinhood-style zero-commission structures.
 ///
@@ -53,43 +53,43 @@ impl BacktestConfig {
     /// Calculate commission for a fill.
     ///
     /// When [`commission_fn`] is set it takes precedence over the flat
-    /// [`commission`] + percentage [`commission_pct`] fields.
+    /// [`commission`] + fractional [`commission_rate`] fields.
     ///
     /// [`commission_fn`]: Self::commission_fn
     /// [`commission`]: Self::commission
-    /// [`commission_pct`]: Self::commission_pct
+    /// [`commission_rate`]: Self::commission_rate
     pub fn calculate_commission(&self, size: f64, price: f64) -> f64 {
         if let Some(ref f) = self.commission_fn {
             f.call(size, price)
         } else {
-            self.commission + (size * price * self.commission_pct)
+            self.commission + (size * price * self.commission_rate)
         }
     }
 
     /// Apply slippage to a price (for entry).
     pub fn apply_entry_slippage(&self, price: f64, is_long: bool) -> f64 {
         if is_long {
-            price * (1.0 + self.slippage_pct)
+            price * (1.0 + self.slippage_rate)
         } else {
-            price * (1.0 - self.slippage_pct)
+            price * (1.0 - self.slippage_rate)
         }
     }
 
     /// Apply slippage to a price (for exit).
     pub fn apply_exit_slippage(&self, price: f64, is_long: bool) -> f64 {
         if is_long {
-            price * (1.0 - self.slippage_pct)
+            price * (1.0 - self.slippage_rate)
         } else {
-            price * (1.0 + self.slippage_pct)
+            price * (1.0 + self.slippage_rate)
         }
     }
 
     /// Apply the bid-ask spread to an entry fill price (half-spread adverse).
     ///
-    /// Long entries pay the ask (price rises by `spread_pct / 2`);
-    /// short entries receive the bid (price falls by `spread_pct / 2`).
+    /// Long entries pay the ask (price rises by `spread_rate / 2`);
+    /// short entries receive the bid (price falls by `spread_rate / 2`).
     pub fn apply_entry_spread(&self, price: f64, is_long: bool) -> f64 {
-        let half = self.spread_pct / 2.0;
+        let half = self.spread_rate / 2.0;
         if is_long {
             price * (1.0 + half)
         } else {
@@ -99,10 +99,10 @@ impl BacktestConfig {
 
     /// Apply the bid-ask spread to an exit fill price (half-spread adverse).
     ///
-    /// Long exits receive the bid (price falls by `spread_pct / 2`);
-    /// short exits pay the ask (price rises by `spread_pct / 2`).
+    /// Long exits receive the bid (price falls by `spread_rate / 2`);
+    /// short exits pay the ask (price rises by `spread_rate / 2`).
     pub fn apply_exit_spread(&self, price: f64, is_long: bool) -> f64 {
-        let half = self.spread_pct / 2.0;
+        let half = self.spread_rate / 2.0;
         if is_long {
             price * (1.0 - half)
         } else {
@@ -119,7 +119,7 @@ impl BacktestConfig {
     /// Returns `0.0` for all sell orders.
     pub fn calculate_transaction_tax(&self, trade_value: f64, is_buy: bool) -> f64 {
         if is_buy {
-            trade_value * self.transaction_tax_pct
+            trade_value * self.transaction_tax_rate
         } else {
             0.0
         }
@@ -134,7 +134,7 @@ mod tests {
     fn test_commission_calculation() {
         let config = BacktestConfig::builder()
             .commission(5.0)
-            .commission_pct(0.01)
+            .commission_rate(0.01)
             .build()
             .unwrap();
 
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn test_slippage() {
         let config = BacktestConfig::builder()
-            .slippage_pct(0.01) // 1%
+            .slippage_rate(0.01) // 1%
             .build()
             .unwrap();
 
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn test_spread_entry_long() {
         let config = BacktestConfig::builder()
-            .spread_pct(0.0004) // 4 bps
+            .spread_rate(0.0004) // 4 bps
             .build()
             .unwrap();
         // Long entry pays the ask: price rises by half-spread (2 bps)
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn test_spread_exit_long() {
         let config = BacktestConfig::builder()
-            .spread_pct(0.0004)
+            .spread_rate(0.0004)
             .build()
             .unwrap();
         // Long exit receives the bid: price falls by half-spread
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn test_spread_entry_short() {
         let config = BacktestConfig::builder()
-            .spread_pct(0.0004)
+            .spread_rate(0.0004)
             .build()
             .unwrap();
         // Short entry receives the bid: price falls by half-spread
@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn test_spread_exit_short() {
         let config = BacktestConfig::builder()
-            .spread_pct(0.0004)
+            .spread_rate(0.0004)
             .build()
             .unwrap();
         // Short exit pays the ask: price rises by half-spread
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn test_spread_zero_is_noop() {
-        let config = BacktestConfig::default(); // spread_pct = 0.0
+        let config = BacktestConfig::default(); // spread_rate = 0.0
         assert!((config.apply_entry_spread(123.45, true) - 123.45).abs() < 1e-10);
         assert!((config.apply_exit_spread(123.45, false) - 123.45).abs() < 1e-10);
     }
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn test_transaction_tax_on_buy() {
         let config = BacktestConfig::builder()
-            .transaction_tax_pct(0.005) // UK stamp duty 0.5%
+            .transaction_tax_rate(0.005) // UK stamp duty 0.5%
             .build()
             .unwrap();
         let tax = config.calculate_transaction_tax(10_000.0, true);
@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn test_transaction_tax_not_on_sell() {
         let config = BacktestConfig::builder()
-            .transaction_tax_pct(0.005)
+            .transaction_tax_rate(0.005)
             .build()
             .unwrap();
         let tax = config.calculate_transaction_tax(10_000.0, false);
@@ -264,7 +264,7 @@ mod tests {
         // Even with flat=5 and pct=0.01 set, commission_fn should override
         let config = BacktestConfig::builder()
             .commission(5.0)
-            .commission_pct(0.01)
+            .commission_rate(0.01)
             .commission_fn(|size, price| size * price * 0.0005)
             .build()
             .unwrap();
@@ -278,7 +278,7 @@ mod tests {
         // Without commission_fn, standard flat+pct applies
         let config = BacktestConfig::builder()
             .commission(1.0)
-            .commission_pct(0.002)
+            .commission_rate(0.002)
             .build()
             .unwrap();
         // 10 shares @ $100 = $1000 trade: $1 + $2 = $3

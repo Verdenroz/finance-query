@@ -37,18 +37,20 @@ pub(crate) fn check_sl_tp(
     config: &BacktestConfig,
 ) -> Option<Signal> {
     // Per-trade bracket overrides take precedence over config-level defaults.
-    let sl_pct = position.bracket_stop_loss_pct.or(config.stop_loss_pct);
-    let tp_pct = position.bracket_take_profit_pct.or(config.take_profit_pct);
-    let trail_pct = position
-        .bracket_trailing_stop_pct
-        .or(config.trailing_stop_pct);
+    let sl_rate = position.bracket_stop_loss_rate.or(config.stop_loss_rate);
+    let tp_rate = position
+        .bracket_take_profit_rate
+        .or(config.take_profit_rate);
+    let trail_rate = position
+        .bracket_trailing_stop_rate
+        .or(config.trailing_stop_rate);
 
     // Stop-loss — intrabar breach via low (long) or high (short)
-    if let Some(sl_pct) = sl_pct {
+    if let Some(sl_rate) = sl_rate {
         let stop_price = if position.is_long() {
-            position.entry_price * (1.0 - sl_pct)
+            position.entry_price * (1.0 - sl_rate)
         } else {
-            position.entry_price * (1.0 + sl_pct)
+            position.entry_price * (1.0 + sl_rate)
         };
         let triggered = if position.is_long() {
             candle.low <= stop_price
@@ -74,11 +76,11 @@ pub(crate) fn check_sl_tp(
     }
 
     // Take-profit — intrabar breach via high (long) or low (short)
-    if let Some(tp_pct) = tp_pct {
+    if let Some(tp_rate) = tp_rate {
         let tp_price = if position.is_long() {
-            position.entry_price * (1.0 + tp_pct)
+            position.entry_price * (1.0 + tp_rate)
         } else {
-            position.entry_price * (1.0 - tp_pct)
+            position.entry_price * (1.0 - tp_rate)
         };
         let triggered = if position.is_long() {
             candle.high >= tp_price
@@ -105,14 +107,14 @@ pub(crate) fn check_sl_tp(
     // Trailing stop — checked after SL/TP so explicit levels take priority.
     //    `hwm` is the water mark through the prior bar; this bar's own
     //    high/low can't arm and fire its own trail.
-    if let Some(trail_pct) = trail_pct
+    if let Some(trail_rate) = trail_rate
         && let Some(extreme) = hwm
         && extreme > 0.0
     {
         let trail_stop_price = if position.is_long() {
-            extreme * (1.0 - trail_pct)
+            extreme * (1.0 - trail_rate)
         } else {
-            extreme * (1.0 + trail_pct)
+            extreme * (1.0 + trail_rate)
         };
         let triggered = if position.is_long() {
             candle.low <= trail_stop_price
@@ -125,7 +127,7 @@ pub(crate) fn check_sl_tp(
             } else {
                 candle.open.max(trail_stop_price)
             };
-            let adverse_move_pct = if position.is_long() {
+            let adverse_move_rate = if position.is_long() {
                 (extreme - fill_price) / extreme
             } else {
                 (fill_price - extreme) / extreme
@@ -133,7 +135,7 @@ pub(crate) fn check_sl_tp(
             return Some(
                 Signal::exit(candle.timestamp, fill_price).with_reason(format!(
                     "Trailing stop triggered ({:.1}% adverse move)",
-                    adverse_move_pct * 100.0
+                    adverse_move_rate * 100.0
                 )),
             );
         }
@@ -226,9 +228,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .stop_loss_pct(0.05) // 5% → stop at 100 * 0.95 = 95
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .stop_loss_rate(0.05) // 5% → stop at 100 * 0.95 = 95
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -270,9 +272,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .stop_loss_pct(0.05) // stop at 95
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .stop_loss_rate(0.05) // stop at 95
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -312,9 +314,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .take_profit_pct(0.10) // TP at 100 * 1.10 = 110
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .take_profit_rate(0.10) // TP at 100 * 1.10 = 110
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -363,8 +365,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -374,7 +376,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketLongStopLossStrategy { stop_pct: 0.05 },
+                BracketLongStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
@@ -397,14 +399,14 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap();
 
         assert!(
-            config.stop_loss_pct.is_none(),
+            config.stop_loss_rate.is_none(),
             "config must not have a default stop-loss for this test"
         );
 
@@ -413,13 +415,13 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketLongStopLossStrategy { stop_pct: 0.05 },
+                BracketLongStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
         assert!(
             !result.trades.is_empty(),
-            "per-trade bracket stop should fire even when config stop_loss_pct is None"
+            "per-trade bracket stop should fire even when config stop_loss_rate is None"
         );
     }
 
@@ -438,9 +440,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
-            .stop_loss_pct(0.20) // loose config default
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .stop_loss_rate(0.20) // loose config default
             .close_at_end(false)
             .build()
             .unwrap();
@@ -450,7 +452,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketLongStopLossStrategy { stop_pct: 0.05 },
+                BracketLongStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
@@ -477,8 +479,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .close_at_end(false)
             .build()
@@ -489,7 +491,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketShortStopLossStrategy { stop_pct: 0.05 },
+                BracketShortStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
@@ -512,21 +514,21 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .close_at_end(false)
             .build()
             .unwrap();
 
-        assert!(config.stop_loss_pct.is_none());
+        assert!(config.stop_loss_rate.is_none());
 
         let engine = BacktestEngine::new(config);
         let result = engine
             .run(
                 "TEST",
                 &candles,
-                BracketShortStopLossStrategy { stop_pct: 0.05 },
+                BracketShortStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
@@ -550,10 +552,10 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
-            .stop_loss_pct(0.20) // loose config default
+            .stop_loss_rate(0.20) // loose config default
             .close_at_end(false)
             .build()
             .unwrap();
@@ -563,7 +565,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketShortStopLossStrategy { stop_pct: 0.05 },
+                BracketShortStopLossStrategy { stop_rate: 0.05 },
             )
             .unwrap();
 
@@ -590,8 +592,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -601,7 +603,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketLongTakeProfitStrategy { tp_pct: 0.10 },
+                BracketLongTakeProfitStrategy { tp_rate: 0.10 },
             )
             .unwrap();
 
@@ -626,8 +628,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .close_at_end(false)
             .build()
@@ -638,7 +640,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketShortTakeProfitStrategy { tp_pct: 0.10 },
+                BracketShortTakeProfitStrategy { tp_rate: 0.10 },
             )
             .unwrap();
 
@@ -669,8 +671,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -680,7 +682,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketLongTrailingStopStrategy { trail_pct: 0.05 },
+                BracketLongTrailingStopStrategy { trail_rate: 0.05 },
             )
             .unwrap();
 
@@ -708,8 +710,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .close_at_end(false)
             .build()
@@ -720,7 +722,7 @@ mod tests {
             .run(
                 "TEST",
                 &candles,
-                BracketShortTrailingStopStrategy { trail_pct: 0.05 },
+                BracketShortTrailingStopStrategy { trail_rate: 0.05 },
             )
             .unwrap();
 
@@ -747,9 +749,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
-            .trailing_stop_pct(0.05)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .trailing_stop_rate(0.05)
             .close_at_end(false)
             .build()
             .unwrap();

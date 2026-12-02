@@ -681,8 +681,8 @@ mod tests {
     fn test_bayesian_search_runs() {
         let candles = make_candles(&trending_prices(200));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -710,8 +710,8 @@ mod tests {
     fn test_convergence_curve_is_nondecreasing() {
         let candles = make_candles(&trending_prices(200));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -740,8 +740,8 @@ mod tests {
     fn test_results_sorted_best_first() {
         let candles = make_candles(&trending_prices(150));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -770,8 +770,8 @@ mod tests {
     fn test_best_matches_results_first() {
         let candles = make_candles(&trending_prices(150));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -927,8 +927,8 @@ mod tests {
     fn seeded_bayesian_selects_identical_candidates() {
         let candles = make_candles(&trending_prices(200));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -970,8 +970,8 @@ mod tests {
     fn test_seeded_runs_are_reproducible() {
         let candles = make_candles(&trending_prices(200));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 

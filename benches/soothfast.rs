@@ -833,7 +833,7 @@ fn ind_fibonacci_retracement(s: &Series) {
 fn backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -843,7 +843,7 @@ fn backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
 fn backtest_inputs_sized(n: usize) -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .build()
         .unwrap();
     (config, synthetic_candles(n))
@@ -944,9 +944,9 @@ fn bt_bayesian_search(input: &(BacktestConfig, Vec<Candle>)) {
 fn leveraged_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .max_leverage(2.0)
-        .maintenance_margin_pct(0.25)
+        .maintenance_margin_rate(0.25)
         .margin_interest_rate(0.05)
         .build()
         .unwrap();
@@ -969,9 +969,9 @@ fn bt_leveraged_margin(input: &(BacktestConfig, Vec<Candle>)) {
 fn atr_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .position_sizing(PositionSizing::Atr {
-            risk_pct: 0.02,
+            risk_fraction: 0.02,
             atr_period: 14,
             atr_multiple: 2.0,
         })
@@ -996,7 +996,7 @@ fn bt_atr_sizing(input: &(BacktestConfig, Vec<Candle>)) {
 fn kelly_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .position_sizing(PositionSizing::FractionalKelly {
             kelly_fraction: 0.5,
             lookback_trades: 20,

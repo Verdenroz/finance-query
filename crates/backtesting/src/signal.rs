@@ -334,43 +334,43 @@ pub struct Signal {
     #[serde(default)]
     pub expires_in_bars: Option<usize>,
 
-    /// Per-trade stop-loss percentage override (0.0 – 1.0).
+    /// Per-trade stop-loss override as a fraction (0.05 = 5%).
     ///
     /// When set on an entry signal ([`SignalDirection::Long`] or
     /// [`SignalDirection::Short`]), this value is stored on the resulting
-    /// [`Position`] and takes precedence over [`BacktestConfig::stop_loss_pct`]
+    /// [`Position`] and takes precedence over [`BacktestConfig::stop_loss_rate`]
     /// for the lifetime of that position.
     ///
     /// Set via the `.stop_loss(pct)` builder method.
     ///
     /// [`Position`]: crate::Position
-    /// [`BacktestConfig::stop_loss_pct`]: crate::BacktestConfig::stop_loss_pct
+    /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
     #[serde(default)]
-    pub bracket_stop_loss_pct: Option<f64>,
+    pub bracket_stop_loss_rate: Option<f64>,
 
-    /// Per-trade take-profit percentage override (0.0 – 1.0).
+    /// Per-trade take-profit override as a fraction (0.05 = 5%).
     ///
     /// When set on an entry signal, stored on the resulting [`Position`] and
-    /// takes precedence over [`BacktestConfig::take_profit_pct`].
+    /// takes precedence over [`BacktestConfig::take_profit_rate`].
     ///
     /// Set via the `.take_profit(pct)` builder method.
     ///
     /// [`Position`]: crate::Position
-    /// [`BacktestConfig::take_profit_pct`]: crate::BacktestConfig::take_profit_pct
+    /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
     #[serde(default)]
-    pub bracket_take_profit_pct: Option<f64>,
+    pub bracket_take_profit_rate: Option<f64>,
 
-    /// Per-trade trailing stop percentage override (0.0 – 1.0).
+    /// Per-trade trailing stop override as a fraction (0.05 = 5%).
     ///
     /// When set on an entry signal, stored on the resulting [`Position`] and
-    /// takes precedence over [`BacktestConfig::trailing_stop_pct`].
+    /// takes precedence over [`BacktestConfig::trailing_stop_rate`].
     ///
     /// Set via the `.trailing_stop(pct)` builder method.
     ///
     /// [`Position`]: crate::Position
-    /// [`BacktestConfig::trailing_stop_pct`]: crate::BacktestConfig::trailing_stop_pct
+    /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
     #[serde(default)]
-    pub bracket_trailing_stop_pct: Option<f64>,
+    pub bracket_trailing_stop_rate: Option<f64>,
 }
 
 impl Signal {
@@ -387,9 +387,9 @@ impl Signal {
             scale_fraction: None,
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -406,9 +406,9 @@ impl Signal {
             scale_fraction: None,
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -425,9 +425,9 @@ impl Signal {
             scale_fraction: None,
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -444,9 +444,9 @@ impl Signal {
             scale_fraction: None,
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -504,9 +504,9 @@ impl Signal {
             scale_fraction: Some(fraction.clamp(0.0, 1.0)),
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -539,9 +539,9 @@ impl Signal {
             scale_fraction: Some(fraction.clamp(0.0, 1.0)),
             order_type: OrderType::Market,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -572,9 +572,9 @@ impl Signal {
             tags: Vec::new(),
             scale_fraction: None,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -606,9 +606,9 @@ impl Signal {
             tags: Vec::new(),
             scale_fraction: None,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -639,9 +639,9 @@ impl Signal {
             tags: Vec::new(),
             scale_fraction: None,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -673,9 +673,9 @@ impl Signal {
             tags: Vec::new(),
             scale_fraction: None,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -711,9 +711,9 @@ impl Signal {
             tags: Vec::new(),
             scale_fraction: None,
             expires_in_bars: None,
-            bracket_stop_loss_pct: None,
-            bracket_take_profit_pct: None,
-            bracket_trailing_stop_pct: None,
+            bracket_stop_loss_rate: None,
+            bracket_take_profit_rate: None,
+            bracket_trailing_stop_rate: None,
         }
     }
 
@@ -768,7 +768,7 @@ impl Signal {
     ///
     /// `pct` is the loss fraction relative to the entry price (`0.0..=1.0`).
     /// When set, the resulting position's stop-loss overrides
-    /// [`BacktestConfig::stop_loss_pct`] for the lifetime of that trade.
+    /// [`BacktestConfig::stop_loss_rate`] for the lifetime of that trade.
     ///
     /// # Example
     ///
@@ -780,9 +780,9 @@ impl Signal {
     /// let signal = Signal::long(ts, price).stop_loss(0.05);
     /// ```
     ///
-    /// [`BacktestConfig::stop_loss_pct`]: crate::BacktestConfig::stop_loss_pct
+    /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
     pub fn stop_loss(mut self, pct: f64) -> Self {
-        self.bracket_stop_loss_pct = Some(pct.abs());
+        self.bracket_stop_loss_rate = Some(pct.abs());
         self
     }
 
@@ -790,7 +790,7 @@ impl Signal {
     ///
     /// `pct` is the profit fraction relative to the entry price (`0.0..=1.0`).
     /// When set, the resulting position's take-profit overrides
-    /// [`BacktestConfig::take_profit_pct`] for the lifetime of that trade.
+    /// [`BacktestConfig::take_profit_rate`] for the lifetime of that trade.
     ///
     /// # Example
     ///
@@ -802,9 +802,9 @@ impl Signal {
     /// let signal = Signal::long(ts, price).take_profit(0.15);
     /// ```
     ///
-    /// [`BacktestConfig::take_profit_pct`]: crate::BacktestConfig::take_profit_pct
+    /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
     pub fn take_profit(mut self, pct: f64) -> Self {
-        self.bracket_take_profit_pct = Some(pct.abs());
+        self.bracket_take_profit_rate = Some(pct.abs());
         self
     }
 
@@ -812,7 +812,7 @@ impl Signal {
     ///
     /// `pct` is the trail fraction from the position's peak/trough price
     /// (`0.0..=1.0`). When set, the resulting position's trailing stop
-    /// overrides [`BacktestConfig::trailing_stop_pct`] for the lifetime of
+    /// overrides [`BacktestConfig::trailing_stop_rate`] for the lifetime of
     /// that trade.
     ///
     /// # Example
@@ -825,9 +825,9 @@ impl Signal {
     /// let signal = Signal::long(ts, price).trailing_stop(0.03);
     /// ```
     ///
-    /// [`BacktestConfig::trailing_stop_pct`]: crate::BacktestConfig::trailing_stop_pct
+    /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
     pub fn trailing_stop(mut self, pct: f64) -> Self {
-        self.bracket_trailing_stop_pct = Some(pct.abs());
+        self.bracket_trailing_stop_rate = Some(pct.abs());
         self
     }
 }
@@ -1067,15 +1067,15 @@ mod tests {
             .stop_loss(0.05)
             .take_profit(0.15)
             .trailing_stop(0.03);
-        assert_eq!(sig.bracket_stop_loss_pct, Some(0.05));
-        assert_eq!(sig.bracket_take_profit_pct, Some(0.15));
-        assert_eq!(sig.bracket_trailing_stop_pct, Some(0.03));
+        assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
+        assert_eq!(sig.bracket_take_profit_rate, Some(0.15));
+        assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
 
         // No bracket by default
         let sig = Signal::long(0, 100.0);
-        assert!(sig.bracket_stop_loss_pct.is_none());
-        assert!(sig.bracket_take_profit_pct.is_none());
-        assert!(sig.bracket_trailing_stop_pct.is_none());
+        assert!(sig.bracket_stop_loss_rate.is_none());
+        assert!(sig.bracket_take_profit_rate.is_none());
+        assert!(sig.bracket_trailing_stop_rate.is_none());
     }
 
     #[test]
@@ -1086,9 +1086,9 @@ mod tests {
             .stop_loss(-0.05)
             .take_profit(-0.10)
             .trailing_stop(-0.03);
-        assert_eq!(sig.bracket_stop_loss_pct, Some(0.05));
-        assert_eq!(sig.bracket_take_profit_pct, Some(0.10));
-        assert_eq!(sig.bracket_trailing_stop_pct, Some(0.03));
+        assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
+        assert_eq!(sig.bracket_take_profit_rate, Some(0.10));
+        assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
     }
 
     #[test]

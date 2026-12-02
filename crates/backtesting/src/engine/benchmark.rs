@@ -224,14 +224,14 @@ mod tests {
 
         // Run once with rf=0 and once with rf=0.05, compare benchmark metrics
         let config_no_rf = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .risk_free_rate(0.0)
             .build()
             .unwrap();
         let config_with_rf = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .risk_free_rate(0.05)
             .build()
             .unwrap();
@@ -300,8 +300,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -334,8 +334,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .risk_free_rate(0.05)
             .build()
             .unwrap();

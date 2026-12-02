@@ -117,7 +117,7 @@ impl BacktestEngine {
         }
 
         let equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
-        if equity < gross * self.config.maintenance_margin_pct {
+        if equity < gross * self.config.maintenance_margin_rate {
             return Some(
                 Signal::exit(candle.timestamp, candle.close)
                     .with_reason("Margin call: equity below maintenance margin requirement"),
@@ -137,10 +137,10 @@ mod tests {
     fn levered_config(max_leverage: f64) -> BacktestConfig {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .max_leverage(max_leverage)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap()
@@ -220,11 +220,11 @@ mod tests {
         let candles = make_candles(&[100.0, 100.0, 100.0, 115.0, 115.0]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .max_leverage(3.0)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -242,10 +242,10 @@ mod tests {
         let candles = make_candles(&[100.0, 100.0, 100.0, 180.0, 180.0]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -266,11 +266,11 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
-            .stop_loss_pct(0.05)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .stop_loss_rate(0.05)
             .max_leverage(3.0)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -287,10 +287,10 @@ mod tests {
         let candles = make_candles(&[100.0, 100.0, 100.0, 85.0, 85.0]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.01)
+            .commission_rate(0.0)
+            .slippage_rate(0.01)
             .max_leverage(3.0)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -322,8 +322,8 @@ mod tests {
         let candles = make_candles(&[100.0; 20]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .short_borrow_rate(0.10)
             .bars_per_year(252.0)
@@ -342,8 +342,8 @@ mod tests {
         let candles = make_candles(&[100.0; 20]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .max_leverage(2.0)
             .margin_interest_rate(0.10)
             .bars_per_year(252.0)
@@ -368,9 +368,9 @@ mod tests {
 
         let half = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
-            .position_size_pct(0.5)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .position_size_fraction(0.5)
             .max_leverage(2.0)
             .close_at_end(false)
             .build()
@@ -386,11 +386,11 @@ mod tests {
         let candles = make_candles(&[100.0; 6]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .max_leverage(2.0)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -408,8 +408,8 @@ mod tests {
         let candles = make_candles(&[100.0; 6]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .close_at_end(false)
             .build()
@@ -443,8 +443,8 @@ mod tests {
         let candles = make_candles(&[100.0; 20]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .max_leverage(2.0)
             .margin_interest_rate(0.10)
             .bars_per_year(252.0)
@@ -469,8 +469,8 @@ mod tests {
         let candles = make_candles(&[100.0; 20]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(true)
             .build()
             .unwrap();
@@ -488,7 +488,7 @@ mod tests {
         for (allow_short, leverage) in [(true, 1.0), (false, 2.0)] {
             let config = BacktestConfig::builder()
                 .initial_capital(10_000.0)
-                .commission_pct(0.001)
+                .commission_rate(0.001)
                 .allow_short(allow_short)
                 .max_leverage(leverage)
                 .short_borrow_rate(0.10)
