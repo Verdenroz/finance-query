@@ -6716,7 +6716,7 @@ components:
       properties:
         allowShort:
           type: boolean
-        commissionPct:
+        commissionRate:
           type: number
           format: double
         exitAtMiddle:
@@ -6728,7 +6728,7 @@ components:
         initialCapital:
           type: number
           format: double
-        maintenanceMarginPct:
+        maintenanceMarginRate:
           type: number
           format: double
         marginInterestRate:
@@ -6750,7 +6750,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-        positionSizePct:
+        positionSizeFraction:
           type: number
           format: double
         shortBorrowRate:
@@ -6760,7 +6760,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-        slippagePct:
+        slippageRate:
           type: number
           format: double
         slowPeriod:
@@ -6770,10 +6770,10 @@ components:
         stdDev:
           type: number
           format: double
-        stopLossPct:
+        stopLossRate:
           type: number
           format: double
-        takeProfitPct:
+        takeProfitRate:
           type: number
           format: double
     GqlBacktestResult:

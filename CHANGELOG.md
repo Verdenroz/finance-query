@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Rename backtest *_pct fields to *_rate (#914)
+- Closed sets as Enum columns, feature-independent frames (#903)
+- Symbol keys, stream nulls and exchange-local dates in frames (#900)
 - Make init! as strict as a struct literal (#812)
 - Make candle volume an f64 (#808)
 - Route core callers through ProviderSet (#807)
@@ -116,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Bump soothfast to 0.14.1, gate the server on its own changes (#911)
 - Bump soothfast to 0.13.2 (#908)
 - Move Docker layer cache from Actions to GHCR (#907)
 - Publish every workspace crate in dependency order (#887)
@@ -243,8 +247,10 @@ ADDED    finance_query::FinancialRatiosTtm::to_dataframe
 ADDED    finance_query::FinancialStatement::to_dataframe
 ADDED    finance_query::FinancialStatement::to_wide_dataframe
 ADDED    finance_query::ForexQuote::to_dataframe
+ADDED    finance_query::FrameEnum
 ADDED    finance_query::FuturesQuote::to_dataframe
 ADDED    finance_query::GradingAction::to_dataframe
+ADDED    finance_query::GroupedBars
 ADDED    finance_query::IchimokuData::to_dataframe
 ADDED    finance_query::IndexConstituent::to_dataframe
 ADDED    finance_query::IndexConstituentChange::to_dataframe
@@ -1178,14 +1184,16 @@ CHANGED  finance_query::TreasuryAuction (body)
 CHANGED  finance_query::UpcomingAuction (body)
 CHANGED  finance_query::analyst_estimates (body)
 CHANGED  finance_query::analyst_recommendations (body)
+CHANGED  finance_query::backtesting::BacktestConfig (signature)
 CHANGED  finance_query::backtesting::BacktestError (signature)
 CHANGED  finance_query::backtesting::BenchmarkMetrics (signature)
 CHANGED  finance_query::backtesting::ComparisonRow (signature)
 CHANGED  finance_query::backtesting::EquityPoint (signature)
 CHANGED  finance_query::backtesting::MonteCarloResult (signature)
 CHANGED  finance_query::backtesting::PerformanceMetrics (signature)
-CHANGED  finance_query::backtesting::Position (body)
-CHANGED  finance_query::backtesting::Signal (body)
+CHANGED  finance_query::backtesting::Position (signature)
+CHANGED  finance_query::backtesting::PositionSizing (signature)
+CHANGED  finance_query::backtesting::Signal (signature)
 CHANGED  finance_query::backtesting::SignalRecord (body)
 CHANGED  finance_query::backtesting::Strategy (body)
 CHANGED  finance_query::backtesting::StrategyContext (body)
@@ -1194,9 +1202,26 @@ CHANGED  finance_query::backtesting::comparison::BacktestComparison::ranked_by (
 CHANGED  finance_query::backtesting::comparison::ComparisonRow (signature)
 CHANGED  finance_query::backtesting::condition::Condition (body)
 CHANGED  finance_query::backtesting::condition::HtfIndicatorSpec (body)
+CHANGED  finance_query::backtesting::condition::TrailingStop (signature)
+CHANGED  finance_query::backtesting::condition::TrailingTakeProfit (signature)
+CHANGED  finance_query::backtesting::condition::threshold::TrailingStop (signature)
+CHANGED  finance_query::backtesting::condition::threshold::TrailingTakeProfit (signature)
+CHANGED  finance_query::backtesting::condition::threshold::trailing_stop (signature)
+CHANGED  finance_query::backtesting::condition::threshold::trailing_take_profit (signature)
+CHANGED  finance_query::backtesting::condition::trailing_stop (signature)
+CHANGED  finance_query::backtesting::condition::trailing_take_profit (signature)
+CHANGED  finance_query::backtesting::config::BacktestConfig (signature)
+CHANGED  finance_query::backtesting::config::BacktestConfig::calculate_position_size (body)
+CHANGED  finance_query::backtesting::config::sizing::PositionSizing (signature)
 CHANGED  finance_query::backtesting::error::BacktestError (signature)
 CHANGED  finance_query::backtesting::monte_carlo::MonteCarloResult (signature)
-CHANGED  finance_query::backtesting::position::Position (body)
+CHANGED  finance_query::backtesting::portfolio::AllocationSnapshot (signature)
+CHANGED  finance_query::backtesting::portfolio::PortfolioResult (signature)
+CHANGED  finance_query::backtesting::portfolio::RebalanceMode (body)
+CHANGED  finance_query::backtesting::portfolio::config::RebalanceMode (body)
+CHANGED  finance_query::backtesting::portfolio::result::AllocationSnapshot (signature)
+CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (signature)
+CHANGED  finance_query::backtesting::position::Position (signature)
 CHANGED  finance_query::backtesting::position::Position::partial_close (body)
 CHANGED  finance_query::backtesting::position::Trade (signature)
 CHANGED  finance_query::backtesting::result::BacktestResult::by_month (signature)
@@ -1205,7 +1230,10 @@ CHANGED  finance_query::backtesting::result::EquityPoint (signature)
 CHANGED  finance_query::backtesting::result::SignalRecord (body)
 CHANGED  finance_query::backtesting::result::benchmark::BenchmarkMetrics (signature)
 CHANGED  finance_query::backtesting::result::metrics::PerformanceMetrics (signature)
-CHANGED  finance_query::backtesting::signal::Signal (body)
+CHANGED  finance_query::backtesting::signal::Signal (signature)
+CHANGED  finance_query::backtesting::signal::Signal::exit (body)
+CHANGED  finance_query::backtesting::signal::Signal::scale_in (body)
+CHANGED  finance_query::backtesting::signal::Signal::scale_out (body)
 CHANGED  finance_query::backtesting::strategy::Strategy (body)
 CHANGED  finance_query::backtesting::strategy::StrategyContext (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
@@ -1233,6 +1261,7 @@ CHANGED  finance_query::domains::filings::Filings (body)
 CHANGED  finance_query::domains::forex::ForexPair (body)
 CHANGED  finance_query::domains::futures::FuturesContract (body)
 CHANGED  finance_query::domains::indices::Index (body)
+CHANGED  finance_query::domains::market::Market::grouped_daily (signature)
 CHANGED  finance_query::domains::market::MarketCalendar (body)
 CHANGED  finance_query::domains::snapshot::Snapshot (body)
 CHANGED  finance_query::earnings_calendar (body)
