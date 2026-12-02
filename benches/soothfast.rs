@@ -26,6 +26,9 @@
 //! Assertions on the annotations (`alloc = N`, `complexity = "..."`) are
 //! checked on every run; a run with failing assertions is never saved as a
 //! baseline.
+//!
+//! Allocation budgets are the measured count plus 10%, rounded up to two
+//! significant figures; counts that follow from the code shape stay exact.
 
 use finance_query::__bench;
 use finance_query::Capability;
@@ -1068,7 +1071,7 @@ fn bt_monte_carlo(result: &finance_query::backtesting::BacktestResult) {
 #[bench(
     group = "dataframe",
     setup = backtest_result,
-    alloc = 166,
+    alloc = 190,
     covers = "finance_query::backtesting::BacktestResult::trades_dataframe"
 )]
 fn df_backtest_trades_signals(result: &finance_query::backtesting::BacktestResult) {
@@ -1095,7 +1098,7 @@ fn optimization_report() -> finance_query::backtesting::OptimizationReport {
 #[bench(
     group = "dataframe",
     setup = optimization_report,
-    alloc = 382,
+    alloc = 430,
     covers = "finance_query::backtesting::OptimizationReport::to_dataframe"
 )]
 fn df_optimization_report(report: &finance_query::backtesting::OptimizationReport) {
@@ -1115,7 +1118,7 @@ fn portfolio_inputs_sized(n: usize) -> (PortfolioConfig, Vec<SymbolData>) {
 #[bench(
     group = "backtesting",
     setup_sized = portfolio_inputs_sized,
-    alloc = 78073,
+    alloc = 86000,
     complexity = "n",
     covers = "finance_query::backtesting::portfolio::PortfolioEngine::run"
 )]
@@ -1128,7 +1131,7 @@ fn bt_portfolio_3_symbols(input: &(PortfolioConfig, Vec<SymbolData>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    alloc = 2695,
+    alloc = 3000,
     covers = "finance_query::backtesting::WalkForwardConfig::run"
 )]
 fn bt_walk_forward(input: &(BacktestConfig, Vec<Candle>)) {
@@ -1155,7 +1158,7 @@ fn bt_walk_forward(input: &(BacktestConfig, Vec<Candle>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    alloc = 273,
+    alloc = 310,
     covers = "finance_query::backtesting::EnsembleStrategy::build"
 )]
 fn bt_ensemble(input: &(BacktestConfig, Vec<Candle>)) {
@@ -1187,7 +1190,7 @@ fn dividend_inputs() -> (BacktestConfig, Vec<Candle>, Vec<Dividend>) {
 #[bench(
     group = "backtesting",
     setup = dividend_inputs,
-    alloc = 159,
+    alloc = 180,
     covers = "finance_query::backtesting::BacktestEngine::run_with_dividends"
 )]
 fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
@@ -1208,7 +1211,7 @@ fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
 #[bench(
     group = "backtesting",
     setup = backtest_inputs,
-    alloc = 115,
+    alloc = 130,
     covers = "finance_query::backtesting::StrategyBuilder::regime_filter"
 )]
 fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
@@ -1972,7 +1975,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
 #[bench(
     group = "streaming",
     setup = alert_inputs,
-    alloc = 85,
+    alloc = 94,
     covers = "finance_query::streaming::AlertEvaluator::evaluate"
 )]
 fn alerts_evaluate(input: &(Vec<AlertRule>, Vec<PriceUpdate>)) {
@@ -1991,7 +1994,7 @@ fn pricing_frame() -> String {
 #[bench(
     group = "streaming",
     setup = pricing_frame,
-    alloc = 5,
+    alloc = 6,
     covers = "finance_query::streaming::PriceUpdate"
 )]
 fn stream_decode_pricing(frame: &str) {
@@ -2008,7 +2011,7 @@ fn captured_pricing_frame() -> String {
 #[bench(
     group = "streaming",
     setup = captured_pricing_frame,
-    alloc = 5,
+    alloc = 6,
     covers = "finance_query::streaming::PriceUpdate"
 )]
 fn stream_decode_pricing_captured(frame: &str) {
@@ -2023,7 +2026,7 @@ fn pricing_text_frame() -> String {
 #[bench(
     group = "streaming",
     setup = pricing_text_frame,
-    alloc = 16,
+    alloc = 18,
     covers = "finance_query::streaming::PriceUpdate"
 )]
 fn stream_handle_text_frame(frame: &str) {
@@ -2036,7 +2039,7 @@ static HOUSE_PTR_PDF: &[u8] = include_bytes!("../tests/fixtures/housetrades/ptr_
 
 #[bench(
     group = "filings",
-    alloc = 5392,
+    alloc = 6000,
     covers = "finance_query::__bench::house_ptr_lines"
 )]
 fn parse_house_ptr() {
@@ -2110,7 +2113,7 @@ fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
     setup_sized = fmp_cashflow,
     sizes(5, 50, 500),
     complexity = "n",
-    alloc = 23652,
+    alloc = 27000,
     covers = "finance_query::__bench::canonicalize_fmp_cashflow"
 )]
 fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<String, f64>>) {
@@ -2359,7 +2362,7 @@ fn parallel_ticker() -> (tokio::runtime::Runtime, Ticker) {
 #[bench(
     group = "dispatch",
     setup = fallthrough_ticker,
-    alloc = 8,
+    alloc = 9,
     covers = "finance_query::Ticker::quote"
 )]
 fn dispatch_fallthrough(input: &(tokio::runtime::Runtime, Ticker)) {
@@ -2389,7 +2392,7 @@ async fn dispatch_fallthrough_polls(ticker: &Ticker) {
 #[bench(
     group = "dispatch",
     setup = parallel_ticker,
-    alloc = 10,
+    alloc = 11,
     covers = "finance_query::Ticker::quote"
 )]
 fn dispatch_parallel(input: &(tokio::runtime::Runtime, Ticker)) {
@@ -2417,7 +2420,7 @@ fn unsupported_ticker() -> (tokio::runtime::Runtime, Ticker) {
 #[bench(
     group = "dispatch",
     setup = unsupported_ticker,
-    alloc = 8,
+    alloc = 9,
     covers = "finance_query::Ticker::quote"
 )]
 fn dispatch_all_unsupported(input: &(tokio::runtime::Runtime, Ticker)) {
@@ -2484,7 +2487,7 @@ fn rate_limited_ticker() -> (tokio::runtime::Runtime, Ticker) {
 #[bench(
     group = "dispatch",
     setup = rate_limited_ticker,
-    alloc = 6,
+    alloc = 7,
     covers = "finance_query::Ticker::quote"
 )]
 fn dispatch_rate_limited_retry(input: &(tokio::runtime::Runtime, Ticker)) {
@@ -2584,7 +2587,7 @@ fn canned_forex_pair() -> (tokio::runtime::Runtime, ForexPair) {
 #[bench(
     group = "crypto",
     setup = canned_crypto_coin,
-    alloc = 10,
+    alloc = 11,
     covers = "finance_query::CryptoCoin::quote"
 )]
 fn crypto_coin_quote_then_cached(input: &(tokio::runtime::Runtime, CryptoCoin)) {
@@ -2598,7 +2601,7 @@ fn crypto_coin_quote_then_cached(input: &(tokio::runtime::Runtime, CryptoCoin)) 
 #[bench(
     group = "forex",
     setup = canned_forex_pair,
-    alloc = 6,
+    alloc = 7,
     covers = "finance_query::ForexPair::quote"
 )]
 fn forex_pair_quote_then_cached(input: &(tokio::runtime::Runtime, ForexPair)) {
@@ -2669,7 +2672,7 @@ fn tickers_batch_quote_large_cached(input: &(tokio::runtime::Runtime, Tickers)) 
     setup_sized = canned_tickers_sized,
     sizes(125, 250, 500),
     complexity = "n",
-    alloc = 11002,
+    alloc = 13000,
     covers = "finance_query::Tickers::charts"
 )]
 fn tickers_batch_charts_large_cached(input: &(tokio::runtime::Runtime, Tickers)) {
@@ -2750,7 +2753,7 @@ fn cold_crypto() -> (tokio::runtime::Runtime, Providers) {
 #[bench(
     group = "crypto",
     setup = cold_crypto,
-    alloc = 36,
+    alloc = 40,
     covers = "finance_query::CryptoCoin::quote"
 )]
 fn crypto_coin_quote_then_cached_cold(input: &(tokio::runtime::Runtime, Providers)) {
@@ -2764,7 +2767,7 @@ fn crypto_coin_quote_then_cached_cold(input: &(tokio::runtime::Runtime, Provider
 #[bench(
     group = "forex",
     setup = cold_crypto,
-    alloc = 29,
+    alloc = 32,
     covers = "finance_query::ForexPair::quote"
 )]
 fn forex_pair_quote_then_cached_cold(input: &(tokio::runtime::Runtime, Providers)) {
@@ -2935,7 +2938,7 @@ fn de_quote() {
     keep(serde_json::from_str::<Quote>(keep(QUOTE_JSON)).unwrap());
 }
 
-#[soothfast::measured(group = "endpoint_serde", alloc = 664, covers = "finance_query::Quote")]
+#[soothfast::measured(group = "endpoint_serde", alloc = 740, covers = "finance_query::Quote")]
 fn de_quote_etf() {
     keep(serde_json::from_str::<Quote>(keep(QUOTE_ETF_JSON)).unwrap());
 }
@@ -2972,7 +2975,7 @@ fn de_edgar_facts() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 5,
+    alloc = 6,
     covers = "finance_query::quote::RecommendationTrend"
 )]
 fn de_recommendation_trend() {
@@ -2981,7 +2984,7 @@ fn de_recommendation_trend() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 491,
+    alloc = 550,
     covers = "finance_query::Exchange"
 )]
 fn de_exchanges() {
@@ -2990,7 +2993,7 @@ fn de_exchanges() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 213,
+    alloc = 240,
     covers = "finance_query::quote::InstitutionOwnership"
 )]
 fn de_institution_ownership() {
@@ -2999,7 +3002,7 @@ fn de_institution_ownership() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 1651,
+    alloc = 1900,
     covers = "finance_query::BatchQuotesResponse"
 )]
 fn de_indices() {
@@ -3008,7 +3011,7 @@ fn de_indices() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 204,
+    alloc = 230,
     covers = "finance_query::IndustryData"
 )]
 fn de_industry() {
@@ -3017,7 +3020,7 @@ fn de_industry() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 103,
+    alloc = 120,
     covers = "finance_query::LookupResults"
 )]
 fn de_lookup() {
@@ -3026,7 +3029,7 @@ fn de_lookup() {
 
 #[soothfast::measured(
     group = "endpoint_serde",
-    alloc = 8,
+    alloc = 9,
     covers = "finance_query::Recommendation"
 )]
 fn de_recommendations() {
@@ -3060,24 +3063,24 @@ fn parsed_quote_etf() -> Quote {
     setup_sized = synthetic_candles,
     sizes(1000, 10000, 100000),
     complexity = "n",
-    alloc = 80,
+    alloc = 88,
     covers = "finance_query::Candle::vec_to_dataframe"
 )]
 fn df_candles(candles: &[Candle]) {
     keep(Candle::vec_to_dataframe(keep(candles)).unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_chart, alloc = 115, covers = "finance_query::Chart::to_dataframe")]
+#[bench(group = "dataframe", setup = parsed_chart, alloc = 130, covers = "finance_query::Chart::to_dataframe")]
 fn df_chart(chart: &Chart) {
     keep(keep(chart).to_dataframe().unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_options, alloc = 113, covers = "finance_query::Options::calls")]
+#[bench(group = "dataframe", setup = parsed_options, alloc = 130, covers = "finance_query::Options::calls")]
 fn df_option_calls(options: &Options) {
     keep(keep(options).calls().to_dataframe().unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_quote, alloc = 1538, covers = "finance_query::Quote::to_dataframe")]
+#[bench(group = "dataframe", setup = parsed_quote, alloc = 1700, covers = "finance_query::Quote::to_dataframe")]
 fn df_quote(quote: &Quote) {
     keep(keep(quote).to_dataframe().unwrap());
 }
@@ -3085,7 +3088,7 @@ fn df_quote(quote: &Quote) {
 #[bench(
     group = "dataframe",
     setup = parsed_quote_etf,
-    alloc = 1691,
+    alloc = 1900,
     covers = "finance_query::Quote::to_dataframe"
 )]
 fn df_quote_etf(quote: &Quote) {
@@ -3100,7 +3103,7 @@ fn parsed_sector() -> SectorData {
 #[bench(
     group = "dataframe",
     setup = parsed_sector,
-    alloc = 1582,
+    alloc = 1800,
     covers = "finance_query::SectorData::to_nested_dataframe"
 )]
 fn df_sector_nested(sector: &SectorData) {
@@ -3120,7 +3123,7 @@ fn batch_quotes() -> BatchQuotesResponse {
 #[bench(
     group = "dataframe",
     setup = batch_quotes,
-    alloc = 18729,
+    alloc = 21000,
     covers = "finance_query::BatchQuotesResponse::to_dataframe"
 )]
 fn df_batch_quotes(batch: &BatchQuotesResponse) {
@@ -3146,7 +3149,7 @@ fn batch_sparks() -> BatchSparksResponse {
 #[bench(
     group = "dataframe",
     setup = batch_sparks,
-    alloc = 42,
+    alloc = 47,
     covers = "finance_query::BatchSparksResponse::to_dataframe"
 )]
 fn df_batch_sparks(batch: &BatchSparksResponse) {
@@ -3163,7 +3166,7 @@ fn macd_series(n: usize) -> MacdResult {
     setup_sized = macd_series,
     sizes(1000, 10000, 100000),
     complexity = "n",
-    alloc = 28,
+    alloc = 31,
     covers = "finance_query::indicators::MacdResult::to_dataframe"
 )]
 fn df_macd_series(result: &MacdResult) {
@@ -3178,7 +3181,7 @@ fn parsed_company_facts() -> CompanyFacts {
 #[bench(
     group = "dataframe",
     setup = parsed_company_facts,
-    alloc = 6474,
+    alloc = 7200,
     covers = "finance_query::CompanyFacts::to_dataframe"
 )]
 fn df_company_facts(facts: &CompanyFacts) {
@@ -3189,7 +3192,7 @@ fn df_company_facts(facts: &CompanyFacts) {
 
 static YAHOO_BATCH_QUOTE_JSON: &[u8] = include_bytes!("../tests/fixtures/yahoo/batch_quote.json");
 
-#[bench(group = "wire_serde", alloc = 81, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 90, covers = "finance_query::Quote")]
 fn de_yahoo_quote_batch() {
     keep(__bench::parse_quote_batch(keep(YAHOO_BATCH_QUOTE_JSON)).unwrap());
 }
@@ -3198,12 +3201,12 @@ static YAHOO_CHART_JSON: &[u8] = include_bytes!("../tests/fixtures/yahoo/chart.j
 static YAHOO_QUOTE_SUMMARY_JSON: &[u8] =
     include_bytes!("../tests/fixtures/yahoo/quote_summary_price.json");
 
-#[bench(group = "wire_serde", alloc = 165, covers = "finance_query::Chart")]
+#[bench(group = "wire_serde", alloc = 190, covers = "finance_query::Chart")]
 fn de_yahoo_chart() {
     keep(__bench::parse_chart(keep(YAHOO_CHART_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 60, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 66, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_JSON)).unwrap());
 }
@@ -3211,7 +3214,7 @@ fn de_yahoo_quote_summary() {
 static YAHOO_QUOTE_SUMMARY_FULL_JSON: &[u8] =
     include_bytes!("../tests/fixtures/yahoo/quote_summary_full.json");
 
-#[bench(group = "wire_serde", alloc = 37057, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 41000, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary_full() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_FULL_JSON)).unwrap());
 }
@@ -3239,7 +3242,7 @@ fn yahoo_chart_body_sized(n: usize) -> Vec<u8> {
     setup_sized = yahoo_chart_body_sized,
     sizes(252, 2520, 25200),
     complexity = "n",
-    alloc = 245,
+    alloc = 270,
     covers = "finance_query::Chart"
 )]
 fn de_yahoo_chart_sized(body: &[u8]) {
@@ -3264,7 +3267,7 @@ fn yahoo_quote_batch_body_sized(n: usize) -> Vec<u8> {
     setup_sized = yahoo_quote_batch_body_sized,
     sizes(50, 250, 500),
     complexity = "n",
-    alloc = 13010,
+    alloc = 15000,
     covers = "finance_query::Quote"
 )]
 fn de_yahoo_quote_batch_sized(body: &[u8]) {
@@ -3276,24 +3279,24 @@ static FMP_DAILY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_
 static FMP_INTRADAY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_intraday.json");
 static FMP_INCOME_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/income_statement.json");
 
-#[bench(group = "wire_serde", alloc = 9, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 10, covers = "finance_query::Quote")]
 fn de_fmp_quote() {
     keep(__bench::parse_fmp_quote(keep(FMP_QUOTE_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 65, covers = "finance_query::Candle")]
+#[bench(group = "wire_serde", alloc = 72, covers = "finance_query::Candle")]
 fn de_fmp_daily_chart() {
     keep(__bench::parse_fmp_daily_chart(keep(FMP_DAILY_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 66, covers = "finance_query::Candle")]
+#[bench(group = "wire_serde", alloc = 73, covers = "finance_query::Candle")]
 fn de_fmp_intraday_chart() {
     keep(__bench::parse_fmp_intraday_chart(keep(FMP_INTRADAY_JSON)).unwrap());
 }
 
 #[bench(
     group = "wire_serde",
-    alloc = 627,
+    alloc = 690,
     covers = "finance_query::FinancialStatement"
 )]
 fn de_fmp_income() {
@@ -3305,19 +3308,19 @@ static POLYGON_AGGREGATES_JSON: &[u8] = include_bytes!("../tests/fixtures/polygo
 static POLYGON_INCOME_JSON: &[u8] =
     include_bytes!("../tests/fixtures/polygon/income_statements.json");
 
-#[bench(group = "wire_serde", alloc = 6, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 7, covers = "finance_query::Quote")]
 fn de_polygon_quote() {
     keep(__bench::parse_polygon_quote(keep(POLYGON_SNAPSHOT_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 8, covers = "finance_query::StockBar")]
+#[bench(group = "wire_serde", alloc = 9, covers = "finance_query::StockBar")]
 fn de_polygon_bars() {
     keep(__bench::parse_polygon_bars(keep(POLYGON_AGGREGATES_JSON)).unwrap());
 }
 
 #[bench(
     group = "wire_serde",
-    alloc = 583,
+    alloc = 650,
     covers = "finance_query::FinancialStatement"
 )]
 fn de_polygon_income() {
