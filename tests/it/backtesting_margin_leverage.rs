@@ -65,9 +65,9 @@ fn leverage_lifts_gross_return_and_sinks_net_return() {
     let run = |max_leverage: f64| {
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .position_size_pct(1.0)
-            .commission_pct(0.001)
-            .slippage_pct(0.0)
+            .position_size_fraction(1.0)
+            .commission_rate(0.001)
+            .slippage_rate(0.0)
             .margin_interest_rate(0.10)
             .bars_per_year(252.0)
             .max_leverage(max_leverage)
@@ -107,11 +107,11 @@ fn a_margin_call_liquidates_the_position() {
     let run = |max_leverage: f64| {
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .position_size_pct(1.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .position_size_fraction(1.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .max_leverage(max_leverage)
-            .maintenance_margin_pct(0.25)
+            .maintenance_margin_rate(0.25)
             .close_at_end(false)
             .build()
             .unwrap();

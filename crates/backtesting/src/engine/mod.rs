@@ -151,8 +151,8 @@ mod tests {
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -181,9 +181,9 @@ mod tests {
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .stop_loss_pct(0.05) // 5% stop loss
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .stop_loss_rate(0.05) // 5% stop loss
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -218,9 +218,9 @@ mod tests {
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .trailing_stop_pct(0.10)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .trailing_stop_rate(0.10)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 

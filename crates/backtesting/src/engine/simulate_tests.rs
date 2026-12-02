@@ -35,8 +35,8 @@ fn test_commission_accounting_invariant() {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission(5.0) // $5 flat fee per trade
-        .commission_pct(0.001) // + 0.1% per trade
-        .slippage_pct(0.0)
+        .commission_rate(0.001) // + 0.1% per trade
+        .slippage_rate(0.0)
         .close_at_end(true)
         .build()
         .unwrap();
@@ -89,8 +89,8 @@ fn test_short_dividend_is_liability() {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .allow_short(true)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -114,8 +114,8 @@ fn test_open_position_final_equity_includes_accrued_dividends() {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .close_at_end(false)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -296,8 +296,8 @@ fn expires_in_bars_one_fills_on_its_only_eligible_bar() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -329,8 +329,8 @@ fn expires_in_bars_one_cancels_before_its_second_bar() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -361,8 +361,8 @@ fn expires_in_bars_zero_never_fills() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -394,8 +394,8 @@ fn a_limit_fill_on_the_final_bar_counts_toward_max_leverage_used() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -432,9 +432,9 @@ fn config_trailing_stop_counts_a_limit_entrys_fill_bar_in_the_peak() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
-        .trailing_stop_pct(0.10)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .trailing_stop_rate(0.10)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -467,9 +467,9 @@ fn intrabar_stop_exit_resyncs_the_bars_equity_point_to_realized_cash() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .stop_loss_pct(0.05)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .stop_loss_rate(0.05)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -508,9 +508,9 @@ fn intrabar_take_profit_exit_does_not_leave_a_phantom_peak() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .take_profit_pct(0.10)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .take_profit_rate(0.10)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -548,8 +548,8 @@ fn ex_date_bar_curve_point_includes_the_same_bar_dividend() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -580,8 +580,8 @@ fn open_position_metrics_include_dividends_and_span() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();
@@ -631,8 +631,8 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .close_at_end(false)
         .build()
         .unwrap();

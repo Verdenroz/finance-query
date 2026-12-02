@@ -60,10 +60,10 @@
 //!
 //! let config = BacktestConfig::builder()
 //!     .initial_capital(50_000.0)
-//!     .commission_pct(0.001)      // 0.1% per trade
-//!     .slippage_pct(0.0005)       // 0.05% slippage
-//!     .stop_loss_pct(0.05)        // 5% stop-loss
-//!     .take_profit_pct(0.15)      // 15% take-profit
+//!     .commission_rate(0.001)      // 0.1% per trade
+//!     .slippage_rate(0.0005)       // 0.05% slippage
+//!     .stop_loss_rate(0.05)        // 5% stop-loss
+//!     .take_profit_rate(0.15)      // 15% take-profit
 //!     .allow_short(true)
 //!     .build()
 //!     .unwrap();

@@ -512,21 +512,21 @@ pub struct RunBacktestParams {
     /// Starting portfolio capital (default: 10000.0)
     pub initial_capital: Option<f64>,
     /// Commission as a fraction of trade value (default: 0.001)
-    pub commission_pct: Option<f64>,
+    pub commission_rate: Option<f64>,
     /// Slippage as a fraction of price (default: 0.001)
-    pub slippage_pct: Option<f64>,
+    pub slippage_rate: Option<f64>,
     /// Fraction of available capital used per trade (default: 1.0)
-    pub position_size_pct: Option<f64>,
+    pub position_size_fraction: Option<f64>,
     /// Allow short selling (default: false)
     pub allow_short: Option<bool>,
     /// Stop-loss as a fraction of entry price; auto-exit if loss exceeds this
-    pub stop_loss_pct: Option<f64>,
+    pub stop_loss_rate: Option<f64>,
     /// Take-profit as a fraction of entry price; auto-exit if profit exceeds this
-    pub take_profit_pct: Option<f64>,
+    pub take_profit_rate: Option<f64>,
     /// Maximum gross exposure as a multiple of equity (default: 1.0, a cash account)
     pub max_leverage: Option<f64>,
     /// Equity floor as a fraction of gross exposure, below which the position is liquidated (default: 0.25)
-    pub maintenance_margin_pct: Option<f64>,
+    pub maintenance_margin_rate: Option<f64>,
     /// Annual rate charged while a short position is open; prorated by the bar interval (default: 0.0)
     pub short_borrow_rate: Option<f64>,
     /// Annual rate charged on a debit cash balance from leverage; prorated by the bar interval (default: 0.0)
@@ -1972,13 +1972,13 @@ mod param_tests {
         assert_eq!(p.interval, None);
         assert_eq!(p.range, None);
         assert_eq!(p.fast_period, None);
-        assert_eq!(p.position_size_pct, None);
+        assert_eq!(p.position_size_fraction, None);
         assert_eq!(p.equity_limit, None);
         assert_eq!(p.equity_cursor, None);
         assert_eq!(p.trades_limit, None);
         assert_eq!(p.trades_cursor, None);
         assert_eq!(p.max_leverage, None);
-        assert_eq!(p.maintenance_margin_pct, None);
+        assert_eq!(p.maintenance_margin_rate, None);
         assert_eq!(p.short_borrow_rate, None);
         assert_eq!(p.margin_interest_rate, None);
     }
@@ -1988,21 +1988,21 @@ mod param_tests {
     fn run_backtest_params_preserves_all_fields() {
         let p: RunBacktestParams = serde_json::from_value(json!({
             "symbol": "AAPL", "strategy": "sma_crossover", "interval": "1d", "range": "1y",
-            "fast_period": 10, "slow_period": 20, "position_size_pct": 0.5,
+            "fast_period": 10, "slow_period": 20, "position_size_fraction": 0.5,
             "equity_limit": 10, "equity_cursor": "5", "trades_limit": 5, "trades_cursor": "2",
-            "max_leverage": 2.0, "maintenance_margin_pct": 0.3,
+            "max_leverage": 2.0, "maintenance_margin_rate": 0.3,
             "short_borrow_rate": 0.05, "margin_interest_rate": 0.07
         }))
         .unwrap();
         assert_eq!(p.fast_period, Some(10));
         assert_eq!(p.slow_period, Some(20));
-        assert_eq!(p.position_size_pct, Some(0.5));
+        assert_eq!(p.position_size_fraction, Some(0.5));
         assert_eq!(p.equity_limit, Some(10));
         assert_eq!(p.equity_cursor, Some("5".to_string()));
         assert_eq!(p.trades_limit, Some(5));
         assert_eq!(p.trades_cursor, Some("2".to_string()));
         assert_eq!(p.max_leverage, Some(2.0));
-        assert_eq!(p.maintenance_margin_pct, Some(0.3));
+        assert_eq!(p.maintenance_margin_rate, Some(0.3));
         assert_eq!(p.short_borrow_rate, Some(0.05));
         assert_eq!(p.margin_interest_rate, Some(0.07));
     }

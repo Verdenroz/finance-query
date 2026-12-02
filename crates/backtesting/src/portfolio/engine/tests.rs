@@ -63,8 +63,8 @@ fn test_sym_max_leverage_stays_unlevered_when_an_entry_draws_on_grown_cash() {
 
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     )
@@ -135,8 +135,8 @@ fn test_short_proceeds_do_not_fund_a_same_bar_long_beyond_equity() {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
             .allow_short(true)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     );
@@ -195,9 +195,9 @@ fn test_trailing_stop_does_not_arm_and_fire_on_the_same_bar() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
-            .trailing_stop_pct(0.05)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .trailing_stop_rate(0.05)
             .close_at_end(false)
             .build()
             .unwrap(),
@@ -280,8 +280,8 @@ fn test_two_symbol_basic() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(20_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     )
@@ -350,8 +350,8 @@ fn test_equal_weight_allocation() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     )
@@ -378,8 +378,8 @@ fn test_dividend_credited() {
 
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     );
@@ -420,8 +420,8 @@ fn test_short_dividend_is_liability() {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
             .allow_short(true)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     );
@@ -447,9 +447,9 @@ fn test_portfolio_time_in_market_uses_union_exposure() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .position_size_pct(0.5)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .position_size_fraction(0.5)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap(),
@@ -495,9 +495,9 @@ fn test_portfolio_marks_open_positions_on_sparse_timestamps() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .position_size_pct(1.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .position_size_fraction(1.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap(),

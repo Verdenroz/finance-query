@@ -346,8 +346,8 @@ mod tests {
     fn run_htf_backtest() -> Vec<(i64, i64, f64, f64)> {
         let candles = daily_candles(&zigzag_prices(180));
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 

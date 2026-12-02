@@ -333,8 +333,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(true)
             .build()
             .unwrap();
@@ -366,8 +366,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(true)
             .build()
             .unwrap();
@@ -414,8 +414,8 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap();
@@ -482,8 +482,8 @@ mod tests {
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -519,8 +519,8 @@ mod tests {
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -538,7 +538,7 @@ mod tests {
         // overstate gross PnL.
         //
         // Setup:
-        //   bar 0 – long signal, fill bar 1 @ $100, buy 10 shares (position_size_pct=0.1)
+        //   bar 0 – long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
         //   bar 1 – scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
         //   bar 2 – exit signal, fill bar 3 @ $110
         //   No commission/slippage so PnL is pure price × qty arithmetic.
@@ -547,10 +547,10 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(1_000.0)
-            .position_size_pct(0.1) // buy 10% of cash = $100 / $100 = 1 share initially
-            .commission_pct(0.0)
+            .position_size_fraction(0.1) // buy 10% of cash = $100 / $100 = 1 share initially
+            .commission_rate(0.0)
             .commission(0.0)
-            .slippage_pct(0.0)
+            .slippage_rate(0.0)
             .close_at_end(true)
             .build()
             .unwrap();
@@ -585,7 +585,7 @@ mod tests {
     #[test]
     fn test_accounting_invariant_holds_with_scaling() {
         // Verifies: final_equity == initial_capital + sum(trade.pnl) after a
-        // scale-in followed by a full exit.  Uses position_size_pct=0.2 so that
+        // scale-in followed by a full exit.  Uses position_size_fraction=0.2 so that
         // 80% of cash remains after the initial entry, giving the scale-in
         // (fraction=0.5 of equity) enough room to execute.
         let prices = [100.0, 100.0, 100.0, 110.0, 110.0, 120.0];
@@ -593,9 +593,9 @@ mod tests {
 
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .position_size_pct(0.2) // 20% per entry → 80% cash left for scale-in
-            .commission_pct(0.001)
-            .slippage_pct(0.0)
+            .position_size_fraction(0.2) // 20% per entry → 80% cash left for scale-in
+            .commission_rate(0.001)
+            .slippage_rate(0.0)
             .close_at_end(true)
             .build()
             .unwrap();
@@ -627,8 +627,8 @@ mod tests {
         let candles = make_candles(&[100.0; 10]);
         let config = BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .allow_short(allow_short)
             .max_leverage(max_leverage)
             .close_at_end(false)

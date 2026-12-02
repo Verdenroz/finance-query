@@ -170,7 +170,7 @@ impl MonteCarloConfig {
         let seed = self.seed.unwrap_or(12345);
         let mut rng = Xorshift64::new(seed);
 
-        let position_size = result.config.position_size_pct;
+        let position_size = result.config.position_size_fraction;
         let num_bars = result.equity_curve.len().saturating_sub(1) as f64;
         let years = if result.config.bars_per_year > 0.0 {
             num_bars / result.config.bars_per_year
@@ -479,10 +479,10 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 fn run_simulation(
     trade_returns: &[f64],
     initial_capital: f64,
-    position_size_pct: f64,
+    position_size_fraction: f64,
     periods_per_year: f64,
 ) -> (f64, f64, f64, f64) {
-    let exposure = position_size_pct.max(0.0);
+    let exposure = position_size_fraction.max(0.0);
     let mut equity = initial_capital;
     let mut peak = initial_capital;
     let mut max_dd = 0.0f64;

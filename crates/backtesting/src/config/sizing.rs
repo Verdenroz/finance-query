@@ -7,7 +7,7 @@ use super::BacktestConfig;
 /// How an entry's size is derived from available equity.
 ///
 /// Every scheme targets a fraction of equity clamped to the risk budget
-/// ([`BacktestConfig::position_size_pct`], raised by
+/// ([`BacktestConfig::position_size_fraction`], raised by
 /// [`BacktestConfig::max_leverage`] when levered), and falls back to that budget
 /// when its inputs are unavailable.
 ///
@@ -16,7 +16,7 @@ use super::BacktestConfig;
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub enum PositionSizing {
-    /// Commit [`BacktestConfig::position_size_pct`] of equity on every entry.
+    /// Commit [`BacktestConfig::position_size_fraction`] of equity on every entry.
     #[default]
     FixedFraction,
 
@@ -27,7 +27,7 @@ pub enum PositionSizing {
     Atr {
         /// Fraction of equity to risk if price moves `atr_multiple` ATRs against
         /// the entry (0.0 - 1.0).
-        risk_pct: f64,
+        risk_fraction: f64,
         /// Lookback period for the ATR computation.
         atr_period: usize,
         /// Stop distance as a multiple of ATR.
@@ -37,7 +37,7 @@ pub enum PositionSizing {
     /// Scale exposure inversely to realized volatility.
     VolatilityTarget {
         /// Target per-bar volatility contribution as a fraction (`0.01` = 1%).
-        target_vol_pct: f64,
+        target_vol: f64,
         /// Trailing bars used to estimate realized volatility.
         lookback: usize,
     },
@@ -60,7 +60,7 @@ pub enum PositionSizing {
 /// Market and trade-history inputs a [`PositionSizing`] scheme reads at entry.
 ///
 /// A `None` field means the engine had no value to supply, and the scheme falls
-/// back to [`BacktestConfig::position_size_pct`].
+/// back to [`BacktestConfig::position_size_fraction`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SizingContext {
@@ -91,19 +91,19 @@ impl BacktestConfig {
         self.size_from_fraction(
             available_capital,
             price,
-            self.position_size_pct * self.max_leverage,
+            self.position_size_fraction * self.max_leverage,
         )
     }
 
     /// Calculate position size under the active [`PositionSizing`] scheme.
     ///
     /// The scheme's own fraction is clamped to the risk budget
-    /// ([`position_size_pct`] times [`max_leverage`]), so leverage raises the
+    /// ([`position_size_fraction`] times [`max_leverage`]), so leverage raises the
     /// ceiling a scheme may reach rather than multiplying what it asked for.
     /// `price` carries the same fully-adjusted requirement as
     /// [`calculate_position_size`].
     ///
-    /// [`position_size_pct`]: Self::position_size_pct
+    /// [`position_size_fraction`]: Self::position_size_fraction
     /// [`max_leverage`]: Self::max_leverage
     /// [`calculate_position_size`]: Self::calculate_position_size
     pub fn calculate_position_size_with_context(
@@ -117,25 +117,23 @@ impl BacktestConfig {
     }
 
     pub(crate) fn sizing_fraction(&self, price: f64, ctx: &SizingContext) -> f64 {
-        let budget = self.position_size_pct * self.max_leverage;
+        let budget = self.position_size_fraction * self.max_leverage;
         let base = match self.position_sizing {
             PositionSizing::FixedFraction => budget,
             PositionSizing::Atr {
-                risk_pct,
+                risk_fraction,
                 atr_multiple,
                 ..
             } => match ctx.atr {
                 Some(atr) if atr > 0.0 && atr_multiple > 0.0 && price > 0.0 => {
-                    (risk_pct * price) / (atr_multiple * atr)
+                    (risk_fraction * price) / (atr_multiple * atr)
                 }
                 _ => budget,
             },
-            PositionSizing::VolatilityTarget { target_vol_pct, .. } => {
-                match ctx.recent_volatility {
-                    Some(vol) if vol > 0.0 => target_vol_pct / vol,
-                    _ => budget,
-                }
-            }
+            PositionSizing::VolatilityTarget { target_vol, .. } => match ctx.recent_volatility {
+                Some(vol) if vol > 0.0 => target_vol / vol,
+                _ => budget,
+            },
             PositionSizing::FractionalKelly { kelly_fraction, .. } => {
                 match (ctx.win_rate, ctx.payoff_ratio) {
                     (Some(win_rate), Some(payoff)) if payoff > 0.0 => {
@@ -154,11 +152,11 @@ impl BacktestConfig {
     /// size an entry from real data.
     ///
     /// The engine folds this into the strategy's own warmup so an early entry
-    /// cannot silently fall back to [`position_size_pct`].
+    /// cannot silently fall back to [`position_size_fraction`].
     /// [`PositionSizing::FractionalKelly`] returns `0` because its window counts
     /// closed trades, which no number of bars guarantees.
     ///
-    /// [`position_size_pct`]: Self::position_size_pct
+    /// [`position_size_fraction`]: Self::position_size_fraction
     pub fn sizing_warmup(&self) -> usize {
         match self.position_sizing {
             PositionSizing::Atr { atr_period, .. } => atr_period + 1,
@@ -173,12 +171,12 @@ impl BacktestConfig {
         let adjusted_capital = if self.commission_fn.is_some() {
             // Can't analytically invert commission_fn; use spread + tax only.
             // The fill-rejection guard will catch any over-allocation.
-            capital_to_use / (1.0 + self.spread_pct + self.transaction_tax_pct)
+            capital_to_use / (1.0 + self.spread_rate + self.transaction_tax_rate)
         } else {
             // Round-trip friction as a fraction of trade value: entry + exit
             // commission, full spread (half each way), tax on the buy only.
             let friction =
-                1.0 + 2.0 * self.commission_pct + self.spread_pct + self.transaction_tax_pct;
+                1.0 + 2.0 * self.commission_rate + self.spread_rate + self.transaction_tax_rate;
             capital_to_use / friction - 2.0 * self.commission
         };
 
@@ -190,10 +188,10 @@ impl BacktestConfig {
 mod tests {
     use super::*;
 
-    fn scheme(sizing: PositionSizing, position_size_pct: f64) -> BacktestConfig {
+    fn scheme(sizing: PositionSizing, position_size_fraction: f64) -> BacktestConfig {
         BacktestConfig::builder()
-            .commission_pct(0.0)
-            .position_size_pct(position_size_pct)
+            .commission_rate(0.0)
+            .position_size_fraction(position_size_fraction)
             .position_sizing(sizing)
             .build()
             .unwrap()
@@ -212,7 +210,7 @@ mod tests {
     fn test_atr_sizing_uses_risk_over_stop_distance() {
         let config = scheme(
             PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 2.0,
             },
@@ -231,7 +229,7 @@ mod tests {
     fn test_atr_sizing_falls_back_without_atr() {
         let config = scheme(
             PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 2.0,
             },
@@ -246,7 +244,7 @@ mod tests {
     fn test_volatility_target_scales_inversely_to_volatility() {
         let config = scheme(
             PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             },
             1.0,
@@ -269,7 +267,7 @@ mod tests {
     fn test_volatility_target_falls_back_without_data() {
         let config = scheme(
             PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             },
             0.3,
@@ -319,11 +317,11 @@ mod tests {
     #[test]
     fn test_leverage_raises_the_budget_without_scaling_the_scheme() {
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .position_size_pct(1.0)
+            .commission_rate(0.0)
+            .position_size_fraction(1.0)
             .max_leverage(3.0)
             .position_sizing(PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 2.0,
             })
@@ -350,11 +348,11 @@ mod tests {
     #[test]
     fn test_leverage_falls_back_to_the_full_budget() {
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .position_size_pct(0.5)
+            .commission_rate(0.0)
+            .position_size_fraction(0.5)
             .max_leverage(2.0)
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()
@@ -384,7 +382,7 @@ mod tests {
     fn test_scheme_cannot_exceed_the_risk_budget() {
         let config = scheme(
             PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 2.0,
             },
@@ -406,7 +404,7 @@ mod tests {
         assert_eq!(
             scheme(
                 PositionSizing::Atr {
-                    risk_pct: 0.02,
+                    risk_fraction: 0.02,
                     atr_period: 14,
                     atr_multiple: 2.0,
                 },
@@ -418,7 +416,7 @@ mod tests {
         assert_eq!(
             scheme(
                 PositionSizing::VolatilityTarget {
-                    target_vol_pct: 0.01,
+                    target_vol: 0.01,
                     lookback: 20,
                 },
                 1.0,
@@ -442,8 +440,8 @@ mod tests {
     #[test]
     fn test_position_sizing() {
         let config = BacktestConfig::builder()
-            .position_size_pct(0.5) // Use 50% of capital
-            .commission_pct(0.0) // No commission for simpler test
+            .position_size_fraction(0.5) // Use 50% of capital
+            .commission_rate(0.0) // No commission for simpler test
             .build()
             .unwrap();
 
@@ -455,8 +453,8 @@ mod tests {
     #[test]
     fn test_position_sizing_with_commission() {
         let config = BacktestConfig::builder()
-            .position_size_pct(0.5) // Use 50% of capital
-            .commission_pct(0.001) // 0.1% commission
+            .position_size_fraction(0.5) // Use 50% of capital
+            .commission_rate(0.001) // 0.1% commission
             .build()
             .unwrap();
 
@@ -473,8 +471,8 @@ mod tests {
         // Verify the denominator is 1 + 2*comm (entry + exit)
         let comm = 0.01; // 1%
         let config = BacktestConfig::builder()
-            .commission_pct(comm)
-            .position_size_pct(1.0)
+            .commission_rate(comm)
+            .position_size_fraction(1.0)
             .build()
             .unwrap();
         let size = config.calculate_position_size(10_000.0, 100.0);
@@ -487,15 +485,15 @@ mod tests {
         // With $10 flat commission per side, $20 total must be reserved
         let config = BacktestConfig::builder()
             .commission(10.0)
-            .commission_pct(0.0)
-            .position_size_pct(1.0)
+            .commission_rate(0.0)
+            .position_size_fraction(1.0)
             .build()
             .unwrap();
         let size_with_flat = config.calculate_position_size(10_000.0, 100.0);
 
         let config_no_flat = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .position_size_pct(1.0)
+            .commission_rate(0.0)
+            .position_size_fraction(1.0)
             .build()
             .unwrap();
         let size_no_flat = config_no_flat.calculate_position_size(10_000.0, 100.0);
@@ -512,7 +510,7 @@ mod tests {
         // If flat commission alone exceeds available capital, quantity should be 0
         let config = BacktestConfig::builder()
             .commission(6_000.0) // $6k/side → $12k total > $10k capital
-            .position_size_pct(1.0)
+            .position_size_fraction(1.0)
             .build()
             .unwrap();
         let size = config.calculate_position_size(10_000.0, 100.0);
@@ -524,10 +522,10 @@ mod tests {
         let spread = 0.0004; // 4 bps round-trip
         let tax = 0.005; // 0.5% stamp duty
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .spread_pct(spread)
-            .transaction_tax_pct(tax)
-            .position_size_pct(1.0)
+            .commission_rate(0.0)
+            .spread_rate(spread)
+            .transaction_tax_rate(tax)
+            .position_size_fraction(1.0)
             .build()
             .unwrap();
 

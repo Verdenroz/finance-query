@@ -23,8 +23,8 @@ fn test_walk_forward_basic() {
     let prices = trending_prices(300);
     let candles = make_candles(&prices);
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -56,8 +56,8 @@ fn test_walk_forward_multiple_windows() {
     let prices = trending_prices(500);
     let candles = make_candles(&prices);
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -86,8 +86,8 @@ fn test_walk_forward_multiple_windows() {
 fn walk_forward_windows_are_order_stable() {
     let candles = make_candles(&trending_prices(900));
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -211,8 +211,8 @@ fn test_consistency_ratio_all_profitable() {
     let prices: Vec<f64> = (0..300).map(|i| 100.0 + i as f64).collect();
     let candles = make_candles(&prices);
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -243,8 +243,8 @@ fn test_aggregate_equity_timestamps_are_monotonic() {
     let prices: Vec<f64> = (0..600).map(|i| 100.0 + (i as f64) * 0.5).collect();
     let candles = make_candles(&prices);
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 
@@ -313,8 +313,8 @@ fn test_aggregate_oos_equity_timestamps_are_gapless_across_windows() {
     let prices: Vec<f64> = (0..600).map(|i| 100.0 + (i as f64) * 0.5).collect();
     let candles = make_candles(&prices);
     let config = BacktestConfig::builder()
-        .commission_pct(0.0)
-        .slippage_pct(0.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
         .build()
         .unwrap();
 

@@ -181,8 +181,8 @@ mod tests {
 
     fn run_with(sizing: PositionSizing, candles: &[Candle], entry_at: usize) -> f64 {
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .position_sizing(sizing)
             .build()
             .unwrap();
@@ -305,7 +305,7 @@ mod tests {
     #[test]
     fn test_atr_sizing_shrinks_position_in_wider_ranges() {
         let sizing = PositionSizing::Atr {
-            risk_pct: 0.02,
+            risk_fraction: 0.02,
             atr_period: 14,
             atr_multiple: 2.0,
         };
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn test_atr_sizing_ignores_the_bar_it_fills_on() {
         let sizing = PositionSizing::Atr {
-            risk_pct: 0.02,
+            risk_fraction: 0.02,
             atr_period: 14,
             atr_multiple: 2.0,
         };
@@ -335,7 +335,7 @@ mod tests {
     #[test]
     fn test_atr_sizing_ignores_the_bar_a_stop_order_fills_on() {
         let sizing = PositionSizing::Atr {
-            risk_pct: 0.02,
+            risk_fraction: 0.02,
             atr_period: 14,
             atr_multiple: 2.0,
         };
@@ -346,8 +346,8 @@ mod tests {
 
         let entry_quantity = |candles: &[Candle]| {
             let config = BacktestConfig::builder()
-                .commission_pct(0.0)
-                .slippage_pct(0.0)
+                .commission_rate(0.0)
+                .slippage_rate(0.0)
                 .position_sizing(sizing)
                 .build()
                 .unwrap();
@@ -364,7 +364,7 @@ mod tests {
     #[test]
     fn test_volatility_target_sizing_shrinks_in_higher_volatility() {
         let sizing = PositionSizing::VolatilityTarget {
-            target_vol_pct: 0.005,
+            target_vol: 0.005,
             lookback: 20,
         };
         let calm = make_alternating_candles(100.0, 0.001, 60);
@@ -396,7 +396,7 @@ mod tests {
     fn test_sizing_warmup_defers_the_first_entry() {
         let config = BacktestConfig::builder()
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()
