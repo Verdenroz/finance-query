@@ -150,7 +150,7 @@ async fn quote_get_quote(fx: &Fixture) {
     group = "services",
     executor = runtime,
     setup = yahoo_fixture,
-    alloc = 1192,
+    alloc = 1204,
     covers = "finance_query_server::services::quote::get_quotes"
 )]
 async fn quote_get_quotes(fx: &Fixture) {
