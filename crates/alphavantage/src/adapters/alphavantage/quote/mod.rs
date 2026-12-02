@@ -475,7 +475,7 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
     });
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     }))
 }
@@ -506,7 +506,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
     });
     init!(QuoteSummaryResponse {
         symbol: q.symbol.clone(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     })
 }

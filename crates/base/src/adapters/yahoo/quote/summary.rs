@@ -118,40 +118,51 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
 
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: price.map(Price::with_percent_changes),
+        price: price.map(Price::with_percent_changes).map(Box::new),
         summary_detail: deserialize_module!("summaryDetail"),
         financial_data: deserialize_module!("financialData"),
         default_key_statistics: deserialize_module!("defaultKeyStatistics")
-            .map(DefaultKeyStatistics::with_percent_units),
+            .map(DefaultKeyStatistics::with_percent_units)
+            .map(Box::new),
         asset_profile: deserialize_module!("assetProfile"),
         calendar_events: deserialize_module!("calendarEvents"),
         earnings: deserialize_module!("earnings"),
         earnings_trend: deserialize_module!("earningsTrend"),
         earnings_history: deserialize_module!("earningsHistory")
-            .map(EarningsHistory::with_percent_units),
+            .map(EarningsHistory::with_percent_units)
+            .map(Box::new),
         recommendation_trend: deserialize_module!("recommendationTrend"),
         insider_holders: deserialize_module!("insiderHolders"),
         insider_transactions: deserialize_module!("insiderTransactions"),
         institution_ownership: deserialize_module!("institutionOwnership")
-            .map(InstitutionOwnership::with_percent_units),
-        fund_ownership: deserialize_module!("fundOwnership").map(FundOwnership::with_percent_units),
+            .map(InstitutionOwnership::with_percent_units)
+            .map(Box::new),
+        fund_ownership: deserialize_module!("fundOwnership")
+            .map(FundOwnership::with_percent_units)
+            .map(Box::new),
         major_holders_breakdown: deserialize_module!("majorHoldersBreakdown")
-            .map(MajorHoldersBreakdown::with_percent_units),
+            .map(MajorHoldersBreakdown::with_percent_units)
+            .map(Box::new),
         net_share_purchase_activity: deserialize_module!("netSharePurchaseActivity")
-            .map(NetSharePurchaseActivity::with_percent_units),
+            .map(NetSharePurchaseActivity::with_percent_units)
+            .map(Box::new),
         quote_type: deserialize_module!("quoteType"),
         summary_profile: deserialize_module!("summaryProfile"),
         sec_filings: deserialize_module!("secFilings"),
         upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory"),
         fund_performance: deserialize_module!("fundPerformance")
-            .map(FundPerformance::with_percent_units),
+            .map(FundPerformance::with_percent_units)
+            .map(Box::new),
         fund_profile: deserialize_module!("fundProfile"),
-        top_holdings: deserialize_module!("topHoldings").map(TopHoldings::with_percent_units),
+        top_holdings: deserialize_module!("topHoldings")
+            .map(TopHoldings::with_percent_units)
+            .map(Box::new),
         index_trend: deserialize_module!("indexTrend"),
         industry_trend: deserialize_module!("industryTrend"),
         sector_trend: deserialize_module!("sectorTrend"),
         equity_performance: deserialize_module!("equityPerformance")
-            .map(EquityPerformance::with_percent_units),
+            .map(EquityPerformance::with_percent_units)
+            .map(Box::new),
     }))
 }
 

@@ -70,7 +70,7 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
         .and_then(|s| s.shares_outstanding.as_ref())
         .and_then(|v| v.raw)
         .map(|r| r as f64);
-    let price_data: Option<&Price> = quote.price.as_ref();
+    let price_data: Option<&Price> = quote.price.as_deref();
 
     let balance_dates = sorted_dates(&balance.statement, TOTAL_ASSETS);
     let current_balance_date = balance_dates.first().map(String::as_str);

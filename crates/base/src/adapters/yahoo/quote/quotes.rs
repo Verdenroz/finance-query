@@ -500,10 +500,10 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
     });
     let response = init!(QuoteSummaryResponse {
         symbol: row.symbol.clone(),
-        price: Some(price),
-        summary_detail: Some(summary_detail),
-        default_key_statistics: Some(key_statistics),
-        quote_type: Some(quote_type),
+        price: Some(Box::new(price)),
+        summary_detail: Some(Box::new(summary_detail)),
+        default_key_statistics: Some(Box::new(key_statistics)),
+        quote_type: Some(Box::new(quote_type)),
         ..Default::default()
     });
     (row.symbol, response)

@@ -3189,7 +3189,7 @@ fn df_company_facts(facts: &CompanyFacts) {
 
 static YAHOO_BATCH_QUOTE_JSON: &[u8] = include_bytes!("../tests/fixtures/yahoo/batch_quote.json");
 
-#[bench(group = "wire_serde", alloc = 69, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 81, covers = "finance_query::Quote")]
 fn de_yahoo_quote_batch() {
     keep(__bench::parse_quote_batch(keep(YAHOO_BATCH_QUOTE_JSON)).unwrap());
 }
@@ -3203,7 +3203,7 @@ fn de_yahoo_chart() {
     keep(__bench::parse_chart(keep(YAHOO_CHART_JSON)).unwrap());
 }
 
-#[bench(group = "wire_serde", alloc = 59, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 60, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_JSON)).unwrap());
 }
@@ -3211,7 +3211,7 @@ fn de_yahoo_quote_summary() {
 static YAHOO_QUOTE_SUMMARY_FULL_JSON: &[u8] =
     include_bytes!("../tests/fixtures/yahoo/quote_summary_full.json");
 
-#[bench(group = "wire_serde", alloc = 37049, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 37057, covers = "finance_query::Quote")]
 fn de_yahoo_quote_summary_full() {
     keep(__bench::parse_quote_summary(keep(YAHOO_QUOTE_SUMMARY_FULL_JSON)).unwrap());
 }
@@ -3264,7 +3264,7 @@ fn yahoo_quote_batch_body_sized(n: usize) -> Vec<u8> {
     setup_sized = yahoo_quote_batch_body_sized,
     sizes(50, 250, 500),
     complexity = "n",
-    alloc = 11010,
+    alloc = 13010,
     covers = "finance_query::Quote"
 )]
 fn de_yahoo_quote_batch_sized(body: &[u8]) {

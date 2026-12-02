@@ -881,6 +881,7 @@ enum Shape {
     OptionVec,
     One,
     OptionOne,
+    OptionBox,
 }
 
 fn nested_fields<'a>(
@@ -921,7 +922,10 @@ fn nested_fields<'a>(
         let (shape, inner) = match vec_inner(ty) {
             Some(inner) if optional => (Shape::OptionVec, inner),
             Some(inner) => (Shape::Vec, inner),
-            None if optional => (Shape::OptionOne, ty),
+            None if optional => match box_inner(ty) {
+                Some(inner) => (Shape::OptionBox, inner),
+                None => (Shape::OptionOne, ty),
+            },
             None => (Shape::One, ty),
         };
         let column = attrs.rename.unwrap_or_else(|| ident.to_string());
@@ -942,11 +946,19 @@ fn nested_fields<'a>(
 }
 
 fn vec_inner(ty: &Type) -> Option<&Type> {
+    generic_of(ty, "Vec")
+}
+
+fn box_inner(ty: &Type) -> Option<&Type> {
+    generic_of(ty, "Box")
+}
+
+fn generic_of<'a>(ty: &'a Type, wrapper: &str) -> Option<&'a Type> {
     let Type::Path(type_path) = ty else {
         return None;
     };
     let last = type_path.path.segments.last()?;
-    if last.ident != "Vec" {
+    if last.ident != wrapper {
         return None;
     }
     first_generic(&last.arguments)
@@ -960,6 +972,9 @@ fn rows_of(field: &NestedField, parent: TokenStream) -> TokenStream {
         Shape::OptionVec => quote! { #parent.#ident.as_deref().unwrap_or_default() },
         Shape::One => quote! { ::core::slice::from_ref(&#parent.#ident) },
         Shape::OptionOne => quote! { #parent.#ident.as_slice() },
+        Shape::OptionBox => {
+            quote! { #parent.#ident.as_deref().map_or(&[][..], ::core::slice::from_ref) }
+        }
     }
 }
 
@@ -977,7 +992,7 @@ fn nested_methods(nested: &[NestedField], krate: &Path, pl: &TokenStream) -> Tok
                 quote! { <#inner as #krate::ToDataFrame>::vec_to_dataframe(#rows) }
             }
             Shape::One => quote! { <#inner as #krate::ToDataFrame>::to_nested_dataframe(&self.#ident) },
-            Shape::OptionOne => quote! {
+            Shape::OptionOne | Shape::OptionBox => quote! {
                 match &self.#ident {
                     ::core::option::Option::Some(item) => <#inner as #krate::ToDataFrame>::to_nested_dataframe(item),
                     ::core::option::Option::None => <#inner as #krate::ToDataFrame>::vec_to_nested_dataframe(&[]),
@@ -988,7 +1003,7 @@ fn nested_methods(nested: &[NestedField], krate: &Path, pl: &TokenStream) -> Tok
             Shape::Vec | Shape::OptionVec => {
                 format!("Converts the `{ident}` rows to a DataFrame with the row type's columns.")
             }
-            Shape::One | Shape::OptionOne => format!(
+            Shape::One | Shape::OptionOne | Shape::OptionBox => format!(
                 "Converts `{ident}` to a one-row DataFrame, with a `List(Struct)` column for each of its own nested fields."
             ),
         };

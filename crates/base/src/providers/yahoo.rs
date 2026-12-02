@@ -243,7 +243,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(recommendation_trend_to_rating_consensus(
             symbol,
-            resp.recommendation_trend,
+            resp.recommendation_trend.map(|b| *b),
         ))
     }
 
@@ -258,8 +258,8 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(profile_and_price_to_company_profile(
             symbol,
-            resp.asset_profile,
-            resp.price,
+            resp.asset_profile.map(|b| *b),
+            resp.price.map(|b| *b),
         ))
     }
 
@@ -274,7 +274,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(financial_data_to_price_target_consensus(
             symbol,
-            resp.financial_data,
+            resp.financial_data.map(|b| *b),
         ))
     }
 
@@ -289,7 +289,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(upgrade_downgrade_history_to_grading_actions(
             symbol,
-            resp.upgrade_downgrade_history,
+            resp.upgrade_downgrade_history.map(|b| *b),
         ))
     }
 
@@ -301,7 +301,10 @@ impl FundamentalsProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(earnings_history_to_surprises(symbol, resp.earnings_history))
+        Ok(earnings_history_to_surprises(
+            symbol,
+            resp.earnings_history.map(|b| *b),
+        ))
     }
 
     /// Assembled from `fundProfile`, `summaryDetail`, and `topHoldings` —
@@ -318,10 +321,10 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(fund_modules_to_etf_profile(
             symbol,
-            resp.price,
-            resp.summary_detail,
-            resp.fund_profile,
-            resp.top_holdings,
+            resp.price.map(|b| *b),
+            resp.summary_detail.map(|b| *b),
+            resp.fund_profile.map(|b| *b),
+            resp.top_holdings.map(|b| *b),
         ))
     }
 
@@ -605,8 +608,8 @@ impl FuturesProvider for YahooProvider {
                 .await?;
         Ok(price_and_summary_to_futures_quote(
             symbol,
-            resp.price,
-            resp.summary_detail,
+            resp.price.map(|b| *b),
+            resp.summary_detail.map(|b| *b),
         ))
     }
 }
@@ -870,7 +873,7 @@ impl IndicesProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(price_to_index_quote(symbol, resp.price.as_ref()))
+        Ok(price_to_index_quote(symbol, resp.price.as_deref()))
     }
 }
 
@@ -900,7 +903,7 @@ impl CommoditiesProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(price_to_commodity_quote(symbol, resp.price.as_ref()))
+        Ok(price_to_commodity_quote(symbol, resp.price.as_deref()))
     }
 }
 
@@ -950,9 +953,9 @@ impl DiscoveryProvider for YahooProvider {
                 .await?;
         let mut details = profile_and_price_to_symbol_details(
             symbol,
-            resp.asset_profile,
-            resp.price,
-            resp.default_key_statistics,
+            resp.asset_profile.map(|b| *b),
+            resp.price.map(|b| *b),
+            resp.default_key_statistics.map(|b| *b),
         );
 
         match crate::adapters::edgar::submissions_for_symbol(symbol).await {

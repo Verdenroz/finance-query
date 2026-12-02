@@ -71,7 +71,7 @@ pub(crate) fn quote_to_canonical(
     });
     init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     })
 }

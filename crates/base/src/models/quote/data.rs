@@ -865,13 +865,13 @@ impl Quote<Both> {
         logo_url: Option<String>,
         company_logo_url: Option<String>,
     ) -> Self {
-        let price = response.price.as_ref();
-        let quote_type = response.quote_type.as_ref();
-        let summary_detail = response.summary_detail.as_ref();
-        let financial_data = response.financial_data.as_ref();
-        let key_stats = response.default_key_statistics.as_ref();
-        let asset_profile = response.asset_profile.as_ref();
-        let summary_profile = response.summary_profile.as_ref();
+        let price = response.price.as_deref();
+        let quote_type = response.quote_type.as_deref();
+        let summary_detail = response.summary_detail.as_deref();
+        let financial_data = response.financial_data.as_deref();
+        let key_stats = response.default_key_statistics.as_deref();
+        let asset_profile = response.asset_profile.as_deref();
+        let summary_profile = response.summary_profile.as_deref();
 
         Self {
             symbol: response.symbol.clone(),
@@ -1152,19 +1152,19 @@ impl Quote<Both> {
 
             // ===== PRESERVED NESTED OBJECTS =====
             company_officers: asset_profile.map(|a| a.company_officers.clone()),
-            earnings: response.earnings.clone(),
-            calendar_events: response.calendar_events.clone(),
-            recommendation_trend: response.recommendation_trend.clone(),
-            upgrade_downgrade_history: response.upgrade_downgrade_history.clone(),
-            earnings_history: response.earnings_history.clone(),
-            earnings_trend: response.earnings_trend.clone(),
-            insider_holders: response.insider_holders.clone(),
-            insider_transactions: response.insider_transactions.clone(),
-            institution_ownership: response.institution_ownership.clone(),
-            fund_ownership: response.fund_ownership.clone(),
-            major_holders_breakdown: response.major_holders_breakdown.clone(),
-            net_share_purchase_activity: response.net_share_purchase_activity.clone(),
-            sec_filings: response.sec_filings.clone(),
+            earnings: response.earnings.as_deref().cloned(),
+            calendar_events: response.calendar_events.as_deref().cloned(),
+            recommendation_trend: response.recommendation_trend.as_deref().cloned(),
+            upgrade_downgrade_history: response.upgrade_downgrade_history.as_deref().cloned(),
+            earnings_history: response.earnings_history.as_deref().cloned(),
+            earnings_trend: response.earnings_trend.as_deref().cloned(),
+            insider_holders: response.insider_holders.as_deref().cloned(),
+            insider_transactions: response.insider_transactions.as_deref().cloned(),
+            institution_ownership: response.institution_ownership.as_deref().cloned(),
+            fund_ownership: response.fund_ownership.as_deref().cloned(),
+            major_holders_breakdown: response.major_holders_breakdown.as_deref().cloned(),
+            net_share_purchase_activity: response.net_share_purchase_activity.as_deref().cloned(),
+            sec_filings: response.sec_filings.as_deref().cloned(),
             // Financial statement history is fetched via the dedicated financials() endpoint
             // (timeseries API), not from quoteSummary — always None here.
             balance_sheet_history: None,
@@ -1173,13 +1173,13 @@ impl Quote<Both> {
             cashflow_statement_history_quarterly: None,
             income_statement_history: None,
             income_statement_history_quarterly: None,
-            equity_performance: response.equity_performance.clone(),
-            index_trend: response.index_trend.clone(),
-            industry_trend: response.industry_trend.clone(),
-            sector_trend: response.sector_trend.clone(),
-            fund_profile: response.fund_profile.clone(),
-            fund_performance: response.fund_performance.clone(),
-            top_holdings: response.top_holdings.clone(),
+            equity_performance: response.equity_performance.as_deref().cloned(),
+            index_trend: response.index_trend.as_deref().cloned(),
+            industry_trend: response.industry_trend.as_deref().cloned(),
+            sector_trend: response.sector_trend.as_deref().cloned(),
+            fund_profile: response.fund_profile.as_deref().cloned(),
+            fund_performance: response.fund_performance.as_deref().cloned(),
+            top_holdings: response.top_holdings.as_deref().cloned(),
         }
     }
 

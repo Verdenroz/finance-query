@@ -66,6 +66,15 @@ impl<T: Translatable> Translatable for Option<T> {
     }
 }
 
+impl<T: Translatable + ?Sized> Translatable for Box<T> {
+    fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
+        (**self).visit_translatable(visit);
+    }
+    fn after_translate(&mut self) {
+        (**self).after_translate();
+    }
+}
+
 impl<T: Translatable> Translatable for Vec<T> {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
         for value in self {
