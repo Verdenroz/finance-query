@@ -20,38 +20,38 @@ use finance_query::{
 #[test]
 fn quote_summary_modules_are_nameable() {
     fn accepts(response: &QuoteSummaryResponse) -> Option<&Price> {
-        response.price.as_ref()
+        response.price.as_deref()
     }
     let mut response = QuoteSummaryResponse::default();
     response.symbol = "AAPL".to_string();
     assert!(accepts(&response).is_none());
 
-    let _: Option<&AssetProfile> = response.asset_profile.as_ref();
-    let _: Option<&CalendarEvents> = response.calendar_events.as_ref();
-    let _: Option<&DefaultKeyStatistics> = response.default_key_statistics.as_ref();
-    let _: Option<&Earnings> = response.earnings.as_ref();
-    let _: Option<&EarningsHistory> = response.earnings_history.as_ref();
-    let _: Option<&EarningsTrend> = response.earnings_trend.as_ref();
-    let _: Option<&EquityPerformance> = response.equity_performance.as_ref();
-    let _: Option<&FinancialData> = response.financial_data.as_ref();
-    let _: Option<&FundOwnership> = response.fund_ownership.as_ref();
-    let _: Option<&FundPerformance> = response.fund_performance.as_ref();
-    let _: Option<&FundProfile> = response.fund_profile.as_ref();
-    let _: Option<&IndexTrend> = response.index_trend.as_ref();
-    let _: Option<&IndustryTrend> = response.industry_trend.as_ref();
-    let _: Option<&InsiderHolders> = response.insider_holders.as_ref();
-    let _: Option<&InsiderTransactions> = response.insider_transactions.as_ref();
-    let _: Option<&InstitutionOwnership> = response.institution_ownership.as_ref();
-    let _: Option<&MajorHoldersBreakdown> = response.major_holders_breakdown.as_ref();
-    let _: Option<&NetSharePurchaseActivity> = response.net_share_purchase_activity.as_ref();
-    let _: Option<&QuoteTypeData> = response.quote_type.as_ref();
-    let _: Option<&RecommendationTrend> = response.recommendation_trend.as_ref();
-    let _: Option<&SecFilings> = response.sec_filings.as_ref();
-    let _: Option<&SectorTrend> = response.sector_trend.as_ref();
-    let _: Option<&SummaryDetail> = response.summary_detail.as_ref();
-    let _: Option<&SummaryProfile> = response.summary_profile.as_ref();
-    let _: Option<&TopHoldings> = response.top_holdings.as_ref();
-    let _: Option<&UpgradeDowngradeHistory> = response.upgrade_downgrade_history.as_ref();
+    let _: Option<&AssetProfile> = response.asset_profile.as_deref();
+    let _: Option<&CalendarEvents> = response.calendar_events.as_deref();
+    let _: Option<&DefaultKeyStatistics> = response.default_key_statistics.as_deref();
+    let _: Option<&Earnings> = response.earnings.as_deref();
+    let _: Option<&EarningsHistory> = response.earnings_history.as_deref();
+    let _: Option<&EarningsTrend> = response.earnings_trend.as_deref();
+    let _: Option<&EquityPerformance> = response.equity_performance.as_deref();
+    let _: Option<&FinancialData> = response.financial_data.as_deref();
+    let _: Option<&FundOwnership> = response.fund_ownership.as_deref();
+    let _: Option<&FundPerformance> = response.fund_performance.as_deref();
+    let _: Option<&FundProfile> = response.fund_profile.as_deref();
+    let _: Option<&IndexTrend> = response.index_trend.as_deref();
+    let _: Option<&IndustryTrend> = response.industry_trend.as_deref();
+    let _: Option<&InsiderHolders> = response.insider_holders.as_deref();
+    let _: Option<&InsiderTransactions> = response.insider_transactions.as_deref();
+    let _: Option<&InstitutionOwnership> = response.institution_ownership.as_deref();
+    let _: Option<&MajorHoldersBreakdown> = response.major_holders_breakdown.as_deref();
+    let _: Option<&NetSharePurchaseActivity> = response.net_share_purchase_activity.as_deref();
+    let _: Option<&QuoteTypeData> = response.quote_type.as_deref();
+    let _: Option<&RecommendationTrend> = response.recommendation_trend.as_deref();
+    let _: Option<&SecFilings> = response.sec_filings.as_deref();
+    let _: Option<&SectorTrend> = response.sector_trend.as_deref();
+    let _: Option<&SummaryDetail> = response.summary_detail.as_deref();
+    let _: Option<&SummaryProfile> = response.summary_profile.as_deref();
+    let _: Option<&TopHoldings> = response.top_holdings.as_deref();
+    let _: Option<&UpgradeDowngradeHistory> = response.upgrade_downgrade_history.as_deref();
 
     fn officers(profile: &AssetProfile) -> &Vec<CompanyOfficer> {
         &profile.company_officers

@@ -196,6 +196,7 @@ fn cfg_gated_field_is_left_out_of_the_strict_list() {
         source: "s".to_string(),
         img: "i".to_string(),
         time: "now".to_string(),
+        published_at: None,
         provider_id: None,
     });
     assert_eq!(news.title, "t");

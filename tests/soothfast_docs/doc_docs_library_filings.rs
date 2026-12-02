@@ -59,10 +59,10 @@ fn doc_block_line_70() {
     }
 }
 
-// line 119: compile-only (no_run)
+// line 121: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_119() {
+fn doc_block_line_121() {
     use finance_query::{FilingSectionForm, Providers};
 
     #[tokio::main]
@@ -89,10 +89,10 @@ fn doc_block_line_119() {
     }
 }
 
-// line 163: compile-only (no_run)
+// line 165: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_163() {
+fn doc_block_line_165() {
     use finance_query::Providers;
 
     #[tokio::main]
@@ -107,11 +107,11 @@ fn doc_block_line_163() {
     }
 }
 
-// line 198: compile-only (no_run)
+// line 200: compile-only (no_run)
 #[cfg(feature = "secftd")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_198() {
+fn doc_block_line_200() {
     use finance_query::{Providers, edgar};
 
     #[tokio::main]

@@ -55,6 +55,8 @@ pub struct GqlCongressionalTrade {
     pub district: Option<String>,
     pub trade_type: Option<String>,
     pub amount: Option<String>,
+    pub amount_low: Option<f64>,
+    pub amount_high: Option<f64>,
     pub asset_description: Option<String>,
     pub transaction_date: Option<String>,
     pub disclosure_date: Option<String>,

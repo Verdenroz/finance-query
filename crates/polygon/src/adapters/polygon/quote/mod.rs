@@ -61,7 +61,7 @@ pub(crate) fn snapshot_to_canonical(
             long_fmt: None,
         }),
         regular_market_volume: day.and_then(|d| d.volume).map(|v| FormattedValue {
-            raw: Some(v as i64),
+            raw: Some(v),
             fmt: None,
             long_fmt: None,
         }),
@@ -69,7 +69,7 @@ pub(crate) fn snapshot_to_canonical(
     });
     init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     })
 }

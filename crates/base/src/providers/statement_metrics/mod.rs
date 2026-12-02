@@ -13,6 +13,7 @@ mod alphavantage;
 mod fmp;
 #[cfg(feature = "polygon")]
 mod polygon;
+mod yahoo;
 
 use std::collections::BTreeMap;
 
@@ -44,8 +45,6 @@ const fn negate(from: &'static str, to: &'static str) -> Entry {
         negate: true,
     }
 }
-
-const YAHOO_CASHFLOW: Table = &[rename("ChangesinCash", "changes_in_cash")];
 
 /// Rewrites a statement's metric names to the canonical vocabulary.
 pub fn canonicalize(
@@ -93,7 +92,9 @@ pub fn source_keys(
 
 fn table(provider: Provider, statement_type: StatementType) -> Table {
     match (provider, statement_type) {
-        (Provider::Yahoo, StatementType::CashFlow) => YAHOO_CASHFLOW,
+        (Provider::Yahoo, StatementType::Income) => yahoo::INCOME,
+        (Provider::Yahoo, StatementType::Balance) => yahoo::BALANCE,
+        (Provider::Yahoo, StatementType::CashFlow) => yahoo::CASHFLOW,
         #[cfg(feature = "fmp")]
         (Provider::Fmp, StatementType::Income) => fmp::INCOME,
         #[cfg(feature = "fmp")]
@@ -209,6 +210,31 @@ mod tests {
         let all: BTreeSet<String> = STATEMENTS.into_iter().flat_map(vocabulary).collect();
         assert_eq!(all.len(), 122);
         assert!(all.contains("total_revenue") && all.contains("changes_in_cash"));
+    }
+
+    #[test]
+    fn yahoo_table_targets_are_canonical() {
+        for statement_type in STATEMENTS {
+            let vocabulary = vocabulary(statement_type);
+            for Entry { to, .. } in table(Provider::Yahoo, statement_type) {
+                assert!(vocabulary.contains(*to), "{statement_type:?}: {to}");
+            }
+        }
+    }
+
+    #[test]
+    fn quote_summary_history_keys_map_to_canonical_names() {
+        let out = canonicalize(
+            Provider::Yahoo,
+            StatementType::Income,
+            metrics(&[
+                ("totalRevenue", &[("2024-09-30", 1.0)]),
+                ("incomeBeforeTax", &[("2024-09-30", 2.0)]),
+                ("nonRecurring", &[("2024-09-30", 3.0)]),
+            ]),
+        );
+        let keys: Vec<_> = out.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["non_recurring", "pretax_income", "total_revenue"]);
     }
 
     #[test]

@@ -24,7 +24,7 @@ pub struct NetSharePurchaseActivity {
     #[serde(default)]
     pub buy_info_shares: Option<crate::models::quote::FormattedValue<i64>>,
 
-    /// Buy amount as percentage of insider shares
+    /// Buy amount as a percent of insider shares
     #[serde(default)]
     pub buy_percent_insider_shares: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -36,7 +36,7 @@ pub struct NetSharePurchaseActivity {
     #[serde(default)]
     pub sell_info_shares: Option<crate::models::quote::FormattedValue<i64>>,
 
-    /// Sell amount as percentage of insider shares
+    /// Sell amount as a percent of insider shares
     #[serde(default)]
     pub sell_percent_insider_shares: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -48,7 +48,7 @@ pub struct NetSharePurchaseActivity {
     #[serde(default)]
     pub net_info_shares: Option<crate::models::quote::FormattedValue<i64>>,
 
-    /// Net amount as percentage of insider shares
+    /// Net amount as a percent of insider shares
     #[serde(default)]
     pub net_percent_insider_shares: Option<crate::models::quote::FormattedValue<f64>>,
 
@@ -59,4 +59,22 @@ pub struct NetSharePurchaseActivity {
     /// Maximum age of this data in seconds
     #[serde(default)]
     pub max_age: Option<i64>,
+}
+
+impl NetSharePurchaseActivity {
+    /// Rescales the insider share percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            buy_percent_insider_shares: self
+                .buy_percent_insider_shares
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            sell_percent_insider_shares: self
+                .sell_percent_insider_shares
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            net_percent_insider_shares: self
+                .net_percent_insider_shares
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            ..self
+        }
+    }
 }

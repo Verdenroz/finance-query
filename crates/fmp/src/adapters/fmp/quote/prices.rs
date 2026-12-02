@@ -44,13 +44,11 @@ pub(crate) fn quote_to_canonical(
                 long_fmt: None,
             }
         }),
-        regular_market_volume: q
-            .and_then(|q| q.volume.map(|v| v as i64))
-            .map(|v| FormattedValue {
-                raw: Some(v),
-                fmt: None,
-                long_fmt: None,
-            }),
+        regular_market_volume: q.and_then(|q| q.volume).map(|v| FormattedValue {
+            raw: Some(v),
+            fmt: None,
+            long_fmt: None,
+        }),
         regular_market_day_high: q.and_then(|q| q.day_high).map(|v| FormattedValue {
             raw: Some(v),
             fmt: None,
@@ -73,7 +71,7 @@ pub(crate) fn quote_to_canonical(
     });
     init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     })
 }
@@ -444,10 +442,10 @@ mod tests {
             price.regular_market_change_percent.and_then(|v| v.raw),
             Some(1.22)
         );
-        // volume and market_cap are narrowed f64 → i64 in the mapping.
+        // market_cap is narrowed f64 → i64 in the mapping.
         assert_eq!(
             price.regular_market_volume.and_then(|v| v.raw),
-            Some(58405568)
+            Some(58405568.0)
         );
         assert_eq!(
             price.market_cap.and_then(|v| v.raw),

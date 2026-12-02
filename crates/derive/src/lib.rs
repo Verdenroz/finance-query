@@ -135,6 +135,7 @@ use syn::{
 ///   `FormattedValue<i64>` or `F::Value<i64>` reads an epoch instant.
 /// - `#[dataframe(datetime)]` on a `String` parses RFC 3339 / ISO 8601 with an
 ///   offset or `Z`.
+/// - `#[dataframe(datetime)]` on a chrono `DateTime` reads the instant.
 /// - `#[dataframe(date)]` on a `String` parses the leading `YYYY-MM-DD`, so
 ///   `"2024-01-02 16:30:00"` and `"2024-01-02T00:00:00.000"` both work.
 /// - `#[dataframe(date = "s" | "ms")]` on the epoch integer types takes the UTC calendar day.

@@ -36,9 +36,9 @@ pub struct FuturesQuote {
     /// Price change as a percentage (e.g. `9.62` for 9.62%)
     pub change_percent: Option<f64>,
     /// Open interest (number of outstanding contracts)
-    pub open_interest: Option<u64>,
+    pub open_interest: Option<f64>,
     /// Session volume in contracts
-    pub volume: Option<u64>,
+    pub volume: Option<f64>,
     /// Unix timestamp of the last update, in **seconds**
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub timestamp: Option<i64>,

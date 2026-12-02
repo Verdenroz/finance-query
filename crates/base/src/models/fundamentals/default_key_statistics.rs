@@ -17,13 +17,21 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase", bound = "")]
 #[non_exhaustive]
 pub struct DefaultKeyStatistics<F: Format = Both> {
-    /// 52-week price change percentage
-    #[serde(rename = "52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub week_52_change: Option<F::Value<f64>>,
+    /// 52-week price change, in percent (`17.38` is +17.38%)
+    #[serde(
+        rename = "fiftyTwoWeekChangePercent",
+        alias = "52WeekChange",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub fifty_two_week_change_percent: Option<F::Value<f64>>,
 
-    /// S&P 500 52-week change percentage
-    #[serde(rename = "SandP52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub sand_p_52_week_change: Option<F::Value<f64>>,
+    /// S&P 500 52-week change, in percent
+    #[serde(
+        rename = "sp500FiftyTwoWeekChangePercent",
+        alias = "SandP52WeekChange",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sp500_fifty_two_week_change_percent: Option<F::Value<f64>>,
 
     /// Annual holdings turnover (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -99,11 +107,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub funding_to_date: Option<serde_json::Value>,
 
-    /// Percentage of shares held by insiders
+    /// Share of shares held by insiders, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_insiders: Option<F::Value<f64>>,
 
-    /// Percentage of shares held by institutions
+    /// Share of shares held by institutions, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_institutions: Option<F::Value<f64>>,
 
@@ -221,7 +229,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares_outstanding: Option<F::Value<i64>>,
 
-    /// Short interest as percentage of shares outstanding
+    /// Short interest as a percent of shares outstanding
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares_percent_shares_out: Option<F::Value<f64>>,
 
@@ -238,7 +246,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares_short_prior_month: Option<F::Value<i64>>,
 
-    /// Short interest as percentage of float
+    /// Short interest as a percent of the float
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_percent_of_float: Option<F::Value<f64>>,
 
@@ -271,6 +279,33 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     pub ytd_return: Option<serde_json::Value>,
 }
 
+impl DefaultKeyStatistics<Both> {
+    /// Rescales the percent fields from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            fifty_two_week_change_percent: self
+                .fifty_two_week_change_percent
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            sp500_fifty_two_week_change_percent: self
+                .sp500_fifty_two_week_change_percent
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            held_percent_insiders: self
+                .held_percent_insiders
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            held_percent_institutions: self
+                .held_percent_institutions
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            shares_percent_shares_out: self
+                .shares_percent_shares_out
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            short_percent_of_float: self
+                .short_percent_of_float
+                .map(crate::models::quote::FormattedValue::fraction_to_percent),
+            ..self
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -292,7 +327,7 @@ mod tests {
 
         let stats: DefaultKeyStatistics = serde_json::from_str(json).unwrap();
         assert_eq!(
-            stats.week_52_change.as_ref().map(|v| v.raw),
+            stats.fifty_two_week_change_percent.as_ref().map(|v| v.raw),
             Some(Some(0.173828))
         );
         assert_eq!(stats.beta.as_ref().map(|v| v.raw), Some(Some(1.109)));

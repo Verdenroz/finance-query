@@ -83,10 +83,8 @@ pub struct GqlQuote {
     // ── 52-week range & moving averages ────────────────────────────────────
     pub fifty_two_week_high: Option<Json<GqlFormattedValue>>,
     pub fifty_two_week_low: Option<Json<GqlFormattedValue>>,
-    #[serde(alias = "52WeekChange")]
-    pub week_52_change: Option<Json<GqlFormattedValue>>,
-    #[serde(alias = "SandP52WeekChange")]
-    pub sand_p_52_week_change: Option<Json<GqlFormattedValue>>,
+    pub fifty_two_week_change_percent: Option<Json<GqlFormattedValue>>,
+    pub sp500_fifty_two_week_change_percent: Option<Json<GqlFormattedValue>>,
     pub fifty_day_average: Option<Json<GqlFormattedValue>>,
     pub two_hundred_day_average: Option<Json<GqlFormattedValue>>,
 

@@ -54,9 +54,28 @@ pub struct EarningsHistoryEntry {
     #[serde(default)]
     pub eps_difference: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// Surprise as a fraction of the estimate (`0.0634` is 6.34%); `fmt` is the percent string
+    /// Surprise as a percent of the estimate (`6.34` is 6.34%)
     #[serde(default)]
     pub surprise_percent: Option<crate::models::quote::FormattedValue<f64>>,
+}
+
+impl EarningsHistory {
+    /// Rescales the surprise percent of every entry from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            history: self
+                .history
+                .into_iter()
+                .map(|e| EarningsHistoryEntry {
+                    surprise_percent: e
+                        .surprise_percent
+                        .map(crate::models::quote::FormattedValue::fraction_to_percent),
+                    ..e
+                })
+                .collect(),
+            ..self
+        }
+    }
 }
 
 #[cfg(feature = "dataframe")]

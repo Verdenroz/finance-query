@@ -156,7 +156,7 @@ fn snapshot_to_quote(symbol: &str, response: FuturesSnapshotResponseDTO) -> Futu
             .and_then(|value| value.change_percent)
             .map(|fraction| fraction * 100.0),
         open_interest: None,
-        volume: session.and_then(|value| value.volume),
+        volume: session.and_then(|value| value.volume).map(|v| v as f64),
         timestamp: last_trade
             .and_then(|trade| trade.last_updated)
             .map(|nanos| nanos / NANOS_PER_SECOND)
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(quote.symbol, "ESZ6");
         assert_eq!(quote.price, Some(6052.0));
         assert_eq!(quote.underlying.as_deref(), Some("ES"));
-        assert_eq!(quote.volume, Some(1000));
+        assert_eq!(quote.volume, Some(1000.0));
         assert_eq!(quote.change, Some(12.0));
         assert!((quote.change_percent.unwrap() - 0.2).abs() < 1e-9);
         // Nanoseconds in, seconds out.

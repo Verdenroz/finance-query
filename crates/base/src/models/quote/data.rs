@@ -147,7 +147,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Regular market volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<F::Value<i64>>,
+    pub regular_market_volume: Option<F::Value<f64>>,
 
     /// Current market state (e.g., "REGULAR", "POST", "PRE")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -172,7 +172,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume: Option<F::Value<i64>>,
+    pub volume: Option<F::Value<f64>>,
 
     // ===== PRICE HISTORY =====
     /// All-time high price
@@ -221,19 +221,22 @@ pub struct Quote<F: Format = Both> {
     // ===== VOLUME DATA =====
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<F::Value<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
+    pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume3_month: Option<F::Value<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
+    pub average_daily_volume3_month: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume: Option<F::Value<i64>>,
+    pub average_volume: Option<F::Value<f64>>,
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume10days: Option<F::Value<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
+    pub average_volume10days: Option<F::Value<f64>>,
 
     // ===== VALUATION METRICS =====
     /// Market capitalization
@@ -258,6 +261,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
     pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
 
     // ===== PE RATIOS =====
@@ -291,13 +295,13 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub two_hundred_day_average: Option<F::Value<f64>>,
 
-    /// 52-week price change as a fraction (`0.15` is +15%)
-    #[serde(rename = "52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub week_52_change: Option<F::Value<f64>>,
+    /// 52-week price change in percent (`15.0` is +15%)
+    #[serde(alias = "52WeekChange", skip_serializing_if = "Option::is_none")]
+    pub fifty_two_week_change_percent: Option<F::Value<f64>>,
 
-    /// S&P 500 52-week change as a fraction (`0.15` is +15%)
-    #[serde(rename = "SandP52WeekChange", skip_serializing_if = "Option::is_none")]
-    pub sand_p_52_week_change: Option<F::Value<f64>>,
+    /// S&P 500 52-week change in percent (`15.0` is +15%)
+    #[serde(alias = "SandP52WeekChange", skip_serializing_if = "Option::is_none")]
+    pub sp500_fifty_two_week_change_percent: Option<F::Value<f64>>,
 
     // ===== DIVIDENDS =====
     /// Annual dividend rate
@@ -345,7 +349,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Bid size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<F::Value<i64>>,
+    pub bid_size: Option<F::Value<f64>>,
 
     /// Current ask price
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -353,7 +357,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Ask size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<F::Value<i64>>,
+    pub ask_size: Option<F::Value<f64>>,
 
     // ===== SHARES & OWNERSHIP =====
     /// Number of shares outstanding
@@ -368,11 +372,11 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub implied_shares_outstanding: Option<F::Value<i64>>,
 
-    /// Percentage of shares held by insiders
+    /// Share of shares held by insiders, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_insiders: Option<F::Value<f64>>,
 
-    /// Percentage of shares held by institutions
+    /// Share of shares held by institutions, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_institutions: Option<F::Value<f64>>,
 
@@ -388,11 +392,11 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_ratio: Option<F::Value<f64>>,
 
-    /// Short interest as percentage of float
+    /// Short interest as a percent of the float
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_percent_of_float: Option<F::Value<f64>>,
 
-    /// Short interest as percentage of shares outstanding
+    /// Short interest as a percent of shares outstanding
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares_percent_shares_out: Option<F::Value<f64>>,
 
@@ -549,6 +553,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
     pub sector_disp: Option<String>,
 
     /// Industry
@@ -561,6 +566,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
     pub industry_disp: Option<String>,
 
     /// Long business summary
@@ -577,6 +583,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Street address line 1
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
     pub address1: Option<String>,
 
     /// City
@@ -643,6 +650,7 @@ pub struct Quote<F: Format = Both> {
 
     /// GMT offset in milliseconds
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "gmt_offset_ms"))]
     pub gmt_off_set_milliseconds: Option<i64>,
 
     /// First trade date (Unix epoch UTC)
@@ -857,13 +865,13 @@ impl Quote<Both> {
         logo_url: Option<String>,
         company_logo_url: Option<String>,
     ) -> Self {
-        let price = response.price.as_ref();
-        let quote_type = response.quote_type.as_ref();
-        let summary_detail = response.summary_detail.as_ref();
-        let financial_data = response.financial_data.as_ref();
-        let key_stats = response.default_key_statistics.as_ref();
-        let asset_profile = response.asset_profile.as_ref();
-        let summary_profile = response.summary_profile.as_ref();
+        let price = response.price.as_deref();
+        let quote_type = response.quote_type.as_deref();
+        let summary_detail = response.summary_detail.as_deref();
+        let financial_data = response.financial_data.as_deref();
+        let key_stats = response.default_key_statistics.as_deref();
+        let asset_profile = response.asset_profile.as_deref();
+        let summary_profile = response.summary_profile.as_deref();
 
         Self {
             symbol: response.symbol.clone(),
@@ -980,8 +988,10 @@ impl Quote<Both> {
             fifty_two_week_low: summary_detail.and_then(|s| s.fifty_two_week_low.clone()),
             fifty_day_average: summary_detail.and_then(|s| s.fifty_day_average.clone()),
             two_hundred_day_average: summary_detail.and_then(|s| s.two_hundred_day_average.clone()),
-            week_52_change: key_stats.and_then(|k| k.week_52_change.clone()),
-            sand_p_52_week_change: key_stats.and_then(|k| k.sand_p_52_week_change.clone()),
+            fifty_two_week_change_percent: key_stats
+                .and_then(|k| k.fifty_two_week_change_percent.clone()),
+            sp500_fifty_two_week_change_percent: key_stats
+                .and_then(|k| k.sp500_fifty_two_week_change_percent.clone()),
 
             // ===== DIVIDENDS =====
             dividend_rate: summary_detail.and_then(|s| s.dividend_rate.clone()),
@@ -1142,19 +1152,19 @@ impl Quote<Both> {
 
             // ===== PRESERVED NESTED OBJECTS =====
             company_officers: asset_profile.map(|a| a.company_officers.clone()),
-            earnings: response.earnings.clone(),
-            calendar_events: response.calendar_events.clone(),
-            recommendation_trend: response.recommendation_trend.clone(),
-            upgrade_downgrade_history: response.upgrade_downgrade_history.clone(),
-            earnings_history: response.earnings_history.clone(),
-            earnings_trend: response.earnings_trend.clone(),
-            insider_holders: response.insider_holders.clone(),
-            insider_transactions: response.insider_transactions.clone(),
-            institution_ownership: response.institution_ownership.clone(),
-            fund_ownership: response.fund_ownership.clone(),
-            major_holders_breakdown: response.major_holders_breakdown.clone(),
-            net_share_purchase_activity: response.net_share_purchase_activity.clone(),
-            sec_filings: response.sec_filings.clone(),
+            earnings: response.earnings.as_deref().cloned(),
+            calendar_events: response.calendar_events.as_deref().cloned(),
+            recommendation_trend: response.recommendation_trend.as_deref().cloned(),
+            upgrade_downgrade_history: response.upgrade_downgrade_history.as_deref().cloned(),
+            earnings_history: response.earnings_history.as_deref().cloned(),
+            earnings_trend: response.earnings_trend.as_deref().cloned(),
+            insider_holders: response.insider_holders.as_deref().cloned(),
+            insider_transactions: response.insider_transactions.as_deref().cloned(),
+            institution_ownership: response.institution_ownership.as_deref().cloned(),
+            fund_ownership: response.fund_ownership.as_deref().cloned(),
+            major_holders_breakdown: response.major_holders_breakdown.as_deref().cloned(),
+            net_share_purchase_activity: response.net_share_purchase_activity.as_deref().cloned(),
+            sec_filings: response.sec_filings.as_deref().cloned(),
             // Financial statement history is fetched via the dedicated financials() endpoint
             // (timeseries API), not from quoteSummary — always None here.
             balance_sheet_history: None,
@@ -1163,13 +1173,13 @@ impl Quote<Both> {
             cashflow_statement_history_quarterly: None,
             income_statement_history: None,
             income_statement_history_quarterly: None,
-            equity_performance: response.equity_performance.clone(),
-            index_trend: response.index_trend.clone(),
-            industry_trend: response.industry_trend.clone(),
-            sector_trend: response.sector_trend.clone(),
-            fund_profile: response.fund_profile.clone(),
-            fund_performance: response.fund_performance.clone(),
-            top_holdings: response.top_holdings.clone(),
+            equity_performance: response.equity_performance.as_deref().cloned(),
+            index_trend: response.index_trend.as_deref().cloned(),
+            industry_trend: response.industry_trend.as_deref().cloned(),
+            sector_trend: response.sector_trend.as_deref().cloned(),
+            fund_profile: response.fund_profile.as_deref().cloned(),
+            fund_performance: response.fund_performance.as_deref().cloned(),
+            top_holdings: response.top_holdings.as_deref().cloned(),
         }
     }
 

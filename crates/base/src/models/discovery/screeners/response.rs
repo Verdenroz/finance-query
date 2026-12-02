@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 /// Raw response structure from Yahoo Finance screener API (predefined screeners)
 ///
 /// This matches Yahoo's nested response format with finance.result[] wrapper.
-/// Use `ScreenersResponse::from_response()` to convert to user-friendly format.
+/// Use `ScreenerResults::from_response()` to convert to user-friendly format.
 #[derive(Debug, Clone, Deserialize)]
 struct RawScreenersResponse {
     finance: RawFinance,
@@ -114,7 +114,11 @@ impl ScreenerResults {
             .ok_or_else(|| "No screener data in response".to_string())?;
 
         Ok(Self {
-            quotes: result.quotes,
+            quotes: result
+                .quotes
+                .into_iter()
+                .map(ScreenerQuote::with_percent_units)
+                .collect(),
             screener_type: result.canonical_name,
             description: result.description,
             last_updated: result.last_updated,
@@ -158,6 +162,7 @@ impl ScreenerResults {
             .records
             .into_iter()
             .filter_map(|record| map_custom_record_to_quote(record).ok())
+            .map(ScreenerQuote::with_percent_units)
             .collect();
 
         Ok(Self {
@@ -277,12 +282,12 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
             .or_else(|| extract_formatted(&mut record, "regularMarketDayLow")),
         regular_market_previous_close: extract_formatted(&mut record, "regularMarketPreviousClose"),
         regular_market_time: extract_int(&mut record, "regularMarketTime"),
-        regular_market_volume: extract_int(&mut record, "dayvolume")
-            .or_else(|| extract_int(&mut record, "regularMarketVolume")),
-        average_daily_volume3_month: extract_int(&mut record, "avgdailyvol3m")
-            .or_else(|| extract_int(&mut record, "avgDailyVol3m"))
-            .or_else(|| extract_int(&mut record, "averageDailyVolume3Month")),
-        average_daily_volume10_day: extract_int(&mut record, "averageDailyVolume10Day"),
+        regular_market_volume: extract_formatted(&mut record, "dayvolume")
+            .or_else(|| extract_formatted(&mut record, "regularMarketVolume")),
+        average_daily_volume3_month: extract_formatted(&mut record, "avgdailyvol3m")
+            .or_else(|| extract_formatted(&mut record, "avgDailyVol3m"))
+            .or_else(|| extract_formatted(&mut record, "averageDailyVolume3Month")),
+        average_daily_volume10_day: extract_formatted(&mut record, "averageDailyVolume10Day"),
         market_cap: extract_int(&mut record, "intradaymarketcap")
             .or_else(|| extract_int(&mut record, "marketCap")),
         shares_outstanding: extract_int(&mut record, "sharesOutstanding"),
@@ -330,9 +335,9 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
             "trailingAnnualDividendYield",
         ),
         bid: extract_formatted(&mut record, "bid"),
-        bid_size: extract_int(&mut record, "bidSize"),
+        bid_size: extract_formatted(&mut record, "bidSize"),
         ask: extract_formatted(&mut record, "ask"),
-        ask_size: extract_int(&mut record, "askSize"),
+        ask_size: extract_formatted(&mut record, "askSize"),
         post_market_price: extract_formatted(&mut record, "postMarketPrice"),
         post_market_change: extract_formatted(&mut record, "postMarketChange"),
         post_market_change_percent: extract_formatted(&mut record, "postMarketChangePercent"),
@@ -352,6 +357,31 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_average_change_percents_are_percent_points() {
+        let response = ScreenerResults::from_response(serde_json::json!({
+            "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "quotes": [{
+                "symbol": "AAPL",
+                "quoteType": "EQUITY",
+                "exchange": "NMS",
+                "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
+                "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
+                "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
+                "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
+                "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
+                "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
+            }]}]}
+        }))
+        .unwrap();
+        let quote = &response.quotes[0];
+        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+            v.as_ref().and_then(|v| v.raw).unwrap()
+        };
+        assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
+        assert!((raw(&quote.two_hundred_day_average_change_percent) + 2.0).abs() < 1e-9);
+        assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
+    }
 
     #[test]
     fn custom_screener_trailing_pe_maps_from_the_response_field_name() {
@@ -377,11 +407,11 @@ mod tests {
         assert_eq!(quote.market_cap.and_then(|v| v.raw), Some(4975383080382));
         assert_eq!(
             quote.average_daily_volume3_month.and_then(|v| v.raw),
-            Some(42880494)
+            Some(42880493.75)
         );
         assert_eq!(
             quote.regular_market_volume.and_then(|v| v.raw),
-            Some(43750861)
+            Some(43750861.0)
         );
     }
 

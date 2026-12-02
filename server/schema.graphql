@@ -346,7 +346,7 @@ type GqlChartMeta {
 	fiftyTwoWeekLow: Float
 	regularMarketDayHigh: Float
 	regularMarketDayLow: Float
-	regularMarketVolume: Int
+	regularMarketVolume: Float
 	chartPreviousClose: Float
 	previousClose: Float
 	priceHint: Int
@@ -525,6 +525,8 @@ type GqlCongressionalTrade {
 	district: String
 	tradeType: String
 	amount: String
+	amountLow: Float
+	amountHigh: Float
 	assetDescription: String
 	transactionDate: String
 	disclosureDate: String
@@ -1510,8 +1512,8 @@ type GqlFuturesQuote {
 	price: Float
 	change: Float
 	changePercent: Float
-	openInterest: Int
-	volume: Int
+	openInterest: Float
+	volume: Float
 	timestamp: Int
 }
 
@@ -2383,8 +2385,8 @@ type GqlOptionContract {
 	lastPrice: Float
 	change: Float
 	percentChange: Float
-	volume: Int
-	openInterest: Int
+	volume: Float
+	openInterest: Float
 	bid: Float
 	ask: Float
 	contractSize: String
@@ -2715,8 +2717,8 @@ type GqlQuote {
 	beta: JSON
 	fiftyTwoWeekHigh: JSON
 	fiftyTwoWeekLow: JSON
-	week52Change: JSON
-	sandP52WeekChange: JSON
+	fiftyTwoWeekChangePercent: JSON
+	sp500FiftyTwoWeekChangePercent: JSON
 	fiftyDayAverage: JSON
 	twoHundredDayAverage: JSON
 	dividendRate: JSON

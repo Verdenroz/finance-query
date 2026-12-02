@@ -1,5 +1,6 @@
 //! Scraped news article model.
 
+use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +29,11 @@ pub struct News {
     )]
     pub time: String,
 
+    /// Publication instant resolved from `time`, `None` when `time` is not understood.
+    /// A time without a zone is read as UTC as sent.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
+    pub published_at: Option<DateTime<Utc>>,
+
     /// Which provider supplied this article (None = Yahoo Finance default)
     pub provider_id: Option<finance_query_types::Provider>,
 
@@ -53,9 +59,113 @@ impl News {
             link,
             source,
             img,
+            published_at: Self::parse_published_at(&time, Utc::now()),
             time,
             provider_id: None,
             sentiment: None,
         }
+    }
+
+    /// Resolves a provider time string to an instant, measuring relative forms such as
+    /// `"3 hours ago"` against `now`. Returns `None` for anything unrecognised.
+    pub fn parse_published_at(time: &str, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        let time = time.trim();
+        relative_time(time, now).or_else(|| absolute_time(time))
+    }
+}
+
+fn relative_time(time: &str, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    let text = time.to_ascii_lowercase();
+    match text.as_str() {
+        "just now" | "now" => return Some(now),
+        "yesterday" => return Some(now - Duration::days(1)),
+        _ => {}
+    }
+    let mut words = text.strip_suffix(" ago")?.split_whitespace();
+    let first = words.next()?;
+    let (amount, unit) = match first.find(|c: char| !c.is_ascii_digit()) {
+        Some(split) if split > 0 => (first[..split].parse::<i64>().ok()?, &first[split..]),
+        _ => {
+            let amount = match first {
+                "a" | "an" => 1,
+                count => count.parse::<i64>().ok()?,
+            };
+            (amount, words.next()?)
+        }
+    };
+    let span = match unit.trim_end_matches('s') {
+        "second" | "sec" | "s" => Duration::try_seconds(amount),
+        "minute" | "min" | "m" => Duration::try_minutes(amount),
+        "hour" | "hr" | "h" => Duration::try_hours(amount),
+        "day" | "d" => Duration::try_days(amount),
+        "week" | "w" => Duration::try_weeks(amount),
+        "month" | "mo" => Duration::try_days(amount.checked_mul(30)?),
+        "year" | "y" => Duration::try_days(amount.checked_mul(365)?),
+        _ => None,
+    }?;
+    if words.next().is_some() {
+        return None;
+    }
+    now.checked_sub_signed(span)
+}
+
+fn absolute_time(time: &str) -> Option<DateTime<Utc>> {
+    if let Ok(parsed) = DateTime::parse_from_rfc3339(time) {
+        return Some(parsed.with_timezone(&Utc));
+    }
+    ["%Y-%m-%d %H:%M:%S", "%Y%m%dT%H%M%S"]
+        .iter()
+        .find_map(|format| NaiveDateTime::parse_from_str(time, format).ok())
+        .or_else(|| {
+            NaiveDate::parse_from_str(time, "%b %d, %Y")
+                .ok()
+                .and_then(|date| date.and_hms_opt(0, 0, 0))
+        })
+        .map(|naive| naive.and_utc())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn now() -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339("2026-03-10T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc)
+    }
+
+    #[test]
+    fn relative_times_resolve_against_the_given_clock() {
+        let at = |text| News::parse_published_at(text, now()).unwrap();
+        assert_eq!(at("1 hour ago"), now() - Duration::hours(1));
+        assert_eq!(at("14 minutes ago"), now() - Duration::minutes(14));
+        assert_eq!(at("2 days ago"), now() - Duration::days(2));
+        assert_eq!(at("a week ago"), now() - Duration::weeks(1));
+        assert_eq!(at("3 months ago"), now() - Duration::days(90));
+        assert_eq!(at("just now"), now());
+        assert_eq!(at("2h ago"), now() - Duration::hours(2));
+        assert_eq!(at("3d ago"), now() - Duration::days(3));
+        assert_eq!(at("15m ago"), now() - Duration::minutes(15));
+        assert_eq!(at("Yesterday"), now() - Duration::days(1));
+    }
+
+    #[test]
+    fn absolute_times_parse_and_unknown_text_is_none() {
+        let at = |text| News::parse_published_at(text, now());
+        let expected = DateTime::parse_from_rfc3339("2024-01-02T03:04:05Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let day = DateTime::parse_from_rfc3339("2025-11-26T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert_eq!(at("2024-01-02T03:04:05Z"), Some(expected));
+        assert_eq!(at("2024-01-02 03:04:05"), Some(expected));
+        assert_eq!(at("20240102T030405"), Some(expected));
+        assert_eq!(at("Nov 26, 2025"), Some(day));
+        assert_eq!(at("Nov 6, 2025"), Some(day - Duration::days(20)));
+        assert_eq!(at("soon"), None);
+        assert_eq!(at("5 fortnights ago"), None);
+        assert_eq!(at("2 hours ago today"), None);
+        assert_eq!(at(""), None);
     }
 }

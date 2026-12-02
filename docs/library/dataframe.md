@@ -666,6 +666,65 @@ equivalent keeps the provider's own name in snake_case. Both frames use the
 `statement` keys verbatim: canonical for a fetched statement, while a
 hand-built or deserialized one keeps whatever keys it holds.
 
+## Units and Names
+
+**Percent rule.** A field or column whose name contains `percent` or `pct`
+holds percent points: `6.34` is 6.34%. A fraction (`0.0634`) never carries
+`percent` or `pct` in its name. JSON and frames agree, because Yahoo's
+fractions are rescaled when the response is parsed. These fields are in
+percent points:
+
+- `surprise_percent` on earnings history and `EarningsSurprise`
+- `pct_held` and `pct_change` on institution and fund ownership
+- `insiders_percent_held`, `institutions_percent_held` and
+  `institutions_float_percent_held`
+- `held_percent_insiders`, `held_percent_institutions`,
+  `short_percent_of_float` and `shares_percent_shares_out`
+- `buy_percent_insider_shares`, `sell_percent_insider_shares` and
+  `net_percent_insider_shares`
+- `holding_percent` on fund holdings
+- `ytd_return_pct` and `five_yr_avg_return_pct` on fund and equity performance
+- `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`
+  (formerly `week_52_change` and `sand_p_52_week_change`)
+- `QuarterlyEarnings::surprise_pct`
+
+Risk and backtest metrics (`max_drawdown`, `total_return`, `var_95`) are
+fractions, and `ulcer_index` is an index on a 0-100 scale. Other returns and
+yields without `percent` in the name (`ytd_return`, `dividend_yield`,
+`one_year_total_return`) are fractions. An ETF holding's `weight` is a
+fraction of net assets.
+
+**Numbers and times.** Volume, open interest and bid/ask sizes are `f64`
+everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
+`qtd_return`, `open_interest`, `strike_price`, `circulating_supply`,
+`max_supply`, `volume_24h` and `volume_all_currencies` as `f64` columns, and
+`QuarterlyEarnings` has numeric `difference` and `surprise_pct`.
+`CongressionalTrade` keeps the `amount` text and adds `amount_low` and
+`amount_high` in dollars; an open range such as "Over $50,000,000" has a null
+`amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
+resolved when the article is fetched, null when the text is not understood.
+
+**Quote column names.** Frame columns use plain English; the JSON field names
+are unchanged unless noted.
+
+| Before | After |
+|---|---|
+| `average_daily_volume10_day` | `average_daily_volume_10d` |
+| `average_daily_volume3_month` | `average_daily_volume_3m` |
+| `average_volume10days` | `average_volume_10d` |
+| `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
+| `week_52_change` | `fifty_two_week_change_percent` (field renamed) |
+| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` (field renamed) |
+| `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
+| `sector_disp`, `industry_disp` | `sector_display`, `industry_display` |
+| `volume24_hr` | `volume_24h` |
+
+**Raw statement histories.** `BalanceSheetHistory`, `CashflowStatementHistory`,
+`IncomeStatementHistory` and their quarterly forms return the same long shape
+as `FinancialStatement`: `date`, `metric` and `value`, with canonical metric
+names such as `total_revenue` and `pretax_income`, sorted by metric then date.
+
 ## Exporting Data
 
 File writers live behind Polars' own feature flags, so exporting requires the
