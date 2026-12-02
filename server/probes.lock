@@ -383,6 +383,7 @@
         "charts[].chart.candles[].open": "always",
         "charts[].chart.candles[].timestamp": "always",
         "charts[].chart.candles[].volume": "always",
+        "charts[].chart.interval": "always",
         "charts[].chart.meta": "always",
         "charts[].chart.meta.chartPreviousClose": "always",
         "charts[].chart.meta.currency": "always",
