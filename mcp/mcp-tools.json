@@ -2284,7 +2284,7 @@
             "description": "Allow short selling (default: false)",
             "type": "boolean"
           },
-          "commission_rate": {
+          "commission_pct": {
             "description": "Commission as a fraction of trade value (default: 0.001)",
             "type": "number",
             "format": "double"
@@ -2318,7 +2318,7 @@
             "description": "Candle interval: 1m|5m|15m|30m|1h|1d|1wk|1mo|3mo (default: 1d)",
             "type": "string"
           },
-          "maintenance_margin_rate": {
+          "maintenance_margin_pct": {
             "description": "Equity floor as a fraction of gross exposure, below which the position is liquidated (default: 0.25)",
             "type": "number",
             "format": "double"
@@ -2354,7 +2354,7 @@
             "format": "int32",
             "minimum": 0
           },
-          "position_size_fraction": {
+          "position_size_pct": {
             "description": "Fraction of available capital used per trade (default: 1.0)",
             "type": "number",
             "format": "double"
@@ -2374,7 +2374,7 @@
             "format": "int32",
             "minimum": 0
           },
-          "slippage_rate": {
+          "slippage_pct": {
             "description": "Slippage as a fraction of price (default: 0.001)",
             "type": "number",
             "format": "double"
@@ -2390,7 +2390,7 @@
             "type": "number",
             "format": "double"
           },
-          "stop_loss_rate": {
+          "stop_loss_pct": {
             "description": "Stop-loss as a fraction of entry price; auto-exit if loss exceeds this",
             "type": "number",
             "format": "double"
@@ -2403,7 +2403,7 @@
             "description": "Stock ticker symbol (e.g., \"AAPL\")",
             "type": "string"
           },
-          "take_profit_rate": {
+          "take_profit_pct": {
             "description": "Take-profit as a fraction of entry price; auto-exit if profit exceeds this",
             "type": "number",
             "format": "double"

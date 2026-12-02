@@ -160,43 +160,43 @@ class GqlBacktestParams:
     """Strategy and execution knobs. Every field falls back to the library default."""
 
     allow_short: bool | None = None
-    commission_rate: float | None = None
+    commission_pct: float | None = None
     exit_at_middle: bool | None = None
     fast_period: int | None = None
     initial_capital: float | None = None
-    maintenance_margin_rate: float | None = None
+    maintenance_margin_pct: float | None = None
     margin_interest_rate: float | None = None
     max_leverage: float | None = None
     multiplier: float | None = None
     overbought: float | None = None
     oversold: float | None = None
     period: int | None = None
-    position_size_fraction: float | None = None
+    position_size_pct: float | None = None
     short_borrow_rate: float | None = None
     signal_period: int | None = None
-    slippage_rate: float | None = None
+    slippage_pct: float | None = None
     slow_period: int | None = None
     std_dev: float | None = None
-    stop_loss_rate: float | None = None
-    take_profit_rate: float | None = None
+    stop_loss_pct: float | None = None
+    take_profit_pct: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "allow_short": "allowShort",
-        "commission_rate": "commissionRate",
+        "commission_pct": "commissionPct",
         "exit_at_middle": "exitAtMiddle",
         "fast_period": "fastPeriod",
         "initial_capital": "initialCapital",
-        "maintenance_margin_rate": "maintenanceMarginRate",
+        "maintenance_margin_pct": "maintenanceMarginPct",
         "margin_interest_rate": "marginInterestRate",
         "max_leverage": "maxLeverage",
-        "position_size_fraction": "positionSizeFraction",
+        "position_size_pct": "positionSizePct",
         "short_borrow_rate": "shortBorrowRate",
         "signal_period": "signalPeriod",
-        "slippage_rate": "slippageRate",
+        "slippage_pct": "slippagePct",
         "slow_period": "slowPeriod",
         "std_dev": "stdDev",
-        "stop_loss_rate": "stopLossRate",
-        "take_profit_rate": "takeProfitRate",
+        "stop_loss_pct": "stopLossPct",
+        "take_profit_pct": "takeProfitPct",
     }
 
 
