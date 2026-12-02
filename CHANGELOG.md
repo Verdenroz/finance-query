@@ -116,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Move Docker layer cache from Actions to GHCR (#907)
 - Publish every workspace crate in dependency order (#887)
 - Bump soothfast to 0.13.1 (#890)
 - Move library crates under crates/, MCP to mcp/ (#889)
