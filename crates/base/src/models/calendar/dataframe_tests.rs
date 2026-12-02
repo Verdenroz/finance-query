@@ -15,12 +15,12 @@ fn calendar_event_frame() {
     let df = CalendarEvent::vec_to_dataframe(&events).unwrap();
 
     assert_eq!(
-        columns(&df)[..11],
+        columns(&df)[..13],
         [
             "timestamp:datetime[μs, UTC]",
             "date:date",
             "symbol:str",
-            "event_type:str",
+            "event_type:enum",
             "eps_estimate_low:f64",
             "eps_estimate_avg:f64",
             "eps_estimate_high:f64",
@@ -28,6 +28,8 @@ fn calendar_event_frame() {
             "is_estimate:bool",
             "amount:f64",
             "contract_count:u64",
+            "name:str",
+            "series_id:str",
         ]
     );
     assert_eq!(
@@ -38,9 +40,9 @@ fn calendar_event_frame() {
     let types: Vec<_> = df
         .column("event_type")
         .unwrap()
-        .str()
+        .cat8()
         .unwrap()
-        .iter()
+        .iter_str()
         .map(Option::unwrap)
         .collect();
     assert_eq!(types, ["ex_dividend", "options_expiration"]);
@@ -50,10 +52,7 @@ fn calendar_event_frame() {
 #[test]
 fn calendar_event_empty_keeps_schema() {
     let df = CalendarEvent::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(
-        (df.height(), df.width()),
-        (0, 11 + 2 * usize::from(cfg!(feature = "fred")))
-    );
+    assert_eq!((df.height(), df.width()), (0, 13));
 }
 
 #[test]
@@ -67,7 +66,7 @@ fn market_entry_frame() {
 
     assert_eq!(
         columns(&df)[..4],
-        ["symbol:str", "date:date", "event_type:str", "eps:f64"]
+        ["symbol:str", "date:date", "event_type:enum", "eps:f64"]
     );
     assert_eq!(df.width(), 38);
     assert_eq!(df.height(), 2);

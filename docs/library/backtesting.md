@@ -1335,11 +1335,11 @@ With the `dataframe` feature enabled, a `BacktestResult` converts to Polars Data
 | Method | Rows | Columns |
 |--------|------|---------|
 | `equity_dataframe()` | One per bar | `timestamp`, `equity`, `drawdown` |
-| `trades_dataframe()` | One per trade | `side` (`LONG`/`SHORT`), `entry_timestamp`, `exit_timestamp`, `entry_price`, `exit_price`, `quantity`, `entry_quantity`, `commission`, `transaction_tax`, `pnl`, `net_return`, `dividend_income`, `unreinvested_dividends`, `financing_cost`, `is_partial`, `scale_sequence` |
+| `trades_dataframe()` | One per trade | `side` (`long`/`short`), `entry_timestamp`, `exit_timestamp`, `entry_price`, `exit_price`, `quantity`, `entry_quantity`, `commission`, `transaction_tax`, `pnl`, `net_return`, `dividend_income`, `unreinvested_dividends`, `financing_cost`, `is_partial`, `scale_sequence` |
 | `signals_dataframe()` | One per signal | `timestamp`, `price`, `direction`, `strength`, `reason`, `executed` |
 | `metrics.to_dataframe()` | One | One column per `PerformanceMetrics` field |
 
-Timestamps become `Datetime(us, UTC)` columns, and enum fields such as `side` and `direction` become strings.
+Timestamps become `Datetime(us, UTC)` columns, and enum fields such as `side` and `direction` become lowercase snake_case Polars `Enum` columns (see [Enum Columns](dataframe.md#enum-columns)).
 
 ```rust no_run feature=backtesting,dataframe
 use finance_query::backtesting::SmaCrossover;

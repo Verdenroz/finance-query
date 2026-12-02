@@ -6,15 +6,14 @@
 pub mod response;
 
 #[cfg(feature = "sentiment")]
+mod analyze;
 mod score;
 
 pub use response::{FearAndGreed, FearGreedLabel};
+pub use score::{Sentiment, SentimentLabel};
 
 #[cfg(feature = "sentiment")]
-pub use score::{Sentiment, SentimentLabel, analyze};
-
-#[cfg(feature = "sentiment")]
-pub use score::{aggregate, aggregate_weighted};
+pub use analyze::{aggregate, aggregate_weighted, analyze};
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

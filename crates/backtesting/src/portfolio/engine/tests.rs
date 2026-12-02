@@ -299,6 +299,21 @@ fn test_two_symbol_basic() {
 }
 
 #[test]
+fn symbols_keep_input_order() {
+    let prices = trending_prices(100, 100.0, 0.5);
+    let symbol_data = vec![
+        SymbolData::new("MSFT", make_candles(&prices)),
+        SymbolData::new("AAPL", make_candles(&prices)),
+    ];
+    let engine = PortfolioEngine::new(PortfolioConfig::new(BacktestConfig::default()));
+    let result = engine
+        .run(&symbol_data, |_| SmaCrossover::new(5, 20))
+        .unwrap();
+
+    assert!(result.symbols.keys().eq(["MSFT", "AAPL"]));
+}
+
+#[test]
 fn test_max_total_positions_respected() {
     // Two strongly trending symbols; with max_positions=1 only one should trade
     let prices = trending_prices(100, 100.0, 1.0);

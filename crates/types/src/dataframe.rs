@@ -92,19 +92,24 @@ impl<T: ToDataFrame> ToDataFrame for Vec<T> {
 /// Support code for `#[derive(ToDataFrame)]`. Not public API.
 #[doc(hidden)]
 pub mod derive {
+    use std::any::TypeId;
+    use std::collections::HashMap;
     use std::fmt::Display;
     use std::marker::PhantomData;
+    use std::sync::{LazyLock, Mutex, PoisonError};
 
     use chrono::{DateTime, NaiveDate};
     use polars::chunked_array::builder::{ListPrimitiveChunkedBuilder, get_list_builder};
     use polars::prelude::{
-        AnyValue, ChunkedArray, Column, DataFrame, DataType, Int32Type, Int64Chunked, Int64Type,
-        IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
+        AnyValue, Categorical8Type, Categorical32Type, CategoricalChunked, Categories,
+        ChunkedArray, Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked,
+        Int64Type, IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
         NewChunkedArray, PlSmallStr, PolarsNumericType, PolarsResult, Scalar, Series, TimeUnit,
         TimeZone,
     };
 
     use super::ToDataFrame;
+    use crate::FrameEnum;
 
     /// Stacks one frame per item under the row type's zero-row schema.
     pub fn stack_rows<T>(
@@ -464,6 +469,14 @@ pub mod derive {
     /// Selects a column builder by whether `T: Display`, resolved by autoref at the call site.
     pub struct Probe<T>(pub PhantomData<T>);
 
+    pub trait ViaEnum {
+        fn kind(&self) -> EnumColumn {
+            EnumColumn
+        }
+    }
+
+    impl<T: FrameEnum> ViaEnum for &&Probe<T> {}
+
     pub trait ViaDisplay {
         fn kind(&self) -> DisplayColumn {
             DisplayColumn
@@ -492,6 +505,62 @@ pub mod derive {
             let values: Vec<Option<String>> = values.map(|v| v.map(T::to_string)).collect();
             Some(Column::from(Series::new(name.into(), values)))
         }
+    }
+
+    #[non_exhaustive]
+    pub struct EnumColumn;
+
+    impl EnumColumn {
+        pub fn column<'a, T: FrameEnum + 'static>(
+            self,
+            name: String,
+            values: impl Iterator<Item = Option<&'a T>>,
+        ) -> Option<Column> {
+            Some(
+                enum_column(name, values)
+                    .unwrap_or_else(|error| panic!("FrameEnum column cannot be built: {error}")),
+            )
+        }
+    }
+
+    /// An `Enum` column of `T`, or a `Categorical` one when `T::OPEN`.
+    ///
+    /// In an `Enum` column a value outside `T::VARIANTS` becomes null.
+    pub fn enum_column<'a, T: FrameEnum + 'static>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a T>>,
+    ) -> PolarsResult<Column> {
+        let dtype = enum_dtype::<T>()?;
+        let values = values.map(|value| value.map(T::frame_value));
+        let series = if T::OPEN {
+            CategoricalChunked::<Categorical32Type>::from_str_iter(name.into(), dtype, values)?
+                .into_series()
+        } else {
+            CategoricalChunked::<Categorical8Type>::from_str_iter(name.into(), dtype, values)?
+                .into_series()
+        };
+        Ok(series.into())
+    }
+
+    /// The dtype of a `T` column: `Enum` in `VARIANTS` order, or the global `Categorical` when `T::OPEN`.
+    pub fn enum_dtype<T: FrameEnum + 'static>() -> PolarsResult<DataType> {
+        let () = T::VALID;
+        if T::OPEN {
+            // Polars holds the global mapping weakly and rebuilds it once no frame refers to it.
+            static OPEN: LazyLock<DataType> =
+                LazyLock::new(|| DataType::from_categories(Categories::global()));
+            return Ok(OPEN.clone());
+        }
+        // Polars rebuilds the category mapping on every `FrozenCategories::new`, so keep one per type.
+        static CLOSED: LazyLock<Mutex<HashMap<TypeId, DataType>>> = LazyLock::new(Default::default);
+        let mut closed = CLOSED.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(dtype) = closed.get(&TypeId::of::<T>()) {
+            return Ok(dtype.clone());
+        }
+        let dtype = FrozenCategories::new(T::VARIANTS.iter().copied())
+            .map(DataType::from_frozen_categories)?;
+        closed.insert(TypeId::of::<T>(), dtype.clone());
+        Ok(dtype)
     }
 
     const STRONG_TIME_TOKENS: &[&str] = &["date", "time", "timestamp", "expiration", "ending"];

@@ -16,7 +16,7 @@ Finance Query provides optional Polars DataFrame conversion for data analysis wo
 
     The `finance_query::polars` re-export exists so type names in public
     signatures resolve to the same version. It enables only `lazy`,
-    `polars-ops`, `fmt` and `dtype-struct`, so add `polars` yourself for the
+    `polars-ops`, `fmt`, `dtype-struct` and `dtype-categorical`, so add `polars` yourself for the
     features your code needs. Cargo unifies the two into one build. Drop
     `csv`, `parquet`, `json` and `rolling_window` from the line above if you
     don't use them.
@@ -965,6 +965,40 @@ let hit: EdgarSearchSource = serde_json::from_str(
 let df = hit.to_dataframe().unwrap();
 println!("{:?}", df.column("ciks").unwrap().dtype());
 ```
+
+### Enum Columns
+
+A column that holds one of a small closed set is a Polars `Enum`, not a `String`. The values are lowercase snake_case, spelled the same in every frame, and the set of values is fixed in the schema, so filters and group-bys compare cheap category ids. An `Enum` column is `String`-compatible: `cast(&DataType::String)` gives the labels, and comparing with a string literal works in expressions.
+
+The dtype never depends on Cargo features. A frame has the same columns and dtypes whichever providers and features are compiled in, and a column whose data needs a feature is null without it: `name` and `series_id` of the `CalendarEvent` frame need `fred`, and the `sentiment_*` columns of the news and transcript frames need `sentiment`.
+
+| Column | Frames | Values |
+|--------|--------|--------|
+| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
+| `option_type`, `options_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
+| `quote_type` | `PriceUpdate` | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry` |
+| `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
+| `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
+| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
+| `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
+| `frequency` | `FinancialStatement` | `annual`, `quarterly` |
+| `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
+| `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
+| `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
+| `sentiment_label` | `News`, `SearchNews`, transcript paragraphs | `bullish`, `neutral`, `bearish` |
+| `side` | `BacktestResult::trades_dataframe()` | `long`, `short` |
+| `direction` | `BacktestResult::signals_dataframe()` | `long`, `short`, `exit`, `hold`, `scale_in`, `scale_out` |
+| `objective` | `ParetoReport::to_dataframe()` | `total_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `win_rate`, `min_drawdown`, `omega_ratio`, `expectancy` |
+| `sample` | `WalkForwardReport::to_dataframe()` | `in_sample`, `out_of_sample` |
+| `metric` | `MonteCarloResult::to_dataframe()` | `total_return_dist`, `max_drawdown`, `sharpe_ratio`, `profit_factor` |
+
+`provider_id` is the one open set: it is a `Categorical` column, so a provider registered with `Provider::custom` keeps its own id next to the built-in ones.
+
+Read an `Enum` column with `cat8()` (`cat32()` for `provider_id`) or cast it to strings. Cargo unifies the `dtype-categorical` and `dtype-u8` Polars features that `finance-query` enables, so your own `polars` dependency needs no extra feature to use them.
+
+Types that implement `finance_query::FrameEnum` get this treatment from `#[derive(ToDataFrame)]` for plain and `Option` fields. A closed set holds at most 255 values and repeats none, which the compiler checks; a set with `OPEN = true` becomes a `Categorical` column instead. A type that only implements `Display` stays a `String` column.
+
+Portfolio frames list symbols in the order the symbols were passed to the engine, like the other multi-symbol frames. `PortfolioResult::symbols` is an `IndexMap` in that order, and each `AllocationSnapshot` lists its positions in it too.
 
 ## Series and Streaming Frames
 

@@ -242,6 +242,18 @@ pub enum OptimizeMetric {
     Expectancy,
 }
 
+finance_query_types::impl_frame_enum!(OptimizeMetric {
+    TotalReturn => "total_return",
+    SharpeRatio => "sharpe_ratio",
+    SortinoRatio => "sortino_ratio",
+    CalmarRatio => "calmar_ratio",
+    ProfitFactor => "profit_factor",
+    WinRate => "win_rate",
+    MinDrawdown => "min_drawdown",
+    OmegaRatio => "omega_ratio",
+    Expectancy => "expectancy",
+});
+
 impl OptimizeMetric {
     /// Extract the target score from a [`BacktestResult`]. Higher is always better.
     pub(crate) fn score(&self, result: &BacktestResult) -> f64 {

@@ -101,7 +101,7 @@ const_format = "0.2"
 tracing.workspace = true
 
 # Optional: DataFrame support
-polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "timezones", "streaming"] }
+polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-base.workspace = true

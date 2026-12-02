@@ -42,6 +42,14 @@ impl std::fmt::Display for FearGreedLabel {
     }
 }
 
+finance_query_types::impl_frame_enum!(FearGreedLabel {
+    ExtremeFear => "extreme_fear",
+    Fear => "fear",
+    Neutral => "neutral",
+    Greed => "greed",
+    ExtremeGreed => "extreme_greed",
+});
+
 /// The current CNN Fear & Greed Index reading from Alternative.me.
 ///
 /// Scale: 0 (Extreme Fear) → 100 (Extreme Greed).

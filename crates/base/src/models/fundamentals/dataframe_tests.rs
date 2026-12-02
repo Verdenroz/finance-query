@@ -1,8 +1,8 @@
 use crate::models::dataframe_test_util::{columns, days};
 use crate::models::fundamentals::{
     CompanyProfile, DefaultKeyStatistics, EtfCountryWeighting, EtfHolding, EtfProfile,
-    EtfSectorWeighting, FinancialData, GradingAction, PriceTargetConsensus, PriceTargetSummary,
-    RatingConsensus, SummaryDetail,
+    EtfSectorWeighting, FinancialData, FinancialStatement, GradingAction, PriceTargetConsensus,
+    PriceTargetSummary, RatingConsensus, SummaryDetail,
 };
 use serde_json::json;
 
@@ -28,7 +28,7 @@ fn company_profile_columns() {
         "is_fund:bool",
         "cik:str",
         "ipo_date:date",
-        "provider_id:str",
+        "provider_id:cat",
     ];
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -383,4 +383,39 @@ fn default_key_statistics_epoch_dates_are_utc_days() {
     let df = row.to_dataframe().unwrap();
     assert_eq!(days(&df, "most_recent_quarter"), Some(20_359));
     assert_eq!(days(&df, "fund_inception_date"), Some(11_709));
+}
+
+#[test]
+fn financial_statement_frame_types_its_enums() {
+    let row: FinancialStatement = serde_json::from_value(json!({
+        "symbol": "AAPL",
+        "statementType": "cashflow",
+        "frequency": "quarterly",
+        "statement": {"free_cash_flow": {"2024-09-30": 1.0}},
+        "providerId": null
+    }))
+    .unwrap();
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(
+        columns(&df),
+        [
+            "symbol:str",
+            "statement_type:enum",
+            "frequency:enum",
+            "metric:str",
+            "date:date",
+            "value:f64",
+        ]
+    );
+    let value = |name: &str| {
+        df.column(name)
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next()
+            .unwrap()
+    };
+    assert_eq!(value("statement_type"), Some("cashflow"));
+    assert_eq!(value("frequency"), Some("quarterly"));
 }

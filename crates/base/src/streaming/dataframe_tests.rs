@@ -65,18 +65,23 @@ fn price_update_columns() {
             "timestamp:datetime[μs, UTC]",
             "currency:str",
             "exchange:str",
-            "quote_type:str",
-            "market_hours:str",
+            "quote_type:enum",
+            "market_hours:enum",
             "change_percent:f64",
         ]
     );
     assert_eq!(
-        df.column("quote_type").unwrap().str().unwrap().get(0),
-        Some("EQUITY")
+        df.column("quote_type")
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next(),
+        Some(Some("equity"))
     );
     assert_eq!(
         df.column("options_type").unwrap().dtype().to_string(),
-        "str"
+        "enum"
     );
     assert_eq!(PriceUpdate::vec_to_dataframe(&[]).unwrap().width(), 33);
 }
@@ -223,7 +228,7 @@ fn option_contract_flattens_greeks() {
     };
     let df = update.to_dataframe().unwrap();
     let names = columns(&df);
-    assert!(names.contains(&"option_type:str".to_string()));
+    assert!(names.contains(&"option_type:enum".to_string()));
     assert_eq!(
         names[names.len() - 5..names.len() - 1],
         [
@@ -247,8 +252,13 @@ fn option_contract_flattens_greeks() {
         .unwrap();
     assert_eq!(days.i32().unwrap().get(0), Some(20_105));
     assert_eq!(
-        df.column("option_type").unwrap().str().unwrap().get(0),
-        Some("PUT")
+        df.column("option_type")
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next(),
+        Some(Some("put"))
     );
     assert_eq!(
         columns(&OptionContractUpdate::vec_to_dataframe(&[]).unwrap()),
@@ -289,10 +299,15 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
     let df = event.to_dataframe().unwrap();
     assert_eq!(columns(&df)[..2], ["symbol:str", "previous_price:f64"]);
     assert_eq!(df.width(), 1 + 33 + 1);
-    assert_eq!(columns(&df).last().unwrap(), "condition_kind:str");
+    assert_eq!(columns(&df).last().unwrap(), "condition_kind:enum");
     assert_eq!(
-        df.column("condition_kind").unwrap().str().unwrap().get(0),
-        Some("priceAbove")
+        df.column("condition_kind")
+            .unwrap()
+            .cat8()
+            .unwrap()
+            .iter_str()
+            .next(),
+        Some(Some("price_above"))
     );
 
     let empty = AlertEvent::vec_to_dataframe(&[]).unwrap();

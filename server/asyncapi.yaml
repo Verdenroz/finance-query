@@ -249,7 +249,7 @@ components:
         exchange:
           type: string
         expireDate:
-          description: "Expiry as Yahoo sends it, `0` when not provided."
+          description: "Expiry as Unix seconds, `0` when not provided."
           type: integer
           format: int64
         fromCurrency:

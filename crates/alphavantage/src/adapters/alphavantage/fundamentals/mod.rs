@@ -438,7 +438,7 @@ pub async fn fetch_financials_response(
     Ok(crate::providers::build_financial_statement(
         symbol.to_string(),
         stmt_type,
-        frequency.as_str().to_string(),
+        frequency,
         crate::Provider::AlphaVantage,
         data,
     ))
@@ -583,7 +583,7 @@ mod tests {
         let statement = crate::providers::build_financial_statement(
             "AAPL".into(),
             crate::StatementType::Income,
-            "annual".into(),
+            crate::Frequency::Annual,
             crate::Provider::AlphaVantage,
             pivot_av_reports(&[report]),
         );

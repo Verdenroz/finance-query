@@ -1728,6 +1728,7 @@ dependencies = [
  "const_format",
  "finance-query",
  "finance-query-types",
+ "indexmap",
  "polars",
  "rayon",
  "serde",
