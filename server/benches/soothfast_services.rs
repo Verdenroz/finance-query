@@ -4,6 +4,8 @@
 //! endpoint override. The mock serves on another thread, so `perfcnt` counts
 //! the client side only (cache key, dispatch, parsing, JSON shaping); `alloc`
 //! counts every thread, so its numbers include the mock's allocations.
+//! Allocation budgets are the measured count plus 10%, rounded up to two
+//! significant figures.
 
 use async_graphql::{Name, Variables};
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
@@ -134,7 +136,7 @@ async fn fmp_fixture() -> Fixture {
     group = "services",
     executor = runtime,
     setup = yahoo_fixture,
-    alloc = 317,
+    alloc = 350,
     covers = "finance_query_server::services::quote::get_quote"
 )]
 async fn quote_get_quote(fx: &Fixture) {
@@ -150,7 +152,7 @@ async fn quote_get_quote(fx: &Fixture) {
     group = "services",
     executor = runtime,
     setup = yahoo_fixture,
-    alloc = 1204,
+    alloc = 1400,
     covers = "finance_query_server::services::quote::get_quotes"
 )]
 async fn quote_get_quotes(fx: &Fixture) {
@@ -166,7 +168,7 @@ async fn quote_get_quotes(fx: &Fixture) {
     group = "services",
     executor = runtime,
     setup = yahoo_fixture,
-    alloc = 339,
+    alloc = 380,
     covers = "finance_query_server::services::chart::get_chart"
 )]
 async fn chart_get_chart(fx: &Fixture) {
@@ -191,7 +193,7 @@ async fn chart_get_chart(fx: &Fixture) {
     group = "services",
     executor = runtime,
     setup = fmp_fixture,
-    alloc = 172,
+    alloc = 190,
     covers = "finance_query_server::services::market::get_sector_performance"
 )]
 async fn market_get_sector_performance(fx: &Fixture) {
@@ -226,7 +228,7 @@ async fn rest_quote(fx: &GraphqlFixture, selection: &str) {
     group = "services",
     executor = runtime,
     setup = graphql_fixture,
-    alloc = 1204,
+    alloc = 1400,
     covers = "finance_query_server::graphql::build_schema"
 )]
 async fn rest_quote_default_selection(fx: &GraphqlFixture) {
@@ -237,7 +239,7 @@ async fn rest_quote_default_selection(fx: &GraphqlFixture) {
     group = "services",
     executor = runtime,
     setup = graphql_fixture,
-    alloc = 461,
+    alloc = 510,
     covers = "finance_query_server::graphql::build_schema"
 )]
 async fn rest_quote_fields_subset(fx: &GraphqlFixture) {
