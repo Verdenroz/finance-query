@@ -546,7 +546,10 @@ pub mod derive {
     pub fn enum_dtype<T: FrameEnum + 'static>() -> PolarsResult<DataType> {
         let () = T::VALID;
         if T::OPEN {
-            return Ok(DataType::from_categories(Categories::global()));
+            // Polars holds the global mapping weakly and rebuilds it once no frame refers to it.
+            static OPEN: LazyLock<DataType> =
+                LazyLock::new(|| DataType::from_categories(Categories::global()));
+            return Ok(OPEN.clone());
         }
         // Polars rebuilds the category mapping on every `FrozenCategories::new`, so keep one per type.
         static CLOSED: LazyLock<Mutex<HashMap<TypeId, DataType>>> = LazyLock::new(Default::default);
