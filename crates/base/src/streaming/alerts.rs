@@ -209,7 +209,7 @@ pub struct AlertEvent {
 impl AlertEvent {
     /// Converts the event to a single-row polars DataFrame.
     ///
-    /// Columns are `previous_price`, then the columns of
+    /// Columns are `symbol`, `previous_price`, then the other columns of
     /// [`PriceUpdate`] as `update_{column}`, then
     /// `condition_kind` (the [`AlertConditionKind`] name). The condition's
     /// threshold is not in the frame.
@@ -225,7 +225,9 @@ impl AlertEvent {
         use polars::prelude::*;
 
         let updates: Vec<PriceUpdate> = items.iter().map(|item| item.update.clone()).collect();
-        let mut update = PriceUpdate::vec_to_dataframe(&updates)?;
+        let update = PriceUpdate::vec_to_dataframe(&updates)?;
+        let symbol = update.column("symbol")?.clone();
+        let mut update = update.drop("symbol")?;
         let names: Vec<String> = update
             .get_column_names()
             .iter()
@@ -236,6 +238,7 @@ impl AlertEvent {
         let head = DataFrame::new(
             items.len(),
             vec![
+                symbol,
                 Series::new(
                     "previous_price".into(),
                     items.iter().map(|i| i.previous_price).collect::<Vec<_>>(),

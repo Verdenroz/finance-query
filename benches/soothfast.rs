@@ -3067,7 +3067,7 @@ fn df_candles(candles: &[Candle]) {
     keep(Candle::vec_to_dataframe(keep(candles)).unwrap());
 }
 
-#[bench(group = "dataframe", setup = parsed_chart, alloc = 102, covers = "finance_query::Chart::to_dataframe")]
+#[bench(group = "dataframe", setup = parsed_chart, alloc = 115, covers = "finance_query::Chart::to_dataframe")]
 fn df_chart(chart: &Chart) {
     keep(keep(chart).to_dataframe().unwrap());
 }

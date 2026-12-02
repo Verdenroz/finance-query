@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::error::Result;
 use crate::models::calendar::market::{CalendarKind, MarketCalendarEntry};
-use crate::models::chart::Candle;
+use crate::models::chart::GroupedBars;
 use crate::models::market::performance::{
     IndustryPe, MoverDirection, MoverQuote, SectorPe, SectorPerformance,
 };
@@ -223,7 +223,7 @@ impl Market {
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
     /// Currently Polygon only. Not cached — one date is one request either way.
-    pub async fn grouped_daily(&self, date: &str) -> Result<Vec<(String, Candle)>> {
+    pub async fn grouped_daily(&self, date: &str) -> Result<GroupedBars> {
         let date = date.to_string();
         dispatch_via!(
             self,
@@ -234,11 +234,12 @@ impl Market {
             [date],
             &date
         )
+        .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
     /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn crypto_grouped_daily(&self, date: &str) -> Result<Vec<(String, Candle)>> {
+    pub async fn crypto_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
         let date = date.to_string();
         dispatch_via!(
             self,
@@ -249,11 +250,12 @@ impl Market {
             [date],
             &date
         )
+        .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
     /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn forex_grouped_daily(&self, date: &str) -> Result<Vec<(String, Candle)>> {
+    pub async fn forex_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
         let date = date.to_string();
         dispatch_via!(
             self,
@@ -264,6 +266,7 @@ impl Market {
             [date],
             &date
         )
+        .map(GroupedBars)
     }
 
     /// Fetch coins/nfts/categories trending in the last 24h.

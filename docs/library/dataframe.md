@@ -121,6 +121,8 @@ shape: (21, 8)
 
 <!-- /soothfast:bind -->
 
+`Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
+
 ### Quote Data
 
 Single quote to DataFrame:
@@ -605,6 +607,11 @@ The batch responses from `Tickers` convert directly. `to_dataframe()` stacks
 every symbol into one frame with a leading `symbol` column, in input order.
 Symbols that failed are listed in `errors` and left out of the frame.
 
+`Options::to_dataframe()` leads with the underlying `symbol`, and
+`Market::grouped_daily()`, `crypto_grouped_daily()` and `forex_grouped_daily()`
+return `GroupedBars`, which derefs to the `Vec<(String, Candle)>` of ticker and
+bar and converts to a frame with a leading `symbol` column.
+
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Tickers, TimeRange};
 
@@ -979,7 +986,9 @@ println!("{:?}", df.get_column_names());
 
 Sparks are long format, one row per point. `Spark::meta_dataframe()` returns the chart metadata as one row, and `BatchSparksResponse::to_dataframe()` stacks every symbol with a leading `symbol` column.
 
-Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeTick`, `OptionContractUpdate` and `AlertEvent` all have `vec_to_dataframe`, so collect a batch of events and convert it once. An `AlertEvent` frame carries the triggering tick as `update_*` columns plus a `condition_kind` column.
+Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeTick`, `OptionContractUpdate` and `AlertEvent` all have `vec_to_dataframe`, so collect a batch of events and convert it once. An `AlertEvent` frame leads with `symbol` and `previous_price`, carries the other columns of the triggering tick as `update_*`, and ends with a `condition_kind` column.
+
+Every stream frame has a `symbol` key (`PriceUpdate::id` and `OptionContractUpdate::contract_symbol` are the `symbol` column) and a `timestamp` column (the `time` field), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` frame holds null, not the protobuf zero default, for the fields that do not apply to the tick's `quote_type`: `options_type`, `strike_price`, `underlying_symbol`, `open_interest` and `expiration` are null unless the tick is an option, and `vol_24hr`, `vol_all_currencies`, `last_market`, `circulating_supply` and `market_cap` are null unless it is crypto. `from_currency` is null when empty. `expiration` is a Date column from the tick's `expire_date`.
 
 ```rust feature=dataframe
 use finance_query::streaming::PriceUpdate;

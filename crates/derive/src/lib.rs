@@ -93,6 +93,12 @@ use syn::{
 ///   below. The reason must not be empty. It cannot be combined with `skip`,
 ///   `flatten` or `nested`; a parent that flattens a child must exempt the child's
 ///   columns itself.
+/// - `#[dataframe(unset)]` on a number or `String` turns the type's default (`0`, `""`)
+///   into null, for fields a wire format zero-fills when they do not apply.
+/// - `#[dataframe(float)]` on a number of any width emits an `f64` column. It combines
+///   with `unset`. Either attribute on any other mapping fails to compile.
+/// - `#[dataframe(only_if = "method")]` emits null for rows where `item.method()` is
+///   `false`, whatever the field's mapping. It cannot be used in a `columnar` struct.
 /// - `#[dataframe(list)]` on a `Vec<String>` field emits a `List(String)` column.
 /// - `#[dataframe(nested)]` on a `Vec<T>`, `Option<Vec<T>>`, `T` or `Option<T>`
 ///   field, where `T: ToDataFrame`, keeps the rows out of `to_dataframe` and adds
@@ -218,6 +224,26 @@ use syn::{
 /// struct Row {
 ///     #[dataframe(date, nonzero)]
 ///     day: String,
+/// }
+/// ```
+///
+/// `float` only applies to numbers, and `unset` to numbers and `String`s:
+///
+/// ```compile_fail
+/// # use finance_query::ToDataFrame;
+/// #[derive(ToDataFrame)]
+/// struct Row {
+///     #[dataframe(float)]
+///     name: String,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// # use finance_query::ToDataFrame;
+/// #[derive(ToDataFrame)]
+/// struct Row {
+///     #[dataframe(list, unset)]
+///     names: Vec<String>,
 /// }
 /// ```
 ///

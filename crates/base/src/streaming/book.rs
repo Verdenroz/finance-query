@@ -37,7 +37,10 @@ pub struct OrderBookUpdate {
     /// Exchange identifier, where the venue reports one.
     pub exchange: Option<i32>,
     /// Update timestamp (milliseconds).
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms", nonzero))]
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+    )]
     pub time: i64,
 }
 
