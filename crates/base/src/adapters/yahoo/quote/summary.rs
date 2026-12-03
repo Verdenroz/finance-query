@@ -6,8 +6,12 @@ use crate::error::{FinanceError, Result};
 /// Fetches full quote summary data for a single symbol.
 /// Uses the /v10/finance/quoteSummary endpoint with all available modules.
 use crate::init;
-use crate::models::quote::QuoteSummaryResponse;
 use crate::models::quote::price::Price;
+use crate::models::quote::{
+    DefaultKeyStatistics, EarningsHistory, EquityPerformance, FundOwnership, FundPerformance,
+    InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
+    TopHoldings,
+};
 use serde_json::Value;
 use tracing::info;
 
@@ -114,33 +118,51 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
 
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: price.map(Price::with_percent_changes),
+        price: price.map(Price::with_percent_changes).map(Box::new),
         summary_detail: deserialize_module!("summaryDetail"),
         financial_data: deserialize_module!("financialData"),
-        default_key_statistics: deserialize_module!("defaultKeyStatistics"),
+        default_key_statistics: deserialize_module!("defaultKeyStatistics")
+            .map(DefaultKeyStatistics::with_percent_units)
+            .map(Box::new),
         asset_profile: deserialize_module!("assetProfile"),
         calendar_events: deserialize_module!("calendarEvents"),
         earnings: deserialize_module!("earnings"),
         earnings_trend: deserialize_module!("earningsTrend"),
-        earnings_history: deserialize_module!("earningsHistory"),
+        earnings_history: deserialize_module!("earningsHistory")
+            .map(EarningsHistory::with_percent_units)
+            .map(Box::new),
         recommendation_trend: deserialize_module!("recommendationTrend"),
         insider_holders: deserialize_module!("insiderHolders"),
         insider_transactions: deserialize_module!("insiderTransactions"),
-        institution_ownership: deserialize_module!("institutionOwnership"),
-        fund_ownership: deserialize_module!("fundOwnership"),
-        major_holders_breakdown: deserialize_module!("majorHoldersBreakdown"),
-        net_share_purchase_activity: deserialize_module!("netSharePurchaseActivity"),
+        institution_ownership: deserialize_module!("institutionOwnership")
+            .map(InstitutionOwnership::with_percent_units)
+            .map(Box::new),
+        fund_ownership: deserialize_module!("fundOwnership")
+            .map(FundOwnership::with_percent_units)
+            .map(Box::new),
+        major_holders_breakdown: deserialize_module!("majorHoldersBreakdown")
+            .map(MajorHoldersBreakdown::with_percent_units)
+            .map(Box::new),
+        net_share_purchase_activity: deserialize_module!("netSharePurchaseActivity")
+            .map(NetSharePurchaseActivity::with_percent_units)
+            .map(Box::new),
         quote_type: deserialize_module!("quoteType"),
         summary_profile: deserialize_module!("summaryProfile"),
         sec_filings: deserialize_module!("secFilings"),
         upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory"),
-        fund_performance: deserialize_module!("fundPerformance"),
+        fund_performance: deserialize_module!("fundPerformance")
+            .map(FundPerformance::with_percent_units)
+            .map(Box::new),
         fund_profile: deserialize_module!("fundProfile"),
-        top_holdings: deserialize_module!("topHoldings"),
+        top_holdings: deserialize_module!("topHoldings")
+            .map(TopHoldings::with_percent_units)
+            .map(Box::new),
         index_trend: deserialize_module!("indexTrend"),
         industry_trend: deserialize_module!("industryTrend"),
         sector_trend: deserialize_module!("sectorTrend"),
-        equity_performance: deserialize_module!("equityPerformance"),
+        equity_performance: deserialize_module!("equityPerformance")
+            .map(EquityPerformance::with_percent_units)
+            .map(Box::new),
     }))
 }
 
@@ -176,6 +198,57 @@ mod tests {
         let response = parse_summary(json, "AAPL").unwrap();
         assert!(response.price.is_some());
         assert!(response.summary_detail.is_some());
+    }
+
+    #[test]
+    fn parse_summary_converts_fraction_percents_to_percent_points() {
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "defaultKeyStatistics": {
+                        "52WeekChange": {"raw": 0.1738, "fmt": "17.38%"},
+                        "SandP52WeekChange": {"raw": 0.1135, "fmt": "11.35%"},
+                        "heldPercentInsiders": {"raw": 0.02, "fmt": "2.00%"},
+                        "shortPercentOfFloat": {"raw": 0.0325, "fmt": "3.25%"}
+                    },
+                    "earningsHistory": {
+                        "history": [{"surprisePercent": {"raw": 0.0634, "fmt": "6.34%"}}]
+                    },
+                    "institutionOwnership": {
+                        "ownershipList": [{
+                            "pctHeld": {"raw": 0.0779, "fmt": "7.79%"},
+                            "pctChange": {"raw": -0.015, "fmt": "-1.50%"}
+                        }]
+                    },
+                    "majorHoldersBreakdown": {
+                        "institutionsPercentHeld": {"raw": 0.6, "fmt": "60.00%"}
+                    },
+                    "topHoldings": {
+                        "holdings": [{"symbol": "MSFT", "holdingPercent": {"raw": 0.081}}]
+                    }
+                }],
+                "error": null
+            }
+        });
+
+        let response = parse_summary(json, "AAPL").unwrap();
+        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+            v.as_ref().and_then(|v| v.raw).unwrap()
+        };
+        let stats = response.default_key_statistics.unwrap();
+        assert!((raw(&stats.fifty_two_week_change_percent) - 17.38).abs() < 1e-9);
+        assert!((raw(&stats.sp500_fifty_two_week_change_percent) - 11.35).abs() < 1e-9);
+        assert!((raw(&stats.held_percent_insiders) - 2.0).abs() < 1e-9);
+        assert!((raw(&stats.short_percent_of_float) - 3.25).abs() < 1e-9);
+        let history = response.earnings_history.unwrap().history;
+        assert!((raw(&history[0].surprise_percent) - 6.34).abs() < 1e-9);
+        let owner = &response.institution_ownership.unwrap().ownership_list[0];
+        assert!((raw(&owner.pct_held) - 7.79).abs() < 1e-9);
+        assert!((raw(&owner.pct_change) + 1.5).abs() < 1e-9);
+        let breakdown = response.major_holders_breakdown.unwrap();
+        assert!((raw(&breakdown.institutions_percent_held) - 60.0).abs() < 1e-9);
+        let holdings = response.top_holdings.unwrap().holdings.unwrap();
+        assert!((raw(&holdings[0].holding_percent) - 8.1).abs() < 1e-9);
     }
 
     #[test]

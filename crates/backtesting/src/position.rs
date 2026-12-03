@@ -91,36 +91,36 @@ pub struct Position {
 
     /// Per-trade stop-loss override as a fraction of entry price (`0.05` is 5%).
     ///
-    /// Populated from [`Signal::bracket_stop_loss_pct`] when the position is
-    /// opened. Takes precedence over [`BacktestConfig::stop_loss_pct`] when
+    /// Populated from [`Signal::bracket_stop_loss_rate`] when the position is
+    /// opened. Takes precedence over [`BacktestConfig::stop_loss_rate`] when
     /// `Some`. `None` means fall back to the config-level default.
     ///
-    /// [`Signal::bracket_stop_loss_pct`]: crate::Signal::bracket_stop_loss_pct
-    /// [`BacktestConfig::stop_loss_pct`]: crate::BacktestConfig::stop_loss_pct
+    /// [`Signal::bracket_stop_loss_rate`]: crate::Signal::bracket_stop_loss_rate
+    /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
     #[serde(default)]
-    pub bracket_stop_loss_pct: Option<f64>,
+    pub bracket_stop_loss_rate: Option<f64>,
 
     /// Per-trade take-profit override as a fraction of entry price (`0.10` is 10%).
     ///
-    /// Populated from [`Signal::bracket_take_profit_pct`] when the position is
-    /// opened. Takes precedence over [`BacktestConfig::take_profit_pct`] when
+    /// Populated from [`Signal::bracket_take_profit_rate`] when the position is
+    /// opened. Takes precedence over [`BacktestConfig::take_profit_rate`] when
     /// `Some`.
     ///
-    /// [`Signal::bracket_take_profit_pct`]: crate::Signal::bracket_take_profit_pct
-    /// [`BacktestConfig::take_profit_pct`]: crate::BacktestConfig::take_profit_pct
+    /// [`Signal::bracket_take_profit_rate`]: crate::Signal::bracket_take_profit_rate
+    /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
     #[serde(default)]
-    pub bracket_take_profit_pct: Option<f64>,
+    pub bracket_take_profit_rate: Option<f64>,
 
     /// Per-trade trailing stop override as a fraction (`0.05` is 5%).
     ///
-    /// Populated from [`Signal::bracket_trailing_stop_pct`] when the position
-    /// is opened. Takes precedence over [`BacktestConfig::trailing_stop_pct`]
+    /// Populated from [`Signal::bracket_trailing_stop_rate`] when the position
+    /// is opened. Takes precedence over [`BacktestConfig::trailing_stop_rate`]
     /// when `Some`.
     ///
-    /// [`Signal::bracket_trailing_stop_pct`]: crate::Signal::bracket_trailing_stop_pct
-    /// [`BacktestConfig::trailing_stop_pct`]: crate::BacktestConfig::trailing_stop_pct
+    /// [`Signal::bracket_trailing_stop_rate`]: crate::Signal::bracket_trailing_stop_rate
+    /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
     #[serde(default)]
-    pub bracket_trailing_stop_pct: Option<f64>,
+    pub bracket_trailing_stop_rate: Option<f64>,
 
     /// Cost of borrowed capital accrued so far while this position has been
     /// open: short borrow fees, margin interest, or both.
@@ -162,9 +162,9 @@ impl Position {
         entry_transaction_tax: f64,
         entry_signal: Signal,
     ) -> Self {
-        let bracket_stop_loss_pct = entry_signal.bracket_stop_loss_pct;
-        let bracket_take_profit_pct = entry_signal.bracket_take_profit_pct;
-        let bracket_trailing_stop_pct = entry_signal.bracket_trailing_stop_pct;
+        let bracket_stop_loss_rate = entry_signal.bracket_stop_loss_rate;
+        let bracket_take_profit_rate = entry_signal.bracket_take_profit_rate;
+        let bracket_trailing_stop_rate = entry_signal.bracket_trailing_stop_rate;
         Self {
             side,
             entry_timestamp,
@@ -178,9 +178,9 @@ impl Position {
             unreinvested_dividends: 0.0,
             scale_in_count: 0,
             partial_close_count: 0,
-            bracket_stop_loss_pct,
-            bracket_take_profit_pct,
-            bracket_trailing_stop_pct,
+            bracket_stop_loss_rate,
+            bracket_take_profit_rate,
+            bracket_trailing_stop_rate,
             financing_cost_accrued: 0.0,
         }
     }
@@ -518,10 +518,10 @@ pub struct Trade {
 
     /// Total transaction tax paid (entry + exit).
     ///
-    /// Non-zero only when [`BacktestConfig::transaction_tax_pct`] is set.
+    /// Non-zero only when [`BacktestConfig::transaction_tax_rate`] is set.
     /// Deducted from P&L along with commission.
     ///
-    /// [`BacktestConfig::transaction_tax_pct`]: crate::BacktestConfig::transaction_tax_pct
+    /// [`BacktestConfig::transaction_tax_rate`]: crate::BacktestConfig::transaction_tax_rate
     #[serde(default)]
     pub transaction_tax: f64,
 

@@ -55,13 +55,15 @@ pub struct ScreenerQuote {
     // Volume & Market Cap
     /// Regular market volume (may be None for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<FormattedValue<i64>>,
+    pub regular_market_volume: Option<FormattedValue<f64>>,
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume3_month: Option<FormattedValue<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
+    pub average_daily_volume3_month: Option<FormattedValue<f64>>,
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<FormattedValue<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
+    pub average_daily_volume10_day: Option<FormattedValue<f64>>,
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<i64>>,
@@ -158,13 +160,13 @@ pub struct ScreenerQuote {
     pub bid: Option<FormattedValue<f64>>,
     /// Bid size
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<FormattedValue<i64>>,
+    pub bid_size: Option<FormattedValue<f64>>,
     /// Current ask price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ask: Option<FormattedValue<f64>>,
     /// Ask size
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<FormattedValue<i64>>,
+    pub ask_size: Option<FormattedValue<f64>>,
 
     // Post/Pre Market (Optional)
     /// Post-market price
@@ -212,4 +214,19 @@ pub struct ScreenerQuote {
     /// Currency code (e.g., "USD")
     #[serde(skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
+}
+
+impl ScreenerQuote {
+    /// Rescales the moving-average change percents from Yahoo's fractions to percent.
+    pub(crate) fn with_percent_units(self) -> Self {
+        Self {
+            fifty_day_average_change_percent: self
+                .fifty_day_average_change_percent
+                .map(FormattedValue::fraction_to_percent),
+            two_hundred_day_average_change_percent: self
+                .two_hundred_day_average_change_percent
+                .map(FormattedValue::fraction_to_percent),
+            ..self
+        }
+    }
 }

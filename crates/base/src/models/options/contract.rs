@@ -72,10 +72,10 @@ pub struct OptionContract {
     pub percent_change: Option<f64>,
 
     /// Trading volume
-    pub volume: Option<i64>,
+    pub volume: Option<f64>,
 
     /// Open interest
-    pub open_interest: Option<i64>,
+    pub open_interest: Option<f64>,
 
     /// Bid price
     pub bid: Option<f64>,

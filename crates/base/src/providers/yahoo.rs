@@ -243,7 +243,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(recommendation_trend_to_rating_consensus(
             symbol,
-            resp.recommendation_trend,
+            resp.recommendation_trend.map(|b| *b),
         ))
     }
 
@@ -258,8 +258,8 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(profile_and_price_to_company_profile(
             symbol,
-            resp.asset_profile,
-            resp.price,
+            resp.asset_profile.map(|b| *b),
+            resp.price.map(|b| *b),
         ))
     }
 
@@ -274,7 +274,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(financial_data_to_price_target_consensus(
             symbol,
-            resp.financial_data,
+            resp.financial_data.map(|b| *b),
         ))
     }
 
@@ -289,7 +289,7 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(upgrade_downgrade_history_to_grading_actions(
             symbol,
-            resp.upgrade_downgrade_history,
+            resp.upgrade_downgrade_history.map(|b| *b),
         ))
     }
 
@@ -301,7 +301,10 @@ impl FundamentalsProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(earnings_history_to_surprises(symbol, resp.earnings_history))
+        Ok(earnings_history_to_surprises(
+            symbol,
+            resp.earnings_history.map(|b| *b),
+        ))
     }
 
     /// Assembled from `fundProfile`, `summaryDetail`, and `topHoldings` —
@@ -318,10 +321,10 @@ impl FundamentalsProvider for YahooProvider {
                 .await?;
         Ok(fund_modules_to_etf_profile(
             symbol,
-            resp.price,
-            resp.summary_detail,
-            resp.fund_profile,
-            resp.top_holdings,
+            resp.price.map(|b| *b),
+            resp.summary_detail.map(|b| *b),
+            resp.fund_profile.map(|b| *b),
+            resp.top_holdings.map(|b| *b),
         ))
     }
 
@@ -499,10 +502,7 @@ fn earnings_history_to_surprises(
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
                 estimated_eps: e.eps_estimate.and_then(|v| v.raw),
                 surprise: e.eps_difference.and_then(|v| v.raw),
-                surprise_percent: e
-                    .surprise_percent
-                    .map(crate::models::quote::FormattedValue::fraction_to_percent)
-                    .and_then(|v| v.raw),
+                surprise_percent: e.surprise_percent.and_then(|v| v.raw),
             })
         })
         .collect()
@@ -554,7 +554,7 @@ fn fund_modules_to_etf_profile(
             .map(|h| init!(crate::models::fundamentals::EtfHolding {
                 symbol: h.symbol,
                 description: h.holding_name,
-                weight: h.holding_percent.and_then(|v| v.raw),
+                weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
             }))
             .collect(),
         sector_weightings: sector_weightings
@@ -608,8 +608,8 @@ impl FuturesProvider for YahooProvider {
                 .await?;
         Ok(price_and_summary_to_futures_quote(
             symbol,
-            resp.price,
-            resp.summary_detail,
+            resp.price.map(|b| *b),
+            resp.summary_detail.map(|b| *b),
         ))
     }
 }
@@ -630,17 +630,13 @@ fn price_and_summary_to_futures_quote(
         price: price.as_ref().and_then(|p| p.current_price()),
         change: price.as_ref().and_then(|p| p.day_change()),
         change_percent: price.as_ref().and_then(|p| p.day_change_percent()),
-        // summaryDetail's openInterest is loosely typed (serde_json::Value);
-        // every other numeric field on this module uses the {raw, fmt} shape,
-        // so assume the same here rather than retyping it without a live check.
         open_interest: summary_detail
             .and_then(|s| s.open_interest)
-            .and_then(|v| v.get("raw").and_then(|r| r.as_u64())),
+            .and_then(|v| v.raw),
         volume: price
             .as_ref()
             .and_then(|p| p.regular_market_volume.as_ref())
-            .and_then(|v| v.raw)
-            .map(|v| v as u64),
+            .and_then(|v| v.raw),
         timestamp: price.and_then(|p| p.regular_market_time),
     })
 }
@@ -877,7 +873,7 @@ impl IndicesProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(price_to_index_quote(symbol, resp.price.as_ref()))
+        Ok(price_to_index_quote(symbol, resp.price.as_deref()))
     }
 }
 
@@ -907,7 +903,7 @@ impl CommoditiesProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(price_to_commodity_quote(symbol, resp.price.as_ref()))
+        Ok(price_to_commodity_quote(symbol, resp.price.as_deref()))
     }
 }
 
@@ -957,9 +953,9 @@ impl DiscoveryProvider for YahooProvider {
                 .await?;
         let mut details = profile_and_price_to_symbol_details(
             symbol,
-            resp.asset_profile,
-            resp.price,
-            resp.default_key_statistics,
+            resp.asset_profile.map(|b| *b),
+            resp.price.map(|b| *b),
+            resp.default_key_statistics.map(|b| *b),
         );
 
         match crate::adapters::edgar::submissions_for_symbol(symbol).await {
@@ -1080,10 +1076,7 @@ fn screener_quotes_to_screener_matches(
                 sector: None,
                 industry: None,
                 beta: None,
-                volume: q
-                    .regular_market_volume
-                    .and_then(|v| v.raw)
-                    .map(|v| v as f64),
+                volume: q.regular_market_volume.and_then(|v| v.raw),
                 exchange: Some(q.exchange),
                 country: None,
                 is_etf: Some(q.quote_type == "ETF"),
@@ -1602,7 +1595,7 @@ mod tests {
                     "epsActual": {"raw": 1.5, "fmt": "1.50"},
                     "epsEstimate": {"raw": 1.4, "fmt": "1.40"},
                     "epsDifference": {"raw": 0.1, "fmt": "0.10"},
-                    "surprisePercent": {"raw": 0.0634, "fmt": "6.34%"}
+                    "surprisePercent": {"raw": 6.34, "fmt": "6.34%"}
                 }]
             }))
             .unwrap();
@@ -1639,7 +1632,7 @@ mod tests {
                 "holdings": [{
                     "symbol": "MSFT",
                     "holdingName": "Microsoft Corp",
-                    "holdingPercent": {"raw": 0.081, "fmt": "8.10%"}
+                    "holdingPercent": {"raw": 8.1, "fmt": "8.10%"}
                 }],
                 "sectorWeightings": [
                     {"technology": {"raw": 0.45, "fmt": "45.00%"}},
@@ -1664,7 +1657,7 @@ mod tests {
         assert_eq!(profile.inception_date, None);
         assert_eq!(profile.holdings.len(), 1);
         assert_eq!(profile.holdings[0].symbol.as_deref(), Some("MSFT"));
-        assert_eq!(profile.holdings[0].weight, Some(0.081));
+        assert!((profile.holdings[0].weight.unwrap() - 0.081).abs() < 1e-12);
         assert_eq!(profile.sector_weightings.len(), 2);
         assert!(
             profile
@@ -1700,8 +1693,8 @@ mod tests {
         assert_eq!(quote.price, Some(5678.9));
         assert_eq!(quote.change, Some(12.3));
         assert_eq!(quote.change_percent, Some(0.22));
-        assert_eq!(quote.open_interest, Some(42_000));
-        assert_eq!(quote.volume, Some(150_000));
+        assert_eq!(quote.open_interest, Some(42_000.0));
+        assert_eq!(quote.volume, Some(150_000.0));
         assert_eq!(quote.timestamp, Some(1_700_000_000));
     }
 }

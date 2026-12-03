@@ -398,8 +398,8 @@ mod tests {
         let prices = trending_prices(100);
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 
@@ -454,8 +454,8 @@ mod tests {
         let prices = trending_prices(60);
         let candles = make_candles(&prices);
         let config = BacktestConfig::builder()
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap();
 

@@ -23,11 +23,11 @@ pub use sizing::{PositionSizing, SizingContext};
 ///
 /// let config = BacktestConfig::builder()
 ///     .initial_capital(50_000.0)
-///     .commission_pct(0.001)
-///     .slippage_pct(0.0005)
+///     .commission_rate(0.001)
+///     .slippage_rate(0.0005)
 ///     .allow_short(true)
-///     .stop_loss_pct(0.05)
-///     .take_profit_pct(0.10)
+///     .stop_loss_rate(0.05)
+///     .take_profit_rate(0.10)
 ///     .build()
 ///     .unwrap();
 /// ```
@@ -40,14 +40,14 @@ pub struct BacktestConfig {
     /// Commission per trade (flat fee)
     pub commission: f64,
 
-    /// Commission as percentage of trade value (0.0 - 1.0)
-    pub commission_pct: f64,
+    /// Commission as a fraction of trade value (0.01 = 1%)
+    pub commission_rate: f64,
 
-    /// Slippage as percentage of price (0.0 - 1.0)
-    pub slippage_pct: f64,
+    /// Slippage as a fraction of price (0.01 = 1%)
+    pub slippage_rate: f64,
 
     /// Position sizing: fraction of equity per trade (0.0 - 1.0)
-    pub position_size_pct: f64,
+    pub position_size_fraction: f64,
 
     /// Maximum number of concurrent positions (None = unlimited)
     pub max_positions: Option<usize>,
@@ -58,11 +58,11 @@ pub struct BacktestConfig {
     /// Require signal strength threshold to trigger trades (0.0 - 1.0)
     pub min_signal_strength: f64,
 
-    /// Stop-loss percentage (0.0 - 1.0). Auto-exit if loss exceeds this.
-    pub stop_loss_pct: Option<f64>,
+    /// Stop-loss distance as a fraction (0.05 = 5%). Auto-exit if loss exceeds this.
+    pub stop_loss_rate: Option<f64>,
 
-    /// Take-profit percentage (0.0 - 1.0). Auto-exit if profit exceeds this.
-    pub take_profit_pct: Option<f64>,
+    /// Take-profit distance as a fraction (0.10 = 10%). Auto-exit if profit exceeds this.
+    pub take_profit_rate: Option<f64>,
 
     /// Close any open position at end of backtest
     pub close_at_end: bool,
@@ -73,7 +73,7 @@ pub struct BacktestConfig {
     /// (e.g. `0.05` for 5% annual). Converted to a per-period rate internally.
     pub risk_free_rate: f64,
 
-    /// Trailing stop percentage (0.0 - 1.0).
+    /// Trailing stop distance as a fraction (0.01 = 1%).
     ///
     /// For **long** positions: tracks the peak (highest) price since entry and
     /// triggers an exit when the price drops this fraction below the peak.
@@ -81,9 +81,9 @@ pub struct BacktestConfig {
     /// For **short** positions: tracks the trough (lowest) price since entry and
     /// triggers an exit when the price rises this fraction above the trough.
     ///
-    /// Checked before strategy signals each bar, same as `stop_loss_pct` and
-    /// `take_profit_pct`. Exit slippage is applied.
-    pub trailing_stop_pct: Option<f64>,
+    /// Checked before strategy signals each bar, same as `stop_loss_rate` and
+    /// `take_profit_rate`. Exit slippage is applied.
+    pub trailing_stop_rate: Option<f64>,
 
     /// When `true`, dividend income received during a holding period is
     /// notionally reinvested: the income is included in the trade's P&L as
@@ -105,14 +105,14 @@ pub struct BacktestConfig {
     /// Symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
     ///
     /// On each fill, **half** the spread widens the entry price adversely and
-    /// **half** widens the exit price adversely (independent of [`slippage_pct`],
+    /// **half** widens the exit price adversely (independent of [`slippage_rate`],
     /// which models directional market impact). For example, a `0.0002` spread
     /// (2 bps) costs 1 bp on entry and 1 bp on exit.
     ///
     /// Defaults to `0.0`.
     ///
-    /// [`slippage_pct`]: Self::slippage_pct
-    pub spread_pct: f64,
+    /// [`slippage_rate`]: Self::slippage_rate
+    pub spread_rate: f64,
 
     /// Transaction tax as a fraction of trade value, applied on **buy** orders
     /// only (0.0 – 1.0).
@@ -123,19 +123,19 @@ pub struct BacktestConfig {
     /// - Short exits (covering the short — i.e. buying to close)
     ///
     /// Defaults to `0.0`.
-    pub transaction_tax_pct: f64,
+    pub transaction_tax_rate: f64,
 
     /// Custom commission function `f(size, price) -> commission`.
     ///
-    /// When `Some`, **replaces** the flat [`commission`] + percentage
-    /// [`commission_pct`] fields. The function receives the fill quantity
+    /// When `Some`, **replaces** the flat [`commission`] + fractional
+    /// [`commission_rate`] fields. The function receives the fill quantity
     /// (`size`) and the fill price (`price`) and must return the total
     /// commission amount in the same currency as [`initial_capital`].
     ///
     /// **Not serialized** — reconstruct after deserialization if needed.
     ///
     /// [`commission`]: Self::commission
-    /// [`commission_pct`]: Self::commission_pct
+    /// [`commission_rate`]: Self::commission_rate
     /// [`initial_capital`]: Self::initial_capital
     #[serde(skip)]
     pub commission_fn: Option<CommissionFn>,
@@ -144,12 +144,12 @@ pub struct BacktestConfig {
     ///
     /// `1.0` (the default) is a cash account: an entry can commit at most the
     /// available equity. Above `1.0` the shortfall is a margin loan, charged at
-    /// [`margin_interest_rate`] and subject to [`maintenance_margin_pct`]. A
+    /// [`margin_interest_rate`] and subject to [`maintenance_margin_rate`]. A
     /// short credits its proceeds to cash, so it pays [`short_borrow_rate`]
     /// rather than margin interest at any leverage.
     ///
     /// [`margin_interest_rate`]: Self::margin_interest_rate
-    /// [`maintenance_margin_pct`]: Self::maintenance_margin_pct
+    /// [`maintenance_margin_rate`]: Self::maintenance_margin_rate
     /// [`short_borrow_rate`]: Self::short_borrow_rate
     #[serde(default = "default_max_leverage")]
     pub max_leverage: f64,
@@ -162,8 +162,8 @@ pub struct BacktestConfig {
     /// breach the floor without a margin loan. An unlevered long cannot.
     ///
     /// [`max_leverage`]: Self::max_leverage
-    #[serde(default = "default_maintenance_margin_pct")]
-    pub maintenance_margin_pct: f64,
+    #[serde(default = "default_maintenance_margin_rate")]
+    pub maintenance_margin_rate: f64,
 
     /// Annual rate charged on the value of borrowed shares while a short
     /// position is open (0.0 - 1.0).
@@ -187,10 +187,10 @@ pub struct BacktestConfig {
     /// Scheme used to size each entry.
     ///
     /// Defaults to [`PositionSizing::FixedFraction`], which commits
-    /// [`position_size_pct`] of equity. Every other scheme treats that field as
+    /// [`position_size_fraction`] of equity. Every other scheme treats that field as
     /// a ceiling and sizes at or below it.
     ///
-    /// [`position_size_pct`]: Self::position_size_pct
+    /// [`position_size_fraction`]: Self::position_size_fraction
     #[serde(default)]
     pub position_sizing: PositionSizing,
 }
@@ -199,7 +199,7 @@ fn default_max_leverage() -> f64 {
     1.0
 }
 
-fn default_maintenance_margin_pct() -> f64 {
+fn default_maintenance_margin_rate() -> f64 {
     0.25
 }
 
@@ -208,24 +208,24 @@ impl Default for BacktestConfig {
         Self {
             initial_capital: 10_000.0,
             commission: 0.0,
-            commission_pct: 0.001,  // 0.1% per trade
-            slippage_pct: 0.001,    // 0.1% slippage
-            position_size_pct: 1.0, // Use 100% of available capital
-            max_positions: Some(1), // Single position at a time
+            commission_rate: 0.001,      // 0.1% per trade
+            slippage_rate: 0.001,        // 0.1% slippage
+            position_size_fraction: 1.0, // Use 100% of available capital
+            max_positions: Some(1),      // Single position at a time
             allow_short: false,
             min_signal_strength: 0.0,
-            stop_loss_pct: None,
-            take_profit_pct: None,
+            stop_loss_rate: None,
+            take_profit_rate: None,
             close_at_end: true,
             risk_free_rate: 0.0,
-            trailing_stop_pct: None,
+            trailing_stop_rate: None,
             reinvest_dividends: false,
             bars_per_year: 252.0,
-            spread_pct: 0.0,
-            transaction_tax_pct: 0.0,
+            spread_rate: 0.0,
+            transaction_tax_rate: 0.0,
             commission_fn: None,
             max_leverage: default_max_leverage(),
-            maintenance_margin_pct: default_maintenance_margin_pct(),
+            maintenance_margin_rate: default_maintenance_margin_rate(),
             short_borrow_rate: 0.0,
             margin_interest_rate: 0.0,
             position_sizing: PositionSizing::default(),
@@ -241,10 +241,10 @@ impl BacktestConfig {
     pub fn zero_cost() -> Self {
         Self {
             commission: 0.0,
-            commission_pct: 0.0,
-            slippage_pct: 0.0,
-            spread_pct: 0.0,
-            transaction_tax_pct: 0.0,
+            commission_rate: 0.0,
+            slippage_rate: 0.0,
+            spread_rate: 0.0,
+            transaction_tax_rate: 0.0,
             commission_fn: None,
             ..Default::default()
         }
@@ -271,23 +271,23 @@ impl BacktestConfig {
             ));
         }
 
-        if !(0.0..=1.0).contains(&self.commission_pct) {
+        if !(0.0..=1.0).contains(&self.commission_rate) {
             return Err(BacktestError::invalid_param(
-                "commission_pct",
+                "commission_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
 
-        if !(0.0..=1.0).contains(&self.slippage_pct) {
+        if !(0.0..=1.0).contains(&self.slippage_rate) {
             return Err(BacktestError::invalid_param(
-                "slippage_pct",
+                "slippage_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
 
-        if !(self.position_size_pct > 0.0 && self.position_size_pct <= 1.0) {
+        if !(self.position_size_fraction > 0.0 && self.position_size_fraction <= 1.0) {
             return Err(BacktestError::invalid_param(
-                "position_size_pct",
+                "position_size_fraction",
                 "must be between 0.0 (exclusive) and 1.0 (inclusive)",
             ));
         }
@@ -299,20 +299,20 @@ impl BacktestConfig {
             ));
         }
 
-        if let Some(sl) = self.stop_loss_pct
+        if let Some(sl) = self.stop_loss_rate
             && !(0.0..=1.0).contains(&sl)
         {
             return Err(BacktestError::invalid_param(
-                "stop_loss_pct",
+                "stop_loss_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
 
-        if let Some(tp) = self.take_profit_pct
+        if let Some(tp) = self.take_profit_rate
             && !(0.0..=1.0).contains(&tp)
         {
             return Err(BacktestError::invalid_param(
-                "take_profit_pct",
+                "take_profit_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
@@ -324,11 +324,11 @@ impl BacktestConfig {
             ));
         }
 
-        if let Some(trail) = self.trailing_stop_pct
+        if let Some(trail) = self.trailing_stop_rate
             && !(0.0..=1.0).contains(&trail)
         {
             return Err(BacktestError::invalid_param(
-                "trailing_stop_pct",
+                "trailing_stop_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
@@ -340,16 +340,16 @@ impl BacktestConfig {
             ));
         }
 
-        if !(0.0..=1.0).contains(&self.spread_pct) {
+        if !(0.0..=1.0).contains(&self.spread_rate) {
             return Err(BacktestError::invalid_param(
-                "spread_pct",
+                "spread_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
 
-        if !(0.0..=1.0).contains(&self.transaction_tax_pct) {
+        if !(0.0..=1.0).contains(&self.transaction_tax_rate) {
             return Err(BacktestError::invalid_param(
-                "transaction_tax_pct",
+                "transaction_tax_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
@@ -361,19 +361,19 @@ impl BacktestConfig {
             ));
         }
 
-        if !(0.0..=1.0).contains(&self.maintenance_margin_pct) {
+        if !(0.0..=1.0).contains(&self.maintenance_margin_rate) {
             return Err(BacktestError::invalid_param(
-                "maintenance_margin_pct",
+                "maintenance_margin_rate",
                 "must be between 0.0 and 1.0",
             ));
         }
 
         if (self.max_leverage > 1.0 || self.allow_short)
-            && self.max_leverage * self.maintenance_margin_pct >= 1.0
+            && self.max_leverage * self.maintenance_margin_rate >= 1.0
         {
             return Err(BacktestError::invalid_param(
                 "max_leverage",
-                "leverage times maintenance_margin_pct must be below 1.0, or a \
+                "leverage times maintenance_margin_rate must be below 1.0, or a \
                  full-size entry (levered, or short at any leverage) is \
                  liquidated on the bar after it opens",
             ));
@@ -402,13 +402,13 @@ impl BacktestConfig {
         match self.position_sizing {
             PositionSizing::FixedFraction => {}
             PositionSizing::Atr {
-                risk_pct,
+                risk_fraction,
                 atr_period,
                 atr_multiple,
             } => {
-                if !(0.0..=1.0).contains(&risk_pct) {
+                if !(0.0..=1.0).contains(&risk_fraction) {
                     return Err(BacktestError::invalid_param(
-                        "position_sizing.risk_pct",
+                        "position_sizing.risk_fraction",
                         "must be between 0.0 and 1.0",
                     ));
                 }
@@ -426,12 +426,12 @@ impl BacktestConfig {
                 }
             }
             PositionSizing::VolatilityTarget {
-                target_vol_pct,
+                target_vol,
                 lookback,
             } => {
-                if !(0.0..=1.0).contains(&target_vol_pct) {
+                if !(0.0..=1.0).contains(&target_vol) {
                     return Err(BacktestError::invalid_param(
-                        "position_sizing.target_vol_pct",
+                        "position_sizing.target_vol",
                         "must be between 0.0 and 1.0",
                     ));
                 }
@@ -481,7 +481,7 @@ mod tests {
         let levered = |leverage: f64, maintenance: f64| {
             BacktestConfig::builder()
                 .max_leverage(leverage)
-                .maintenance_margin_pct(maintenance)
+                .maintenance_margin_rate(maintenance)
                 .build()
         };
 
@@ -493,7 +493,7 @@ mod tests {
         assert!(
             BacktestConfig::builder()
                 .max_leverage(1.0)
-                .maintenance_margin_pct(1.0)
+                .maintenance_margin_rate(1.0)
                 .allow_short(true)
                 .build()
                 .is_err()
@@ -506,7 +506,7 @@ mod tests {
 
         assert!(
             sizing(PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 0,
                 atr_multiple: 2.0,
             })
@@ -514,7 +514,7 @@ mod tests {
         );
         assert!(
             sizing(PositionSizing::Atr {
-                risk_pct: -0.01,
+                risk_fraction: -0.01,
                 atr_period: 14,
                 atr_multiple: 2.0,
             })
@@ -522,7 +522,7 @@ mod tests {
         );
         assert!(
             sizing(PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 0.0,
             })
@@ -530,7 +530,7 @@ mod tests {
         );
         assert!(
             sizing(PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 1,
             })
             .is_err()
@@ -551,7 +551,7 @@ mod tests {
         );
         assert!(
             sizing(PositionSizing::Atr {
-                risk_pct: 0.02,
+                risk_fraction: 0.02,
                 atr_period: 14,
                 atr_multiple: 2.0,
             })
@@ -570,14 +570,14 @@ mod tests {
 
         assert!(
             BacktestConfig::builder()
-                .commission_pct(1.5)
+                .commission_rate(1.5)
                 .build()
                 .is_err()
         );
 
         assert!(
             BacktestConfig::builder()
-                .stop_loss_pct(2.0)
+                .stop_loss_rate(2.0)
                 .build()
                 .is_err()
         );
@@ -604,7 +604,7 @@ mod tests {
     fn test_position_size_zero_rejected() {
         assert!(
             BacktestConfig::builder()
-                .position_size_pct(0.0)
+                .position_size_fraction(0.0)
                 .build()
                 .is_err()
         );
@@ -643,23 +643,28 @@ mod tests {
 
     #[test]
     fn test_spread_validation() {
-        assert!(BacktestConfig::builder().spread_pct(1.5).build().is_err());
-        assert!(BacktestConfig::builder().spread_pct(-0.01).build().is_err());
-        assert!(BacktestConfig::builder().spread_pct(0.0).build().is_ok());
-        assert!(BacktestConfig::builder().spread_pct(1.0).build().is_ok());
+        assert!(BacktestConfig::builder().spread_rate(1.5).build().is_err());
+        assert!(
+            BacktestConfig::builder()
+                .spread_rate(-0.01)
+                .build()
+                .is_err()
+        );
+        assert!(BacktestConfig::builder().spread_rate(0.0).build().is_ok());
+        assert!(BacktestConfig::builder().spread_rate(1.0).build().is_ok());
     }
 
     #[test]
     fn test_transaction_tax_validation() {
         assert!(
             BacktestConfig::builder()
-                .transaction_tax_pct(1.5)
+                .transaction_tax_rate(1.5)
                 .build()
                 .is_err()
         );
         assert!(
             BacktestConfig::builder()
-                .transaction_tax_pct(-0.001)
+                .transaction_tax_rate(-0.001)
                 .build()
                 .is_err()
         );
@@ -669,7 +674,7 @@ mod tests {
     fn test_margin_defaults_are_a_cash_account() {
         let config = BacktestConfig::default();
         assert_eq!(config.max_leverage, 1.0);
-        assert_eq!(config.maintenance_margin_pct, 0.25);
+        assert_eq!(config.maintenance_margin_rate, 0.25);
         assert_eq!(config.short_borrow_rate, 0.0);
         assert_eq!(config.margin_interest_rate, 0.0);
         assert_eq!(config.position_sizing, PositionSizing::FixedFraction);
@@ -688,7 +693,7 @@ mod tests {
 
         assert!(
             BacktestConfig::builder()
-                .maintenance_margin_pct(1.5)
+                .maintenance_margin_rate(1.5)
                 .build()
                 .is_err()
         );
@@ -734,7 +739,7 @@ mod tests {
         );
         assert!(
             BacktestConfig::builder()
-                .position_size_pct(f64::NAN)
+                .position_size_fraction(f64::NAN)
                 .build()
                 .is_err()
         );
@@ -757,25 +762,25 @@ mod tests {
         let json = serde_json::json!({
             "initial_capital": 10_000.0,
             "commission": 0.0,
-            "commission_pct": 0.001,
-            "slippage_pct": 0.001,
-            "position_size_pct": 1.0,
+            "commission_rate": 0.001,
+            "slippage_rate": 0.001,
+            "position_size_fraction": 1.0,
             "max_positions": 1,
             "allow_short": false,
             "min_signal_strength": 0.0,
-            "stop_loss_pct": null,
-            "take_profit_pct": null,
+            "stop_loss_rate": null,
+            "take_profit_rate": null,
             "close_at_end": true,
             "risk_free_rate": 0.0,
-            "trailing_stop_pct": null,
+            "trailing_stop_rate": null,
             "reinvest_dividends": false,
             "bars_per_year": 252.0,
-            "spread_pct": 0.0,
-            "transaction_tax_pct": 0.0,
+            "spread_rate": 0.0,
+            "transaction_tax_rate": 0.0,
         });
         let config: BacktestConfig = serde_json::from_value(json).unwrap();
         assert_eq!(config.max_leverage, 1.0);
-        assert_eq!(config.maintenance_margin_pct, 0.25);
+        assert_eq!(config.maintenance_margin_rate, 0.25);
         assert_eq!(config.short_borrow_rate, 0.0);
         assert_eq!(config.margin_interest_rate, 0.0);
         assert_eq!(config.position_sizing, PositionSizing::FixedFraction);
@@ -784,8 +789,8 @@ mod tests {
     #[test]
     fn test_zero_cost_clears_new_fields() {
         let config = BacktestConfig::zero_cost();
-        assert_eq!(config.spread_pct, 0.0);
-        assert_eq!(config.transaction_tax_pct, 0.0);
+        assert_eq!(config.spread_rate, 0.0);
+        assert_eq!(config.transaction_tax_rate, 0.0);
         assert!(config.commission_fn.is_none());
     }
 }

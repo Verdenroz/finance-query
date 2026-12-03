@@ -447,7 +447,7 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
             long_fmt: None,
         }),
         regular_market_volume: Some(FormattedValue {
-            raw: Some(gq.volume as i64),
+            raw: Some(gq.volume),
             fmt: None,
             long_fmt: None,
         }),
@@ -475,7 +475,7 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
     });
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     }))
 }
@@ -494,7 +494,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
         regular_market_change: raw(q.change),
         regular_market_change_percent: raw(q.change_percent.as_deref().and_then(strip_percent)),
         regular_market_volume: q.volume.map(|v| FormattedValue {
-            raw: Some(v as i64),
+            raw: Some(v),
             fmt: None,
             long_fmt: None,
         }),
@@ -506,7 +506,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
     });
     init!(QuoteSummaryResponse {
         symbol: q.symbol.clone(),
-        price: Some(price),
+        price: Some(Box::new(price)),
         ..Default::default()
     })
 }

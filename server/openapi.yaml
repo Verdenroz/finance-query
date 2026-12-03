@@ -6716,7 +6716,7 @@ components:
       properties:
         allowShort:
           type: boolean
-        commissionPct:
+        commissionRate:
           type: number
           format: double
         exitAtMiddle:
@@ -6728,7 +6728,7 @@ components:
         initialCapital:
           type: number
           format: double
-        maintenanceMarginPct:
+        maintenanceMarginRate:
           type: number
           format: double
         marginInterestRate:
@@ -6750,7 +6750,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-        positionSizePct:
+        positionSizeFraction:
           type: number
           format: double
         shortBorrowRate:
@@ -6760,7 +6760,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-        slippagePct:
+        slippageRate:
           type: number
           format: double
         slowPeriod:
@@ -6770,10 +6770,10 @@ components:
         stdDev:
           type: number
           format: double
-        stopLossPct:
+        stopLossRate:
           type: number
           format: double
-        takeProfitPct:
+        takeProfitRate:
           type: number
           format: double
     GqlBacktestResult:
@@ -7038,8 +7038,8 @@ components:
           type: integer
           format: int64
         regularMarketVolume:
-          type: integer
-          format: int64
+          type: number
+          format: double
         symbol:
           type: string
         timezone:
@@ -7189,6 +7189,12 @@ components:
       properties:
         amount:
           type: string
+        amountHigh:
+          type: number
+          format: double
+        amountLow:
+          type: number
+          format: double
         assetDescription:
           type: string
         disclosureDate:
@@ -8186,9 +8192,8 @@ components:
         name:
           type: string
         openInterest:
-          type: integer
-          format: int64
-          minimum: 0
+          type: number
+          format: double
         price:
           type: number
           format: double
@@ -8200,9 +8205,8 @@ components:
         underlying:
           type: string
         volume:
-          type: integer
-          format: int64
-          minimum: 0
+          type: number
+          format: double
       required:
         - symbol
     GqlGlobalCryptoStats:
@@ -9210,8 +9214,8 @@ components:
           type: integer
           format: int64
         openInterest:
-          type: integer
-          format: int64
+          type: number
+          format: double
         percentChange:
           type: number
           format: double
@@ -9219,8 +9223,8 @@ components:
           type: number
           format: double
         volume:
-          type: integer
-          format: int64
+          type: number
+          format: double
       required:
         - contractSymbol
         - strike
@@ -9541,6 +9545,8 @@ components:
           type: string
         fiftyDayAverage:
           $ref: "#/components/schemas/GqlFormattedValue"
+        fiftyTwoWeekChangePercent:
+          $ref: "#/components/schemas/GqlFormattedValue"
         fiftyTwoWeekHigh:
           $ref: "#/components/schemas/GqlFormattedValue"
         fiftyTwoWeekLow:
@@ -9705,8 +9711,6 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         revenuePerShare:
           $ref: "#/components/schemas/GqlFormattedValue"
-        sandP52WeekChange:
-          $ref: "#/components/schemas/GqlFormattedValue"
         secFilings: {}
         sector:
           type: string
@@ -9731,6 +9735,8 @@ components:
         shortPercentOfFloat:
           $ref: "#/components/schemas/GqlFormattedValue"
         shortRatio:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        sp500FiftyTwoWeekChangePercent:
           $ref: "#/components/schemas/GqlFormattedValue"
         state:
           type: string
@@ -9776,8 +9782,6 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         website:
           type: string
-        week52Change:
-          $ref: "#/components/schemas/GqlFormattedValue"
         yieldValue:
           $ref: "#/components/schemas/GqlFormattedValue"
         zip:

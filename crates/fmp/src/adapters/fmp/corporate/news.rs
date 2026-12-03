@@ -61,15 +61,18 @@ pub struct PressReleaseDTO {
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
 ) -> Vec<crate::models::corporate::news::News> {
+    let now = chrono::Utc::now();
     articles
         .into_iter()
         .map(|a| {
+            let time = a.published_date.unwrap_or_default();
             init!(crate::models::corporate::news::News {
                 title: a.title.unwrap_or_default(),
                 link: a.url.unwrap_or_default(),
                 source: a.site.or(a.publisher).unwrap_or_default(),
                 img: a.image.unwrap_or_default(),
-                time: a.published_date.unwrap_or_default(),
+                published_at: crate::models::corporate::news::News::parse_published_at(&time, now),
+                time,
                 provider_id: Some(crate::providers::Provider::Fmp),
             })
         })

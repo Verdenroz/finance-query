@@ -160,43 +160,43 @@ class GqlBacktestParams:
     """Strategy and execution knobs. Every field falls back to the library default."""
 
     allow_short: bool | None = None
-    commission_pct: float | None = None
+    commission_rate: float | None = None
     exit_at_middle: bool | None = None
     fast_period: int | None = None
     initial_capital: float | None = None
-    maintenance_margin_pct: float | None = None
+    maintenance_margin_rate: float | None = None
     margin_interest_rate: float | None = None
     max_leverage: float | None = None
     multiplier: float | None = None
     overbought: float | None = None
     oversold: float | None = None
     period: int | None = None
-    position_size_pct: float | None = None
+    position_size_fraction: float | None = None
     short_borrow_rate: float | None = None
     signal_period: int | None = None
-    slippage_pct: float | None = None
+    slippage_rate: float | None = None
     slow_period: int | None = None
     std_dev: float | None = None
-    stop_loss_pct: float | None = None
-    take_profit_pct: float | None = None
+    stop_loss_rate: float | None = None
+    take_profit_rate: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "allow_short": "allowShort",
-        "commission_pct": "commissionPct",
+        "commission_rate": "commissionRate",
         "exit_at_middle": "exitAtMiddle",
         "fast_period": "fastPeriod",
         "initial_capital": "initialCapital",
-        "maintenance_margin_pct": "maintenanceMarginPct",
+        "maintenance_margin_rate": "maintenanceMarginRate",
         "margin_interest_rate": "marginInterestRate",
         "max_leverage": "maxLeverage",
-        "position_size_pct": "positionSizePct",
+        "position_size_fraction": "positionSizeFraction",
         "short_borrow_rate": "shortBorrowRate",
         "signal_period": "signalPeriod",
-        "slippage_pct": "slippagePct",
+        "slippage_rate": "slippageRate",
         "slow_period": "slowPeriod",
         "std_dev": "stdDev",
-        "stop_loss_pct": "stopLossPct",
-        "take_profit_pct": "takeProfitPct",
+        "stop_loss_rate": "stopLossRate",
+        "take_profit_rate": "takeProfitRate",
     }
 
 
@@ -362,7 +362,7 @@ class GqlChartMeta:
     regular_market_day_low: float | None = None
     regular_market_price: float | None = None
     regular_market_time: int | None = None
-    regular_market_volume: int | None = None
+    regular_market_volume: float | None = None
     timezone: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -500,6 +500,8 @@ its own — this deserializes snake_case keys while its GraphQL name stays
 camelCase."""
 
     amount: str | None = None
+    amount_high: float | None = None
+    amount_low: float | None = None
     asset_description: str | None = None
     disclosure_date: str | None = None
     district: str | None = None
@@ -512,6 +514,8 @@ camelCase."""
     transaction_date: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "amount_high": "amountHigh",
+        "amount_low": "amountLow",
         "asset_description": "assetDescription",
         "disclosure_date": "disclosureDate",
         "first_name": "firstName",
@@ -1198,11 +1202,11 @@ class GqlFuturesQuote:
     exchange: str | None = None
     expiration_date: str | None = None
     name: str | None = None
-    open_interest: int | None = None
+    open_interest: float | None = None
     price: float | None = None
     timestamp: int | None = None
     underlying: str | None = None
-    volume: int | None = None
+    volume: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "change_percent": "changePercent",
@@ -1923,9 +1927,9 @@ class GqlOptionContract:
     in_the_money: bool | None = None
     last_price: float | None = None
     last_trade_date: int | None = None
-    open_interest: int | None = None
+    open_interest: float | None = None
     percent_change: float | None = None
-    volume: int | None = None
+    volume: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "contract_size": "contractSize",
@@ -2160,6 +2164,7 @@ class GqlQuote:
     exchange_data_delayed_by: int | None = None
     exchange_name: str | None = None
     fifty_day_average: GqlFormattedValue | None = None
+    fifty_two_week_change_percent: GqlFormattedValue | None = None
     fifty_two_week_high: GqlFormattedValue | None = None
     fifty_two_week_low: GqlFormattedValue | None = None
     financial_currency: str | None = None
@@ -2245,7 +2250,6 @@ class GqlQuote:
     return_on_equity: GqlFormattedValue | None = None
     revenue_growth: GqlFormattedValue | None = None
     revenue_per_share: GqlFormattedValue | None = None
-    sand_p52_week_change: GqlFormattedValue | None = None
     sec_filings: typing.Any | None = None
     sector: str | None = None
     sector_disp: str | None = None
@@ -2259,6 +2263,7 @@ class GqlQuote:
     short_name: str | None = None
     short_percent_of_float: GqlFormattedValue | None = None
     short_ratio: GqlFormattedValue | None = None
+    sp500_fifty_two_week_change_percent: GqlFormattedValue | None = None
     state: str | None = None
     symbol: str | None = None
     target_high_price: GqlFormattedValue | None = None
@@ -2282,7 +2287,6 @@ class GqlQuote:
     upgrade_downgrade_history: typing.Any | None = None
     volume: GqlFormattedValue | None = None
     website: str | None = None
-    week52_change: GqlFormattedValue | None = None
     yield_value: GqlFormattedValue | None = None
     zip: str | None = None
 
@@ -2325,6 +2329,7 @@ class GqlQuote:
         "exchange_data_delayed_by": "exchangeDataDelayedBy",
         "exchange_name": "exchangeName",
         "fifty_day_average": "fiftyDayAverage",
+        "fifty_two_week_change_percent": "fiftyTwoWeekChangePercent",
         "fifty_two_week_high": "fiftyTwoWeekHigh",
         "fifty_two_week_low": "fiftyTwoWeekLow",
         "financial_currency": "financialCurrency",
@@ -2407,7 +2412,6 @@ class GqlQuote:
         "return_on_equity": "returnOnEquity",
         "revenue_growth": "revenueGrowth",
         "revenue_per_share": "revenuePerShare",
-        "sand_p52_week_change": "sandP52WeekChange",
         "sec_filings": "secFilings",
         "sector_disp": "sectorDisp",
         "sector_key": "sectorKey",
@@ -2420,6 +2424,7 @@ class GqlQuote:
         "short_name": "shortName",
         "short_percent_of_float": "shortPercentOfFloat",
         "short_ratio": "shortRatio",
+        "sp500_fifty_two_week_change_percent": "sp500FiftyTwoWeekChangePercent",
         "target_high_price": "targetHighPrice",
         "target_low_price": "targetLowPrice",
         "target_mean_price": "targetMeanPrice",
@@ -2438,7 +2443,6 @@ class GqlQuote:
         "two_hundred_day_average": "twoHundredDayAverage",
         "underlying_symbol": "underlyingSymbol",
         "upgrade_downgrade_history": "upgradeDowngradeHistory",
-        "week52_change": "week52Change",
         "yield_value": "yieldValue",
     }
 

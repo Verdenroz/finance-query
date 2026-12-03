@@ -196,6 +196,11 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
 }
 
 fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
+    let (amount_low, amount_high) = dto
+        .amount
+        .as_deref()
+        .map(CongressionalTrade::amount_range)
+        .unwrap_or_default();
     init!(CongressionalTrade {
         symbol: dto.symbol,
         first_name: dto.first_name,
@@ -203,6 +208,8 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         office: dto.office,
         district: dto.district,
         trade_type: dto.trade_type,
+        amount_low,
+        amount_high,
         amount: dto.amount,
         asset_description: dto.asset_description,
         transaction_date: dto.transaction_date,

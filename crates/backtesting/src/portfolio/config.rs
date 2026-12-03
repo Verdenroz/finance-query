@@ -10,7 +10,7 @@ use crate::error::{BacktestError, Result};
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum RebalanceMode {
-    /// Use the base config's `position_size_pct` of current available cash for each trade.
+    /// Use the base config's `position_size_fraction` of current available cash for each trade.
     ///
     /// Natural "greedy" allocation — new positions are funded from whatever cash is on hand.
     #[default]
@@ -133,7 +133,7 @@ impl PortfolioConfig {
     /// `available` is the portfolio's remaining buying power (equity times
     /// leverage minus gross exposure) and caps the result. `fraction` is the
     /// active sizing scheme's fraction for this entry, at most the risk budget
-    /// (`position_size_pct * max_leverage`); [`AvailableCapital`] applies it to
+    /// (`position_size_fraction * max_leverage`); [`AvailableCapital`] applies it to
     /// the unlevered share of buying power, the anchored modes scale their slot
     /// by the fraction's share of the budget (a no-op for `FixedFraction`).
     ///
@@ -147,7 +147,7 @@ impl PortfolioConfig {
         fraction: f64,
     ) -> f64 {
         let leverage = self.base.max_leverage;
-        let budget = self.base.position_size_pct * leverage;
+        let budget = self.base.position_size_fraction * leverage;
         let utilization = if budget > 0.0 { fraction / budget } else { 0.0 };
         let base = match &self.rebalance {
             RebalanceMode::AvailableCapital => available * fraction / leverage,
@@ -201,7 +201,7 @@ mod tests {
 
         let sized = BacktestConfig::builder()
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_pct: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()

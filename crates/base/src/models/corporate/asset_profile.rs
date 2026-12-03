@@ -14,14 +14,17 @@ use serde::{Deserialize, Serialize};
 pub struct AssetProfile {
     /// Street address line 1
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
     pub address1: Option<String>,
 
     /// Street address line 2
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line2"))]
     pub address2: Option<String>,
 
     /// Street address line 3
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line3"))]
     pub address3: Option<String>,
 
     /// City
@@ -62,6 +65,7 @@ pub struct AssetProfile {
 
     /// Industry disp (display name)
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
     pub industry_disp: Option<String>,
 
     /// Sector
@@ -74,6 +78,7 @@ pub struct AssetProfile {
 
     /// Sector disp (display name)
     #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
     pub sector_disp: Option<String>,
 
     /// Long business summary

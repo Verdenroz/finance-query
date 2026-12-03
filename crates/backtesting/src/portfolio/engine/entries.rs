@@ -156,10 +156,10 @@ pub(super) fn open_pending_entries<S: Strategy>(
         let (flat_reserve, pct_friction) = if config.base.commission_fn.is_some() {
             (0.0, 0.0)
         } else {
-            (config.base.commission, config.base.commission_pct)
+            (config.base.commission, config.base.commission_rate)
         };
         let tax_friction = if is_long {
-            config.base.transaction_tax_pct
+            config.base.transaction_tax_rate
         } else {
             0.0
         };

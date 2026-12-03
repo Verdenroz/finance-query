@@ -104,10 +104,12 @@ fn holding_trade_and_ftd_columns() {
     let trades: Vec<CongressionalTrade> =
         serde_json::from_value(json!([{"symbol": "AAPL", "office": "House"}])).unwrap();
     let cols = columns(&CongressionalTrade::vec_to_dataframe(&trades).unwrap());
-    assert_eq!(cols.len(), 11);
+    assert_eq!(cols.len(), 13);
     assert_eq!(cols[0], "symbol:str");
     assert!(cols.contains(&"transaction_date:date".to_string()));
     assert!(cols.contains(&"disclosure_date:date".to_string()));
+    assert!(cols.contains(&"amount_low:f64".to_string()));
+    assert!(cols.contains(&"amount_high:f64".to_string()));
 
     let ftd: Vec<FailToDeliver> =
         serde_json::from_value(json!([{"symbol": "AAPL", "quantity": 100.0}])).unwrap();

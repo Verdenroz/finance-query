@@ -80,12 +80,14 @@ pub struct SearchQuote {
     pub industry: Option<String>,
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
     pub industry_disp: Option<String>,
     /// Sector classification
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sector: Option<String>,
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
     pub sector_disp: Option<String>,
     /// Whether this is a Yahoo Finance listed symbol
     #[serde(rename = "isYahooFinance")]

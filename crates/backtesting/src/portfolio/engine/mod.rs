@@ -115,7 +115,7 @@ impl PortfolioEngine {
                 initial_capital,
                 initial_capital,
                 n_symbols,
-                self.config.base.position_size_pct * self.config.base.max_leverage,
+                self.config.base.position_size_fraction * self.config.base.max_leverage,
             );
 
             states.insert(
@@ -309,7 +309,7 @@ impl PortfolioEngine {
                     let checked = self.config.base.max_leverage > 1.0 || any_short;
                     if !checked
                         || gross_total <= 0.0
-                        || equity >= self.config.base.maintenance_margin_pct * gross_total
+                        || equity >= self.config.base.maintenance_margin_rate * gross_total
                     {
                         break;
                     }

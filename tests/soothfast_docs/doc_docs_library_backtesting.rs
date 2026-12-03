@@ -241,23 +241,23 @@ fn doc_block_line_257() {
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let config = BacktestConfig::builder()
             .initial_capital(50_000.0)
-            .commission_pct(0.001)          // 0.1% per trade
+            .commission_rate(0.001)          // 0.1% per trade
             .commission(1.0)                // $1 flat fee per trade
-            .slippage_pct(0.0005)           // 0.05% slippage
-            .spread_pct(0.0002)             // 0.02% bid-ask spread (half each side)
-            .transaction_tax_pct(0.005)     // 0.5% stamp duty on buys
-            .stop_loss_pct(0.05)            // 5% global stop-loss
-            .take_profit_pct(0.15)          // 15% global take-profit
-            .trailing_stop_pct(0.03)        // 3% trailing stop
+            .slippage_rate(0.0005)           // 0.05% slippage
+            .spread_rate(0.0002)             // 0.02% bid-ask spread (half each side)
+            .transaction_tax_rate(0.005)     // 0.5% stamp duty on buys
+            .stop_loss_rate(0.05)            // 5% global stop-loss
+            .take_profit_rate(0.15)          // 15% global take-profit
+            .trailing_stop_rate(0.03)        // 3% trailing stop
             .allow_short(true)
-            .position_size_pct(0.5)         // use 50% of capital per trade
+            .position_size_fraction(0.5)         // use 50% of capital per trade
             .max_positions(3)               // at most 3 concurrent positions
             .bars_per_year(252.0)           // for annualized metric calculations
             .risk_free_rate(0.04)           // 4% annual risk-free rate
             .reinvest_dividends(true)
             .close_at_end(true)             // close open positions at final bar
             .max_leverage(2.0)              // up to 2x gross exposure
-            .maintenance_margin_pct(0.25)   // liquidate below 25% of exposure
+            .maintenance_margin_rate(0.25)   // liquidate below 25% of exposure
             .margin_interest_rate(0.06)     // 6% annual on the margin loan
             .short_borrow_rate(0.03)        // 3% annual to borrow shares
             .position_sizing(PositionSizing::FixedFraction)
@@ -312,7 +312,7 @@ fn doc_block_line_349() {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .max_leverage(2.0)
-        .maintenance_margin_pct(0.25)
+        .maintenance_margin_rate(0.25)
         .margin_interest_rate(0.06)
         .build()
         .unwrap();
@@ -329,9 +329,9 @@ fn doc_block_line_400() {
     use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
     let config = BacktestConfig::builder()
-        .position_size_pct(0.5)         // never commit more than 50% of equity
+        .position_size_fraction(0.5)         // never commit more than 50% of equity
         .position_sizing(PositionSizing::Atr {
-            risk_pct: 0.02,             // risk 2% of equity per trade
+            risk_fraction: 0.02,             // risk 2% of equity per trade
             atr_period: 14,
             atr_multiple: 2.0,          // stop sits 2 ATRs from entry
         })
@@ -851,7 +851,7 @@ fn doc_block_line_989() {
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .build()
         .unwrap();
 
@@ -949,7 +949,7 @@ fn doc_block_line_1104() {
 
     let config = PortfolioConfig::new(BacktestConfig::builder()
         .initial_capital(50_000.0)
-        .commission_pct(0.001)
+        .commission_rate(0.001)
         .build()
         .unwrap()
     )
@@ -1039,8 +1039,8 @@ fn doc_block_line_1251() {
 
         let config = BacktestConfig::builder()
             .initial_capital(100_000.0)
-            .commission_pct(0.001)
-            .slippage_pct(0.0005)
+            .commission_rate(0.001)
+            .slippage_rate(0.0005)
             .allow_short(false)
             .build()?;
 
@@ -1107,8 +1107,8 @@ fn doc_block_line_1378() {
             // Good: Realistic configuration with multiple confirmations
             let config = BacktestConfig::builder()
                 .initial_capital(10_000.0)
-                .commission_pct(0.001)        // 0.1% per trade (realistic for retail)
-                .slippage_pct(0.0005)         // 0.05% slippage
+                .commission_rate(0.001)        // 0.1% per trade (realistic for retail)
+                .slippage_rate(0.0005)         // 0.05% slippage
                 .allow_short(false)           // Match your actual trading permissions
                 .build()?;
 

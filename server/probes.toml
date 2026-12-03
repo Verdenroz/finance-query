@@ -20,7 +20,7 @@ assert = [
   "regularMarketPrice > 0",
   "forwardPe > 0",
   "trailingPe > 0",
-  "week52Change exists",
+  "fiftyTwoWeekChangePercent exists",
   "marketCap > 0",
 ]
 

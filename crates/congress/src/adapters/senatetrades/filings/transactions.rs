@@ -96,6 +96,11 @@ fn normalize_whitespace(raw: &str) -> Option<String> {
 }
 
 fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> CongressionalTrade {
+    let (amount_low, amount_high) = tx
+        .amount
+        .as_deref()
+        .map(CongressionalTrade::amount_range)
+        .unwrap_or_default();
     init!(CongressionalTrade {
         symbol: tx.symbol,
         first_name: Some(entry.first_name.clone()),
@@ -103,6 +108,8 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
         office: Some("Senate".to_string()),
         district: None,
         trade_type: tx.trade_type,
+        amount_low,
+        amount_high,
         amount: tx.amount,
         asset_description: tx.asset_description,
         transaction_date: tx.transaction_date,

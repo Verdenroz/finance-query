@@ -6,6 +6,17 @@ use finance_query_derive::Init;
 /// Contains detailed trading and valuation metrics for the symbol.
 use serde::{Deserialize, Serialize};
 
+/// Reads a value that Yahoo may send in an unexpected shape as `None`, so one odd field
+/// cannot fail the whole module.
+fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| T::deserialize(value).ok()))
+}
+
 /// Summary detail trading and valuation metrics
 ///
 /// Contains detailed information about price, volume, market cap, and other trading data.
@@ -41,19 +52,21 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Ask size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ask_size: Option<F::Value<i64>>,
+    pub ask_size: Option<F::Value<f64>>,
 
     /// Average daily trading volume (10 day)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_daily_volume10_day: Option<F::Value<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
+    pub average_daily_volume10_day: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume: Option<F::Value<i64>>,
+    pub average_volume: Option<F::Value<f64>>,
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub average_volume10days: Option<F::Value<i64>>,
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
+    pub average_volume10days: Option<F::Value<f64>>,
 
     /// Beta coefficient (volatility vs market)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,11 +78,15 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Bid size (shares)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bid_size: Option<F::Value<i64>>,
+    pub bid_size: Option<F::Value<f64>>,
 
     /// Circulating supply (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub circulating_supply: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub circulating_supply: Option<F::Value<f64>>,
 
     /// CoinMarketCap link (for crypto)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,8 +159,12 @@ pub struct SummaryDetail<F: Format = Both> {
     pub max_age: Option<i64>,
 
     /// Maximum supply (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_supply: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_supply: Option<F::Value<f64>>,
 
     /// Net asset value price (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -154,8 +175,12 @@ pub struct SummaryDetail<F: Format = Both> {
     pub open: Option<F::Value<f64>>,
 
     /// Open interest (for options/futures)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub open_interest: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub open_interest: Option<F::Value<f64>>,
 
     /// Dividend payout ratio
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -171,11 +196,16 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
     pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
 
     /// Quarter-to-date return
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub qtd_return: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qtd_return: Option<F::Value<f64>>,
 
     /// Regular market day high
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -195,7 +225,7 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Regular market trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub regular_market_volume: Option<F::Value<i64>>,
+    pub regular_market_volume: Option<F::Value<f64>>,
 
     /// Start date (for funds/special assets)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -203,8 +233,12 @@ pub struct SummaryDetail<F: Format = Both> {
     pub start_date: Option<F::Value<i64>>,
 
     /// Strike price (for options)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub strike_price: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub strike_price: Option<F::Value<f64>>,
 
     /// To currency (for currency pairs)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -236,23 +270,36 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume: Option<F::Value<i64>>,
+    pub volume: Option<F::Value<f64>>,
 
     /// 24-hour trading volume (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume24_hr: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "dataframe", dataframe(rename = "volume_24h"))]
+    pub volume24_hr: Option<F::Value<f64>>,
 
     /// Volume across all currencies (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume_all_currencies: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub volume_all_currencies: Option<F::Value<f64>>,
 
     /// Yield (for bonds/funds)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 
     /// Year-to-date return
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ytd_return: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ytd_return: Option<F::Value<f64>>,
 }
 
 #[cfg(test)]
@@ -323,5 +370,21 @@ mod tests {
         let pretty = detail.into_pretty();
         assert_eq!(pretty.previous_close.as_deref(), Some("275.00"));
         assert_eq!(pretty.market_cap.as_deref(), Some("4.09T"));
+    }
+
+    #[test]
+    fn unparseable_numeric_fields_become_none_without_dropping_the_module() {
+        let json = r#"{
+            "previousClose": {"fmt": "275.00", "raw": 275.0},
+            "ytdReturn": "n/a",
+            "openInterest": {"raw": "many"},
+            "maxSupply": {"raw": 21000000, "fmt": "21M"}
+        }"#;
+
+        let detail: SummaryDetail = serde_json::from_str(json).unwrap();
+        assert_eq!(detail.previous_close.and_then(|v| v.raw), Some(275.0));
+        assert_eq!(detail.ytd_return, None);
+        assert_eq!(detail.open_interest, None);
+        assert_eq!(detail.max_supply.and_then(|v| v.raw), Some(21_000_000.0));
     }
 }

@@ -41,8 +41,8 @@ fn test_short_scale_in_cannot_exceed_portfolio_equity() {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
             .allow_short(true)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap(),
@@ -112,8 +112,8 @@ fn test_per_trade_bracket_stop_fires_in_portfolio() {
     let config = PortfolioConfig::new(
         BacktestConfig::builder()
             .initial_capital(10_000.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap(),
@@ -139,8 +139,8 @@ fn test_levered_entry_doubles_notional() {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
             .max_leverage(2.0)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     );
@@ -174,9 +174,9 @@ fn test_portfolio_margin_call_liquidates_largest_first() {
         BacktestConfig::builder()
             .initial_capital(10_000.0)
             .max_leverage(2.0)
-            .position_size_pct(0.5)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .position_size_fraction(0.5)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .close_at_end(false)
             .build()
             .unwrap(),
@@ -212,8 +212,8 @@ fn test_short_borrow_accrues_financing_in_portfolio() {
             .initial_capital(10_000.0)
             .allow_short(true)
             .short_borrow_rate(0.252)
-            .commission_pct(0.0)
-            .slippage_pct(0.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
             .build()
             .unwrap(),
     );
@@ -256,8 +256,8 @@ fn test_volatility_sizing_shrinks_portfolio_entry() {
         let config = PortfolioConfig::new(
             BacktestConfig::builder()
                 .initial_capital(10_000.0)
-                .commission_pct(0.0)
-                .slippage_pct(0.0)
+                .commission_rate(0.0)
+                .slippage_rate(0.0)
                 .position_sizing(sizing)
                 .build()
                 .unwrap(),
@@ -272,7 +272,7 @@ fn test_volatility_sizing_shrinks_portfolio_entry() {
 
     let fixed = run(PositionSizing::FixedFraction);
     let vol_sized = run(PositionSizing::VolatilityTarget {
-        target_vol_pct: 0.005,
+        target_vol: 0.005,
         lookback: 5,
     });
     assert!(

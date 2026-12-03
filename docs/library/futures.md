@@ -62,8 +62,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `price` | `Option<f64>` | Current contract price |
 | `change` | `Option<f64>` | Price change |
 | `change_percent` | `Option<f64>` | Price change as a percentage (e.g. `9.62` for 9.62%) |
-| `open_interest` | `Option<u64>` | Number of outstanding contracts |
-| `volume` | `Option<u64>` | Session volume in contracts |
+| `open_interest` | `Option<f64>` | Number of outstanding contracts |
+| `volume` | `Option<f64>` | Session volume in contracts |
 | `timestamp` | `Option<i64>` | Unix timestamp of the last update, in **seconds** |
 
 <!-- /soothfast:bind -->
@@ -85,8 +85,8 @@ let quote = init!(FuturesQuote {
     price: Some(5432.25),
     change: Some(12.50),
     change_percent: Some(0.23),
-    open_interest: Some(1_850_000),
-    volume: Some(920_000),
+    open_interest: Some(1_850_000.0),
+    volume: Some(920_000.0),
     timestamp: Some(1_718_000_000),
 });
 
@@ -99,8 +99,8 @@ fn verify_futures_quote_fields(q: FuturesQuote) {
     let _: Option<f64> = q.price;
     let _: Option<f64> = q.change;
     let _: Option<f64> = q.change_percent;
-    let _: Option<u64> = q.open_interest;
-    let _: Option<u64> = q.volume;
+    let _: Option<f64> = q.open_interest;
+    let _: Option<f64> = q.volume;
     let _: Option<i64> = q.timestamp;
 }
 verify_futures_quote_fields(quote.clone());
@@ -113,7 +113,7 @@ println!("open_interest = {:?}", quote.open_interest);
 ```text soothfast-output
 symbol = ESM26
 price = Some(5432.25)
-open_interest = Some(1850000)
+open_interest = Some(1850000.0)
 ```
 
 ## Chart

@@ -16,7 +16,7 @@ use super::Condition;
 /// bar's open** (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `min(open, stop_level)`), use
-/// [`BacktestConfig::stop_loss_pct`](crate::BacktestConfig::stop_loss_pct)
+/// [`BacktestConfig::stop_loss_rate`](crate::BacktestConfig::stop_loss_rate)
 /// instead. A −10% intraday move that closes
 /// at −3% will be caught by the config field but missed by this condition.
 ///
@@ -47,8 +47,8 @@ impl StopLoss {
 impl Condition for StopLoss {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
         if let Some(pos) = ctx.position {
-            let pnl_pct = pos.unrealized_return(ctx.close());
-            pnl_pct <= -self.pct
+            let pnl_rate = pos.unrealized_return(ctx.close());
+            pnl_rate <= -self.pct
         } else {
             false
         }
@@ -86,7 +86,7 @@ pub fn stop_loss(pct: f64) -> StopLoss {
 /// bar's open** (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `max(open, target_level)`), use
-/// [`BacktestConfig::take_profit_pct`](crate::BacktestConfig::take_profit_pct) instead.
+/// [`BacktestConfig::take_profit_rate`](crate::BacktestConfig::take_profit_rate) instead.
 ///
 /// # Example
 ///
@@ -115,8 +115,8 @@ impl TakeProfit {
 impl Condition for TakeProfit {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
         if let Some(pos) = ctx.position {
-            let pnl_pct = pos.unrealized_return(ctx.close());
-            pnl_pct >= self.pct
+            let pnl_rate = pos.unrealized_return(ctx.close());
+            pnl_rate >= self.pct
         } else {
             false
         }
@@ -364,10 +364,10 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 /// Condition: trailing stop triggered when price retraces from peak/trough.
 ///
 /// For long positions: tracks the highest price since entry and triggers
-/// when price falls by `trail_pct` from that high.
+/// when price falls by `trail_rate` from that high.
 ///
 /// For short positions: tracks the lowest price since entry and triggers
-/// when price rises by `trail_pct` from that low.
+/// when price rises by `trail_rate` from that low.
 ///
 /// # Execution Model
 ///
@@ -375,7 +375,7 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 /// trigger test uses the **bar close**. The exit signal is deferred to the
 /// **next bar's open** (identical to all strategy-signal exits).
 ///
-/// For intrabar enforcement, use [`BacktestConfig::trailing_stop_pct`](crate::BacktestConfig::trailing_stop_pct) instead,
+/// For intrabar enforcement, use [`BacktestConfig::trailing_stop_rate`](crate::BacktestConfig::trailing_stop_rate) instead,
 /// which fills on the same bar when the trailing level is breached intraday.
 ///
 /// # Example
@@ -388,8 +388,8 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct TrailingStop {
-    /// Trail percentage (e.g., 0.03 for 3%)
-    pub trail_pct: f64,
+    /// Trail distance as a fraction (e.g., 0.03 for 3%)
+    pub trail_rate: f64,
 }
 
 impl TrailingStop {
@@ -397,9 +397,9 @@ impl TrailingStop {
     ///
     /// # Arguments
     ///
-    /// * `trail_pct` - Trail percentage (e.g., 0.03 for 3%)
-    pub fn new(trail_pct: f64) -> Self {
-        Self { trail_pct }
+    /// * `trail_rate` - Trail distance as a fraction (e.g., 0.03 for 3%)
+    pub fn new(trail_rate: f64) -> Self {
+        Self { trail_rate }
     }
 }
 
@@ -415,10 +415,10 @@ impl Condition for TrailingStop {
 
             match pos.side {
                 crate::position::PositionSide::Long => {
-                    current_close <= peak * (1.0 - self.trail_pct)
+                    current_close <= peak * (1.0 - self.trail_rate)
                 }
                 crate::position::PositionSide::Short => {
-                    current_close >= trough * (1.0 + self.trail_pct)
+                    current_close >= trough * (1.0 + self.trail_rate)
                 }
             }
         } else {
@@ -431,7 +431,7 @@ impl Condition for TrailingStop {
     }
 
     fn description(&self) -> String {
-        format!("trailing stop at {:.1}%", self.trail_pct * 100.0)
+        format!("trailing stop at {:.1}%", self.trail_rate * 100.0)
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -453,17 +453,17 @@ impl Condition for TrailingStop {
 /// let exit = trailing_stop(0.03);
 /// ```
 #[inline]
-pub fn trailing_stop(trail_pct: f64) -> TrailingStop {
-    TrailingStop::new(trail_pct)
+pub fn trailing_stop(trail_rate: f64) -> TrailingStop {
+    TrailingStop::new(trail_rate)
 }
 
 /// Condition: trailing take-profit triggered when profit retraces from peak.
 ///
 /// For long positions: tracks the highest profit since entry and triggers
-/// when profit falls by `trail_pct` from that peak profit.
+/// when profit falls by `trail_rate` from that peak profit.
 ///
 /// For short positions: tracks the highest profit since entry and triggers
-/// when profit falls by `trail_pct` from that peak profit.
+/// when profit falls by `trail_rate` from that peak profit.
 ///
 /// This is useful for locking in gains - it only triggers after you've been
 /// in profit and then profit starts declining.
@@ -478,8 +478,8 @@ pub fn trailing_stop(trail_pct: f64) -> TrailingStop {
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct TrailingTakeProfit {
-    /// Trail percentage from peak profit (e.g., 0.02 for 2%)
-    pub trail_pct: f64,
+    /// Trail distance from peak profit as a fraction (e.g., 0.02 for 2%)
+    pub trail_rate: f64,
 }
 
 impl TrailingTakeProfit {
@@ -487,9 +487,9 @@ impl TrailingTakeProfit {
     ///
     /// # Arguments
     ///
-    /// * `trail_pct` - Trail percentage from peak profit (e.g., 0.02 for 2%)
-    pub fn new(trail_pct: f64) -> Self {
-        Self { trail_pct }
+    /// * `trail_rate` - Trail distance from peak profit as a fraction (e.g., 0.02 for 2%)
+    pub fn new(trail_rate: f64) -> Self {
+        Self { trail_rate }
     }
 }
 
@@ -507,12 +507,12 @@ impl Condition for TrailingTakeProfit {
                 crate::position::PositionSide::Long => close_high,
                 crate::position::PositionSide::Short => close_low,
             };
-            let peak_profit_pct = pos.unrealized_return(best_close);
+            let peak_profit_rate = pos.unrealized_return(best_close);
 
-            // Only trigger if we've been in profit and current profit is below peak by trail_pct
-            let current_profit_pct = pos.unrealized_return(ctx.close());
+            // Only trigger if we've been in profit and current profit is below peak by trail_rate
+            let current_profit_rate = pos.unrealized_return(ctx.close());
 
-            peak_profit_pct > 0.0 && current_profit_pct <= peak_profit_pct - self.trail_pct
+            peak_profit_rate > 0.0 && current_profit_rate <= peak_profit_rate - self.trail_rate
         } else {
             false
         }
@@ -523,7 +523,7 @@ impl Condition for TrailingTakeProfit {
     }
 
     fn description(&self) -> String {
-        format!("trailing take profit at {:.1}%", self.trail_pct * 100.0)
+        format!("trailing take profit at {:.1}%", self.trail_rate * 100.0)
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -546,8 +546,8 @@ impl Condition for TrailingTakeProfit {
 /// let exit = trailing_take_profit(0.02);
 /// ```
 #[inline]
-pub fn trailing_take_profit(trail_pct: f64) -> TrailingTakeProfit {
-    TrailingTakeProfit::new(trail_pct)
+pub fn trailing_take_profit(trail_rate: f64) -> TrailingTakeProfit {
+    TrailingTakeProfit::new(trail_rate)
 }
 
 #[cfg(test)]
@@ -741,7 +741,7 @@ mod tests {
         let ts = TrailingStop::new(0.05);
         let a = ts;
         let b = ts;
-        assert_eq!(a.trail_pct, b.trail_pct);
+        assert_eq!(a.trail_rate, b.trail_rate);
     }
 
     #[test]

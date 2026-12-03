@@ -121,6 +121,7 @@ coverage = 100
 
 [package.finance-query-server.gate]
 target = "soothfast_services"
+pull_requests = "own"
 
 [package.finance-query-server.spec]
 target = "soothfast-routes"

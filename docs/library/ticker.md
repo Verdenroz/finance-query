@@ -999,7 +999,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "  Strike ${:.2}: last=${:.2}, volume={}",
             call.strike,
             call.last_price.unwrap_or(0.0),
-            call.volume.unwrap_or(0),
+            call.volume.unwrap_or(0.0),
         );
     }
 

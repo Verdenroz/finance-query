@@ -137,9 +137,9 @@ pub(super) fn make_candle_ohlc(ts: i64, open: f64, high: f64, low: f64, close: f
     Candle::__new(ts, open, high, low, close, 1000.0, Some(close), None)
 }
 
-/// Flat-close candles whose intrabar range is `range_pct` of price, giving a
+/// Flat-close candles whose intrabar range is `range_rate` of price, giving a
 /// controllable ATR without moving the close series.
-pub(super) fn make_candles_with_range(prices: &[f64], range_pct: f64) -> Vec<Candle> {
+pub(super) fn make_candles_with_range(prices: &[f64], range_rate: f64) -> Vec<Candle> {
     prices
         .iter()
         .enumerate()
@@ -147,8 +147,8 @@ pub(super) fn make_candles_with_range(prices: &[f64], range_pct: f64) -> Vec<Can
             Candle::__new(
                 i as i64,
                 p,
-                p * (1.0 + range_pct),
-                p * (1.0 - range_pct),
+                p * (1.0 + range_rate),
+                p * (1.0 - range_rate),
                 p,
                 1000.0,
                 Some(p),
@@ -158,15 +158,15 @@ pub(super) fn make_candles_with_range(prices: &[f64], range_pct: f64) -> Vec<Can
         .collect()
 }
 
-/// Candles whose closes alternate between `base` and `base * (1 + swing_pct)`,
+/// Candles whose closes alternate between `base` and `base * (1 + swing_rate)`,
 /// giving a controllable close-to-close return volatility.
-pub(super) fn make_alternating_candles(base: f64, swing_pct: f64, n: usize) -> Vec<Candle> {
+pub(super) fn make_alternating_candles(base: f64, swing_rate: f64, n: usize) -> Vec<Candle> {
     let prices: Vec<f64> = (0..n)
         .map(|i| {
             if i.is_multiple_of(2) {
                 base
             } else {
-                base * (1.0 + swing_pct)
+                base * (1.0 + swing_rate)
             }
         })
         .collect();
@@ -262,7 +262,7 @@ impl Strategy for EnterScaleOutExit {
 /// Enters a long position on bar 0 with a per-trade stop-loss.
 #[derive(Clone)]
 pub(super) struct BracketLongStopLossStrategy {
-    pub(super) stop_pct: f64,
+    pub(super) stop_rate: f64,
 }
 impl Strategy for BracketLongStopLossStrategy {
     fn name(&self) -> &str {
@@ -273,7 +273,7 @@ impl Strategy for BracketLongStopLossStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::long(ctx.timestamp(), ctx.close()).stop_loss(self.stop_pct)
+            Signal::long(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
             Signal::hold()
         }
@@ -283,7 +283,7 @@ impl Strategy for BracketLongStopLossStrategy {
 /// Enters a short position on bar 0 with a per-trade stop-loss.
 #[derive(Clone)]
 pub(super) struct BracketShortStopLossStrategy {
-    pub(super) stop_pct: f64,
+    pub(super) stop_rate: f64,
 }
 impl Strategy for BracketShortStopLossStrategy {
     fn name(&self) -> &str {
@@ -294,7 +294,7 @@ impl Strategy for BracketShortStopLossStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::short(ctx.timestamp(), ctx.close()).stop_loss(self.stop_pct)
+            Signal::short(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
             Signal::hold()
         }
@@ -304,7 +304,7 @@ impl Strategy for BracketShortStopLossStrategy {
 /// Enters a long position on bar 0 with a per-trade take-profit.
 #[derive(Clone)]
 pub(super) struct BracketLongTakeProfitStrategy {
-    pub(super) tp_pct: f64,
+    pub(super) tp_rate: f64,
 }
 impl Strategy for BracketLongTakeProfitStrategy {
     fn name(&self) -> &str {
@@ -315,7 +315,7 @@ impl Strategy for BracketLongTakeProfitStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::long(ctx.timestamp(), ctx.close()).take_profit(self.tp_pct)
+            Signal::long(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
             Signal::hold()
         }
@@ -325,7 +325,7 @@ impl Strategy for BracketLongTakeProfitStrategy {
 /// Enters a short position on bar 0 with a per-trade take-profit.
 #[derive(Clone)]
 pub(super) struct BracketShortTakeProfitStrategy {
-    pub(super) tp_pct: f64,
+    pub(super) tp_rate: f64,
 }
 impl Strategy for BracketShortTakeProfitStrategy {
     fn name(&self) -> &str {
@@ -336,7 +336,7 @@ impl Strategy for BracketShortTakeProfitStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::short(ctx.timestamp(), ctx.close()).take_profit(self.tp_pct)
+            Signal::short(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
             Signal::hold()
         }
@@ -346,7 +346,7 @@ impl Strategy for BracketShortTakeProfitStrategy {
 /// Enters a long position on bar 0 with a per-trade trailing stop.
 #[derive(Clone)]
 pub(super) struct BracketLongTrailingStopStrategy {
-    pub(super) trail_pct: f64,
+    pub(super) trail_rate: f64,
 }
 impl Strategy for BracketLongTrailingStopStrategy {
     fn name(&self) -> &str {
@@ -357,7 +357,7 @@ impl Strategy for BracketLongTrailingStopStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::long(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_pct)
+            Signal::long(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
             Signal::hold()
         }
@@ -367,7 +367,7 @@ impl Strategy for BracketLongTrailingStopStrategy {
 /// Enters a short position on bar 0 with a per-trade trailing stop.
 #[derive(Clone)]
 pub(super) struct BracketShortTrailingStopStrategy {
-    pub(super) trail_pct: f64,
+    pub(super) trail_rate: f64,
 }
 impl Strategy for BracketShortTrailingStopStrategy {
     fn name(&self) -> &str {
@@ -378,7 +378,7 @@ impl Strategy for BracketShortTrailingStopStrategy {
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         if ctx.index == 0 && !ctx.has_position() {
-            Signal::short(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_pct)
+            Signal::short(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
             Signal::hold()
         }

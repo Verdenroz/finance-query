@@ -382,8 +382,8 @@ struct QuoteRow {
     eps_trailing_twelve_months: Option<f64>,
     #[serde(deserialize_with = "lenient_f64")]
     eps_forward: Option<f64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    regular_market_volume: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    regular_market_volume: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     regular_market_time: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
@@ -392,18 +392,18 @@ struct QuoteRow {
     post_market_time: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     market_cap: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    average_daily_volume3_month: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    average_daily_volume10_day: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    average_daily_volume3_month: Option<f64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    average_daily_volume10_day: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     exchange_data_delayed_by: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     price_hint: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    bid_size: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    ask_size: Option<i64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    bid_size: Option<f64>,
+    #[serde(deserialize_with = "lenient_f64")]
+    ask_size: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     shares_outstanding: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
@@ -488,7 +488,7 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
         forward_eps: formatted(row.eps_forward),
         shares_outstanding: formatted(row.shares_outstanding),
         implied_shares_outstanding: formatted(row.implied_shares_outstanding),
-        week_52_change: formatted(fraction_from_percent(row.fifty_two_week_change_percent)),
+        fifty_two_week_change_percent: formatted(row.fifty_two_week_change_percent),
         ..Default::default()
     });
     let quote_type = init!(QuoteTypeData {
@@ -500,10 +500,10 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
     });
     let response = init!(QuoteSummaryResponse {
         symbol: row.symbol.clone(),
-        price: Some(price),
-        summary_detail: Some(summary_detail),
-        default_key_statistics: Some(key_statistics),
-        quote_type: Some(quote_type),
+        price: Some(Box::new(price)),
+        summary_detail: Some(Box::new(summary_detail)),
+        default_key_statistics: Some(Box::new(key_statistics)),
+        quote_type: Some(Box::new(quote_type)),
         ..Default::default()
     });
     (row.symbol, response)
@@ -513,8 +513,7 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
 ///
 /// The batch endpoint carries the price, valuation, 52-week and dividend fields but no
 /// profile or risk data. Rows are returned in the order Yahoo sends them; a dividend yield
-/// arrives in percent and a 52-week change in percent, and both are stored as fractions to
-/// match quoteSummary.
+/// arrives in percent and is stored as a fraction to match quoteSummary.
 pub(crate) async fn fetch_quotes_batch(
     client: &YahooClient,
     symbols: &[&str],
@@ -586,7 +585,7 @@ mod tests {
             aapl.average_daily_volume3_month
                 .as_ref()
                 .and_then(|v| v.raw),
-            Some(42_760_568)
+            Some(42_760_568.0)
         );
         assert_eq!(
             aapl.shares_outstanding.as_ref().and_then(|v| v.raw),
@@ -609,7 +608,7 @@ mod tests {
         assert!((raw(&aapl.post_market_change_percent) + 0.24843556).abs() < 1e-9);
         assert!((raw(&aapl.dividend_yield) - 0.003).abs() < 1e-9);
         assert!((raw(&aapl.trailing_annual_dividend_yield) - 0.002986925).abs() < 1e-9);
-        assert!((raw(&aapl.week_52_change) - 0.3320496).abs() < 1e-9);
+        assert!((raw(&aapl.fifty_two_week_change_percent) - 33.20496).abs() < 1e-9);
     }
 
     #[test]
@@ -674,7 +673,7 @@ mod tests {
         let env: QuotesEnvelope = serde_json::from_str(body).unwrap();
         let row = &env.quote_response.result[0];
         assert_eq!(row.market_cap, None);
-        assert_eq!(row.regular_market_volume, None);
+        assert_eq!(row.regular_market_volume, Some(1000.0));
     }
 
     #[test]

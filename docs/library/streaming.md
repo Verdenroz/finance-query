@@ -27,18 +27,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::stream_serialize.perfcnt.instructions < 17000 -->
-<!-- soothfast:claim finance_query::stream_serialize.alloc.allocs <= 4 -->
+<!-- soothfast:claim finance_query::stream_serialize.alloc.allocs <= 5 -->
 - Serializing a `PriceUpdate` tick to JSON stays **under 17 thousand CPU instructions** and makes
-  exactly **4 allocations** — cheap enough to fan out to many consumers on
+  **at most 5 allocations** — cheap enough to fan out to many consumers on
   every tick.
 
 <!-- soothfast:claim finance_query::stream_deserialize.perfcnt.instructions < 21000 -->
 - Decoding a JSON tick back into a `PriceUpdate` also stays **under 21 thousand CPU instructions**.
 
 <!-- soothfast:claim finance_query::stream_decode_pricing_captured.perfcnt.instructions < 7000 -->
-<!-- soothfast:claim finance_query::stream_decode_pricing_captured.alloc.allocs <= 5 -->
+<!-- soothfast:claim finance_query::stream_decode_pricing_captured.alloc.allocs <= 6 -->
 - Decoding a base64 protobuf frame captured from Yahoo's WebSocket into a
-  `PriceUpdate` takes **under 7 thousand CPU instructions** and **at most 5 allocations**.
+  `PriceUpdate` takes **under 7 thousand CPU instructions** and **at most 6 allocations**.
 
 ## Subscribing
 

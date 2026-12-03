@@ -118,6 +118,10 @@ pub struct CongressionalTrade {
     pub trade_type: Option<String>,
     /// Reported transaction amount range (e.g. `"$1,001 - $15,000"`).
     pub amount: Option<String>,
+    /// Lower bound of `amount` in dollars.
+    pub amount_low: Option<f64>,
+    /// Upper bound of `amount` in dollars; `None` for an open range such as `"Over $50,000,000"`.
+    pub amount_high: Option<f64>,
     /// Description of the asset traded.
     pub asset_description: Option<String>,
     /// Date the transaction occurred (`YYYY-MM-DD`).
@@ -128,6 +132,30 @@ pub struct CongressionalTrade {
     pub disclosure_date: Option<String>,
     /// Link to the source disclosure filing.
     pub link: Option<String>,
+}
+
+impl CongressionalTrade {
+    /// Splits a reported amount range such as `"$1,001 - $15,000"` into dollar bounds.
+    ///
+    /// Only an `"Over"` prefix marks an open range, which has no upper bound. A truncated
+    /// range (`"$15,001 -"`) also leaves the upper bound `None`, so `amount` tells the two
+    /// apart. A single figure is both bounds.
+    pub fn amount_range(amount: &str) -> (Option<f64>, Option<f64>) {
+        let dollars = |text: &str| {
+            let text = text.trim();
+            let text = text.strip_prefix("Over").unwrap_or(text).trim();
+            text.strip_prefix('$')
+                .and_then(|digits| digits.replace(',', "").parse::<f64>().ok())
+        };
+        match amount.split_once(['-', '\u{2013}']) {
+            Some((low, high)) => (dollars(low), dollars(high)),
+            None if amount.trim_start().starts_with("Over") => (dollars(amount), None),
+            None => {
+                let value = dollars(amount);
+                (value, value)
+            }
+        }
+    }
 }
 
 /// One SEC fails-to-deliver record for a settlement date.
@@ -149,4 +177,25 @@ pub struct FailToDeliver {
     pub name: Option<String>,
     /// Additional description, when reported.
     pub description: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn amount_range_reads_closed_open_and_single_figures() {
+        let range = CongressionalTrade::amount_range;
+        assert_eq!(range("$1,001 - $15,000"), (Some(1001.0), Some(15000.0)));
+        assert_eq!(range("Over $50,000,000"), (Some(50_000_000.0), None));
+        assert_eq!(range("$1,001 -"), (Some(1001.0), None));
+        assert_eq!(range("$5,000"), (Some(5000.0), Some(5000.0)));
+        assert_eq!(
+            range("$15,001 \u{2013} $50,000"),
+            (Some(15001.0), Some(50000.0))
+        );
+        assert_eq!(range("$15,001 \u{2013}"), (Some(15001.0), None));
+        assert_eq!(range("Over $1,000,000"), (Some(1_000_000.0), None));
+        assert_eq!(range("n/a"), (None, None));
+    }
 }

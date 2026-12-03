@@ -23,21 +23,21 @@ impl BacktestConfigBuilder {
         self
     }
 
-    /// Set commission as percentage of trade value
-    pub fn commission_pct(mut self, pct: f64) -> Self {
-        self.config.commission_pct = pct;
+    /// Set commission as a fraction of trade value (0.01 = 1%)
+    pub fn commission_rate(mut self, pct: f64) -> Self {
+        self.config.commission_rate = pct;
         self
     }
 
-    /// Set slippage as percentage of price
-    pub fn slippage_pct(mut self, pct: f64) -> Self {
-        self.config.slippage_pct = pct;
+    /// Set slippage as a fraction of price (0.01 = 1%)
+    pub fn slippage_rate(mut self, pct: f64) -> Self {
+        self.config.slippage_rate = pct;
         self
     }
 
     /// Set position size as fraction of available equity
-    pub fn position_size_pct(mut self, pct: f64) -> Self {
-        self.config.position_size_pct = pct;
+    pub fn position_size_fraction(mut self, pct: f64) -> Self {
+        self.config.position_size_fraction = pct;
         self
     }
 
@@ -65,15 +65,15 @@ impl BacktestConfigBuilder {
         self
     }
 
-    /// Set stop-loss percentage (auto-exit if loss exceeds this)
-    pub fn stop_loss_pct(mut self, pct: f64) -> Self {
-        self.config.stop_loss_pct = Some(pct);
+    /// Set stop-loss distance as a fraction (auto-exit if loss exceeds this)
+    pub fn stop_loss_rate(mut self, pct: f64) -> Self {
+        self.config.stop_loss_rate = Some(pct);
         self
     }
 
-    /// Set take-profit percentage (auto-exit if profit exceeds this)
-    pub fn take_profit_pct(mut self, pct: f64) -> Self {
-        self.config.take_profit_pct = Some(pct);
+    /// Set take-profit distance as a fraction (auto-exit if profit exceeds this)
+    pub fn take_profit_rate(mut self, pct: f64) -> Self {
+        self.config.take_profit_rate = Some(pct);
         self
     }
 
@@ -91,12 +91,12 @@ impl BacktestConfigBuilder {
         self
     }
 
-    /// Set trailing stop percentage (0.0 - 1.0).
+    /// Set trailing stop distance as a fraction (0.01 = 1%).
     ///
     /// For longs: exits when price drops this fraction below its peak since entry.
     /// For shorts: exits when price rises this fraction above its trough since entry.
-    pub fn trailing_stop_pct(mut self, pct: f64) -> Self {
-        self.config.trailing_stop_pct = Some(pct);
+    pub fn trailing_stop_rate(mut self, pct: f64) -> Self {
+        self.config.trailing_stop_rate = Some(pct);
         self
     }
 
@@ -123,10 +123,10 @@ impl BacktestConfigBuilder {
     /// Set symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
     ///
     /// Half the spread is applied adversely on entry and half on exit,
-    /// independent of [`slippage_pct`](BacktestConfig::slippage_pct).
+    /// independent of [`slippage_rate`](BacktestConfig::slippage_rate).
     /// For example, `0.0002` represents a 2-basis-point spread (1 bp per side).
-    pub fn spread_pct(mut self, pct: f64) -> Self {
-        self.config.spread_pct = pct;
+    pub fn spread_rate(mut self, pct: f64) -> Self {
+        self.config.spread_rate = pct;
         self
     }
 
@@ -134,15 +134,15 @@ impl BacktestConfigBuilder {
     ///
     /// Models purchase taxes such as UK Stamp Duty (0.005 = 0.5 %). Applied on
     /// long entries and short covers; not applied on sells.
-    pub fn transaction_tax_pct(mut self, pct: f64) -> Self {
-        self.config.transaction_tax_pct = pct;
+    pub fn transaction_tax_rate(mut self, pct: f64) -> Self {
+        self.config.transaction_tax_rate = pct;
         self
     }
 
     /// Set a custom commission function `f(size, price) -> commission`.
     ///
     /// Replaces the flat [`commission`](BacktestConfig::commission) and
-    /// percentage [`commission_pct`](BacktestConfig::commission_pct) fields.
+    /// fractional [`commission_rate`](BacktestConfig::commission_rate) fields.
     /// Use this to model broker-specific fee schedules.
     ///
     /// # Example
@@ -179,8 +179,8 @@ impl BacktestConfigBuilder {
     /// The engine liquidates the position when equity falls below it.
     /// Consulted for any levered position, and for a short at any leverage;
     /// an unlevered long is never checked.
-    pub fn maintenance_margin_pct(mut self, pct: f64) -> Self {
-        self.config.maintenance_margin_pct = pct;
+    pub fn maintenance_margin_rate(mut self, pct: f64) -> Self {
+        self.config.maintenance_margin_rate = pct;
         self
     }
 
@@ -199,7 +199,7 @@ impl BacktestConfigBuilder {
     /// Set the position sizing scheme.
     ///
     /// Schemes other than [`PositionSizing::FixedFraction`] size at or below
-    /// [`position_size_pct`](BacktestConfig::position_size_pct), which stays the
+    /// [`position_size_fraction`](BacktestConfig::position_size_fraction), which stays the
     /// risk budget for the run.
     pub fn position_sizing(mut self, sizing: PositionSizing) -> Self {
         self.config.position_sizing = sizing;
@@ -221,32 +221,32 @@ mod tests {
     fn test_builder() {
         let config = BacktestConfig::builder()
             .initial_capital(50_000.0)
-            .commission_pct(0.002)
+            .commission_rate(0.002)
             .allow_short(true)
-            .stop_loss_pct(0.05)
-            .take_profit_pct(0.10)
+            .stop_loss_rate(0.05)
+            .take_profit_rate(0.10)
             .build()
             .unwrap();
 
         assert_eq!(config.initial_capital, 50_000.0);
-        assert_eq!(config.commission_pct, 0.002);
+        assert_eq!(config.commission_rate, 0.002);
         assert!(config.allow_short);
-        assert_eq!(config.stop_loss_pct, Some(0.05));
-        assert_eq!(config.take_profit_pct, Some(0.10));
+        assert_eq!(config.stop_loss_rate, Some(0.05));
+        assert_eq!(config.take_profit_rate, Some(0.10));
     }
 
     #[test]
     fn test_trailing_stop() {
         let config = BacktestConfig::builder()
-            .trailing_stop_pct(0.05)
+            .trailing_stop_rate(0.05)
             .build()
             .unwrap();
-        assert_eq!(config.trailing_stop_pct, Some(0.05));
+        assert_eq!(config.trailing_stop_rate, Some(0.05));
 
         // Out-of-range should fail
         assert!(
             BacktestConfig::builder()
-                .trailing_stop_pct(1.5)
+                .trailing_stop_rate(1.5)
                 .build()
                 .is_err()
         );

@@ -262,12 +262,12 @@ impl Tickers {
             .flat_map(|(sym, quote)| {
                 crate::models::calendar::build_symbol_events(
                     &sym,
-                    quote.as_ref().and_then(|q| q.calendar_events.as_ref()),
+                    quote.as_ref().and_then(|q| q.calendar_events.as_deref()),
                     options_map.get(&sym),
                     extra_chains.get(&sym).map_or(&[], Vec::as_slice),
                     quote
                         .as_ref()
-                        .and_then(|q| q.default_key_statistics.as_ref())
+                        .and_then(|q| q.default_key_statistics.as_deref())
                         .and_then(crate::models::calendar::last_dividend_value),
                     window,
                 )
