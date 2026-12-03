@@ -112,7 +112,7 @@ pub enum FinanceError {
 
     /// Server error (5xx status codes)
     #[error("Server error {status}: {context}")]
-    ServerError {
+    Server {
         /// HTTP status code
         status: u16,
         /// Error context
@@ -309,7 +309,7 @@ impl FinanceError {
                 | FinanceError::Http(_)
                 | FinanceError::Network { .. }
                 | FinanceError::AuthenticationFailed { .. }
-                | FinanceError::ServerError { .. }
+                | FinanceError::Server { .. }
         ) || matches!(self, FinanceError::ExternalApi { status, .. } if *status >= 500)
     }
 
@@ -328,7 +328,7 @@ impl FinanceError {
         match self {
             Self::RateLimited { retry_after } => retry_after.map(|d| d.as_secs()),
             Self::Timeout { .. } => Some(2),
-            Self::ServerError { status, .. } if *status >= 500 => Some(5),
+            Self::Server { status, .. } if *status >= 500 => Some(5),
             Self::AuthenticationFailed { .. } => Some(1),
             _ => None,
         }
@@ -340,7 +340,7 @@ impl FinanceError {
             Self::AuthenticationFailed { .. } | Self::NotEntitled { .. } => ErrorCategory::Auth,
             Self::RateLimited { .. } => ErrorCategory::RateLimit,
             Self::Timeout { .. } => ErrorCategory::Timeout,
-            Self::ServerError { .. } => ErrorCategory::Server,
+            Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
             Self::Json(_)
@@ -386,7 +386,7 @@ impl FinanceError {
             } => {
                 *c = context.into();
             }
-            Self::ServerError {
+            Self::Server {
                 context: ref mut c, ..
             } => {
                 *c = context.into();
@@ -427,7 +427,7 @@ mod tests {
             .is_retriable()
         );
         assert!(
-            FinanceError::ServerError {
+            FinanceError::Server {
                 status: 500,
                 context: "test".to_string()
             }
@@ -548,7 +548,7 @@ mod tests {
             Some(2)
         );
         assert_eq!(
-            FinanceError::ServerError {
+            FinanceError::Server {
                 status: 503,
                 context: "test".to_string()
             }

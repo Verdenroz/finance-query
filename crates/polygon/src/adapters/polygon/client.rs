@@ -239,7 +239,7 @@ impl PolygonClient {
                 context: "Resource not found on Polygon".to_string(),
             }),
             StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
-            s if s.is_server_error() => Err(FinanceError::ServerError {
+            s if s.is_server_error() => Err(FinanceError::Server {
                 status: s.as_u16(),
                 context: "Polygon server error".to_string(),
             }),

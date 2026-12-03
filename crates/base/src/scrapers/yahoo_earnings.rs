@@ -96,7 +96,7 @@ pub(crate) async fn scrape_earnings_calls(
     }
 
     if !response.status().is_success() {
-        return Err(FinanceError::ServerError {
+        return Err(FinanceError::Server {
             status: response.status().as_u16(),
             context: format!("Failed to fetch quote page for {}", symbol),
         });

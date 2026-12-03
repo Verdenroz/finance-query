@@ -53,7 +53,7 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::Http(_) | FinanceError::Network { .. } => ("BAD_GATEWAY", 502),
         FinanceError::AuthenticationFailed { .. } => ("UNAUTHORIZED", 401),
         FinanceError::NotEntitled { .. } => ("FORBIDDEN", 403),
-        FinanceError::ServerError { status, .. } => ("SERVER_ERROR", *status),
+        FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
         | FinanceError::NoProviderAvailable { .. }

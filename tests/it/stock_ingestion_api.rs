@@ -525,10 +525,7 @@ async fn stock_ingestion_failures_never_become_empty_history() {
             .unwrap_err();
         assert!(!format!("{error:?}").contains("fixture-"));
         if status == 500 {
-            assert!(matches!(
-                error,
-                FinanceError::ServerError { status: 500, .. }
-            ));
+            assert!(matches!(error, FinanceError::Server { status: 500, .. }));
         } else {
             assert!(matches!(error, FinanceError::AuthenticationFailed { .. }));
         }

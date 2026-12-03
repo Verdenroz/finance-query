@@ -23,7 +23,7 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     let response = client.get(EXCHANGES_URL).send().await?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::ServerError {
+        return Err(FinanceError::Server {
             status: response.status().as_u16(),
             context: "Failed to fetch exchanges page".to_string(),
         });

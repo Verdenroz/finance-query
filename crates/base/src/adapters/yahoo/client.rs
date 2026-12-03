@@ -163,7 +163,7 @@ impl YahooClient {
                 context: "HTTP 404 Not Found".to_string(),
             },
             429 => FinanceError::RateLimited { retry_after: None },
-            status if status >= 500 => FinanceError::ServerError {
+            status if status >= 500 => FinanceError::Server {
                 status,
                 context: format!("HTTP {}", status),
             },

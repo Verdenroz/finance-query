@@ -390,7 +390,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::ServerError { .. })
+            Err(crate::error::FinanceError::Server { .. })
         ));
     }
 }

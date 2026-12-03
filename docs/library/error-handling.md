@@ -22,7 +22,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `ResponseStructure` | Missing or malformed response fields | ✗ |
 | `InvalidParameter` | Bad input: invalid symbols, unsupported interval/range combo | ✗ |
 | `Timeout` | Request timed out | ✓ |
-| `ServerError` | Provider returned 5xx status | ✓ |
+| `Server` | Provider returned 5xx status | ✓ |
 | `UnexpectedResponse` | Unexpected API response format | ✗ |
 | `Internal` | Internal library error | ✗ |
 | `Api` | Generic API-level error | ✗ |
@@ -116,7 +116,7 @@ attempt 4 retriable: false
 retry delay: 10s
 ```
 
-The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `ServerError`, plus `ExternalApi` for 5xx statuses.
+The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `Server`, plus `ExternalApi` for 5xx statuses.
 
 ## Error Categorization
 
@@ -183,7 +183,7 @@ symbol: Some("AAPL")
 context: from batch quote fetch
 ```
 
-`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, and `ServerError`.
+`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, and `Server`.
 
 ## Batch Response Errors
 

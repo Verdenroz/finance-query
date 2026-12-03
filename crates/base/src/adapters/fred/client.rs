@@ -96,7 +96,7 @@ impl FredClient {
             StatusCode::TOO_MANY_REQUESTS | StatusCode::LOCKED => FinanceError::RateLimited {
                 retry_after: Some(Duration::from_secs(60)),
             },
-            s if s.is_server_error() => FinanceError::ServerError {
+            s if s.is_server_error() => FinanceError::Server {
                 status: s.as_u16(),
                 context: message,
             },
