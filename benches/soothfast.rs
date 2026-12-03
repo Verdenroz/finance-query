@@ -1910,7 +1910,7 @@ fn make_price_update() -> PriceUpdate {
         underlying_symbol: None,
         open_interest: 0.0,
         option_type: OptionType::Call,
-        mini_option: 0,
+        mini_option: false,
         last_size: 100.0,
         bid: 175.48,
         bid_size: 200.0,

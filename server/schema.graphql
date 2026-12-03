@@ -2629,7 +2629,7 @@ type GqlPriceUpdate {
 	underlyingSymbol: String
 	openInterest: Float!
 	optionType: String!
-	miniOption: Int!
+	miniOption: Boolean!
 	lastSize: Float!
 	bid: Float!
 	bidSize: Float!
