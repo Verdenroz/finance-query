@@ -160,7 +160,10 @@ mod tests {
     #[test]
     fn test_parse_fixture_by_header_name() {
         let yields = parse_csv(
-            include_str!("../../../../../../tests/fixtures/treasury/par_yield_curve_2025.csv"),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/treasury/par_yield_curve_2025.csv"
+            )),
             2025,
         )
         .unwrap();
