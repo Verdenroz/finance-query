@@ -1190,7 +1190,7 @@ mod tests {
             .build()
             .await
             .unwrap();
-        assert!(ticker.client_handle().0.client().await.is_err());
+        assert!(ticker.client_handle().unwrap().0.client().await.is_err());
     }
 
     #[tokio::test]

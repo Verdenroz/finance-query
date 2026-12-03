@@ -459,17 +459,14 @@ impl Tickers {
     /// [`Tickers::builder`] calls via `.client(handle)` to share the
     /// authenticated session without a new auth handshake.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if these tickers were created via `Providers` with
-    /// no Yahoo provider configured. For session sharing across multiple tickers,
-    /// prefer `Providers::tickers` instead.
-    pub fn client_handle(&self) -> ClientHandle {
-        ClientHandle(
-            self.providers
-                .yahoo_session()
-                .expect("client_handle requires a Yahoo session; use Providers::tickers() for multi-provider tickers"),
-        )
+    /// Returns [`FinanceError::NoProviderAvailable`](crate::FinanceError::NoProviderAvailable)
+    /// if these tickers were created via `Providers` with no Yahoo provider
+    /// configured. For session sharing across multiple tickers, prefer
+    /// `Providers::tickers` instead.
+    pub fn client_handle(&self) -> Result<ClientHandle> {
+        self.providers.yahoo_session().map(ClientHandle)
     }
 
     /// Returns `true` if a cache entry exists and is still usable.
