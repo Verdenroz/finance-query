@@ -169,28 +169,101 @@ jobs:
       # no CI job builds it).
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings
+
+  check-services:
+    name: Check (server, mcp)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-services
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      # mcp path-deps on server for its in-process GraphQL schema.
       - name: Check server
         run: cargo check -p finance-query-server --verbose
-      # mcp path-deps on server for its in-process GraphQL schema.
       - name: Check mcp
         run: cargo check -p finance-query-mcp --verbose
-      # Validates the lib's actual default-feature build (clippy/test force `full`).
-      - name: Check lib (default features)
-        run: cargo check -p finance-query --verbose
+
+  check-lib:
+    name: Check (lib)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-lib
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Check core (default features)
-        if: hashFiles('crates/base/Cargo.toml') != ''
         run: cargo check -p finance-query-base --verbose
       # Deliberately not --workspace/--all-targets: those unify the server's and
       # dev-deps' wider feature sets over the library's, hiding a feature a
       # crates.io consumer would need.
       - name: Check lib (full features, no workspace unification)
         run: cargo check -p finance-query --features full --verbose
+
+  test-lib:
+    name: Test (lib, default features)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-lib-default
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       # The test job runs with `full`, so a test that assumes a feature-gated
       # item exists passes there and fails for anyone running the documented
       # `cargo test -p finance-query`. Covers tests/ too: the wire-format pin
-      # is an integration test, so --lib would leave it unguarded.
+      # is an integration test, so --lib would leave it unguarded. Also
+      # validates the lib's own default-feature build.
       - name: Test lib (default features)
         run: cargo test -p finance-query --tests --verbose
+
+  rustdoc:
+    name: Rustdoc
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rustdoc
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       # `cargo test --doc` compiles examples but never resolves intra-doc
       # links, so a broken one ships as dead text on docs.rs with nothing
       # failing. This is the only job that builds rustdoc. The deny lives here
@@ -209,7 +282,6 @@ jobs:
             echo "::error::finance-query docs link into an internal crate; re-export those items from the facade"
             exit 1
           fi
-
 
   test-unit:
     name: Test Suite (unit)
@@ -286,13 +358,17 @@ jobs:
   test:
     name: Test Suite
     runs-on: ubuntu-latest
-    needs: [changes, test-unit, test-network]
+    needs: [changes, test-unit, test-lib, test-network]
     if: always() && needs.changes.outputs.rust == 'true'
     steps:
       - name: Check suite results
         run: |
           if [ "${{ needs.test-unit.result }}" != "success" ]; then
             echo "Unit suite did not succeed: ${{ needs.test-unit.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.test-lib.result }}" != "success" ]; then
+            echo "Default-feature lib tests did not succeed: ${{ needs.test-lib.result }}"
             exit 1
           fi
           network_result="${{ needs.test-network.result }}"
@@ -373,15 +449,20 @@ jobs:
   build:
     name: Build Release
     runs-on: ubuntu-latest
-    needs: [changes, clippy, build-check-features, build-release]
+    needs: [changes, clippy, check-services, check-lib, rustdoc, build-check-features, build-release]
     if: always() && needs.changes.outputs.rust == 'true'
     steps:
       - name: Check build results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          if [ "${{ needs.clippy.result }}" != "success" ]; then
-            echo "Clippy and build checks did not succeed: ${{ needs.clippy.result }}"
-            exit 1
-          fi
+          for job in clippy check-services check-lib rustdoc; do
+            result=$(jq -r --arg job "$job" '.[$job].result' <<< "$NEEDS")
+            if [ "$result" != "success" ]; then
+              echo "$job did not succeed: $result"
+              exit 1
+            fi
+          done
           features_result="${{ needs.build-check-features.result }}"
           if [ "$features_result" != "success" ] && [ "$features_result" != "skipped" ]; then
             echo "Build Check (features) did not succeed: $features_result"
