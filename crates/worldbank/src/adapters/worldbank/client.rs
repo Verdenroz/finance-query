@@ -75,7 +75,7 @@ impl WorldBankClient {
 
         let bytes = resp.bytes().await?;
         let parsed: WorldBankResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
                 field: "worldbank.response".to_string(),
                 context: format!("unrecognised World Bank envelope: {e}"),
             })?;

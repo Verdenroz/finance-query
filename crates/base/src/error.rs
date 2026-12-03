@@ -87,7 +87,7 @@ pub enum FinanceError {
 
     /// Response structure error - missing or malformed fields
     #[error("Response structure error in '{field}': {context}")]
-    ResponseStructureError {
+    ResponseStructure {
         /// Field name that caused the error
         field: String,
         /// Error context
@@ -125,11 +125,11 @@ pub enum FinanceError {
 
     /// Internal error
     #[error("Internal error: {0}")]
-    InternalError(String),
+    Internal(String),
 
     /// General API error
     #[error("API error: {0}")]
-    ApiError(String),
+    Api(String),
 
     /// I/O error
     #[error("I/O error: {0}")]
@@ -138,17 +138,19 @@ pub enum FinanceError {
     /// Indicator calculation error
     #[cfg(feature = "indicators")]
     #[error("Indicator calculation error: {0}")]
-    IndicatorError(#[from] crate::indicators::IndicatorError),
+    Indicator(#[from] crate::indicators::IndicatorError),
 
     /// Error from an external (non-Yahoo) data API
     #[error(
         "External API error from '{}': HTTP {status}",
-        provider.map_or("unknown", |p| p.as_str())
+        provider.map(|p| p.as_str()).or(service.as_deref()).unwrap_or("unknown")
     )]
     ExternalApi {
         /// Provider whose API returned the status; `None` for a service that
         /// is not a registered provider
         provider: Option<Provider>,
+        /// Name of the service when `provider` is `None`
+        service: Option<String>,
         /// HTTP status code returned
         status: u16,
     },
@@ -164,7 +166,7 @@ pub enum FinanceError {
 
     /// Error parsing an RSS/Atom feed
     #[error("Feed parse error for '{url}': {context}")]
-    FeedParseError {
+    FeedParse {
         /// Feed URL that failed
         url: String,
         /// Error context
@@ -232,7 +234,7 @@ pub enum FinanceError {
     /// Translation backend failure (model download, load, or inference)
     #[cfg(feature = "translation")]
     #[error("Translation error: {context}")]
-    TranslationError {
+    Translation {
         /// Error context
         context: String,
     },
@@ -342,9 +344,9 @@ impl FinanceError {
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
             Self::Json(_)
-            | Self::ResponseStructureError { .. }
+            | Self::ResponseStructure { .. }
             | Self::Provider { .. }
-            | Self::FeedParseError { .. } => ErrorCategory::Parsing,
+            | Self::FeedParse { .. } => ErrorCategory::Parsing,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
             | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
@@ -379,7 +381,7 @@ impl FinanceError {
             } => {
                 *c = context.into();
             }
-            Self::ResponseStructureError {
+            Self::ResponseStructure {
                 context: ref mut c, ..
             } => {
                 *c = context.into();
@@ -394,7 +396,7 @@ impl FinanceError {
             } => {
                 *c = context.into();
             }
-            Self::FeedParseError {
+            Self::FeedParse {
                 context: ref mut c, ..
             } => {
                 *c = context.into();

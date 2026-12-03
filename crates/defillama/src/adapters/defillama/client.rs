@@ -95,7 +95,7 @@ impl DefiLlamaClient {
             });
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "defillama.response".to_string(),
             context: format!("unrecognised DefiLlama payload: {e}"),
         })

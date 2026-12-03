@@ -194,10 +194,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::ApiError(msg) => {
+            FinanceError::Api(msg) => {
                 assert!(msg.contains("no-such-column"), "got {msg}");
             }
-            other => panic!("expected ApiError, got {other:?}"),
+            other => panic!("expected Api, got {other:?}"),
         }
     }
 

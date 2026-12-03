@@ -121,7 +121,7 @@ impl BlsClient {
         check_status(Provider::Bls, status)?;
 
         let parsed: BlsResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
                 field: "bls.response".to_string(),
                 context: format!("unrecognised BLS envelope: {e}"),
             })?;
@@ -141,7 +141,7 @@ impl BlsClient {
         let series = parsed
             .results
             .and_then(|r| r.series.into_iter().next())
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "bls.Results.series".to_string(),
                 context: "BLS returned no series block".to_string(),
             })?;

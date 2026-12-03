@@ -10,7 +10,7 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{MappingJob, MappingResult};
-use crate::adapters::common::{keyless_http_client, status_error};
+use crate::adapters::common::keyless_http_client;
 use crate::error::{FinanceError, Result};
 use crate::rate_limiter::RateLimiter;
 
@@ -81,18 +81,23 @@ impl OpenFigiClient {
                         self.max_jobs_per_request()
                     ),
                 },
-                s => status_error(None, s),
+                StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
+                s => FinanceError::ExternalApi {
+                    provider: None,
+                    service: Some("OpenFIGI".to_string()),
+                    status: s.as_u16(),
+                },
             });
         }
 
         let results: Vec<MappingResult> =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
                 field: "openfigi.mapping".to_string(),
                 context: format!("unrecognised OpenFIGI payload: {e}"),
             })?;
 
         if results.len() != jobs.len() {
-            return Err(FinanceError::ResponseStructureError {
+            return Err(FinanceError::ResponseStructure {
                 field: "openfigi.mapping".to_string(),
                 context: format!(
                     "OpenFIGI returned {} results for {} jobs; results are positional and \

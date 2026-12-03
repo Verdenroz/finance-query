@@ -59,7 +59,7 @@ impl NasdaqClient {
         let resp = self.http.get(&url).query(query).send().await?;
         check_status(Provider::Nasdaq, resp.status())?;
         let bytes = resp.bytes().await?;
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "nasdaq.response".to_string(),
             context: format!("unrecognised Nasdaq envelope: {e}"),
         })

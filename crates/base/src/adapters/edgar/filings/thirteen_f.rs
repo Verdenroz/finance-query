@@ -102,7 +102,7 @@ pub async fn fetch_institutional_holdings_response(
         .map(|item| item.name)
         .collect();
     let doc_name =
-        pick_information_table(&names).ok_or_else(|| FinanceError::ResponseStructureError {
+        pick_information_table(&names).ok_or_else(|| FinanceError::ResponseStructure {
             field: "informationTable".to_string(),
             context: format!("13F filing {accession} has no information table document"),
         })?;

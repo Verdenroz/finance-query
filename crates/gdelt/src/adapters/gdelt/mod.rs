@@ -161,10 +161,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::ResponseStructureError { context, .. } => {
+            FinanceError::ResponseStructure { context, .. } => {
                 assert!(context.contains("limit requests"), "got {context}");
             }
-            other => panic!("expected ResponseStructureError, got {other:?}"),
+            other => panic!("expected ResponseStructure, got {other:?}"),
         }
     }
 

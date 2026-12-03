@@ -10,7 +10,7 @@ Binance's public market-data endpoints need no API key. The adapter talks to `da
 This is the first keyless source of *exchange-grade* crypto data in the library: CoinGecko is aggregated and coarse, and the keyed providers charge for OHLCV.
 
 !!! warning "Geo-blocked in some regions"
-    Binance restricts some regions (notably US retail) and answers with HTTP 451. That surfaces as a `FinanceError::ApiError` naming [Kraken](kraken.md) as the alternative. Chain the two if you need coverage everywhere.
+    Binance restricts some regions (notably US retail) and answers with HTTP 451. That surfaces as a `FinanceError::Api` naming [Kraken](kraken.md) as the alternative. Chain the two if you need coverage everywhere.
 
 ## Capabilities
 

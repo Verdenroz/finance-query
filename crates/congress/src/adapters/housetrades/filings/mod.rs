@@ -25,7 +25,7 @@ const CONCURRENT_FETCHES: usize = 8;
 async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
     let bytes = super::client()?.fetch_year_archive(year).await?;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| {
-        FinanceError::ResponseStructureError {
+        FinanceError::ResponseStructure {
             field: "housetrades.zip".to_string(),
             context: format!("failed to open House disclosure archive: {e}"),
         }
@@ -33,12 +33,12 @@ async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
     let mut text = String::new();
     archive
         .by_name(&format!("{year}FD.txt"))
-        .map_err(|e| FinanceError::ResponseStructureError {
+        .map_err(|e| FinanceError::ResponseStructure {
             field: "housetrades.zip".to_string(),
             context: format!("archive has no {year}FD.txt: {e}"),
         })?
         .read_to_string(&mut text)
-        .map_err(|e| FinanceError::ResponseStructureError {
+        .map_err(|e| FinanceError::ResponseStructure {
             field: "housetrades.zip".to_string(),
             context: format!("non-UTF8 House disclosure index: {e}"),
         })?;

@@ -741,7 +741,7 @@ mod tests {
                         in_flight.fetch_sub(1, Ordering::SeqCst);
                         // Every attempt fails, so nothing is ever written to
                         // `entries` and each waiter runs its own fetch in turn.
-                        Err::<u32, FinanceError>(FinanceError::ApiError(format!("boom {i}")))
+                        Err::<u32, FinanceError>(FinanceError::Api(format!("boom {i}")))
                     })
                     .await
             }));

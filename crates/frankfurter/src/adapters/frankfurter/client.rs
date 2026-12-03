@@ -66,7 +66,7 @@ impl FrankfurterClient {
         }
 
         let parsed: FrankfurterTimeSeries =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
                 field: "frankfurter.rates".to_string(),
                 context: format!("unrecognised Frankfurter envelope: {e}"),
             })?;

@@ -120,6 +120,7 @@ impl FmpClient {
             }),
             s => Err(FinanceError::ExternalApi {
                 provider: Some(Provider::Fmp),
+                service: None,
                 status: s.as_u16(),
             }),
         }
@@ -200,14 +201,12 @@ impl FmpClient {
         limits: Option<ResponseLimits>,
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params, limits).await?;
-        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
-            FinanceError::ResponseStructureError {
-                field: "response".to_string(),
-                context: format!(
-                    "Failed to deserialize FMP response: {}",
-                    redact_key(&e.to_string(), &self.api_key)
-                ),
-            }
+        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
+            field: "response".to_string(),
+            context: format!(
+                "Failed to deserialize FMP response: {}",
+                redact_key(&e.to_string(), &self.api_key)
+            ),
         })
     }
 }

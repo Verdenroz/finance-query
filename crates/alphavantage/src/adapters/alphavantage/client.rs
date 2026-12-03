@@ -104,7 +104,7 @@ impl AlphaVantageClient {
             if is_auth_error(&info.to_ascii_lowercase()) {
                 return Err(FinanceError::AuthenticationFailed { context: info });
             }
-            return Err(FinanceError::ApiError(format!("AlphaVantage: {info}")));
+            return Err(FinanceError::Api(format!("AlphaVantage: {info}")));
         }
         Ok(())
     }
@@ -126,6 +126,7 @@ impl AlphaVantageClient {
             }),
             s => Err(FinanceError::ExternalApi {
                 provider: Some(Provider::AlphaVantage),
+ service: None,
                 status: s.as_u16(),
             }),
         }
@@ -162,7 +163,7 @@ impl AlphaVantageClient {
             Self::check_error_payload(payload, &self.api_key)?;
         }
 
-        let json = payload.ok_or_else(|| FinanceError::ResponseStructureError {
+        let json = payload.ok_or_else(|| FinanceError::ResponseStructure {
             field: "response".to_string(),
             context: "Alpha Vantage returned invalid JSON".to_string(),
         })?;

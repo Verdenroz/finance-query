@@ -153,7 +153,7 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
     }
 
     if calls.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "earnings_calls".to_string(),
             context: format!("No earnings calls found for {}", symbol),
         });

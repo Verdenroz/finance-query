@@ -151,7 +151,7 @@ pub async fn fetch_filing_sections_response(
         FilingSectionForm::EightK => "8-K",
     };
     let filename =
-        primary_document_name(&index).ok_or_else(|| FinanceError::ResponseStructureError {
+        primary_document_name(&index).ok_or_else(|| FinanceError::ResponseStructure {
             field: "directory.item".to_string(),
             context: format!("no primary {form_str} document found for {accession_number}"),
         })?;

@@ -71,7 +71,7 @@ impl CftcClient {
             return Err(Self::map_error(status, &bytes, contract_code));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "cftc.commitments_of_traders".to_string(),
             context: format!("unrecognised CFTC payload: {e}"),
         })
@@ -86,10 +86,11 @@ impl CftcClient {
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::ApiError(format!("CFTC ({contract_code}): {message}"));
+            return FinanceError::Api(format!("CFTC ({contract_code}): {message}"));
         }
         FinanceError::ExternalApi {
             provider: Some(Provider::Cftc),
+            service: None,
             status: status.as_u16(),
         }
     }

@@ -143,7 +143,7 @@ impl FundamentalsProvider for YahooProvider {
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "defaultKeyStatistics".into(),
                 context: format!("no key statistics returned for {symbol}"),
             }
@@ -187,7 +187,7 @@ impl FundamentalsProvider for YahooProvider {
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "defaultKeyStatistics".into(),
                 context: format!("no key statistics returned for {symbol}"),
             }

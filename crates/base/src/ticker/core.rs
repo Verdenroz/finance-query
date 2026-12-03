@@ -360,7 +360,7 @@ impl Ticker {
         let (cache, (logo_url, company_logo_url)) = tokio::join!(self.ensure_quote(), logo_fut);
         let cache = cache?;
         let summary = cache.as_ref().ok_or_else(|| {
-            FinanceError::ApiError("Quote summary cache was empty after fetch".to_string())
+            FinanceError::Api("Quote summary cache was empty after fetch".to_string())
         })?;
         let quote = Quote::from_response(&summary.value, logo_url, company_logo_url);
         #[cfg(feature = "translation")]

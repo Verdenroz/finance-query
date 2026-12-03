@@ -102,6 +102,7 @@ impl FredClient {
             },
             s => FinanceError::ExternalApi {
                 provider: Some(Provider::Fred),
+                service: None,
                 status: s.as_u16(),
             },
         }
@@ -120,7 +121,7 @@ impl FredClient {
         if !status.is_success() {
             return Err(Self::response_error(status, &bytes, &self.api_key));
         }
-        serde_json::from_slice(&bytes).map_err(|error| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|error| FinanceError::ResponseStructure {
             field: field.to_string(),
             context: format!("Failed to deserialize FRED response: {error}"),
         })
@@ -176,7 +177,7 @@ impl FredClient {
         let observations = json
             .get("observations")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "observations".to_string(),
                 context: "FRED response missing observations array".to_string(),
             })?
@@ -216,7 +217,7 @@ impl FredClient {
         let dates = json
             .get("release_dates")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "release_dates".to_string(),
                 context: "FRED response missing release_dates array".to_string(),
             })?

@@ -19,19 +19,19 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Http` | Transport-level HTTP failure (DNS, TLS, connection refused). The HTTP client's error is the boxed `source()` | ✓ |
 | `Network` | Same, from a provider that authenticates by query string, so the source URL is withheld | ✓ |
 | `Json` | Provider returned malformed JSON. The parser's error is the boxed `source()` | ✗ |
-| `ResponseStructureError` | Missing or malformed response fields | ✗ |
+| `ResponseStructure` | Missing or malformed response fields | ✗ |
 | `InvalidParameter` | Bad input: invalid symbols, unsupported interval/range combo | ✗ |
 | `Timeout` | Request timed out | ✓ |
 | `ServerError` | Provider returned 5xx status | ✓ |
 | `UnexpectedResponse` | Unexpected API response format | ✗ |
-| `InternalError` | Internal library error | ✗ |
-| `ApiError` | Generic API-level error | ✗ |
+| `Internal` | Internal library error | ✗ |
+| `Api` | Generic API-level error | ✗ |
 | `Io` | I/O error | ✗ |
-| `IndicatorError` | Indicator calculation failure (`indicators` feature) | ✗ |
+| `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
 | `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
 | `Provider` | A provider failed in a way no other variant describes, such as a BLS quota rejection or a FiscalData query error | ✗ |
-| `FeedParseError` | RSS/Atom feed parse failure | ✗ |
-| `TranslationError` | Translation backend failure (`translation` feature) | ✗ |
+| `FeedParse` | RSS/Atom feed parse failure | ✗ |
+| `Translation` | Translation backend failure (`translation` feature) | ✗ |
 | `Stream` | A streaming connection failed or ended. `kind` is `Connect`, `Protocol` or `Closed` | ✗ |
 | `NotSupported` | Provider doesn't support the requested operation | ✗ |
 | `NoProviderAvailable` | No configured provider supports this operation | ✗ |
@@ -183,7 +183,7 @@ symbol: Some("AAPL")
 context: from batch quote fetch
 ```
 
-`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructureError`, and `ServerError`.
+`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, and `ServerError`.
 
 ## Batch Response Errors
 

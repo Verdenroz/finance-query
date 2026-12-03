@@ -73,7 +73,7 @@ impl GdeltClient {
         // so a parse failure surfaces that text instead of a raw serde error.
         serde_json::from_slice(&bytes).map_err(|_| {
             let text = String::from_utf8_lossy(&bytes).trim().to_string();
-            FinanceError::ResponseStructureError {
+            FinanceError::ResponseStructure {
                 field: "gdelt.articles".to_string(),
                 context: if text.is_empty() {
                     "unrecognised GDELT response".to_string()
@@ -102,6 +102,7 @@ impl GdeltClient {
             }
             s => FinanceError::ExternalApi {
                 provider: Some(Provider::Gdelt),
+                service: None,
                 status: s.as_u16(),
             },
         }

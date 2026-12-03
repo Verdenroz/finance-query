@@ -122,6 +122,7 @@ pub fn status_error(provider: impl Into<Option<Provider>>, status: StatusCode) -
         StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
         s => FinanceError::ExternalApi {
             provider: provider.into(),
+            service: None,
             status: s.as_u16(),
         },
     }
@@ -188,7 +189,9 @@ mod tests {
     #[test]
     fn other_failures_carry_the_provider_and_status() {
         match status_error(Provider::Yahoo, StatusCode::BAD_GATEWAY) {
-            FinanceError::ExternalApi { provider, status } => {
+            FinanceError::ExternalApi {
+                provider, status, ..
+            } => {
                 assert_eq!(provider, Some(Provider::Yahoo));
                 assert_eq!(status, 502);
             }

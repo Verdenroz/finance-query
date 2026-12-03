@@ -314,7 +314,7 @@ impl ProviderSet {
         };
         if let Some(next) = &mut page.next {
             if next.provider() != page.provider_id {
-                return Err(FinanceError::ResponseStructureError {
+                return Err(FinanceError::ResponseStructure {
                     field: "next".into(),
                     context: "continuation belongs to another provider".into(),
                 });

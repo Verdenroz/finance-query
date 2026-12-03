@@ -54,7 +54,7 @@ use crate::error::{FinanceError, Result};
 use std::time::Duration;
 
 fn invalid_page(field: &str) -> FinanceError {
-    FinanceError::ResponseStructureError {
+    FinanceError::ResponseStructure {
         field: field.into(),
         context: "invalid stock provider response".into(),
     }

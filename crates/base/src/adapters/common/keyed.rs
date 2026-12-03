@@ -67,7 +67,7 @@ pub async fn bounded_body(
         .map_err(|error| transport_error(provider, timeout, &error))?
     {
         if chunk.len() > limit.saturating_sub(bytes.len()) {
-            return Err(crate::FinanceError::ResponseStructureError {
+            return Err(crate::FinanceError::ResponseStructure {
                 field: "response".into(),
                 context: "provider response exceeds byte limit".into(),
             });

@@ -393,7 +393,7 @@ mod tests {
             .await;
 
         let err = test_client(&server.url()).series("GDP").await.unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructureError { .. }));
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     #[tokio::test]

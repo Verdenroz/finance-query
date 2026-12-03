@@ -153,6 +153,7 @@ impl CoinGeckoClient {
             }),
             s => Err(FinanceError::ExternalApi {
                 provider: Some(Provider::CoinGecko),
+                service: None,
                 status: s.as_u16(),
             }),
         }

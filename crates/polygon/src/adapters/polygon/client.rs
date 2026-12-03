@@ -163,22 +163,21 @@ impl PolygonClient {
         let bytes =
             bounded_body(response, PAGE_BYTE_LIMIT, Provider::Polygon, self.timeout).await?;
         let envelope: ErrorEnvelope =
-            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
                 field: "response".into(),
                 context: "invalid Polygon page".into(),
             })?;
         Self::check_error_envelope(&envelope, &self.api_key)?;
         if !matches!(envelope.status.as_deref(), Some("OK" | "DELAYED")) {
-            return Err(FinanceError::ResponseStructureError {
+            return Err(FinanceError::ResponseStructure {
                 field: "status".into(),
                 context: "missing successful Polygon page status".into(),
             });
         }
-        let body =
-            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructureError {
-                field: "response".into(),
-                context: "invalid Polygon page fields".into(),
-            })?;
+        let body = serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
+            field: "response".into(),
+            context: "invalid Polygon page fields".into(),
+        })?;
         Ok((body, url.to_string()))
     }
 
@@ -193,7 +192,7 @@ impl PolygonClient {
         next.map(|target| {
             let target = self.page_url(&target, path, params, rule)?.to_string();
             if target == current || !rule.advances(&target, current) {
-                return Err(FinanceError::ResponseStructureError {
+                return Err(FinanceError::ResponseStructure {
                     field: "next_url".into(),
                     context: "provider repeated its continuation".into(),
                 });
@@ -246,6 +245,7 @@ impl PolygonClient {
             }),
             s => Err(FinanceError::ExternalApi {
                 provider: Some(Provider::Polygon),
+                service: None,
                 status: s.as_u16(),
             }),
         }
@@ -276,6 +276,7 @@ impl PolygonClient {
         }
         Err(FinanceError::ExternalApi {
             provider: Some(Provider::Polygon),
+            service: None,
             status: 400,
         })
     }
@@ -326,14 +327,14 @@ impl PolygonClient {
     ) -> Result<PaginatedResponseDTO<T>> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
             field: "response".to_string(),
             context: format!("Failed to deserialize Polygon response: {e}"),
         })
     }
 
     /// GET and deserialize directly into `T`, wrapping parse failures as
-    /// `ResponseStructureError { field, context: "Failed to parse {desc}: {e}" }`.
+    /// `ResponseStructure { field, context: "Failed to parse {desc}: {e}" }`.
     pub async fn get_as<T: DeserializeOwned>(
         &self,
         path: &str,
@@ -343,7 +344,7 @@ impl PolygonClient {
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
             field: field.to_string(),
             context: format!("Failed to parse {desc}: {e}"),
         })
@@ -495,7 +496,12 @@ mod tests {
                     assert_eq!(symbol, None, "body {body}");
                     assert_eq!(context, ctx, "body {body}");
                 }
-                (Want::External, Err(FinanceError::ExternalApi { provider, status })) => {
+                (
+                    Want::External,
+                    Err(FinanceError::ExternalApi {
+                        provider, status, ..
+                    }),
+                ) => {
                     assert_eq!(provider, Some(Provider::Polygon), "body {body}");
                     assert_eq!(status, 400, "body {body}");
                 }

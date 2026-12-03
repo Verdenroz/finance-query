@@ -184,7 +184,7 @@ async fn delisted_page(
         advanced |= state.records.insert(cursor_fingerprint(row.as_bytes()));
     }
     if state.seen.contains(&hash) || !advanced {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "pagination".into(),
             context: "FMP repeated a delisted page".into(),
         });
@@ -226,7 +226,7 @@ pub(crate) async fn fetch_delisted_stocks_page_at(
     let client = crate::adapters::fmp::build_client()?;
     let rows = delisted_rows(&client, page, limit).await?;
     if rows.len() > limit as usize {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "pagination".into(),
             context: "FMP delisted page exceeds its requested limit".into(),
         });

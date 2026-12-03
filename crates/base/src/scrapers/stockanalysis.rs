@@ -205,7 +205,7 @@ pub(crate) async fn scrape_general_news() -> Result<Vec<News>> {
     let news = parse_news(&html)?;
 
     if news.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "news".to_string(),
             context: "No news articles found".to_string(),
         });

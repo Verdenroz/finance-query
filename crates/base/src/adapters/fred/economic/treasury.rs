@@ -42,6 +42,7 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
     if !status.is_success() {
         return Err(FinanceError::ExternalApi {
             provider: Some(Provider::Fred),
+            service: None,
             status: status.as_u16(),
         });
     }

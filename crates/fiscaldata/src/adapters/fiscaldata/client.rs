@@ -171,7 +171,7 @@ impl FiscalDataClient {
             return Err(Self::map_error(status, &bytes, query));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "fiscaldata.response".to_string(),
             context: format!("unrecognised FiscalData envelope: {e}"),
         })

@@ -103,7 +103,7 @@ impl KrakenClient {
         check_status(Provider::Kraken, status)?;
 
         let envelope: KrakenEnvelope<T> =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
                 field: format!("kraken.{endpoint}"),
                 context: format!("unrecognised Kraken envelope: {e}"),
             })?;
@@ -120,13 +120,13 @@ impl KrakenClient {
             } else if detail.contains("Rate limit") {
                 FinanceError::RateLimited { retry_after: None }
             } else {
-                FinanceError::ApiError(format!("Kraken: {detail}"))
+                FinanceError::Api(format!("Kraken: {detail}"))
             });
         }
 
         envelope
             .result
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: format!("kraken.{endpoint}.result"),
                 context: "Kraken reported no error but returned no result".to_string(),
             })
