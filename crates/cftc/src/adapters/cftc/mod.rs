@@ -143,10 +143,10 @@ mod tests {
         // Reversed into chronological order despite the API's newest-first payload.
         assert_eq!(series.observations[0].report_date, "2026-07-21");
         assert_eq!(series.observations[1].report_date, "2026-07-28");
-        assert_eq!(series.observations[1].open_interest, Some(384603));
-        assert_eq!(series.observations[1].managed_money_long, Some(135093));
-        assert_eq!(series.observations[1].managed_money_short, Some(15298));
-        assert_eq!(series.observations[1].swap_dealer_short, Some(215421));
+        assert_eq!(series.observations[1].open_interest, Some(384603.0));
+        assert_eq!(series.observations[1].managed_money_long, Some(135093.0));
+        assert_eq!(series.observations[1].managed_money_short, Some(15298.0));
+        assert_eq!(series.observations[1].swap_dealer_short, Some(215421.0));
     }
 
     #[tokio::test]

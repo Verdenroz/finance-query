@@ -571,22 +571,22 @@ type GqlCotObservation {
 	Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
 	"""
 	reportDate: String!
-	openInterest: Int
-	producerMerchantLong: Int
-	producerMerchantShort: Int
-	swapDealerLong: Int
-	swapDealerShort: Int
-	swapDealerSpread: Int
-	managedMoneyLong: Int
-	managedMoneyShort: Int
-	managedMoneySpread: Int
-	otherReportableLong: Int
-	otherReportableShort: Int
-	otherReportableSpread: Int
-	totalReportableLong: Int
-	totalReportableShort: Int
-	nonreportableLong: Int
-	nonreportableShort: Int
+	openInterest: Float
+	producerMerchantLong: Float
+	producerMerchantShort: Float
+	swapDealerLong: Float
+	swapDealerShort: Float
+	swapDealerSpread: Float
+	managedMoneyLong: Float
+	managedMoneyShort: Float
+	managedMoneySpread: Float
+	otherReportableLong: Float
+	otherReportableShort: Float
+	otherReportableSpread: Float
+	totalReportableLong: Float
+	totalReportableShort: Float
+	nonreportableLong: Float
+	nonreportableShort: Float
 }
 
 type GqlCotObservationConnection {
