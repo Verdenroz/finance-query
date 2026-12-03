@@ -88,7 +88,7 @@ fix: ## Auto-fix formatting and linting issues
 	@echo "$(GREEN)Formatting code...$(NC)"
 	@$(CARGO) fmt --all
 	@echo "$(GREEN)Fixing clippy issues...$(NC)"
-	@$(CARGO) clippy --workspace --all-targets --all-features --fix --allow-dirty --allow-staged
+	@$(CARGO) clippy --workspace --all-targets --features finance-query/full --fix --allow-dirty --allow-staged
 	@echo "$(GREEN)✓ Auto-fix complete!$(NC)"
 
 ci: fix build test-all test-network soothfast ## Everything CI checks, locally: fix, build, audit, test, then the full soothfast suite
