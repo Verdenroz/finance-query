@@ -7,15 +7,16 @@
 #[test]
 fn doc_block_line_46() {
     use finance_query::FinanceError;
+    use std::time::Duration;
 
-    let error = FinanceError::RateLimited { retry_after: Some(2) };
+    let error = FinanceError::RateLimited { retry_after: Some(Duration::from_secs(2)) };
 
     match &error {
         FinanceError::RateLimited { retry_after } => {
-            if let Some(secs) = retry_after {
+            if let Some(delay) = retry_after {
                 // In async code, back off before retrying:
-                // tokio::time::sleep(std::time::Duration::from_secs(*secs)).await;
-                assert_eq!(*secs, 2);
+                // tokio::time::sleep(*delay).await;
+                assert_eq!(*delay, Duration::from_secs(2));
             }
         }
         FinanceError::SymbolNotFound { symbol, .. } => {
@@ -25,10 +26,10 @@ fn doc_block_line_46() {
     }
 }
 
-// line 171: compile-only (no_run)
+// line 174: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_171() {
+fn doc_block_line_174() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -50,10 +51,10 @@ fn doc_block_line_171() {
     }
 }
 
-// line 197
+// line 200
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_197() {
+fn doc_block_line_200() {
     use finance_query::{FinanceError, Operation, Provider};
 
     let error = FinanceError::NotSupported {

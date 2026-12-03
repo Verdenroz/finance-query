@@ -522,7 +522,7 @@ pub(crate) fn parse_chart_data(
     use crate::Provider;
 
     let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-        .map_err(FinanceError::JsonParseError)?;
+        .map_err(FinanceError::from)?;
     let results = chart_response
         .chart
         .result
@@ -612,7 +612,7 @@ pub async fn fetch_events(
     use crate::models::chart::response::ChartResponse;
 
     let json = fetch(client, symbol, Interval::OneDay, TimeRange::Max).await?;
-    let chart_response = ChartResponse::from_json(json).map_err(FinanceError::JsonParseError)?;
+    let chart_response = ChartResponse::from_json(json).map_err(FinanceError::from)?;
     let events = chart_response
         .chart
         .result

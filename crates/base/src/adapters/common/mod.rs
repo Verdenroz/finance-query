@@ -4,6 +4,7 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::StatusCode;
 
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 
 /// Coin id / ticker vocabulary shared by the keyless crypto exchanges.
 #[allow(dead_code)] // only feature-gated adapters call it
@@ -110,17 +111,17 @@ pub fn keyless_http_client(timeout: std::time::Duration) -> Result<reqwest::Clie
 }
 
 /// The error a non-2xx status maps to when the adapter has no more specific
-/// reading of it. `api` names the upstream service in the error message.
+/// reading of it. `provider` names the upstream service in the error message.
 ///
 /// Adapters that distinguish extra statuses match those arms first and let
 /// this handle the tail, so every adapter reports the same shape for the
 /// statuses none of them special-case.
 #[allow(dead_code)] // used by the keyless adapter modules
-pub fn status_error(api: &'static str, status: StatusCode) -> FinanceError {
+pub fn status_error(provider: impl Into<Option<Provider>>, status: StatusCode) -> FinanceError {
     match status {
         StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
-        s => FinanceError::ExternalApiError {
-            api: api.to_string(),
+        s => FinanceError::ExternalApi {
+            provider: provider.into(),
             status: s.as_u16(),
         },
     }
@@ -128,11 +129,11 @@ pub fn status_error(api: &'static str, status: StatusCode) -> FinanceError {
 
 /// Fail a non-2xx response via [`status_error`]; succeed on any 2xx.
 #[allow(dead_code)] // used by the keyless adapter modules
-pub fn check_status(api: &'static str, status: StatusCode) -> Result<()> {
+pub fn check_status(provider: impl Into<Option<Provider>>, status: StatusCode) -> Result<()> {
     if status.is_success() {
         return Ok(());
     }
-    Err(status_error(api, status))
+    Err(status_error(provider, status))
 }
 
 #[cfg(test)]
@@ -179,16 +180,16 @@ mod tests {
     #[test]
     fn rate_limit_status_maps_to_rate_limited() {
         assert!(matches!(
-            status_error("Test", StatusCode::TOO_MANY_REQUESTS),
+            status_error(Provider::Yahoo, StatusCode::TOO_MANY_REQUESTS),
             FinanceError::RateLimited { retry_after: None }
         ));
     }
 
     #[test]
-    fn other_failures_carry_the_api_name_and_status() {
-        match status_error("Test", StatusCode::BAD_GATEWAY) {
-            FinanceError::ExternalApiError { api, status } => {
-                assert_eq!(api, "Test");
+    fn other_failures_carry_the_provider_and_status() {
+        match status_error(Provider::Yahoo, StatusCode::BAD_GATEWAY) {
+            FinanceError::ExternalApi { provider, status } => {
+                assert_eq!(provider, Some(Provider::Yahoo));
                 assert_eq!(status, 502);
             }
             other => panic!("unexpected error: {other:?}"),
@@ -197,9 +198,9 @@ mod tests {
 
     #[test]
     fn success_statuses_pass_check() {
-        assert!(check_status("Test", StatusCode::OK).is_ok());
-        assert!(check_status("Test", StatusCode::NO_CONTENT).is_ok());
-        assert!(check_status("Test", StatusCode::NOT_FOUND).is_err());
+        assert!(check_status(Provider::Yahoo, StatusCode::OK).is_ok());
+        assert!(check_status(Provider::Yahoo, StatusCode::NO_CONTENT).is_ok());
+        assert!(check_status(Provider::Yahoo, StatusCode::NOT_FOUND).is_err());
     }
 
     #[test]

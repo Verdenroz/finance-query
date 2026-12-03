@@ -337,7 +337,7 @@ impl ChartProvider for FlakyChartProvider {
         let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if n < self.fail_times {
             return Err(FinanceError::RateLimited {
-                retry_after: Some(0),
+                retry_after: Some(std::time::Duration::from_secs(0)),
             });
         }
         Ok(init!(crate::models::chart::Chart {

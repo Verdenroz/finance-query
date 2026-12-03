@@ -14,6 +14,7 @@ use super::models::{
 };
 use crate::adapters::common::{check_status, keyless_http_client};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const KRAKEN_BASE: &str = "https://api.kraken.com/0/public";
@@ -99,7 +100,7 @@ impl KrakenClient {
         let status = resp.status();
         let bytes = resp.bytes().await?;
 
-        check_status("Kraken", status)?;
+        check_status(Provider::Kraken, status)?;
 
         let envelope: KrakenEnvelope<T> =
             serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {

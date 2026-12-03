@@ -13,6 +13,7 @@ use tracing::debug;
 use super::models::{WorldBankObservation, WorldBankResponse};
 use crate::adapters::common::{check_status, keyless_http_client};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const WORLDBANK_BASE: &str = "https://api.worldbank.org/v2";
@@ -70,7 +71,7 @@ impl WorldBankClient {
             ])
             .send()
             .await?;
-        check_status("World Bank", resp.status())?;
+        check_status(Provider::WorldBank, resp.status())?;
 
         let bytes = resp.bytes().await?;
         let parsed: WorldBankResponse =
@@ -85,8 +86,8 @@ impl WorldBankClient {
                 .map(|m| m.describe())
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(FinanceError::MacroDataError {
-                provider: "World Bank".to_string(),
+            return Err(FinanceError::Provider {
+                provider: Provider::WorldBank,
                 context: format!("{country}/{indicator}: {detail}"),
             });
         }

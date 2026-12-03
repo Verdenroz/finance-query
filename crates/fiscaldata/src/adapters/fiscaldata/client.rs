@@ -15,13 +15,11 @@ use futures::stream::{StreamExt, TryStreamExt};
 use super::models::{FiscalError, FiscalMeta, FiscalResponse, FiscalRow};
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const FISCALDATA_ORIGIN: &str = "https://api.fiscaldata.treasury.gov";
 pub(super) const FISCALDATA_PATH: &str = "/services/api/fiscal_service";
-
-/// How this API names itself in errors.
-const API: &str = "US Treasury FiscalData";
 
 /// FiscalData's documented maximum page size.
 const PAGE_SIZE: u32 = 10_000;
@@ -185,13 +183,13 @@ impl FiscalDataClient {
         // Checked before the body: a throttled response carries no useful
         // explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return status_error(API, status);
+            return status_error(Provider::FiscalData, status);
         }
         if let Ok(err) = serde_json::from_slice::<FiscalError>(body)
             && let Some(detail) = err.describe()
         {
-            return FinanceError::MacroDataError {
-                provider: API.to_string(),
+            return FinanceError::Provider {
+                provider: Provider::FiscalData,
                 context: format!("{} [{}]: {detail}", query.dataset, query.fields),
             };
         }
@@ -201,6 +199,6 @@ impl FiscalDataClient {
                 context: "no such FiscalData dataset".to_string(),
             };
         }
-        status_error(API, status)
+        status_error(Provider::FiscalData, status)
     }
 }

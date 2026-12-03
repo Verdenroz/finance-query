@@ -244,7 +244,7 @@ mod tests {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, FinanceError::ExternalApiError { status: 520, .. }),
+            matches!(err, FinanceError::ExternalApi { status: 520, .. }),
             "{err:?}"
         );
     }

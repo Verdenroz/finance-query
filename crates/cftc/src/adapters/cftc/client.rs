@@ -13,6 +13,7 @@ use tracing::debug;
 use super::models::{CftcError, CotRow};
 use crate::adapters::common::keyless_http_client;
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 /// The disaggregated futures-only combined report (Socrata dataset
@@ -87,8 +88,8 @@ impl CftcClient {
         {
             return FinanceError::ApiError(format!("CFTC ({contract_code}): {message}"));
         }
-        FinanceError::ExternalApiError {
-            api: "CFTC".to_string(),
+        FinanceError::ExternalApi {
+            provider: Some(Provider::Cftc),
             status: status.as_u16(),
         }
     }

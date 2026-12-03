@@ -1,4 +1,5 @@
 use crate::providers::{Capability, Operation, Provider};
+use std::time::Duration;
 use thiserror::Error;
 
 fn join_providers(providers: &[Provider]) -> String {
@@ -38,7 +39,7 @@ pub enum FinanceError {
     #[error("{provider} is not configured; set {env_var}")]
     ProviderNotConfigured {
         /// Provider that needs credentials
-        provider: String,
+        provider: Provider,
         /// Environment variable that supplies them
         env_var: String,
     },
@@ -54,32 +55,35 @@ pub enum FinanceError {
 
     /// Rate limit exceeded
     #[error("Rate limited{}", match retry_after {
-        Some(s) => format!(" (retry after {s}s)"),
+        Some(d) => format!(" (retry after {}s)", d.as_secs()),
         None => String::new(),
     })]
     RateLimited {
-        /// Seconds until retry is allowed
-        retry_after: Option<u64>,
+        /// Time until retry is allowed
+        retry_after: Option<Duration>,
     },
 
     /// HTTP request error
+    ///
+    /// The source is the underlying transport error, boxed so the HTTP
+    /// client's types stay out of this crate's public API.
     #[error("HTTP request failed: {0}")]
-    HttpError(#[from] reqwest::Error),
+    Http(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     /// Transport-level failure whose source is withheld.
     ///
     /// Providers that authenticate with an API key in the query string use
-    /// this instead of [`FinanceError::HttpError`], because a `reqwest::Error`
+    /// this instead of [`FinanceError::Http`], because a `reqwest::Error`
     /// renders the full URL and would leak the key into logs.
-    #[error("Network request to {api} failed")]
-    NetworkError {
+    #[error("Network request to {provider} failed")]
+    Network {
         /// Provider whose request failed
-        api: String,
+        provider: Provider,
     },
 
     /// Failed to parse JSON response
     #[error("JSON parse error: {0}")]
-    JsonParseError(#[from] serde_json::Error),
+    Json(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     /// Response structure error - missing or malformed fields
     #[error("Response structure error in '{field}': {context}")]
@@ -100,10 +104,10 @@ pub enum FinanceError {
     },
 
     /// Network timeout
-    #[error("Request timeout after {timeout_ms}ms")]
+    #[error("Request timeout after {}ms", timeout.as_millis())]
     Timeout {
-        /// Timeout duration in milliseconds
-        timeout_ms: u64,
+        /// Timeout duration
+        timeout: Duration,
     },
 
     /// Server error (5xx status codes)
@@ -127,9 +131,9 @@ pub enum FinanceError {
     #[error("API error: {0}")]
     ApiError(String),
 
-    /// Tokio runtime error
-    #[error("Runtime error: {0}")]
-    RuntimeError(#[from] std::io::Error),
+    /// I/O error
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
 
     /// Indicator calculation error
     #[cfg(feature = "indicators")]
@@ -137,19 +141,23 @@ pub enum FinanceError {
     IndicatorError(#[from] crate::indicators::IndicatorError),
 
     /// Error from an external (non-Yahoo) data API
-    #[error("External API error from '{api}': HTTP {status}")]
-    ExternalApiError {
-        /// Name of the external API (e.g., "alternative.me", "coingecko")
-        api: String,
+    #[error(
+        "External API error from '{}': HTTP {status}",
+        provider.map_or("unknown", |p| p.as_str())
+    )]
+    ExternalApi {
+        /// Provider whose API returned the status; `None` for a service that
+        /// is not a registered provider
+        provider: Option<Provider>,
         /// HTTP status code returned
         status: u16,
     },
 
-    /// Error fetching or parsing macro-economic data (FRED, Treasury, BLS)
-    #[error("Macro data error from '{provider}': {context}")]
-    MacroDataError {
-        /// Provider name (e.g., "FRED", "US Treasury")
-        provider: String,
+    /// A provider failed in a way no other variant describes
+    #[error("Error from '{provider}': {context}")]
+    Provider {
+        /// Provider that failed
+        provider: Provider,
         /// Error context
         context: String,
     },
@@ -223,6 +231,7 @@ pub enum FinanceError {
 
 /// Error category for logging and metrics
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ErrorCategory {
     /// Authentication errors
     Auth,
@@ -245,6 +254,18 @@ pub enum ErrorCategory {
 /// Result type alias for library operations
 pub type Result<T> = std::result::Result<T, FinanceError>;
 
+impl From<reqwest::Error> for FinanceError {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(Box::new(error))
+    }
+}
+
+impl From<serde_json::Error> for FinanceError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Json(Box::new(error))
+    }
+}
+
 impl FinanceError {
     /// Check if this error is retriable
     pub fn is_retriable(&self) -> bool {
@@ -252,11 +273,11 @@ impl FinanceError {
             self,
             FinanceError::Timeout { .. }
                 | FinanceError::RateLimited { .. }
-                | FinanceError::HttpError(_)
-                | FinanceError::NetworkError { .. }
+                | FinanceError::Http(_)
+                | FinanceError::Network { .. }
                 | FinanceError::AuthenticationFailed { .. }
                 | FinanceError::ServerError { .. }
-        ) || matches!(self, FinanceError::ExternalApiError { status, .. } if *status >= 500)
+        ) || matches!(self, FinanceError::ExternalApi { status, .. } if *status >= 500)
     }
 
     /// Check if this error indicates an authentication issue
@@ -272,7 +293,7 @@ impl FinanceError {
     /// Get retry delay in seconds (for exponential backoff)
     pub fn retry_after_secs(&self) -> Option<u64> {
         match self {
-            Self::RateLimited { retry_after } => *retry_after,
+            Self::RateLimited { retry_after } => retry_after.map(|d| d.as_secs()),
             Self::Timeout { .. } => Some(2),
             Self::ServerError { status, .. } if *status >= 500 => Some(5),
             Self::AuthenticationFailed { .. } => Some(1),
@@ -289,14 +310,14 @@ impl FinanceError {
             Self::ServerError { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
-            Self::JsonParseError(_)
+            Self::Json(_)
             | Self::ResponseStructureError { .. }
-            | Self::MacroDataError { .. }
+            | Self::Provider { .. }
             | Self::FeedParseError { .. } => ErrorCategory::Parsing,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
             | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
-            Self::ExternalApiError { .. } => ErrorCategory::Server,
+            Self::ExternalApi { .. } => ErrorCategory::Server,
             _ => ErrorCategory::Other,
         }
     }
@@ -337,7 +358,7 @@ impl FinanceError {
             } => {
                 *c = context.into();
             }
-            Self::MacroDataError {
+            Self::Provider {
                 context: ref mut c, ..
             } => {
                 *c = context.into();
@@ -359,7 +380,12 @@ mod tests {
 
     #[test]
     fn test_error_is_retriable() {
-        assert!(FinanceError::Timeout { timeout_ms: 5000 }.is_retriable());
+        assert!(
+            FinanceError::Timeout {
+                timeout: Duration::from_secs(5)
+            }
+            .is_retriable()
+        );
         assert!(FinanceError::RateLimited { retry_after: None }.is_retriable());
         assert!(
             FinanceError::AuthenticationFailed {
@@ -447,7 +473,12 @@ mod tests {
             }
             .is_auth_error()
         );
-        assert!(!FinanceError::Timeout { timeout_ms: 5000 }.is_auth_error());
+        assert!(
+            !FinanceError::Timeout {
+                timeout: Duration::from_secs(5)
+            }
+            .is_auth_error()
+        );
     }
 
     #[test]
@@ -459,20 +490,28 @@ mod tests {
             }
             .is_not_found()
         );
-        assert!(!FinanceError::Timeout { timeout_ms: 5000 }.is_not_found());
+        assert!(
+            !FinanceError::Timeout {
+                timeout: Duration::from_secs(5)
+            }
+            .is_not_found()
+        );
     }
 
     #[test]
     fn test_retry_after_secs() {
         assert_eq!(
             FinanceError::RateLimited {
-                retry_after: Some(10)
+                retry_after: Some(Duration::from_secs(10))
             }
             .retry_after_secs(),
             Some(10)
         );
         assert_eq!(
-            FinanceError::Timeout { timeout_ms: 5000 }.retry_after_secs(),
+            FinanceError::Timeout {
+                timeout: Duration::from_secs(5)
+            }
+            .retry_after_secs(),
             Some(2)
         );
         assert_eq!(
@@ -507,7 +546,10 @@ mod tests {
             ErrorCategory::RateLimit
         );
         assert_eq!(
-            FinanceError::Timeout { timeout_ms: 5000 }.category(),
+            FinanceError::Timeout {
+                timeout: Duration::from_secs(5)
+            }
+            .category(),
             ErrorCategory::Timeout
         );
         assert_eq!(

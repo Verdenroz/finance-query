@@ -309,7 +309,9 @@ mod provider_routing_tests {
 
     #[test]
     fn retriable_errors_retry_until_the_last_attempt() {
-        let err = FinanceError::Timeout { timeout_ms: 5000 };
+        let err = FinanceError::Timeout {
+            timeout: Duration::from_secs(5),
+        };
         assert!(should_retry(&err, 1));
         assert!(should_retry(&err, PROVIDER_BUILD_ATTEMPTS - 1));
         assert!(!should_retry(&err, PROVIDER_BUILD_ATTEMPTS));
@@ -318,7 +320,7 @@ mod provider_routing_tests {
     #[test]
     fn a_config_error_never_retries() {
         let err = FinanceError::ProviderNotConfigured {
-            provider: "FMP".into(),
+            provider: Provider::Fmp,
             env_var: "FMP_API_KEY".into(),
         };
         assert!(!should_retry(&err, 1));

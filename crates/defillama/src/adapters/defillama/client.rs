@@ -12,6 +12,7 @@ use tracing::debug;
 use super::models::{ChainResponse, LiteResponse, ProtocolResponse, StablecoinsResponse};
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const LLAMA_BASE: &str = "https://api.llama.fi";
@@ -88,9 +89,9 @@ impl DefiLlamaClient {
                         symbol: Some(slug.to_string()),
                         context: "DefiLlama knows no protocol by this slug".to_string(),
                     },
-                    None => status_error("DefiLlama", status),
+                    None => status_error(Provider::DefiLlama, status),
                 },
-                s => status_error("DefiLlama", s),
+                s => status_error(Provider::DefiLlama, s),
             });
         }
 

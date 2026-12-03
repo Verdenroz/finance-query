@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::error::{FinanceError, Result};
 use crate::models::sentiment::{FearAndGreed, FearGreedLabel};
+use crate::providers::Provider;
 
 const BASE_URL: &str = "https://api.alternative.me/fng";
 
@@ -135,8 +136,8 @@ async fn fetch_raw(limit: u32, base_url: &str) -> Result<FearAndGreedApiResponse
 
     let status = response.status().as_u16();
     if !response.status().is_success() {
-        return Err(FinanceError::ExternalApiError {
-            api: "alternative.me".to_string(),
+        return Err(FinanceError::ExternalApi {
+            provider: Some(Provider::Yahoo),
             status,
         });
     }
@@ -316,9 +317,6 @@ mod tests {
             .await;
 
         let err = fetch_raw(1, &base).await.unwrap_err();
-        assert!(matches!(
-            err,
-            FinanceError::ExternalApiError { status: 500, .. }
-        ));
+        assert!(matches!(err, FinanceError::ExternalApi { status: 500, .. }));
     }
 }

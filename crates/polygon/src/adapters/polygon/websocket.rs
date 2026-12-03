@@ -279,7 +279,7 @@ impl PolygonStreamBuilder {
 
         let (ws_stream, _) = ws_tls::connect(&url).await.map_err(|e| {
             if ws_tls::is_permanent(&e) {
-                FinanceError::RuntimeError(std::io::Error::other(format!(
+                FinanceError::Io(std::io::Error::other(format!(
                     "Polygon WebSocket connect rejected: {e}"
                 )))
             } else {

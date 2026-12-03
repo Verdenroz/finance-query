@@ -9,6 +9,7 @@ use tracing::debug;
 use super::models::{FrankfurterError, FrankfurterTimeSeries};
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const FRANKFURTER_BASE: &str = "https://api.frankfurter.dev/v1";
@@ -108,7 +109,7 @@ impl FrankfurterClient {
                 param: "currency pair".to_string(),
                 reason: detail.unwrap_or_else(|| format!("{base}/{quote} is not a valid pair")),
             },
-            s => status_error("Frankfurter", s),
+            s => status_error(Provider::Frankfurter, s),
         }
     }
 }

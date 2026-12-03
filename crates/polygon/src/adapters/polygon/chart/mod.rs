@@ -391,7 +391,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::ExternalApiError { .. })
+            Err(crate::error::FinanceError::ExternalApi { .. })
         ));
     }
 

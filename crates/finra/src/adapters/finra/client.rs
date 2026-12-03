@@ -14,6 +14,7 @@ use tracing::debug;
 use super::models::{CompareFilter, DataRequest, DateRangeFilter, FinraError, RegShoDailyRow};
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const FINRA_BASE: &str = "https://api.finra.org/data/group";
@@ -99,13 +100,13 @@ impl FinraClient {
         // Checked before the body: a throttled response carries no useful
         // explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return status_error("FINRA", status);
+            return status_error(Provider::Finra, status);
         }
         if let Ok(err) = serde_json::from_slice::<FinraError>(body)
             && let Some(message) = err.message
         {
             return FinanceError::ApiError(format!("FINRA ({symbol}): {message}"));
         }
-        status_error("FINRA", status)
+        status_error(Provider::Finra, status)
     }
 }

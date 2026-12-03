@@ -175,10 +175,10 @@ impl YahooClient {
     fn map_request_error(&self, e: reqwest::Error) -> FinanceError {
         if e.is_timeout() {
             FinanceError::Timeout {
-                timeout_ms: self.config.timeout.as_millis() as u64,
+                timeout: self.config.timeout,
             }
         } else {
-            FinanceError::HttpError(e)
+            FinanceError::from(e)
         }
     }
 
@@ -454,7 +454,7 @@ impl YahooClient {
         let json: serde_json::Value = response.json().await?;
 
         let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-            .map_err(FinanceError::JsonParseError)?;
+            .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
             .result
@@ -540,7 +540,7 @@ impl YahooClient {
         let json: serde_json::Value = response.json().await?;
 
         let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-            .map_err(FinanceError::JsonParseError)?;
+            .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
             .result

@@ -16,9 +16,9 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `ProviderNotConfigured` | Provider is compiled in but has no credentials configured (e.g. `FRED_API_KEY` unset) | ✗ |
 | `SymbolNotFound` | Ticker symbol doesn't exist or returned no data | ✗ |
 | `RateLimited` | Provider rate limit exceeded | ✓ |
-| `HttpError` | Transport-level HTTP failure (DNS, TLS, connection refused) | ✓ |
-| `NetworkError` | Same, from a provider that authenticates by query string, so the source URL is withheld | ✓ |
-| `JsonParseError` | Provider returned malformed JSON | ✗ |
+| `Http` | Transport-level HTTP failure (DNS, TLS, connection refused). The HTTP client's error is the boxed `source()` | ✓ |
+| `Network` | Same, from a provider that authenticates by query string, so the source URL is withheld | ✓ |
+| `Json` | Provider returned malformed JSON. The parser's error is the boxed `source()` | ✗ |
 | `ResponseStructureError` | Missing or malformed response fields | ✗ |
 | `InvalidParameter` | Bad input: invalid symbols, unsupported interval/range combo | ✗ |
 | `Timeout` | Request timed out | ✓ |
@@ -26,10 +26,10 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `UnexpectedResponse` | Unexpected API response format | ✗ |
 | `InternalError` | Internal library error | ✗ |
 | `ApiError` | Generic API-level error | ✗ |
-| `RuntimeError` | Tokio I/O error | ✓ |
+| `Io` | I/O error | ✓ |
 | `IndicatorError` | Indicator calculation failure (`indicators` feature) | ✗ |
-| `ExternalApiError` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
-| `MacroDataError` | FRED / Treasury data fetch or parse failure | ✗ |
+| `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
+| `Provider` | A provider failed in a way no other variant describes, such as a BLS quota rejection or a FiscalData query error | ✗ |
 | `FeedParseError` | RSS/Atom feed parse failure | ✗ |
 | `TranslationError` | Translation backend failure (`translation` feature) | ✗ |
 | `NotSupported` | Provider doesn't support the requested operation | ✗ |
@@ -45,15 +45,16 @@ Match on the variant to react to specific failures. This example runs as a real 
 
 ```rust covers=finance_query::error::FinanceError
 use finance_query::FinanceError;
+use std::time::Duration;
 
-let error = FinanceError::RateLimited { retry_after: Some(2) };
+let error = FinanceError::RateLimited { retry_after: Some(Duration::from_secs(2)) };
 
 match &error {
     FinanceError::RateLimited { retry_after } => {
-        if let Some(secs) = retry_after {
+        if let Some(delay) = retry_after {
             // In async code, back off before retrying:
-            // tokio::time::sleep(std::time::Duration::from_secs(*secs)).await;
-            assert_eq!(*secs, 2);
+            // tokio::time::sleep(*delay).await;
+            assert_eq!(*delay, Duration::from_secs(2));
         }
     }
     FinanceError::SymbolNotFound { symbol, .. } => {
@@ -80,7 +81,7 @@ fn retry_delay(error: &FinanceError) -> std::time::Duration {
 }
 
 let rate_limited = FinanceError::RateLimited {
-    retry_after: Some(10),
+    retry_after: Some(std::time::Duration::from_secs(10)),
 };
 println!("attempt 1 retriable: {}", should_retry(&rate_limited, 1));
 println!("attempt 4 retriable: {}", should_retry(&rate_limited, 4)); // give up after 3 attempts
@@ -97,14 +98,15 @@ attempt 4 retriable: false
 retry delay: 10s
 ```
 
-The built-in retriable variants are `RateLimited`, `Timeout`, `HttpError`, `NetworkError`, `AuthenticationFailed`, `ServerError`, and `RuntimeError`.
+The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, `ServerError`, and `Io`.
 
 ## Error Categorization
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
 Use `category()` for logging and metrics: every variant maps to one of eight
 `ErrorCategory` values — `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
-`Validation`, `Parsing`, and `Other`.
+`Validation`, `Parsing`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
+a `match` on it needs a wildcard arm.
 <!-- /soothfast:bind -->
 
 ```rust capture-output covers=finance_query::error::ErrorCategory
@@ -121,6 +123,7 @@ let log_line = match error.category() {
     ErrorCategory::Validation => "warn: invalid input",
     ErrorCategory::Parsing => "error: parse failure",
     ErrorCategory::Other => "error: unclassified failure",
+    _ => "error: unrecognised category",
 };
 assert_eq!(log_line, "warn: rate limited, backing off");
 println!("category = {:?}", error.category());

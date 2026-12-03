@@ -9,6 +9,7 @@ use tracing::debug;
 
 use crate::adapters::common::keyed::{is_auth_error, redact_key, transport_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 const AV_ORIGIN: &str = "https://www.alphavantage.co";
@@ -90,13 +91,13 @@ impl AlphaVantageClient {
             && note.contains("call frequency")
         {
             return Err(FinanceError::RateLimited {
-                retry_after: Some(60),
+                retry_after: Some(Duration::from_secs(60)),
             });
         }
         if let Some(info) = json.get("Information").and_then(|v| v.as_str()) {
             if info.contains("rate limit") || info.contains("API call frequency") {
                 return Err(FinanceError::RateLimited {
-                    retry_after: Some(60),
+                    retry_after: Some(Duration::from_secs(60)),
                 });
             }
             let info = redact_key(info, api_key);
@@ -109,7 +110,7 @@ impl AlphaVantageClient {
     }
 
     fn map_transport_error(&self, error: &reqwest::Error) -> FinanceError {
-        transport_error("AlphaVantage", self.timeout, error)
+        transport_error(Provider::AlphaVantage, self.timeout, error)
     }
 
     fn check_status(status: StatusCode) -> Result<()> {
@@ -121,10 +122,10 @@ impl AlphaVantageClient {
                 })
             }
             StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
-                retry_after: Some(60),
+                retry_after: Some(Duration::from_secs(60)),
             }),
-            s => Err(FinanceError::ExternalApiError {
-                api: "AlphaVantage".to_string(),
+            s => Err(FinanceError::ExternalApi {
+                provider: Some(Provider::AlphaVantage),
                 status: s.as_u16(),
             }),
         }

@@ -2,7 +2,6 @@
 //! dispatch that walks them.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use futures::stream::StreamExt;
 
@@ -185,8 +184,7 @@ impl ProviderSet {
                 Err(FinanceError::RateLimited { retry_after })
                     if attempt + 1 < policy.max_attempts =>
                 {
-                    let delay =
-                        policy.delay_for(attempt, retry_after.map(Duration::from_secs), &mut seed);
+                    let delay = policy.delay_for(attempt, retry_after, &mut seed);
                     tokio::time::sleep(delay).await;
                     attempt += 1;
                 }

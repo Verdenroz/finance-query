@@ -128,7 +128,7 @@ mod tests {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, FinanceError::ExternalApiError { status: 503, .. }),
+            matches!(err, FinanceError::ExternalApi { status: 503, .. }),
             "{err:?}"
         );
     }

@@ -214,7 +214,7 @@ where
         .map_err(|e| {
             if matches!(
                 e,
-                FinanceError::AuthenticationFailed { .. } | FinanceError::RuntimeError(_)
+                FinanceError::AuthenticationFailed { .. } | FinanceError::Io(_)
             ) {
                 ready.permanent();
             }

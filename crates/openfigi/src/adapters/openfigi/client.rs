@@ -81,7 +81,7 @@ impl OpenFigiClient {
                         self.max_jobs_per_request()
                     ),
                 },
-                s => status_error("OpenFIGI", s),
+                s => status_error(None, s),
             });
         }
 
