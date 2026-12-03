@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Read Treasury yields from the CSV archive (#925)
+- probes: Skip CoinGecko probes on rate limits (#923)
 - derive: Default cfg-gated fields in init! (#854)
 - Build the hosted MCP image with backtesting (#777)
 - Cap Loki retention at 48h, drop log noise (#778)
@@ -96,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📝 Documentation
 
+- Fix contributor docs drift after crate split (#920)
 - Bind public paths only (#858)
 - Point non_exhaustive construction at init! (#810)
 - Bind response types on provider pages (#782)
