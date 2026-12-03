@@ -6,77 +6,11 @@ We welcome contributions to FinanceQuery! This guide will help you get started.
 
     The legacy Python implementation in `/v1` is no longer actively maintained. All development focuses on the Rust library and server. The v1 source code, workflow, and documentation remain available for reference.
 
-## Quick Start
+## Setup and Workflow
 
-Clone and set up the development environment:
+Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
-```bash
-git clone https://github.com/Verdenroz/finance-query.git
-cd finance-query
-make install-dev  # Installs rustfmt, clippy, prek, sets up pre-commit hooks
-```
-
-This sets up [prek](https://github.com/j178/prek) (a faster Rust-based pre-commit) which runs `fmt`, `clippy`, and `check` automatically before each commit.
-
-## Useful Commands
-
-Run `make help` to see all available commands:
-
-```bash
-make serve             # Start dev server (PORT=8000 by default)
-make test              # Test what changed since master, skipping cached passes
-make test-all          # Test every package, still skipping cached passes
-make test-network      # Run only the network integration tests (live APIs)
-make fix               # Auto-fix formatting and clippy issues
-prek                   # Run pre-commit checks (fmt, clippy, check)
-make docs-pages        # Regenerate the derived docs pages
-make docs              # Serve the docs site at localhost:8080
-make build             # Build library and server in release mode
-docker compose up -d   # Start the full stack (v1, v2, Redis, Caddy, monitoring)
-```
-
-## Development Workflow
-
-### 1. Make Your Changes
-
-Work on the library (`src/`) or server (`server/src/`):
-
-```bash
-# Start the dev server
-make serve
-
-# Run tests as you work
-make test                  # What changed since master (FEATURES=full by default)
-make test FEATURES=polygon # Build only the features you touch
-make test-network          # Network integration tests (live APIs)
-```
-
-### 2. Check Your Code
-
-Before committing, run the pre-commit checks:
-
-```bash
-make fix   # Auto-fix formatting and clippy issues
-prek       # Verify all checks pass
-```
-
-### 3. Test Thoroughly
-
-Run the appropriate tests for your changes:
-
-```bash
-# Library changes
-cargo test -p finance-query
-
-# Server changes
-cargo test -p finance-query-server
-
-# Specific test
-cargo test test_ticker_quote
-
-# Integration tests (makes real API calls)
-cargo test -- --ignored
-```
+The library is split across workspace crates: shared models, adapters and handles in `crates/base/`, one crate per provider under `crates/`, and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
 
 ## Code Standards
 
@@ -172,57 +106,25 @@ Use `no_run` for examples that require network access:
 /// ```
 ```
 
-## Submitting Changes
-
-### 1. Create a Branch
-
-Use descriptive branch names:
-
-```bash
-git checkout -b fix/quote-timezone-handling
-git checkout -b feat/add-options-chain
-```
-
-### 2. Commit Your Changes
-
-Write clear commit messages:
-
-```bash
-git add .
-git commit -m "fix: handle timezone correctly in market hours"
-```
-
-### 3. Push and Create PR
-
-```bash
-git push origin fix/quote-timezone-handling
-```
-
-Open a pull request on GitHub with:
-
-- Clear description of what changed and why
-- Link to any related issues
-- Test results showing everything passes
-
 ## Common Tasks
 
 ### Adding a New Endpoint
 
 **Library side:**
 
-1. Add endpoint URL in `src/endpoints/`:
+1. Add endpoint URL in `crates/base/src/adapters/yahoo/endpoints.rs`:
 
     ```rust ignore
-    // src/endpoints/quote.rs
+    // crates/base/src/adapters/yahoo/endpoints.rs
     pub fn options_chain(symbol: &str) -> String {
         format!("{}/v7/finance/options/{}", BASE_URL, symbol)
     }
     ```
 
-2. Define model in `src/models/`:
+2. Define model in `crates/base/src/models/`:
 
     ```rust ignore
-    // src/models/options.rs
+    // crates/base/src/models/options/
     #[derive(Debug, Clone, Deserialize)]
     pub struct OptionsChain {
         pub symbol: String,
@@ -234,7 +136,7 @@ Open a pull request on GitHub with:
 3. Add method to `Ticker`:
 
     ```rust ignore
-    // src/ticker/core.rs
+    // crates/base/src/ticker/
     pub async fn options(&self) -> Result<OptionsChain> {
         let url = endpoints::options_chain(&self.symbol);
         self.client.fetch_json(&url).await
@@ -244,7 +146,7 @@ Open a pull request on GitHub with:
 **Server side:**
 
 ```rust ignore
-// server/src/main.rs
+// server/src/handlers/
 async fn get_options(
     Path(symbol): Path<String>,
 ) -> Result<Json<OptionsChain>, AppError> {
