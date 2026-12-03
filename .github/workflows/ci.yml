@@ -241,7 +241,7 @@ jobs:
           shared-key: test-suite
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Install cargo-soothfast
-        uses: Verdenroz/soothfast@f8340c34e1308cce2bb56ba7fda1e99140e914e7 # v0.14.2
+        uses: Verdenroz/soothfast@d9eeae5a71517523d70038570d09e86ac3d07a3a # v0.14.3
         with:
           gate: false
           labels: "false"
