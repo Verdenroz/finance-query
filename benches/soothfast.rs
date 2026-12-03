@@ -1890,35 +1890,35 @@ fn risk_tracking_error(series: &(Vec<f64>, Vec<f64>)) {
 #[fixture]
 fn make_price_update() -> PriceUpdate {
     PriceUpdate {
-        id: "AAPL".to_string(),
+        symbol: "AAPL".to_string(),
         price: 175.5,
-        time: 1_774_040_720,
+        timestamp_ms: Some(1_774_040_720_000),
         currency: "USD".to_string(),
         exchange: "NMS".to_string(),
         quote_type: QuoteType::Equity,
         market_hours: MarketHoursType::RegularMarket,
         change_percent: 1.23,
-        day_volume: 52_345_678,
+        day_volume: 52_345_678.0,
         day_high: 176.2,
         day_low: 174.1,
         change: 2.15,
         short_name: "Apple Inc.".to_string(),
-        expire_date: 0,
+        expiration: None,
         open_price: 173.8,
         previous_close: 173.35,
-        strike_price: 0.0,
-        underlying_symbol: String::new(),
-        open_interest: 0,
-        options_type: OptionType::Call,
+        strike_price: None,
+        underlying_symbol: None,
+        open_interest: 0.0,
+        option_type: OptionType::Call,
         mini_option: 0,
-        last_size: 100,
+        last_size: 100.0,
         bid: 175.48,
-        bid_size: 200,
+        bid_size: 200.0,
         ask: 175.52,
-        ask_size: 300,
+        ask_size: 300.0,
         price_hint: 2,
-        vol_24hr: 0,
-        vol_all_currencies: 0,
+        vol_24hr: 0.0,
+        vol_all_currencies: 0.0,
         from_currency: String::new(),
         last_market: String::new(),
         circulating_supply: 0.0,
@@ -1962,7 +1962,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
         .map(|i| {
             let mut update = make_price_update();
             if i % 4 == 3 {
-                update.id = "MSFT".to_string();
+                update.symbol = "MSFT".to_string();
             }
             update.price = 172.0 + (i % 8) as f64;
             update.change_percent = if i % 2 == 0 { 1.5 } else { 0.2 };
