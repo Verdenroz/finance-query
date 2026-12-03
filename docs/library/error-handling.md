@@ -26,12 +26,13 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `UnexpectedResponse` | Unexpected API response format | ✗ |
 | `InternalError` | Internal library error | ✗ |
 | `ApiError` | Generic API-level error | ✗ |
-| `Io` | I/O error | ✓ |
+| `Io` | I/O error | ✗ |
 | `IndicatorError` | Indicator calculation failure (`indicators` feature) | ✗ |
 | `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
 | `Provider` | A provider failed in a way no other variant describes, such as a BLS quota rejection or a FiscalData query error | ✗ |
 | `FeedParseError` | RSS/Atom feed parse failure | ✗ |
 | `TranslationError` | Translation backend failure (`translation` feature) | ✗ |
+| `Stream` | A streaming connection failed or ended. `kind` is `Connect`, `Protocol` or `Closed` | ✗ |
 | `NotSupported` | Provider doesn't support the requested operation | ✗ |
 | `NoProviderAvailable` | No configured provider supports this operation | ✗ |
 | `NoProviderSupports` | Several routed providers were tried and each declined the operation. Lists the providers that declined | ✗ |
@@ -61,6 +62,23 @@ match &error {
         eprintln!("Symbol not found: {:?}", symbol);
     }
     _ => eprintln!("{}", error),
+}
+```
+
+## Inspecting the Source
+
+`Http` and `Json` box the underlying error so the HTTP client's and JSON parser's types never appear in the public API. Walk `source()` or downcast when you need them:
+
+```rust no_run
+use finance_query::FinanceError;
+
+fn is_connect_failure(error: &FinanceError) -> bool {
+    match error {
+        FinanceError::Http(source) => source
+            .downcast_ref::<reqwest::Error>()
+            .is_some_and(|e| e.is_connect()),
+        _ => false,
+    }
 }
 ```
 
@@ -98,7 +116,7 @@ attempt 4 retriable: false
 retry delay: 10s
 ```
 
-The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, `ServerError`, and `Io`.
+The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `ServerError`, plus `ExternalApi` for 5xx statuses.
 
 ## Error Categorization
 

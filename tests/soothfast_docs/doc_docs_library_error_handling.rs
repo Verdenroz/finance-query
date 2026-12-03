@@ -2,10 +2,10 @@
 // source: docs/library/error-handling.md
 #![allow(unused)]
 
-// line 46
+// line 47
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_46() {
+fn doc_block_line_47() {
     use finance_query::FinanceError;
     use std::time::Duration;
 
@@ -26,10 +26,26 @@ fn doc_block_line_46() {
     }
 }
 
-// line 174: compile-only (no_run)
+// line 72: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_174() {
+fn doc_block_line_72() {
+    use finance_query::FinanceError;
+
+    fn is_connect_failure(error: &FinanceError) -> bool {
+        match error {
+            FinanceError::Http(source) => source
+                .downcast_ref::<reqwest::Error>()
+                .is_some_and(|e| e.is_connect()),
+            _ => false,
+        }
+    }
+}
+
+// line 192: compile-only (no_run)
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_192() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -51,10 +67,10 @@ fn doc_block_line_174() {
     }
 }
 
-// line 200
+// line 218
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_200() {
+fn doc_block_line_218() {
     use finance_query::{FinanceError, Operation, Provider};
 
     let error = FinanceError::NotSupported {
