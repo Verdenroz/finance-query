@@ -18,39 +18,7 @@ use super::yahoo::YahooStreamSource;
 use crate::error::FinanceError;
 
 /// Result type for streaming operations
-pub type StreamResult<T> = std::result::Result<T, StreamError>;
-
-/// Errors that can occur during streaming
-#[derive(Debug, Clone)]
-pub enum StreamError {
-    /// WebSocket connection failed
-    ConnectionFailed(String),
-    /// WebSocket send/receive error
-    WebSocketError(String),
-    /// Failed to decode message
-    DecodeError(String),
-}
-
-impl std::fmt::Display for StreamError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            StreamError::ConnectionFailed(e) => write!(f, "Connection failed: {}", e),
-            StreamError::WebSocketError(e) => write!(f, "WebSocket error: {}", e),
-            StreamError::DecodeError(e) => write!(f, "Decode error: {}", e),
-        }
-    }
-}
-
-impl std::error::Error for StreamError {}
-
-impl From<StreamError> for FinanceError {
-    fn from(e: StreamError) -> Self {
-        FinanceError::ResponseStructureError {
-            field: "streaming".to_string(),
-            context: e.to_string(),
-        }
-    }
-}
+pub type StreamResult<T> = std::result::Result<T, FinanceError>;
 
 /// Reconnection backoff duration
 pub const RECONNECT_BACKOFF_SECS: u64 = 3;
@@ -110,7 +78,7 @@ impl PriceStream {
     ///
     /// # Errors
     ///
-    /// Returns [`StreamError::ConnectionFailed`](super::StreamError::ConnectionFailed) when the first
+    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot

@@ -220,6 +220,15 @@ pub enum FinanceError {
         provider: Provider,
     },
 
+    /// A streaming connection failed or ended
+    #[error("Stream {kind}: {context}")]
+    Stream {
+        /// What went wrong
+        kind: StreamErrorKind,
+        /// Error context
+        context: String,
+    },
+
     /// Translation backend failure (model download, load, or inference)
     #[cfg(feature = "translation")]
     #[error("Translation error: {context}")]
@@ -227,6 +236,28 @@ pub enum FinanceError {
         /// Error context
         context: String,
     },
+}
+
+/// What went wrong on a streaming connection
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StreamErrorKind {
+    /// The connection could not be established
+    Connect,
+    /// A message could not be sent, received or decoded
+    Protocol,
+    /// The peer closed the connection
+    Closed,
+}
+
+impl std::fmt::Display for StreamErrorKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Connect => "connection failed",
+            Self::Protocol => "protocol error",
+            Self::Closed => "connection closed",
+        })
+    }
 }
 
 /// Error category for logging and metrics

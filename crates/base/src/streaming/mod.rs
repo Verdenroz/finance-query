@@ -28,7 +28,7 @@ pub use alerts::{
 pub use batch::{Batched, StreamBatchExt};
 #[cfg(feature = "polygon")]
 pub use book::{BookLevel, OrderBookUpdate};
-pub use client::{PriceStream, StreamError, StreamResult};
+pub use client::{PriceStream, StreamResult};
 #[cfg(feature = "fred")]
 pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
