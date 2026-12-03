@@ -62,7 +62,7 @@ jobs:
 
       - name: Authenticate to crates.io (OIDC)
         id: auth
-        uses: rust-lang/crates-io-auth-action@bbd81622f20ce9e2dd9622e3218b975523e45bbe # v1.0.4
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       # Every finance-query-* crate must resolve to one version; two copies of
       # one internal crate would split its types and globals.
@@ -93,7 +93,7 @@ jobs:
       # The first OIDC token can expire while the library crates index.
       - name: Authenticate to crates.io again (OIDC)
         id: auth-facade
-        uses: rust-lang/crates-io-auth-action@bbd81622f20ce9e2dd9622e3218b975523e45bbe # v1.0.4
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish finance-query
         run: cargo publish -p finance-query
