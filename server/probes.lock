@@ -745,6 +745,8 @@
       "fields": {
         "[]": "always",
         "[].amount": "always",
+        "[].amountHigh": "always",
+        "[].amountLow": "always",
         "[].assetDescription": "always",
         "[].disclosureDate": "always",
         "[].district": "always",
