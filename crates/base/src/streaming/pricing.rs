@@ -380,56 +380,51 @@ impl PricingData {
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
 pub struct PriceUpdate {
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "symbol"))]
-    pub id: String,
+    pub symbol: String,
     pub price: f64,
-    /// Milliseconds since the Unix epoch, `0` when not provided.
+    /// Milliseconds since the Unix epoch, absent when not provided.
     #[cfg_attr(
         feature = "dataframe",
-        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+        dataframe(datetime = "ms", rename = "timestamp")
     )]
-    pub time: i64,
+    pub timestamp_ms: Option<i64>,
     pub currency: String,
     pub exchange: String,
     pub quote_type: QuoteType,
     pub market_hours: MarketHoursType,
     pub change_percent: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(float))]
-    pub day_volume: i64,
+    pub day_volume: f64,
     pub day_high: f64,
     pub day_low: f64,
     pub change: f64,
     pub short_name: String,
-    /// Expiry as Unix seconds, `0` when not provided.
+    /// Expiry as Unix seconds, absent when not provided.
     #[cfg_attr(
         feature = "dataframe",
-        dataframe(date = "s", nonzero, rename = "expiration", only_if = "is_option_tick")
+        dataframe(date = "s", only_if = "is_option_tick")
     )]
-    pub expire_date: i64,
+    pub expiration: Option<i64>,
     pub open_price: f64,
     pub previous_close: f64,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
-    pub strike_price: f64,
+    pub strike_price: Option<f64>,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
-    pub underlying_symbol: String,
-    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_option_tick"))]
-    pub open_interest: i64,
+    pub underlying_symbol: Option<String>,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
-    pub options_type: OptionType,
+    pub open_interest: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
+    pub option_type: OptionType,
     pub mini_option: i64,
-    #[cfg_attr(feature = "dataframe", dataframe(float))]
-    pub last_size: i64,
+    pub last_size: f64,
     pub bid: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(float))]
-    pub bid_size: i64,
+    pub bid_size: f64,
     pub ask: f64,
-    #[cfg_attr(feature = "dataframe", dataframe(float))]
-    pub ask_size: i64,
+    pub ask_size: f64,
     pub price_hint: i64,
-    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_crypto_tick"))]
-    pub vol_24hr: i64,
-    #[cfg_attr(feature = "dataframe", dataframe(float, only_if = "is_crypto_tick"))]
-    pub vol_all_currencies: i64,
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
+    pub vol_24hr: f64,
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
+    pub vol_all_currencies: f64,
     #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub from_currency: String,
     #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
@@ -545,35 +540,35 @@ impl From<PricingData> for PriceUpdate {
             hint_scale(data.price_hint),
         );
         Self {
-            id: data.id,
+            symbol: data.id,
             price,
-            time: data.time,
+            timestamp_ms: (data.time != 0).then_some(data.time),
             currency: data.currency,
             exchange: data.exchange,
             quote_type: QuoteType::from(data.quote_type),
             market_hours: MarketHoursType::from(data.market_hours),
             change_percent: widen(data.change_percent),
-            day_volume: data.day_volume,
+            day_volume: data.day_volume as f64,
             day_high,
             day_low,
             change,
             short_name: data.short_name,
-            expire_date: data.expire_date,
+            expiration: (data.expire_date != 0).then_some(data.expire_date),
             open_price,
             previous_close,
-            strike_price,
-            underlying_symbol: data.underlying_symbol,
-            open_interest: data.open_interest,
-            options_type: OptionType::from(data.options_type as i32),
+            strike_price: (data.strike_price != 0.0).then_some(strike_price),
+            underlying_symbol: Some(data.underlying_symbol).filter(|s| !s.is_empty()),
+            open_interest: data.open_interest as f64,
+            option_type: OptionType::from(data.options_type as i32),
             mini_option: data.mini_option,
-            last_size: data.last_size,
+            last_size: data.last_size as f64,
             bid,
-            bid_size: data.bid_size,
+            bid_size: data.bid_size as f64,
             ask,
-            ask_size: data.ask_size,
+            ask_size: data.ask_size as f64,
             price_hint: data.price_hint,
-            vol_24hr: data.vol_24hr,
-            vol_all_currencies: data.vol_all_currencies,
+            vol_24hr: data.vol_24hr as f64,
+            vol_all_currencies: data.vol_all_currencies as f64,
             from_currency: data.from_currency,
             last_market: data.last_market,
             circulating_supply: data.circulating_supply,
@@ -700,12 +695,12 @@ mod tests {
     #[test]
     fn price_update_maps_enums_and_fields() {
         let update = PriceUpdate::from(sample());
-        assert_eq!(update.id, "AAPL");
+        assert_eq!(update.symbol, "AAPL");
         assert_eq!(update.price, 189.5);
         assert_eq!(update.quote_type, QuoteType::Equity);
         assert_eq!(update.market_hours, MarketHoursType::PostMarket);
-        assert_eq!(update.options_type, OptionType::Put);
-        assert_eq!(update.day_volume, 51_234_567);
+        assert_eq!(update.option_type, OptionType::Put);
+        assert_eq!(update.day_volume, 51_234_567.0);
         assert_eq!(update.market_cap, 2.9e12);
     }
 

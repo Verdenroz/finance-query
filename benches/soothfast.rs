@@ -1956,7 +1956,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
         AlertRule::new("AAPL", AlertCondition::CrossesBelow(174.0)).repeating(),
         AlertRule::new("AAPL", AlertCondition::PriceAbove(180.0)),
         AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(1.0)).repeating(),
-        AlertRule::new("MSFT", AlertCondition::VolumeAbove(10_000_000)).repeating(),
+        AlertRule::new("MSFT", AlertCondition::VolumeAbove(10_000_000.0)).repeating(),
     ];
     let updates = (0..32)
         .map(|i| {

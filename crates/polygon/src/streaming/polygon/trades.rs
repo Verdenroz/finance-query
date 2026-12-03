@@ -68,7 +68,7 @@ pub(crate) fn to_tick(msg: PolygonMessage) -> Option<TradeTick> {
         exchange: trade.x,
         conditions: trade.c.unwrap_or_default(),
         trade_id: trade.i,
-        time: trade.t.unwrap_or_default(),
+        timestamp_ms: trade.t,
     }))
 }
 

@@ -64,7 +64,7 @@ pub(crate) fn to_book(msg: PolygonMessage) -> Option<OrderBookUpdate> {
         bids,
         asks,
         exchange: book.x,
-        time: book.t.unwrap_or_default(),
+        timestamp_ms: book.t,
     }))
 }
 

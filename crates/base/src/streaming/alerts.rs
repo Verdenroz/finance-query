@@ -35,7 +35,7 @@ pub enum AlertCondition {
     /// Percent change from the previous close is at or below the threshold.
     PercentChangeBelow(f64),
     /// Day volume is at or above the threshold.
-    VolumeAbove(i64),
+    VolumeAbove(f64),
 }
 
 /// Which predicate an [`AlertCondition`] applies, without its threshold.
@@ -72,7 +72,7 @@ impl AlertConditionKind {
             Self::PriceBelow => AlertCondition::PriceBelow(value),
             Self::PercentChangeAbove => AlertCondition::PercentChangeAbove(value),
             Self::PercentChangeBelow => AlertCondition::PercentChangeBelow(value),
-            Self::VolumeAbove => AlertCondition::VolumeAbove(value as i64),
+            Self::VolumeAbove => AlertCondition::VolumeAbove(value),
         }
     }
 
@@ -149,7 +149,7 @@ impl AlertCondition {
             | Self::PriceBelow(t)
             | Self::PercentChangeAbove(t)
             | Self::PercentChangeBelow(t) => t,
-            Self::VolumeAbove(t) => t as f64,
+            Self::VolumeAbove(t) => t,
         }
     }
 
@@ -320,14 +320,14 @@ impl AlertEvaluator {
 
     /// Feed one tick, returning the alerts it triggered.
     pub fn evaluate(&mut self, update: &PriceUpdate) -> Vec<AlertEvent> {
-        if !self.watched.contains(&update.id) {
+        if !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
-        let previous = self.last_price.get(&update.id).copied();
+        let previous = self.last_price.get(&update.symbol).copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.id {
+            if state.rule.symbol != update.symbol {
                 continue;
             }
             let holds = state.rule.condition.holds(update, previous);
@@ -348,10 +348,10 @@ impl AlertEvaluator {
         // Heartbeats and other priceless ticks must not poison the crossing
         // history with a zero.
         if update.price != 0.0 {
-            match self.last_price.get_mut(&update.id) {
+            match self.last_price.get_mut(&update.symbol) {
                 Some(last) => *last = update.price,
                 None => {
-                    self.last_price.insert(update.id.clone(), update.price);
+                    self.last_price.insert(update.symbol.clone(), update.price);
                 }
             }
         }
@@ -413,7 +413,7 @@ where
 ///     .alerts([AlertRule::new("AAPL", AlertCondition::CrossesAbove(200.0))]);
 ///
 /// while let Some(alert) = alerts.next().await {
-///     println!("{} crossed at {}", alert.update.id, alert.update.price);
+///     println!("{} crossed at {}", alert.update.symbol, alert.update.price);
 /// }
 /// # Ok(())
 /// # }
@@ -434,7 +434,7 @@ mod tests {
 
     fn tick(symbol: &str, price: f64) -> PriceUpdate {
         PriceUpdate {
-            id: symbol.to_string(),
+            symbol: symbol.to_string(),
             price,
             ..Default::default()
         }
@@ -505,9 +505,9 @@ mod tests {
         assert_eq!(pct.evaluate(&update).len(), 1);
 
         let mut vol =
-            AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000))]);
+            AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000.0))]);
         let mut update = tick("AAPL", 11.0);
-        update.day_volume = 1_500;
+        update.day_volume = 1_500.0;
         assert_eq!(vol.evaluate(&update).len(), 1);
     }
 
@@ -519,7 +519,7 @@ mod tests {
         ]);
         let fired = evaluator.evaluate(&tick("NVDA", 20.0));
         assert_eq!(fired.len(), 1);
-        assert_eq!(fired[0].update.id, "NVDA");
+        assert_eq!(fired[0].update.symbol, "NVDA");
         assert_eq!(evaluator.symbols(), vec!["AAPL", "NVDA"]);
     }
 
@@ -572,7 +572,7 @@ mod tests {
             assert_eq!(round_tripped, condition);
         }
 
-        let volume = AlertCondition::VolumeAbove(1_000);
+        let volume = AlertCondition::VolumeAbove(1_000.0);
         assert_eq!(volume.kind(), AlertConditionKind::VolumeAbove);
         assert_eq!(volume.kind().with_value(volume.threshold()), volume);
     }
@@ -609,6 +609,6 @@ mod tests {
 
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0].update.price, 151.0);
-        assert_eq!(alerts[0].update.id, "AAPL");
+        assert_eq!(alerts[0].update.symbol, "AAPL");
     }
 }

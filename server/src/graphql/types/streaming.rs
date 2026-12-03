@@ -9,35 +9,35 @@ use serde::Deserialize;
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlPriceUpdate {
-    pub id: String,
+    pub symbol: String,
     pub price: f64,
-    pub time: i64,
+    pub timestamp_ms: Option<i64>,
     pub currency: String,
     pub exchange: String,
     pub quote_type: String,
     pub market_hours: String,
     pub change_percent: f64,
-    pub day_volume: i64,
+    pub day_volume: f64,
     pub day_high: f64,
     pub day_low: f64,
     pub change: f64,
     pub short_name: String,
-    pub expire_date: i64,
+    pub expiration: Option<i64>,
     pub open_price: f64,
     pub previous_close: f64,
-    pub strike_price: f64,
-    pub underlying_symbol: String,
-    pub open_interest: i64,
-    pub options_type: String,
+    pub strike_price: Option<f64>,
+    pub underlying_symbol: Option<String>,
+    pub open_interest: f64,
+    pub option_type: String,
     pub mini_option: i64,
-    pub last_size: i64,
+    pub last_size: f64,
     pub bid: f64,
-    pub bid_size: i64,
+    pub bid_size: f64,
     pub ask: f64,
-    pub ask_size: i64,
+    pub ask_size: f64,
     pub price_hint: i64,
-    pub vol_24hr: i64,
-    pub vol_all_currencies: i64,
+    pub vol_24hr: f64,
+    pub vol_all_currencies: f64,
     pub from_currency: String,
     pub last_market: String,
     pub circulating_supply: f64,
@@ -47,9 +47,9 @@ pub struct GqlPriceUpdate {
 impl From<PriceUpdate> for GqlPriceUpdate {
     fn from(u: PriceUpdate) -> Self {
         Self {
-            id: u.id,
+            symbol: u.symbol,
             price: u.price,
-            time: u.time,
+            timestamp_ms: u.timestamp_ms,
             currency: u.currency,
             exchange: u.exchange,
             quote_type: format!("{:?}", u.quote_type),
@@ -60,13 +60,13 @@ impl From<PriceUpdate> for GqlPriceUpdate {
             day_low: u.day_low,
             change: u.change,
             short_name: u.short_name,
-            expire_date: u.expire_date,
+            expiration: u.expiration,
             open_price: u.open_price,
             previous_close: u.previous_close,
             strike_price: u.strike_price,
             underlying_symbol: u.underlying_symbol,
             open_interest: u.open_interest,
-            options_type: format!("{:?}", u.options_type),
+            option_type: format!("{:?}", u.option_type),
             mini_option: u.mini_option,
             last_size: u.last_size,
             bid: u.bid,
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn volume_thresholds_round_trip_through_the_float_input() {
         let rule: AlertRule = input(GqlAlertConditionKind::VolumeAbove, 1_000.0, false).into();
-        assert_eq!(rule.condition, AlertCondition::VolumeAbove(1_000));
+        assert_eq!(rule.condition, AlertCondition::VolumeAbove(1_000.0));
         assert_eq!(
             (
                 GqlAlertConditionKind::from(rule.condition.kind()),

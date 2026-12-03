@@ -222,7 +222,7 @@ mod tests {
         handle_text_message(&frame(&encoded), &tx).unwrap();
 
         let update = rx.recv().await.unwrap();
-        assert_eq!(update.id, "NVDA");
+        assert_eq!(update.symbol, "NVDA");
         assert_eq!(update.quote_type, QuoteType::Equity);
     }
 
