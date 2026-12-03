@@ -55,9 +55,9 @@ services:
     deploy:
       resources:
         limits:
-          # The MCP image is built with translation-offline too: tool calls
-          # with a `lang` param load a small per-language opus-mt model
-          # in-process (~80-210 MB each).
+          # The MCP image is built with `translation`: tool calls with a
+          # `lang` param load a small per-language opus-mt model in-process
+          # (~80-210 MB each).
           cpus: "2.0"
           memory: 2G
         reservations:
