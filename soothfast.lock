@@ -52,7 +52,7 @@
     "finance_query::crypto::CoinQuote": "dcbcc73e7eede1c1",
     "finance_query::defi::ProtocolTvl": "d2e36ca17b9fb6df",
     "finance_query::error::ErrorCategory": "097d7603a22d9d23",
-    "finance_query::error::FinanceError": "85f95ada1ac1a455",
+    "finance_query::error::FinanceError": "3465b538fb7db697",
     "finance_query::feeds::FeedEntry": "f60087138cf75ba4",
     "finance_query::fred::MacroObservation": "595120f2e5f50242",
     "finance_query::fred::MacroSeries": "92381598f79241e0",
