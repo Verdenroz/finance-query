@@ -68,9 +68,7 @@ jobs:
               - 'crates/**'
               - 'server/**'
               - 'mcp/**'
-              - 'crates/derive/**'
-              - 'crates/types/**'
-              - 'crates/backtesting/**'
+              - 'docs/**'
               - 'benches/**'
               - 'tests/**'
               - 'fuzz/**'
@@ -83,9 +81,6 @@ jobs:
               - 'src/**'
               - 'crates/**'
               - 'server/**'
-              - 'crates/derive/**'
-              - 'crates/types/**'
-              - 'crates/backtesting/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '!server/CHANGELOG.md'
@@ -93,16 +88,12 @@ jobs:
               - 'src/**'
               - 'crates/**'
               - 'mcp/**'
-              - 'crates/derive/**'
-              - 'crates/types/**'
-              - 'crates/backtesting/**'
               - 'Cargo.toml'
               - '!mcp/CHANGELOG.md'
               - 'Cargo.lock'
             fuzz:
               - 'src/**'
               - 'crates/**'
-              - 'crates/types/**'
               - 'fuzz/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
@@ -122,10 +113,10 @@ jobs:
               - 'Cargo.lock'
             fuzz_inputs:
               - 'fuzz/**'
-              - 'crates/**'
+              - 'src/**'
+              - 'crates/base/**'
+              - 'crates/congress/**'
               - 'crates/types/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
               - '.github/workflows/ci.yml'
             deploy_config:
               - 'Caddyfile'
@@ -175,7 +166,7 @@ jobs:
           shared-key: clippy
           save-if: ${{ github.ref == 'refs/heads/master' }}
       # `full` excludes translation-offline (native CTranslate2 build,
-      # covered by the Docker jobs instead).
+      # no CI job builds it).
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings
       - name: Check server
@@ -253,7 +244,7 @@ jobs:
           key: soothfast-tests-${{ github.sha }}
           restore-keys: soothfast-tests-
       # `full` excludes translation-offline (native CTranslate2 build,
-      # covered by the Docker jobs instead). Doc tests run here too, scoped like the rest.
+      # no CI job builds it). Doc tests run here too, scoped like the rest.
       - name: Run unit and doc tests (full features)
         run: cargo soothfast test ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--all' }} --features finance-query/full
       - name: Save stored test passes
@@ -375,7 +366,6 @@ jobs:
           name: finance-query-linux-x86_64
           path: |
             target/release/finance-query-server
-            target/release/fq
             target/release/fq-mcp
           if-no-files-found: error
 
