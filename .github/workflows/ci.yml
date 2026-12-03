@@ -383,8 +383,20 @@ jobs:
   build-check-features:
     name: Build Check (features)
     runs-on: ubuntu-latest
-    needs: [changes, fmt, clippy]
+    needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.features == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            features: translation alphavantage polygon fmp fred crypto worldbank
+          - shard: 2
+            features: dataframe fiscaldata bls frankfurter binance kraken finra
+          - shard: 3
+            features: backtesting openfigi defi gdelt cftc nasdaq wikipedia
+          - shard: 4
+            features: sentiment indicators risk secftd housetrades senatetrades
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -392,17 +404,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: check-lib-features
+          shared-key: check-lib-features-${{ matrix.shard }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Check lib (each feature alone)
         env:
-          FEATURES: >-
-            alphavantage polygon fmp fred crypto worldbank fiscaldata bls frankfurter
-            binance kraken finra openfigi defi gdelt cftc nasdaq wikipedia
-            secftd housetrades senatetrades indicators risk dataframe backtesting sentiment translation
+          FEATURES: ${{ matrix.features }}
         run: |
           for f in $FEATURES; do
             echo "::group::--features $f"
