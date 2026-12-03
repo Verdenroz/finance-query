@@ -5,14 +5,214 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v3.4.0)
+## [4.0.0] - 2026-12-02
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The library is split into a facade and 22 crates under `crates/`:
+`finance-query-types`, `finance-query-base`, `finance-query-backtesting`,
+`finance-query-derive` and one crate per provider. `finance-query` re-exports
+them at the paths 3.4 used, so a dependency on `finance-query` alone still
+works and the feature names are unchanged. DataFrames are reworked so a frame
+means the same thing whichever provider or feature set produced it: time
+columns are typed, closed sets are `Enum` columns, per-symbol frames carry a
+`symbol` key, and statement metrics use one snake_case vocabulary. Units
+follow one rule: a name containing `pct` or `percent` holds percent points
+(`15.0` is 15%), and a name without it holds a fraction. Volumes are `f64`
+everywhere, streaming prices are `f64`, and backtest outputs are fractions
+with renamed fields. Polars moves to 0.55. REST, GraphQL and MCP follow the
+library names.
+
+### ⬆️ Upgrade notes
+
+Most changes are compile errors or renamed columns, so the compiler or a
+failing column lookup finds them. The value changes that do not fail to
+compile are the percent and fraction ones; check those by hand.
+
+**Crates and build**
+
+- Nothing changes for a dependency on `finance-query`. A crate that
+  depended on `finance-query-types`, `finance-query-derive` or
+  `finance-query-backtesting` directly keeps the same package names. The
+  other crates are new on crates.io and are not meant to be depended on
+  directly.
+- The MCP server moved from `finance-query-mcp/` to `mcp/`. A local `.env`
+  for it now lives at `mcp/.env`.
+- polars is re-exported, so a project that depends on polars directly moves
+  to 0.55 (`polars = { version = "0.55", ... }`). A lazy `collect()` now
+  works inside `#[tokio::main]` because the `streaming` feature is on; on a
+  `current_thread` runtime such as `#[tokio::test]`, run it in
+  `spawn_blocking` (#772).
+- `finance-query-derive` no longer exports the `FieldsInit` derive (#806).
+
+**Constructing models**
+
+- Build `#[non_exhaustive]` models with `finance_query::init!`, which takes
+  struct-literal syntax and works from any crate. It requires every field,
+  like a struct literal; write `..Default::default()` or another base to
+  leave fields out (#806, #812).
+
+```rust
+let q = init!(ForexQuote { symbol, bid, ..Default::default() });
+```
+
+- `Operation` gains `EconomicReleaseDates`, `EconomicLatestObservation`
+  (`fred`), `AnalystEstimates`, `AnalystRecommendations` (`fmp`) and
+  `SymbolSentiment` (`polygon`). An exhaustive `match` on `Operation` with
+  those features enabled needs new arms. A set whose `ECONOMIC` route
+  returns release dates from a provider other than FRED now uses that
+  provider's dates (#807).
+
+**Types**
+
+- `Candle.volume` and `StrategyContext::volume()` are `f64`, as are volume,
+  open interest and bid/ask size on `Price`, `SummaryDetail`, `Quote`,
+  `ScreenerQuote`, `ChartMeta`, `OptionContract` and `FuturesQuote`. Sum
+  into an `f64`. JSON volume serializes as `1234.0`, and the GraphQL
+  `volume` fields are `Float` (#808, #904).
+- `PriceUpdate` and `AlertEvent` price fields are `f64`. Yahoo's `f32` values
+  are widened by their shortest decimal form, so `189.98` stays `189.98`
+  (#740).
+- `FormattedValue.fmt` and `long_fmt` are `Option<Box<str>>`. Read them with
+  `value.fmt.as_deref()` (#751).
+- The `QuoteSummaryResponse` modules are `Option<Box<T>>`. Read them with
+  `response.price.as_deref()`; a `match` on `Some(price)` binds a `Box`
+  (#904).
+- Eight `summaryDetail` fields that were `serde_json::Value` are `f64`, and
+  four date fields on `SummaryDetail` and `DefaultKeyStatistics` are typed.
+  With `Raw` or `Pretty` formatting those four serialize as a bare integer or
+  the `fmt` string, not Yahoo's `{raw, fmt}` object. `QuarterlyEarnings`
+  `difference` and `surprise_pct` are `f64` (#762, #904).
+- `FinancialStatement.statement_type` and `frequency` are the `StatementType`
+  and `Frequency` enums, not `String`; compare with
+  `StatementType::Income` (#903).
+- Batch response fields and `BatchQuotesAs` are `finance_query::IndexMap` in
+  the order the symbols were requested, instead of `HashMap`. Use
+  `shift_remove` to keep the order. `FinancialStatement.statement`,
+  `CompanyFacts` maps and backtest `by_year` and `by_month` are `BTreeMap`.
+  `PortfolioResult.symbols` and `AllocationSnapshot.positions` are
+  `IndexMap` (#745, #903).
+- `Market::grouped_daily`, `crypto_grouped_daily` and `forex_grouped_daily`
+  return `GroupedBars`, which derefs to the old `Vec<(String, Candle)>` and
+  adds `to_dataframe()` (#900).
+- `TreasuryYield.date` is `YYYY-MM-DD`, and `fred::treasury_yields` returns
+  rows oldest first, so the latest row is `yields.last()`. REST follows the
+  library; GraphQL and MCP stay newest first (#759).
+- The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
+  `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
+  in percent points (#904).
+
+**Percent points and fractions**
+
+- Stop multiplying by 100 on these Yahoo fields, which are now percent
+  points: `EarningsSurprise.surprise_percent` from Yahoo (#747); and, in
+  `quoteSummary`, earnings history `surprise_percent`, institution and fund
+  `pct_held` and `pct_change`, major holders, key statistics
+  `held_percent_*`, `short_percent_of_float` and `shares_percent_shares_out`,
+  net share purchase activity, top holdings, fund and equity performance
+  returns, and the screener moving-average change percents. ETF holding
+  `weight` stays a fraction. REST, GraphQL and MCP change the same way
+  (#904).
+- Backtest outputs are fractions (`0.05` is 5%). Fields whose value changed
+  are renamed so old code fails to compile; multiply by 100 where you
+  printed percents (#741):
+
+| 3.4 | 4.0 |
+|---|---|
+| `total_return_pct`, `annualized_return_pct` | `total_return`, `annualized_return` |
+| `avg_trade_return_pct`, `avg_win_pct`, `avg_loss_pct` | `avg_trade_return`, `avg_win_return`, `avg_loss_return` |
+| `Trade.return_pct` | `net_return` |
+| `benchmark_return_pct`, `buy_and_hold_return_pct` | `benchmark_return`, `buy_and_hold_return` |
+| `BenchmarkMetrics.alpha` | `jensens_alpha` |
+| `MonteCarloResult.total_return` | `total_return_dist` |
+| `Position::unrealized_return_pct()` | `unrealized_return()` |
+| `max_drawdown_pct`, `EquityPoint.drawdown_pct`, `time_in_market_pct` | `max_drawdown`, `drawdown`, `time_in_market` (same value) |
+| `max_drawdown_percentage()` | removed; use `max_drawdown * 100.0` |
+| REST and GraphQL `totalReturnPct`, `annualizedReturnPct`, `avgTradeReturnPct`, `avgWinPct`, `avgLossPct`, `returnPct`, `maxDrawdownPct`, `drawdownPct`, `timeInMarketPct` | `totalReturn`, `annualizedReturn`, `avgTradeReturn`, `avgWinReturn`, `avgLossReturn`, `netReturn`, `maxDrawdown`, `drawdown`, `timeInMarket` |
+
+- Backtest inputs that held fractions under a `_pct` name are renamed `_rate`
+  or `_fraction`, with no aliases in the library, REST, GraphQL or MCP
+  (#914):
+
+| 3.4 | 4.0 |
+|---|---|
+| `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct` | `commission_rate`, `slippage_rate`, `spread_rate`, `transaction_tax_rate` |
+| `maintenance_margin_pct` | `maintenance_margin_rate` |
+| `stop_loss_pct`, `take_profit_pct`, `trailing_stop_pct` | `stop_loss_rate`, `take_profit_rate`, `trailing_stop_rate` |
+| `bracket_stop_loss_pct`, `bracket_take_profit_pct`, `bracket_trailing_stop_pct` | `bracket_stop_loss_rate`, `bracket_take_profit_rate`, `bracket_trailing_stop_rate` |
+| `trail_pct` (`TrailingStop`, `TrailingTakeProfit`) | `trail_rate` |
+| `position_size_pct` | `position_size_fraction` |
+| `PositionSizing::Atr` `risk_pct` | `risk_fraction` |
+| `PositionSizing::VolatilityTarget` `target_vol_pct` | `target_vol` |
+
+**Statements**
+
+- Statement metric keys are one snake_case vocabulary across providers, built
+  from Yahoo's names with Yahoo's signs: `TotalRevenue` and `totalRevenue`
+  become `total_revenue`. This reaches the library, `/v2/financials`,
+  GraphQL, MCP and the SDKs, and the `metrics` filter matches exactly, so
+  `?metrics=TotalRevenue,NetIncome` becomes
+  `?metrics=total_revenue,net_income`. Keys with no shared name keep the
+  provider's name in snake_case (#784).
+- Statement frames name metrics in snake_case and type `date` as `Date`
+  (#758).
+
+**DataFrames**
+
+- Time columns are typed. Epoch `i64` and string date columns become `Date`
+  or `Datetime(us, UTC)` across quotes, charts, dividends, splits, backtest
+  equity and trades, streams, filings, economic, corporate and discovery
+  frames. Filter with a typed literal (#759, #762, #764):
+
+```rust
+let cutoff = lit((Utc::now() - Duration::days(30)).timestamp_micros())
+    .cast(DataType::Datetime(TimeUnit::Microseconds, Some(TimeZone::UTC)));
+df.lazy().filter(col("timestamp").gt_eq(cutoff));
+```
+
+- Closed sets are `Enum` columns with lowercase snake_case values (`call`,
+  `long`, `mutual_fund`, `quarterly`) instead of strings in each frame's own
+  spelling. Cast to `String` to read them as text. Provider columns are
+  `Categorical`. Frames no longer change shape with Cargo features:
+  `CalendarEvent` always has `name` and `series_id`, and news frames always
+  have the sentiment columns, null when the feature is off (#903).
+- Chart and options frames lead with a `symbol` column, and daily or longer
+  chart frames add an exchange-local `date` next to the UTC `timestamp`.
+  Option-only and crypto-only stream columns are null for other quote
+  types (#900).
+- Stream frames: `id` and `contract_symbol` are `symbol`, `time` is
+  `timestamp`, `underlying` is `underlying_symbol`, `expire_date` is an
+  `expiration` `Date`, and size and volume columns are `f64`. Alert frames
+  lead with `symbol`, drop `update_id`, and `update_time` is
+  `update_timestamp` (#900).
+- Column renames (#779, #904):
+
+| 3.4 | 4.0 |
+|---|---|
+| `timestamp_ms` (`StockBar`) | `timestamp` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `date` on yearly and quarterly financials and earnings | `year`, `quarter` |
+| `earnings_earnings_*`, `aroon_aroon_*` | `earnings_*`, `aroon_*` |
+| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `bull_power`, `bear_power` |
+| `week_52_change`, `sand_p_52_week_change` | `fifty_two_week_change_percent`, `sp500_fifty_two_week_change_percent` |
+| `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
+| `address1` to `address3`, `sector_disp`, `industry_disp`, `volume24_hr` | `address_line1` to `address_line3`, `sector_display`, `industry_display`, `volume_24h` |
+
+  `SecFiling.epoch_date` is gone from the frame.
+- `SparkData` frames order their columns `close`, `timestamp`, `symbol`.
+  Select by name, not position (#798).
+- Batch frames follow the requested symbol order instead of sorting by
+  symbol (#745).
+
+**REST, GraphQL and MCP**
+
+- Each rename and unit change above applies to the matching route, field and
+  tool parameter on all three surfaces, without aliases.
+- Cached statements are keyed `financials-v2`, so none are served under the
+  old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
