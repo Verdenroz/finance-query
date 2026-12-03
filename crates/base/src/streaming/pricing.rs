@@ -403,12 +403,15 @@ pub struct PriceUpdate {
         feature = "dataframe",
         dataframe(date = "s", only_if = "is_option_tick")
     )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub expiration: Option<i64>,
     pub open_price: f64,
     pub previous_close: f64,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub strike_price: Option<f64>,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub open_interest: f64,
