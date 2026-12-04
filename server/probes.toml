@@ -267,8 +267,11 @@ assert = [
   "[].announcementDate exists",
 ]
 
+# CoinGecko's keyless API rate-limits shared runners, so a 429 on its probes
+# is a skip, not a failure.
 [[probe]]
 name = "crypto-coins"
+skip_status = 429
 path = "/v2/crypto/coins?count=10"
 assert = ["[].currentPrice > 0"]
 
@@ -465,23 +468,27 @@ path = "/v2/fred/series/FEDFUNDS"
 
 [[probe]]
 name = "crypto-coin"
+skip_status = 429
 path = "/v2/crypto/coins/bitcoin"
 assert = ["currentPrice > 0"]
 
 [[probe]]
 name = "crypto-global"
+skip_status = 429
 path = "/v2/crypto/global"
 assert = ["totalMarketCapUsd > 0"]
 
 [[probe]]
 name = "crypto-search"
 shape = false
+skip_status = 429
 path = "/v2/crypto/search?query=bitcoin"
 assert = ["[].id exists"]
 
 [[probe]]
 name = "crypto-trending"
 shape = false
+skip_status = 429
 path = "/v2/crypto/trending"
 
 [[probe]]
