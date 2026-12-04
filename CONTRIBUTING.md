@@ -90,7 +90,7 @@ Yahoo Finance and CoinGecko require no keys.
 
 ```bash
 make help              # list all available targets
-prek                   # fmt + clippy + check (same as CI)
+prek                   # fmt on commit, clippy --workspace (no features) on push
 make fix               # auto-fix formatting and clippy issues
 make test              # test what changed since master, skipping cached passes
 make test FEATURES=fmp # the same, building only the features you touch
@@ -106,15 +106,15 @@ Or directly with Cargo:
 ```bash
 cargo test -p finance-query                      # library unit tests
 cargo test -- --ignored                          # network integration tests
-cargo test --doc --all-features                  # doctests
-cargo clippy --all-targets --all-features -- -D warnings
+cargo test --workspace --doc --features finance-query/full  # doctests
+cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings  # CI form of lint
 ```
 
 **Test categories:**
 
 - **Unit tests** — fast, no network, run by default.
 - **Integration tests** — marked `#[ignore = "requires network access"]`, make real API calls, require provider env vars.
-- **Doctests** — `no_run` examples in the public API; compiled with `--all-features`.
+- **Doctests** — `no_run` examples in the public API; compiled with `--features finance-query/full`.
 
 All tests must pass before a PR is merged.
 
@@ -133,9 +133,9 @@ Developer experience and maintainability are the two goals every change is weigh
 ## Code Style
 
 - Run `cargo fmt --all` before committing. CI enforces formatting.
-- Run `cargo clippy --all-targets --all-features -- -D warnings`. All warnings are errors in CI.
+- Run `cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings`. All warnings are errors in CI. The `prek` pre-push hook runs a narrower `cargo clippy --workspace` with no features, so passing it does not mean CI passes.
 - Public API items must have doc comments (`///`). See existing items for tone and style.
-- Every `rust` code block in `docs/library/*.md` must have a corresponding test in `tests/doc_<filename>.rs`.
+- Every `rust` code block in `docs/library/*.md` is compiled by a generated test in `tests/soothfast_docs/`. After editing Rust blocks, run `cargo soothfast docs gen-tests -p finance-query`.
 - No `unwrap()` or `expect()` in library code outside of tests — use `?` and `FinanceError`.
 - Prefer small, focused commits. One logical change per commit.
 
@@ -182,4 +182,4 @@ security: pin GitHub Actions to commit SHAs
 
 Releases are managed by the project maintainer. If you believe a bug fix warrants a release, comment on the relevant issue.
 
-Library releases (`finance-query` crate) follow semver. CLI releases (`fq`) are versioned independently. Both are published automatically via CI when a version tag is pushed.
+Library releases (`finance-query` crate) follow semver and are published automatically via CI when a version tag is pushed. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
