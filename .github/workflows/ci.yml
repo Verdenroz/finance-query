@@ -330,8 +330,8 @@ jobs:
     name: Test Suite (network)
     runs-on: ubuntu-latest
     needs: changes
-    # Live providers are too slow and flaky for PRs; master and the nightly run cover them.
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'push' && needs.changes.outputs.rust == 'true'))
+    # Live providers fail on upstream outages, which must not turn a master push red.
+    if: always() && github.event_name == 'schedule'
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -353,7 +353,7 @@ jobs:
         run: cargo nextest run --workspace --profile ci-network --run-ignored ignored-only
 
   # Keeps the "Test Suite" required-status-check name stable across the
-  # split. The network job is skipped on pull requests. `always()` matters: without it a sub-job failure cascades
+  # split. The network job runs on the nightly schedule only. `always()` matters: without it a sub-job failure cascades
   # this to skipped, and GitHub treats a skipped required check as passing.
   test:
     name: Test Suite
