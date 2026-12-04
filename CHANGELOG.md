@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Read Treasury yields from the CSV archive (#925)
+- probes: Skip CoinGecko probes on rate limits (#923)
 - derive: Default cfg-gated fields in init! (#854)
 - Build the hosted MCP image with backtesting (#777)
 - Cap Loki retention at 48h, drop log noise (#778)
@@ -96,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📝 Documentation
 
+- Fix contributor docs drift after crate split (#920)
 - Bind public paths only (#858)
 - Point non_exhaustive construction at init! (#810)
 - Bind response types on provider pages (#782)
@@ -106,6 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
+- Bump the all-dependencies group across 1 directory with 9 updates (#912)
 - Bump soothfast to 0.12.0 (#821)
 - Bump soothfast to 0.11.0 (#809)
 - Bump soothfast to 0.10.0 (#789)
@@ -120,6 +124,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Bump step-security/harden-runner from 2.21.1 to 2.23.0 (#896)
+- Bump taiki-e/install-action from 2.86.7 to 2.90.8 (#895)
+- Bump ossf/scorecard-action from 2.4.4 to 2.6.0 (#898)
+- Bump actions/labeler from 6.1.0 to 7.0.0 (#897)
+- Bump rust-lang/crates-io-auth-action from 1.0.4 to 1.0.6 (#894)
 - Turn alloc snapshot claims into budgets (#913)
 - Bump soothfast to 0.14.1, gate the server on its own changes (#911)
 - Bump soothfast to 0.13.2 (#908)

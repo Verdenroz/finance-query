@@ -1,6 +1,7 @@
 name: Prune Stale Caches
 
-# Runs after CI finishes on master, plus a weekly sweep for caches from
+# Runs after every non-cancelled CI run on master (a red master still piles up
+# superseded generations), plus a weekly sweep for caches from
 # other master-only workflows. Covers every ref, not just master, since PR
 # branches accumulate most of the stale generations.
 # workflow_run only fires for master's own runs, so fork PRs can't trigger
@@ -21,7 +22,7 @@ jobs:
   prune:
     name: Prune superseded rust-cache generations
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     permissions:
       contents: read
       actions: write
