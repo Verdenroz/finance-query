@@ -123,8 +123,8 @@ components:
         - type: object
           properties:
             volumeAbove:
-              type: integer
-              format: int64
+              type: number
+              format: double
           required:
             - volumeAbove
           additionalProperties: false
@@ -218,14 +218,14 @@ components:
           type: number
           format: double
         askSize:
-          type: integer
-          format: int64
+          type: number
+          format: double
         bid:
           type: number
           format: double
         bidSize:
-          type: integer
-          format: int64
+          type: number
+          format: double
         change:
           type: number
           format: double
@@ -244,38 +244,35 @@ components:
           type: number
           format: double
         dayVolume:
-          type: integer
-          format: int64
+          type: number
+          format: double
         exchange:
           type: string
-        expireDate:
-          description: "Expiry as Unix seconds, `0` when not provided."
+        expiration:
+          description: "Expiry as Unix seconds, absent when not provided."
           type: integer
           format: int64
         fromCurrency:
           type: string
-        id:
-          type: string
         lastMarket:
           type: string
         lastSize:
-          type: integer
-          format: int64
+          type: number
+          format: double
         marketCap:
           type: number
           format: double
         marketHours:
           $ref: "#/components/schemas/MarketHoursType"
         miniOption:
-          type: integer
-          format: int64
+          type: boolean
         openInterest:
-          type: integer
-          format: int64
+          type: number
+          format: double
         openPrice:
           type: number
           format: double
-        optionsType:
+        optionType:
           $ref: "#/components/schemas/OptionType"
         previousClose:
           type: number
@@ -285,7 +282,8 @@ components:
           format: double
         priceHint:
           type: integer
-          format: int64
+          format: int32
+          minimum: 0
         quoteType:
           $ref: "#/components/schemas/pricing_QuoteType"
         shortName:
@@ -293,22 +291,23 @@ components:
         strikePrice:
           type: number
           format: double
-        time:
-          description: "Milliseconds since the Unix epoch, `0` when not provided."
+        symbol:
+          type: string
+        timestampMs:
+          description: "Milliseconds since the Unix epoch, absent when not provided."
           type: integer
           format: int64
         underlyingSymbol:
           type: string
         vol24hr:
-          type: integer
-          format: int64
+          type: number
+          format: double
         volAllCurrencies:
-          type: integer
-          format: int64
+          type: number
+          format: double
       required:
-        - id
+        - symbol
         - price
-        - time
         - currency
         - exchange
         - quoteType
@@ -319,13 +318,10 @@ components:
         - dayLow
         - change
         - shortName
-        - expireDate
         - openPrice
         - previousClose
-        - strikePrice
-        - underlyingSymbol
         - openInterest
-        - optionsType
+        - optionType
         - miniOption
         - lastSize
         - bid

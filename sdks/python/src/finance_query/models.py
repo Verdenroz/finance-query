@@ -531,22 +531,22 @@ class GqlCotObservation:
 broken down by trader category."""
 
     report_date: str
-    managed_money_long: int | None = None
-    managed_money_short: int | None = None
-    managed_money_spread: int | None = None
-    nonreportable_long: int | None = None
-    nonreportable_short: int | None = None
-    open_interest: int | None = None
-    other_reportable_long: int | None = None
-    other_reportable_short: int | None = None
-    other_reportable_spread: int | None = None
-    producer_merchant_long: int | None = None
-    producer_merchant_short: int | None = None
-    swap_dealer_long: int | None = None
-    swap_dealer_short: int | None = None
-    swap_dealer_spread: int | None = None
-    total_reportable_long: int | None = None
-    total_reportable_short: int | None = None
+    managed_money_long: float | None = None
+    managed_money_short: float | None = None
+    managed_money_spread: float | None = None
+    nonreportable_long: float | None = None
+    nonreportable_short: float | None = None
+    open_interest: float | None = None
+    other_reportable_long: float | None = None
+    other_reportable_short: float | None = None
+    other_reportable_spread: float | None = None
+    producer_merchant_long: float | None = None
+    producer_merchant_short: float | None = None
+    swap_dealer_long: float | None = None
+    swap_dealer_short: float | None = None
+    swap_dealer_spread: float | None = None
+    total_reportable_long: float | None = None
+    total_reportable_short: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "managed_money_long": "managedMoneyLong",

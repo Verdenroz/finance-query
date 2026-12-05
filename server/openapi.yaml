@@ -7220,56 +7220,56 @@ components:
       type: object
       properties:
         managedMoneyLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         managedMoneyShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
         managedMoneySpread:
-          type: integer
-          format: int64
+          type: number
+          format: double
         nonreportableLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         nonreportableShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
         openInterest:
-          type: integer
-          format: int64
+          type: number
+          format: double
         otherReportableLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         otherReportableShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
         otherReportableSpread:
-          type: integer
-          format: int64
+          type: number
+          format: double
         producerMerchantLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         producerMerchantShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
         reportDate:
           description: "Report date (`YYYY-MM-DD`) — the Tuesday the report is as of."
           type: string
         swapDealerLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         swapDealerShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
         swapDealerSpread:
-          type: integer
-          format: int64
+          type: number
+          format: double
         totalReportableLong:
-          type: integer
-          format: int64
+          type: number
+          format: double
         totalReportableShort:
-          type: integer
-          format: int64
+          type: number
+          format: double
       required:
         - reportDate
     GqlCurrency:
