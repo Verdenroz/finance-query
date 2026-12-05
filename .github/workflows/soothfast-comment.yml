@@ -18,6 +18,6 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: Verdenroz/soothfast/.github/workflows/comment.yml@10ed47fcf3f13227157fefc2797ddcf4be1f9dc2 # v0.15.0
+    uses: Verdenroz/soothfast/.github/workflows/comment.yml@28d3a8692c0b408d6e7ba2f91e9765b603050dcc # unreleased, after v0.15.0
     with:
-      soothfast_ref: "10ed47fcf3f13227157fefc2797ddcf4be1f9dc2"
+      soothfast_ref: "28d3a8692c0b408d6e7ba2f91e9765b603050dcc"
