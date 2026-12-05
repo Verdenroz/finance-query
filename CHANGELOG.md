@@ -327,6 +327,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- Run the bench gate on self-hosted runner pools (#935)
 - Run live-network tests nightly only, add a CI timing report (#933)
 - Accept the 52-week rename into probes.lock (#934)
 - Parallelize clippy chain and feature checks, narrow fuzz (#921)
