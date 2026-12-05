@@ -18,9 +18,10 @@ use std::time::Duration;
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use super::client::{StreamError, StreamResult};
+use super::client::StreamResult;
 use super::source::{ReconnectConfig, StreamCommand, StreamSource, run_stream_loop};
 use super::subscription::Subscription;
+use crate::error::{FinanceError, StreamErrorKind};
 
 /// Command-channel depth: control messages are rare compared to data.
 const COMMAND_CAPACITY: usize = 32;
@@ -71,9 +72,10 @@ where
         match tokio::time::timeout(timeout, first_rx).await {
             Ok(Ok(Ok(()))) => Ok(stream),
             Ok(Ok(Err(e))) => Err(e),
-            Ok(Err(_)) => Err(StreamError::ConnectionFailed(
-                "stream ended before connecting".to_string(),
-            )),
+            Ok(Err(_)) => Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: "stream ended before connecting".to_string(),
+            }),
             Err(_) => {
                 stream.close().await;
                 let cause = last_error
@@ -81,9 +83,10 @@ where
                     .as_ref()
                     .map(|e| format!(": {e}"))
                     .unwrap_or_default();
-                Err(StreamError::ConnectionFailed(format!(
-                    "no connection within {timeout:?}{cause}"
-                )))
+                Err(FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    context: format!("no connection within {timeout:?}{cause}"),
+                })
             }
         }
     }

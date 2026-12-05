@@ -84,11 +84,11 @@ Two BLS conventions are normalised:
 
 ## Errors
 
-BLS answers an unknown series id with `REQUEST_SUCCEEDED`, an empty data array, and the complaint in a `message` field. That surfaces as `FinanceError::SymbolNotFound` carrying the BLS text, rather than as a silent empty series. A genuine failure status (quota exhausted, malformed request) surfaces as `FinanceError::MacroDataError`.
+BLS answers an unknown series id with `REQUEST_SUCCEEDED`, an empty data array, and the complaint in a `message` field. That surfaces as `FinanceError::SymbolNotFound` carrying the BLS text, rather than as a silent empty series. A genuine failure status (quota exhausted, malformed request) surfaces as `FinanceError::Provider`.
 
 ## Rate Limits
 
-The BLS quota is **daily**, not per-second, so it cannot be enforced client-side; the client paces at 2 requests/second only to avoid looking abusive. Exhausting the daily quota returns a `REQUEST_NOT_PROCESSED` status, which surfaces as `MacroDataError` with the BLS explanation.
+The BLS quota is **daily**, not per-second, so it cannot be enforced client-side; the client paces at 2 requests/second only to avoid looking abusive. Exhausting the daily quota returns a `REQUEST_NOT_PROCESSED` status, which surfaces as `Provider` with the BLS explanation.
 
 ## Next Steps
 

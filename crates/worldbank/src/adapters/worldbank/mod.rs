@@ -43,6 +43,7 @@ mod tests {
     use super::economic::{normalize_date, split_series_id, to_canonical};
     use super::*;
     use crate::error::FinanceError;
+    use crate::providers::Provider;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
@@ -184,11 +185,11 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::MacroDataError { provider, context } => {
-                assert_eq!(provider, "World Bank");
+            FinanceError::Provider { provider, context } => {
+                assert_eq!(provider, Provider::WorldBank);
                 assert!(context.contains("Invalid value"), "got {context}");
             }
-            other => panic!("expected MacroDataError, got {other:?}"),
+            other => panic!("expected Provider error, got {other:?}"),
         }
     }
 
@@ -232,7 +233,7 @@ mod tests {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, FinanceError::ExternalApiError { status: 503, .. }),
+            matches!(err, FinanceError::ExternalApi { status: 503, .. }),
             "{err:?}"
         );
     }

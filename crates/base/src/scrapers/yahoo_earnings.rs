@@ -96,7 +96,7 @@ pub(crate) async fn scrape_earnings_calls(
     }
 
     if !response.status().is_success() {
-        return Err(FinanceError::ServerError {
+        return Err(FinanceError::Server {
             status: response.status().as_u16(),
             context: format!("Failed to fetch quote page for {}", symbol),
         });
@@ -153,7 +153,7 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
     }
 
     if calls.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "earnings_calls".to_string(),
             context: format!("No earnings calls found for {}", symbol),
         });

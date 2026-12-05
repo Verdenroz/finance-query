@@ -72,7 +72,7 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
 
     let quote_summary =
         json.get("quoteSummary")
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "quoteSummary".to_string(),
                 context: "Missing quoteSummary field".to_string(),
             })?;
@@ -81,13 +81,13 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     if let Some(error) = quote_summary.get("error")
         && !error.is_null()
     {
-        return Err(FinanceError::ApiError(format!("API error: {}", error)));
+        return Err(FinanceError::Api(format!("API error: {}", error)));
     }
 
     let result = quote_summary
         .get("result")
         .and_then(|r| r.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "result".to_string(),
             context: "Missing or invalid result field".to_string(),
         })?;

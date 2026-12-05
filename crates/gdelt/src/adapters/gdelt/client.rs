@@ -13,6 +13,7 @@ use tracing::{debug, warn};
 use super::models::GdeltDocResponse;
 use crate::adapters::common::keyless_http_client;
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const GDELT_BASE: &str = "https://api.gdeltproject.org/api/v2/doc/doc";
@@ -72,7 +73,7 @@ impl GdeltClient {
         // so a parse failure surfaces that text instead of a raw serde error.
         serde_json::from_slice(&bytes).map_err(|_| {
             let text = String::from_utf8_lossy(&bytes).trim().to_string();
-            FinanceError::ResponseStructureError {
+            FinanceError::ResponseStructure {
                 field: "gdelt.articles".to_string(),
                 context: if text.is_empty() {
                     "unrecognised GDELT response".to_string()
@@ -96,11 +97,12 @@ impl GdeltClient {
                     warn!(target: log_target!(), "GDELT throttled the request: {text}");
                 }
                 FinanceError::RateLimited {
-                    retry_after: parse_throttle_seconds(text),
+                    retry_after: parse_throttle_interval(text),
                 }
             }
-            s => FinanceError::ExternalApiError {
-                api: "GDELT".to_string(),
+            s => FinanceError::ExternalApi {
+                provider: Some(Provider::Gdelt),
+                service: None,
                 status: s.as_u16(),
             },
         }
@@ -109,10 +111,10 @@ impl GdeltClient {
 
 /// Pull the retry interval out of GDELT's throttle text, which reads
 /// "Please limit requests to one every 5 seconds…".
-fn parse_throttle_seconds(text: &str) -> Option<u64> {
+fn parse_throttle_interval(text: &str) -> Option<Duration> {
     let rest = text.split_once("one every")?.1;
     let (num, _) = rest.trim_start().split_once(' ')?;
-    num.parse().ok()
+    num.parse().ok().map(Duration::from_secs)
 }
 
 #[cfg(test)]
@@ -122,15 +124,15 @@ mod tests {
     #[test]
     fn throttle_interval_is_recovered_from_the_message() {
         assert_eq!(
-            parse_throttle_seconds("Please limit requests to one every 5 seconds or contact x"),
-            Some(5)
+            parse_throttle_interval("Please limit requests to one every 5 seconds or contact x"),
+            Some(Duration::from_secs(5))
         );
     }
 
     #[test]
     fn an_unrecognised_throttle_message_yields_no_interval() {
-        assert_eq!(parse_throttle_seconds("slow down"), None);
-        assert_eq!(parse_throttle_seconds(""), None);
+        assert_eq!(parse_throttle_interval("slow down"), None);
+        assert_eq!(parse_throttle_interval(""), None);
     }
 
     #[test]
@@ -141,9 +143,7 @@ mod tests {
         );
         assert!(matches!(
             err,
-            FinanceError::RateLimited {
-                retry_after: Some(5)
-            }
+            FinanceError::RateLimited { retry_after: Some(d) } if d == Duration::from_secs(5)
         ));
     }
 }

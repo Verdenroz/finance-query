@@ -45,7 +45,7 @@ pub(crate) fn parse_statement(
     frequency: Frequency,
 ) -> Result<FinancialStatement> {
     let raw_response: RawTimeseriesResponse =
-        serde_json::from_value(raw).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_value(raw).map_err(|e| FinanceError::ResponseStructure {
             field: "timeseries".to_string(),
             context: format!("Failed to parse financials response: {}", e),
         })?;

@@ -224,8 +224,8 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::ApiError(msg) => assert!(msg.contains("EService"), "got {msg}"),
-            other => panic!("expected ApiError, got {other:?}"),
+            FinanceError::Api(msg) => assert!(msg.contains("EService"), "got {msg}"),
+            other => panic!("expected Api, got {other:?}"),
         }
     }
 
@@ -244,7 +244,7 @@ mod tests {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, FinanceError::ExternalApiError { status: 520, .. }),
+            matches!(err, FinanceError::ExternalApi { status: 520, .. }),
             "{err:?}"
         );
     }

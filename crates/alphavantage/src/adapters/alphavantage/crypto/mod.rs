@@ -30,7 +30,7 @@ fn parse_crypto_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "Time Series Crypto".to_string(),
             context: "Missing crypto time series data".to_string(),
         })?;

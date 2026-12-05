@@ -13,14 +13,15 @@ use std::time::Duration;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot, watch};
 use tracing::{error, info};
 
-use super::client::{StreamError, StreamResult};
+use super::client::StreamResult;
+use crate::error::FinanceError;
 
 /// Tells the caller starting a stream that its first session connected.
 #[doc(hidden)]
 pub struct Ready {
     first: Option<oneshot::Sender<StreamResult<()>>>,
     permanent: bool,
-    last_error: watch::Sender<Option<StreamError>>,
+    last_error: watch::Sender<Option<String>>,
 }
 
 impl Ready {
@@ -37,9 +38,9 @@ impl Ready {
         self.permanent = true;
     }
 
-    fn fail(&mut self, e: &StreamError) {
+    fn fail(&mut self, e: FinanceError) {
         if let Some(tx) = self.first.take() {
-            let _ = tx.send(Err(e.clone()));
+            let _ = tx.send(Err(e));
         }
     }
 }
@@ -194,7 +195,7 @@ pub async fn run_stream_loop<T>(
     mut command_rx: mpsc::Receiver<StreamCommand>,
     reconnect: ReconnectConfig,
     first_session: oneshot::Sender<StreamResult<()>>,
-    last_error: watch::Sender<Option<StreamError>>,
+    last_error: watch::Sender<Option<String>>,
 ) -> StreamResult<()>
 where
     T: Clone + Send + 'static,
@@ -221,12 +222,12 @@ where
             }
             Err(e) => {
                 if starting {
-                    ready.last_error.send_replace(Some(e.clone()));
+                    ready.last_error.send_replace(Some(e.to_string()));
                 }
                 let abandoned = ready.first.as_ref().is_some_and(|tx| tx.is_closed());
                 if starting && (ready.permanent || abandoned) {
-                    ready.fail(&e);
                     error!(target: log_target!(), "{} stream error: {}, not retrying", source.id(), e);
+                    ready.fail(e);
                     break;
                 }
                 if starting && ready.first.is_none() {
@@ -245,7 +246,7 @@ where
                         e,
                         attempt + 1
                     );
-                    ready.fail(&e);
+                    ready.fail(e);
                     break;
                 }
                 if let Some(max) = reconnect.max_attempts
@@ -313,6 +314,7 @@ pub async fn apply_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::StreamErrorKind;
     use crate::streaming::client::PriceStream;
     use crate::streaming::pricing::{PriceUpdate, PricingData};
     use futures::StreamExt;
@@ -413,9 +415,10 @@ mod tests {
             ready: &mut Ready,
         ) -> StreamResult<()> {
             ready.signal();
-            Err(super::super::client::StreamError::ConnectionFailed(
-                "boom".to_string(),
-            ))
+            Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: "boom".to_string(),
+            })
         }
     }
 
@@ -438,9 +441,10 @@ mod tests {
         ) -> StreamResult<()> {
             ready.signal();
             tokio::time::sleep(Duration::from_millis(20)).await;
-            Err(super::super::client::StreamError::ConnectionFailed(
-                "dropped".to_string(),
-            ))
+            Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: "dropped".to_string(),
+            })
         }
     }
 
@@ -481,9 +485,10 @@ mod tests {
             if self.permanent {
                 ready.permanent();
             }
-            Err(super::super::client::StreamError::ConnectionFailed(
-                "refused".to_string(),
-            ))
+            Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: "refused".to_string(),
+            })
         }
     }
 
@@ -499,7 +504,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(super::super::client::StreamError::ConnectionFailed(m)) if m == "refused"
+            Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context }) if context == "refused"
         ));
         assert_eq!(source.attempts.load(Ordering::SeqCst), 2);
     }
@@ -580,7 +585,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(super::super::client::StreamError::ConnectionFailed(_))
+            Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                ..
+            })
         ));
     }
 

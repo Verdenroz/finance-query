@@ -180,9 +180,9 @@ impl EdgarClient {
                 context: format!("EDGAR resource not found: {}", url),
             },
             429 => FinanceError::RateLimited {
-                retry_after: Some(1),
+                retry_after: Some(Duration::from_secs(1)),
             },
-            status @ 500.. => FinanceError::ServerError {
+            status @ 500.. => FinanceError::Server {
                 status,
                 context: format!("EDGAR server error for {}", url),
             },
@@ -458,7 +458,7 @@ mod tests {
         ));
         assert!(matches!(
             EdgarClient::map_status(500, "test"),
-            FinanceError::ServerError { .. }
+            FinanceError::Server { .. }
         ));
     }
 

@@ -59,7 +59,7 @@ type MapCache<K, V> = Arc<RwLock<HashMap<K, CacheEntry<V>>>>;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let aapl = Ticker::new("AAPL").await?;
-/// let handle = aapl.client_handle();
+/// let handle = aapl.client_handle()?;
 ///
 /// let msft = Ticker::builder("MSFT").client(handle.clone()).build().await?;
 /// let googl = Ticker::builder("GOOGL").client(handle).build().await?;
@@ -276,17 +276,14 @@ impl Ticker {
     /// Pass to other builders via `.client(handle)` to share the authenticated
     /// session without a new auth handshake.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if this ticker was created via `Providers` with
-    /// no Yahoo provider configured. For session sharing across multiple tickers,
-    /// prefer `Providers::ticker` instead.
-    pub fn client_handle(&self) -> ClientHandle {
-        ClientHandle(
-            self.providers
-                .yahoo_session()
-                .expect("client_handle requires a Yahoo session; use Providers::ticker() for multi-provider tickers"),
-        )
+    /// Returns [`FinanceError::NoProviderAvailable`](crate::FinanceError::NoProviderAvailable)
+    /// if this ticker was created via `Providers` with no Yahoo provider
+    /// configured. For session sharing across multiple tickers, prefer
+    /// `Providers::ticker` instead.
+    pub fn client_handle(&self) -> Result<ClientHandle> {
+        self.providers.yahoo_session().map(ClientHandle)
     }
 
     #[allow(dead_code)]
@@ -363,7 +360,7 @@ impl Ticker {
         let (cache, (logo_url, company_logo_url)) = tokio::join!(self.ensure_quote(), logo_fut);
         let cache = cache?;
         let summary = cache.as_ref().ok_or_else(|| {
-            FinanceError::ApiError("Quote summary cache was empty after fetch".to_string())
+            FinanceError::Api("Quote summary cache was empty after fetch".to_string())
         })?;
         let quote = Quote::from_response(&summary.value, logo_url, company_logo_url);
         #[cfg(feature = "translation")]

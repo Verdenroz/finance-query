@@ -4,6 +4,7 @@
 //! No API key required. Data published daily on business days.
 
 use crate::init;
+use crate::providers::Provider;
 use std::time::Duration;
 
 use chrono::NaiveDate;
@@ -32,8 +33,9 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
 
     let status = resp.status();
     if !status.is_success() {
-        return Err(FinanceError::ExternalApiError {
-            api: "US Treasury".to_string(),
+        return Err(FinanceError::ExternalApi {
+            provider: Some(Provider::Fred),
+            service: None,
             status: status.as_u16(),
         });
     }
@@ -46,8 +48,8 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
 ///
 /// Columns are located by header name, so columns Treasury adds or reorders are ignored.
 fn parse_csv(text: &str, year: u32) -> Result<Vec<TreasuryYield>> {
-    let macro_error = |context: String| FinanceError::MacroDataError {
-        provider: "US Treasury".to_string(),
+    let macro_error = |context: String| FinanceError::Provider {
+        provider: Provider::Fred,
         context,
     };
 
@@ -191,7 +193,7 @@ mod tests {
         let html = "<!doctype html><html><title>Page not found</title></html>";
         assert!(matches!(
             parse_csv(html, 2025),
-            Err(FinanceError::MacroDataError { .. })
+            Err(FinanceError::Provider { .. })
         ));
     }
 

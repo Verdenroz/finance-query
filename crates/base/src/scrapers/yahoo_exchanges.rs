@@ -23,7 +23,7 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     let response = client.get(EXCHANGES_URL).send().await?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::ServerError {
+        return Err(FinanceError::Server {
             status: response.status().as_u16(),
             context: "Failed to fetch exchanges page".to_string(),
         });
@@ -36,12 +36,11 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
 
 /// Parse the exchanges HTML table.
 fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
-    let table = html::find_first(document, "table").ok_or_else(|| {
-        FinanceError::ResponseStructureError {
+    let table =
+        html::find_first(document, "table").ok_or_else(|| FinanceError::ResponseStructure {
             field: "table".to_string(),
             context: "No table found in exchanges page".to_string(),
-        }
-    })?;
+        })?;
 
     let mut exchanges = Vec::new();
 
@@ -69,7 +68,7 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
     }
 
     if exchanges.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "exchanges".to_string(),
             context: "No exchanges found in table".to_string(),
         });
