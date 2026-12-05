@@ -103,6 +103,9 @@ pages = ["development/contributing.md"]
 # does not change with the runner's CPU model.
 [gate]
 cpu = "portable"
+# Paths no build or bench reads. A change to one never forces the merge-base
+# build, and the regenerated changelog cannot retire a stored reference run.
+ignore = ["CHANGELOG.md", "sdks/**", "v1/**", "Makefile"]
 
 # What the CI jobs used to carry as flags. `cargo soothfast ci` reads them here.
 # Only the library has this feature, so it is not a repo-wide [gate] default,
