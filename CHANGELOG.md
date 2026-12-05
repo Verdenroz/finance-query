@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚡ Performance
 
+- server: Keep FMP bench off the rate limiter (#937)
 - Gate server GraphQL path, fix O(n) rate-limit eviction (#902)
 - Gate hot quote, chart, stream and dispatch paths (#901)
 - Gate the server's service layer (#815)
