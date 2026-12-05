@@ -114,7 +114,7 @@ impl ContractMerger {
                 contract.last_price = trade.p.or(contract.last_price);
                 contract.last_size = trade.s.or(contract.last_size);
                 if let Some(t) = trade.t {
-                    contract.time = t;
+                    contract.timestamp_ms = Some(t);
                 }
                 Some(contract.clone())
             }
@@ -125,7 +125,7 @@ impl ContractMerger {
                 contract.bid_size = quote.bs.or(contract.bid_size);
                 contract.ask_size = quote.ask_size.or(contract.ask_size);
                 if let Some(t) = quote.t {
-                    contract.time = t;
+                    contract.timestamp_ms = Some(t);
                 }
                 Some(contract.clone())
             }
@@ -136,8 +136,8 @@ impl ContractMerger {
 
 fn new_contract(symbol: &str, parts: &ContractParts) -> OptionContractUpdate {
     init!(OptionContractUpdate {
-        contract_symbol: symbol.to_string(),
-        underlying: parts.underlying.clone(),
+        symbol: symbol.to_string(),
+        underlying_symbol: parts.underlying.clone(),
         expiration: Some(parts.expiration),
         strike: Some(parts.strike),
         option_type: Some(parts.option_type),
@@ -223,8 +223,8 @@ pub(crate) fn snapshot_to_update(
     });
 
     Some(init!(OptionContractUpdate {
-        contract_symbol: symbol,
-        underlying: parts.underlying,
+        symbol: symbol,
+        underlying_symbol: parts.underlying,
         expiration: Some(parts.expiration),
         strike: details.strike_price.or(Some(parts.strike)),
         option_type: Some(parts.option_type),
@@ -234,19 +234,14 @@ pub(crate) fn snapshot_to_update(
         ask_size: quote.and_then(|q| q.ask_size),
         last_price: trade.and_then(|t| t.price),
         last_size: trade.and_then(|t| t.size),
-        volume: snapshot
-            .day
-            .as_ref()
-            .and_then(|d| d.volume)
-            .map(|v| v as i64),
-        open_interest: snapshot.open_interest.map(|oi| oi as i64),
+        volume: snapshot.day.as_ref().and_then(|d| d.volume),
+        open_interest: snapshot.open_interest.map(|oi| oi as f64),
         implied_volatility: snapshot.implied_volatility,
         greeks: greeks.filter(|g| !g.is_empty()),
-        time: quote
+        timestamp_ms: quote
             .and_then(|q| q.last_updated)
             .or_else(|| trade.and_then(|t| t.sip_timestamp))
-            .map(|nanos| nanos / 1_000_000)
-            .unwrap_or_default(),
+            .map(|nanos| nanos / 1_000_000),
     }))
 }
 
@@ -273,13 +268,13 @@ mod tests {
             ))
             .expect("trade dropped");
 
-        assert_eq!(update.underlying, "AAPL");
+        assert_eq!(update.underlying_symbol, "AAPL");
         assert_eq!(update.option_type, Some(OptionType::Call));
         assert_eq!(update.strike, Some(150.0));
         assert_eq!(update.bid, Some(3.2));
         assert_eq!(update.ask, Some(3.4));
         assert_eq!(update.last_price, Some(3.3));
-        assert_eq!(update.time, 2);
+        assert_eq!(update.timestamp_ms, Some(2));
     }
 
     #[test]
@@ -308,11 +303,11 @@ mod tests {
         .expect("fixture should deserialize");
 
         let update = snapshot_to_update(&dto).expect("snapshot dropped");
-        assert_eq!(update.open_interest, Some(4200));
+        assert_eq!(update.open_interest, Some(4200.0));
         assert_eq!(update.implied_volatility, Some(0.28));
         assert_eq!(update.greeks.unwrap().delta, Some(0.55));
-        assert_eq!(update.volume, Some(1500));
-        assert_eq!(update.time, 1_705_363_200_123);
+        assert_eq!(update.volume, Some(1500.0));
+        assert_eq!(update.timestamp_ms, Some(1_705_363_200_123));
     }
 
     #[test]

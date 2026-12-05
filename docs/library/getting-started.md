@@ -238,7 +238,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(price) = stream.next().await {
         println!("{}: ${:.2} ({:+.2}%)",
-            price.id,
+            price.symbol,
             price.price,
             price.change_percent
         );

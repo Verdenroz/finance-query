@@ -39,37 +39,37 @@ pub struct CotObservation {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub report_date: String,
     /// Total open interest, all reporting categories combined.
-    pub open_interest: Option<i64>,
+    pub open_interest: Option<f64>,
     /// Commercial hedgers (producers/merchants/processors/users): long side.
-    pub producer_merchant_long: Option<i64>,
+    pub producer_merchant_long: Option<f64>,
     /// Commercial hedgers: short side.
-    pub producer_merchant_short: Option<i64>,
+    pub producer_merchant_short: Option<f64>,
     /// Swap dealers: long side.
-    pub swap_dealer_long: Option<i64>,
+    pub swap_dealer_long: Option<f64>,
     /// Swap dealers: short side.
-    pub swap_dealer_short: Option<i64>,
+    pub swap_dealer_short: Option<f64>,
     /// Swap dealers: spread positions.
-    pub swap_dealer_spread: Option<i64>,
+    pub swap_dealer_spread: Option<f64>,
     /// Managed money (large speculators): long side.
-    pub managed_money_long: Option<i64>,
+    pub managed_money_long: Option<f64>,
     /// Managed money: short side.
-    pub managed_money_short: Option<i64>,
+    pub managed_money_short: Option<f64>,
     /// Managed money: spread positions.
-    pub managed_money_spread: Option<i64>,
+    pub managed_money_spread: Option<f64>,
     /// Other reportable traders: long side.
-    pub other_reportable_long: Option<i64>,
+    pub other_reportable_long: Option<f64>,
     /// Other reportable traders: short side.
-    pub other_reportable_short: Option<i64>,
+    pub other_reportable_short: Option<f64>,
     /// Other reportable traders: spread positions.
-    pub other_reportable_spread: Option<i64>,
+    pub other_reportable_spread: Option<f64>,
     /// Sum of all reportable categories: long side.
-    pub total_reportable_long: Option<i64>,
+    pub total_reportable_long: Option<f64>,
     /// Sum of all reportable categories: short side.
-    pub total_reportable_short: Option<i64>,
+    pub total_reportable_short: Option<f64>,
     /// Small traders below CFTC reporting thresholds (residual): long side.
-    pub nonreportable_long: Option<i64>,
+    pub nonreportable_long: Option<f64>,
     /// Small traders below CFTC reporting thresholds: short side.
-    pub nonreportable_short: Option<i64>,
+    pub nonreportable_short: Option<f64>,
 }
 
 #[cfg(feature = "dataframe")]

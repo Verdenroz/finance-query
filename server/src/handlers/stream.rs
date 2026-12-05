@@ -275,7 +275,7 @@ async fn run_send_task(
 
             maybe_tick = hub_stream.next() => {
                 let Some(tick) = maybe_tick else { break };
-                if !client.wants(&tick.update().id) {
+                if !client.wants(&tick.update().symbol) {
                     continue;
                 }
                 if !deliver(&mut sender, &client, &tick).await {
@@ -468,7 +468,7 @@ mod tests {
         assert_eq!(rules.len(), 2);
         assert_eq!(rules[0].condition, AlertCondition::CrossesAbove(200.0));
         assert!(!rules[0].repeat);
-        assert_eq!(rules[1].condition, AlertCondition::VolumeAbove(1000));
+        assert_eq!(rules[1].condition, AlertCondition::VolumeAbove(1000.0));
         assert!(rules[1].repeat);
     }
 
@@ -497,12 +497,12 @@ mod tests {
         let mut evaluator = AlertEvaluator::new(rules);
 
         let below = finance_query::streaming::PriceUpdate {
-            id: "AAPL".into(),
+            symbol: "AAPL".into(),
             price: 149.0,
             ..Default::default()
         };
         let above = finance_query::streaming::PriceUpdate {
-            id: "AAPL".into(),
+            symbol: "AAPL".into(),
             price: 151.0,
             ..Default::default()
         };

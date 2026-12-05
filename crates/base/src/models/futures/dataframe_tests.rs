@@ -49,7 +49,7 @@ fn commitments_of_traders_frame() {
             "market_and_exchange_name:str",
             "cftc_contract_market_code:str",
             "report_date:date",
-            "open_interest:i64"
+            "open_interest:f64"
         ]
     );
     assert_eq!(df.width(), 20);
