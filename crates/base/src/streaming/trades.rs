@@ -27,12 +27,12 @@ pub struct TradeTick {
     pub conditions: Vec<i32>,
     /// Provider trade identifier, where one is supplied.
     pub trade_id: Option<String>,
-    /// Execution timestamp (milliseconds).
+    /// Execution time as Unix milliseconds, absent when not provided.
     #[cfg_attr(
         feature = "dataframe",
-        dataframe(datetime = "ms", nonzero, rename = "timestamp")
+        dataframe(datetime = "ms", rename = "timestamp")
     )]
-    pub time: i64,
+    pub timestamp_ms: Option<i64>,
 }
 
 impl TradeTick {

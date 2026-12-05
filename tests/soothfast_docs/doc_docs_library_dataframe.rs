@@ -107,8 +107,8 @@ fn doc_block_line_1086() {
 
     let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
         .into_iter()
-        .map(|id| PriceUpdate {
-            id: id.to_string(),
+        .map(|symbol| PriceUpdate {
+            symbol: symbol.to_string(),
             ..PriceUpdate::default()
         })
         .collect();

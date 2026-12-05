@@ -82,22 +82,22 @@ fn roundtrip_commitments_of_traders_keeps_every_field() {
         .first()
         .expect("observations must survive the relay, not default to empty");
     assert_eq!(obs.report_date, "2025-01-07");
-    assert_eq!(obs.open_interest, Some(441_234));
-    assert_eq!(obs.producer_merchant_long, Some(100_001));
-    assert_eq!(obs.producer_merchant_short, Some(100_002));
-    assert_eq!(obs.swap_dealer_long, Some(100_003));
-    assert_eq!(obs.swap_dealer_short, Some(100_004));
-    assert_eq!(obs.swap_dealer_spread, Some(100_005));
-    assert_eq!(obs.managed_money_long, Some(100_006));
-    assert_eq!(obs.managed_money_short, Some(100_007));
-    assert_eq!(obs.managed_money_spread, Some(100_008));
-    assert_eq!(obs.other_reportable_long, Some(100_009));
-    assert_eq!(obs.other_reportable_short, Some(100_010));
-    assert_eq!(obs.other_reportable_spread, Some(100_011));
-    assert_eq!(obs.total_reportable_long, Some(100_012));
-    assert_eq!(obs.total_reportable_short, Some(100_013));
-    assert_eq!(obs.nonreportable_long, Some(100_014));
-    assert_eq!(obs.nonreportable_short, Some(100_015));
+    assert_eq!(obs.open_interest, Some(441_234.0));
+    assert_eq!(obs.producer_merchant_long, Some(100_001.0));
+    assert_eq!(obs.producer_merchant_short, Some(100_002.0));
+    assert_eq!(obs.swap_dealer_long, Some(100_003.0));
+    assert_eq!(obs.swap_dealer_short, Some(100_004.0));
+    assert_eq!(obs.swap_dealer_spread, Some(100_005.0));
+    assert_eq!(obs.managed_money_long, Some(100_006.0));
+    assert_eq!(obs.managed_money_short, Some(100_007.0));
+    assert_eq!(obs.managed_money_spread, Some(100_008.0));
+    assert_eq!(obs.other_reportable_long, Some(100_009.0));
+    assert_eq!(obs.other_reportable_short, Some(100_010.0));
+    assert_eq!(obs.other_reportable_spread, Some(100_011.0));
+    assert_eq!(obs.total_reportable_long, Some(100_012.0));
+    assert_eq!(obs.total_reportable_short, Some(100_013.0));
+    assert_eq!(obs.nonreportable_long, Some(100_014.0));
+    assert_eq!(obs.nonreportable_short, Some(100_015.0));
 }
 
 #[test]
@@ -186,8 +186,8 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         // GqlCotObservation / GqlCommitmentsOfTraders: no serde rename at all,
         // yet the wire is camelCase.
         "reportDate: String!",
-        "openInterest: Int",
-        "producerMerchantLong: Int",
+        "openInterest: Float",
+        "producerMerchantLong: Float",
         "marketAndExchangeName: String!",
         "cftcContractMarketCode: String!",
         // async-graphql capitalises the digit-led segment; serde's camelCase

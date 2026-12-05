@@ -1034,7 +1034,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | Column | Frames | Values |
 |--------|--------|--------|
 | `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
-| `option_type`, `options_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
+| `option_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
 | `quote_type` | `PriceUpdate` | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
@@ -1081,15 +1081,15 @@ Sparks are long format, one row per point. `Spark::meta_dataframe()` returns the
 
 Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeTick`, `OptionContractUpdate` and `AlertEvent` all have `vec_to_dataframe`, so collect a batch of events and convert it once. An `AlertEvent` frame leads with `symbol` and `previous_price`, carries the other columns of the triggering tick as `update_*`, and ends with a `condition_kind` column.
 
-Every stream frame has a `symbol` key (`PriceUpdate::id` and `OptionContractUpdate::contract_symbol` are the `symbol` column) and a `timestamp` column (the `time` field), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` frame holds null, not the protobuf zero default, for the fields that do not apply to the tick's `quote_type`: `options_type`, `strike_price`, `underlying_symbol`, `open_interest` and `expiration` are null unless the tick is an option, and `vol_24hr`, `vol_all_currencies`, `last_market`, `circulating_supply` and `market_cap` are null unless it is crypto. `from_currency` is null when empty. `expiration` is a Date column from the tick's `expire_date`.
+Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` frame holds null, not the protobuf zero default, for the fields that do not apply to the tick's `quote_type`: `option_type`, `strike_price`, `underlying_symbol`, `open_interest` and `expiration` are null unless the tick is an option, and `vol_24hr`, `vol_all_currencies`, `last_market`, `circulating_supply` and `market_cap` are null unless it is crypto. `from_currency` is null when empty. `expiration` is a Date column from the tick's `expiration` field.
 
 ```rust feature=dataframe
 use finance_query::streaming::PriceUpdate;
 
 let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
     .into_iter()
-    .map(|id| PriceUpdate {
-        id: id.to_string(),
+    .map(|symbol| PriceUpdate {
+        symbol: symbol.to_string(),
         ..PriceUpdate::default()
     })
     .collect();
