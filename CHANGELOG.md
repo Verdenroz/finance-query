@@ -283,6 +283,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### ⚡ Performance
 
+- server: Keep FMP bench off the rate limiter (#937)
 - Gate server GraphQL path, fix O(n) rate-limit eviction (#902)
 - Gate hot quote, chart, stream and dispatch paths (#901)
 - Gate the server's service layer (#815)
