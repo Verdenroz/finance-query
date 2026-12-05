@@ -454,9 +454,7 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
     let client = providers(&server, Provider::Polygon).await;
     assert!(matches!(
         client.discovery().stock_types("us").await,
-        Err(FinanceError::RateLimited {
-            retry_after: Some(7)
-        })
+        Err(FinanceError::RateLimited { retry_after: Some(d) }) if d == std::time::Duration::from_secs(7)
     ));
     fixture.assert_async().await;
 }
@@ -527,10 +525,7 @@ async fn stock_ingestion_failures_never_become_empty_history() {
             .unwrap_err();
         assert!(!format!("{error:?}").contains("fixture-"));
         if status == 500 {
-            assert!(matches!(
-                error,
-                FinanceError::ServerError { status: 500, .. }
-            ));
+            assert!(matches!(error, FinanceError::Server { status: 500, .. }));
         } else {
             assert!(matches!(error, FinanceError::AuthenticationFailed { .. }));
         }

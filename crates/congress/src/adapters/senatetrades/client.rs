@@ -51,7 +51,7 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
 }
 
 fn browser_error(e: impl std::fmt::Display) -> FinanceError {
-    FinanceError::ApiError(format!("Senate eFD: {e}"))
+    FinanceError::Api(format!("Senate eFD: {e}"))
 }
 
 pub(super) struct SenateTradesClient {

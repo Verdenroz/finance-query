@@ -40,6 +40,7 @@ pub mod models;
 
 use crate::adapters::singleton::provider_singleton_state;
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 use client::FredClientBuilder;
 use std::sync::Arc;
@@ -102,7 +103,7 @@ pub async fn series(series_id: &str) -> Result<MacroSeries> {
 
 fn not_configured() -> FinanceError {
     FinanceError::ProviderNotConfigured {
-        provider: "FRED".to_string(),
+        provider: Provider::Fred,
         env_var: "FRED_API_KEY".to_string(),
     }
 }
@@ -392,7 +393,7 @@ mod tests {
             .await;
 
         let err = test_client(&server.url()).series("GDP").await.unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructureError { .. }));
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     #[tokio::test]
@@ -463,7 +464,7 @@ mod tests {
     fn an_unconfigured_fred_names_the_variable_that_configures_it() {
         assert_eq!(
             not_configured().to_string(),
-            "FRED is not configured; set FRED_API_KEY"
+            "fred is not configured; set FRED_API_KEY"
         );
     }
 }

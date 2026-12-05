@@ -70,6 +70,9 @@ test-network: ## Run only the network integration tests (live APIs, rate limits)
 	@echo "$(YELLOW)Note: these tests make real API calls$(NC)"
 	$(CARGO) test --workspace --features "$(TEST_FEATURES)" -- --ignored --nocapture
 
+ci-timing: ## Report PR CI wall clock per day and per soothfast job from the Actions API
+	.github/scripts/ci_timing.sh
+
 soothfast-cli: ## Install the cargo-soothfast Cargo.lock pins into .tools, if it differs
 ifeq ($(origin SOOTHFAST),file)
 	@want=$$(grep -A1 '^name = "soothfast"$$' Cargo.lock | sed -n 's/^version = "\(.*\)"$$/\1/p'); \
@@ -88,7 +91,7 @@ fix: ## Auto-fix formatting and linting issues
 	@echo "$(GREEN)Formatting code...$(NC)"
 	@$(CARGO) fmt --all
 	@echo "$(GREEN)Fixing clippy issues...$(NC)"
-	@$(CARGO) clippy --workspace --all-targets --all-features --fix --allow-dirty --allow-staged
+	@$(CARGO) clippy --workspace --all-targets --features finance-query/full --fix --allow-dirty --allow-staged
 	@echo "$(GREEN)✓ Auto-fix complete!$(NC)"
 
 ci: fix build test-all test-network soothfast ## Everything CI checks, locally: fix, build, audit, test, then the full soothfast suite

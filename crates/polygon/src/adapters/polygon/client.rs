@@ -15,6 +15,7 @@ use crate::adapters::common::keyed::{
     bounded_body, http_client, is_auth_error, rate_limited, redact_key, transport_error,
 };
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 use super::models::PaginatedResponseDTO;
@@ -159,24 +160,24 @@ impl PolygonClient {
             .await
             .map_err(|e| self.map_transport_error(&e))?;
         let response = self.check_response(response).await?;
-        let bytes = bounded_body(response, PAGE_BYTE_LIMIT, "Polygon", self.timeout).await?;
+        let bytes =
+            bounded_body(response, PAGE_BYTE_LIMIT, Provider::Polygon, self.timeout).await?;
         let envelope: ErrorEnvelope =
-            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructureError {
+            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
                 field: "response".into(),
                 context: "invalid Polygon page".into(),
             })?;
         Self::check_error_envelope(&envelope, &self.api_key)?;
         if !matches!(envelope.status.as_deref(), Some("OK" | "DELAYED")) {
-            return Err(FinanceError::ResponseStructureError {
+            return Err(FinanceError::ResponseStructure {
                 field: "status".into(),
                 context: "missing successful Polygon page status".into(),
             });
         }
-        let body =
-            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructureError {
-                field: "response".into(),
-                context: "invalid Polygon page fields".into(),
-            })?;
+        let body = serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
+            field: "response".into(),
+            context: "invalid Polygon page fields".into(),
+        })?;
         Ok((body, url.to_string()))
     }
 
@@ -191,7 +192,7 @@ impl PolygonClient {
         next.map(|target| {
             let target = self.page_url(&target, path, params, rule)?.to_string();
             if target == current || !rule.advances(&target, current) {
-                return Err(FinanceError::ResponseStructureError {
+                return Err(FinanceError::ResponseStructure {
                     field: "next_url".into(),
                     context: "provider repeated its continuation".into(),
                 });
@@ -208,9 +209,14 @@ impl PolygonClient {
     async fn check_response(&self, response: reqwest::Response) -> Result<reqwest::Response> {
         let status = response.status();
         if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-            let body = bounded_body(response, ERROR_BODY_BYTE_LIMIT, "Polygon", self.timeout)
-                .await
-                .unwrap_or_default();
+            let body = bounded_body(
+                response,
+                ERROR_BODY_BYTE_LIMIT,
+                Provider::Polygon,
+                self.timeout,
+            )
+            .await
+            .unwrap_or_default();
             let message = serde_json::from_slice::<ErrorEnvelope>(&body)
                 .ok()
                 .and_then(|env| env.text().map(|text| redact_key(text, &self.api_key)));
@@ -233,12 +239,13 @@ impl PolygonClient {
                 context: "Resource not found on Polygon".to_string(),
             }),
             StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
-            s if s.is_server_error() => Err(FinanceError::ServerError {
+            s if s.is_server_error() => Err(FinanceError::Server {
                 status: s.as_u16(),
                 context: "Polygon server error".to_string(),
             }),
-            s => Err(FinanceError::ExternalApiError {
-                api: "Polygon".to_string(),
+            s => Err(FinanceError::ExternalApi {
+                provider: Some(Provider::Polygon),
+                service: None,
                 status: s.as_u16(),
             }),
         }
@@ -267,8 +274,9 @@ impl PolygonClient {
         {
             return Err(refusal(msg));
         }
-        Err(FinanceError::ExternalApiError {
-            api: "Polygon".to_string(),
+        Err(FinanceError::ExternalApi {
+            provider: Some(Provider::Polygon),
+            service: None,
             status: 400,
         })
     }
@@ -301,7 +309,7 @@ impl PolygonClient {
     }
 
     fn map_transport_error(&self, error: &reqwest::Error) -> FinanceError {
-        transport_error("Polygon", self.timeout, error)
+        transport_error(Provider::Polygon, self.timeout, error)
     }
 
     /// Execute a GET request to a Polygon REST path and return raw JSON.
@@ -319,14 +327,14 @@ impl PolygonClient {
     ) -> Result<PaginatedResponseDTO<T>> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
             field: "response".to_string(),
             context: format!("Failed to deserialize Polygon response: {e}"),
         })
     }
 
     /// GET and deserialize directly into `T`, wrapping parse failures as
-    /// `ResponseStructureError { field, context: "Failed to parse {desc}: {e}" }`.
+    /// `ResponseStructure { field, context: "Failed to parse {desc}: {e}" }`.
     pub async fn get_as<T: DeserializeOwned>(
         &self,
         path: &str,
@@ -336,7 +344,7 @@ impl PolygonClient {
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
             field: field.to_string(),
             context: format!("Failed to parse {desc}: {e}"),
         })
@@ -488,8 +496,13 @@ mod tests {
                     assert_eq!(symbol, None, "body {body}");
                     assert_eq!(context, ctx, "body {body}");
                 }
-                (Want::External, Err(FinanceError::ExternalApiError { api, status })) => {
-                    assert_eq!(api, "Polygon", "body {body}");
+                (
+                    Want::External,
+                    Err(FinanceError::ExternalApi {
+                        provider, status, ..
+                    }),
+                ) => {
+                    assert_eq!(provider, Some(Provider::Polygon), "body {body}");
                     assert_eq!(status, 400, "body {body}");
                 }
                 (Want::Auth, Err(FinanceError::AuthenticationFailed { .. })) => {}

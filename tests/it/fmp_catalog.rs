@@ -246,9 +246,7 @@ async fn failures_do_not_follow_redirects_retry_or_become_empty_parts() {
         if status == 429 {
             assert!(matches!(
                 error,
-                FinanceError::RateLimited {
-                    retry_after: Some(7)
-                }
+                FinanceError::RateLimited { retry_after: Some(d) } if d == std::time::Duration::from_secs(7)
             ));
         }
         fixture.assert_async().await;

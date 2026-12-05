@@ -370,7 +370,7 @@ mod tests {
         ];
         let err = test_client(&server.url()).map(&jobs).await.unwrap_err();
         assert!(
-            matches!(err, FinanceError::ResponseStructureError { .. }),
+            matches!(err, FinanceError::ResponseStructure { .. }),
             "{err:?}"
         );
     }

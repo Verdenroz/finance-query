@@ -43,7 +43,7 @@ impl TradeStream {
     ///
     /// # Errors
     ///
-    /// Returns [`StreamError::ConnectionFailed`](crate::streaming::client::StreamError::ConnectionFailed) when the first
+    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
@@ -91,7 +91,7 @@ impl TradeStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`StreamError::ConnectionFailed`](crate::streaming::client::StreamError::ConnectionFailed)
+    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect`
     /// when the chosen asset class has no trade feed, or when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the

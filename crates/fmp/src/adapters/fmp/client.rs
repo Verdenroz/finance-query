@@ -15,6 +15,7 @@ use crate::adapters::common::keyed::{
     bounded_body, http_client, is_auth_error, rate_limited, redact_key, transport_error,
 };
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 const FMP_BASE: &str = "https://financialmodelingprep.com";
@@ -113,12 +114,13 @@ impl FmpClient {
                 context: "Resource not found on FMP".to_string(),
             }),
             StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
-            s if s.is_server_error() => Err(FinanceError::ServerError {
+            s if s.is_server_error() => Err(FinanceError::Server {
                 status: s.as_u16(),
                 context: "FMP server error".to_string(),
             }),
-            s => Err(FinanceError::ExternalApiError {
-                api: "FMP".to_string(),
+            s => Err(FinanceError::ExternalApi {
+                provider: Some(Provider::Fmp),
+                service: None,
                 status: s.as_u16(),
             }),
         }
@@ -162,15 +164,15 @@ impl FmpClient {
             .timeout(timeout)
             .send()
             .await
-            .map_err(|error| transport_error("FMP", timeout, &error))?;
+            .map_err(|error| transport_error(Provider::Fmp, timeout, &error))?;
         Self::check_status(resp.status(), resp.headers())?;
 
         let bytes = match limits {
-            Some(limits) => bounded_body(resp, limits.bytes, "FMP", timeout).await?,
+            Some(limits) => bounded_body(resp, limits.bytes, Provider::Fmp, timeout).await?,
             None => resp
                 .bytes()
                 .await
-                .map_err(|error| transport_error("FMP", timeout, &error))?
+                .map_err(|error| transport_error(Provider::Fmp, timeout, &error))?
                 .to_vec(),
         };
         if let Ok(env) = serde_json::from_slice::<ErrorEnvelope>(&bytes) {
@@ -199,14 +201,12 @@ impl FmpClient {
         limits: Option<ResponseLimits>,
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params, limits).await?;
-        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
-            FinanceError::ResponseStructureError {
-                field: "response".to_string(),
-                context: format!(
-                    "Failed to deserialize FMP response: {}",
-                    redact_key(&e.to_string(), &self.api_key)
-                ),
-            }
+        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
+            field: "response".to_string(),
+            context: format!(
+                "Failed to deserialize FMP response: {}",
+                redact_key(&e.to_string(), &self.api_key)
+            ),
         })
     }
 }
@@ -247,7 +247,7 @@ mod tests {
             .await;
         assert!(matches!(
             plain,
-            Err(FinanceError::Timeout { timeout_ms: 200 })
+            Err(FinanceError::Timeout { timeout }) if timeout == Duration::from_millis(200)
         ));
 
         let slow = ResponseLimits::slow(64, Duration::from_secs(5));

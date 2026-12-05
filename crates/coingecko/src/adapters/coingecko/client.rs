@@ -10,6 +10,7 @@ use tracing::debug;
 
 use super::models::{CoinQuote, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const COINGECKO_ORIGIN: &str = "https://api.coingecko.com";
@@ -148,10 +149,11 @@ impl CoinGeckoClient {
         match resp.status() {
             StatusCode::OK => Ok(()),
             StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
-                retry_after: Some(60),
+                retry_after: Some(Duration::from_secs(60)),
             }),
-            s => Err(FinanceError::ExternalApiError {
-                api: "CoinGecko".to_string(),
+            s => Err(FinanceError::ExternalApi {
+                provider: Some(Provider::CoinGecko),
+                service: None,
                 status: s.as_u16(),
             }),
         }

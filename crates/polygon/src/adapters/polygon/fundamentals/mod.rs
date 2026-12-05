@@ -477,7 +477,7 @@ pub async fn fetch_share_float_response(
         .unwrap_or_default()
         .into_iter()
         .next()
-        .ok_or_else(|| crate::error::FinanceError::ResponseStructureError {
+        .ok_or_else(|| crate::error::FinanceError::ResponseStructure {
             field: "results".into(),
             context: format!("no float data returned for {symbol}"),
         })?;

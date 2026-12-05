@@ -45,13 +45,15 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::InvalidParameter { .. } => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
         FinanceError::Timeout { .. } => ("TIMEOUT", 504),
-        // Keyless adapters keep the raw `HttpError`, so their timeouts arrive
-        // here rather than as `Timeout`.
-        FinanceError::HttpError(e) if e.is_timeout() => ("TIMEOUT", 504),
-        FinanceError::HttpError(_) | FinanceError::NetworkError { .. } => ("BAD_GATEWAY", 502),
+        // Keyless adapters keep the raw transport error, so their timeouts
+        // arrive here rather than as `Timeout`.
+        FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
+            ("TIMEOUT", 504)
+        }
+        FinanceError::Http(_) | FinanceError::Network { .. } => ("BAD_GATEWAY", 502),
         FinanceError::AuthenticationFailed { .. } => ("UNAUTHORIZED", 401),
         FinanceError::NotEntitled { .. } => ("FORBIDDEN", 403),
-        FinanceError::ServerError { status, .. } => ("SERVER_ERROR", *status),
+        FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
         | FinanceError::NoProviderAvailable { .. }
@@ -65,15 +67,26 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
     })
 }
 
+fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
+    match err {
+        FinanceError::Http(source) => source.downcast_ref(),
+        _ => None,
+    }
+}
+
 const LIBRARY_ROUTING_HINT: &str = "; route it ";
 
 /// Error text safe to show API clients: transport failures name only the
 /// upstream host (a `reqwest::Error` renders the full request URL), and the
 /// library-only `Providers::builder()` routing advice is dropped.
 fn client_message(err: &FinanceError) -> String {
-    if let FinanceError::HttpError(e) = err {
-        let host = e.url().and_then(|u| u.host_str()).unwrap_or("upstream");
-        return if e.is_timeout() {
+    if matches!(err, FinanceError::Http(_)) {
+        let e = transport_error(err);
+        let host = e
+            .and_then(|e| e.url())
+            .and_then(|u| u.host_str())
+            .unwrap_or("upstream");
+        return if e.is_some_and(reqwest::Error::is_timeout) {
             format!("Request to {host} timed out")
         } else {
             format!("Request to {host} failed")
@@ -126,29 +139,33 @@ mod tests {
 
     #[tokio::test]
     async fn a_keyless_transport_timeout_is_a_gateway_timeout() {
-        let err = FinanceError::HttpError(timed_out().await);
+        let err = FinanceError::from(timed_out().await);
         assert_eq!(status_of(&err), Some(async_graphql::Value::from(504)));
     }
 
     #[tokio::test]
     async fn a_transport_failure_that_is_not_a_timeout_is_a_bad_gateway() {
-        let err = FinanceError::HttpError(refused().await);
+        let err = FinanceError::from(refused().await);
         assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
     }
 
     #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
-        let timeout = FinanceError::Timeout { timeout_ms: 5 };
+        let timeout = FinanceError::Timeout {
+            timeout: std::time::Duration::from_millis(5),
+        };
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));
-        let net = FinanceError::NetworkError { api: "x".into() };
+        let net = FinanceError::Network {
+            provider: Provider::Fmp,
+        };
         assert_eq!(status_of(&net), Some(async_graphql::Value::from(502)));
     }
 
     #[tokio::test]
     async fn transport_messages_name_the_host_only() {
-        let msg = client_message(&FinanceError::HttpError(refused().await));
+        let msg = client_message(&FinanceError::from(refused().await));
         assert_eq!(msg, "Request to 127.0.0.1 failed");
-        let msg = client_message(&FinanceError::HttpError(timed_out().await));
+        let msg = client_message(&FinanceError::from(timed_out().await));
         assert_eq!(msg, "Request to 127.0.0.1 timed out");
     }
 

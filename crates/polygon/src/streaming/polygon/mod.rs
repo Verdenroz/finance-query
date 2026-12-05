@@ -22,9 +22,9 @@ use tracing::{debug, info, warn};
 
 use crate::adapters::polygon::websocket::{ClusterDTO, PolygonMessage, PolygonStream};
 
-use crate::error::FinanceError;
+use crate::error::{FinanceError, StreamErrorKind};
 
-use super::client::{StreamError, StreamResult};
+use super::client::StreamResult;
 use super::source::{Ready, StreamCommand, apply_command};
 
 pub use book_stream::{DepthStream, DepthStreamBuilder};
@@ -205,7 +205,10 @@ where
     let mut stream = PolygonStream::from_singleton()
         .map_err(|e| {
             ready.permanent();
-            StreamError::ConnectionFailed(e.to_string())
+            FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: e.to_string(),
+            }
         })?
         .cluster(class.cluster())
         .subscribe(&channel_refs)
@@ -214,11 +217,14 @@ where
         .map_err(|e| {
             if matches!(
                 e,
-                FinanceError::AuthenticationFailed { .. } | FinanceError::RuntimeError(_)
+                FinanceError::AuthenticationFailed { .. } | FinanceError::Io(_)
             ) {
                 ready.permanent();
             }
-            StreamError::ConnectionFailed(e.to_string())
+            FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: e.to_string(),
+            }
         })?;
 
     let sender = stream.sender();
@@ -229,10 +235,10 @@ where
         tokio::select! {
             msg = stream.next() => {
                 let Some(msg) = msg else {
-                    return Err(StreamError::WebSocketError(format!(
+                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: format!(
                         "{} connection closed",
                         class.label()
-                    )));
+                    ) });
                 };
                 match msg {
                     PolygonMessage::Status(status) => debug!(target: log_target!(), "polygon status: {status}"),
@@ -264,7 +270,7 @@ where
                     sender.unsubscribe_channels(&channels).await
                 };
                 if let Err(e) = result {
-                    return Err(StreamError::WebSocketError(e.to_string()));
+                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
                 }
             }
         }

@@ -42,7 +42,7 @@ pub async fn news_sentiment(
     let json = client.get("NEWS_SENTIMENT", &params).await?;
 
     let feed = json.get("feed").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructureError {
+        FinanceError::ResponseStructure {
             field: "feed".to_string(),
             context: "Missing feed array in news sentiment response".to_string(),
         }

@@ -32,6 +32,9 @@ axum = { version = "0.8.9", features = ["ws", "macros"] }
 tokio = { workspace = true, features = ["full"] }
 tower-http = { version = "0.6.11", features = ["fs", "trace", "cors", "timeout", "limit"] }
 
+# Reads the transport error behind `FinanceError::Http`
+reqwest.workspace = true
+
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
@@ -66,13 +69,11 @@ lazy_static = "1.5"
 tokio-test.workspace = true
 tower = "0.5"
 mockito.workspace = true
-# Only to construct a real timeout `reqwest::Error` for the error-mapping test.
-reqwest.workspace = true
 serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the published binary (this crate isn't published anyway).
-soothfast = { version = "0.14.1", features = ["runner", "tokio"] }
+soothfast = { version = "0.14.3", features = ["runner", "tokio"] }
 
 [[bench]]
 name = "soothfast-routes"

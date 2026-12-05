@@ -17,6 +17,7 @@ use super::models::{
 };
 use crate::adapters::common::check_status;
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const NASDAQ_ORIGIN: &str = "https://api.nasdaq.com";
@@ -56,9 +57,9 @@ impl NasdaqClient {
         self.limiter.acquire().await;
         let url = format!("{}/{path}", self.base_url);
         let resp = self.http.get(&url).query(query).send().await?;
-        check_status("Nasdaq", resp.status())?;
+        check_status(Provider::Nasdaq, resp.status())?;
         let bytes = resp.bytes().await?;
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "nasdaq.response".to_string(),
             context: format!("unrecognised Nasdaq envelope: {e}"),
         })
@@ -285,9 +286,6 @@ mod tests {
             .earnings_for_date("2026-08-25")
             .await
             .unwrap_err();
-        assert!(matches!(
-            err,
-            FinanceError::ExternalApiError { status: 503, .. }
-        ));
+        assert!(matches!(err, FinanceError::ExternalApi { status: 503, .. }));
     }
 }

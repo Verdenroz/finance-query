@@ -131,7 +131,7 @@ pub async fn fetch_all_for_symbol(
         .collect();
 
     if results.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "transcripts".to_string(),
             context: format!("No transcripts could be fetched for {}", symbol),
         });
@@ -155,7 +155,7 @@ fn find_matching_call<'a>(
                     .is_some_and(|cq| cq.eq_ignore_ascii_case(q))
                     && c.year == Some(y)
             })
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "earnings_call".to_string(),
                 context: format!("No earnings call found for {} {}", q, y),
             }),
@@ -166,19 +166,19 @@ fn find_matching_call<'a>(
                     .as_ref()
                     .is_some_and(|cq| cq.eq_ignore_ascii_case(q))
             })
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "earnings_call".to_string(),
                 context: format!("No earnings call found for quarter {}", q),
             }),
         (None, Some(y)) => calls.iter().find(|c| c.year == Some(y)).ok_or_else(|| {
-            FinanceError::ResponseStructureError {
+            FinanceError::ResponseStructure {
                 field: "earnings_call".to_string(),
                 context: format!("No earnings call found for year {}", y),
             }
         }),
         (None, None) => calls
             .first()
-            .ok_or_else(|| FinanceError::ResponseStructureError {
+            .ok_or_else(|| FinanceError::ResponseStructure {
                 field: "earnings_call".to_string(),
                 context: "No earnings calls available".to_string(),
             }),

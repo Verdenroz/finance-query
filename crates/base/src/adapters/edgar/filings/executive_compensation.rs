@@ -126,7 +126,7 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     let normalized = BLOCK_BREAK.replace_all(page, " ");
 
     let table = find_summary_compensation_table(&normalized).ok_or_else(|| {
-        FinanceError::ResponseStructureError {
+        FinanceError::ResponseStructure {
             field: "table".to_string(),
             context: "no Summary Compensation Table found in the DEF 14A filing".to_string(),
         }
@@ -134,7 +134,7 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
 
     let rows = html::find_all(table.inner, "tr");
     let Some((header_index, header_cells)) = first_nonempty_row(&rows) else {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "table.rows".to_string(),
             context: "Summary Compensation Table had no header row".to_string(),
         });
@@ -182,7 +182,7 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     }
 
     if out.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "table.rows".to_string(),
             context: "Summary Compensation Table had no parseable data rows".to_string(),
         });
@@ -207,7 +207,7 @@ pub async fn fetch_executive_compensation_response(
         .find(|f| f.form == "DEF 14A" && !f.primary_document.is_empty());
 
     let Some(filing) = filing else {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "filings".to_string(),
             context: format!("no DEF 14A filing found for {symbol}"),
         });
@@ -315,7 +315,7 @@ mod tests {
     fn a_page_with_no_matching_table_errors() {
         let page = "<html><body><table><tr><td>unrelated</td></tr></table></body></html>";
         let err = parse_summary_compensation_table(page).unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructureError { .. }));
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     #[test]

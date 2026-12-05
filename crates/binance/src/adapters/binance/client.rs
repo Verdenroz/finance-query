@@ -13,6 +13,7 @@ use tracing::debug;
 use super::models::{BinanceError, Kline, Ticker24hr};
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const BINANCE_BASE: &str = "https://data-api.binance.vision";
@@ -53,7 +54,7 @@ impl BinanceClient {
             .await?;
         let bytes = Self::body(resp, symbol).await?;
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "binance.ticker24hr".to_string(),
             context: format!("unrecognised Binance ticker payload: {e}"),
         })
@@ -90,7 +91,7 @@ impl BinanceClient {
             .await?;
         let bytes = Self::body(resp, symbol).await?;
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructureError {
+        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
             field: "binance.klines".to_string(),
             context: format!("unrecognised Binance kline payload: {e}"),
         })
@@ -117,11 +118,11 @@ impl BinanceClient {
             // itself falls through to the shared mapping below.
             StatusCode::IM_A_TEAPOT => FinanceError::RateLimited { retry_after: None },
             // 451 is the geo-block: Binance restricts some regions (US retail).
-            StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::ApiError(
+            StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::Api(
                 "Binance is not available from this region; route CRYPTO to Kraken or CoinGecko"
                     .to_string(),
             ),
-            s => status_error("Binance", s),
+            s => status_error(Provider::Binance, s),
         })
     }
 }

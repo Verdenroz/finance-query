@@ -46,11 +46,10 @@ pub(crate) async fn fetch_index_constituent_changes_response(
 }
 
 fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
-    let table =
-        html::find_first(page, "table").ok_or_else(|| FinanceError::ResponseStructureError {
-            field: "table".to_string(),
-            context: "no constituents table found on the S&P 500 Wikipedia page".to_string(),
-        })?;
+    let table = html::find_first(page, "table").ok_or_else(|| FinanceError::ResponseStructure {
+        field: "table".to_string(),
+        context: "no constituents table found on the S&P 500 Wikipedia page".to_string(),
+    })?;
 
     let constituents: Vec<IndexConstituent> = html::find_all(table.inner, "tr")
         .into_iter()
@@ -73,7 +72,7 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
         .collect();
 
     if constituents.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "table.rows".to_string(),
             context: "S&P 500 constituents table had no data rows".to_string(),
         });
@@ -85,7 +84,7 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
     let table = html::find_all(page, "table")
         .into_iter()
         .find(|t| t.attr("id").as_deref() == Some("changes"))
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "table#changes".to_string(),
             context: "no constituent-changes table found on the historical S&P 500 Wikipedia page"
                 .to_string(),
@@ -110,7 +109,7 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
         .collect();
 
     if changes.is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "table#changes.rows".to_string(),
             context: "S&P 500 changes table had no data rows".to_string(),
         });
@@ -191,7 +190,7 @@ mod tests {
     #[test]
     fn a_page_with_no_table_errors() {
         let err = parse_sp500_constituents("<html><body>no tables here</body></html>").unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructureError { .. }));
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     fn changes_fixture_page(row: &str) -> String {
@@ -263,7 +262,7 @@ mod tests {
         let err =
             parse_sp500_changes("<html><body><table><tr><td>x</td></tr></table></body></html>")
                 .unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructureError { .. }));
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     #[tokio::test]

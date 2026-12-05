@@ -163,7 +163,7 @@ impl YahooClient {
                 context: "HTTP 404 Not Found".to_string(),
             },
             429 => FinanceError::RateLimited { retry_after: None },
-            status if status >= 500 => FinanceError::ServerError {
+            status if status >= 500 => FinanceError::Server {
                 status,
                 context: format!("HTTP {}", status),
             },
@@ -175,10 +175,10 @@ impl YahooClient {
     fn map_request_error(&self, e: reqwest::Error) -> FinanceError {
         if e.is_timeout() {
             FinanceError::Timeout {
-                timeout_ms: self.config.timeout.as_millis() as u64,
+                timeout: self.config.timeout,
             }
         } else {
-            FinanceError::HttpError(e)
+            FinanceError::from(e)
         }
     }
 
@@ -454,7 +454,7 @@ impl YahooClient {
         let json: serde_json::Value = response.json().await?;
 
         let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-            .map_err(FinanceError::JsonParseError)?;
+            .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
             .result
@@ -540,7 +540,7 @@ impl YahooClient {
         let json: serde_json::Value = response.json().await?;
 
         let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-            .map_err(FinanceError::JsonParseError)?;
+            .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
             .result
@@ -685,7 +685,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json = response.json().await?;
         let recs: RecommendationResponse = serde_json::from_value(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "recommendations".to_string(),
                 context: format!("failed to parse recommendations for '{symbol}': {e}"),
             }
@@ -937,7 +937,7 @@ impl YahooClient {
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
         crate::models::discovery::screeners::ScreenerResults::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "screeners".to_string(),
                 context: e,
             }
@@ -979,7 +979,7 @@ impl YahooClient {
         let response = self.request_post_with_crumb(&url, &query).await?;
         let json: serde_json::Value = response.json().await?;
         crate::models::discovery::screeners::ScreenerResults::from_custom_response(json).map_err(
-            |e| crate::error::FinanceError::ResponseStructureError {
+            |e| crate::error::FinanceError::ResponseStructure {
                 field: "custom_screener".to_string(),
                 context: e,
             },
@@ -1019,7 +1019,7 @@ impl YahooClient {
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
         crate::models::market::sectors::SectorData::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "sector".to_string(),
                 context: e,
             }
@@ -1058,7 +1058,7 @@ impl YahooClient {
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
         crate::models::market::industries::IndustryData::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "industry".to_string(),
                 context: e,
             }
@@ -1103,7 +1103,7 @@ impl YahooClient {
             .await?;
         let json: serde_json::Value = response.json().await?;
         crate::models::market::hours::MarketHours::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructureError {
+            crate::error::FinanceError::ResponseStructure {
                 field: "hours".to_string(),
                 context: e,
             }

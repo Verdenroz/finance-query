@@ -33,7 +33,7 @@ pub(crate) async fn fetch_stock_list(active_only: bool) -> Result<Vec<SymbolMatc
     rows.into_iter()
         .map(|row| {
             if row.symbol.trim().is_empty() {
-                return Err(FinanceError::ResponseStructureError {
+                return Err(FinanceError::ResponseStructure {
                     field: "symbol".into(),
                     context: "FMP directory contains a blank symbol".into(),
                 });

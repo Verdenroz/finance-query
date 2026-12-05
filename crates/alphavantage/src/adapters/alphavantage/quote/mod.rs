@@ -23,7 +23,7 @@ fn parse_time_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "Time Series".to_string(),
             context: "Missing time series data in response".to_string(),
         })?;
@@ -59,7 +59,7 @@ fn parse_adjusted_time_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "Time Series".to_string(),
             context: "Missing adjusted time series data in response".to_string(),
         })?;
@@ -224,7 +224,7 @@ pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
 
     let q = json
         .get("Global Quote")
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "Global Quote".to_string(),
             context: "Missing Global Quote in response".to_string(),
         })?;
@@ -288,7 +288,7 @@ pub async fn realtime_bulk_quotes(symbols: &str) -> Result<Vec<BulkQuoteDTO>> {
         .await?;
 
     let data = json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructureError {
+        FinanceError::ResponseStructure {
             field: "data".to_string(),
             context: "Missing data array in bulk quotes response".to_string(),
         }
@@ -331,7 +331,7 @@ pub async fn symbol_search(keywords: &str) -> Result<Vec<SymbolMatchDTO>> {
     let matches = json
         .get("bestMatches")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "bestMatches".to_string(),
             context: "Missing bestMatches in search response".to_string(),
         })?;
@@ -398,7 +398,7 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
     let markets = json
         .get("markets")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "markets".to_string(),
             context: "Missing markets array in response".to_string(),
         })?;

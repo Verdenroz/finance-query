@@ -36,7 +36,7 @@ open "https://finance-query.com/graphql"
 
 - **Library** (`finance-query`) - Core logic
 - **Server** (`finance-query-server`) - HTTP REST API, WebSocket, and GraphQL server
-- **MCP Server** (`finance-query-mcp`) - 36 MCP tools for AI agents (Claude, Cursor, Windsurf, etc.)
+- **MCP Server** (`finance-query-mcp`) - 65 MCP tools for AI agents (Claude, Cursor, Windsurf, etc.)
 - **Derive Macros** (`finance-query-derive`) - Procedural macros for Polars DataFrame integration
 
 ## Quick Start
@@ -175,7 +175,7 @@ The v2 server provides REST endpoints at `/v2/*` and WebSocket streaming at `/v2
 
 - [CLI](https://github.com/Verdenroz/fq-cli) - Command-line tool with examples, installation, and features
 - [Server](server/README.md) - REST API, WebSocket, and GraphQL server setup and endpoints
-- [MCP Server](mcp/README.md) - AI agent integration (36 tools, hosted at `finance-query.com/mcp`)
+- [MCP Server](mcp/README.md) - AI agent integration (65 tools, hosted at `finance-query.com/mcp`)
 - [Derive Macros](crates/derive/README.md) - Procedural macros for Polars DataFrame support
 
 **Full documentation at [verdenroz.github.io/finance-query](https://verdenroz.github.io/finance-query):**

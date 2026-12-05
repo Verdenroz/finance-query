@@ -135,7 +135,7 @@ async fn fmp_refuses_unadjusted_bars_and_rows_outside_the_window() {
     .unwrap();
     assert!(matches!(
         market.stock_bars_page(&adjusted, None).await,
-        Err(FinanceError::ResponseStructureError { .. })
+        Err(FinanceError::ResponseStructure { .. })
     ));
 }
 

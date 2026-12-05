@@ -28,7 +28,7 @@ fn parse_exchange_rate(
     to_currency: &str,
 ) -> Result<ExchangeRateDTO> {
     let rate = json.get("Realtime Currency Exchange Rate").ok_or_else(|| {
-        FinanceError::ResponseStructureError {
+        FinanceError::ResponseStructure {
             field: "Realtime Currency Exchange Rate".to_string(),
             context: "Missing exchange rate data in response".to_string(),
         }
@@ -180,7 +180,7 @@ mod tests {
         let err = parse_exchange_rate(&serde_json::json!({}), "EUR", "USD").unwrap_err();
         assert!(matches!(
             err,
-            crate::error::FinanceError::ResponseStructureError { .. }
+            crate::error::FinanceError::ResponseStructure { .. }
         ));
     }
 

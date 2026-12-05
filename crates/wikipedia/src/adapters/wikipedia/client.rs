@@ -7,6 +7,7 @@ use reqwest::Client;
 
 use crate::adapters::common::{check_status, keyless_http_client};
 use crate::error::Result;
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const WIKIPEDIA_BASE: &str = "https://en.wikipedia.org/wiki";
@@ -35,7 +36,7 @@ impl WikipediaClient {
         self.limiter.acquire().await;
         let url = format!("{}/{title}", self.base_url);
         let resp = self.http.get(&url).send().await?;
-        check_status("Wikipedia", resp.status())?;
+        check_status(Provider::Wikipedia, resp.status())?;
         Ok(resp.text().await?)
     }
 }

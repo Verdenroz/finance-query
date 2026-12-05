@@ -131,7 +131,7 @@ fn package_for(lang: &Lang) -> Option<&'static str> {
 }
 
 fn translation_error(context: impl std::fmt::Display) -> FinanceError {
-    FinanceError::TranslationError {
+    FinanceError::Translation {
         context: context.to_string(),
     }
 }
