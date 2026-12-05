@@ -11,9 +11,9 @@ pub mod rejections;
 pub mod responses;
 pub mod services;
 
-use finance_query::FinanceError;
 use finance_query::feeds::FeedSource;
 use finance_query::streaming::{NewsStream, PriceStream, PriceUpdate};
+use finance_query::{FinanceError, StreamErrorKind};
 use futures_util::{Stream, StreamExt};
 use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
@@ -309,7 +309,9 @@ mod provider_routing_tests {
 
     #[test]
     fn retriable_errors_retry_until_the_last_attempt() {
-        let err = FinanceError::Timeout { timeout_ms: 5000 };
+        let err = FinanceError::Timeout {
+            timeout: Duration::from_secs(5),
+        };
         assert!(should_retry(&err, 1));
         assert!(should_retry(&err, PROVIDER_BUILD_ATTEMPTS - 1));
         assert!(!should_retry(&err, PROVIDER_BUILD_ATTEMPTS));
@@ -318,7 +320,7 @@ mod provider_routing_tests {
     #[test]
     fn a_config_error_never_retries() {
         let err = FinanceError::ProviderNotConfigured {
-            provider: "FMP".into(),
+            provider: Provider::Fmp,
             env_var: "FMP_API_KEY".into(),
         };
         assert!(!should_retry(&err, 1));
@@ -584,7 +586,7 @@ struct StreamHubInner {
     /// Failed upstream connects so far and the latest error, so subscribers
     /// queued behind a failed connect share its outcome.
     connect_failures: u64,
-    last_connect_error: Option<finance_query::streaming::StreamError>,
+    last_connect_error: Option<(StreamErrorKind, String)>,
 }
 
 /// Read the upstream stream once and hand every client the same tick.
@@ -626,7 +628,7 @@ impl StreamHub {
     ) -> Result<(), FinanceError>
     where
         F: FnOnce(Vec<String>) -> Fut,
-        Fut: std::future::Future<Output = Result<PriceStream, finance_query::streaming::StreamError>>,
+        Fut: std::future::Future<Output = Result<PriceStream, FinanceError>>,
     {
         let unique: Vec<String> = symbols
             .iter()
@@ -649,9 +651,9 @@ impl StreamHub {
         {
             let inner = self.inner.lock().await;
             if inner.connect_failures != failures_seen
-                && let Some(e) = inner.last_connect_error.clone()
+                && let Some((kind, context)) = inner.last_connect_error.clone()
             {
-                return Err(e.into());
+                return Err(FinanceError::Stream { kind, context });
             }
         }
 
@@ -664,8 +666,10 @@ impl StreamHub {
             Ok(stream) => stream,
             Err(e) => {
                 inner.connect_failures += 1;
-                inner.last_connect_error = Some(e.clone());
-                return Err(e.into());
+                if let FinanceError::Stream { kind, context } = &e {
+                    inner.last_connect_error = Some((*kind, context.clone()));
+                }
+                return Err(e);
             }
         };
         for symbol in &unique {
@@ -867,7 +871,6 @@ impl FeedHub {
 #[cfg(test)]
 mod stream_hub_tests {
     use super::*;
-    use finance_query::streaming::StreamError;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn symbols(list: &[&str]) -> Vec<String> {
@@ -880,7 +883,10 @@ mod stream_hub_tests {
             let _ = hub
                 .subscribe_symbols_via(&symbols(&["AAPL"]), |_| async move {
                     release.notified().await;
-                    Err(StreamError::ConnectionFailed("refused".into()))
+                    Err(FinanceError::Stream {
+                        kind: StreamErrorKind::Connect,
+                        context: "refused".into(),
+                    })
                 })
                 .await;
         });
@@ -893,7 +899,10 @@ mod stream_hub_tests {
 
         let result = hub
             .subscribe_symbols_via(&symbols(&["AAPL", "NVDA"]), |_| async {
-                Err(StreamError::ConnectionFailed("refused".into()))
+                Err(FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    context: "refused".into(),
+                })
             })
             .await;
 
@@ -936,7 +945,10 @@ mod stream_hub_tests {
         assert!(hub.inner.lock().await.symbol_ref_counts.is_empty());
         let next = hub
             .subscribe_symbols_via(&symbols(&["AAPL"]), |_| async {
-                Err(StreamError::ConnectionFailed("refused".into()))
+                Err(FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    context: "refused".into(),
+                })
             })
             .await;
         assert!(next.is_err());
@@ -953,7 +965,10 @@ mod stream_hub_tests {
                 hub.subscribe_symbols_via(&symbols(&[symbol]), |_| async move {
                     connects.fetch_add(1, Ordering::SeqCst);
                     tokio::time::sleep(Duration::from_millis(100)).await;
-                    Err(StreamError::ConnectionFailed("refused".into()))
+                    Err(FinanceError::Stream {
+                        kind: StreamErrorKind::Connect,
+                        context: "refused".into(),
+                    })
                 })
                 .await
             }

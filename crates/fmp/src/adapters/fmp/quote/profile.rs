@@ -61,7 +61,7 @@ pub(crate) async fn fetch_company_profile(symbol: &str) -> Result<CompanyProfile
             });
         }
         _ => {
-            return Err(FinanceError::ResponseStructureError {
+            return Err(FinanceError::ResponseStructure {
                 field: "symbol".into(),
                 context: "FMP profile is ambiguous or mismatched".into(),
             });
@@ -81,7 +81,7 @@ pub(crate) async fn fetch_company_profiles_bulk(part: u32) -> Result<Vec<Company
         .await?;
     tokio::task::spawn_blocking(move || parse_bulk(&bytes))
         .await
-        .map_err(|_| FinanceError::ResponseStructureError {
+        .map_err(|_| FinanceError::ResponseStructure {
             field: "profile_bulk".into(),
             context: "FMP bulk-profile parser did not finish".into(),
         })?
@@ -94,14 +94,14 @@ fn parse_bulk(bytes: &[u8]) -> Result<Vec<CompanyProfile>> {
         .copied()
         .find(|byte| !byte.is_ascii_whitespace());
     if first.is_none() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "profile_bulk".into(),
             context: "empty FMP bulk-profile response".into(),
         });
     }
     if first == Some(b'[') {
         let rows: Vec<Profile> =
-            serde_json::from_slice(bytes).map_err(|_| FinanceError::ResponseStructureError {
+            serde_json::from_slice(bytes).map_err(|_| FinanceError::ResponseStructure {
                 field: "profile_bulk".into(),
                 context: "invalid FMP bulk-profile JSON".into(),
             })?;
@@ -110,12 +110,12 @@ fn parse_bulk(bytes: &[u8]) -> Result<Vec<CompanyProfile>> {
     let mut reader = csv::ReaderBuilder::new().from_reader(bytes);
     let header = reader
         .headers()
-        .map_err(|_| FinanceError::ResponseStructureError {
+        .map_err(|_| FinanceError::ResponseStructure {
             field: "profile_bulk".into(),
             context: "invalid FMP bulk-profile CSV header".into(),
         })?;
     if !header.iter().any(|name| name == "symbol") {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "symbol".into(),
             context: "FMP bulk-profile CSV has no symbol column".into(),
         });
@@ -124,7 +124,7 @@ fn parse_bulk(bytes: &[u8]) -> Result<Vec<CompanyProfile>> {
         .deserialize::<Profile>()
         .enumerate()
         .map(|(index, row)| {
-            let row = row.map_err(|_| FinanceError::ResponseStructureError {
+            let row = row.map_err(|_| FinanceError::ResponseStructure {
                 field: "profile_bulk".into(),
                 context: format!("invalid FMP bulk-profile CSV record {}", index + 1),
             })?;
@@ -135,7 +135,7 @@ fn parse_bulk(bytes: &[u8]) -> Result<Vec<CompanyProfile>> {
 
 fn into_profile(row: Profile) -> Result<CompanyProfile> {
     if row.symbol.trim().is_empty() {
-        return Err(FinanceError::ResponseStructureError {
+        return Err(FinanceError::ResponseStructure {
             field: "symbol".into(),
             context: "FMP profile has a blank symbol".into(),
         });

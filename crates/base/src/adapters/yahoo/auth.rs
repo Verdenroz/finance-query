@@ -63,9 +63,7 @@ impl YahooAuth {
             .get(fc.as_ref())
             .send()
             .await
-            .map_err(|e| {
-                FinanceError::InternalError(format!("Failed to establish session: {}", e))
-            })?;
+            .map_err(|e| FinanceError::Internal(format!("Failed to establish session: {}", e)))?;
         let crumb = get_crumb(&self.http_client, &crumb_url)
             .await
             .map_err(|e| FinanceError::AuthenticationFailed {
@@ -98,20 +96,22 @@ impl YahooAuth {
         if let Some(proxy_url) = &config.proxy {
             debug!(target: log_target!(), "Configuring proxy: {}", proxy_url);
             let proxy = Proxy::all(proxy_url)
-                .map_err(|e| FinanceError::InternalError(format!("Invalid proxy URL: {}", e)))?;
+                .map_err(|e| FinanceError::Internal(format!("Invalid proxy URL: {}", e)))?;
             builder = builder.proxy(proxy);
         }
 
-        let client = builder.build().map_err(|e| {
-            FinanceError::InternalError(format!("Failed to create HTTP client: {}", e))
-        })?;
+        let client = builder
+            .build()
+            .map_err(|e| FinanceError::Internal(format!("Failed to create HTTP client: {}", e)))?;
 
         // Visit fc.yahoo.com to establish session
         let (fc, crumb_url) = urls(config.origin.as_deref())?;
         debug!(target: log_target!(), "Visiting {} to establish session", fc);
-        client.get(fc.as_ref()).send().await.map_err(|e| {
-            FinanceError::InternalError(format!("Failed to establish session: {}", e))
-        })?;
+        client
+            .get(fc.as_ref())
+            .send()
+            .await
+            .map_err(|e| FinanceError::Internal(format!("Failed to establish session: {}", e)))?;
 
         // Try to get crumb from query1
         debug!(target: log_target!(), "Attempting to fetch crumb from query1");
@@ -138,22 +138,23 @@ async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> 
         .get(crumb_url)
         .send()
         .await
-        .map_err(|e| FinanceError::InternalError(format!("Crumb request failed: {}", e)))?;
+        .map_err(|e| FinanceError::Internal(format!("Crumb request failed: {}", e)))?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::InternalError(format!(
+        return Err(FinanceError::Internal(format!(
             "Crumb request returned status {}",
             response.status()
         )));
     }
 
-    let crumb = response.text().await.map_err(|e| {
-        FinanceError::InternalError(format!("Failed to read crumb response: {}", e))
-    })?;
+    let crumb = response
+        .text()
+        .await
+        .map_err(|e| FinanceError::Internal(format!("Failed to read crumb response: {}", e)))?;
 
     // Validate crumb (should not contain HTML)
     if crumb.contains("<html") || crumb.contains("<!DOCTYPE") {
-        return Err(FinanceError::InternalError(
+        return Err(FinanceError::Internal(
             "Crumb response contains HTML instead of token".to_string(),
         ));
     }

@@ -78,7 +78,7 @@ fn build_feed_client() -> Result<reqwest::Client> {
         .user_agent(feed_user_agent())
         .timeout(Duration::from_secs(FEED_TIMEOUT_SECONDS))
         .build()
-        .map_err(crate::error::FinanceError::HttpError)
+        .map_err(crate::error::FinanceError::from)
 }
 
 /// A named or custom RSS/Atom feed source.

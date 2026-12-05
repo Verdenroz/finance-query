@@ -279,11 +279,11 @@ impl PolygonStreamBuilder {
 
         let (ws_stream, _) = ws_tls::connect(&url).await.map_err(|e| {
             if ws_tls::is_permanent(&e) {
-                FinanceError::RuntimeError(std::io::Error::other(format!(
+                FinanceError::Io(std::io::Error::other(format!(
                     "Polygon WebSocket connect rejected: {e}"
                 )))
             } else {
-                FinanceError::ApiError(format!("Polygon WebSocket connect error: {e}"))
+                FinanceError::Api(format!("Polygon WebSocket connect error: {e}"))
             }
         })?;
 
@@ -302,9 +302,7 @@ impl PolygonStreamBuilder {
                 .await
                 .send(Message::Text(auth_msg.to_string().into()))
                 .await
-                .map_err(|e| {
-                    FinanceError::ApiError(format!("Polygon WebSocket auth error: {e}"))
-                })?;
+                .map_err(|e| FinanceError::Api(format!("Polygon WebSocket auth error: {e}")))?;
         }
 
         wait_for_authentication(&mut read, &self.api_key).await?;
@@ -322,7 +320,7 @@ impl PolygonStreamBuilder {
                 .send(Message::Text(sub_msg.to_string().into()))
                 .await
                 .map_err(|e| {
-                    FinanceError::ApiError(format!("Polygon WebSocket subscribe error: {e}"))
+                    FinanceError::Api(format!("Polygon WebSocket subscribe error: {e}"))
                 })?;
         }
 
@@ -390,7 +388,7 @@ impl PolygonSender {
             .await
             .send(Message::Text(msg.to_string().into()))
             .await
-            .map_err(|e| FinanceError::ApiError(format!("Polygon WebSocket {action} error: {e}")))
+            .map_err(|e| FinanceError::Api(format!("Polygon WebSocket {action} error: {e}")))
     }
 }
 
@@ -433,17 +431,16 @@ where
     tokio::time::timeout(AUTH_TIMEOUT, async {
         while let Some(frame) = futures::StreamExt::next(read).await {
             let frame = frame.map_err(|error| {
-                FinanceError::ApiError(format!("Polygon WebSocket auth error: {error}"))
+                FinanceError::Api(format!("Polygon WebSocket auth error: {error}"))
             })?;
             let Message::Text(text) = frame else {
                 continue;
             };
-            let events: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|error| {
-                FinanceError::ResponseStructureError {
+            let events: Vec<serde_json::Value> =
+                serde_json::from_str(&text).map_err(|error| FinanceError::ResponseStructure {
                     field: "polygon.websocket.auth".to_string(),
                     context: format!("Invalid authentication response: {error}"),
-                }
-            })?;
+                })?;
             for event in events {
                 if event.get("ev").and_then(|value| value.as_str()) != Some("status") {
                     continue;
@@ -466,13 +463,13 @@ where
                 }
             }
         }
-        Err(FinanceError::ApiError(
+        Err(FinanceError::Api(
             "Polygon WebSocket closed before authentication completed".to_string(),
         ))
     })
     .await
     .map_err(|_| {
-        FinanceError::ApiError(format!(
+        FinanceError::Api(format!(
             "Polygon WebSocket authentication timed out after {}s",
             AUTH_TIMEOUT.as_secs()
         ))

@@ -217,6 +217,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 💥 Breaking changes
 
+- error: Typed providers, durations, boxed sources, Stream (#926)
 - Percent points, f64 volumes, plain frame column names (#904)
 - Rename backtest *_pct fields to *_rate (#914)
 - Closed sets as Enum columns, feature-independent frames (#903)
@@ -309,6 +310,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 📦 Dependencies
 
+- Bump filelock from 4.2.10 to 4.3.0 in /v1 in the uv group across 1 directory (#932)
 - Bump the all-dependencies group across 1 directory with 9 updates (#912)
 - Bump soothfast to 0.12.0 (#821)
 - Bump soothfast to 0.11.0 (#809)
@@ -324,6 +326,12 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- Run live-network tests nightly only, add a CI timing report (#933)
+- Accept the 52-week rename into probes.lock (#934)
+- Parallelize clippy chain and feature checks, narrow fuzz (#921)
+- Re-pin rust-toolchain to the current stable commit (#930)
+- Prune stale caches after failed master runs too (#928)
+- Bump soothfast to 0.14.3 (#927)
 - Bump step-security/harden-runner from 2.21.1 to 2.23.0 (#896)
 - Bump taiki-e/install-action from 2.86.7 to 2.90.8 (#895)
 - Bump ossf/scorecard-action from 2.4.4 to 2.6.0 (#898)
@@ -556,6 +564,7 @@ ADDED    finance_query::StockBar::to_dataframe
 ADDED    finance_query::StockBarsRequest::with_sort
 ADDED    finance_query::StockListing::to_dataframe
 ADDED    finance_query::StockType::to_dataframe
+ADDED    finance_query::StreamErrorKind
 ADDED    finance_query::SuperTrendData::to_dataframe
 ADDED    finance_query::SymbolDetails::to_dataframe
 ADDED    finance_query::SymbolMap
@@ -623,6 +632,7 @@ ADDED    finance_query::defi::ProtocolTvl::to_dataframe
 ADDED    finance_query::defi::ProtocolTvl::to_nested_dataframe
 ADDED    finance_query::defi::StablecoinSupply::to_dataframe
 ADDED    finance_query::defi::TvlPoint::to_dataframe
+ADDED    finance_query::error::StreamErrorKind
 ADDED    finance_query::feeds::FeedEntry::to_dataframe
 ADDED    finance_query::finance::AnalystEstimate::to_dataframe
 ADDED    finance_query::finance::AnalystRecommendation::to_dataframe
@@ -1234,12 +1244,14 @@ REMOVED  finance_query::providers::retry::RetryPolicy::max_retry_after
 REMOVED  finance_query::providers::retry::RetryPolicy::multiplier
 REMOVED  finance_query::providers::routes::Fetch
 REMOVED  finance_query::providers::routes::Routes
+REMOVED  finance_query::streaming::StreamError
 REMOVED  finance_query::streaming::book::DepthStream
 REMOVED  finance_query::streaming::book::DepthStreamBuilder
 REMOVED  finance_query::streaming::book::DepthStreamBuilder::max_reconnect_attempts
 REMOVED  finance_query::streaming::client::PriceSource
 REMOVED  finance_query::streaming::client::PriceStreamBuilder
 REMOVED  finance_query::streaming::client::PriceStreamBuilder::max_reconnect_attempts
+REMOVED  finance_query::streaming::client::StreamError
 REMOVED  finance_query::streaming::options::OptionsChainStream
 REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder
 REMOVED  finance_query::streaming::options::OptionsChainStreamBuilder::greeks_refresh
@@ -1334,6 +1346,7 @@ CHANGED  finance_query::FailToDeliver (body)
 CHANGED  finance_query::FearAndGreed (body)
 CHANGED  finance_query::FilingSearchHit (signature)
 CHANGED  finance_query::Filings (body)
+CHANGED  finance_query::FinanceError (signature)
 CHANGED  finance_query::FinancialStatement (signature)
 CHANGED  finance_query::ForexPair (body)
 CHANGED  finance_query::ForexQuote (body)
@@ -1477,6 +1490,7 @@ CHANGED  finance_query::domains::market::MarketCalendar (body)
 CHANGED  finance_query::domains::snapshot::Snapshot (body)
 CHANGED  finance_query::earnings_calendar (body)
 CHANGED  finance_query::edgar::archive (body)
+CHANGED  finance_query::error::FinanceError (signature)
 CHANGED  finance_query::feeds::FeedEntry (body)
 CHANGED  finance_query::finance::AnalystEstimate (body)
 CHANGED  finance_query::finance::AnalystRecommendation (body)
@@ -1550,11 +1564,13 @@ CHANGED  finance_query::streaming::OptionsChainStream (body)
 CHANGED  finance_query::streaming::OrderBookUpdate (body)
 CHANGED  finance_query::streaming::PriceUpdate (signature)
 CHANGED  finance_query::streaming::SeriesUpdate (body)
+CHANGED  finance_query::streaming::StreamResult (signature)
 CHANGED  finance_query::streaming::TradeStream (body)
 CHANGED  finance_query::streaming::TradeTick (body)
 CHANGED  finance_query::streaming::alerts::AlertEvaluator (body)
 CHANGED  finance_query::streaming::alerts::AlertEvent (signature)
 CHANGED  finance_query::streaming::book::OrderBookUpdate (body)
+CHANGED  finance_query::streaming::client::StreamResult (signature)
 CHANGED  finance_query::streaming::economic::EconomicStream (body)
 CHANGED  finance_query::streaming::economic::SeriesUpdate (body)
 CHANGED  finance_query::streaming::options::OptionContractUpdate (body)

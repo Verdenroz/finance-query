@@ -206,7 +206,7 @@ pub use models::market::performance::{
     IndustryPe, MoverDirection, MoverQuote, SectorPe, SectorPerformance, SectorPerformanceHistory,
 };
 
-pub use error::{ErrorCategory, FinanceError, Result};
+pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 
 // ============================================================================
 // Options - Configure API requests

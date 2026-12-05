@@ -135,7 +135,7 @@ impl CorporateProvider for CountingProvider {
         // inline and concurrent callers can never actually interleave.
         tokio::task::yield_now().await;
         if self.failing_events == Some(symbol) {
-            return Err(crate::error::FinanceError::ServerError {
+            return Err(crate::error::FinanceError::Server {
                 status: 502,
                 context: "events upstream failed".to_string(),
             });

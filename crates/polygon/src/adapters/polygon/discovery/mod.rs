@@ -307,7 +307,7 @@ pub(super) fn details_to_canonical(
     use crate::SymbolDetails;
     let d = resp
         .results
-        .ok_or_else(|| crate::error::FinanceError::ResponseStructureError {
+        .ok_or_else(|| crate::error::FinanceError::ResponseStructure {
             field: "results".to_string(),
             context: format!("No ticker details returned for {symbol}"),
         })?;

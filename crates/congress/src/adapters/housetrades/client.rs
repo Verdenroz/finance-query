@@ -15,6 +15,7 @@ use tracing::debug;
 
 use crate::adapters::common::{keyless_http_client, status_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 pub(super) const HOUSE_BASE: &str = "https://disclosures-clerk.house.gov";
@@ -65,7 +66,7 @@ impl HouseTradesClient {
             });
         }
         if !status.is_success() {
-            return Err(status_error("House Clerk", status));
+            return Err(status_error(Provider::CongressTrades, status));
         }
         Ok(resp.bytes().await?.to_vec())
     }

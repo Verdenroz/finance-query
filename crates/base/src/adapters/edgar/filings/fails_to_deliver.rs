@@ -84,22 +84,21 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
 }
 
 fn parse_period(bytes: &[u8], symbol: &str) -> Result<Vec<FailToDeliver>> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| {
-        FinanceError::ResponseStructureError {
+    let mut archive =
+        zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| FinanceError::ResponseStructure {
             field: "secftd.zip".to_string(),
             context: format!("failed to open fails-to-deliver archive: {e}"),
-        }
-    })?;
+        })?;
     let mut entry = archive
         .by_index(0)
-        .map_err(|e| FinanceError::ResponseStructureError {
+        .map_err(|e| FinanceError::ResponseStructure {
             field: "secftd.zip".to_string(),
             context: format!("empty fails-to-deliver archive: {e}"),
         })?;
     let mut text = String::new();
     entry
         .read_to_string(&mut text)
-        .map_err(|e| FinanceError::ResponseStructureError {
+        .map_err(|e| FinanceError::ResponseStructure {
             field: "secftd.zip".to_string(),
             context: format!("non-UTF8 fails-to-deliver data: {e}"),
         })?;

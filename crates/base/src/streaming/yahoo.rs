@@ -17,9 +17,10 @@ use tracing::{debug, error, info, warn};
 
 use crate::adapters::common::ws_tls;
 
-use super::client::{StreamError, StreamResult};
+use super::client::StreamResult;
 use super::pricing::{PriceUpdate, PricingData, PricingDecodeError};
 use super::source::{Ready, StreamCommand, StreamSource, apply_command};
+use crate::error::{FinanceError, StreamErrorKind};
 
 /// Yahoo Finance WebSocket URL.
 const YAHOO_WS_URL: &str = "wss://streamer.finance.yahoo.com/?version=2";
@@ -62,7 +63,10 @@ async fn connect_and_stream(
         if ws_tls::is_permanent(&e) {
             ready.permanent();
         }
-        StreamError::ConnectionFailed(e.to_string())
+        FinanceError::Stream {
+            kind: StreamErrorKind::Connect,
+            context: e.to_string(),
+        }
     })?;
 
     info!(target: log_target!(), "Connected to Yahoo Finance WebSocket");
@@ -79,7 +83,10 @@ async fn connect_and_stream(
             write
                 .send(Message::Text(msg.to_string().into()))
                 .await
-                .map_err(|e| StreamError::WebSocketError(e.to_string()))?;
+                .map_err(|e| FinanceError::Stream {
+                    kind: StreamErrorKind::Protocol,
+                    context: e.to_string(),
+                })?;
             info!(target: log_target!(), "Subscribed to {} symbols", symbols.len());
         }
     }
@@ -113,7 +120,7 @@ async fn connect_and_stream(
             // Handle incoming WebSocket messages
             msg = read.next() => {
                 let Some(msg) = msg else {
-                    return Err(StreamError::WebSocketError("connection closed".to_string()));
+                    return Err(FinanceError::Stream { kind: StreamErrorKind::Closed, context: "WebSocket stream ended".to_string() });
                 };
                 match msg {
                     Ok(Message::Text(text)) => {
@@ -134,7 +141,7 @@ async fn connect_and_stream(
                     Ok(_) => {}
                     Err(e) => {
                         error!(target: log_target!(), "WebSocket read error: {}", e);
-                        return Err(StreamError::WebSocketError(e.to_string()));
+                        return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
                     }
                 }
             }
@@ -143,7 +150,7 @@ async fn connect_and_stream(
             Some(msg) = heartbeat_rx.recv() => {
                 if let Err(e) = write.send(msg).await {
                     error!(target: log_target!(), "Failed to send heartbeat: {}", e);
-                    return Err(StreamError::WebSocketError(e.to_string()));
+                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
                 }
             }
 

@@ -24,9 +24,7 @@ impl ChartProvider for NoSparkProvider {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::ApiError(
-            "not exercised by these tests".into(),
-        ))
+        Err(FinanceError::Api("not exercised by these tests".into()))
     }
 }
 
@@ -193,7 +191,7 @@ impl ChartProvider for NoSparkEdgar {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::ApiError("not exercised".into()))
+        Err(FinanceError::Api("not exercised".into()))
     }
 }
 
@@ -255,7 +253,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
             _: crate::Interval,
             _: crate::TimeRange,
         ) -> Result<crate::models::chart::Chart> {
-            Err(FinanceError::ApiError("upstream 500".into()))
+            Err(FinanceError::Api("upstream 500".into()))
         }
         async fn fetch_spark(
             &self,
@@ -263,7 +261,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
             _: crate::Interval,
             _: crate::TimeRange,
         ) -> Result<Vec<(String, crate::models::chart::spark::Spark)>> {
-            Err(FinanceError::ApiError("upstream 500".into()))
+            Err(FinanceError::Api("upstream 500".into()))
         }
     }
     #[async_trait::async_trait]
@@ -295,7 +293,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(err, FinanceError::ApiError(_)), "got {err:?}");
+    assert!(matches!(err, FinanceError::Api(_)), "got {err:?}");
 }
 
 /// A [`ChartProvider`] that returns `RateLimited` for its first
@@ -337,7 +335,7 @@ impl ChartProvider for FlakyChartProvider {
         let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if n < self.fail_times {
             return Err(FinanceError::RateLimited {
-                retry_after: Some(0),
+                retry_after: Some(std::time::Duration::from_secs(0)),
             });
         }
         Ok(init!(crate::models::chart::Chart {

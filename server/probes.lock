@@ -2023,6 +2023,7 @@
         "exchangeDataDelayedBy": "always",
         "exchangeName": "always",
         "fiftyDayAverage": "always",
+        "fiftyTwoWeekChangePercent": "always",
         "fiftyTwoWeekHigh": "always",
         "fiftyTwoWeekLow": "always",
         "financialCurrency": "always",
@@ -2138,10 +2139,10 @@
         "postMarketChangePercent": "sometimes",
         "postMarketPrice": "sometimes",
         "postMarketTime": "sometimes",
-        "preMarketChange": "always",
-        "preMarketChangePercent": "always",
-        "preMarketPrice": "always",
-        "preMarketTime": "always",
+        "preMarketChange": "sometimes",
+        "preMarketChangePercent": "sometimes",
+        "preMarketPrice": "sometimes",
+        "preMarketTime": "sometimes",
         "previousClose": "always",
         "priceHint": "always",
         "priceToBook": "always",
@@ -2173,7 +2174,7 @@
         "returnOnEquity": "always",
         "revenueGrowth": "always",
         "revenuePerShare": "always",
-        "sandP52WeekChange": "always",
+        "sandP52WeekChange": "sometimes",
         "secFilings": "always",
         "secFilings.filings": "always",
         "secFilings.filings[]": "always",
@@ -2200,6 +2201,7 @@
         "shortName": "always",
         "shortPercentOfFloat": "always",
         "shortRatio": "always",
+        "sp500FiftyTwoWeekChangePercent": "always",
         "state": "always",
         "symbol": "always",
         "targetHighPrice": "always",
@@ -2231,7 +2233,7 @@
         "upgradeDowngradeHistory.maxAge": "always",
         "volume": "always",
         "website": "always",
-        "week52Change": "always",
+        "week52Change": "sometimes",
         "zip": "always"
       },
       "uncovered": [
@@ -2291,6 +2293,7 @@
         "quotes[].exchangeDataDelayedBy": "always",
         "quotes[].exchangeName": "always",
         "quotes[].fiftyDayAverage": "always",
+        "quotes[].fiftyTwoWeekChangePercent": "always",
         "quotes[].fiftyTwoWeekHigh": "always",
         "quotes[].fiftyTwoWeekLow": "always",
         "quotes[].firstTradeDateEpochUtc": "always",
@@ -2330,7 +2333,7 @@
         "quotes[].trailingPe": "always",
         "quotes[].twoHundredDayAverage": "always",
         "quotes[].volume": "always",
-        "quotes[].week52Change": "always"
+        "quotes[].week52Change": "sometimes"
       }
     },
     "rating-consensus": {

@@ -6,8 +6,9 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::error::{FinanceError, StreamErrorKind};
 use crate::init;
-use crate::streaming::client::{StreamError, StreamResult};
+use crate::streaming::client::StreamResult;
 use crate::streaming::source::{Ready, StreamCommand, StreamSource};
 use crate::streaming::trades::TradeTick;
 
@@ -22,8 +23,9 @@ pub(crate) struct PolygonTradeSource {
 impl PolygonTradeSource {
     /// Fails fast for asset classes that publish no per-trade prints.
     pub(crate) fn new(class: AssetClass) -> StreamResult<Self> {
-        let channel = class.trade_channel().ok_or_else(|| {
-            StreamError::ConnectionFailed(format!("{} publishes no trade prints", class.label()))
+        let channel = class.trade_channel().ok_or_else(|| FinanceError::Stream {
+            kind: StreamErrorKind::Connect,
+            context: format!("{} publishes no trade prints", class.label()),
         })?;
         Ok(Self { class, channel })
     }

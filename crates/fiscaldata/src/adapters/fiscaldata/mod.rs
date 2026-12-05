@@ -55,6 +55,7 @@ mod tests {
     use super::economic::{CURATED, Resolved, parse_value, resolve, to_canonical};
     use super::*;
     use crate::error::FinanceError;
+    use crate::providers::Provider;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
@@ -262,11 +263,11 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::MacroDataError { provider, context } => {
-                assert_eq!(provider, "US Treasury FiscalData");
+            FinanceError::Provider { provider, context } => {
+                assert_eq!(provider, Provider::FiscalData);
                 assert!(context.contains("does not exist"), "got {context}");
             }
-            other => panic!("expected MacroDataError, got {other:?}"),
+            other => panic!("expected Provider error, got {other:?}"),
         }
     }
 

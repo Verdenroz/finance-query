@@ -9,6 +9,7 @@ use tracing::debug;
 
 use crate::adapters::common::keyed::{is_auth_error, redact_key, transport_error};
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
 const AV_ORIGIN: &str = "https://www.alphavantage.co";
@@ -90,26 +91,26 @@ impl AlphaVantageClient {
             && note.contains("call frequency")
         {
             return Err(FinanceError::RateLimited {
-                retry_after: Some(60),
+                retry_after: Some(Duration::from_secs(60)),
             });
         }
         if let Some(info) = json.get("Information").and_then(|v| v.as_str()) {
             if info.contains("rate limit") || info.contains("API call frequency") {
                 return Err(FinanceError::RateLimited {
-                    retry_after: Some(60),
+                    retry_after: Some(Duration::from_secs(60)),
                 });
             }
             let info = redact_key(info, api_key);
             if is_auth_error(&info.to_ascii_lowercase()) {
                 return Err(FinanceError::AuthenticationFailed { context: info });
             }
-            return Err(FinanceError::ApiError(format!("AlphaVantage: {info}")));
+            return Err(FinanceError::Api(format!("AlphaVantage: {info}")));
         }
         Ok(())
     }
 
     fn map_transport_error(&self, error: &reqwest::Error) -> FinanceError {
-        transport_error("AlphaVantage", self.timeout, error)
+        transport_error(Provider::AlphaVantage, self.timeout, error)
     }
 
     fn check_status(status: StatusCode) -> Result<()> {
@@ -121,10 +122,11 @@ impl AlphaVantageClient {
                 })
             }
             StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
-                retry_after: Some(60),
+                retry_after: Some(Duration::from_secs(60)),
             }),
-            s => Err(FinanceError::ExternalApiError {
-                api: "AlphaVantage".to_string(),
+            s => Err(FinanceError::ExternalApi {
+                provider: Some(Provider::AlphaVantage),
+ service: None,
                 status: s.as_u16(),
             }),
         }
@@ -161,7 +163,7 @@ impl AlphaVantageClient {
             Self::check_error_payload(payload, &self.api_key)?;
         }
 
-        let json = payload.ok_or_else(|| FinanceError::ResponseStructureError {
+        let json = payload.ok_or_else(|| FinanceError::ResponseStructure {
             field: "response".to_string(),
             context: "Alpha Vantage returned invalid JSON".to_string(),
         })?;

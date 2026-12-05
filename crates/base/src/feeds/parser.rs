@@ -251,7 +251,7 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
     let mut stack: Vec<&[u8]> = Vec::new();
 
     let err = |context: String| -> FinanceError {
-        FinanceError::FeedParseError {
+        FinanceError::FeedParse {
             url: source.to_string(),
             context,
         }

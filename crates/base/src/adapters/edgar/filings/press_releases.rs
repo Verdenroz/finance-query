@@ -1,5 +1,6 @@
 //! Company-issued press releases from 8-K exhibits (Exhibit 99.1/99.2).
 
+use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::filings::sections::html_to_text;
 use crate::adapters::edgar::{accession_parts, build_client, submissions_for_symbol};
 use crate::error::Result;
@@ -21,39 +22,47 @@ pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
+    let client = build_client()?;
     let fetches = eight_ks
         .into_iter()
-        .map(|filing| async move { fetch_one(symbol, filing).await });
+        .map(|filing| fetch_one(&client, symbol, filing));
     Ok(futures::future::join_all(fetches)
         .await
+        .into_iter()
+        .collect::<Result<Vec<_>>>()?
         .into_iter()
         .flatten()
         .collect())
 }
 
-async fn fetch_one(symbol: &str, filing: EdgarFiling) -> Option<PressRelease> {
-    let client = build_client().ok()?;
-    let index = client.filing_index(&filing.accession_number).await.ok()?;
-    let exhibit = select_exhibit(&index.directory.item)?;
+async fn fetch_one(
+    client: &EdgarClient,
+    symbol: &str,
+    filing: EdgarFiling,
+) -> Result<Option<PressRelease>> {
+    let index = client.filing_index(&filing.accession_number).await?;
+    let Some(exhibit) = select_exhibit(&index.directory.item) else {
+        return Ok(None);
+    };
 
-    let (cik, accession_no_dashes) = accession_parts(&filing.accession_number).ok()?;
+    let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;
     let url = format!(
         "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{}",
         exhibit.name
     );
-    let bytes = client.get_document(&url).await.ok()?;
+    let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
     let body = strip_leading_chrome(text.trim());
     if body.is_empty() {
-        return None;
+        return Ok(None);
     }
 
-    Some(init!(PressRelease {
+    Ok(Some(init!(PressRelease {
         symbol: Some(symbol.to_string()),
         date: Some(filing.filing_date),
         title: extract_title(&body),
         text: Some(body),
-    }))
+    })))
 }
 
 /// index.json's `type` field is a file-icon class (e.g. "text.gif"), not the

@@ -16,7 +16,7 @@ pub async fn company_overview(symbol: &str) -> Result<CompanyOverviewDTO> {
 
     let obj = json
         .as_object()
-        .ok_or_else(|| FinanceError::ResponseStructureError {
+        .ok_or_else(|| FinanceError::ResponseStructure {
             field: "overview".to_string(),
             context: "Expected object in OVERVIEW response".to_string(),
         })?;
