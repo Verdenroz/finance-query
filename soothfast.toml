@@ -186,3 +186,13 @@ files = ["**"]
 [bot]
 labels = true
 update_all = false
+
+# Self-hosted runners: the bench build and gate shards run on the desktop pool
+# while its heartbeat is fresh, on `labels` otherwise. Fork pull requests never
+# use a pool.
+[runner.pools.desktop]
+labels = ["self-hosted", "soothfast"]
+trusted = ["self-hosted", "soothfast-trusted"]
+
+[runner.jobs]
+bench = "desktop"
