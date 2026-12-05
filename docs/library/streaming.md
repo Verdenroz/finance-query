@@ -17,7 +17,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(price) = stream.next().await {
         println!("{}: ${:.2} ({:+.2}%)",
-            price.id,
+            price.symbol,
             price.price,
             price.change_percent
         );
@@ -107,12 +107,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Both streams receive the same updates
     tokio::spawn(async move {
         while let Some(price) = stream2.next().await {
-            println!("Consumer 2: {} ${:.2}", price.id, price.price);
+            println!("Consumer 2: {} ${:.2}", price.symbol, price.price);
         }
     });
 
     while let Some(price) = stream1.next().await {
-        println!("Consumer 1: {} ${:.2}", price.id, price.price);
+        println!("Consumer 1: {} ${:.2}", price.symbol, price.price);
     }
     Ok(())
 }
@@ -126,13 +126,13 @@ Each update yielded by the stream contains:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | `String` | Ticker symbol (e.g., `"AAPL"`) |
+| `symbol` | `String` | Ticker symbol (e.g., `"AAPL"`) |
 | `price` | `f64` | Current price |
 | `change` | `f64` | Price change from previous close |
 | `change_percent` | `f64` | Percent change from previous close |
 | `day_high` | `f64` | Day's high price |
 | `day_low` | `f64` | Day's low price |
-| `day_volume` | `i64` | Day's trading volume |
+| `day_volume` | `f64` | Day's trading volume |
 | `open_price` | `f64` | Opening price |
 | `previous_close` | `f64` | Previous close price |
 | `short_name` | `String` | Short name/description |
@@ -140,7 +140,7 @@ Each update yielded by the stream contains:
 | `exchange` | `String` | Exchange code (e.g., `"NMS"`) |
 | `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.) |
 | `market_hours` | `MarketHoursType` | Session (PreMarket, RegularMarket, PostMarket) |
-| `time` | `i64` | Unix timestamp in milliseconds, the `timestamp` (`Datetime(us, UTC)`) column in frames |
+| `timestamp_ms` | `Option<i64>` | Unix timestamp in milliseconds, the `timestamp` (`Datetime(us, UTC)`) column in frames |
 
 <!-- /soothfast:bind -->
 
@@ -157,7 +157,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(price) = stream.next().await {
         // Only process regular market updates
         if price.market_hours == MarketHoursType::RegularMarket {
-            println!("{}: ${:.2}", price.id, price.price);
+            println!("{}: ${:.2}", price.symbol, price.price);
         }
     }
     Ok(())
@@ -273,7 +273,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ]);
 
     while let Some(alert) = alerts.next().await {
-        println!("{} at {}", alert.update.id, alert.update.price);
+        println!("{} at {}", alert.update.symbol, alert.update.price);
     }
     Ok(())
 }
@@ -325,7 +325,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `bids` | `Vec<BookLevel>` | Bid levels, highest price first |
 | `asks` | `Vec<BookLevel>` | Ask levels, lowest price first |
 | `exchange` | `Option<i32>` | Exchange identifier, where the venue reports one |
-| `time` | `i64` | Update timestamp in milliseconds |
+| `timestamp_ms` | `Option<i64>` | Update timestamp in Unix milliseconds, the `timestamp` column in frames |
 
 <!-- /soothfast:bind -->
 
@@ -363,7 +363,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `exchange` | `Option<i32>` | Exchange identifier, where the venue reports one |
 | `conditions` | `Vec<i32>` | Trade condition codes |
 | `trade_id` | `Option<String>` | Provider trade identifier, where one is supplied |
-| `time` | `i64` | Execution timestamp in milliseconds |
+| `timestamp_ms` | `Option<i64>` | Execution timestamp in Unix milliseconds, the `timestamp` column in frames |
 
 <!-- /soothfast:bind -->
 
@@ -380,7 +380,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = OptionsChainStream::subscribe(["AAPL"]).await?;
 
     while let Some(contract) = stream.next().await {
-        println!("{} {:?}/{:?}", contract.contract_symbol, contract.bid, contract.ask);
+        println!("{} {:?}/{:?}", contract.symbol, contract.bid, contract.ask);
     }
     Ok(())
 }
@@ -392,8 +392,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `contract_symbol` | `String` | OCC contract symbol |
-| `underlying` | `String` | Underlying symbol |
+| `symbol` | `String` | OCC contract symbol |
+| `underlying_symbol` | `String` | Underlying symbol |
 | `expiration` | `Option<i64>` | Expiration as a Unix timestamp in seconds |
 | `strike` | `Option<f64>` | Strike price |
 | `option_type` | `Option<OptionType>` | Call or put |
@@ -403,11 +403,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `ask_size` | `Option<f64>` | Size at the best ask |
 | `last_price` | `Option<f64>` | Last trade price |
 | `last_size` | `Option<f64>` | Last trade size |
-| `volume` | `Option<i64>` | Day volume |
-| `open_interest` | `Option<i64>` | Open interest |
+| `volume` | `Option<f64>` | Day volume |
+| `open_interest` | `Option<f64>` | Open interest |
 | `implied_volatility` | `Option<f64>` | Implied volatility |
 | `greeks` | `Option<Greeks>` | Delta, gamma, theta and vega |
-| `time` | `i64` | Update timestamp in milliseconds |
+| `timestamp_ms` | `Option<i64>` | Update timestamp in Unix milliseconds, the `timestamp` column in frames |
 
 <!-- /soothfast:bind -->
 

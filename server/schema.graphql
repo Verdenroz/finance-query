@@ -571,22 +571,22 @@ type GqlCotObservation {
 	Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
 	"""
 	reportDate: String!
-	openInterest: Int
-	producerMerchantLong: Int
-	producerMerchantShort: Int
-	swapDealerLong: Int
-	swapDealerShort: Int
-	swapDealerSpread: Int
-	managedMoneyLong: Int
-	managedMoneyShort: Int
-	managedMoneySpread: Int
-	otherReportableLong: Int
-	otherReportableShort: Int
-	otherReportableSpread: Int
-	totalReportableLong: Int
-	totalReportableShort: Int
-	nonreportableLong: Int
-	nonreportableShort: Int
+	openInterest: Float
+	producerMerchantLong: Float
+	producerMerchantShort: Float
+	swapDealerLong: Float
+	swapDealerShort: Float
+	swapDealerSpread: Float
+	managedMoneyLong: Float
+	managedMoneyShort: Float
+	managedMoneySpread: Float
+	otherReportableLong: Float
+	otherReportableShort: Float
+	otherReportableSpread: Float
+	totalReportableLong: Float
+	totalReportableShort: Float
+	nonreportableLong: Float
+	nonreportableShort: Float
 }
 
 type GqlCotObservationConnection {
@@ -2609,35 +2609,35 @@ type GqlPriceTargetSummary {
 A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 """
 type GqlPriceUpdate {
-	id: String!
+	symbol: String!
 	price: Float!
-	time: Int!
+	timestampMs: Int
 	currency: String!
 	exchange: String!
 	quoteType: String!
 	marketHours: String!
 	changePercent: Float!
-	dayVolume: Int!
+	dayVolume: Float!
 	dayHigh: Float!
 	dayLow: Float!
 	change: Float!
 	shortName: String!
-	expireDate: Int!
+	expiration: Int
 	openPrice: Float!
 	previousClose: Float!
-	strikePrice: Float!
-	underlyingSymbol: String!
-	openInterest: Int!
-	optionsType: String!
-	miniOption: Int!
-	lastSize: Int!
+	strikePrice: Float
+	underlyingSymbol: String
+	openInterest: Float!
+	optionType: String!
+	miniOption: Boolean!
+	lastSize: Float!
 	bid: Float!
-	bidSize: Int!
+	bidSize: Float!
 	ask: Float!
-	askSize: Int!
+	askSize: Float!
 	priceHint: Int!
-	vol24Hr: Int!
-	volAllCurrencies: Int!
+	vol24Hr: Float!
+	volAllCurrencies: Float!
 	fromCurrency: String!
 	lastMarket: String!
 	circulatingSupply: Float!

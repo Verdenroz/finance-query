@@ -80,16 +80,16 @@ fn price_update_columns() {
         Some(Some("equity"))
     );
     assert_eq!(
-        df.column("options_type").unwrap().dtype().to_string(),
+        df.column("option_type").unwrap().dtype().to_string(),
         "enum"
     );
     assert_eq!(PriceUpdate::vec_to_dataframe(&[]).unwrap().width(), 33);
 }
 
 #[test]
-fn price_update_time_is_epoch_millis_as_microseconds() {
+fn price_update_timestamp_is_epoch_millis_as_microseconds() {
     let update = PriceUpdate {
-        time: 1_700_000_000_000,
+        timestamp_ms: Some(1_700_000_000_000),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -100,7 +100,7 @@ fn price_update_time_is_epoch_millis_as_microseconds() {
 fn equity_tick_leaves_option_and_crypto_fields_null() {
     let df = PriceUpdate::default().to_dataframe().unwrap();
     for name in [
-        "options_type",
+        "option_type",
         "strike_price",
         "underlying_symbol",
         "open_interest",
@@ -121,12 +121,12 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
 fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     let update = PriceUpdate {
         quote_type: QuoteType::Option,
-        strike_price: 150.0,
-        underlying_symbol: "AAPL".into(),
-        open_interest: 12,
-        expire_date: 1_737_072_000,
-        day_volume: 5,
-        bid_size: 3,
+        strike_price: Some(150.0),
+        underlying_symbol: Some("AAPL".into()),
+        open_interest: 12.0,
+        expiration: Some(1_737_072_000),
+        day_volume: 5.0,
+        bid_size: 3.0,
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -152,7 +152,7 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
-        vol_24hr: 0,
+        vol_24hr: 0.0,
         market_cap: 5.0,
         ..Default::default()
     };

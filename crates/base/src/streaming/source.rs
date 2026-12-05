@@ -371,7 +371,7 @@ mod tests {
             .expect("timed out waiting for update")
             .expect("stream ended without an update");
 
-        assert_eq!(update.id, "AAPL");
+        assert_eq!(update.symbol, "AAPL");
         assert_eq!(update.price, 42.0);
         stream.close().await;
     }

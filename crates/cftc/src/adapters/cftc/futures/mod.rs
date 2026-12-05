@@ -44,12 +44,12 @@ pub(crate) fn resolve_contract_code(symbol: &str) -> String {
         .unwrap_or(upper)
 }
 
-/// Parse a Socrata numeric-as-string field into `Option<i64>`. Values arrive
+/// Parse a Socrata numeric-as-string field into `Option<f64>`. Values arrive
 /// as decimal strings (e.g. `"316244"`); a missing or unparseable field
 /// becomes `None` rather than `0`, so "not reported" is never confused with
 /// "reported as zero".
-fn parse_i64(value: &Option<String>) -> Option<i64> {
-    value.as_deref().and_then(|v| v.trim().parse::<i64>().ok())
+fn parse_f64(value: &Option<String>) -> Option<f64> {
+    value.as_deref().and_then(|v| v.trim().parse::<f64>().ok())
 }
 
 /// The report date column arrives as a full timestamp
@@ -64,22 +64,22 @@ fn report_date(row: &CotRow) -> String {
 fn to_observation(row: &CotRow) -> CotObservation {
     init!(CotObservation {
         report_date: report_date(row),
-        open_interest: parse_i64(&row.open_interest_all),
-        producer_merchant_long: parse_i64(&row.prod_merc_positions_long),
-        producer_merchant_short: parse_i64(&row.prod_merc_positions_short),
-        swap_dealer_long: parse_i64(&row.swap_positions_long_all),
-        swap_dealer_short: parse_i64(&row.swap_positions_short_all),
-        swap_dealer_spread: parse_i64(&row.swap_positions_spread_all),
-        managed_money_long: parse_i64(&row.m_money_positions_long_all),
-        managed_money_short: parse_i64(&row.m_money_positions_short_all),
-        managed_money_spread: parse_i64(&row.m_money_positions_spread),
-        other_reportable_long: parse_i64(&row.other_rept_positions_long),
-        other_reportable_short: parse_i64(&row.other_rept_positions_short),
-        other_reportable_spread: parse_i64(&row.other_rept_positions_spread),
-        total_reportable_long: parse_i64(&row.tot_rept_positions_long_all),
-        total_reportable_short: parse_i64(&row.tot_rept_positions_short),
-        nonreportable_long: parse_i64(&row.nonrept_positions_long_all),
-        nonreportable_short: parse_i64(&row.nonrept_positions_short_all),
+        open_interest: parse_f64(&row.open_interest_all),
+        producer_merchant_long: parse_f64(&row.prod_merc_positions_long),
+        producer_merchant_short: parse_f64(&row.prod_merc_positions_short),
+        swap_dealer_long: parse_f64(&row.swap_positions_long_all),
+        swap_dealer_short: parse_f64(&row.swap_positions_short_all),
+        swap_dealer_spread: parse_f64(&row.swap_positions_spread_all),
+        managed_money_long: parse_f64(&row.m_money_positions_long_all),
+        managed_money_short: parse_f64(&row.m_money_positions_short_all),
+        managed_money_spread: parse_f64(&row.m_money_positions_spread),
+        other_reportable_long: parse_f64(&row.other_rept_positions_long),
+        other_reportable_short: parse_f64(&row.other_rept_positions_short),
+        other_reportable_spread: parse_f64(&row.other_rept_positions_spread),
+        total_reportable_long: parse_f64(&row.tot_rept_positions_long_all),
+        total_reportable_short: parse_f64(&row.tot_rept_positions_short),
+        nonreportable_long: parse_f64(&row.nonrept_positions_long_all),
+        nonreportable_short: parse_f64(&row.nonrept_positions_short_all),
     })
 }
 

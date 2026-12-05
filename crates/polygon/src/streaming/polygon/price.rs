@@ -93,7 +93,7 @@ impl PriceMerger {
     fn entry(&mut self, symbol: &str) -> &mut PriceUpdate {
         if !self.snapshots.contains_key(symbol) {
             let mut update = PriceUpdate {
-                id: symbol.to_string(),
+                symbol: symbol.to_string(),
                 quote_type: self.quote_type,
                 market_hours: MarketHoursType::RegularMarket,
                 ..Default::default()
@@ -113,13 +113,13 @@ impl PriceMerger {
                     snapshot.price = p;
                 }
                 if let Some(s) = trade.s {
-                    snapshot.last_size = s as i64;
+                    snapshot.last_size = s;
                 }
                 if let Some(x) = trade.x {
                     snapshot.exchange = x.to_string();
                 }
                 if let Some(t) = trade.t {
-                    snapshot.time = t;
+                    snapshot.timestamp_ms = Some(t);
                 }
                 Some(snapshot.clone())
             }
@@ -132,13 +132,13 @@ impl PriceMerger {
                     snapshot.ask = ap;
                 }
                 if let Some(bs) = quote.bs {
-                    snapshot.bid_size = bs as i64;
+                    snapshot.bid_size = bs;
                 }
                 if let Some(a_s) = quote.ask_size {
-                    snapshot.ask_size = a_s as i64;
+                    snapshot.ask_size = a_s;
                 }
                 if let Some(t) = quote.t {
-                    snapshot.time = t;
+                    snapshot.timestamp_ms = Some(t);
                 }
                 // Quote-only symbols would otherwise never report a price.
                 if snapshot.price == 0.0 && snapshot.bid > 0.0 && snapshot.ask > 0.0 {
@@ -155,7 +155,7 @@ impl PriceMerger {
                     snapshot.ask = a;
                 }
                 if let Some(t) = quote.t {
-                    snapshot.time = t;
+                    snapshot.timestamp_ms = Some(t);
                 }
                 if snapshot.bid > 0.0 && snapshot.ask > 0.0 {
                     snapshot.price = (snapshot.bid + snapshot.ask) / 2.0;
@@ -181,10 +181,10 @@ impl PriceMerger {
                     };
                 }
                 if let Some(v) = agg.v {
-                    snapshot.day_volume = v as i64;
+                    snapshot.day_volume = v;
                 }
                 if let Some(e) = agg.e {
-                    snapshot.time = e;
+                    snapshot.timestamp_ms = Some(e);
                 }
                 recompute_change(snapshot);
                 Some(snapshot.clone())
@@ -195,7 +195,7 @@ impl PriceMerger {
                     snapshot.price = val;
                 }
                 if let Some(t) = index.t {
-                    snapshot.time = t;
+                    snapshot.timestamp_ms = Some(t);
                 }
                 Some(snapshot.clone())
             }
@@ -243,12 +243,12 @@ mod tests {
         }
 
         let snapshot = last.expect("no snapshot emitted");
-        assert_eq!(snapshot.id, "AAPL");
+        assert_eq!(snapshot.symbol, "AAPL");
         assert!((snapshot.price - 186.19).abs() < 0.01, "trade price kept");
         assert!((snapshot.bid - 186.18).abs() < 0.01);
         assert!((snapshot.ask - 186.25).abs() < 0.01);
         assert_eq!(snapshot.quote_type, QuoteType::Equity);
-        assert_eq!(snapshot.time, 1705363200001);
+        assert_eq!(snapshot.timestamp_ms, Some(1705363200001));
     }
 
     #[test]
@@ -258,7 +258,7 @@ mod tests {
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("crypto trade dropped");
-        assert_eq!(snapshot.id, "BTC-USD");
+        assert_eq!(snapshot.symbol, "BTC-USD");
         assert_eq!(snapshot.quote_type, QuoteType::Cryptocurrency);
         assert_eq!(snapshot.currency, "USD");
     }
@@ -270,7 +270,7 @@ mod tests {
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("forex quote dropped");
-        assert_eq!(snapshot.id, "EUR/USD");
+        assert_eq!(snapshot.symbol, "EUR/USD");
         assert!((snapshot.price - 1.09).abs() < 0.001);
         assert_eq!(snapshot.quote_type, QuoteType::Currency);
     }
@@ -282,7 +282,7 @@ mod tests {
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("aggregate dropped");
-        assert_eq!(snapshot.day_volume, 1500);
+        assert_eq!(snapshot.day_volume, 1500.0);
         assert!((snapshot.day_high - 110.0).abs() < 0.01);
         assert!((snapshot.day_low - 95.0).abs() < 0.01);
         assert!((snapshot.change - 5.0).abs() < 0.01);
@@ -296,7 +296,7 @@ mod tests {
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("index value dropped");
-        assert_eq!(snapshot.id, "I:SPX");
+        assert_eq!(snapshot.symbol, "I:SPX");
         assert!((snapshot.price - 3988.5).abs() < 0.01);
         assert_eq!(snapshot.quote_type, QuoteType::Index);
     }

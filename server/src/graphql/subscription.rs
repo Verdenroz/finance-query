@@ -47,7 +47,7 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let filtered = hub_stream
-            .filter(move |t| std::future::ready(subscribed.contains(&t.update().id)))
+            .filter(move |t| std::future::ready(subscribed.contains(&t.update().symbol)))
             .map(|t| GqlPriceUpdate::from(t.update().clone()));
 
         Ok(Guarded {
@@ -96,7 +96,7 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let alerts = hub_stream
-            .filter(move |t| std::future::ready(watched.contains(&t.update().id)))
+            .filter(move |t| std::future::ready(watched.contains(&t.update().symbol)))
             .flat_map(move |tick| {
                 futures_util::stream::iter(
                     evaluator

@@ -15,7 +15,7 @@ fn doc_block_line_10() {
 
         while let Some(price) = stream.next().await {
             println!("{}: ${:.2} ({:+.2}%)",
-                price.id,
+                price.symbol,
                 price.price,
                 price.change_percent
             );
@@ -89,12 +89,12 @@ fn doc_block_line_98() {
         // Both streams receive the same updates
         tokio::spawn(async move {
             while let Some(price) = stream2.next().await {
-                println!("Consumer 2: {} ${:.2}", price.id, price.price);
+                println!("Consumer 2: {} ${:.2}", price.symbol, price.price);
             }
         });
 
         while let Some(price) = stream1.next().await {
-            println!("Consumer 1: {} ${:.2}", price.id, price.price);
+            println!("Consumer 1: {} ${:.2}", price.symbol, price.price);
         }
         Ok(())
     }
@@ -114,7 +114,7 @@ fn doc_block_line_149() {
         while let Some(price) = stream.next().await {
             // Only process regular market updates
             if price.market_hours == MarketHoursType::RegularMarket {
-                println!("{}: ${:.2}", price.id, price.price);
+                println!("{}: ${:.2}", price.symbol, price.price);
             }
         }
         Ok(())
@@ -217,7 +217,7 @@ fn doc_block_line_262() {
             ]);
 
         while let Some(alert) = alerts.next().await {
-            println!("{} at {}", alert.update.id, alert.update.price);
+            println!("{} at {}", alert.update.symbol, alert.update.price);
         }
         Ok(())
     }
@@ -275,7 +275,7 @@ fn doc_block_line_374() {
         let mut stream = OptionsChainStream::subscribe(["AAPL"]).await?;
 
         while let Some(contract) = stream.next().await {
-            println!("{} {:?}/{:?}", contract.contract_symbol, contract.bid, contract.ask);
+            println!("{} {:?}/{:?}", contract.symbol, contract.bid, contract.ask);
         }
         Ok(())
     }

@@ -171,7 +171,7 @@ fn doc_block_line_230() {
 
         while let Some(price) = stream.next().await {
             println!("{}: ${:.2} ({:+.2}%)",
-                price.id,
+                price.symbol,
                 price.price,
                 price.change_percent
             );
