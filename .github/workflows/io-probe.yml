@@ -51,7 +51,7 @@ jobs:
           shared-key: io-probe
           cache-on-failure: true
       - name: Install cargo-soothfast
-        uses: Verdenroz/soothfast@30161af74c3a76cf66a8faeeafd18a9179d2b4d5 # unreleased, after v0.14.3
+        uses: Verdenroz/soothfast@620d0647e11936a5b7a646fd5edcc16f345b9844 # v0.15.1
         with:
           gate: false
           labels: "false"
