@@ -327,6 +327,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- Bump soothfast to 0.15.1 (#941)
 - Ignore paths no bench reads in the gate (#939)
 - Run the bench gate on self-hosted runner pools (#935)
 - Run live-network tests nightly only, add a CI timing report (#933)
