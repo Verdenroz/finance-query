@@ -52,7 +52,10 @@ async fn fixture(
         .endpoint(provider, upstream.url())
         .route(capability, [provider]);
     if let Some(key) = api_key {
-        builder = builder.api_key(provider, key);
+        // A budget no bench reaches, so calls never sleep on the limiter.
+        builder = builder
+            .api_key(provider, key)
+            .requests_per_minute(provider, u32::MAX);
     }
     Fixture {
         providers: Arc::new(builder.build().await.unwrap()),

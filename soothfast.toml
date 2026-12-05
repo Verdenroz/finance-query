@@ -103,6 +103,9 @@ pages = ["development/contributing.md"]
 # does not change with the runner's CPU model.
 [gate]
 cpu = "portable"
+# Paths no build or bench reads. A change to one never forces the merge-base
+# build, and the regenerated changelog cannot retire a stored reference run.
+ignore = ["CHANGELOG.md", "sdks/**", "v1/**", "Makefile"]
 
 # What the CI jobs used to carry as flags. `cargo soothfast ci` reads them here.
 # Only the library has this feature, so it is not a repo-wide [gate] default,
@@ -186,3 +189,13 @@ files = ["**"]
 [bot]
 labels = true
 update_all = false
+
+# Self-hosted runners: the bench build and gate shards run on the desktop pool
+# while its heartbeat is fresh, on `labels` otherwise. Fork pull requests never
+# use a pool.
+[runner.pools.desktop]
+labels = ["self-hosted", "soothfast"]
+trusted = ["self-hosted", "soothfast-trusted"]
+
+[runner.jobs]
+bench = "desktop"
