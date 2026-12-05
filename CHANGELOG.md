@@ -127,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Ignore paths no bench reads in the gate (#939)
 - Run the bench gate on self-hosted runner pools (#935)
 - Run live-network tests nightly only, add a CI timing report (#933)
 - Accept the 52-week rename into probes.lock (#934)
