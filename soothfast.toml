@@ -190,6 +190,11 @@ update_all = false
 # Self-hosted runners: the bench build and gate shards run on the desktop pool
 # while its heartbeat is fresh, on `labels` otherwise. Fork pull requests never
 # use a pool.
+# The heartbeat is read when the run is created, so its age at plan time includes
+# the wait for a hosted runner.
+[runner]
+heartbeat_ttl = 900
+
 [runner.pools.desktop]
 labels = ["self-hosted", "soothfast"]
 trusted = ["self-hosted", "soothfast-trusted"]
