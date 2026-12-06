@@ -8,7 +8,7 @@ use std::fmt;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::adapters::common::percent::strip_percent;
+use crate::kit::common::percent::strip_percent;
 
 /// Earnings data including charts and forecasts
 #[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]

@@ -80,7 +80,7 @@ macro_rules! provider_singleton_state {
 /// client is constructed via `$builder::new(api_key).timeout(t).build_with_limiter(limiter)`.
 ///
 /// `build_client()` resolves the key in order: a key scoped to the running
-/// dispatch (see [`crate::adapters::keys`]), the singleton set by [`init`]/
+/// dispatch (see [`crate::kit::keys`]), the singleton set by [`init`]/
 /// [`init_with_timeout`], then `$env_var`. It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
 /// invoked first in the same module (uses its `$struct_name`/`$static_name`).
 #[allow(unused_macros)]

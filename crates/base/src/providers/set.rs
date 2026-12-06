@@ -26,7 +26,7 @@ pub struct ProviderSet {
     retry_policy: Option<RetryPolicy>,
     /// Keys scoped to this set, published for the duration of each dispatch
     /// so keyed adapters prefer them over the process-global singletons.
-    api_keys: Arc<crate::adapters::keys::KeyMap>,
+    api_keys: Arc<crate::kit::keys::KeyMap>,
     /// In-memory recent success/failure tracker, always active (cheap to
     /// maintain) and surfaced on request via [`ProviderSet::health`].
     health: HealthTracker,
@@ -55,7 +55,7 @@ impl ProviderSet {
             extensions: Extensions::new(),
             routes,
             retry_policy: None,
-            api_keys: Arc::new(crate::adapters::keys::KeyMap::new()),
+            api_keys: Arc::new(crate::kit::keys::KeyMap::new()),
             health: HealthTracker::new(),
         }
     }
@@ -75,7 +75,7 @@ impl ProviderSet {
 
     /// Scope API keys to this set rather than the process-global singletons.
     #[doc(hidden)]
-    pub fn with_api_keys(mut self, keys: crate::adapters::keys::KeyMap) -> Self {
+    pub fn with_api_keys(mut self, keys: crate::kit::keys::KeyMap) -> Self {
         self.api_keys = Arc::new(keys);
         self
     }
@@ -211,7 +211,7 @@ impl ProviderSet {
 
     #[doc(hidden)]
     pub async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
-        crate::adapters::keys::scope(Arc::clone(&self.api_keys), f).await
+        crate::kit::keys::scope(Arc::clone(&self.api_keys), f).await
     }
 
     #[doc(hidden)]
@@ -225,7 +225,7 @@ impl ProviderSet {
         }
         // Boxed so the scoped variant does not enlarge the future every
         // dispatch builds; only callers that configure a key pay for it.
-        Box::pin(crate::adapters::keys::scope(
+        Box::pin(crate::kit::keys::scope(
             Arc::clone(&self.api_keys),
             self.dispatch(cap, f),
         ))

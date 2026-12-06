@@ -13,10 +13,10 @@ macro_rules! log_target {
 
 // === Modules ===
 // Public modules
-/// External data source adapters (internal — use the public API modules).
-pub(crate) mod adapters;
 /// Error types and result definitions.
 pub mod error;
+/// Shared plumbing for provider crates. No provider adapter lives in this crate.
+pub(crate) mod kit;
 
 // Internal modules
 mod backoff;

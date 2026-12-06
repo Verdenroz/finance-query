@@ -9,7 +9,7 @@ use crate::providers::Provider;
 /// Redirects are refused so a key carried in the query string never follows a
 /// redirect to another origin.
 pub fn http_client(
-    scoped: Option<&crate::adapters::keys::ScopedKey>,
+    scoped: Option<&crate::kit::keys::ScopedKey>,
     provider: &'static str,
     timeout: std::time::Duration,
 ) -> reqwest::Result<reqwest::Client> {

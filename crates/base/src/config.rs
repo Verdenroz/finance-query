@@ -44,7 +44,7 @@ impl ClientConfig {
     #[doc(hidden)]
     pub fn scoped(provider_key: &str) -> Self {
         Self {
-            origin: crate::adapters::keys::scoped_key(provider_key)
+            origin: crate::kit::keys::scoped_key(provider_key)
                 .and_then(|key| key.base_url)
                 .map(Arc::from),
             ..Self::default()
