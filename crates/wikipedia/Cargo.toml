@@ -15,5 +15,4 @@ reqwest = { workspace = true, features = ["json"] }
 async-trait = "0.1"
 
 [dev-dependencies]
-mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }

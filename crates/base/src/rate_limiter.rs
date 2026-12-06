@@ -80,7 +80,6 @@ impl RateLimiter {
     /// must not itself spend rate-limit budget. Uses `try_lock` rather than
     /// blocking: a momentary contention with a concurrent `acquire` just
     /// yields `None` instead of stalling a synchronous health snapshot.
-    #[allow(dead_code)] // used by fmp/alphavantage/polygon/fred feature-gated providers
     pub fn available_estimate(&self) -> Option<f64> {
         let state = self.state.try_lock().ok()?;
         let elapsed = Instant::now()
@@ -91,7 +90,6 @@ impl RateLimiter {
     }
 
     /// Replace the refill rate; takes effect on the next acquire.
-    #[allow(dead_code)] // used by the keyed adapters' shared per-key buckets
     pub(crate) fn set_rate(&self, max_per_second: f64) {
         self.rate.store(max_per_second.to_bits(), Ordering::Relaxed);
     }

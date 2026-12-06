@@ -11,7 +11,7 @@ macro_rules! log_target {
 
 pub mod adapters {
     pub mod coingecko;
-    pub(crate) use finance_query_base::support::{keys, singleton};
+    pub(crate) use finance_query_base::support::{common, keys, singleton};
 }
 
 pub mod providers {

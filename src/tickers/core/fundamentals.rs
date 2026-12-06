@@ -6,8 +6,8 @@ use crate::constants::{Frequency, StatementType};
 use crate::error::Result;
 use crate::models::corporate::news::News;
 use crate::providers::Capability;
+use crate::providers::recommendation_from_similar;
 use crate::tickers::macros::batch_fetch_cached;
-use finance_query_base::support::providers::recommendation_from_similar;
 use futures::stream::StreamExt;
 
 impl Tickers {

@@ -116,9 +116,6 @@ pub fn returns(candles: &[Candle]) -> Vec<f64> {
 
 /// Trading calendar used to annualise risk ratios — different asset classes
 /// have different period counts per year.
-// Which variants are constructed depends on enabled provider features (each
-// domain handle picks one), so some are unused under a given feature set.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TradingCalendar {
     /// Exchange-traded (equities, indices, futures, commodities): 252 trading
@@ -130,12 +127,6 @@ pub(crate) enum TradingCalendar {
     Crypto,
 }
 
-// Only constructed/called by the domain-handle `risk()` macro in
-// `src/domains/mod.rs`, gated behind provider features (alphavantage, fmp,
-// polygon, crypto, ...) that may all be disabled under a narrower feature
-// set (e.g. `--features indicators,risk,backtesting` alone), same reasoning
-// as the `#[allow(dead_code)]` on `TradingCalendar` above.
-#[allow(dead_code)]
 impl TradingCalendar {
     fn trading_days(self) -> f64 {
         match self {
@@ -156,7 +147,6 @@ impl TradingCalendar {
 /// Number of `interval` periods in a trading year for the given calendar — the
 /// annualisation factor for Sharpe/Sortino/Calmar. Day/week/month/quarter are
 /// exact; intraday scales the daily count by the session length.
-#[allow(dead_code)]
 pub(crate) fn periods_per_year(interval: crate::Interval, cal: TradingCalendar) -> f64 {
     use crate::Interval;
     let days = cal.trading_days();

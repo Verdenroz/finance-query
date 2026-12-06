@@ -10,7 +10,6 @@ pub mod mock;
 
 pub mod local_exchanges;
 pub mod market_calendar;
-pub(crate) mod types;
 
 pub use adapter::CryptoProvider;
 pub use adapter::EconomicProvider;
@@ -37,7 +36,6 @@ pub mod stock_listing;
 
 pub use build::build_providers;
 pub use convert::{build_financial_statement, build_options, range_to_dates};
-#[allow(unused_imports)] // each is used only by a feature-gated provider bridge
 pub use extensions::Extensions;
 pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
