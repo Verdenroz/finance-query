@@ -163,7 +163,7 @@ impl ForexProvider for AlphaVantageProvider {
 
 #[async_trait::async_trait]
 impl CommoditiesProvider for AlphaVantageProvider {
-    async fn fetch_commodities_quote(
+    async fn fetch_commodity_quote(
         &self,
         symbol: &str,
     ) -> Result<crate::models::commodities::CommodityQuote> {

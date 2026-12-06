@@ -172,7 +172,7 @@ impl FundamentalsProvider for FmpProvider {
             .await
     }
 
-    async fn fetch_grading_history(
+    async fn fetch_grading_actions(
         &self,
         symbol: &str,
     ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
@@ -390,10 +390,7 @@ impl ForexProvider for FmpProvider {
 
 #[async_trait::async_trait]
 impl IndicesProvider for FmpProvider {
-    async fn fetch_indices_quote(
-        &self,
-        symbol: &str,
-    ) -> Result<crate::models::indices::IndexQuote> {
+    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote> {
         crate::adapters::fmp::indices::fetch_canonical_index_quote(symbol).await
     }
 
@@ -414,7 +411,7 @@ impl IndicesProvider for FmpProvider {
 
 #[async_trait::async_trait]
 impl CommoditiesProvider for FmpProvider {
-    async fn fetch_commodities_quote(
+    async fn fetch_commodity_quote(
         &self,
         symbol: &str,
     ) -> Result<crate::models::commodities::CommodityQuote> {

@@ -42,7 +42,7 @@ pub enum Operation {
     /// Symbol news.
     News,
     /// Similar-symbol recommendations.
-    Recommendations,
+    SimilarSymbols,
     /// Options chain.
     Options,
     /// Corporate calendar events (earnings, dividends, splits).
@@ -176,7 +176,7 @@ pub enum Operation {
     /// Earnings-surprise history.
     EarningsSurprises,
     /// Raw per-analyst grade-action history.
-    GradingHistory,
+    GradingActions,
     /// The provider's whole listed-security universe.
     ListingStatus,
     /// Grouped daily OHLCV bars for every stock ticker on one date.
@@ -223,7 +223,7 @@ impl Operation {
             Self::ChartRange => "chart_range",
             Self::Financials => "financials",
             Self::News => "news",
-            Self::Recommendations => "recommendations",
+            Self::SimilarSymbols => "similar_symbols",
             Self::Options => "options",
             Self::Events => "events",
             Self::QuotesBatch => "quotes_batch",
@@ -290,7 +290,7 @@ impl Operation {
             Self::UpcomingAuctions => "upcoming_auctions",
             Self::EtfProfile => "etf_profile",
             Self::EarningsSurprises => "earnings_surprises",
-            Self::GradingHistory => "grading_history",
+            Self::GradingActions => "grading_actions",
             Self::ListingStatus => "listing_status",
             Self::GroupedDaily => "grouped_daily",
             Self::CryptoGroupedDaily => "crypto_grouped_daily",
@@ -330,10 +330,10 @@ impl Operation {
             | Self::RatiosTtm
             | Self::EtfProfile
             | Self::EarningsSurprises
-            | Self::GradingHistory
+            | Self::GradingActions
             | Self::CompanyProfile => Capability::FUNDAMENTALS,
             Self::News
-            | Self::Recommendations
+            | Self::SimilarSymbols
             | Self::Events
             | Self::PressReleases
             | Self::ExecutiveCompensation

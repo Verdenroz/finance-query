@@ -212,11 +212,11 @@ pub trait FundamentalsProvider: ProviderCore {
 
     /// Fetch the raw per-analyst grade-action history behind
     /// [`fetch_rating_consensus`](Self::fetch_rating_consensus)'s rollup.
-    async fn fetch_grading_history(
+    async fn fetch_grading_actions(
         &self,
         _symbol: &str,
     ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
-        Err(self.not_supported(Operation::GradingHistory))
+        Err(self.not_supported(Operation::GradingActions))
     }
 }
 
@@ -237,7 +237,7 @@ pub trait CorporateProvider: ProviderCore {
         _symbol: &str,
         _limit: u32,
     ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
-        Err(self.not_supported(Operation::Recommendations))
+        Err(self.not_supported(Operation::SimilarSymbols))
     }
 
     /// Score one symbol from the sentiment insights on its recent news.

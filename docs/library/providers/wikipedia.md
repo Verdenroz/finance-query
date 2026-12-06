@@ -13,7 +13,7 @@ Only `MajorIndex::Sp500` is served. The Nasdaq-100 and Dow Jones Wikipedia artic
 
 Wikipedia carries no constituent-*changes* history table for any index in this set either, so `IndexConstituentChanges` is unrouted here regardless of index — FMP is the only source for that operation.
 
-`fetch_indices_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
+`fetch_index_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
 
 ## Setup
 

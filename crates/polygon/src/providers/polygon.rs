@@ -230,10 +230,7 @@ impl FuturesProvider for PolygonProvider {
 
 #[async_trait::async_trait]
 impl IndicesProvider for PolygonProvider {
-    async fn fetch_indices_quote(
-        &self,
-        symbol: &str,
-    ) -> Result<crate::models::indices::IndexQuote> {
+    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote> {
         polygon::fetch_indices_quote_response(symbol).await
     }
 }

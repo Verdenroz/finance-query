@@ -323,8 +323,7 @@ pub trait ForexProvider: ProviderCore {
 #[async_trait::async_trait]
 pub trait IndicesProvider: ProviderCore {
     /// Fetch a quote for one market index.
-    async fn fetch_indices_quote(&self, symbol: &str)
-    -> Result<crate::models::indices::IndexQuote>;
+    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote>;
 
     /// Fetch the current constituents of a major index.
     async fn fetch_index_constituents(
@@ -366,7 +365,7 @@ pub trait FuturesProvider: ProviderCore {
 #[async_trait::async_trait]
 pub trait CommoditiesProvider: ProviderCore {
     /// Fetch a quote for one commodity.
-    async fn fetch_commodities_quote(
+    async fn fetch_commodity_quote(
         &self,
         symbol: &str,
     ) -> Result<crate::models::commodities::CommodityQuote>;

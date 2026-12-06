@@ -21,7 +21,7 @@ impl Commodity {
             COMMODITIES,
             as_commodities,
             CommoditiesQuote,
-            fetch_commodities_quote,
+            fetch_commodity_quote,
             crate::models::commodities::CommodityQuote
         )
     }

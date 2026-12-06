@@ -21,7 +21,7 @@ impl Index {
             INDICES,
             as_indices,
             IndicesQuote,
-            fetch_indices_quote,
+            fetch_index_quote,
             crate::models::indices::IndexQuote
         )
     }

@@ -112,7 +112,7 @@ impl Tickers {
 
     /// Batch fetch recommendations for all symbols
     ///
-    /// Fetches analyst recommendations and similar stocks for all symbols concurrently.
+    /// Fetches similar symbols for all symbols concurrently.
     /// Recommendations are cached per (symbol, limit) tuple — different limits
     /// produce different API responses and are cached independently.
     ///
@@ -153,7 +153,7 @@ impl Tickers {
                         let items = p
                             .as_corporate()
                             .ok_or_else(|| {
-                                p.not_supported(crate::providers::Operation::Recommendations)
+                                p.not_supported(crate::providers::Operation::SimilarSymbols)
                             })?
                             .fetch_similar_symbols(&sym, limit)
                             .await?;
