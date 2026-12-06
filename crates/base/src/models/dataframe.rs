@@ -2,37 +2,10 @@ use crate::__dataframe::{EpochUnit, epoch_date, stack_rows, str_date};
 use crate::ToDataFrame;
 use crate::constants::StatementType;
 use crate::providers::statement_metrics::canonicalize;
+use crate::{delegate_rows_to_inherent, delegate_to_inherent};
 use chrono::DateTime;
 use finance_query_types::Provider;
 use polars::prelude::{DataFrame, PolarsResult};
-
-macro_rules! delegate_to_inherent {
-    ($($ty:ty),* $(,)?) => {
-        $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-                    <$ty>::to_dataframe(self)
-                }
-            }
-        )*
-    };
-}
-
-macro_rules! delegate_rows_to_inherent {
-    ($($ty:ty),* $(,)?) => {
-        $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-                    <$ty>::to_dataframe(self)
-                }
-
-                fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
-                    <$ty>::vec_to_dataframe(items)
-                }
-            }
-        )*
-    };
-}
 
 macro_rules! delegate_wrapped_rows {
     ($($ty:ty => $row:ty),* $(,)?) => {

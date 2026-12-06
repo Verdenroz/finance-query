@@ -9,27 +9,15 @@ use super::{
     SymbolMap,
 };
 use crate::__dataframe::{Columns, stack_keyed};
-use crate::ToDataFrame;
 use crate::models::chart::spark::Spark;
 use crate::models::chart::{Candle, CapitalGain, Chart, Dividend, Split};
 use crate::models::corporate::news::News;
 use crate::models::corporate::recommendation::SimilarSymbol;
 use crate::models::fundamentals::FinancialStatement;
 use crate::models::options::Contracts;
+use finance_query_base::delegate_to_inherent;
 use polars::prelude::{DataFrame, NamedFrom, PolarsResult, Series};
 use std::collections::BTreeMap;
-
-macro_rules! delegate_to_inherent {
-    ($($ty:ty),* $(,)?) => {
-        $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-                    <$ty>::to_dataframe(self)
-                }
-            }
-        )*
-    };
-}
 
 delegate_to_inherent!(
     BatchCapitalGainsResponse,
