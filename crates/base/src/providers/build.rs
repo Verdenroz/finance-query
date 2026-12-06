@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::adapters::yahoo::session::LazySession;
 use crate::config::ClientConfig;
 use crate::error::{FinanceError, Result};
 
@@ -26,32 +25,6 @@ macro_rules! plain {
 }
 pub use crate::plain;
 
-pub fn yahoo_factory(
-    config: &ClientConfig,
-    extensions: &mut Extensions,
-) -> Result<Arc<dyn ProviderAdapter>> {
-    let session = Arc::new(LazySession::new(config.clone()));
-    extensions.insert(Arc::clone(&session));
-    Ok(Arc::new(yahoo::YahooProvider::new(session)))
-}
-
-/// The providers the core crate ships. Yahoo shares its lazy session with the
-/// set, so factories receive the extension slot.
-pub const BUILTIN: &[(Provider, Factory)] = &[
-    (Provider::Yahoo, yahoo_factory),
-    #[cfg(feature = "fred")]
-    plain!(Provider::Fred, fred::FredProvider),
-    plain!(Provider::Edgar, edgar::EdgarProvider),
-    plain!(
-        Provider::LocalMarketCalendar,
-        market_calendar::LocalMarketCalendarProvider
-    ),
-    plain!(
-        Provider::LocalExchange,
-        local_exchanges::LocalExchangeProvider
-    ),
-];
-
 fn find_factory(registry: &[(Provider, Factory)], id: Provider) -> Option<Factory> {
     registry
         .iter()
@@ -72,34 +45,6 @@ pub fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Fac
             other => format!("no adapter registered for provider `{other}`"),
         },
     })
-}
-
-/// A set over an already-open Yahoo session. FRED rides along uninitialized so
-/// `calendar()` can merge release dates without requiring a key.
-pub fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
-    #[allow(unused_mut)]
-    let mut providers: Vec<Arc<dyn ProviderAdapter>> =
-        vec![Arc::new(yahoo::YahooProvider::new(Arc::clone(&session)))];
-    #[cfg(feature = "fred")]
-    providers.push(Arc::new(fred::FredProvider));
-    let mut extensions = Extensions::new();
-    extensions.insert(session);
-    ProviderSet::new(providers, Routes::new(Fetch::Sequential)).with_extensions(extensions)
-}
-
-#[cfg(feature = "fred")]
-/// A set holding only `id`, routed for `cap`. The adapter is not initialized,
-/// so a missing key surfaces from the call that needs it.
-pub fn solo_set(
-    registry: &[(Provider, Factory)],
-    id: Provider,
-    cap: Capability,
-) -> Result<ProviderSet> {
-    let adapter = factory_for(registry, id)?(&ClientConfig::default(), &mut Extensions::new())?;
-    Ok(ProviderSet::new(
-        vec![adapter],
-        Routes::new(Fetch::Sequential).route(cap, [id]),
-    ))
 }
 
 pub async fn build_providers(
@@ -167,27 +112,15 @@ mod tests {
         .await
     }
 
+    use crate::providers::mock::CountingProvider;
+
+    const YAHOO_ONLY: &[(Provider, Factory)] =
+        &[(Provider::Yahoo, |_, _| Ok(CountingProvider::new()))];
+
     #[tokio::test]
     async fn registry_without_edgar_or_fred_injects_neither() {
-        let set = build(&[Provider::Yahoo], &BUILTIN[..1]).await.unwrap();
+        let set = build(&[Provider::Yahoo], YAHOO_ONLY).await.unwrap();
         assert!(set.adapter(Provider::Edgar).is_none());
         assert!(set.adapter(Provider::Fred).is_none());
-    }
-
-    #[tokio::test]
-    async fn builtin_injects_edgar_once() {
-        let injected = build(&[Provider::Yahoo], BUILTIN).await.unwrap();
-        assert!(injected.adapter(Provider::Edgar).is_some());
-        let explicit = build(&[Provider::Yahoo, Provider::Edgar], BUILTIN)
-            .await
-            .unwrap();
-        assert!(explicit.adapter(Provider::Edgar).is_some());
-    }
-
-    #[cfg(feature = "fred")]
-    #[tokio::test]
-    async fn builtin_injects_fred_once() {
-        let set = build(&[Provider::Yahoo], BUILTIN).await.unwrap();
-        assert!(set.adapter(Provider::Fred).is_some());
     }
 }

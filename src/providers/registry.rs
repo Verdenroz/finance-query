@@ -1,6 +1,7 @@
 //! Every provider bridge the facade can build.
 
-use super::build::{Factory, plain, yahoo_factory};
+use super::build::{Factory, plain};
+use super::yahoo_factory;
 use super::*;
 
 /// A provider appears at most once; `registry_has_no_duplicate_ids` enforces it.

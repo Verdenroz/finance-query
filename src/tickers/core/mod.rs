@@ -17,7 +17,7 @@ use crate::models::fundamentals::FinancialStatement;
 use crate::models::options::Options;
 use crate::models::quote::Quote;
 use crate::providers::{
-    BUILTIN, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
+    Fetch, Provider, ProviderSet, REGISTRY, Routes, build_providers, shared_yahoo_set,
 };
 use finance_query_base::support::cache::{CacheEntry, CacheMode};
 use finance_query_base::support::config::ClientConfig;
@@ -290,7 +290,7 @@ impl TickersBuilder {
                     Vec::new(),
                     &self.config,
                     Routes::new(Fetch::Sequential),
-                    BUILTIN,
+                    REGISTRY,
                 )
                 .await?,
             )
