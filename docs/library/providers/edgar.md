@@ -28,14 +28,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Advanced Configuration
 
 ```rust capture-output
-use finance_query::edgar;
+use finance_query::edgar::{self, EdgarOptions};
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    edgar::init_with_config(
-        "user@example.com",
-        "my-financial-app",      // Optional: default is "finance-query"
-        Duration::from_secs(60), // Optional: default is 30 seconds
+    edgar::init_with(
+        EdgarOptions::new("user@example.com")
+            .app_name("my-financial-app")     // Optional: default is "finance-query"
+            .timeout(Duration::from_secs(60)) // Optional: default is 30 seconds
+            .requests_per_minute(480),        // Optional: default is SEC's limit, 600
     )?;
     Ok(())
 }
