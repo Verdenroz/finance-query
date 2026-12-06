@@ -126,9 +126,24 @@ fn synthetic_returns(n: usize) -> Vec<f64> {
     closes.windows(2).map(|w| (w[1] - w[0]) / w[0]).collect()
 }
 
+/// Makes the calling thread rayon's only worker, so parallel engine paths run
+/// inline. Idle workers spin for a varying number of instructions, which
+/// callgrind counts across every thread.
+fn run_rayon_on_this_thread() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .use_current_thread()
+            .build_global()
+            .unwrap();
+    });
+}
+
 /// Deterministic synthetic OHLCV candles. `Candle` is `#[non_exhaustive]`
 /// outside the crate, so construct via `serde_json` (matches benches/backtesting.rs).
 fn synthetic_candles(n: usize) -> Vec<Candle> {
+    run_rayon_on_this_thread();
     let closes = synthetic_closes(n);
     closes
         .iter()
