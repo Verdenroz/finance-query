@@ -46,8 +46,6 @@ serde_json = "1"
 chrono = "0.4"
 tracing = "0.1"
 mockito = "1"
-serial_test = "3"
-tokio-test = "0.4"
 
 [package]
 name = "finance-query"
@@ -83,7 +81,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # HTTP client (core dependency)
-reqwest = { workspace = true, features = ["json", "cookies", "gzip", "brotli", "query"] }
+reqwest.workspace = true
 
 # Async runtime
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
@@ -99,15 +97,11 @@ chrono = { workspace = true, features = ["serde"] }
 async-trait = "0.1"
 futures = "0.3"
 
-# Compile-time string concatenation
-const_format = "0.2"
-
 # Logging and tracing
 tracing.workspace = true
 
 # Optional: DataFrame support
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
-finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-base.workspace = true
 finance-query-yahoo.workspace = true
@@ -173,7 +167,7 @@ dataframe = ["dep:polars", "finance-query-types/dataframe", "finance-query-backt
 # Enable technical analysis indicators
 indicators = ["finance-query-types/indicators", "finance-query-base/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
-backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-base/backtesting"]
+backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
 fred = ["dep:finance-query-fred", "finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
@@ -282,9 +276,8 @@ rustdoc-args = ["--cfg", "docsrs"]
 [dev-dependencies]
 # Testing
 finance-query-base = { workspace = true, features = ["test-support"] }
-tokio-test.workspace = true
+finance-query-derive.workspace = true
 mockito.workspace = true
-serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 syn = { version = "2", features = ["full", "visit"] }
 # Benchmarking

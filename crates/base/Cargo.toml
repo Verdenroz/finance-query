@@ -53,7 +53,6 @@ tokio-stream = { version = "0.1", features = ["sync", "time"] }
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
-finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: offline VADER lexicon-based news/text sentiment scoring
 vader_sentiment = { version = "0.1", optional = true }
@@ -67,11 +66,9 @@ zip = { version = "9", optional = true, default-features = false, features = ["d
 [features]
 default = []
 # Enable DataFrame conversions with polars
-dataframe = ["dep:polars", "dep:chrono-tz", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe"]
+dataframe = ["dep:polars", "dep:chrono-tz", "finance-query-types/dataframe"]
 # Enable technical analysis indicators
 indicators = ["finance-query-types/indicators"]
-# Enable backtesting engine for strategy simulation (requires indicators)
-backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
 fred = ["finance-query-types/fred"]
 # Enable CoinGecko cryptocurrency data
@@ -128,9 +125,6 @@ translation = []
 translation-offline = ["translation", "dep:ct2rs", "dep:zip", "reqwest/blocking"]
 
 [dev-dependencies]
-tokio-test.workspace = true
-mockito.workspace = true
-serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 finance-query = { path = "../..", features = ["full"] }
 syn = { version = "2", features = ["full", "visit"] }

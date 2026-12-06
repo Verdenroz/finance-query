@@ -9,7 +9,7 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{MacroObservation, MacroSeries, ReleaseDate};
-use crate::adapters::common::keyed::{is_auth_error, redact_key, transport_error};
+use crate::adapters::common::keyed::{http_client, is_auth_error, redact_key, transport_error};
 use crate::error::{FinanceError, Result};
 use crate::rate_limiter::RateLimiter;
 
@@ -44,13 +44,8 @@ impl FredClientBuilder {
     }
 
     pub(super) fn build_with_limiter(self, limiter: Arc<RateLimiter>) -> Result<FredClient> {
-        let http = Client::builder()
-            .timeout(self.timeout)
-            .user_agent(format!(
-                "finance-query/{} (https://github.com/Verdenroz/finance-query)",
-                env!("CARGO_PKG_VERSION")
-            ))
-            .build()?;
+        let scoped = crate::adapters::keys::scoped_key("fred");
+        let http = http_client(scoped.as_ref(), "fred", self.timeout)?;
 
         Ok(FredClient {
             api_key: self.api_key,

@@ -20,7 +20,7 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
     }
     async fn bucket(
         providers: &crate::Providers,
-    ) -> std::sync::Arc<crate::rate_limiter::RateLimiter> {
+    ) -> std::sync::Arc<finance_query_base::support::rate_limiter::RateLimiter> {
         providers
             .set
             .fetch(Capability::CHART, |_| async {

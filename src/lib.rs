@@ -58,13 +58,6 @@
 
 extern crate self as finance_query;
 
-#[allow(unused_macros)] // only provider modules use it
-macro_rules! log_target {
-    () => {
-        ::const_format::str_replace!(module_path!(), "finance_query_base", "finance_query")
-    };
-}
-
 // === Modules ===
 // Public modules
 /// Error types and result definitions.
@@ -87,8 +80,6 @@ pub mod edgar {
 pub use finance_query_base::__InitFields;
 pub use finance_query_base::init;
 pub(crate) use finance_query_base::models;
-#[allow(unused_imports)] // each is used only by a feature-gated provider adapter
-pub(crate) use finance_query_base::support::rate_limiter;
 use finance_query_types::constants;
 mod client_handle;
 mod providers;
