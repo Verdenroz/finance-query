@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-finra"
 version.workspace = true
-description = "FINRA provider for the finance-query library"
+description = "FINRA provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

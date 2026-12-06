@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-nasdaq"
 version.workspace = true
-description = "Nasdaq provider for the finance-query library"
+description = "Nasdaq provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

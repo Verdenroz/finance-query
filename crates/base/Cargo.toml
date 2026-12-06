@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-base"
 version.workspace = true
-description = "Models, provider traits and dispatch for the finance-query library"
+description = "Models, provider traits and dispatch for finance-query. Internal crate: depend on finance-query instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

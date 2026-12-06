@@ -25,7 +25,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `polygon` | Polygon.io API (5 req/sec free) |
 | `fmp` | Financial Modeling Prep API (250 req/day free) |
 | `alphavantage` | Alpha Vantage API (25 req/day free) |
-| `crypto` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
+| `crypto` (alias `coingecko`) | CoinGecko cryptocurrency data (keyless, 30 req/min) |
 | `fred` | FRED macro-economic data and US Treasury yield curve (120 req/min, free API key) |
 | `worldbank` | World Bank Open Data global macro indicators (keyless) |
 | `fiscaldata` | US Treasury FiscalData federal debt and interest statistics (keyless) |
@@ -33,7 +33,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `frankfurter` | ECB reference exchange rates via Frankfurter (keyless forex) |
 | `binance` | Binance public market data (keyless crypto quotes and OHLCV) |
 | `kraken` | Kraken public market data (keyless crypto, US-accessible) |
-| `defi` | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
+| `defi` (alias `defillama`) | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
 | `finra` | FINRA daily short-sale volume (free, non-commercial use) |
 | `secftd` | SEC fails-to-deliver flat files on the EDGAR adapter (keyless) |
 | `openfigi` | OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless) |

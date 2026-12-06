@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-fiscaldata"
 version.workspace = true
-description = "Treasury FiscalData provider for the finance-query library"
+description = "Treasury FiscalData provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

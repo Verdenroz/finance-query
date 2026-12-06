@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-gdelt"
 version.workspace = true
-description = "GDELT provider for the finance-query library"
+description = "GDELT provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

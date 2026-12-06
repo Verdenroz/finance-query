@@ -2,8 +2,9 @@
 name = "finance-query-backtesting"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
-description = "Backtesting engine for the finance-query library"
+description = "Backtesting engine for finance-query. Internal crate: depend on finance-query instead"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true

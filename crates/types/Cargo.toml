@@ -2,8 +2,9 @@
 name = "finance-query-types"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
-description = "Shared data types and constants for the finance-query library"
+description = "Shared data types and constants for finance-query. Internal crate: depend on finance-query instead"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
