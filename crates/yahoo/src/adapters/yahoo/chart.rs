@@ -80,19 +80,6 @@ pub(crate) fn intraday_limit(interval: Interval) -> Option<(i64, &'static [TimeR
 /// * `symbol` - Stock symbol (e.g., "AAPL")
 /// * `interval` - Time interval between data points
 /// * `range` - Time range to fetch data for
-///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// use finance_query::{Interval, TimeRange};
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::api::chart;
-/// let chart_data = chart::fetch(&client, "AAPL", Interval::OneDay, TimeRange::OneMonth).await?;
-/// # Ok(())
-/// # }
-/// ```
 pub async fn fetch(
     client: &YahooClient,
     symbol: &str,

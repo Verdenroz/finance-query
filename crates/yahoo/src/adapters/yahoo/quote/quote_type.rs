@@ -12,18 +12,6 @@ use tracing::info;
 ///
 /// * `client` - The Yahoo Finance client
 /// * `symbol` - Stock symbol
-///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::api::quote_type;
-/// let quote_type = quote_type::fetch(&client, "AAPL").await?;
-/// # Ok(())
-/// # }
-/// ```
 #[allow(dead_code)] // raw-JSON variant kept alongside the typed fetch; no current caller
 pub(crate) async fn fetch(client: &YahooClient, symbol: &str) -> Result<serde_json::Value> {
     crate::adapters::yahoo::common::validate_symbol(symbol)?;

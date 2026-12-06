@@ -141,18 +141,6 @@ impl YahooClient {
     /// Create a new Yahoo Finance client
     ///
     /// This will perform authentication with Yahoo Finance immediately.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{YahooClient, ClientConfig};
-    ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let client = YahooClient::new(ClientConfig::default()).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn new(config: ClientConfig) -> Result<Self> {
         info!(target: log_target!(), "Initializing Yahoo Finance client");
 
@@ -220,21 +208,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `symbol` - Stock symbol (e.g., "AAPL", "TSLA")
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # use finance_query::{YahooClient, ClientConfig};
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let client = YahooClient::new(ClientConfig::default()).await?;
-    /// let (logo_url, company_logo_url) = client.get_logo_url("AAPL").await?;
-    /// if let Some(url) = logo_url {
-    ///     println!("Logo URL: {}", url);
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_logo_url(&self, symbol: &str) -> Result<(Option<String>, Option<String>)> {
         let json = crate::adapters::yahoo::quote::quotes::fetch_with_fields(
             self,
@@ -349,17 +322,6 @@ impl YahooClient {
     /// Fetch batch quotes for multiple symbols
     ///
     /// This uses the /v7/finance/quote endpoint which is more efficient for batch requests.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let quotes = client.get_quotes(&["AAPL", "GOOGL", "MSFT"]).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     #[cfg(test)]
     pub(crate) async fn get_quotes(&self, symbols: &[&str]) -> Result<serde_json::Value> {
         crate::adapters::yahoo::quote::quotes::fetch(self, symbols).await
@@ -369,18 +331,6 @@ impl YahooClient {
     ///
     /// Returns a canonical [`Chart`](crate::models::chart::Chart) with OHLCV candles,
     /// metadata, and optional events (dividends, splits, capital gains).
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{Interval, TimeRange};
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let chart = client.get_chart("AAPL", Interval::OneDay, TimeRange::OneMonth).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_chart(
         &self,
         symbol: &str,
@@ -545,26 +495,6 @@ impl YahooClient {
     }
 
     /// Search for quotes and news
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # use finance_query::SearchOptions;
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// // Simple search with defaults
-    /// let results = client.search("Apple", &SearchOptions::default()).await?;
-    ///
-    /// // Search with custom options
-    /// let options = SearchOptions::new()
-    ///     .quotes_count(10)
-    ///     .news_count(5)
-    ///     .enable_research_reports(true);
-    /// let results = client.search("NVDA", &options).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn search(
         &self,
         query: &str,
@@ -579,26 +509,6 @@ impl YahooClient {
     ///
     /// Unlike search, lookup specializes in discovering tickers filtered by asset type.
     /// Optionally fetches logo URLs via an additional API call.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # use finance_query::{LookupOptions, LookupType};
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// // Simple lookup with defaults
-    /// let results = client.lookup("Apple", &LookupOptions::default()).await?;
-    ///
-    /// // Lookup equities only with logos
-    /// let options = LookupOptions::new()
-    ///     .lookup_type(LookupType::Equity)
-    ///     .count(10)
-    ///     .include_logo(true);
-    /// let results = client.lookup("NVDA", &options).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn lookup(
         &self,
         query: &str,
@@ -611,17 +521,6 @@ impl YahooClient {
     ///
     /// Returns a list of [`SimilarSymbol`](crate::models::corporate::recommendation::SimilarSymbol)
     /// entries that Yahoo suggests as similar to the given symbol.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let recommendations = client.get_recommendations("AAPL", 5).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_recommendations(
         &self,
         symbol: &str,
@@ -662,18 +561,6 @@ impl YahooClient {
     /// * `symbol` - Stock symbol
     /// * `statement_type` - Type of statement (Income, Balance, CashFlow)
     /// * `frequency` - Annual or Quarterly
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::{StatementType, Frequency};
-    /// let statement = client.get_financials("AAPL", StatementType::Income, Frequency::Annual).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_financials(
         &self,
         symbol: &str,
@@ -726,17 +613,6 @@ impl YahooClient {
     }
 
     /// Fetch quote type data including company ID (quartrId)
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let quote_type = client.get_quote_type("AAPL").await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     #[cfg(test)]
     pub(crate) async fn get_quote_type(&self, symbol: &str) -> Result<serde_json::Value> {
         crate::adapters::yahoo::quote::quote_type::fetch(self, symbol).await
@@ -746,17 +622,6 @@ impl YahooClient {
     ///
     /// Returns a canonical [`Options`](crate::models::options::Options) model with
     /// both call and put contracts for each available expiration date.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let options = client.get_options("AAPL", None).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_options(
         &self,
         symbol: &str,
@@ -869,21 +734,6 @@ impl YahooClient {
     ///
     /// * `screener_type` - The predefined screener type to use
     /// * `count` - Number of results to return (max 250)
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::Screener;
-    /// let gainers = client.get_screener(Screener::DayGainers, 25).await?;
-    /// let losers = client.get_screener(Screener::DayLosers, 25).await?;
-    /// let actives = client.get_screener(Screener::MostActives, 25).await?;
-    /// let shorted = client.get_screener(Screener::MostShortedStocks, 25).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_screener(
         &self,
         screener_type: crate::constants::screeners::Screener,
@@ -907,26 +757,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `query` - The custom screener query to execute
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
-    ///
-    /// // Find US stocks with high volume sorted by market cap
-    /// let query = EquityScreenerQuery::new()
-    ///     .size(25)
-    ///     .sort_by(EquityField::IntradayMarketCap, false)
-    ///     .add_condition(EquityField::Region.eq_str("us"))
-    ///     .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0));
-    ///
-    /// let result = client.custom_screener(query).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerField>(
         &self,
         query: crate::models::discovery::screeners::ScreenerQuery<F>,
@@ -950,23 +780,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `sector_type` - The sector to fetch data for
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::Sector;
-    /// let sector = client.get_sector(Sector::Technology).await?;
-    /// println!("Sector: {} ({} companies)", sector.name,
-    ///     sector.overview.as_ref().map(|o| o.companies_count.unwrap_or(0)).unwrap_or(0));
-    /// for company in sector.top_companies.iter().take(5) {
-    ///     println!("  {} - {:?}", company.symbol, company.name);
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_sector(
         &self,
         sector_type: crate::constants::sectors::Sector,
@@ -990,22 +803,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `industry_key` - The industry key/slug (e.g., "semiconductors", "software-infrastructure")
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let industry = client.get_industry("semiconductors").await?;
-    /// println!("Industry: {} ({} companies)", industry.name,
-    ///     industry.overview.as_ref().map(|o| o.companies_count.unwrap_or(0)).unwrap_or(0));
-    /// for company in industry.top_companies.iter().take(5) {
-    ///     println!("  {} - {:?}", company.symbol, company.name);
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_industry(
         &self,
         industry_key: &str,
@@ -1028,21 +825,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `region` - Optional region override (e.g., "US", "JP", "GB"). If None, uses client's configured region.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// // Use client's default region
-    /// let hours = client.get_hours(None).await?;
-    ///
-    /// // Get Japan market hours
-    /// let jp_hours = client.get_hours(Some("JP")).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_hours(
         &self,
         region: Option<&str>,
@@ -1069,17 +851,6 @@ impl YahooClient {
     /// Get list of available currencies
     ///
     /// Returns currency information from Yahoo Finance.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// let currencies = client.get_currencies().await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_currencies(&self) -> Result<Vec<crate::models::market::currencies::Currency>> {
         let config = self.config();
         tracing::info!(target: log_target!(),
@@ -1107,21 +878,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `region` - Optional region for localization. If None, uses client's configured lang/code.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::Region;
-    /// // Use client's default config
-    /// let summary = client.get_market_summary(None).await?;
-    /// // Or specify a region
-    /// let summary = client.get_market_summary(Some(Region::France)).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_market_summary(
         &self,
         region: Option<Region>,
@@ -1150,21 +906,6 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `region` - Optional region for localization. If None, uses client's configured lang/region.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = finance_query::YahooClient::new(Default::default()).await?;
-    /// use finance_query::Region;
-    /// // Use client's default config
-    /// let trending = client.get_trending(None).await?;
-    /// // Or specify a region
-    /// let trending = client.get_trending(Some(Region::France)).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub async fn get_trending(
         &self,
         region: Option<Region>,
