@@ -310,7 +310,7 @@ pub use domains::MarketCalendar;
 pub use finance::symbol_sentiment;
 #[cfg(feature = "fmp")]
 pub use finance::{
-    AnalystEstimate, AnalystRecommendation, InsiderTransaction, Period, analyst_estimates,
+    AnalystEstimate, AnalystRecommendation, InsiderTransaction, analyst_estimates,
     analyst_recommendations, insider_trading,
 };
 #[cfg(feature = "alphavantage")]
