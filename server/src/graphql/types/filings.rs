@@ -24,7 +24,7 @@ impl From<GqlFilingSectionForm> for finance_query::FilingSectionForm {
 /// Mirrors `finance_query::FilingSection`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlFilingSection {
     pub section: Option<String>,
     pub content: Option<String>,
@@ -33,7 +33,7 @@ pub struct GqlFilingSection {
 /// Mirrors `finance_query::RiskFactor`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlRiskFactor {
     pub title: Option<String>,
     pub text: Option<String>,
@@ -46,7 +46,7 @@ pub struct GqlRiskFactor {
 /// camelCase.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCongressionalTrade {
     pub symbol: Option<String>,
     pub first_name: Option<String>,
@@ -68,7 +68,7 @@ pub struct GqlCongressionalTrade {
 /// camelCase.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlFailToDeliver {
     pub symbol: Option<String>,
     pub date: Option<String>,
