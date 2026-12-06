@@ -17,16 +17,6 @@ pub enum OptionType {
     Put,
 }
 
-impl From<i32> for OptionType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => OptionType::Call,
-            1 => OptionType::Put,
-            _ => OptionType::Call,
-        }
-    }
-}
-
 impl std::fmt::Display for OptionType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
@@ -54,18 +44,6 @@ pub enum MarketHoursType {
     RegularMarket,
     PostMarket,
     ExtendedHoursMarket,
-}
-
-impl From<i32> for MarketHoursType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => MarketHoursType::PreMarket,
-            1 => MarketHoursType::RegularMarket,
-            2 => MarketHoursType::PostMarket,
-            3 => MarketHoursType::ExtendedHoursMarket,
-            _ => MarketHoursType::PreMarket,
-        }
-    }
 }
 
 impl std::fmt::Display for MarketHoursType {
@@ -199,17 +177,5 @@ impl PriceUpdate {
     #[cfg(feature = "dataframe")]
     fn is_crypto_tick(&self) -> bool {
         self.quote_type == QuoteType::Cryptocurrency
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_market_hours_from_i32() {
-        assert_eq!(MarketHoursType::from(0), MarketHoursType::PreMarket);
-        assert_eq!(MarketHoursType::from(1), MarketHoursType::RegularMarket);
-        assert_eq!(MarketHoursType::from(2), MarketHoursType::PostMarket);
     }
 }

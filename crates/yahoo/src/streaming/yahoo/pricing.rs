@@ -32,6 +32,22 @@ fn quote_type(code: i32) -> QuoteType {
     }
 }
 
+fn market_hours(code: i32) -> MarketHoursType {
+    match code {
+        1 => MarketHoursType::RegularMarket,
+        2 => MarketHoursType::PostMarket,
+        3 => MarketHoursType::ExtendedHoursMarket,
+        _ => MarketHoursType::PreMarket,
+    }
+}
+
+fn option_type(code: i32) -> OptionType {
+    match code {
+        1 => OptionType::Put,
+        _ => OptionType::Call,
+    }
+}
+
 /// Internal protobuf struct for decoding Yahoo Finance WebSocket messages.
 ///
 /// Not all fields are populated for every message - typically only fields that have
@@ -320,7 +336,7 @@ impl From<PricingData> for PriceUpdate {
             currency: non_empty(data.currency),
             exchange: non_empty(data.exchange),
             quote_type: quote_type(data.quote_type),
-            market_hours: MarketHoursType::from(data.market_hours),
+            market_hours: market_hours(data.market_hours),
             change_percent: widen(data.change_percent),
             day_volume: data.day_volume as f64,
             day_high,
@@ -333,7 +349,7 @@ impl From<PricingData> for PriceUpdate {
             strike_price: (data.strike_price != 0.0).then_some(strike_price),
             underlying_symbol: non_empty(data.underlying_symbol),
             open_interest: None,
-            option_type: OptionType::from(data.options_type as i32),
+            option_type: option_type(data.options_type as i32),
             mini_option: data.mini_option != 0,
             last_size: data.last_size as f64,
             bid,
@@ -380,6 +396,13 @@ impl std::error::Error for PricingDecodeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn market_hours_maps_protobuf_codes() {
+        assert_eq!(market_hours(0), MarketHoursType::PreMarket);
+        assert_eq!(market_hours(1), MarketHoursType::RegularMarket);
+        assert_eq!(market_hours(2), MarketHoursType::PostMarket);
+    }
 
     #[test]
     fn quote_type_maps_protobuf_codes() {
