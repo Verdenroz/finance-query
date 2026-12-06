@@ -129,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- bench: Run rayon on the measuring thread (#946)
 - Bump soothfast to 0.15.1 (#941)
 - Ignore paths no bench reads in the gate (#939)
 - Run the bench gate on self-hosted runner pools (#935)
