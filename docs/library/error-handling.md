@@ -185,7 +185,7 @@ context: from batch quote fetch
 
 ## Batch Response Errors
 
-When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`:
+When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`. Each entry is a `SymbolError` with the failure's `category` (an `ErrorCategory`) and its `message`; it implements `Display` as the message:
 
 ```rust no_run
 use finance_query::Tickers;

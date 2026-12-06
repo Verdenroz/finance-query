@@ -4,6 +4,7 @@ use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::Capability;
+use crate::tickers::SymbolError;
 use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
@@ -17,8 +18,8 @@ use std::sync::Arc;
 pub struct BatchQuotesAs<F: Format = Raw> {
     /// Successfully fetched quotes, keyed by symbol, in input order
     pub quotes: crate::tickers::SymbolMap<Quote<F>>,
-    /// Symbols that failed to fetch, with error messages, in input order
-    pub errors: crate::tickers::SymbolMap<String>,
+    /// Symbols that failed to fetch, with the failure, in input order
+    pub errors: crate::tickers::SymbolMap<crate::tickers::SymbolError>,
 }
 
 impl<F: Format> BatchQuotesAs<F> {
@@ -262,9 +263,10 @@ impl Tickers {
             .map(|symbol| symbol.to_string())
             .collect();
         for symbol in missing {
-            response
-                .errors
-                .push(symbol, "Symbol not found in response".to_string());
+            response.errors.push(
+                symbol,
+                SymbolError::not_found("Symbol not found in response"),
+            );
         }
 
         Ok(response.in_symbol_order(&self.symbols))
@@ -312,7 +314,7 @@ impl Tickers {
             match result {
                 Ok(resp) => successes.push((sym, resp)),
                 Err(e) => {
-                    response.errors.insert(sym, e.to_string());
+                    response.errors.insert(sym, (&e).into());
                 }
             }
         }
@@ -346,8 +348,7 @@ impl Tickers {
                 context: response
                     .errors
                     .get(symbol)
-                    .cloned()
-                    .unwrap_or_else(|| "Symbol not found".to_string()),
+                    .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
             })
     }
 }
@@ -366,7 +367,9 @@ mod tests {
         response
             .quotes
             .insert("AAPL".into(), Quote::from_response(&summary, None, None));
-        response.errors.insert("BAD".into(), "not found".into());
+        response
+            .errors
+            .insert("BAD".into(), SymbolError::not_found("not found"));
 
         let raw: BatchQuotesAs<Raw> = response.into();
         assert_eq!(raw.success_count(), 1);

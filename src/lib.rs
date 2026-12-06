@@ -327,7 +327,7 @@ pub use tickers::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
-    SymbolMap, Tickers, TickersBuilder,
+    SymbolError, SymbolMap, Tickers, TickersBuilder,
 };
 
 #[cfg(feature = "indicators")]

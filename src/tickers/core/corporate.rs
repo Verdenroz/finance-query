@@ -3,16 +3,17 @@ use crate::constants::TimeRange;
 use crate::error::Result;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
+use crate::tickers::SymbolError;
 use finance_query_base::support::cache::{CacheEntry, filter_by_range};
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-fn events_error(failures: &HashMap<Arc<str>, String>, symbol: &Arc<str>) -> String {
+fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) -> SymbolError {
     failures
         .get(symbol)
         .cloned()
-        .unwrap_or_else(|| "No events data available".to_string())
+        .unwrap_or_else(|| SymbolError::not_found("No events data available"))
 }
 
 impl Tickers {
@@ -287,7 +288,7 @@ impl Tickers {
     /// derived data (not a TTL-bounded cache), so they persist for the lifetime
     /// of the `Tickers` instance even under [`CacheMode::Off`](finance_query_base::support::cache::CacheMode::Off).
     /// Fetches events for every uncached symbol and returns why each failed one failed.
-    pub(super) async fn ensure_events_loaded(&self) -> Result<HashMap<Arc<str>, String>> {
+    pub(super) async fn ensure_events_loaded(&self) -> Result<HashMap<Arc<str>, SymbolError>> {
         if self.events_missing().await.is_empty() {
             return Ok(HashMap::new());
         }
@@ -339,7 +340,7 @@ impl Tickers {
             match result {
                 Ok(events_data) => parsed_events.push((symbol, events_data)),
                 Err(e) => {
-                    failures.insert(symbol, e.to_string());
+                    failures.insert(symbol, (&e).into());
                 }
             }
         }
@@ -385,7 +386,7 @@ mod tests {
 
         assert!(result.dividends.contains_key("MSFT"));
         let error = &result.errors["AAPL"];
-        assert!(error.contains("events upstream failed"), "{error}");
+        assert!(error.message.contains("events upstream failed"), "{error}");
     }
 
     #[tokio::test]
