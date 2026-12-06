@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Interval {
     /// 1 minute
     #[serde(rename = "1m")]

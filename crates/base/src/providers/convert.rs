@@ -88,6 +88,7 @@ pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
         crate::TimeRange::TenYears => 3650,
         crate::TimeRange::Max => 36500,
         crate::TimeRange::YearToDate => unreachable!("YTD handled by early return above"),
+        _ => unreachable!("TimeRange variant missing a day count"),
     };
     let start = end - chrono::Duration::days(days);
     (

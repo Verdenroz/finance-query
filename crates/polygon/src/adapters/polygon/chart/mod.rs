@@ -78,6 +78,7 @@ fn interval_to_polygon(interval: Interval) -> (u32, Timespan) {
         Interval::OneWeek => (1, Timespan::Week),
         Interval::OneMonth => (1, Timespan::Month),
         Interval::ThreeMonths => (3, Timespan::Month),
+        _ => unreachable!("Interval variant missing a Polygon timespan"),
     }
 }
 
@@ -96,7 +97,7 @@ fn range_to_dates(range: TimeRange) -> (String, String) {
             .and_then(|d| d.with_month(1))
             .unwrap_or(now - chrono::Duration::days(365)),
         TimeRange::FiveYears | TimeRange::TenYears => now - chrono::Duration::days(1825),
-        TimeRange::Max => chrono::DateTime::from_timestamp(0, 0).unwrap_or(now),
+        _ => chrono::DateTime::from_timestamp(0, 0).unwrap_or(now),
     };
     (
         from.format("%Y-%m-%d").to_string(),

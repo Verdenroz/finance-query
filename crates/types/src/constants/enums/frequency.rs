@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Frequency {
     /// Annual financial data
     #[serde(alias = "yearly", alias = "year")]

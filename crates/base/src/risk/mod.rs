@@ -172,6 +172,7 @@ pub(crate) fn periods_per_year(interval: crate::Interval, cal: TradingCalendar) 
         Interval::FiveMinutes => days * cal.session_hours() * 12.0,
         Interval::TwoMinutes => days * cal.session_hours() * 30.0,
         Interval::OneMinute => days * cal.session_hours() * 60.0,
+        _ => unreachable!("Interval variant missing an annualisation factor"),
     }
 }
 

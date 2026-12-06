@@ -426,11 +426,13 @@ pub async fn fetch_financials_response(
         crate::StatementType::Income => income_statement(symbol).await?,
         crate::StatementType::Balance => balance_sheet(symbol).await?,
         crate::StatementType::CashFlow => cash_flow(symbol).await?,
+        _ => unreachable!("StatementType variant missing an Alpha Vantage statement"),
     };
 
     let reports = match frequency {
         crate::Frequency::Annual => &stmts.annual_reports,
         crate::Frequency::Quarterly => &stmts.quarterly_reports,
+        _ => unreachable!("Frequency variant missing an Alpha Vantage report list"),
     };
 
     let data = pivot_av_reports(reports);

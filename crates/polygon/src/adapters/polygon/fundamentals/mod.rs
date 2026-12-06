@@ -366,6 +366,7 @@ pub async fn fetch_financials_response(
     let timeframe = match frequency {
         Frequency::Annual => "annual",
         Frequency::Quarterly => "quarterly",
+        _ => unreachable!("Frequency variant missing a Polygon timeframe"),
     };
     let params = [("timeframe", timeframe), ("limit", "100")];
 
@@ -388,6 +389,7 @@ pub async fn fetch_financials_response(
                 .results
                 .unwrap_or_default(),
         ),
+        _ => unreachable!("StatementType variant missing a Polygon statement"),
     };
 
     Ok(build_financial_statement(

@@ -20,6 +20,7 @@ impl From<crate::Frequency> for Period {
         match f {
             crate::Frequency::Annual => Self::Annual,
             crate::Frequency::Quarterly => Self::Quarter,
+            _ => unreachable!("Frequency variant missing an FMP period"),
         }
     }
 }

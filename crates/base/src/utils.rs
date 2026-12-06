@@ -253,6 +253,7 @@ pub fn range_to_cutoff(range: TimeRange) -> i64 {
             (epoch_days - remaining) * DAY
         }
         TimeRange::Max => 0, // No cutoff
+        _ => unreachable!("TimeRange variant missing a cutoff"),
     }
 }
 

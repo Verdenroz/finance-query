@@ -535,6 +535,7 @@ pub async fn fetch_financials_data(
             let stmts = cash_flow(symbol, period, limit).await?;
             pivot_financials(stmts)
         }
+        _ => unreachable!("StatementType variant missing an FMP statement"),
     };
     Ok(data)
 }
