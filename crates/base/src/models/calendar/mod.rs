@@ -27,7 +27,6 @@ macro_rules! payload_column {
 /// Market-wide calendars routed through `Capability::CALENDAR`.
 pub mod market;
 
-#[cfg(feature = "fred")]
 pub(crate) mod release;
 
 use chrono::{DateTime, Utc};
@@ -90,8 +89,7 @@ pub enum EventKind {
         /// `None` when that chain could not be fetched.
         contract_count: Option<usize>,
     },
-    /// Economic data release (requires the `fred` feature).
-    #[cfg(feature = "fred")]
+    /// Economic data release.
     EconomicRelease {
         /// Human-readable release name (e.g. "Consumer Price Index").
         name: String,
@@ -129,7 +127,6 @@ impl finance_query_types::FrameEnum for EventKind {
             Self::ExDividend { .. } => "ex_dividend",
             Self::DividendPayment { .. } => "dividend_payment",
             Self::OptionsExpiration { .. } => "options_expiration",
-            #[cfg(feature = "fred")]
             Self::EconomicRelease { .. } => "economic_release",
         }
     }
@@ -144,7 +141,7 @@ impl CalendarEvent {
     /// (`eps_estimate_low`, `eps_estimate_avg`, `eps_estimate_high`,
     /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, `name`
     /// and `series_id`), null for the event types without it. `name` and
-    /// `series_id` are always present and null without the `fred` feature.
+    /// `series_id` are null for every other event type.
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
@@ -212,7 +209,7 @@ impl CalendarEvent {
     }
 }
 
-#[cfg(all(feature = "dataframe", feature = "fred"))]
+#[cfg(feature = "dataframe")]
 fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
     events
         .iter()
@@ -223,11 +220,6 @@ fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&s
             _ => (None, None),
         })
         .unzip()
-}
-
-#[cfg(all(feature = "dataframe", not(feature = "fred")))]
-fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
-    (vec![None; events.len()], vec![None; events.len()])
 }
 
 /// Format a Unix-second timestamp as an ISO `YYYY-MM-DD` UTC date string.

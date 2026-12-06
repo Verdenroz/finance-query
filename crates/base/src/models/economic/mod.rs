@@ -5,10 +5,8 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "fiscaldata")]
 mod auctions;
 mod catalog;
-#[cfg(feature = "fiscaldata")]
 pub use auctions::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 pub use catalog::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
 
@@ -60,7 +58,6 @@ pub struct MacroSeries {
 
 /// A single scheduled economic-data release date from the FRED
 /// `releases/dates` endpoint.
-#[cfg(feature = "fred")]
 #[derive(Debug, Clone, Init)]
 #[non_exhaustive]
 pub struct ReleaseDate {

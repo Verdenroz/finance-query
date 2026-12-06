@@ -11,7 +11,6 @@ domain_handle! {
     pub struct FuturesContract { symbol, symbol }
     cache: crate::models::futures::FuturesQuote, chart,
     extra: {
-        #[cfg(feature = "cftc")]
         cot_cache: crate::models::futures::cot::CommitmentsOfTraders,
     }
 }
@@ -49,13 +48,12 @@ impl FuturesContract {
     /// (commercial hedgers, swap dealers, managed money, other reportables,
     /// small traders).
     ///
-    /// Routed through `Capability::FUTURES`; only [`Provider::Cftc`](crate::Provider::Cftc)
+    /// Routed through `Capability::FUTURES`; only `Provider::Cftc`
     /// serves it, so route `FUTURES` to include it. CFTC covers physical
     /// commodities only (agriculture, energy, metals) via the disaggregated
     /// futures-only report — the symbol is either a recognised Yahoo-style
     /// continuous futures root (`"GC=F"`, `"CL=F"`, …) or a raw CFTC
     /// `cftc_contract_market_code` passed straight through.
-    #[cfg(feature = "cftc")]
     pub async fn commitments_of_traders(
         &self,
     ) -> Result<crate::models::futures::cot::CommitmentsOfTraders> {

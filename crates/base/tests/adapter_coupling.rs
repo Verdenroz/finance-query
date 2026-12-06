@@ -21,6 +21,7 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "adapter",
     "build",
     "convert",
+    "custom_adapter_tests",
     "edgar",
     "fred",
     "health",

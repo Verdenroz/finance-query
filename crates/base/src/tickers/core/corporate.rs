@@ -167,7 +167,7 @@ impl Tickers {
     /// time-sorted list.
     ///
     /// Merges earnings, dividend, and standard-monthly options-expiration events
-    /// for every symbol — plus, with the `fred` feature, major economic releases
+    /// for every symbol — plus, when an `ECONOMIC` provider serves release dates, major economic releases
     /// (CPI, NFP, GDP, …) — within the forward window `[now, now + range]`,
     /// sorted ascending by timestamp.
     ///
@@ -228,16 +228,13 @@ impl Tickers {
             .collect::<Vec<_>>();
 
         // Options go through `self.options`, so a chain already in the options
-        // cache is reused instead of refetched. The FRED economic-release fetch
+        // cache is reused instead of refetched. The economic-release fetch
         // is independent of both, so run all of them concurrently.
-        #[cfg(feature = "fred")]
         let (per_symbol_quotes, options_resp, releases) = tokio::join!(
             per_symbol_fut,
             self.options(None),
             self.providers.economic_release_dates()
         );
-        #[cfg(not(feature = "fred"))]
-        let (per_symbol_quotes, options_resp) = tokio::join!(per_symbol_fut, self.options(None));
 
         let options_map = options_resp.map(|r| r.options).unwrap_or_default();
 
@@ -274,7 +271,6 @@ impl Tickers {
             })
             .collect();
 
-        #[cfg(feature = "fred")]
         if let Ok(releases) = releases {
             events.extend(crate::models::calendar::release::build_economic_events(
                 releases, window,

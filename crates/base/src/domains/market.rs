@@ -165,26 +165,12 @@ impl Market {
 
     /// Price/earnings ratios by sector.
     pub async fn sector_pe(&self) -> Result<Vec<SectorPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_sector_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, SectorPe, fetch_sector_pe, [])
     }
 
     /// Price/earnings ratios by industry.
     pub async fn industry_pe(&self) -> Result<Vec<IndustryPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_industry_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, IndustryPe, fetch_industry_pe, [])
     }
 
     /// Market movers for `direction`.
@@ -273,7 +259,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
         dispatch_via!(
             self,
@@ -289,7 +274,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
         dispatch_via!(
             self,

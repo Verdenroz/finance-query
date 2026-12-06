@@ -3,7 +3,6 @@
 //! Canonical public types for cryptocurrency quotes from multiple providers.
 
 /// DeFi protocol and chain models — DefiLlama.
-#[cfg(feature = "defi")]
 pub mod defi;
 
 use finance_query_derive::Init;
@@ -77,7 +76,6 @@ pub struct CoinQuote {
 /// A coin trending in the last 24h, from CoinGecko's `/search/trending`.
 ///
 /// Obtain via `Market::crypto_trending`.
-#[cfg(feature = "crypto")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -100,7 +98,6 @@ pub struct TrendingCoin {
 /// Aggregate global cryptocurrency market statistics, from CoinGecko's `/global`.
 ///
 /// Obtain via `Market::crypto_global`.
-#[cfg(feature = "crypto")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

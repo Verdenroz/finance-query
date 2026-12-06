@@ -948,11 +948,11 @@ type GqlElderRayData {
 }
 
 type GqlEpsRevisions {
-	upLast7D: JSON
-	upLast30D: JSON
-	downLast7D: JSON
-	downLast30D: JSON
-	downLast90D: JSON
+	upLast7d: JSON
+	upLast30d: JSON
+	downLast7d: JSON
+	downLast30d: JSON
+	downLast90d: JSON
 	epsRevisionsCurrency: String
 }
 
@@ -3101,8 +3101,8 @@ type GqlScreenerQuote {
 	regularMarketPreviousClose: JSON
 	regularMarketTime: JSON
 	regularMarketVolume: JSON
-	averageDailyVolume3M: JSON
-	averageDailyVolume10D: JSON
+	averageDailyVolume3m: JSON
+	averageDailyVolume10d: JSON
 	marketCap: JSON
 	sharesOutstanding: JSON
 	fiftyTwoWeekHigh: JSON
