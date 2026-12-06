@@ -54,7 +54,7 @@ pub struct HtfIndicatorSpec {
     /// [`Region::utc_offset_secs`] to obtain the correct value, or `0` for UTC.
     ///
     /// [`resample`]: crate::resample::resample
-    /// [`Region::utc_offset_secs`]: finance_query_types::constants::Region::utc_offset_secs
+    /// [`Region::utc_offset_secs`]: https://docs.rs/finance-query/latest/finance_query/enum.Region.html#method.utc_offset_secs
     pub utc_offset_secs: i64,
 }
 

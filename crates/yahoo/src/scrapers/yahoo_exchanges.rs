@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_scrape_exchanges() {
         let result = scrape_exchanges().await;
         assert!(result.is_ok(), "Failed: {:?}", result.err());

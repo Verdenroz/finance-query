@@ -237,7 +237,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore]
+    #[ignore = "requires network access"]
     async fn test_fetch_for_symbol_latest() {
         use crate::adapters::yahoo::client::YahooClient;
         use crate::config::ClientConfig;

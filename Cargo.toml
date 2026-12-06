@@ -208,11 +208,11 @@ secftd = ["finance-query-edgar/secftd"]
 housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-base/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
 senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-base/senatetrades"]
-# Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
-# normal build: it widens the public surface for fuzzing only.
+# Internal: unstable and outside semver. Exposes internal parsers to `fuzz/`
+# targets; never enabled by `full` or a normal build.
 fuzzing = ["finance-query-yahoo/fuzzing", "finance-query-congress?/fuzzing"]
-# Expose thin wrappers over internal parsers to `benches/`. Enabled by
-# `bench-gate` only.
+# Internal: unstable and outside semver. Exposes thin wrappers over internal
+# parsers to `benches/`; enabled by `bench-gate` only.
 bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["finance-query-base/sentiment"]
@@ -232,9 +232,10 @@ translation = ["finance-query-base/translation"]
 # compiles CTranslate2 + SentencePiece from source (needs cmake + a C++
 # toolchain). Downloads a small (~80-210 MB) per-language model on first use.
 translation-offline = ["translation", "reqwest/blocking", "finance-query-base/translation-offline"]
-# Regression-gate aggregate: every feature whose representative work is pure-Rust
-# compute or serde. HTTP-only providers (alphavantage) hit the same
-# public models already covered by the wire parsers; translation-offline is excluded (native build).
+# Internal: unstable and outside semver. Regression-gate aggregate: every
+# feature whose representative work is pure-Rust compute or serde. HTTP-only
+# providers (alphavantage) hit the same public models already covered by the
+# wire parsers; translation-offline is excluded (native build).
 bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "polygon", "bench-internals"]
 
 [package.metadata.docs.rs]
