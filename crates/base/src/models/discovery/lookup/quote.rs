@@ -28,10 +28,12 @@ pub struct LookupQuote {
     pub exchange: Option<String>,
     /// Exchange display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub exch_disp: Option<String>,
+    #[serde(alias = "exchDisp")]
+    pub exchange_display: Option<String>,
     /// Type display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub type_disp: Option<String>,
+    #[serde(alias = "typeDisp")]
+    pub type_display: Option<String>,
     /// Industry classification
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industry: Option<String>,
