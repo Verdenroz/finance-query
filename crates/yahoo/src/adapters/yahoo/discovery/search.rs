@@ -15,18 +15,6 @@ use tracing::info;
 /// * `query` - Search query string
 /// * `options` - Search configuration options
 ///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::endpoints::search::{fetch, SearchOptions};
-/// let options = SearchOptions::new().quotes_count(10).news_count(5);
-/// let results = client.search("Apple", &options).await?;
-/// # Ok(())
-/// # }
-/// ```
 /// Same request as [`fetch`], but hands back the raw body so callers can
 /// deserialize straight into a typed struct instead of via `serde_json::Value`.
 pub(crate) async fn fetch_bytes(
@@ -90,7 +78,7 @@ mod tests {
     use crate::config::ClientConfig;
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_search() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = SearchOptions::new().quotes_count(5);
@@ -101,7 +89,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_search_with_news() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = SearchOptions::new()

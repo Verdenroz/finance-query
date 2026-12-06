@@ -15,7 +15,7 @@ pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTran
 
 /// Fetch analyst estimates for a symbol.
 pub async fn analyst_estimates(symbol: &str, frequency: Frequency) -> Result<Vec<AnalystEstimate>> {
-    let estimates = raw_estimates::analyst_estimates(symbol, frequency.into(), 4).await?;
+    let estimates = raw_estimates::analyst_estimates(symbol, frequency.try_into()?, 4).await?;
     Ok(estimates.into_iter().map(Into::into).collect())
 }
 

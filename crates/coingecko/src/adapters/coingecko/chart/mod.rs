@@ -29,7 +29,7 @@ pub(crate) fn range_to_days(range: TimeRange) -> &'static str {
         // The public tier's `days` is an enum, so a partial year rounds up to
         // the nearest accepted span rather than being rejected.
         TimeRange::OneYear | TimeRange::YearToDate => "365",
-        TimeRange::TwoYears | TimeRange::FiveYears | TimeRange::TenYears | TimeRange::Max => "max",
+        _ => "max",
     }
 }
 

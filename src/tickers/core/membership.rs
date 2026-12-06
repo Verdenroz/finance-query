@@ -51,7 +51,7 @@ impl Tickers {
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut tickers = Tickers::new(["AAPL", "MSFT", "GOOGL"]).await?;
-    /// tickers.remove_symbols(["MSFT"]);
+    /// tickers.remove_symbols(["MSFT"]).await;
     /// assert_eq!(tickers.len(), 2);
     /// # Ok(())
     /// # }

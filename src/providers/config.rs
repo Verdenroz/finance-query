@@ -56,12 +56,18 @@ impl Providers {
     /// that has already built its own adapters and route table. Nothing is
     /// initialised: [`ProviderAdapter::initialize`](crate::ProviderAdapter::initialize)
     /// is the builder's job, so a hand-built set must be ready to use.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn from_set(set: Arc<ProviderSet>) -> Self {
         Self::from_set_with_lang(set, ClientConfig::default().lang)
     }
 
     /// [`from_set`](Self::from_set) with an explicit language for the handles
     /// this set creates.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn from_set_with_lang(set: Arc<ProviderSet>, lang: impl Into<String>) -> Self {
         Self {
             set,
@@ -70,6 +76,9 @@ impl Providers {
     }
 
     /// The underlying set, for `TickerBuilder::with_provider_set` and friends.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn provider_set(&self) -> &Arc<ProviderSet> {
         &self.set
     }

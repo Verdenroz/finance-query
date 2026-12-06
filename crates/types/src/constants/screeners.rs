@@ -117,7 +117,7 @@ impl Screener {
 }
 
 impl std::str::FromStr for Screener {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace('_', "-").as_str() {
@@ -138,7 +138,7 @@ impl std::str::FromStr for Screener {
             "solid-large-growth-funds" => Ok(Screener::SolidLargeGrowthFunds),
             "solid-midcap-growth-funds" => Ok(Screener::SolidMidcapGrowthFunds),
             "top-mutual-funds" => Ok(Screener::TopMutualFunds),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Screener", s)),
         }
     }
 }

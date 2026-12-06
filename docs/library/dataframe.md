@@ -1042,7 +1042,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `recommendation_key` | `Quote`, `FinancialData` | `strong_buy`, `buy`, `hold`, `underperform`, `sell`, `none`, `unknown` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
-| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
+| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `forex`, `crypto`, `futures`, `indices` |
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
@@ -1068,16 +1068,13 @@ Portfolio frames list symbols in the order the symbols were passed to the engine
 Indicator results hold one series per field, so their frames have one row per bar. Series shorter than the longest are padded with trailing nulls. There is no timestamp column, so `hstack` the frame onto the candle frame it was computed from.
 
 ```rust feature=dataframe,indicators
-use finance_query::MacdResult;
+use finance_query::indicators::macd;
 
-let macd = MacdResult {
-    macd_line: vec![None, Some(1.0), Some(1.5)],
-    signal_line: vec![None, None, Some(1.2)],
-    histogram: vec![None, None, Some(0.3)],
-};
+let closes: Vec<f64> = (1..=40).map(f64::from).collect();
+let result = macd(&closes, 12, 26, 9).unwrap();
 
-let df = macd.to_dataframe().unwrap();
-assert_eq!(df.height(), 3);
+let df = result.to_dataframe().unwrap();
+assert_eq!(df.height(), 40);
 println!("{:?}", df.get_column_names());
 ```
 

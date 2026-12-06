@@ -24,7 +24,7 @@ pub enum Region {
 }
 
 impl std::str::FromStr for Region {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
@@ -33,7 +33,7 @@ impl std::str::FromStr for Region {
             "asiapacific" | "asia" | "apac" => Ok(Region::AsiaPacific),
             "middleeastafrica" | "mea" | "emea" => Ok(Region::MiddleEastAfrica),
             "currencies" | "currency" | "fx" => Ok(Region::Currencies),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Region", s)),
         }
     }
 }

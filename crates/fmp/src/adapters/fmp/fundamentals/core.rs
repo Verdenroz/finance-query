@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 
 use crate::adapters::fmp::models::Period;
 
@@ -534,6 +534,12 @@ pub async fn fetch_financials_data(
         crate::StatementType::CashFlow => {
             let stmts = cash_flow(symbol, period, limit).await?;
             pivot_financials(stmts)
+        }
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "stmt_type".to_string(),
+                reason: format!("{stmt_type:?} is not supported by FMP"),
+            });
         }
     };
     Ok(data)
