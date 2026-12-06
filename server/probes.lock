@@ -1361,6 +1361,7 @@
         "[].exchangeDataDelayedBy": "always",
         "[].exchangeName": "always",
         "[].fiftyDayAverage": "always",
+        "[].fiftyTwoWeekChangePercent": "always",
         "[].fiftyTwoWeekHigh": "always",
         "[].fiftyTwoWeekLow": "always",
         "[].firstTradeDateEpochUtc": "always",
@@ -1396,7 +1397,7 @@
         "[].trailingPe": "always",
         "[].twoHundredDayAverage": "always",
         "[].volume": "always",
-        "[].week52Change": "always"
+        "[].week52Change": "sometimes"
       },
       "uncovered": [
         "[].allTimeHigh",
@@ -1495,7 +1496,6 @@
         "[].returnOnEquity",
         "[].revenueGrowth",
         "[].revenuePerShare",
-        "[].sandP52WeekChange",
         "[].secFilings",
         "[].sector",
         "[].sectorDisp",
@@ -1507,6 +1507,7 @@
         "[].sharesShortPriorMonth",
         "[].shortPercentOfFloat",
         "[].shortRatio",
+        "[].sp500FiftyTwoWeekChangePercent",
         "[].state",
         "[].targetHighPrice",
         "[].targetLowPrice",
