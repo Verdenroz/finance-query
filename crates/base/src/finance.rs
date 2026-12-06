@@ -13,12 +13,9 @@ use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
 use crate::models::market::sectors::SectorData;
 
-#[cfg(any(feature = "fmp", feature = "alphavantage"))]
-use serde::{Deserialize, Serialize};
-
 // Re-export options for convenience
-pub use crate::adapters::yahoo::discovery::lookup::{LookupOptions, LookupType};
-pub use crate::adapters::yahoo::discovery::search::SearchOptions;
+pub use crate::models::discovery::lookup::{LookupOptions, LookupType};
+pub use crate::models::discovery::search::SearchOptions;
 
 /// Search for stock symbols and companies
 ///
@@ -613,145 +610,13 @@ pub async fn fear_and_greed_crypto(
     crate::adapters::yahoo::market::fear_and_greed::fetch_history(limit).await
 }
 
-// ── Financial Modeling Prep (FMP) ───────────────────────────────────
-
-/// An insider trading transaction record.
 #[cfg(feature = "fmp")]
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, finance_query_derive::Init)]
-#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
-#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct InsiderTransaction {
-    /// Ticker symbol.
-    pub symbol: Option<String>,
-    /// Filing date (YYYY-MM-DD).
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
-    /// Transaction date (YYYY-MM-DD).
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
-    /// Reporting person name.
-    pub reporting_name: Option<String>,
-    /// Transaction type (e.g., "P-Purchase", "S-Sale").
-    pub transaction_type: Option<String>,
-    /// Number of securities transacted.
-    pub securities_transacted: Option<f64>,
-    /// Price per share.
-    pub price: Option<f64>,
-    /// Securities owned after transaction.
-    pub securities_owned: Option<f64>,
-    /// Form type / owner type description.
-    pub type_of_owner: Option<String>,
-    /// Link to SEC filing.
-    pub link: Option<String>,
-}
-
-/// An analyst estimate entry (revenue, EBITDA, EPS forecasts).
+pub use crate::models::corporate::insider_trade::InsiderTransaction;
 #[cfg(feature = "fmp")]
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, finance_query_derive::Init)]
-#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
-#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct AnalystEstimate {
-    /// Ticker symbol.
-    pub symbol: Option<String>,
-    /// Estimate date.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
-    /// Estimated revenue low.
-    pub estimated_revenue_low: Option<f64>,
-    /// Estimated revenue high.
-    pub estimated_revenue_high: Option<f64>,
-    /// Estimated revenue avg.
-    pub estimated_revenue_avg: Option<f64>,
-    /// Estimated EBITDA low.
-    pub estimated_ebitda_low: Option<f64>,
-    /// Estimated EBITDA high.
-    pub estimated_ebitda_high: Option<f64>,
-    /// Estimated EBITDA avg.
-    pub estimated_ebitda_avg: Option<f64>,
-    /// Estimated EPS avg.
-    pub estimated_eps_avg: Option<f64>,
-    /// Estimated EPS high.
-    pub estimated_eps_high: Option<f64>,
-    /// Estimated EPS low.
-    pub estimated_eps_low: Option<f64>,
-    /// Number of analysts covering revenue.
-    pub number_analyst_estimated_revenue: Option<i32>,
-    /// Number of analysts covering EPS.
-    pub number_analysts_estimated_eps: Option<i32>,
-}
+pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
 
-/// An analyst stock recommendation (buy/hold/sell counts).
-#[cfg(feature = "fmp")]
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, finance_query_derive::Init)]
-#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
-#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct AnalystRecommendation {
-    /// Ticker symbol.
-    pub symbol: Option<String>,
-    /// Recommendation date.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
-    /// Number of buy ratings.
-    pub analyst_ratings_buy: Option<i32>,
-    /// Number of hold ratings.
-    pub analyst_ratings_hold: Option<i32>,
-    /// Number of sell ratings.
-    pub analyst_ratings_sell: Option<i32>,
-    /// Number of strong buy ratings.
-    pub analyst_ratings_strong_buy: Option<i32>,
-    /// Number of strong sell ratings.
-    pub analyst_ratings_strong_sell: Option<i32>,
-}
-
-// ── Polygon.io ──────────────────────────────────────────────────────
-
-// ── Alpha Vantage ───────────────────────────────────────────────────
-
-/// An upcoming earnings calendar entry.
 #[cfg(feature = "alphavantage")]
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, finance_query_derive::Init)]
-#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
-#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct EarningsCalendarEntry {
-    /// Ticker symbol.
-    pub symbol: String,
-    /// Company name.
-    pub name: Option<String>,
-    /// Report date.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: Option<String>,
-    /// Fiscal date ending.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub fiscal_date_ending: Option<String>,
-    /// Estimated EPS.
-    pub estimate: Option<f64>,
-    /// Currency.
-    pub currency: Option<String>,
-}
-
-/// An upcoming IPO calendar entry.
-#[cfg(feature = "alphavantage")]
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, finance_query_derive::Init)]
-#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
-#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct IpoCalendarEntry {
-    /// Ticker symbol.
-    pub symbol: Option<String>,
-    /// Company name.
-    pub name: Option<String>,
-    /// IPO date.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub ipo_date: Option<String>,
-    /// Price range (e.g., `"$15-$17"`).
-    pub price_range: Option<String>,
-    /// Exchange.
-    pub exchange: Option<String>,
-}
+pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
 
 #[cfg(test)]
 mod tests {
@@ -775,10 +640,3 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&first, &after));
     }
 }
-
-#[cfg(all(
-    test,
-    feature = "dataframe",
-    any(feature = "fmp", feature = "alphavantage")
-))]
-mod dataframe_tests;

@@ -78,6 +78,8 @@ pub mod fund_ownership;
 pub mod fund_performance;
 pub mod fund_profile;
 pub mod insider_holders;
+#[cfg(feature = "fmp")]
+pub mod insider_trade;
 pub mod insider_transactions;
 pub mod institution_ownership;
 pub mod major_holders_breakdown;

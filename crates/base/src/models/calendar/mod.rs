@@ -27,6 +27,15 @@ macro_rules! payload_column {
 /// Market-wide calendars routed through `Capability::CALENDAR`.
 pub mod market;
 
+#[cfg(feature = "alphavantage")]
+mod earnings_entry;
+#[cfg(feature = "alphavantage")]
+mod ipo_entry;
+#[cfg(feature = "alphavantage")]
+pub use earnings_entry::EarningsCalendarEntry;
+#[cfg(feature = "alphavantage")]
+pub use ipo_entry::IpoCalendarEntry;
+
 pub(crate) mod release;
 
 use chrono::{DateTime, Utc};

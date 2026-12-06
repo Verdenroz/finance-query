@@ -134,7 +134,7 @@ pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTrad
         .await
 }
 
-impl From<InsiderTradeDTO> for crate::finance::InsiderTransaction {
+impl From<InsiderTradeDTO> for crate::models::corporate::insider_trade::InsiderTransaction {
     fn from(d: InsiderTradeDTO) -> Self {
         let InsiderTradeDTO {
             symbol,

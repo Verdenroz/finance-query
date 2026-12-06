@@ -1,7 +1,7 @@
 //! Provider-specific Alpha Vantage operations, called as `finance::<name>`.
 
 use crate::error::Result;
-use crate::finance::{EarningsCalendarEntry, IpoCalendarEntry};
+use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
 use crate::providers::alphavantage::AlphaVantageProvider;
 use crate::providers::{
     Capability, Fetch, Operation, Provider, ProviderAdapter, ProviderSet, Routes,
