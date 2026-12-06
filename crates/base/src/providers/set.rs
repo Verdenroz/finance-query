@@ -12,9 +12,7 @@ use super::retry::RetryPolicy;
 use super::{Capability, Fetch, Provider, ProviderHealth, Routes};
 use crate::error::{FinanceError, Result};
 
-/// Not part of the stable public API — exposed only so `benches/soothfast.rs`
-/// can inject a canned, network-free adapter for gating `Ticker`/`Tickers`
-/// hot paths. No semver guarantees; may change or move without notice.
+/// Not part of the stable API, no semver guarantees.
 #[doc(hidden)]
 pub struct ProviderSet {
     providers: Vec<Arc<dyn ProviderAdapter>>,
@@ -49,6 +47,8 @@ impl ProviderSet {
     /// Assemble a set from adapters and a route table.
     ///
     /// Adapters are tried in the order the route for a capability names them.
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn new(providers: Vec<Arc<dyn ProviderAdapter>>, routes: Routes) -> Self {
         Self {
             providers,
@@ -83,6 +83,9 @@ impl ProviderSet {
     /// Opt into [`RetryPolicy`]-driven retry of `RateLimited` errors.
     /// `None` (the default from [`new`](Self::new)) keeps a `RateLimited`
     /// error treated like any other failure.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn with_retry_policy(mut self, policy: Option<RetryPolicy>) -> Self {
         self.retry_policy = policy;
         self
@@ -90,6 +93,9 @@ impl ProviderSet {
 
     /// Snapshot recent health for every configured provider, in the order
     /// they were added (see `Providers::health`).
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn health(&self) -> Vec<ProviderHealth> {
         self.providers
             .iter()
