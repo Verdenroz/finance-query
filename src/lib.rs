@@ -441,6 +441,7 @@ pub use models::{
     market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract, OptionsQuote},
     quote::FormattedValue,
+    quote::{MarketState, QuoteType, RecommendationKey},
 };
 
 // ============================================================================

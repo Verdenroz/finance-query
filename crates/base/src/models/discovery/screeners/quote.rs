@@ -26,7 +26,7 @@ pub struct ScreenerQuote {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     /// Type of quote (e.g., "EQUITY", "ETF", "CRYPTOCURRENCY")
-    pub quote_type: String,
+    pub quote_type: crate::models::quote::QuoteType,
     /// Exchange code (e.g., "NMS" for NASDAQ)
     pub exchange: String,
 
