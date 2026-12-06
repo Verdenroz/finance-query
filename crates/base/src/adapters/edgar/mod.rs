@@ -463,7 +463,7 @@ pub async fn search(
 ///
 /// Collapses the two HTTP connection pools (and TLS handshakes) that calling
 /// [`resolve_cik`] then [`submissions`] would otherwise pay for into one.
-pub(crate) async fn submissions_for_symbol(symbol: &str) -> Result<EdgarSubmissions> {
+pub async fn submissions_for_symbol(symbol: &str) -> Result<EdgarSubmissions> {
     submissions_for_symbol_with(&build_client()?, symbol).await
 }
 
@@ -480,7 +480,7 @@ async fn submissions_for_symbol_with(
 }
 
 /// Resolve `symbol` to a CIK and fetch its XBRL company facts using a single client.
-pub(crate) async fn company_facts_for_symbol(symbol: &str) -> Result<CompanyFacts> {
+pub async fn company_facts_for_symbol(symbol: &str) -> Result<CompanyFacts> {
     let client = build_client()?;
     let cik = client.resolve_cik(symbol).await?;
     client.company_facts(cik).await

@@ -1,10 +1,7 @@
 //! Symbol-specific data access from multiple providers.
 
-use crate::adapters::edgar;
-use crate::adapters::yahoo::session::{LazySession, client_of, session_of};
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
-use crate::config::ClientConfig;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::format::Both;
@@ -26,15 +23,19 @@ use crate::models::quote::{
     QuoteTypeData, RecommendationTrend, SecFilings, SectorTrend, SummaryDetail, SummaryProfile,
     TopHoldings, UpgradeDowngradeHistory,
 };
+use finance_query_base::ClientHandle;
+use finance_query_base::support::config::ClientConfig;
+use finance_query_base::support::edgar;
+use finance_query_base::support::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;
-use crate::providers::types::recommendation_from_similar;
 use crate::providers::{
     BUILTIN, Capability, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
 };
 #[cfg(feature = "risk")]
 use crate::risk;
-use crate::utils::{CacheEntry, CacheMode, FetchGuards, filter_by_range};
+use finance_query_base::support::cache::{CacheEntry, CacheMode, FetchGuards, filter_by_range};
+use finance_query_base::support::providers::recommendation_from_similar;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,31 +44,6 @@ use tokio::sync::RwLock;
 type Cache<T> = Arc<RwLock<Option<CacheEntry<T>>>>;
 type MapCache<K, V> = Arc<RwLock<HashMap<K, CacheEntry<V>>>>;
 
-/// Opaque handle to a shared Yahoo Finance client session.
-///
-/// Allows multiple [`Ticker`] and [`Tickers`](crate::Tickers) instances to share
-/// one authenticated session, avoiding redundant auth handshakes.
-///
-/// Obtain via [`Ticker::client_handle`] or [`Tickers::client_handle`](crate::Tickers::client_handle), then
-/// pass to other builders via `.client(handle)`.
-///
-/// # Example
-///
-/// ```no_run
-/// # use finance_query_base as finance_query;
-/// use finance_query::Ticker;
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// let aapl = Ticker::new("AAPL").await?;
-/// let handle = aapl.client_handle()?;
-///
-/// let msft = Ticker::builder("MSFT").client(handle.clone()).build().await?;
-/// let googl = Ticker::builder("GOOGL").client(handle).build().await?;
-/// # Ok(())
-/// # }
-/// ```
-#[derive(Clone)]
-pub struct ClientHandle(pub(crate) Arc<LazySession>);
 /// Builder for constructing a [`Ticker`] with optional configuration.
 ///
 /// Construct via [`Ticker::builder`]. All builder methods are optional;
@@ -85,7 +61,7 @@ impl TickerBuilder {
     fn new(symbol: impl Into<String>) -> Self {
         Self {
             symbol: symbol.into().into(),
-            config: crate::adapters::yahoo::client::ambient_config(),
+            config: finance_query_base::support::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             cache_mode: CacheMode::default(),
@@ -314,12 +290,12 @@ impl Ticker {
         key: K,
         value: V,
     ) {
-        crate::utils::cache_insert(
+        finance_query_base::support::cache::cache_insert(
             map,
             key,
             value,
             self.cache_mode,
-            crate::utils::EVICTION_THRESHOLD,
+            finance_query_base::support::cache::EVICTION_THRESHOLD,
         );
     }
 
@@ -1180,9 +1156,9 @@ impl Ticker {
         );
 
         if let Ok(releases) = releases {
-            events.extend(crate::models::calendar::release::build_economic_events(
-                releases, window,
-            ));
+            events.extend(
+                finance_query_base::support::calendar::build_economic_events(releases, window),
+            );
         }
 
         crate::models::calendar::sort_events(&mut events);
@@ -1274,7 +1250,7 @@ super::macros::define_quote_accessors! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::providers::mock::{CountingProvider, provider_set};
+    use finance_query_base::support::mock::{CountingProvider, provider_set};
 
     #[tokio::test]
     async fn default_caches_quote_across_accessors() {
@@ -1424,5 +1400,15 @@ mod tests {
             .unwrap();
 
         assert_eq!(provider.charts(), 2);
+    }
+
+    #[tokio::test]
+    async fn building_a_ticker_defers_auth_until_a_fetch_needs_it() {
+        let ticker = Ticker::builder("AAPL")
+            .proxy("http://127.0.0.1:9")
+            .build()
+            .await
+            .unwrap();
+        assert!(client_of(&ticker.providers).await.is_err());
     }
 }

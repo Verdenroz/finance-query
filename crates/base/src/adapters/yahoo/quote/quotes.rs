@@ -84,7 +84,7 @@ pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serd
 /// # Ok(())
 /// # }
 /// ```
-pub(crate) async fn fetch_with_fields(
+pub async fn fetch_with_fields(
     client: &YahooClient,
     symbols: &[&str],
     fields: Option<&[&str]>,

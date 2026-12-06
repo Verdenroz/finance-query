@@ -44,7 +44,7 @@ fn sessions() -> &'static Mutex<HashMap<SessionKey, Arc<YahooClient>>> {
 
 /// Return the cached session for this runtime and config, authenticating once
 /// if there isn't one yet.
-pub(crate) async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient>> {
+pub async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient>> {
     let key = key_for(config);
 
     if let Some(client) = sessions().lock().unwrap().get(&key) {
@@ -84,7 +84,7 @@ pub struct LazySession {
 }
 
 impl LazySession {
-    pub(crate) fn new(config: ClientConfig) -> Self {
+    pub fn new(config: ClientConfig) -> Self {
         Self {
             config,
             client: tokio::sync::OnceCell::new(),
@@ -99,7 +99,7 @@ impl LazySession {
     }
 }
 
-pub(crate) fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
+pub fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
     providers
         .extension::<LazySession>()
         .ok_or_else(|| FinanceError::NoProviderAvailable {
@@ -108,7 +108,7 @@ pub(crate) fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
         })
 }
 
-pub(crate) async fn client_of(providers: &ProviderSet) -> Result<Arc<YahooClient>> {
+pub async fn client_of(providers: &ProviderSet) -> Result<Arc<YahooClient>> {
     session_of(providers)?.client().await
 }
 

@@ -19,7 +19,7 @@ domain_handle! {
     /// Market-wide event calendars backed by configured data providers.
     ///
     /// Routes through [`Capability::CALENDAR`]. Unlike
-    /// [`Ticker::calendar`](crate::Ticker::calendar), which builds a per-symbol
+    /// `Ticker::calendar`, which builds a per-symbol
     /// timeline, these span the whole market over a date range.
     pub struct MarketCalendar
     caches: { cache: Vec<MarketCalendarEntry> }

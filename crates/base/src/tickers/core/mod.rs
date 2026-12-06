@@ -4,6 +4,7 @@
 
 use super::macros::define_batch_response;
 use crate::adapters::yahoo::session::session_of;
+use crate::client_handle::ClientHandle;
 use crate::config::ClientConfig;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::Result;
@@ -20,7 +21,6 @@ use crate::models::quote::Quote;
 use crate::providers::{
     BUILTIN, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
 };
-use crate::ticker::ClientHandle;
 use crate::utils::{CacheEntry, CacheMode};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -456,7 +456,7 @@ impl Tickers {
 
     /// Returns a handle to the underlying Yahoo Finance session.
     ///
-    /// Pass to [`Ticker::builder`](crate::Ticker::builder) or other
+    /// Pass to `Ticker::builder` or other
     /// [`Tickers::builder`] calls via `.client(handle)` to share the
     /// authenticated session without a new auth handshake.
     ///

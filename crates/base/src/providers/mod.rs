@@ -4,8 +4,9 @@ pub(crate) mod adapter;
 pub(crate) mod health;
 pub(crate) mod retry;
 
-#[cfg(test)]
-pub(crate) mod mock;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod mock;
 
 pub mod edgar;
 #[cfg(feature = "fred")]

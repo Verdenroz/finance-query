@@ -42,10 +42,10 @@ pub use init::__InitFields;
 pub mod models;
 #[cfg(feature = "risk")]
 use finance_query_types::perf_metrics;
+mod client_handle;
 pub mod providers;
 pub(crate) mod rate_limiter;
 mod scrapers;
-mod ticker;
 mod tickers;
 mod utils;
 
@@ -77,7 +77,7 @@ pub use models::quote::response::QuoteSummaryResponse;
 /// Yahoo `quoteSummary` module types carried by [`QuoteSummaryResponse`].
 ///
 /// A [`QuoteProvider`] implementation populates these; they are also what
-/// [`Ticker::price`], [`Ticker::asset_profile`] and the other module
+/// `Ticker::price`, `Ticker::asset_profile` and the other module
 /// accessors return.
 pub mod quote {
     pub use crate::models::corporate::calendar_events::EarningsCalendar;
@@ -163,7 +163,7 @@ pub use providers::{
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use ticker::{ClientHandle, Ticker, TickerBuilder};
+pub use client_handle::ClientHandle;
 
 // Domain-specific query handles — constructable via Providers factory methods.
 pub use domains::CryptoCoin;
@@ -343,7 +343,6 @@ pub mod streaming;
 /// | [`format::Pretty`] | `String`             | human-readable string |
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// use finance_query::{format, Ticker};
 /// let ticker = Ticker::new("AAPL").await?;
@@ -438,7 +437,6 @@ pub use finance_query_backtesting as backtesting;
 // async tasks and held across .await points (e.g., in Arc, tokio::spawn).
 const _: () = {
     const fn assert_send_sync<T: Send + Sync>() {}
-    let _ = assert_send_sync::<Ticker>;
     let _ = assert_send_sync::<Tickers>;
 };
 

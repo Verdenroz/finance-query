@@ -1,12 +1,34 @@
 //! Internals the `finance-query` provider code reaches into. Not a public API.
 
-pub use crate::adapters::{common, keys, singleton, yahoo};
+pub use crate::adapters::{common, edgar, keys, singleton, yahoo};
 pub use crate::config;
 
-/// HTML table scraping helpers.
+/// HTML table scraping helpers and the Yahoo-adjacent page scrapers.
 pub mod scrapers {
-    pub use crate::scrapers::html;
+    pub use crate::scrapers::{html, stockanalysis, yahoo_exchanges};
 }
+
+/// Per-handle response caching.
+pub mod cache {
+    pub use crate::utils::{
+        CacheEntry, CacheMode, EVICTION_THRESHOLD, FetchGuards, HasTimestamp, cache_insert,
+        eviction_threshold_for, filter_by_range,
+    };
+}
+
+/// Economic-release calendar events.
+pub mod calendar {
+    pub use crate::models::calendar::release::build_economic_events;
+}
+
+/// Response builders shared by the provider bridges and the handles.
+pub mod providers {
+    pub use crate::providers::types::recommendation_from_similar;
+}
+
+/// Offline mock providers for handle tests.
+#[cfg(any(test, feature = "test-support"))]
+pub use crate::providers::mock;
 
 /// Token-bucket rate limiting shared by every adapter.
 pub mod rate_limiter {

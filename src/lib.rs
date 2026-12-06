@@ -95,6 +95,7 @@ pub(crate) use finance_query_base::models;
 pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
 use finance_query_types::constants;
 mod providers;
+mod ticker;
 
 // Feature-gated external data source modules
 #[cfg(feature = "alphavantage")]
@@ -270,7 +271,8 @@ pub use providers::{ProviderSet, Routes};
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use finance_query_base::{ClientHandle, Ticker, TickerBuilder};
+pub use finance_query_base::ClientHandle;
+pub use ticker::{Ticker, TickerBuilder};
 
 // Domain-specific query handles — constructable via Providers factory methods.
 /// Created via [`Providers::crypto`].

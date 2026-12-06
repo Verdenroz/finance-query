@@ -123,6 +123,8 @@ fuzzing = []
 # Expose thin wrappers over internal parsers to `benches/`. Enabled by
 # `bench-gate` only.
 bench-internals = []
+# Expose the offline mock providers to the facade's tests. Dev-dependency only.
+test-support = []
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["dep:vader_sentiment"]
 # Enable Alpha Vantage financial data API
@@ -147,4 +149,5 @@ tokio-test.workspace = true
 mockito.workspace = true
 serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
+finance-query = { path = "../..", features = ["full"] }
 syn = { version = "2", features = ["full", "visit"] }

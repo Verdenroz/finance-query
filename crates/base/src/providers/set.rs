@@ -362,7 +362,8 @@ impl ProviderSet {
         .await
     }
 
-    pub(crate) async fn economic_release_dates(
+    #[doc(hidden)]
+    pub async fn economic_release_dates(
         &self,
     ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
         let call = |p: &Arc<dyn ProviderAdapter>| {

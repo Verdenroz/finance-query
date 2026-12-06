@@ -7,13 +7,13 @@ pub(crate) mod auth;
 pub mod client;
 pub(crate) mod common;
 pub(crate) mod endpoints;
-pub(crate) mod session;
+pub mod session;
 
 // Capability-mapped endpoint modules
 pub(crate) mod chart; // CHART
-pub(crate) mod corporate; // CORPORATE
-pub(crate) mod discovery;
+pub mod corporate; // CORPORATE
+pub mod discovery;
 pub(crate) mod fundamentals; // FUNDAMENTALS
-pub(crate) mod market; // MARKET
+pub mod market; // MARKET
 pub(crate) mod options; // OPTIONS
-pub(crate) mod quote; // QUOTE // DISCOVERY
+pub mod quote; // QUOTE // DISCOVERY

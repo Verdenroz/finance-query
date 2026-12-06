@@ -17,7 +17,7 @@ pub(crate) const API_PARAM_PAD_TIMESERIES: &str = "true";
 
 /// The default config plus the Yahoo endpoint of the enclosing
 /// `Providers::scope`, when there is one.
-pub(crate) fn ambient_config() -> ClientConfig {
+pub fn ambient_config() -> ClientConfig {
     ClientConfig::scoped("yahoo")
 }
 

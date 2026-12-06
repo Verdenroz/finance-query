@@ -9,7 +9,7 @@ use crate::init;
 
 // ── Recommendations ───────────────────────────────────────────────
 
-pub(crate) fn recommendation_from_similar(
+pub fn recommendation_from_similar(
     symbol: impl Into<String>,
     provider_id: Option<Provider>,
     items: Vec<crate::models::corporate::recommendation::SimilarSymbol>,

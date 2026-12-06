@@ -1749,6 +1749,7 @@ dependencies = [
  "const_format",
  "csv",
  "ct2rs",
+ "finance-query",
  "finance-query-backtesting",
  "finance-query-derive",
  "finance-query-types",
