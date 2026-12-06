@@ -48,7 +48,7 @@ crate::impl_frame_enum!(StatementType {
 });
 
 impl std::str::FromStr for StatementType {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     /// Case-insensitive; accepts `as_str()`'s canonical form plus the hyphenated
     /// `-statement`/`-sheet` variants and the `"cash"` shorthand.
@@ -57,7 +57,7 @@ impl std::str::FromStr for StatementType {
             "income" | "income-statement" => Ok(StatementType::Income),
             "balance" | "balance-sheet" => Ok(StatementType::Balance),
             "cash" | "cashflow" | "cash-flow" => Ok(StatementType::CashFlow),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("StatementType", s)),
         }
     }
 }
@@ -215,6 +215,9 @@ mod tests {
         assert_eq!("INCOME-STATEMENT".parse(), Ok(StatementType::Income));
         assert_eq!("balance-sheet".parse(), Ok(StatementType::Balance));
         assert_eq!("cash".parse(), Ok(StatementType::CashFlow));
-        assert_eq!("bogus".parse::<StatementType>(), Err(()));
+        assert_eq!(
+            "bogus".parse::<StatementType>(),
+            Err(crate::ParseEnumError::new("StatementType", "bogus"))
+        );
     }
 }

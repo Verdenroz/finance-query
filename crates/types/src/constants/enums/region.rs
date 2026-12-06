@@ -259,7 +259,7 @@ impl Region {
 }
 
 impl std::str::FromStr for Region {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_uppercase().as_str() {
@@ -295,7 +295,7 @@ impl std::str::FromStr for Region {
             "GB" | "UK" => Ok(Region::UnitedKingdom),
             "US" => Ok(Region::UnitedStates),
             "VN" => Ok(Region::Vietnam),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Region", s)),
         }
     }
 }

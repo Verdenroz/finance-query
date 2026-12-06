@@ -25,14 +25,14 @@ pub enum ValueFormat {
 }
 
 impl std::str::FromStr for ValueFormat {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
             "raw" => Ok(ValueFormat::Raw),
             "pretty" | "fmt" => Ok(ValueFormat::Pretty),
             "both" | "full" => Ok(ValueFormat::Both),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("ValueFormat", s)),
         }
     }
 }

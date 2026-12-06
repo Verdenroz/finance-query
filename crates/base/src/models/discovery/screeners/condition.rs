@@ -40,7 +40,7 @@ pub enum Operator {
 }
 
 impl std::str::FromStr for Operator {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
@@ -50,7 +50,7 @@ impl std::str::FromStr for Operator {
             "lt" | "<" => Ok(Operator::Lt),
             "lte" | "<=" => Ok(Operator::Lte),
             "btwn" | "between" => Ok(Operator::Between),
-            _ => Err(()),
+            _ => Err(finance_query_types::ParseEnumError::new("Operator", s)),
         }
     }
 }
@@ -71,13 +71,16 @@ pub enum LogicalOperator {
 }
 
 impl std::str::FromStr for LogicalOperator {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
             "and" | "&&" => Ok(LogicalOperator::And),
             "or" | "||" => Ok(LogicalOperator::Or),
-            _ => Err(()),
+            _ => Err(finance_query_types::ParseEnumError::new(
+                "LogicalOperator",
+                s,
+            )),
         }
     }
 }
