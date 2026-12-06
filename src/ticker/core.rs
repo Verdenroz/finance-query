@@ -25,7 +25,7 @@ use crate::models::quote::{
     TopHoldings, UpgradeDowngradeHistory,
 };
 use finance_query_base::support::config::ClientConfig;
-use finance_query_base::support::edgar;
+use finance_query_edgar::adapters::edgar;
 use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;

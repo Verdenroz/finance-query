@@ -148,7 +148,7 @@ pub async fn fetch_filing_sections_response(
 
     let form_str = match form {
         FilingSectionForm::TenK => "10-K",
-        FilingSectionForm::EightK => "8-K",
+        _ => "8-K",
     };
     let filename =
         primary_document_name(&index).ok_or_else(|| FinanceError::ResponseStructure {
@@ -164,7 +164,7 @@ pub async fn fetch_filing_sections_response(
 
     let heading = match form {
         FilingSectionForm::TenK => &*TEN_K_ITEM,
-        FilingSectionForm::EightK => &*EIGHT_K_ITEM,
+        _ => &*EIGHT_K_ITEM,
     };
     Ok(slice_sections(&text, heading))
 }

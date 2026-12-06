@@ -17,16 +17,6 @@ macro_rules! log_target {
 pub(crate) mod adapters;
 /// Error types and result definitions.
 pub mod error;
-pub mod edgar {
-    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
-    //!
-    //!
-    //! Requires a one-time [`init`] call with a contact email address.
-    pub use crate::adapters::edgar::{
-        archive, company_facts, filing_index, init, init_with_config, init_with_rate, resolve_cik,
-        search, submissions,
-    };
-}
 
 // Internal modules
 mod backoff;

@@ -10,7 +10,7 @@ We welcome contributions to FinanceQuery! This guide will help you get started.
 
 Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
-The library is split across workspace crates: shared models and dispatch in `crates/base/`, one crate per provider under `crates/` (Yahoo in `crates/yahoo/`), and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
+The library is split across workspace crates: shared models and dispatch in `crates/base/`, one crate per provider under `crates/` (Yahoo in `crates/yahoo/`, EDGAR in `crates/edgar/`), and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
 
 ## Code Standards
 

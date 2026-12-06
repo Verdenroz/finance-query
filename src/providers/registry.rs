@@ -97,7 +97,10 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::CongressTrades,
         finance_query_congress::providers::congresstrades::CongressTradesProvider
     ),
-    plain!(Provider::Edgar, edgar::EdgarProvider),
+    plain!(
+        Provider::Edgar,
+        finance_query_edgar::providers::edgar::EdgarProvider
+    ),
     plain!(
         Provider::LocalMarketCalendar,
         market_calendar::LocalMarketCalendarProvider

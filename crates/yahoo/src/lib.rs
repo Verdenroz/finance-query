@@ -17,7 +17,8 @@ pub mod fuzz;
 
 pub mod adapters {
     pub mod yahoo;
-    pub(crate) use finance_query_base::support::{common, edgar};
+    pub(crate) use finance_query_base::support::common;
+    pub(crate) use finance_query_edgar::adapters::edgar;
 }
 
 pub mod providers {

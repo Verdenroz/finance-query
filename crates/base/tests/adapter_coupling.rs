@@ -10,19 +10,18 @@ use syn::meta::ParseNestedMeta;
 use syn::visit::Visit;
 use syn::{Attribute, Expr, Item, LitStr, Macro, Token};
 
-/// Modules of `crates/base/src/adapters` that are not provider adapters.
-/// Edgar stays in core by design.
-const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar"];
+/// Modules of `crates/base/src/adapters`: the shared adapter kit. No provider
+/// adapter lives in core.
+const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton"];
 
-/// Modules of `crates/base/src/providers` that are not provider bridges. Edgar
-/// stays in core by design; the helper functions re-exported at the root are not
-/// modules, so they never count.
+/// Modules of `crates/base/src/providers` that are not provider bridges. The two
+/// offline local providers stay in core by design; the helper functions
+/// re-exported at the root are not modules, so they never count.
 const PROVIDERS_NEUTRAL: &[&str] = &[
     "adapter",
     "build",
     "convert",
     "custom_adapter_tests",
-    "edgar",
     "extensions",
     "health",
     "local_exchanges",
