@@ -165,26 +165,12 @@ impl Market {
 
     /// Price/earnings ratios by sector.
     pub async fn sector_pe(&self) -> Result<Vec<SectorPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_sector_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, SectorPe, fetch_sector_pe, [])
     }
 
     /// Price/earnings ratios by industry.
     pub async fn industry_pe(&self) -> Result<Vec<IndustryPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_industry_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, IndustryPe, fetch_industry_pe, [])
     }
 
     /// Market movers for `direction`.
