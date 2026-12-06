@@ -35,6 +35,16 @@ pub use grading_history::GradingAction;
 mod company_profile;
 pub use company_profile::CompanyProfile;
 
+// Analyst estimates and recommendation counts (provider-routed)
+#[cfg(feature = "fmp")]
+mod analyst_estimate;
+#[cfg(feature = "fmp")]
+mod analyst_recommendation;
+#[cfg(feature = "fmp")]
+pub use analyst_estimate::AnalystEstimate;
+#[cfg(feature = "fmp")]
+pub use analyst_recommendation::AnalystRecommendation;
+
 // quoteSummary modules (canonical home, re-exported from quote/ for backward compat)
 pub mod balance_sheet_history;
 pub mod cashflow_statement_history;

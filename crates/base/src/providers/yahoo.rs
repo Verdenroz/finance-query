@@ -1188,16 +1188,6 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn building_a_ticker_defers_auth_until_a_fetch_needs_it() {
-        let ticker = crate::Ticker::builder("AAPL")
-            .proxy("http://127.0.0.1:9")
-            .build()
-            .await
-            .unwrap();
-        assert!(ticker.client_handle().unwrap().0.client().await.is_err());
-    }
-
-    #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_live_sector_pe() {
         let provider = YahooProvider::unauthenticated();

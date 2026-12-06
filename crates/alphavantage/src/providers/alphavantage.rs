@@ -219,12 +219,14 @@ impl CalendarProvider for AlphaVantageProvider {
         av::fetch_market_status_response().await
     }
 
-    async fn fetch_earnings_calendar(&self) -> Result<Vec<crate::finance::EarningsCalendarEntry>> {
+    async fn fetch_earnings_calendar(
+        &self,
+    ) -> Result<Vec<crate::models::calendar::EarningsCalendarEntry>> {
         let entries = av::fundamentals::earnings_calendar().await?;
         Ok(entries.into_iter().map(Into::into).collect())
     }
 
-    async fn fetch_ipo_calendar(&self) -> Result<Vec<crate::finance::IpoCalendarEntry>> {
+    async fn fetch_ipo_calendar(&self) -> Result<Vec<crate::models::calendar::IpoCalendarEntry>> {
         let entries = av::fundamentals::ipo_calendar().await?;
         Ok(entries.into_iter().map(Into::into).collect())
     }

@@ -133,7 +133,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -153,7 +152,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -176,7 +174,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -198,7 +195,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -233,7 +229,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -262,7 +257,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -292,7 +286,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     /// use finance_query::indicators::{CandlePattern, PatternSentiment};
     ///
