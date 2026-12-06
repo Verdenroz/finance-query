@@ -78,8 +78,8 @@ pub(super) fn analyze_trades(trades: &[Trade]) -> TradeStats {
 /// Returns `f64::MAX` when there are no losing trades and wins are positive
 /// (unbounded edge). Returns `0.0` when inputs are degenerate.
 ///
-/// Delegates to `finance_query_types::perf_metrics::kelly_criterion`, shared with the
-/// standalone `risk` module so both compute the same formula without either
+/// Delegates to the shared `perf_metrics::kelly_criterion`, which the standalone
+/// `risk` module also uses, so both compute the same formula without either
 /// feature depending on the other (see that module's doc comment).
 pub(super) fn calculate_kelly(win_rate: f64, avg_win_return: f64, avg_loss_return: f64) -> f64 {
     finance_query_types::perf_metrics::kelly_criterion(win_rate, avg_win_return, avg_loss_return)
@@ -108,7 +108,7 @@ pub(super) fn calculate_sqn(returns: &[f64]) -> f64 {
 /// `Σ max(r, 0) / Σ max(-r, 0)`. Returns `f64::MAX` when the denominator
 /// is zero (no negative returns), `0.0` when the numerator is also zero.
 ///
-/// Delegates to `finance_query_types::perf_metrics::omega_ratio` (see that module's doc
+/// Delegates to the shared `perf_metrics::omega_ratio` (see that module's doc
 /// comment for why the shared formula lives outside both `risk` and
 /// `backtesting`).
 pub(super) fn calculate_omega_ratio(returns: &[f64]) -> f64 {
@@ -142,7 +142,7 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> f64 {
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
 /// returned in **percentage** units (0–100) to match standard tool output.
 ///
-/// Delegates to `finance_query_types::perf_metrics::ulcer_index`, which takes plain
+/// Delegates to the shared `perf_metrics::ulcer_index`, which takes plain
 /// drawdown fractions rather than `EquityPoint` so it stays usable from the
 /// standalone `risk` module too.
 pub(super) fn calculate_ulcer_index(equity_curve: &[EquityPoint]) -> f64 {

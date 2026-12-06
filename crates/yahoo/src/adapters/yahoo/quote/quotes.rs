@@ -20,18 +20,6 @@ use tracing::info;
 ///
 /// * `client` - The Yahoo Finance client
 /// * `symbols` - Array of stock symbols to fetch quotes for
-///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::endpoints::quotes;
-/// let quotes = quotes::fetch(&client, &["AAPL", "GOOGL", "MSFT"]).await?;
-/// # Ok(())
-/// # }
-/// ```
 #[allow(dead_code)] // raw-JSON variant kept alongside the typed fetch; no current caller
 pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serde_json::Value> {
     crate::adapters::yahoo::common::validate_symbols(symbols)?;
@@ -63,27 +51,6 @@ pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serd
 /// `regularMarketPrice`, `regularMarketChange`, `regularMarketChangePercent`,
 /// `regularMarketVolume`, `marketCap`, `fiftyTwoWeekHigh`, `fiftyTwoWeekLow`,
 /// `preMarketPrice`, `postMarketPrice`, `quartrId`, and many more.
-///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::endpoints::quotes;
-///
-/// // Fetch specific fields with logos
-/// let fields = vec!["logoUrl", "longName", "regularMarketPrice", "marketCap"];
-/// let quotes = quotes::fetch_with_fields(
-///     &client,
-///     &["AAPL", "TSLA", "NVDA"],
-///     Some(&fields),
-///     true,  // formatted values
-///     true   // include logos
-/// ).await?;
-/// # Ok(())
-/// # }
-/// ```
 pub async fn fetch_with_fields(
     client: &YahooClient,
     symbols: &[&str],
@@ -693,7 +660,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_batch_quotes() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = fetch(&client, &["AAPL", "GOOGL"]).await;

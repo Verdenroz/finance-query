@@ -21,19 +21,6 @@ use tracing::info;
 /// * `symbols` - Slice of stock symbols (e.g., `["AAPL", "MSFT", "GOOGL"]`)
 /// * `interval` - Time interval between data points
 /// * `range` - Time range to fetch data for
-///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// use finance_query::{Interval, TimeRange};
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::api::spark;
-/// let spark_data = spark::fetch(&client, &["AAPL", "MSFT"], Interval::FiveMinutes, TimeRange::OneDay).await?;
-/// # Ok(())
-/// # }
-/// ```
 pub async fn fetch(
     client: &YahooClient,
     symbols: &[&str],

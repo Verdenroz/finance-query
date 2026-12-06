@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_scrape_earnings_calls() {
         let calls = scrape_earnings_calls(None, "AAPL").await;
         assert!(calls.is_ok(), "Failed: {:?}", calls.err());

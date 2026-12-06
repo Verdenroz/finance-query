@@ -13,22 +13,6 @@ use crate::models::market::sectors::SectorData;
 /// * `client` - Yahoo Finance client
 /// * `sector_type` - The sector to fetch data for
 ///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// # let client = finance_query::YahooClient::new(Default::default()).await?;
-/// use finance_query::Sector;
-/// let sector = client.get_sector(Sector::Technology).await?;
-/// println!("Sector: {} ({} companies)", sector.name,
-///     sector.overview.as_ref().map(|o| o.companies_count.unwrap_or(0)).unwrap_or(0));
-/// for company in sector.top_companies.iter().take(5) {
-///     println!("  {} - {:?}", company.symbol, company.name);
-/// }
-/// # Ok(())
-/// # }
-/// ```
 /// Delegates to [`YahooClient::get_sector`] for the typed result.
 pub async fn fetch(client: &YahooClient, sector_type: Sector) -> Result<SectorData> {
     client.get_sector(sector_type).await
