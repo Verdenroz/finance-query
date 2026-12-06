@@ -17,8 +17,7 @@ use tracing::{debug, error, info, warn};
 
 use crate::adapters::common::ws_tls;
 
-use super::client::StreamResult;
-use super::source::{Ready, StreamCommand, StreamSource, apply_command};
+use super::source::{Ready, StreamCommand, StreamResult, StreamSource, apply_command};
 use super::update::PriceUpdate;
 use crate::error::{FinanceError, StreamErrorKind};
 use pricing::{PricingData, PricingDecodeError};

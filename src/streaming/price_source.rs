@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::client::{PriceStream, RECONNECT_BACKOFF_SECS, StreamResult};
-use super::source::{ReconnectConfig, StreamSource};
+use super::client::{PriceStream, RECONNECT_BACKOFF_SECS};
+use super::source::{ReconnectConfig, StreamResult, StreamSource};
 use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 

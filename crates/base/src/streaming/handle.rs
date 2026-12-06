@@ -18,8 +18,7 @@ use std::time::Duration;
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use super::client::StreamResult;
-use super::source::{ReconnectConfig, StreamCommand, StreamSource, run_stream_loop};
+use super::source::{ReconnectConfig, StreamCommand, StreamResult, StreamSource, run_stream_loop};
 use super::subscription::Subscription;
 use crate::error::{FinanceError, StreamErrorKind};
 

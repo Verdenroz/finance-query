@@ -403,7 +403,6 @@ where
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
 /// use futures::StreamExt;
 ///

@@ -1,5 +1,7 @@
 //! Polars conversions for the batch response types.
 
+#[cfg(feature = "indicators")]
+use super::BatchIndicatorsResponse;
 use super::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
@@ -7,6 +9,7 @@ use super::{
     SymbolMap,
 };
 use crate::__dataframe::{Columns, stack_keyed};
+use crate::ToDataFrame;
 use crate::models::chart::spark::Spark;
 use crate::models::chart::{Candle, CapitalGain, Chart, Dividend, Split};
 use crate::models::corporate::news::News;
@@ -15,6 +18,34 @@ use crate::models::fundamentals::FinancialStatement;
 use crate::models::options::Contracts;
 use polars::prelude::{DataFrame, NamedFrom, PolarsResult, Series};
 use std::collections::BTreeMap;
+
+macro_rules! delegate_to_inherent {
+    ($($ty:ty),* $(,)?) => {
+        $(
+            impl ToDataFrame for $ty {
+                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+                    <$ty>::to_dataframe(self)
+                }
+            }
+        )*
+    };
+}
+
+delegate_to_inherent!(
+    BatchCapitalGainsResponse,
+    BatchChartsResponse,
+    BatchDividendsResponse,
+    BatchFinancialsResponse,
+    BatchNewsResponse,
+    BatchOptionsResponse,
+    BatchQuotesResponse,
+    BatchRecommendationsResponse,
+    BatchSparksResponse,
+    BatchSplitsResponse,
+);
+
+#[cfg(feature = "indicators")]
+delegate_to_inherent!(BatchIndicatorsResponse);
 
 /// One row per symbol for single-row item types, built in one pass with no per-item frames to stack.
 fn rows_by_symbol<T: Columns>(items: &SymbolMap<T>) -> PolarsResult<DataFrame> {
@@ -141,13 +172,13 @@ impl BatchFinancialsResponse {
             &self.financials,
             |statement| statement.to_dataframe()?.drop("symbol"),
             || {
-                FinancialStatement {
+                crate::init!(FinancialStatement {
                     symbol: String::new(),
                     statement_type: crate::constants::StatementType::Income,
                     frequency: crate::constants::Frequency::Annual,
                     statement: BTreeMap::new(),
                     provider_id: None,
-                }
+                })
                 .to_dataframe()?
                 .drop("symbol")
             },
@@ -244,10 +275,10 @@ mod tests {
 
     #[test]
     fn quotes_as_both_frame_matches_batch_quotes_frame() {
-        let summary = crate::models::quote::QuoteSummaryResponse {
+        let summary = crate::init!(crate::models::quote::QuoteSummaryResponse {
             symbol: "AAPL".into(),
             ..Default::default()
-        };
+        });
         let mut batch = BatchQuotesResponse::with_capacity(1);
         batch
             .quotes

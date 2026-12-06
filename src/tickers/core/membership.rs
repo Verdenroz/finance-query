@@ -13,7 +13,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::Tickers;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -48,7 +47,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::Tickers;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

@@ -1,8 +1,6 @@
 use super::alerts::{AlertCondition, AlertEvent};
 #[cfg(feature = "polygon")]
 use super::book::{BookLevel, OrderBookUpdate};
-#[cfg(feature = "fred")]
-use super::economic::SeriesUpdate;
 #[cfg(feature = "polygon")]
 use super::options::{Greeks, OptionContractUpdate};
 #[cfg(feature = "polygon")]
@@ -12,7 +10,7 @@ use crate::models::dataframe_test_util::{columns, micros};
 use polars::prelude::DataType;
 use serde_json::json;
 
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(feature = "polygon")]
 fn assert_schema<T: crate::ToDataFrame>(row: &T, expected: &[&str]) {
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -271,29 +269,6 @@ fn option_contract_flattens_greeks() {
     assert_eq!(
         columns(&OptionContractUpdate::vec_to_dataframe(&[]).unwrap()),
         names
-    );
-}
-
-#[cfg(feature = "fred")]
-#[test]
-fn series_update_columns() {
-    assert_schema(
-        &SeriesUpdate {
-            series_id: "FEDFUNDS".into(),
-            date: "2024-01-01".into(),
-            value: None,
-            previous_value: None,
-            revision: false,
-            observed_at: 0,
-        },
-        &[
-            "series_id:str",
-            "date:date",
-            "value:f64",
-            "previous_value:f64",
-            "revision:bool",
-            "observed_at:datetime[μs, UTC]",
-        ],
     );
 }
 

@@ -45,10 +45,6 @@ pub mod streaming {
     pub mod yahoo {
         pub use crate::streaming::yahoo::*;
     }
-    /// Stream client types and errors.
-    pub mod client {
-        pub use crate::streaming::client::*;
-    }
     /// The `StreamSource` abstraction and reconnect configuration.
     pub mod source {
         pub use crate::streaming::source::*;

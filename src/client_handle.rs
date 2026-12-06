@@ -1,4 +1,4 @@
-use crate::adapters::yahoo::session::LazySession;
+use finance_query_base::support::yahoo::session::LazySession;
 use std::sync::Arc;
 
 /// Opaque handle to a shared Yahoo Finance client session.
@@ -24,4 +24,4 @@ use std::sync::Arc;
 /// # }
 /// ```
 #[derive(Clone)]
-pub struct ClientHandle(#[doc(hidden)] pub Arc<LazySession>);
+pub struct ClientHandle(pub(crate) Arc<LazySession>);

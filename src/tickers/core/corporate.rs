@@ -3,7 +3,7 @@ use crate::constants::TimeRange;
 use crate::error::Result;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
-use crate::utils::{CacheEntry, filter_by_range};
+use finance_query_base::support::cache::{CacheEntry, filter_by_range};
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +28,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -76,7 +75,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -127,7 +125,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -177,7 +174,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Tickers, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -272,9 +268,9 @@ impl Tickers {
             .collect();
 
         if let Ok(releases) = releases {
-            events.extend(crate::models::calendar::release::build_economic_events(
-                releases, window,
-            ));
+            events.extend(
+                finance_query_base::support::calendar::build_economic_events(releases, window),
+            );
         }
 
         crate::models::calendar::sort_events(&mut events);
@@ -289,7 +285,7 @@ impl Tickers {
     ///
     /// Events are always stored regardless of the cache mode because they are
     /// derived data (not a TTL-bounded cache), so they persist for the lifetime
-    /// of the `Tickers` instance even under [`CacheMode::Off`](crate::utils::CacheMode::Off).
+    /// of the `Tickers` instance even under [`CacheMode::Off`](finance_query_base::support::cache::CacheMode::Off).
     /// Fetches events for every uncached symbol and returns why each failed one failed.
     pub(super) async fn ensure_events_loaded(&self) -> Result<HashMap<Arc<str>, String>> {
         if self.events_missing().await.is_empty() {
@@ -376,7 +372,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_events_fetch_reports_its_own_error() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let provider = CountingProvider::failing_events("AAPL");
         let tickers = Tickers::builder(["AAPL", "MSFT"])
@@ -395,8 +391,8 @@ mod tests {
     #[tokio::test]
     #[cfg(feature = "fred")]
     async fn calendar_includes_fred_releases_from_a_default_set() {
-        use crate::providers::mock::{CountingProvider, ScheduledFred};
         use crate::providers::{Fetch, ProviderAdapter, ProviderSet, Routes};
+        use finance_query_base::support::mock::{CountingProvider, ScheduledFred};
 
         let adapters: Vec<Arc<dyn ProviderAdapter>> =
             vec![CountingProvider::new(), Arc::new(ScheduledFred)];

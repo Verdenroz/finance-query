@@ -73,6 +73,44 @@ pub use finance_query_base::error;
 pub mod finance {
     pub use finance_query_base::finance::*;
 
+    /// Get world market indices quotes
+    ///
+    /// Returns quotes for major world indices, optionally filtered by region.
+    ///
+    /// # Arguments
+    ///
+    /// * `region` - Optional region filter. If None, returns all world indices.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use finance_query::{finance, IndicesRegion};
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// // Get all world indices
+    /// let all = finance::indices(None).await?;
+    /// println!("Fetched {} indices", all.success_count());
+    ///
+    /// // Get only Americas indices
+    /// let americas = finance::indices(Some(IndicesRegion::Americas)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn indices(
+        region: Option<crate::constants::indices::Region>,
+    ) -> crate::error::Result<crate::BatchQuotesResponse> {
+        use crate::Tickers;
+        use crate::constants::indices::all_symbols;
+
+        let symbols: Vec<&str> = match region {
+            Some(r) => r.symbols().to_vec(),
+            None => all_symbols(),
+        };
+
+        let tickers = Tickers::new(symbols).await?;
+        tickers.quotes().await
+    }
+
     #[cfg(feature = "alphavantage")]
     pub use finance_query_alphavantage::adapters::alphavantage::api::{
         earnings_calendar, ipo_calendar,
@@ -94,8 +132,10 @@ pub(crate) use finance_query_base::models;
 #[allow(unused_imports)] // each is used only by a feature-gated provider adapter
 pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
 use finance_query_types::constants;
+mod client_handle;
 mod providers;
 mod ticker;
+mod tickers;
 
 // Feature-gated external data source modules
 #[cfg(feature = "alphavantage")]
@@ -271,7 +311,7 @@ pub use providers::{ProviderSet, Routes};
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use finance_query_base::ClientHandle;
+pub use client_handle::ClientHandle;
 pub use ticker::{Ticker, TickerBuilder};
 
 // Domain-specific query handles — constructable via Providers factory methods.
@@ -317,7 +357,7 @@ pub use finance::{
 #[cfg(feature = "alphavantage")]
 pub use finance::{EarningsCalendarEntry, IpoCalendarEntry, earnings_calendar, ipo_calendar};
 
-pub use finance_query_base::{
+pub use tickers::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
@@ -325,7 +365,7 @@ pub use finance_query_base::{
 };
 
 #[cfg(feature = "indicators")]
-pub use finance_query_base::BatchIndicatorsResponse;
+pub use tickers::BatchIndicatorsResponse;
 
 // ============================================================================
 // Error types and results

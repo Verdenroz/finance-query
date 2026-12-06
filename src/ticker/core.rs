@@ -1,5 +1,6 @@
 //! Symbol-specific data access from multiple providers.
 
+use crate::ClientHandle;
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
@@ -23,7 +24,6 @@ use crate::models::quote::{
     QuoteTypeData, RecommendationTrend, SecFilings, SectorTrend, SummaryDetail, SummaryProfile,
     TopHoldings, UpgradeDowngradeHistory,
 };
-use finance_query_base::ClientHandle;
 use finance_query_base::support::config::ClientConfig;
 use finance_query_base::support::edgar;
 use finance_query_base::support::yahoo::session::{client_of, session_of};
