@@ -18,8 +18,6 @@ mod yahoo_ttm;
 pub use adapter::CryptoProvider;
 pub use adapter::EconomicProvider;
 pub use adapter::ForexProvider;
-/// Not part of the stable public API — see [`ProviderAdapter`].
-#[doc(hidden)]
 pub use adapter::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, DiscoveryProvider,
     FilingsProvider, FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider,
