@@ -60,12 +60,12 @@ pub struct ScreenerQuote {
     pub regular_market_volume: Option<FormattedValue<f64>>,
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
-    pub average_daily_volume3_month: Option<FormattedValue<f64>>,
+    #[serde(alias = "averageDailyVolume3Month")]
+    pub average_daily_volume_3m: Option<FormattedValue<f64>>,
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
-    pub average_daily_volume10_day: Option<FormattedValue<f64>>,
+    #[serde(alias = "averageDailyVolume10Day")]
+    pub average_daily_volume_10d: Option<FormattedValue<f64>>,
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<i64>>,

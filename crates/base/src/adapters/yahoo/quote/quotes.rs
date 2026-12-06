@@ -392,10 +392,10 @@ struct QuoteRow {
     post_market_time: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     market_cap: Option<i64>,
-    #[serde(deserialize_with = "lenient_f64")]
-    average_daily_volume3_month: Option<f64>,
-    #[serde(deserialize_with = "lenient_f64")]
-    average_daily_volume10_day: Option<f64>,
+    #[serde(rename = "averageDailyVolume3Month", deserialize_with = "lenient_f64")]
+    average_daily_volume_3m: Option<f64>,
+    #[serde(rename = "averageDailyVolume10Day", deserialize_with = "lenient_f64")]
+    average_daily_volume_10d: Option<f64>,
     #[serde(deserialize_with = "lenient_i64")]
     exchange_data_delayed_by: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
@@ -408,8 +408,8 @@ struct QuoteRow {
     shares_outstanding: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     implied_shares_outstanding: Option<i64>,
-    #[serde(deserialize_with = "lenient_i64")]
-    gmt_off_set_milliseconds: Option<i64>,
+    #[serde(rename = "gmtOffSetMilliseconds", deserialize_with = "lenient_i64")]
+    gmt_offset_ms: Option<i64>,
     #[serde(deserialize_with = "lenient_i64")]
     first_trade_date_milliseconds: Option<i64>,
 }
@@ -454,8 +454,8 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
         post_market_change: formatted(row.post_market_change),
         post_market_change_percent: formatted(row.post_market_change_percent),
         post_market_time: row.post_market_time,
-        average_daily_volume3_month: formatted(row.average_daily_volume3_month),
-        average_daily_volume10_day: formatted(row.average_daily_volume10_day),
+        average_daily_volume_3m: formatted(row.average_daily_volume_3m),
+        average_daily_volume_10d: formatted(row.average_daily_volume_10d),
         market_cap: formatted(row.market_cap),
         ..Default::default()
     });
@@ -494,8 +494,8 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
     let quote_type = init!(QuoteTypeData {
         time_zone_full_name: row.exchange_timezone_name,
         time_zone_short_name: row.exchange_timezone_short_name,
-        gmt_off_set_milliseconds: row.gmt_off_set_milliseconds,
-        first_trade_date_epoch_utc: row.first_trade_date_milliseconds.map(|ms| ms / 1000),
+        gmt_offset_ms: row.gmt_offset_ms,
+        first_trade_date: row.first_trade_date_milliseconds.map(|ms| ms / 1000),
         ..Default::default()
     });
     let response = init!(QuoteSummaryResponse {
@@ -582,9 +582,7 @@ mod tests {
             Some(5_177_380_175_872)
         );
         assert_eq!(
-            aapl.average_daily_volume3_month
-                .as_ref()
-                .and_then(|v| v.raw),
+            aapl.average_daily_volume_3m.as_ref().and_then(|v| v.raw),
             Some(42_760_568.0)
         );
         assert_eq!(

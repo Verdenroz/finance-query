@@ -108,7 +108,7 @@ fn earnings_trend_flattens_estimates() {
     assert!(cols.contains(&"earnings_estimate_avg:f64".to_string()));
     assert!(cols.contains(&"revenue_estimate_number_of_analysts:i64".to_string()));
     assert!(cols.contains(&"eps_trend_seven_days_ago:f64".to_string()));
-    assert!(cols.contains(&"eps_revisions_up_last7days:i64".to_string()));
+    assert!(cols.contains(&"eps_revisions_up_last_7d:i64".to_string()));
     assert_eq!(df.height(), 1);
     assert_eq!(
         parse::<EarningsTrend>(json!({}))

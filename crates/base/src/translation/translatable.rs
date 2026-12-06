@@ -92,8 +92,8 @@ impl<F: Format> Translatable for Quote<F> {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
         visit_opt(&mut self.short_name, visit);
         visit_opt(&mut self.long_name, visit);
-        visit_opt(&mut self.sector_disp, visit);
-        visit_opt(&mut self.industry_disp, visit);
+        visit_opt(&mut self.sector_display, visit);
+        visit_opt(&mut self.industry_display, visit);
         visit_opt(&mut self.long_business_summary, visit);
     }
 }
@@ -113,8 +113,8 @@ impl Translatable for CompanyOfficer {
 
 impl Translatable for AssetProfile {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
-        visit_opt(&mut self.sector_disp, visit);
-        visit_opt(&mut self.industry_disp, visit);
+        visit_opt(&mut self.sector_display, visit);
+        visit_opt(&mut self.industry_display, visit);
         visit_opt(&mut self.long_business_summary, visit);
         self.company_officers.visit_translatable(visit);
     }
@@ -122,8 +122,8 @@ impl Translatable for AssetProfile {
 
 impl Translatable for SummaryProfile {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
-        visit_opt(&mut self.sector_disp, visit);
-        visit_opt(&mut self.industry_disp, visit);
+        visit_opt(&mut self.sector_display, visit);
+        visit_opt(&mut self.industry_display, visit);
         visit_opt(&mut self.long_business_summary, visit);
     }
 }
@@ -151,10 +151,10 @@ impl Translatable for SearchQuote {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
         visit_opt(&mut self.short_name, visit);
         visit_opt(&mut self.long_name, visit);
-        visit_opt(&mut self.type_disp, visit);
-        visit_opt(&mut self.exch_disp, visit);
-        visit_opt(&mut self.sector_disp, visit);
-        visit_opt(&mut self.industry_disp, visit);
+        visit_opt(&mut self.type_display, visit);
+        visit_opt(&mut self.exchange_display, visit);
+        visit_opt(&mut self.sector_display, visit);
+        visit_opt(&mut self.industry_display, visit);
     }
 }
 
@@ -181,8 +181,8 @@ impl Translatable for LookupQuote {
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
         visit_opt(&mut self.short_name, visit);
         visit_opt(&mut self.long_name, visit);
-        visit_opt(&mut self.type_disp, visit);
-        visit_opt(&mut self.exch_disp, visit);
+        visit_opt(&mut self.type_display, visit);
+        visit_opt(&mut self.exchange_display, visit);
         visit_opt(&mut self.sector, visit);
         visit_opt(&mut self.industry, visit);
     }

@@ -155,10 +155,10 @@ pub struct GqlQuote {
     // ── Company profile ─────────────────────────────────────────────────────
     pub sector: Option<String>,
     pub sector_key: Option<String>,
-    pub sector_disp: Option<String>,
+    pub sector_display: Option<String>,
     pub industry: Option<String>,
     pub industry_key: Option<String>,
-    pub industry_disp: Option<String>,
+    pub industry_display: Option<String>,
     pub long_business_summary: Option<String>,
     pub website: Option<String>,
     pub ir_website: Option<String>,
@@ -187,8 +187,8 @@ pub struct GqlQuote {
     // ── Exchange metadata ───────────────────────────────────────────────────
     pub time_zone_full_name: Option<String>,
     pub time_zone_short_name: Option<String>,
-    pub gmt_off_set_milliseconds: Option<i64>,
-    pub first_trade_date_epoch_utc: Option<i64>,
+    pub gmt_offset_ms: Option<i64>,
+    pub first_trade_date: Option<i64>,
     pub exchange_data_delayed_by: Option<i32>,
     pub financial_currency: Option<String>,
     pub tradeable: Option<bool>,

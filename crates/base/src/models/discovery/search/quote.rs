@@ -71,24 +71,26 @@ pub struct SearchQuote {
     pub exchange: Option<String>,
     /// Exchange display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub exch_disp: Option<String>,
+    #[serde(alias = "exchDisp")]
+    pub exchange_display: Option<String>,
     /// Type display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub type_disp: Option<String>,
+    #[serde(alias = "typeDisp")]
+    pub type_display: Option<String>,
     /// Industry classification
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industry: Option<String>,
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
-    pub industry_disp: Option<String>,
+    #[serde(alias = "industryDisp")]
+    pub industry_display: Option<String>,
     /// Sector classification
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sector: Option<String>,
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
-    pub sector_disp: Option<String>,
+    #[serde(alias = "sectorDisp")]
+    pub sector_display: Option<String>,
     /// Whether this is a Yahoo Finance listed symbol
     #[serde(rename = "isYahooFinance")]
     #[serde(skip_serializing_if = "Option::is_none")]
