@@ -26,7 +26,7 @@ use crate::models::quote::{
 };
 use finance_query_base::support::config::ClientConfig;
 use finance_query_base::support::edgar;
-use finance_query_base::support::yahoo::session::{client_of, session_of};
+use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;
 use crate::providers::{
@@ -61,7 +61,7 @@ impl TickerBuilder {
     fn new(symbol: impl Into<String>) -> Self {
         Self {
             symbol: symbol.into().into(),
-            config: finance_query_base::support::yahoo::client::ambient_config(),
+            config: finance_query_yahoo::adapters::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             cache_mode: CacheMode::default(),

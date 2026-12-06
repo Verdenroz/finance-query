@@ -1,11 +1,11 @@
 //! Internals the `finance-query` provider code reaches into. Not a public API.
 
-pub use crate::adapters::{common, edgar, keys, singleton, yahoo};
+pub use crate::adapters::{common, edgar, keys, singleton};
 pub use crate::config;
 
-/// HTML table scraping helpers and the Yahoo-adjacent page scrapers.
+/// HTML table scraping helpers.
 pub mod scrapers {
-    pub use crate::scrapers::{html, stockanalysis, yahoo_exchanges};
+    pub use crate::scrapers::html;
 }
 
 /// Per-handle response caching.
@@ -40,10 +40,6 @@ pub mod streaming {
     /// Provider-neutral stream update types.
     pub mod update {
         pub use crate::streaming::update::*;
-    }
-    /// The Yahoo stream source.
-    pub mod yahoo {
-        pub use crate::streaming::yahoo::*;
     }
     /// The `StreamSource` abstraction and reconnect configuration.
     pub mod source {

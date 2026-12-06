@@ -23,6 +23,7 @@ finance-query-polygon = { version = "=3.4.0", path = "crates/polygon" }
 finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
 finance-query-coingecko = { version = "=3.4.0", path = "crates/coingecko" }
 finance-query-fred = { version = "=3.4.0", path = "crates/fred" }
+finance-query-yahoo = { version = "=3.4.0", path = "crates/yahoo" }
 finance-query-worldbank = { version = "=3.4.0", path = "crates/worldbank" }
 finance-query-fiscaldata = { version = "=3.4.0", path = "crates/fiscaldata" }
 finance-query-bls = { version = "=3.4.0", path = "crates/bls" }
@@ -108,6 +109,7 @@ polars = { version = "0.55.2", optional = true, default-features = false, featur
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-base.workspace = true
+finance-query-yahoo.workspace = true
 finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: provider crates, each pulled in by its feature
@@ -212,10 +214,10 @@ housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "fi
 senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-base/senatetrades"]
 # Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
 # normal build: it widens the public surface for fuzzing only.
-fuzzing = ["finance-query-base/fuzzing", "finance-query-congress?/fuzzing"]
+fuzzing = ["finance-query-yahoo/fuzzing", "finance-query-congress?/fuzzing"]
 # Expose thin wrappers over internal parsers to `benches/`. Enabled by
 # `bench-gate` only.
-bench-internals = ["finance-query-base/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
+bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["finance-query-base/sentiment"]
 # Enable Alpha Vantage financial data API

@@ -79,7 +79,7 @@ pub use finance_query_base::__InitFields;
 pub use finance_query_base::init;
 pub(crate) use finance_query_base::models;
 #[allow(unused_imports)] // each is used only by a feature-gated provider adapter
-pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
+pub(crate) use finance_query_base::support::rate_limiter;
 use finance_query_types::constants;
 mod client_handle;
 mod providers;
@@ -551,7 +551,7 @@ pub use finance_query_congress::adapters::housetrades::fuzz::{
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub use finance_query_base::__fuzz_pricing;
+pub use finance_query_yahoo::fuzz::__fuzz_pricing;
 
 /// Wrappers over internal parsers for `benches/`.
 ///
@@ -559,7 +559,7 @@ pub use finance_query_base::__fuzz_pricing;
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod __bench {
-    pub use finance_query_base::__bench::*;
+    pub use finance_query_yahoo::bench::*;
 
     #[cfg(feature = "housetrades")]
     pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;

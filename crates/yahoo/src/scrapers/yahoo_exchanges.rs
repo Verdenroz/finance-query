@@ -4,6 +4,7 @@
 //! with their suffixes and data providers.
 
 use crate::error::{FinanceError, Result};
+use crate::init;
 use crate::models::market::exchanges::Exchange;
 use crate::scrapers::html;
 use tracing::info;
@@ -58,13 +59,13 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
         let delay = cells[3].text().trim().to_string();
         let data_provider = cells[4].text().trim().to_string();
 
-        exchanges.push(Exchange {
+        exchanges.push(init!(Exchange {
             country,
             market,
             suffix,
             delay,
             data_provider,
-        });
+        }));
     }
 
     if exchanges.is_empty() {

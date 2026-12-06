@@ -1,4 +1,4 @@
-use finance_query_base::support::yahoo::session::LazySession;
+use finance_query_yahoo::adapters::yahoo::session::LazySession;
 use std::sync::Arc;
 
 /// Opaque handle to a shared Yahoo Finance client session.

@@ -7,7 +7,7 @@ use crate::models::discovery::screeners::ScreenerResults;
 use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
 use crate::models::market::sectors::SectorData;
-use finance_query_base::support::yahoo;
+use finance_query_yahoo::adapters::yahoo;
 
 // Re-export options for convenience
 pub use crate::models::discovery::lookup::{LookupOptions, LookupType};
@@ -180,7 +180,7 @@ pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerFie
 /// # }
 /// ```
 pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
-    let news = crate::scrapers::stockanalysis::scrape_general_news().await;
+    let news = finance_query_yahoo::scrapers::stockanalysis::scrape_general_news().await;
     #[cfg(feature = "sentiment")]
     let news = news.map(|mut articles| {
         for article in articles.iter_mut() {
@@ -403,7 +403,7 @@ pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Curre
 /// # }
 /// ```
 pub async fn exchanges() -> Result<Vec<crate::models::market::exchanges::Exchange>> {
-    crate::scrapers::yahoo_exchanges::scrape_exchanges().await
+    finance_query_yahoo::scrapers::yahoo_exchanges::scrape_exchanges().await
 }
 
 /// Get market summary

@@ -21,7 +21,7 @@ use crate::providers::{
 };
 use finance_query_base::support::cache::{CacheEntry, CacheMode};
 use finance_query_base::support::config::ClientConfig;
-use finance_query_base::support::yahoo::session::session_of;
+use finance_query_yahoo::adapters::yahoo::session::session_of;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -145,7 +145,7 @@ impl TickersBuilder {
                     .filter(|s| seen.insert(Arc::clone(s)))
                     .collect()
             },
-            config: finance_query_base::support::yahoo::client::ambient_config(),
+            config: finance_query_yahoo::adapters::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             max_concurrency: DEFAULT_MAX_CONCURRENCY,

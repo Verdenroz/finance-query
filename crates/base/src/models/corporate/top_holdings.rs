@@ -103,7 +103,8 @@ pub struct TopHoldings {
 
 impl TopHoldings {
     /// Rescales each holding's percent from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             holdings: self.holdings.map(|holdings| {
                 holdings

@@ -5,7 +5,6 @@
 
 use crate::adapters::yahoo::endpoints::resolve;
 use crate::error::{FinanceError, Result};
-use finance_query_derive::Init;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -27,7 +26,7 @@ static EARNINGS_CALL_URL_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Represents an earnings call with its identifiers and metadata.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Init)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EarningsCall {

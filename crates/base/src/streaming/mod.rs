@@ -1,5 +1,5 @@
-//! Real-time price streaming: the Yahoo source, the shared reconnecting stream
-//! machinery and the public update types.
+//! Real-time price streaming: the shared reconnecting stream machinery and the
+//! public update types.
 
 mod alerts;
 mod batch;
@@ -16,7 +16,6 @@ mod subscription;
 #[cfg(feature = "polygon")]
 pub(crate) mod trades;
 pub(crate) mod update;
-pub(crate) mod yahoo;
 
 pub use alerts::{
     AlertCondition, AlertConditionKind, AlertEvaluator, AlertEvent, AlertExt, AlertRule,

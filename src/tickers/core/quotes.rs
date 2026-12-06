@@ -4,7 +4,7 @@ use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::Capability;
-use finance_query_base::support::yahoo::session::client_of;
+use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -135,7 +135,7 @@ impl Tickers {
             let logo_future = async move {
                 if let Ok(client) = client_of(&providers_logo).await {
                     let syms_ref: Vec<&str> = syms_logo.iter().map(String::as_str).collect();
-                    finance_query_base::support::yahoo::quote::quotes::fetch_with_fields(
+                    finance_query_yahoo::adapters::yahoo::quote::quotes::fetch_with_fields(
                         &client,
                         &syms_ref,
                         Some(&["logoUrl", "companyLogoUrl"]),

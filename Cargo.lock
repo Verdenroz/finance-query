@@ -1691,6 +1691,7 @@ dependencies = [
  "finance-query-types",
  "finance-query-wikipedia",
  "finance-query-worldbank",
+ "finance-query-yahoo",
  "futures",
  "mockito",
  "polars",
@@ -1744,7 +1745,6 @@ name = "finance-query-base"
 version = "3.4.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "const_format",
@@ -1757,12 +1757,10 @@ dependencies = [
  "mockito",
  "percent-encoding",
  "polars",
- "prost",
  "regex",
  "reqwest 0.13.5",
  "rustls",
  "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
  "serial_test",
@@ -2140,6 +2138,29 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "finance-query-yahoo"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "finance-query-types",
+ "futures",
+ "mockito",
+ "prost",
+ "regex",
+ "reqwest 0.13.5",
+ "ryu",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
  "tracing",
 ]
 

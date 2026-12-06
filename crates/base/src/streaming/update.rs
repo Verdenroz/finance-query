@@ -217,7 +217,8 @@ pub struct PriceUpdate {
 }
 
 impl PriceUpdate {
-    pub(crate) fn is_option_tick(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_option_tick(&self) -> bool {
         self.quote_type == QuoteType::Option
     }
 

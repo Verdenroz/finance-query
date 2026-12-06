@@ -1189,8 +1189,8 @@ impl YahooClient {
 
 #[cfg(test)]
 mod tests {
-    use crate::adapters::keys::{KeyMap, ScopedKey, scope};
     use crate::config::DEFAULT_TIMEOUT;
+    use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
     use std::sync::Arc;
 
     #[tokio::test]

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::*;
 use crate::error::Result;
 use finance_query_base::support::config::ClientConfig;
-use finance_query_base::support::yahoo::session::LazySession;
+use finance_query_yahoo::adapters::yahoo::session::LazySession;
 
 pub(crate) fn yahoo_factory(
     config: &ClientConfig,
@@ -13,15 +13,18 @@ pub(crate) fn yahoo_factory(
 ) -> Result<Arc<dyn ProviderAdapter>> {
     let session = Arc::new(LazySession::new(config.clone()));
     extensions.insert(Arc::clone(&session));
-    Ok(Arc::new(yahoo::YahooProvider::new(session)))
+    Ok(Arc::new(
+        finance_query_yahoo::providers::yahoo::YahooProvider::new(session),
+    ))
 }
 
 /// A set over an already-open Yahoo session. FRED rides along uninitialized so
 /// `calendar()` can merge release dates without requiring a key.
 pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     #[allow(unused_mut)]
-    let mut providers: Vec<Arc<dyn ProviderAdapter>> =
-        vec![Arc::new(yahoo::YahooProvider::new(Arc::clone(&session)))];
+    let mut providers: Vec<Arc<dyn ProviderAdapter>> = vec![Arc::new(
+        finance_query_yahoo::providers::yahoo::YahooProvider::new(Arc::clone(&session)),
+    )];
     #[cfg(feature = "fred")]
     providers.push(Arc::new(finance_query_fred::providers::fred::FredProvider));
     let mut extensions = Extensions::new();

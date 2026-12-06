@@ -15,7 +15,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # HTTP client (core dependency)
-reqwest = { workspace = true, features = ["json", "cookies", "gzip", "brotli", "query"] }
+reqwest = { workspace = true, features = ["json", "gzip", "brotli", "query"] }
 
 # Async runtime
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
@@ -23,7 +23,6 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time",
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-ryu = "1"
 
 # Error handling
 thiserror = "2.0.18"
@@ -52,8 +51,6 @@ tokio-tungstenite = { version = "0.28.0", default-features = false, features = [
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 rustls-native-certs = "0.8"
 tokio-stream = { version = "0.1", features = ["sync", "time"] }
-prost = "0.14.3"
-base64 = "0.22"
 
 # Optional: DataFrame support
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
@@ -114,12 +111,6 @@ secftd = ["dep:zip"]
 housetrades = ["finance-query-types/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
 senatetrades = ["finance-query-types/senatetrades"]
-# Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
-# normal build: it widens the public surface for fuzzing only.
-fuzzing = []
-# Expose thin wrappers over internal parsers to `benches/`. Enabled by
-# `bench-gate` only.
-bench-internals = []
 # Expose the offline mock providers to the facade's tests. Dev-dependency only.
 test-support = []
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
