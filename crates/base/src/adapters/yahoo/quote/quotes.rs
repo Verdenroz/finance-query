@@ -535,7 +535,7 @@ pub(crate) fn parse_quotes_batch(body: &[u8]) -> Result<Vec<(String, QuoteSummar
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use crate::config::ClientConfig;
     use crate::models::quote::Quote;
 
     const BATCH_FIXTURE: &[u8] =

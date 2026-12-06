@@ -1,6 +1,7 @@
 //! Internals the `finance-query` provider code reaches into. Not a public API.
 
 pub use crate::adapters::{common, keys, singleton, yahoo};
+pub use crate::config;
 
 /// HTML table scraping helpers.
 pub mod scrapers {

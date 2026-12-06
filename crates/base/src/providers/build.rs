@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::adapters::yahoo::client::ClientConfig;
 use crate::adapters::yahoo::session::LazySession;
+use crate::config::ClientConfig;
 use crate::error::{FinanceError, Result};
 
 /// Keyed on identity, not `capabilities().contains(FILINGS)`: a provider may

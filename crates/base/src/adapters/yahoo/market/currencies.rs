@@ -15,7 +15,7 @@ pub async fn fetch(client: &YahooClient) -> Result<Vec<Currency>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use crate::config::ClientConfig;
 
     #[tokio::test]
     #[ignore] // Requires network access
