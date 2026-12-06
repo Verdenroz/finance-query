@@ -122,13 +122,15 @@ pub trait CalendarProvider: ProviderCore {
 
     /// Fetch the upcoming earnings calendar in the provider's own flat record shape.
     #[cfg(feature = "alphavantage")]
-    async fn fetch_earnings_calendar(&self) -> Result<Vec<crate::finance::EarningsCalendarEntry>> {
+    async fn fetch_earnings_calendar(
+        &self,
+    ) -> Result<Vec<crate::models::calendar::EarningsCalendarEntry>> {
         Err(self.not_supported(Operation::EarningsCalendar))
     }
 
     /// Fetch the upcoming IPO calendar in the provider's own flat record shape.
     #[cfg(feature = "alphavantage")]
-    async fn fetch_ipo_calendar(&self) -> Result<Vec<crate::finance::IpoCalendarEntry>> {
+    async fn fetch_ipo_calendar(&self) -> Result<Vec<crate::models::calendar::IpoCalendarEntry>> {
         Err(self.not_supported(Operation::IpoCalendar))
     }
 }
