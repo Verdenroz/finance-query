@@ -17,8 +17,6 @@ macro_rules! log_target {
 pub(crate) mod adapters;
 /// Error types and result definitions.
 pub mod error;
-/// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
-pub mod finance;
 pub mod edgar {
     //! SEC EDGAR API client (keyless — always available, no feature flag needed).
     //!
@@ -199,7 +197,8 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // ============================================================================
 // Options - Configure API requests
 // ============================================================================
-pub use finance::{LookupOptions, LookupType, SearchOptions};
+pub use models::discovery::lookup::{LookupOptions, LookupType};
+pub use models::discovery::search::SearchOptions;
 
 // ============================================================================
 // Parameter enums - Used with Ticker and finance methods

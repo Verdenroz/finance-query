@@ -13,7 +13,7 @@ use crate::providers::Capability;
 domain_handle! {
     /// Symbol discovery backed by configured data providers.
     ///
-    /// Unlike [`crate::finance::search`] — a Yahoo-only convenience shortcut —
+    /// Unlike `finance::search` — a Yahoo-only convenience shortcut —
     /// this routes through [`Capability::DISCOVERY`], so it honours the provider
     /// priority configured on `Providers::builder`
     /// and falls back across providers.
