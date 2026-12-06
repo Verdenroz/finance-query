@@ -26,7 +26,7 @@ use finance_query_types::constants::Interval;
 ///   `utc_offset_secs`. Weekly bars start on the local Monday.
 /// - Sub-daily intervals use fixed-second buckets relative to local midnight.
 ///
-/// [`Region::utc_offset_secs`]: finance_query_types::constants::Region::utc_offset_secs
+/// [`Region::utc_offset_secs`]: https://docs.rs/finance-query/latest/finance_query/enum.Region.html#method.utc_offset_secs
 pub fn resample(candles: &[Candle], interval: Interval, utc_offset_secs: i64) -> Vec<Candle> {
     if candles.is_empty() {
         return vec![];
