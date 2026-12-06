@@ -55,6 +55,7 @@ mod tests {
     use super::economic::{CURATED, Resolved, parse_value, resolve, to_canonical};
     use super::*;
     use crate::error::FinanceError;
+    use crate::models::economic::SeriesFrequency;
     use crate::providers::Provider;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;
@@ -173,7 +174,7 @@ mod tests {
         // Curated units beat the CURRENCY data type, which can't tell dollars
         // from millions of dollars.
         assert_eq!(series.units.as_deref(), Some("US Dollars"));
-        assert_eq!(series.frequency.as_deref(), Some("Daily"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Daily));
         assert_eq!(series.observations.len(), 3);
         assert_eq!(series.observations[0].date, "2026-07-29");
         assert_eq!(series.observations[0].value, Some(39799618642771.12));

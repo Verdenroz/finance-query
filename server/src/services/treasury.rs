@@ -17,7 +17,12 @@ pub async fn get_treasury_auctions(
     let cache_key = Cache::key(
         "treasury_auctions",
         &[
-            query.security_type.as_deref().unwrap_or(""),
+            &query
+                .security_types
+                .iter()
+                .map(|t| t.as_str())
+                .collect::<Vec<_>>()
+                .join(","),
             query.security_term.as_deref().unwrap_or(""),
             query.from.as_deref().unwrap_or(""),
             query.to.as_deref().unwrap_or(""),

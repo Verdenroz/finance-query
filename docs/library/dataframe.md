@@ -1038,13 +1038,20 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
 | `option_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
 | `quote_type` | `PriceUpdate`, `Quote`, `Price`, `QuoteTypeData`, `MarketSummaryQuote`, search, lookup and screener quotes | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry`, `unknown` |
-| `market_state` | `Quote`, `Price`, `MarketSummaryQuote` | `pre_pre`, `pre`, `regular`, `post`, `post_post`, `closed`, `unknown` |
+| `market_state` | `Quote`, `Price`, `MarketSummaryQuote`, `MarketSnapshot` | `pre_pre`, `pre`, `regular`, `post`, `post_post`, `closed`, `unknown` |
 | `recommendation_key` | `Quote`, `FinancialData` | `strong_buy`, `buy`, `hold`, `underperform`, `sell`, `none`, `unknown` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
 | `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
+| `frequency` | `EconomicSeries` | `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual`, `unknown` |
+| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `unknown` |
+| `transaction_code` | `InsiderTrade` | `purchase`, `sale`, `voluntary_report`, `award`, `disposition_to_issuer`, `tax_withholding`, `discretionary`, `exercise`, `conversion`, `short_expiration`, `long_expiration`, `out_of_money_exercise`, `in_money_exercise`, `gift`, `small_acquisition`, `inheritance`, `voting_trust`, `other`, `equity_swap`, `tender`, `unknown` |
+| `acquired_disposed` | `InsiderTrade` | `acquired`, `disposed`, `unknown` |
+| `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |
+| `put_call` | `InstitutionalHolding` | `call`, `put` |
+| `trade_type` | `CongressionalTrade` | `purchase`, `sale`, `sale_full`, `sale_partial`, `exchange`, `unknown` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |

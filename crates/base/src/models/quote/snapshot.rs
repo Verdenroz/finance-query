@@ -9,6 +9,8 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use super::MarketState;
+
 /// Which market a snapshot row belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -69,8 +71,8 @@ pub struct MarketSnapshot {
     pub name: Option<String>,
     /// Market this row belongs to.
     pub asset_class: Option<AssetClass>,
-    /// Trading status of that market (e.g. `"open"`, `"closed"`).
-    pub market_status: Option<String>,
+    /// Trading session that market is in.
+    pub market_state: Option<MarketState>,
     /// Most recent trade price.
     pub last_price: Option<f64>,
     /// Best bid.

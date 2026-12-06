@@ -43,6 +43,7 @@ mod tests {
     use super::economic::{normalize_date, split_series_id, to_canonical};
     use super::*;
     use crate::error::FinanceError;
+    use crate::models::economic::SeriesFrequency;
     use crate::providers::Provider;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;
@@ -148,7 +149,7 @@ mod tests {
             series.title.as_deref(),
             Some("GDP (current US$) — United States")
         );
-        assert_eq!(series.frequency.as_deref(), Some("Annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         // Empty `unit` strings must not become an empty-string unit.
         assert_eq!(series.units, None);
         assert_eq!(series.observations.len(), 3);

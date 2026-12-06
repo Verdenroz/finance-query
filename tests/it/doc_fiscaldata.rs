@@ -10,7 +10,9 @@
 
 #![cfg(feature = "fiscaldata")]
 
-use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+use finance_query::{
+    Capability, Provider, Providers, SeriesFrequency, TreasuryAuctionQuery, TreasurySecurityType,
+};
 
 #[test]
 fn fiscaldata_provider_id_round_trips() {
@@ -44,7 +46,7 @@ async fn debt_to_penny_is_a_daily_dollar_series() {
     let series = providers.economic("DEBT_TO_PENNY").series().await.unwrap();
 
     assert_eq!(series.units.as_deref(), Some("US Dollars"));
-    assert_eq!(series.frequency.as_deref(), Some("Daily"));
+    assert_eq!(series.frequency, Some(SeriesFrequency::Daily));
     assert!(series.observations.len() > 1000);
     assert!(
         series
@@ -104,7 +106,9 @@ async fn recent_bill_auctions_carry_their_results() {
         .await
         .unwrap();
 
-    let query = TreasuryAuctionQuery::new().security_type("Bill").limit(20);
+    let query = TreasuryAuctionQuery::new()
+        .security_types([TreasurySecurityType::Bill])
+        .limit(20);
     let auctions = providers
         .economic_catalog()
         .treasury_auctions(&query)
@@ -112,7 +116,11 @@ async fn recent_bill_auctions_carry_their_results() {
         .unwrap();
 
     assert_eq!(auctions.len(), 20);
-    assert!(auctions.iter().all(|a| a.security_type == "Bill"));
+    assert!(
+        auctions
+            .iter()
+            .all(|a| a.security_type == TreasurySecurityType::Bill)
+    );
     assert!(
         auctions
             .windows(2)

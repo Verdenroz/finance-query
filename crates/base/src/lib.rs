@@ -207,9 +207,10 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions, FailToDeliver,
-        FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm, InsiderTrade,
-        InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor,
+        AcquiredDisposed, CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions,
+        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm,
+        InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor, ShareType,
+        TradeType, TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,
@@ -236,7 +237,8 @@ pub use models::crypto::defi::{ProtocolTvl, TvlPoint};
 pub use models::crypto::{CryptoQuote, GlobalCryptoStats, TrendingCoin};
 pub use models::economic::{
     EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch, MacroObservation,
-    ReleaseDate, TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction,
+    ReleaseDate, SeriesFrequency, TreasuryAuction, TreasuryAuctionQuery, TreasurySecurityType,
+    UpcomingAuction,
 };
 pub use models::forex::ForexQuote;
 pub use models::futures::FuturesQuote;

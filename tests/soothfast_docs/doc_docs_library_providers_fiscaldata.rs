@@ -53,7 +53,7 @@ fn doc_block_line_58() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_84() {
-    use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+    use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery, TreasurySecurityType};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -63,7 +63,7 @@ fn doc_block_line_84() {
             .await?;
 
         let query = TreasuryAuctionQuery::new()
-            .security_type("Note")
+            .security_types([TreasurySecurityType::Note])
             .dates(Some("2025-01-01"), Some("2025-03-31"))
             .limit(50);
 

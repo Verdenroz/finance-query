@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{} {}: {} {} on {}",
             trade.office.as_deref().unwrap_or("?"),
             trade.last_name.as_deref().unwrap_or("?"),
-            trade.trade_type.as_deref().unwrap_or("?"),
+            trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
             trade.transaction_date.as_deref().unwrap_or("?")
         );

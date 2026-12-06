@@ -50,7 +50,7 @@ fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
         officer_title: dto.executive_title,
         security_title: dto.security_type,
         transaction_date: dto.transaction_date,
-        acquired_disposed: dto.acquisition_or_disposal,
+        acquired_disposed: dto.acquisition_or_disposal.and_then(|a| a.parse().ok()),
         shares: dto.shares,
         price_per_share: dto.share_price,
         ..Default::default()
@@ -72,6 +72,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::filings::AcquiredDisposed;
 
     fn transaction_dto() -> InsiderTransactionDTO {
         serde_json::from_value(serde_json::json!({
@@ -94,7 +95,7 @@ mod tests {
         assert_eq!(out.insider_name.as_deref(), Some("ROBINSON, ANNE"));
         assert_eq!(out.officer_title.as_deref(), Some("Senior Vice President"));
         assert_eq!(out.security_title.as_deref(), Some("Common Stock"));
-        assert_eq!(out.acquired_disposed.as_deref(), Some("D"));
+        assert_eq!(out.acquired_disposed, Some(AcquiredDisposed::Disposed));
         assert_eq!(out.shares, Some(781.0));
         assert!((out.price_per_share.unwrap() - 286.725).abs() < 0.001);
         // Unavailable-from-AV fields stay at their defaults.
