@@ -64,7 +64,9 @@ fn adapter_capabilities(provider: Provider) -> Capability {
             &finance_query_coingecko::providers::coingecko::CoinGeckoProvider,
         ),
         #[cfg(feature = "fred")]
-        Provider::Fred => ProviderAdapter::capabilities(&fred::FredProvider),
+        Provider::Fred => {
+            ProviderAdapter::capabilities(&finance_query_fred::providers::fred::FredProvider)
+        }
         #[cfg(feature = "worldbank")]
         Provider::WorldBank => ProviderAdapter::capabilities(
             &finance_query_worldbank::providers::worldbank::WorldBankProvider,

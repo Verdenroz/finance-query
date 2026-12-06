@@ -47,17 +47,6 @@ pub(crate) mod rate_limiter;
 mod scrapers;
 mod utils;
 
-#[cfg(feature = "fred")]
-pub mod fred {
-    //! FRED economic data API (requires `fred` feature).
-    //!
-    //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
-    pub use crate::adapters::fred::{
-        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
-    };
-    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
-}
-
 pub mod feeds;
 
 #[cfg(feature = "risk")]

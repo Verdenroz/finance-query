@@ -1,6 +1,7 @@
 //! Every provider bridge the facade can build.
 
-use super::build::{Factory, plain, yahoo_factory};
+use super::build::{Factory, plain};
+use super::yahoo_factory;
 use super::*;
 
 /// A provider appears at most once; `registry_has_no_duplicate_ids` enforces it.
@@ -27,7 +28,10 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         finance_query_coingecko::providers::coingecko::CoinGeckoProvider
     ),
     #[cfg(feature = "fred")]
-    plain!(Provider::Fred, fred::FredProvider),
+    plain!(
+        Provider::Fred,
+        finance_query_fred::providers::fred::FredProvider
+    ),
     #[cfg(feature = "worldbank")]
     plain!(
         Provider::WorldBank,

@@ -18,8 +18,7 @@
 //! # Quick Start
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
-//! use finance_query::fred;
+//! use finance_query_fred::adapters::fred;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // FRED: initialize with API key, then query any series
@@ -223,7 +222,7 @@ fn release_dates_to_calendar_entries(
 ) -> Vec<crate::models::calendar::market::MarketCalendarEntry> {
     use crate::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
 
-    crate::models::calendar::release::drop_phantom_daily_fills(dates)
+    crate::support::calendar::drop_phantom_daily_fills(dates)
         .into_iter()
         .map(|rd| {
             MarketCalendarEntry::new(
@@ -429,11 +428,11 @@ mod tests {
 
     #[test]
     fn release_dates_map_to_economic_calendar_entries() {
-        let dates = vec![ReleaseDate {
+        let dates = vec![crate::init!(ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
             date: "2026-01-14".to_string(),
-        }];
+        })];
         let entries = release_dates_to_calendar_entries(dates);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].symbol, None);
