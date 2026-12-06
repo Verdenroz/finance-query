@@ -766,7 +766,7 @@ impl Signal {
 
     /// Attach a per-trade stop-loss to this entry signal.
     ///
-    /// `pct` is the loss fraction relative to the entry price (`0.0..=1.0`).
+    /// `stop_loss_rate` is the loss fraction relative to the entry price (`0.0..=1.0`).
     /// When set, the resulting position's stop-loss overrides
     /// [`BacktestConfig::stop_loss_rate`] for the lifetime of that trade.
     ///
@@ -781,14 +781,14 @@ impl Signal {
     /// ```
     ///
     /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
-    pub fn stop_loss(mut self, pct: f64) -> Self {
-        self.bracket_stop_loss_rate = Some(pct.abs());
+    pub fn stop_loss(mut self, stop_loss_rate: f64) -> Self {
+        self.bracket_stop_loss_rate = Some(stop_loss_rate.abs());
         self
     }
 
     /// Attach a per-trade take-profit to this entry signal.
     ///
-    /// `pct` is the profit fraction relative to the entry price (`0.0..=1.0`).
+    /// `take_profit_rate` is the profit fraction relative to the entry price (`0.0..=1.0`).
     /// When set, the resulting position's take-profit overrides
     /// [`BacktestConfig::take_profit_rate`] for the lifetime of that trade.
     ///
@@ -803,14 +803,14 @@ impl Signal {
     /// ```
     ///
     /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
-    pub fn take_profit(mut self, pct: f64) -> Self {
-        self.bracket_take_profit_rate = Some(pct.abs());
+    pub fn take_profit(mut self, take_profit_rate: f64) -> Self {
+        self.bracket_take_profit_rate = Some(take_profit_rate.abs());
         self
     }
 
     /// Attach a per-trade trailing stop to this entry signal.
     ///
-    /// `pct` is the trail fraction from the position's peak/trough price
+    /// `trail_rate` is the trail fraction from the position's peak/trough price
     /// (`0.0..=1.0`). When set, the resulting position's trailing stop
     /// overrides [`BacktestConfig::trailing_stop_rate`] for the lifetime of
     /// that trade.
@@ -826,8 +826,8 @@ impl Signal {
     /// ```
     ///
     /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
-    pub fn trailing_stop(mut self, pct: f64) -> Self {
-        self.bracket_trailing_stop_rate = Some(pct.abs());
+    pub fn trailing_stop(mut self, trail_rate: f64) -> Self {
+        self.bracket_trailing_stop_rate = Some(trail_rate.abs());
         self
     }
 }
