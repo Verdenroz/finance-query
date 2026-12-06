@@ -13,8 +13,15 @@ use super::markets::*;
 ///
 /// [`capabilities`](Self::capabilities) is derived from which accessors are
 /// overridden, so a provider cannot advertise a capability it does not serve.
+///
+/// # Stability
+///
+/// A provider outside this crate implements this trait, [`ProviderCore`] and
+/// the capability traits it serves. Within a major version their documented
+/// methods keep their names and signatures; a minor release may add a method,
+/// always with a default body. Methods hidden from these docs serve specific
+/// built-in providers and may change in any release.
 #[async_trait::async_trait]
-#[doc(hidden)]
 pub trait ProviderAdapter: ProviderCore {
     /// Initialize this provider. Called once during construction.
     async fn initialize(&self) -> Result<()> {

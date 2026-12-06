@@ -12,6 +12,7 @@ use crate::error::Result;
 use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
 use crate::providers::Operation;
 
+#[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
 impl ProviderCore for LocalMarketCalendarProvider {
