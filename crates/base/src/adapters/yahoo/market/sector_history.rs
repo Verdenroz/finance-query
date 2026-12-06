@@ -150,7 +150,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn fetches_ten_days_of_history_from_live_yahoo() {
-        use crate::adapters::yahoo::client::ClientConfig;
+        use crate::config::ClientConfig;
 
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let history = fetch_sector_performance_history(&client, 10).await.unwrap();

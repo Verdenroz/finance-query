@@ -1,10 +1,10 @@
 //! Symbol-specific data access from multiple providers.
 
 use crate::adapters::edgar;
-use crate::adapters::yahoo::client::ClientConfig;
 use crate::adapters::yahoo::session::LazySession;
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
+use crate::config::ClientConfig;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::format::Both;
@@ -85,7 +85,7 @@ impl TickerBuilder {
     fn new(symbol: impl Into<String>) -> Self {
         Self {
             symbol: symbol.into().into(),
-            config: ClientConfig::ambient(),
+            config: crate::adapters::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             cache_mode: CacheMode::default(),

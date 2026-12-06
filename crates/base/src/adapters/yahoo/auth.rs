@@ -1,5 +1,5 @@
-use super::client::ClientConfig;
 use crate::adapters::yahoo::endpoints::{api, base, resolve};
+use crate::config::ClientConfig;
 use crate::error::{FinanceError, Result};
 use reqwest::Proxy;
 use std::borrow::Cow;

@@ -3,7 +3,7 @@
 //! Optimizes data fetching by using batch endpoints and concurrent requests.
 
 use super::macros::define_batch_response;
-use crate::adapters::yahoo::client::ClientConfig;
+use crate::config::ClientConfig;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::Result;
 #[cfg(any(feature = "backtesting", feature = "indicators"))]
@@ -144,7 +144,7 @@ impl TickersBuilder {
                     .filter(|s| seen.insert(Arc::clone(s)))
                     .collect()
             },
-            config: ClientConfig::ambient(),
+            config: crate::adapters::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             max_concurrency: DEFAULT_MAX_CONCURRENCY,
