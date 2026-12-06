@@ -274,6 +274,8 @@ mod tests {
         };
         assert!((raw(&detail.dividend_yield) - 0.003).abs() < 1e-9);
         assert!((raw(&detail.five_year_avg_dividend_yield) - 0.0046).abs() < 1e-9);
+        let five_year = detail.five_year_avg_dividend_yield.unwrap();
+        assert_eq!(five_year.fmt.as_deref(), Some("0.46%"));
     }
 
     #[test]

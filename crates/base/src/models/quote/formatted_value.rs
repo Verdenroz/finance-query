@@ -117,11 +117,19 @@ impl FormattedValue<f64> {
         }
     }
 
-    /// Rescales `raw` from percent to a fraction, leaving `fmt` and `long_fmt` untouched.
+    /// Rescales `raw` from percent to a fraction and ends `fmt` and `long_fmt` with `%`.
     pub(crate) fn percent_to_fraction(self) -> Self {
+        let with_sign = |s: Box<str>| {
+            if s.ends_with('%') {
+                s
+            } else {
+                format!("{s}%").into()
+            }
+        };
         Self {
             raw: self.raw.map(|v| v / 100.0),
-            ..self
+            fmt: self.fmt.map(with_sign),
+            long_fmt: self.long_fmt.map(with_sign),
         }
     }
 }
