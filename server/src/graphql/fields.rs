@@ -498,10 +498,10 @@ pub const GQL_COIN_VALID_FIELDS: &[&str] = &[
     "id",
     "symbol",
     "name",
-    "currentPrice",
+    "price",
     "marketCap",
-    "priceChangePercentage24H",
-    "totalVolume",
+    "changePercent24h",
+    "volume24h",
     "circulatingSupply",
     "image",
     "marketCapRank",
@@ -530,7 +530,7 @@ pub const GQL_GLOBAL_CRYPTO_STATS_VALID_FIELDS: &[&str] = &[
     "totalVolumeUsd",
     "btcDominance",
     "ethDominance",
-    "marketCapChangePercentage24HUsd",
+    "marketCapChangePercent24hUsd",
 ];
 
 // ── FRED (economic series + Treasury yields) ────────────────────────────────

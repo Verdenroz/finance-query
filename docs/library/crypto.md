@@ -27,8 +27,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(top.len() <= 10);
 
     for coin in &top {
-        let price = coin.current_price.unwrap_or(0.0);
-        let change = coin.price_change_percentage_24h.unwrap_or(0.0);
+        let price = coin.price.unwrap_or(0.0);
+        let change = coin.change_percent_24h.unwrap_or(0.0);
         let rank = coin.market_cap_rank.unwrap_or(0);
         println!(
             "#{} {} ({}): ${:.2} ({:+.2}%)",
@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let btc = crypto::coin("bitcoin", "usd").await?;
     assert_eq!(btc.id, "bitcoin");
     assert_eq!(btc.symbol.to_uppercase(), "BTC");
-    let price = btc.current_price.unwrap_or(0.0);
+    let price = btc.price.unwrap_or(0.0);
     assert!(price > 0.0, "BTC price should be positive");
     println!("Bitcoin: ${:.2}", price);
     Ok(())
@@ -72,11 +72,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `id` | `String` | CoinGecko coin ID (e.g., `"bitcoin"`) |
 | `symbol` | `String` | Ticker symbol in uppercase (e.g., `"BTC"`) |
 | `name` | `String` | Full coin name (e.g., `"Bitcoin"`) |
-| `current_price` | `Option<f64>` | Current price in the requested currency |
+| `price` | `Option<f64>` | Current price in the requested currency |
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = highest) |
-| `price_change_percentage_24h` | `Option<f64>` | 24-hour price change percentage |
-| `total_volume` | `Option<f64>` | 24-hour trading volume |
+| `change_percent_24h` | `Option<f64>` | 24-hour price change percentage |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
@@ -94,11 +94,11 @@ let coin: CoinQuote = serde_json::from_value(serde_json::json!({
     "id": "bitcoin",
     "symbol": "BTC",
     "name": "Bitcoin",
-    "current_price": 67234.50,
+    "price": 67234.50,
     "market_cap": 1_325_000_000_000.0,
     "market_cap_rank": 1,
-    "price_change_percentage_24h": 2.35,
-    "total_volume": 28_400_000_000.0,
+    "change_percent_24h": 2.35,
+    "volume_24h": 28_400_000_000.0,
     "circulating_supply": 19_700_000.0,
     "image": "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
 }))
@@ -108,24 +108,24 @@ fn verify_coin_quote_fields(c: CoinQuote) {
     let _: String = c.id;
     let _: String = c.symbol;
     let _: String = c.name;
-    let _: Option<f64> = c.current_price;
+    let _: Option<f64> = c.price;
     let _: Option<f64> = c.market_cap;
     let _: Option<u32> = c.market_cap_rank;
-    let _: Option<f64> = c.price_change_percentage_24h;
-    let _: Option<f64> = c.total_volume;
+    let _: Option<f64> = c.change_percent_24h;
+    let _: Option<f64> = c.volume_24h;
     let _: Option<f64> = c.circulating_supply;
     let _: Option<String> = c.image;
 }
 verify_coin_quote_fields(coin.clone());
 
 println!("id = {}, symbol = {}", coin.id, coin.symbol);
-println!("current_price = {:?}", coin.current_price);
+println!("price = {:?}", coin.price);
 println!("market_cap_rank = {:?}", coin.market_cap_rank);
 ```
 
 ```text soothfast-output
 id = bitcoin, symbol = BTC
-current_price = Some(67234.5)
+price = Some(67234.5)
 market_cap_rank = Some(1)
 ```
 
@@ -177,8 +177,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:bind finance_query::CryptoQuote -->
-`quote` returns a [`CryptoQuote`](https://docs.rs/finance-query/latest/finance_query/struct.CryptoQuote.html)
-where the price field is `price` (not `current_price`):
+`quote` returns a [`CryptoQuote`](https://docs.rs/finance-query/latest/finance_query/struct.CryptoQuote.html):
 <!-- /soothfast:bind -->
 
 ```rust capture-output feature=crypto covers=finance_query::CryptoQuote

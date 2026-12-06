@@ -390,10 +390,10 @@ type GqlCoinQuote {
 	id: String!
 	symbol: String!
 	name: String!
-	currentPrice: Float
+	price: Float
 	marketCap: Float
-	priceChangePercentage24H: Float
-	totalVolume: Float
+	changePercent24h: Float
+	volume24h: Float
 	circulatingSupply: Float
 	image: String
 	marketCapRank: Int
@@ -1532,7 +1532,7 @@ type GqlGlobalCryptoStats {
 	totalVolumeUsd: Float
 	btcDominance: Float
 	ethDominance: Float
-	marketCapChangePercentage24HUsd: Float
+	marketCapChangePercent24hUsd: Float
 }
 
 type GqlGradeChange {

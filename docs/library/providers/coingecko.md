@@ -25,8 +25,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let top = crypto::coins("usd", 10).await?;
 
     for coin in &top {
-        let price   = coin.current_price.unwrap_or(0.0);
-        let change  = coin.price_change_percentage_24h.unwrap_or(0.0);
+        let price   = coin.price.unwrap_or(0.0);
+        let change  = coin.change_percent_24h.unwrap_or(0.0);
         let rank    = coin.market_cap_rank.unwrap_or(0);
         println!("#{} {} ({}): ${:.2} ({:+.2}%)", rank, coin.name, coin.symbol, price, change);
     }
@@ -49,7 +49,7 @@ use finance_query::crypto;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Look up by CoinGecko ID
     let btc = crypto::coin("bitcoin", "usd").await?;
-    println!("Bitcoin: ${:.2}", btc.current_price.unwrap_or(0.0));
+    println!("Bitcoin: ${:.2}", btc.price.unwrap_or(0.0));
 
     let eth = crypto::coin("ethereum", "usd").await?;
     let mktcap = eth.market_cap.unwrap_or(0.0);
@@ -81,11 +81,11 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 | `id` | `String` | CoinGecko ID (e.g., `"bitcoin"`) |
 | `symbol` | `String` | Ticker symbol in uppercase (e.g., `"BTC"`) |
 | `name` | `String` | Full coin name (e.g., `"Bitcoin"`) |
-| `current_price` | `Option<f64>` | Current price in the requested currency |
+| `price` | `Option<f64>` | Current price in the requested currency |
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = largest) |
-| `price_change_percentage_24h` | `Option<f64>` | 24-hour price change (%) |
-| `total_volume` | `Option<f64>` | 24-hour trading volume |
+| `change_percent_24h` | `Option<f64>` | 24-hour price change (%) |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
