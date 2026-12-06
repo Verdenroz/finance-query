@@ -4,8 +4,35 @@ use std::sync::Arc;
 
 use super::*;
 use crate::error::Result;
+use crate::models::discovery::reference::SymbolDetails;
 use finance_query_base::support::config::ClientConfig;
 use finance_query_yahoo::adapters::yahoo::session::LazySession;
+use finance_query_yahoo::providers::yahoo::YahooProvider;
+
+/// Fills the EDGAR-only fields of Yahoo's symbol details. A symbol EDGAR cannot
+/// resolve, or EDGAR left uninitialized, keeps the Yahoo-only result.
+fn edgar_details(
+    symbol: String,
+    mut details: SymbolDetails,
+) -> futures::future::BoxFuture<'static, SymbolDetails> {
+    Box::pin(async move {
+        match finance_query_edgar::adapters::edgar::submissions_for_symbol(&symbol).await {
+            Ok(subs) => {
+                details.cik = subs.cik;
+                details.sic_code = subs.sic;
+                details.sic_description = subs.sic_description;
+            }
+            Err(err) => {
+                tracing::debug!(target: log_target!(), "no EDGAR submissions for {symbol}: {err}");
+            }
+        }
+        details
+    })
+}
+
+fn yahoo_provider(session: Arc<LazySession>) -> YahooProvider {
+    YahooProvider::new(session).with_details_hook(edgar_details)
+}
 
 pub(crate) fn yahoo_factory(
     config: &ClientConfig,
@@ -13,18 +40,15 @@ pub(crate) fn yahoo_factory(
 ) -> Result<Arc<dyn ProviderAdapter>> {
     let session = Arc::new(LazySession::new(config.clone()));
     extensions.insert(Arc::clone(&session));
-    Ok(Arc::new(
-        finance_query_yahoo::providers::yahoo::YahooProvider::new(session),
-    ))
+    Ok(Arc::new(yahoo_provider(session)))
 }
 
 /// A set over an already-open Yahoo session. FRED rides along uninitialized so
 /// `calendar()` can merge release dates without requiring a key.
 pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     #[allow(unused_mut)]
-    let mut providers: Vec<Arc<dyn ProviderAdapter>> = vec![Arc::new(
-        finance_query_yahoo::providers::yahoo::YahooProvider::new(Arc::clone(&session)),
-    )];
+    let mut providers: Vec<Arc<dyn ProviderAdapter>> =
+        vec![Arc::new(yahoo_provider(Arc::clone(&session)))];
     #[cfg(feature = "fred")]
     providers.push(Arc::new(finance_query_fred::providers::fred::FredProvider));
     let mut extensions = Extensions::new();
@@ -65,6 +89,20 @@ mod tests {
         assert!(injected.adapter(Provider::Edgar).is_some());
         let explicit = built(&[Provider::Yahoo, Provider::Edgar]).await.unwrap();
         assert!(explicit.adapter(Provider::Edgar).is_some());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires network access"]
+    async fn fetches_symbol_details_composed_with_live_edgar() {
+        use finance_query_base::providers::DiscoveryProvider;
+
+        let _ = finance_query_edgar::adapters::edgar::init("test@example.com");
+        let provider = yahoo_provider(Arc::new(LazySession::new(ClientConfig::default())));
+        let details = provider.fetch_symbol_details("AAPL").await.unwrap();
+        assert_eq!(details.name.as_deref(), Some("Apple Inc."));
+        assert_eq!(details.cik.as_deref(), Some("0000320193"));
+        assert!(details.sic_description.is_some());
+        assert!(details.list_date.is_none());
     }
 
     #[cfg(feature = "fred")]
