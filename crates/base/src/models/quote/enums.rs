@@ -38,6 +38,10 @@ macro_rules! wire_enum {
             type Err = std::convert::Infallible;
 
             fn from_str(s: &str) -> Result<Self, Self::Err> {
+                match s {
+                    $($wire => return Ok(Self::$variant),)+
+                    _ => {}
+                }
                 $(if same_word(s, $wire) {
                     return Ok(Self::$variant);
                 })+
@@ -53,8 +57,21 @@ macro_rules! wire_enum {
 
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let s = <std::borrow::Cow<'de, str>>::deserialize(deserializer)?;
-                Ok(s.parse().unwrap_or(Self::Unknown))
+                struct WireVisitor;
+
+                impl serde::de::Visitor<'_> for WireVisitor {
+                    type Value = $name;
+
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str("a string")
+                    }
+
+                    fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<$name, E> {
+                        Ok(s.parse().unwrap_or($name::Unknown))
+                    }
+                }
+
+                deserializer.deserialize_str(WireVisitor)
             }
         }
 
