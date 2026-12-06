@@ -13,7 +13,7 @@ use crate::graphql::pagination::{self, Page};
 /// are camelCase.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCoinQuote {
     pub id: String,
     pub symbol: String,
@@ -33,7 +33,7 @@ pub struct GqlCoinQuote {
 /// same no-serde-rename rule as [`GqlCoinQuote`].
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTrendingCoin {
     pub id: Option<String>,
     pub symbol: Option<String>,
@@ -47,7 +47,7 @@ pub struct GqlTrendingCoin {
 /// discovery shape, here populated from CoinGecko's coin universe.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlSymbolMatch {
     pub symbol: String,
     pub id: Option<String>,
@@ -66,7 +66,7 @@ pub struct GqlSymbolMatch {
 /// Mirrors `finance_query::crypto::GlobalCryptoStats`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlGlobalCryptoStats {
     pub active_cryptocurrencies: Option<u32>,
     pub markets: Option<u32>,
@@ -81,6 +81,7 @@ pub struct GqlGlobalCryptoStats {
 /// One chain's share of a protocol's TVL.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlChainAllocation {
     pub chain: String,
     pub tvl: f64,
@@ -89,6 +90,7 @@ pub struct GqlChainAllocation {
 /// A DeFi protocol's total value locked, provider-routed (DefiLlama, keyless).
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlProtocolTvl {
     pub slug: String,
     pub name: Option<String>,
@@ -105,6 +107,7 @@ pub struct GqlProtocolTvl {
 /// One point on a protocol's TVL history.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTvlPoint {
     pub timestamp: i64,
     pub tvl: f64,

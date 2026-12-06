@@ -10,11 +10,11 @@ pub fn main() {
         "symbol": "BTC",
         "name": "Bitcoin",
         "price": 67234.50,
-        "market_cap": 1_325_000_000_000.0,
-        "market_cap_rank": 1,
-        "change_percent_24h": 2.35,
-        "volume_24h": 28_400_000_000.0,
-        "circulating_supply": 19_700_000.0,
+        "marketCap": 1_325_000_000_000.0,
+        "marketCapRank": 1,
+        "changePercent24h": 2.35,
+        "volume24h": 28_400_000_000.0,
+        "circulatingSupply": 19_700_000.0,
         "image": "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
     }))
     .unwrap();
