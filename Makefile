@@ -209,6 +209,9 @@ prod: ## Start production stack (docker compose -f ... -f docker-compose.prod.ym
 # Version bumping
 # =============================================================================
 
+publish-crates: ## Publish unpublished library crates to crates.io by hand (DRY_RUN=1 to package only)
+	@bash .github/scripts/publish_crates.sh $(if $(DRY_RUN),--dry-run)
+
 bump: soothfast-cli ## Bump version for the whole workspace (usage: make bump VERSION=x.y.z)
 ifndef VERSION
 	$(error VERSION is required. Usage: make bump VERSION=x.y.z)
