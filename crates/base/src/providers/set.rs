@@ -5,12 +5,11 @@ use std::sync::Arc;
 
 use futures::stream::StreamExt;
 
+use super::Extensions;
 use super::adapter::ProviderAdapter;
 use super::health::HealthTracker;
 use super::retry::RetryPolicy;
 use super::{Capability, Fetch, Provider, ProviderHealth, Routes};
-use crate::adapters::yahoo::client::YahooClient;
-use crate::adapters::yahoo::session::LazySession;
 use crate::error::{FinanceError, Result};
 
 /// Not part of the stable public API — exposed only so `benches/soothfast.rs`
@@ -19,7 +18,7 @@ use crate::error::{FinanceError, Result};
 #[doc(hidden)]
 pub struct ProviderSet {
     providers: Vec<Arc<dyn ProviderAdapter>>,
-    yahoo_session: Option<Arc<LazySession>>,
+    extensions: Extensions,
     routes: Routes,
     /// Opt-in retry policy. `None` (the default) preserves the prior
     /// behavior exactly: a `RateLimited` error is treated like any
@@ -40,7 +39,7 @@ impl std::fmt::Debug for ProviderSet {
                 "providers",
                 &self.providers.iter().map(|p| p.id()).collect::<Vec<_>>(),
             )
-            .field("has_yahoo_session", &self.yahoo_session.is_some())
+            .field("extensions", &self.extensions)
             .field("routes", &self.routes)
             .finish()
     }
@@ -53,7 +52,7 @@ impl ProviderSet {
     pub fn new(providers: Vec<Arc<dyn ProviderAdapter>>, routes: Routes) -> Self {
         Self {
             providers,
-            yahoo_session: None,
+            extensions: Extensions::new(),
             routes,
             retry_policy: None,
             api_keys: Arc::new(crate::adapters::keys::KeyMap::new()),
@@ -61,12 +60,17 @@ impl ProviderSet {
         }
     }
 
-    /// Attach the shared Yahoo session that `Ticker::client_handle` and logo
-    /// fetching reach for. `LazySession` is crate-private, so this cannot be
-    /// part of the public constructor.
-    pub(crate) fn with_yahoo_session(mut self, session: Option<Arc<LazySession>>) -> Self {
-        self.yahoo_session = session;
+    /// Attach the values provider factories shared with this set.
+    #[doc(hidden)]
+    pub fn with_extensions(mut self, extensions: Extensions) -> Self {
+        self.extensions = extensions;
         self
+    }
+
+    /// The shared value of type `T` attached with [`with_extensions`](Self::with_extensions).
+    #[doc(hidden)]
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<Arc<T>> {
+        self.extensions.get::<T>()
     }
 
     /// Scope API keys to this set rather than the process-global singletons.
@@ -416,18 +420,5 @@ impl ProviderSet {
     #[doc(hidden)]
     pub fn adapter(&self, id: super::Provider) -> Option<&Arc<dyn ProviderAdapter>> {
         self.providers.iter().find(|p| p.id() == id)
-    }
-
-    pub(crate) fn yahoo_session(&self) -> Result<Arc<LazySession>> {
-        self.yahoo_session.as_ref().map(Arc::clone).ok_or_else(|| {
-            FinanceError::NoProviderAvailable {
-                operation: Capability::QUOTE,
-                candidates: vec![Provider::Yahoo],
-            }
-        })
-    }
-
-    pub(crate) async fn first_yahoo(&self) -> Result<Arc<YahooClient>> {
-        self.yahoo_session()?.client().await
     }
 }

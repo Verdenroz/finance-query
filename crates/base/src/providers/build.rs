@@ -15,8 +15,7 @@ pub fn needs_edgar_injection(ids: &[Provider]) -> bool {
     !ids.contains(&Provider::Edgar)
 }
 
-pub type Factory =
-    fn(&ClientConfig, &mut Option<Arc<LazySession>>) -> Result<Arc<dyn ProviderAdapter>>;
+pub type Factory = fn(&ClientConfig, &mut Extensions) -> Result<Arc<dyn ProviderAdapter>>;
 
 #[macro_export]
 #[doc(hidden)]
@@ -29,15 +28,15 @@ pub use crate::plain;
 
 pub fn yahoo_factory(
     config: &ClientConfig,
-    yahoo_session: &mut Option<Arc<LazySession>>,
+    extensions: &mut Extensions,
 ) -> Result<Arc<dyn ProviderAdapter>> {
     let session = Arc::new(LazySession::new(config.clone()));
-    *yahoo_session = Some(Arc::clone(&session));
+    extensions.insert(Arc::clone(&session));
     Ok(Arc::new(yahoo::YahooProvider::new(session)))
 }
 
 /// The providers the core crate ships. Yahoo shares its lazy session with the
-/// set, so factories receive the slot.
+/// set, so factories receive the extension slot.
 pub const BUILTIN: &[(Provider, Factory)] = &[
     (Provider::Yahoo, yahoo_factory),
     #[cfg(feature = "fred")]
@@ -80,7 +79,9 @@ pub fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
         vec![Arc::new(yahoo::YahooProvider::new(Arc::clone(&session)))];
     #[cfg(feature = "fred")]
     providers.push(Arc::new(fred::FredProvider));
-    ProviderSet::new(providers, Routes::new(Fetch::Sequential)).with_yahoo_session(Some(session))
+    let mut extensions = Extensions::new();
+    extensions.insert(session);
+    ProviderSet::new(providers, Routes::new(Fetch::Sequential)).with_extensions(extensions)
 }
 
 #[cfg(feature = "fred")]
@@ -91,7 +92,7 @@ pub fn solo_set(
     id: Provider,
     cap: Capability,
 ) -> Result<ProviderSet> {
-    let adapter = factory_for(registry, id)?(&ClientConfig::default(), &mut None)?;
+    let adapter = factory_for(registry, id)?(&ClientConfig::default(), &mut Extensions::new())?;
     Ok(ProviderSet::new(
         vec![adapter],
         Routes::new(Fetch::Sequential).route(cap, [id]),
@@ -106,9 +107,9 @@ pub async fn build_providers(
     registry: &[(Provider, Factory)],
 ) -> Result<ProviderSet> {
     let mut providers: Vec<Arc<dyn ProviderAdapter>> = Vec::new();
-    let mut yahoo_session: Option<Arc<LazySession>> = None;
+    let mut extensions = Extensions::new();
     for &id in ids {
-        let adapter = factory_for(registry, id)?(config, &mut yahoo_session)?;
+        let adapter = factory_for(registry, id)?(config, &mut extensions)?;
         adapter.initialize().await?;
         providers.push(adapter);
     }
@@ -135,7 +136,7 @@ pub async fn build_providers(
             }
         }
     }
-    Ok(ProviderSet::new(providers, routes).with_yahoo_session(yahoo_session))
+    Ok(ProviderSet::new(providers, routes).with_extensions(extensions))
 }
 
 #[cfg(test)]

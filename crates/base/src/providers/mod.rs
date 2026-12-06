@@ -31,6 +31,7 @@ pub use retry::RetryPolicy;
 
 pub mod build;
 mod convert;
+mod extensions;
 mod operation;
 mod page;
 pub mod routes;
@@ -42,8 +43,9 @@ pub mod stock_listing;
 #[cfg(feature = "fred")]
 pub use build::solo_set;
 pub use build::{BUILTIN, build_providers, shared_yahoo_set};
-#[allow(unused_imports)] // each is used only by a feature-gated provider bridge
 pub use convert::{build_financial_statement, build_options, range_to_dates};
+#[allow(unused_imports)] // each is used only by a feature-gated provider bridge
+pub use extensions::Extensions;
 pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;
