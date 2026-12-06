@@ -176,7 +176,7 @@ impl AlertCondition {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AlertRule {
-    /// Symbol this rule watches (matched against `PriceUpdate::id`).
+    /// Symbol this rule watches (matched against `PriceUpdate::symbol`).
     pub symbol: String,
     /// Predicate to evaluate.
     pub condition: AlertCondition,

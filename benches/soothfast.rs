@@ -90,7 +90,7 @@ use finance_query::{
     MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
     Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
     ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
-    TrendingQuote, analyze_sentiment,
+    TrendingQuote, analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -1910,12 +1910,12 @@ fn risk_tracking_error(series: &(Vec<f64>, Vec<f64>)) {
 
 #[fixture]
 fn make_price_update() -> PriceUpdate {
-    PriceUpdate {
+    init!(PriceUpdate {
         symbol: "AAPL".to_string(),
         price: 175.5,
         timestamp_ms: Some(1_774_040_720_000),
-        currency: "USD".to_string(),
-        exchange: "NMS".to_string(),
+        currency: Some("USD".to_string()),
+        exchange: Some("NMS".to_string()),
         quote_type: QuoteType::Equity,
         market_hours: MarketHoursType::RegularMarket,
         change_percent: 1.23,
@@ -1923,13 +1923,13 @@ fn make_price_update() -> PriceUpdate {
         day_high: 176.2,
         day_low: 174.1,
         change: 2.15,
-        short_name: "Apple Inc.".to_string(),
+        short_name: Some("Apple Inc.".to_string()),
         expiration: None,
         open_price: 173.8,
         previous_close: 173.35,
         strike_price: None,
         underlying_symbol: None,
-        open_interest: 0.0,
+        open_interest: None,
         option_type: OptionType::Call,
         mini_option: false,
         last_size: 100.0,
@@ -1940,11 +1940,11 @@ fn make_price_update() -> PriceUpdate {
         price_hint: 2,
         vol_24hr: 0.0,
         vol_all_currencies: 0.0,
-        from_currency: String::new(),
-        last_market: String::new(),
+        from_currency: None,
+        last_market: None,
         circulating_supply: 0.0,
         market_cap: 2_700_000_000_000.0,
-    }
+    })
 }
 
 #[fixture]
