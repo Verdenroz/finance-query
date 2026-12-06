@@ -65,7 +65,7 @@ read the renamed fields must update; none are aliased.
   `gradeDate`, and the EPS revision counts are `upLast7d`, `upLast30d`,
   `downLast7d`, `downLast30d` and `downLast90d`. GraphQL fields change the
   same way (#957).
-- **News `publishedAt` is an integer** of epoch seconds where it was an
+- **News `published_at` is an integer** of epoch seconds where it was an
   RFC 3339 string (#956).
 - **`/v2/fred/treasury-yields`** returns `YYYY-MM-DD` dates oldest first.
   GraphQL stays newest first (#759).
