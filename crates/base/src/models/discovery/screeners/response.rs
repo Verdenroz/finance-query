@@ -1,4 +1,5 @@
 use super::quote::ScreenerQuote;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Raw response structure from Yahoo Finance screener API (predefined screeners)
@@ -67,7 +68,7 @@ struct RawCustomResult {
 /// ```
 ///
 /// This removes Yahoo Finance's nested wrapper structure and internal metadata.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ScreenerResults {

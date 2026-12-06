@@ -10,7 +10,6 @@ use std::ops::Deref;
 /// indexing, and adds `.to_dataframe()` when the `dataframe` feature is enabled.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-#[non_exhaustive]
 pub struct GroupedBars(pub Vec<(String, Candle)>);
 
 impl Deref for GroupedBars {

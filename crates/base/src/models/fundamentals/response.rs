@@ -3,6 +3,7 @@
 //! Flattened, user-friendly financial statement response.
 
 use crate::constants::{Frequency, StatementType};
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -26,7 +27,7 @@ use std::collections::BTreeMap;
 ///   }
 /// }
 /// ```
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FinancialStatement {

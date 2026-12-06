@@ -1,9 +1,10 @@
 //! Maximum drawdown analysis.
 
 use crate::models::chart::Candle;
+use finance_query_derive::Init;
 
 /// Maximum drawdown result.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Init)]
 #[non_exhaustive]
 pub struct DrawdownResult {
     /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30% loss from peak)

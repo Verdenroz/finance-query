@@ -13,7 +13,6 @@ use std::ops::Deref;
 /// acting like a `Vec<SearchNews>` for iteration, indexing, etc.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-#[non_exhaustive]
 pub struct SearchNewsList(pub Vec<SearchNews>);
 
 impl Deref for SearchNewsList {

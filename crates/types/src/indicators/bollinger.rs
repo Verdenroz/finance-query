@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 /// Bollinger Bands result containing upper, middle, and lower bands.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct BollingerBands {
     /// Upper band (SMA + std_dev * multiplier)
     pub upper: Vec<Option<f64>>,

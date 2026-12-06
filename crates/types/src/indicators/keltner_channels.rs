@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Keltner Channels calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct KeltnerChannelsResult {
     /// Upper channel
     pub upper: Vec<Option<f64>>,

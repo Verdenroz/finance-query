@@ -1,8 +1,9 @@
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Cash flow statement history (annual statements)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CashflowStatementHistory {
@@ -16,7 +17,7 @@ pub struct CashflowStatementHistory {
 }
 
 /// Cash flow statement history (quarterly statements)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CashflowStatementHistoryQuarterly {

@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 /// MACD calculation result containing the MACD line, signal line, and histogram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct MacdResult {
     /// MACD line (fast EMA - slow EMA)
     pub macd_line: Vec<Option<f64>>,

@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Donchian Channels calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct DonchianChannelsResult {
     /// Upper channel
     pub upper: Vec<Option<f64>>,

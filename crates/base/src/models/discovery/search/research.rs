@@ -12,7 +12,6 @@ use std::ops::Deref;
 /// acting like a `Vec<ResearchReport>` for iteration, indexing, etc.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-#[non_exhaustive]
 pub struct ResearchReports(pub Vec<ResearchReport>);
 
 impl Deref for ResearchReports {

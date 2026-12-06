@@ -12,7 +12,6 @@ use std::ops::Deref;
 /// acting like a `Vec<SearchQuote>` for iteration, indexing, etc.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-#[non_exhaustive]
 pub struct SearchQuotes(pub Vec<SearchQuote>);
 
 impl Deref for SearchQuotes {

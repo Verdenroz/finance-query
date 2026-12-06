@@ -1,5 +1,6 @@
 use super::contract::{Contracts, OptionContract};
 use crate::Provider;
+use finance_query_derive::Init;
 /// Options Response module
 ///
 /// Handles parsing of Yahoo Finance options API responses.
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Note: While this type is public for return values, users should not manually construct it.
 /// Use `Ticker::options()` to obtain options data.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Options {

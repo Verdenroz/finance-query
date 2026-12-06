@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Aroon calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct AroonResult {
     /// Aroon Up line
     pub aroon_up: Vec<Option<f64>>,

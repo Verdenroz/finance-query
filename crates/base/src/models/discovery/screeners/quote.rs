@@ -1,4 +1,5 @@
 use crate::models::quote::FormattedValue;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Quote data from a Yahoo Finance screener
@@ -6,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// This struct contains the fields returned by Yahoo Finance's predefined
 /// screener endpoint. It includes comprehensive quote data for filtering
 /// and displaying screened stocks/funds.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]

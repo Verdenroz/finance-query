@@ -1,9 +1,10 @@
 //! Exchange models for Yahoo Finance supported exchanges.
 
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Information about a supported exchange.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

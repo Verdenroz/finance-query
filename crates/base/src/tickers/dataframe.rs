@@ -633,12 +633,20 @@ mod tests {
         use crate::tickers::BatchIndicatorsResponse;
 
         let mut batch = BatchIndicatorsResponse::with_capacity(2);
-        let mut msft = IndicatorsSummary::default();
-        msft.sma_10 = Some(2.0);
-        batch.indicators.insert("MSFT".into(), msft);
-        let mut aapl = IndicatorsSummary::default();
-        aapl.sma_10 = Some(1.0);
-        batch.indicators.insert("AAPL".into(), aapl);
+        batch.indicators.insert(
+            "MSFT".into(),
+            crate::init!(IndicatorsSummary {
+                sma_10: Some(2.0),
+                ..Default::default()
+            }),
+        );
+        batch.indicators.insert(
+            "AAPL".into(),
+            crate::init!(IndicatorsSummary {
+                sma_10: Some(1.0),
+                ..Default::default()
+            }),
+        );
         let df = batch.to_dataframe().unwrap();
 
         assert_eq!(names(&df)[..2], ["symbol", "sma_10"]);
