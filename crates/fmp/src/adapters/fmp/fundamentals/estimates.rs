@@ -57,7 +57,7 @@ pub struct AnalystEstimateDTO {
     pub number_analysts_estimated_eps: Option<i32>,
 }
 
-impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
+impl From<AnalystEstimateDTO> for crate::models::fundamentals::AnalystEstimate {
     fn from(d: AnalystEstimateDTO) -> Self {
         let AnalystEstimateDTO {
             symbol,
@@ -118,7 +118,7 @@ pub struct AnalystRecommendationDTO {
     pub analyst_ratings_strong_sell: Option<i32>,
 }
 
-impl From<AnalystRecommendationDTO> for crate::finance::AnalystRecommendation {
+impl From<AnalystRecommendationDTO> for crate::models::fundamentals::AnalystRecommendation {
     fn from(d: AnalystRecommendationDTO) -> Self {
         let AnalystRecommendationDTO {
             symbol,
