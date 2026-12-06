@@ -18,7 +18,7 @@ pub mod cache {
 
 /// Economic-release calendar events.
 pub mod calendar {
-    pub use crate::models::calendar::release::build_economic_events;
+    pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};
 }
 
 /// Response builders shared by the provider bridges and the handles.

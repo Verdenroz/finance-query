@@ -119,7 +119,15 @@ pub mod polygon {
 }
 
 #[cfg(feature = "fred")]
-pub use finance_query_base::fred;
+pub mod fred {
+    //! FRED economic data API (requires `fred` feature).
+    //!
+    //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
+    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
+    pub use finance_query_fred::adapters::fred::{
+        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
+    };
+}
 
 #[cfg(feature = "crypto")]
 pub mod crypto {

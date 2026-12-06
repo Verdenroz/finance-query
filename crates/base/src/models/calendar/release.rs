@@ -63,7 +63,7 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
 /// of 3+ consecutive calendar days for the same release is a phantom fill and
 /// is discarded. Isolated dates and 2-day adjacencies are kept, so the filter
 /// is independent of the calendar window size.
-pub(crate) fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
+pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
     use std::collections::{HashMap, HashSet};
 
     let day = |r: &ReleaseDate| parse_iso_date(&r.date).map(|ts| ts.div_euclid(86_400));

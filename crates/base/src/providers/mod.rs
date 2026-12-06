@@ -9,8 +9,6 @@ pub(crate) mod retry;
 pub mod mock;
 
 pub mod edgar;
-#[cfg(feature = "fred")]
-pub mod fred;
 pub mod local_exchanges;
 pub mod market_calendar;
 pub(crate) mod types;
@@ -41,9 +39,7 @@ pub mod statement_metrics;
 mod stock_bars;
 pub mod stock_listing;
 
-#[cfg(feature = "fred")]
-pub use build::solo_set;
-pub use build::{BUILTIN, build_providers, shared_yahoo_set};
+pub use build::build_providers;
 pub use convert::{build_financial_statement, build_options, range_to_dates};
 #[allow(unused_imports)] // each is used only by a feature-gated provider bridge
 pub use extensions::Extensions;
