@@ -963,6 +963,19 @@ impl Ticker {
         )
     }
 
+    /// Score this symbol from the sentiment insights on its recent news via the
+    /// configured [`Capability::CORPORATE`] provider (currently Polygon only).
+    /// Distinct from `news_sentiment`, which scores headlines offline.
+    pub async fn symbol_sentiment(&self) -> Result<crate::models::sentiment::SymbolSentiment> {
+        ticker_fetch!(
+            self,
+            CORPORATE,
+            as_corporate,
+            SymbolSentiment,
+            fetch_symbol_sentiment
+        )
+    }
+
     /// Fetch the company's identity/classification profile via the
     /// configured [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     pub async fn company_profile(&self) -> Result<crate::models::fundamentals::CompanyProfile> {

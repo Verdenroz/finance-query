@@ -133,9 +133,8 @@ pub mod polygon {
     //!
     //! REST operations route through [`Providers`](crate::Providers) and
     //! Polygon's real-time channels through
-    //! [`streaming`](crate::streaming). [`symbol_sentiment`] is the one call
-    //! only Polygon serves; the adapter's raw response types stay internal.
-    pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
+    //! [`streaming`](crate::streaming). Only key configuration is exposed
+    //! here; the adapter's raw response types stay internal.
     pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
 }
 
