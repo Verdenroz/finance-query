@@ -182,4 +182,4 @@ security: pin GitHub Actions to commit SHAs
 
 Releases are managed by the project maintainer. If you believe a bug fix warrants a release, comment on the relevant issue.
 
-Library releases (`finance-query` crate) follow semver and are published automatically via CI when a version tag is pushed. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
+Library releases (`finance-query` crate) follow semver and are published automatically via CI when a version tag is pushed. A crate that is new to crates.io cannot take its first publish from CI's trusted publishing, so the maintainer publishes it once by hand from the release commit before tagging: `make publish-crates DRY_RUN=1`, then `make publish-crates`. The script skips versions already on crates.io and waits out the new-crate rate limit (five at once, then one every ten minutes), and the tag workflow publishes whatever is left. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
