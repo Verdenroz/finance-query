@@ -1068,16 +1068,13 @@ Portfolio frames list symbols in the order the symbols were passed to the engine
 Indicator results hold one series per field, so their frames have one row per bar. Series shorter than the longest are padded with trailing nulls. There is no timestamp column, so `hstack` the frame onto the candle frame it was computed from.
 
 ```rust feature=dataframe,indicators
-use finance_query::MacdResult;
+use finance_query::indicators::macd;
 
-let macd = MacdResult {
-    macd_line: vec![None, Some(1.0), Some(1.5)],
-    signal_line: vec![None, None, Some(1.2)],
-    histogram: vec![None, None, Some(0.3)],
-};
+let closes: Vec<f64> = (1..=40).map(f64::from).collect();
+let result = macd(&closes, 12, 26, 9).unwrap();
 
-let df = macd.to_dataframe().unwrap();
-assert_eq!(df.height(), 3);
+let df = result.to_dataframe().unwrap();
+assert_eq!(df.height(), 40);
 println!("{:?}", df.get_column_names());
 ```
 
