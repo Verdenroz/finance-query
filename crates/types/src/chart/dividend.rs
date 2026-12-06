@@ -3,10 +3,9 @@ use serde::{Deserialize, Serialize};
 
 /// Public dividend data
 ///
-/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
-/// Obtain it via `Ticker::dividends()`.
+/// Build one with `init!`, or obtain it via `Ticker::dividends()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),

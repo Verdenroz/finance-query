@@ -260,3 +260,21 @@ async fn commitments_of_traders_reach_a_custom_provider() {
 
     assert_eq!(cot.symbol, "GC=F");
 }
+
+#[test]
+fn a_custom_provider_builds_dividends_with_init() {
+    use crate::models::chart::Dividend;
+
+    let events = ChartEvents::from_parts(
+        vec![init!(Dividend {
+            timestamp: 7,
+            amount: 0.5,
+            provider_id: Some(Provider::custom("acme")),
+            ..Dividend::default()
+        })],
+        Vec::new(),
+        Vec::new(),
+    );
+
+    assert_eq!(events.to_dividends()[0].amount, 0.5);
+}

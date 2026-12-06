@@ -32,6 +32,7 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "market_calendar",
     "mock",
     "operation",
+    "options",
     "page",
     "retry",
     "routes",
