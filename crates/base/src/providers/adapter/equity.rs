@@ -226,7 +226,7 @@ pub trait FundamentalsProvider: ProviderCore {
         &self,
         _symbol: &str,
         _frequency: crate::Frequency,
-    ) -> Result<Vec<crate::finance::AnalystEstimate>> {
+    ) -> Result<Vec<crate::models::fundamentals::AnalystEstimate>> {
         Err(self.not_supported(Operation::AnalystEstimates))
     }
 
@@ -236,7 +236,7 @@ pub trait FundamentalsProvider: ProviderCore {
     async fn fetch_analyst_recommendations(
         &self,
         _symbol: &str,
-    ) -> Result<Vec<crate::finance::AnalystRecommendation>> {
+    ) -> Result<Vec<crate::models::fundamentals::AnalystRecommendation>> {
         Err(self.not_supported(Operation::AnalystRecommendations))
     }
 }
@@ -331,7 +331,7 @@ pub trait FilingsProvider: ProviderCore {
         &self,
         _symbol: &str,
         _limit: u32,
-    ) -> Result<Vec<crate::finance::InsiderTransaction>> {
+    ) -> Result<Vec<crate::models::corporate::insider_trade::InsiderTransaction>> {
         Err(self.not_supported(Operation::InsiderTransactions))
     }
 

@@ -1,4 +1,6 @@
 use super::governance::{EmployeeCount, ExecutiveCompensation};
+#[cfg(feature = "fmp")]
+use super::insider_trade::InsiderTransaction;
 use super::press_release::PressRelease;
 use super::transcript::*;
 use super::*;
@@ -905,4 +907,29 @@ fn missing_transcript_times_are_null() {
     let df = TranscriptMetadata::vec_to_dataframe(&metadata).unwrap();
     assert_eq!(df.column("date").unwrap().null_count(), 1);
     assert_eq!(df.column("updated").unwrap().null_count(), 1);
+}
+
+#[cfg(feature = "fmp")]
+#[test]
+fn insider_transaction_columns() {
+    let row: InsiderTransaction = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "filing_date:date",
+        "transaction_date:date",
+        "reporting_name:str",
+        "transaction_type:str",
+        "securities_transacted:f64",
+        "price:f64",
+        "securities_owned:f64",
+        "type_of_owner:str",
+        "link:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <InsiderTransaction>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
 }

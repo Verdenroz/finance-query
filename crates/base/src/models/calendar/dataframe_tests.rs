@@ -107,3 +107,44 @@ fn market_entry_frame_expands_the_payload() {
     );
     assert_eq!(df.column("time_of_day").unwrap().null_count(), 2);
 }
+
+#[cfg(feature = "alphavantage")]
+#[test]
+fn earnings_calendar_entry_columns() {
+    let row: EarningsCalendarEntry = serde_json::from_value(json!({"symbol": "x"})).unwrap();
+    let expected = [
+        "symbol:str",
+        "name:str",
+        "report_date:date",
+        "fiscal_date_ending:date",
+        "estimate:f64",
+        "currency:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <EarningsCalendarEntry>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
+}
+
+#[cfg(feature = "alphavantage")]
+#[test]
+fn ipo_calendar_entry_columns() {
+    let row: IpoCalendarEntry = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "name:str",
+        "ipo_date:date",
+        "price_range:str",
+        "exchange:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <IpoCalendarEntry>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
+}

@@ -648,7 +648,7 @@ pub struct EarningsCalendarEntryDTO {
     pub currency: Option<String>,
 }
 
-impl From<EarningsCalendarEntryDTO> for crate::finance::EarningsCalendarEntry {
+impl From<EarningsCalendarEntryDTO> for crate::models::calendar::EarningsCalendarEntry {
     fn from(d: EarningsCalendarEntryDTO) -> Self {
         init!(Self {
             symbol: d.symbol,
@@ -677,7 +677,7 @@ pub struct IpoCalendarEntryDTO {
     pub exchange: Option<String>,
 }
 
-impl From<IpoCalendarEntryDTO> for crate::finance::IpoCalendarEntry {
+impl From<IpoCalendarEntryDTO> for crate::models::calendar::IpoCalendarEntry {
     fn from(d: IpoCalendarEntryDTO) -> Self {
         init!(Self {
             symbol: d.symbol,
