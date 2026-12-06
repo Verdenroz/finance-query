@@ -116,10 +116,15 @@ pub struct GqlEpsTrend {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEpsRevisions {
+    #[graphql(name = "upLast7d")]
     pub up_last_7d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "upLast30d")]
     pub up_last_30d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast7d")]
     pub down_last_7d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast30d")]
     pub down_last_30d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast90d")]
     pub down_last_90d: Option<Json<GqlFormattedValue>>,
     pub eps_revisions_currency: Option<String>,
 }
