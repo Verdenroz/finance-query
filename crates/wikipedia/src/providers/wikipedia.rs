@@ -15,7 +15,7 @@ impl ProviderCore for WikipediaProvider {
 #[async_trait::async_trait]
 impl IndicesProvider for WikipediaProvider {
     async fn fetch_index_quote(&self, _symbol: &str) -> Result<crate::models::indices::IndexQuote> {
-        Err(self.not_supported(Operation::IndicesQuote))
+        Err(self.not_supported(Operation::IndexQuote))
     }
 
     async fn fetch_index_constituents(

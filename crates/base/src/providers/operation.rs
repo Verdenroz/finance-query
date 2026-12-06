@@ -62,11 +62,11 @@ pub enum Operation {
     /// Market-wide forex news.
     ForexNews,
     /// Stock market index quote.
-    IndicesQuote,
+    IndexQuote,
     /// Futures contract quote.
     FuturesQuote,
     /// Commodity price quote.
-    CommoditiesQuote,
+    CommodityQuote,
     /// SEC EDGAR filing data.
     Filings,
     /// Symbol search by free-text query.
@@ -233,9 +233,9 @@ impl Operation {
             Self::EconomicSeries => "economic_series",
             Self::ForexQuote => "forex_quote",
             Self::ForexNews => "forex_news",
-            Self::IndicesQuote => "indices_quote",
+            Self::IndexQuote => "index_quote",
             Self::FuturesQuote => "futures_quote",
-            Self::CommoditiesQuote => "commodities_quote",
+            Self::CommodityQuote => "commodity_quote",
             Self::Filings => "filings",
             Self::SymbolSearch => "symbol_search",
             Self::SymbolDetails => "symbol_details",
@@ -352,12 +352,12 @@ impl Operation {
             Self::SymbolSentiment => Capability::CORPORATE,
             Self::TreasuryAuctions | Self::UpcomingAuctions => Capability::ECONOMIC,
             Self::ForexQuote | Self::ForexNews => Capability::FOREX,
-            Self::IndicesQuote | Self::IndexConstituents | Self::IndexConstituentChanges => {
+            Self::IndexQuote | Self::IndexConstituents | Self::IndexConstituentChanges => {
                 Capability::INDICES
             }
             Self::FuturesQuote => Capability::FUTURES,
             Self::CommitmentsOfTraders => Capability::FUTURES,
-            Self::CommoditiesQuote => Capability::COMMODITIES,
+            Self::CommodityQuote => Capability::COMMODITIES,
             Self::Filings
             | Self::FilingSections
             | Self::RiskFactors

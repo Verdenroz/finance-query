@@ -20,7 +20,7 @@ impl Index {
             symbol,
             INDICES,
             as_indices,
-            IndicesQuote,
+            IndexQuote,
             fetch_index_quote,
             crate::models::indices::IndexQuote
         )
