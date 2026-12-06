@@ -317,7 +317,8 @@ mod tests {
     use super::*;
     use crate::error::StreamErrorKind;
     use crate::streaming::client::PriceStream;
-    use crate::streaming::pricing::{PriceUpdate, PricingData};
+    use crate::streaming::update::PriceUpdate;
+    use crate::streaming::yahoo::pricing::PricingData;
     use futures::StreamExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 

@@ -12,8 +12,8 @@ use std::time::Duration;
 use futures::stream::Stream;
 
 use super::handle::SourceStream;
-use super::pricing::PriceUpdate;
 use super::source::{ReconnectConfig, StreamSource};
+use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 use crate::error::FinanceError;
 

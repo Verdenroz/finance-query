@@ -14,11 +14,11 @@ pub(crate) mod handle;
 mod news;
 #[cfg(feature = "polygon")]
 pub(crate) mod options;
-pub(crate) mod pricing;
 pub(crate) mod source;
 mod subscription;
 #[cfg(feature = "polygon")]
 pub(crate) mod trades;
+pub(crate) mod update;
 pub(crate) mod yahoo;
 
 pub use alerts::{
@@ -34,6 +34,6 @@ pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
 #[cfg(feature = "polygon")]
 pub use options::{Greeks, OptionContractUpdate};
-pub use pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 #[cfg(feature = "polygon")]
 pub use trades::TradeTick;
+pub use update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
