@@ -89,6 +89,10 @@ pub enum Operation {
     EconomicCalendar,
     /// Sector and industry performance statistics.
     SectorPerformance,
+    /// Price/earnings ratios by sector.
+    SectorPe,
+    /// Price/earnings ratios by industry.
+    IndustryPe,
     /// Market movers — gainers, losers, most active.
     MarketMovers,
     /// Historical sector performance.
@@ -146,6 +150,8 @@ pub enum Operation {
     FilingSearch,
     /// Insider transactions reported on Forms 3/4/5.
     InsiderTrades,
+    /// Insider transactions in a provider's flat record shape.
+    InsiderTransactions,
     /// Institutional holdings reported on Form 13F-HR.
     InstitutionalHoldings,
     /// Congressional (senate) stock-trade disclosures.
@@ -259,6 +265,8 @@ impl Operation {
             Self::SplitCalendar => "split_calendar",
             Self::EconomicCalendar => "economic_calendar",
             Self::SectorPerformance => "sector_performance",
+            Self::SectorPe => "sector_pe",
+            Self::IndustryPe => "industry_pe",
             Self::MarketMovers => "market_movers",
             Self::SectorPerformanceHistory => "sector_performance_history",
             Self::HolidayCalendar => "holiday_calendar",
@@ -289,6 +297,7 @@ impl Operation {
             Self::UnifiedSnapshot => "unified_snapshot",
             Self::FilingSearch => "filing_search",
             Self::InsiderTrades => "insider_trades",
+            Self::InsiderTransactions => "insider_transactions",
             Self::InstitutionalHoldings => "institutional_holdings",
             Self::CongressionalTrades => "congressional_trades",
             Self::FailsToDeliver => "fails_to_deliver",
@@ -395,6 +404,7 @@ impl Operation {
             | Self::RiskFactors
             | Self::FilingSearch
             | Self::InsiderTrades
+            | Self::InsiderTransactions
             | Self::InstitutionalHoldings
             | Self::CongressionalTrades
             | Self::FailsToDeliver => Capability::FILINGS,
@@ -410,9 +420,11 @@ impl Operation {
             | Self::EconomicCalendar
             | Self::HolidayCalendar
             | Self::MarketStatus => Capability::CALENDAR,
-            Self::SectorPerformance | Self::MarketMovers | Self::SectorPerformanceHistory => {
-                Capability::MARKET
-            }
+            Self::SectorPerformance
+            | Self::SectorPe
+            | Self::IndustryPe
+            | Self::MarketMovers
+            | Self::SectorPerformanceHistory => Capability::MARKET,
         }
     }
 

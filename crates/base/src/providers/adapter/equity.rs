@@ -342,7 +342,7 @@ pub trait FilingsProvider: ProviderCore {
         _symbol: &str,
         _limit: u32,
     ) -> Result<Vec<crate::finance::InsiderTransaction>> {
-        Err(self.not_supported(Operation::InsiderTrades))
+        Err(self.not_supported(Operation::InsiderTransactions))
     }
 
     /// Fetch the sectioned text of one filing by accession number.

@@ -1,4 +1,4 @@
-use finance_query::{CalendarDetail, ForexQuote, News, init};
+use finance_query::{CalendarDetail, ChartMeta, ForexQuote, News, Spark, init};
 use finance_query_derive::Init;
 
 #[derive(Debug, Default, PartialEq, Init)]
@@ -315,4 +315,22 @@ fn builds_a_types_model_marked_non_exhaustive() {
     });
     assert_eq!(macd.macd, Some(1.0));
     assert_eq!(macd.signal, None);
+}
+
+#[test]
+fn spark_builds_without_default() {
+    let spark = init!(Spark {
+        symbol: "AAPL".to_string(),
+        meta: init!(ChartMeta {
+            symbol: "AAPL".to_string(),
+            ..Default::default()
+        }),
+        timestamps: vec![1, 2],
+        closes: vec![10.0, 11.0],
+        interval: Some("1d".to_string()),
+        range: None,
+    });
+    assert_eq!(spark.symbol, "AAPL");
+    assert_eq!(spark.meta.symbol, "AAPL");
+    assert_eq!(spark.closes, [10.0, 11.0]);
 }
