@@ -48,13 +48,14 @@ pub struct MarketSummaryQuote {
 }
 
 /// Spark chart mini-data for market summary
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),
     dataframe(crate = "crate", columnar)
 )]
+#[non_exhaustive]
 pub struct SparkData {
     /// Close prices
     #[serde(default)]

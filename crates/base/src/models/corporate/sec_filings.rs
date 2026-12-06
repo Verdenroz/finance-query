@@ -20,10 +20,11 @@ pub struct SecFilings {
 }
 
 /// Individual SEC filing
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SecFiling {
     /// Maximum age of this data in seconds
     #[serde(default)]
@@ -59,10 +60,11 @@ pub struct SecFiling {
 }
 
 /// SEC filing exhibit
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SecExhibit {
     /// Type/number of exhibit (e.g., "EX-21.1", "10-K")
     #[serde(default)]

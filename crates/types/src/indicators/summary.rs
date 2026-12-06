@@ -261,6 +261,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct IndicatorsSummary {
     // === MOVING AVERAGES ===
     // Simple Moving Averages
@@ -477,6 +478,7 @@ pub struct IndicatorsSummary {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct StochasticData {
     /// %K line value
     #[serde(rename = "%K", skip_serializing_if = "Option::is_none")]
@@ -494,6 +496,7 @@ pub struct StochasticData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct MacdData {
     /// MACD line value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -514,6 +517,7 @@ pub struct MacdData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AroonData {
     /// Aroon Up value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -531,6 +535,7 @@ pub struct AroonData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct BollingerBandsData {
     /// Upper band value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -551,6 +556,7 @@ pub struct BollingerBandsData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SuperTrendData {
     /// SuperTrend value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -568,6 +574,7 @@ pub struct SuperTrendData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct IchimokuData {
     /// Conversion line (Tenkan-sen)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -594,6 +601,7 @@ pub struct IchimokuData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct KeltnerChannelsData {
     /// Upper channel value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -614,6 +622,7 @@ pub struct KeltnerChannelsData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct DonchianChannelsData {
     /// Upper channel value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -634,6 +643,7 @@ pub struct DonchianChannelsData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct BullBearPowerData {
     /// Bull power value
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -651,6 +661,7 @@ pub struct BullBearPowerData {
     dataframe(crate = "crate")
 )]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ElderRayData {
     /// Bull power value
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -635,17 +635,17 @@ mod tests {
         let mut batch = BatchIndicatorsResponse::with_capacity(2);
         batch.indicators.insert(
             "MSFT".into(),
-            IndicatorsSummary {
+            crate::init!(IndicatorsSummary {
                 sma_10: Some(2.0),
                 ..Default::default()
-            },
+            }),
         );
         batch.indicators.insert(
             "AAPL".into(),
-            IndicatorsSummary {
+            crate::init!(IndicatorsSummary {
                 sma_10: Some(1.0),
                 ..Default::default()
-            },
+            }),
         );
         let df = batch.to_dataframe().unwrap();
 

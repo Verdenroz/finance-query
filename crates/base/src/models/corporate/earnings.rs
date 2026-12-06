@@ -33,10 +33,11 @@ pub struct Earnings {
 }
 
 /// Earnings chart showing quarterly data
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsChart {
     /// Quarterly earnings data
     #[serde(default)]
@@ -120,10 +121,11 @@ fn number_or_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option
 }
 
 /// Quarterly earnings entry
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct QuarterlyEarnings {
     /// Date/quarter identifier
     #[serde(default)]
@@ -156,10 +158,11 @@ pub struct QuarterlyEarnings {
 }
 
 /// Financial chart showing revenue and earnings over time
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct FinancialsChart {
     /// Yearly financial data
     #[serde(default)]
@@ -173,10 +176,11 @@ pub struct FinancialsChart {
 }
 
 /// Yearly financial data entry
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct YearlyFinancials {
     /// Date
     #[serde(default)]
@@ -193,10 +197,11 @@ pub struct YearlyFinancials {
 }
 
 /// Quarterly financial data entry
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct QuarterlyFinancials {
     /// Date
     #[serde(default)]

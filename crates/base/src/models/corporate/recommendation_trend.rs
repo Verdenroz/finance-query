@@ -20,10 +20,11 @@ pub struct RecommendationTrend {
 }
 
 /// Recommendations for a specific time period
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RecommendationPeriod {
     /// Time period (e.g., "0m", "-1m", "-2m")
     #[serde(default)]

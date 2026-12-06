@@ -77,14 +77,15 @@ mod tests {
     #[cfg(feature = "indicators")]
     #[test]
     fn indicators_summary_frame_flattens_composite_indicators() {
-        let summary = crate::indicators::IndicatorsSummary {
-            macd: Some(crate::indicators::MacdData {
+        let summary = crate::init!(crate::indicators::IndicatorsSummary {
+            macd: Some(crate::init!(crate::indicators::MacdData {
                 macd: Some(1.0),
                 signal: Some(0.5),
                 histogram: Some(0.5),
-            }),
+                ..Default::default()
+            })),
             ..Default::default()
-        };
+        });
         let df = summary.to_dataframe().unwrap();
         let schema = df.schema();
         let expected = [
