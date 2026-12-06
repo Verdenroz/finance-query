@@ -391,10 +391,12 @@ pub struct PriceUpdate {
         dataframe(datetime = "ms", rename = "timestamp")
     )]
     pub timestamp_ms: Option<i64>,
-    /// Currency code (e.g., "USD").
-    pub currency: String,
-    /// Exchange code (e.g., "NMS", "NYQ").
-    pub exchange: String,
+    /// Currency code (e.g., "USD"), absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    /// Exchange code (e.g., "NMS", "NYQ"), absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exchange: Option<String>,
     /// Asset type of the instrument.
     pub quote_type: QuoteType,
     /// Trading session the update belongs to.
@@ -409,8 +411,9 @@ pub struct PriceUpdate {
     pub day_low: f64,
     /// Price change from the previous close.
     pub change: f64,
-    /// Short name or description.
-    pub short_name: String,
+    /// Short name or description, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub short_name: Option<String>,
     /// Expiry as Unix seconds, absent when not provided.
     #[cfg_attr(
         feature = "dataframe",
@@ -430,9 +433,10 @@ pub struct PriceUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,
-    /// Option open interest.
+    /// Option open interest, absent when not provided.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
-    pub open_interest: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_interest: Option<f64>,
     /// Call or put, meaningful on option ticks.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub option_type: OptionType,
@@ -456,12 +460,13 @@ pub struct PriceUpdate {
     /// Volume across all currencies, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
     pub vol_all_currencies: f64,
-    /// Base currency of a forex or crypto pair.
-    #[cfg_attr(feature = "dataframe", dataframe(unset))]
-    pub from_currency: String,
-    /// Venue of the last crypto trade.
-    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
-    pub last_market: String,
+    /// Base currency of a forex or crypto pair, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_currency: Option<String>,
+    /// Venue of the last crypto trade, absent when not provided.
+    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_market: Option<String>,
     /// Circulating supply, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub circulating_supply: f64,
@@ -546,6 +551,10 @@ fn widen_shortest(value: f32) -> f64 {
         .unwrap_or_else(|_| f64::from(value))
 }
 
+fn non_empty(value: String) -> Option<String> {
+    (!value.is_empty()).then_some(value)
+}
+
 impl From<PricingData> for PriceUpdate {
     fn from(data: PricingData) -> Self {
         let [
@@ -578,8 +587,8 @@ impl From<PricingData> for PriceUpdate {
             symbol: data.id,
             price,
             timestamp_ms: (data.time != 0).then_some(data.time),
-            currency: data.currency,
-            exchange: data.exchange,
+            currency: non_empty(data.currency),
+            exchange: non_empty(data.exchange),
             quote_type: QuoteType::from(data.quote_type),
             market_hours: MarketHoursType::from(data.market_hours),
             change_percent: widen(data.change_percent),
@@ -587,13 +596,13 @@ impl From<PricingData> for PriceUpdate {
             day_high,
             day_low,
             change,
-            short_name: data.short_name,
+            short_name: non_empty(data.short_name),
             expiration: (data.expire_date != 0).then_some(data.expire_date),
             open_price,
             previous_close,
             strike_price: (data.strike_price != 0.0).then_some(strike_price),
-            underlying_symbol: Some(data.underlying_symbol).filter(|s| !s.is_empty()),
-            open_interest: data.open_interest as f64,
+            underlying_symbol: non_empty(data.underlying_symbol),
+            open_interest: (data.open_interest != 0).then_some(data.open_interest as f64),
             option_type: OptionType::from(data.options_type as i32),
             mini_option: data.mini_option != 0,
             last_size: data.last_size as f64,
@@ -604,8 +613,8 @@ impl From<PricingData> for PriceUpdate {
             price_hint: u8::try_from(data.price_hint).unwrap_or(0),
             vol_24hr: data.vol_24hr as f64,
             vol_all_currencies: data.vol_all_currencies as f64,
-            from_currency: data.from_currency,
-            last_market: data.last_market,
+            from_currency: non_empty(data.from_currency),
+            last_market: non_empty(data.last_market),
             circulating_supply: data.circulating_supply,
             market_cap: data.market_cap,
         }
@@ -737,6 +746,52 @@ mod tests {
         assert_eq!(update.option_type, OptionType::Put);
         assert_eq!(update.day_volume, 51_234_567.0);
         assert_eq!(update.market_cap, 2.9e12);
+    }
+
+    #[test]
+    fn zero_wire_values_decode_to_none() {
+        let update = PriceUpdate::from(PricingData::default());
+        assert_eq!(update.currency, None);
+        assert_eq!(update.exchange, None);
+        assert_eq!(update.short_name, None);
+        assert_eq!(update.underlying_symbol, None);
+        assert_eq!(update.open_interest, None);
+        assert_eq!(update.from_currency, None);
+        assert_eq!(update.last_market, None);
+    }
+
+    #[test]
+    fn set_wire_values_decode_to_some() {
+        let update = PriceUpdate::from(PricingData {
+            currency: "USD".into(),
+            exchange: "NMS".into(),
+            short_name: "Apple Inc.".into(),
+            open_interest: 12,
+            from_currency: "BTC".into(),
+            last_market: "Coinbase".into(),
+            ..sample()
+        });
+        assert_eq!(update.currency.as_deref(), Some("USD"));
+        assert_eq!(update.exchange.as_deref(), Some("NMS"));
+        assert_eq!(update.short_name.as_deref(), Some("Apple Inc."));
+        assert_eq!(update.open_interest, Some(12.0));
+        assert_eq!(update.from_currency.as_deref(), Some("BTC"));
+        assert_eq!(update.last_market.as_deref(), Some("Coinbase"));
+    }
+
+    #[test]
+    fn absent_values_are_left_out_of_json() {
+        let json = serde_json::to_value(PriceUpdate::from(PricingData::default())).unwrap();
+        for key in [
+            "currency",
+            "exchange",
+            "shortName",
+            "openInterest",
+            "fromCurrency",
+            "lastMarket",
+        ] {
+            assert!(json.get(key).is_none(), "{key}");
+        }
     }
 
     #[test]

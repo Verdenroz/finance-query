@@ -2612,8 +2612,8 @@ type GqlPriceUpdate {
 	symbol: String!
 	price: Float!
 	timestampMs: Int
-	currency: String!
-	exchange: String!
+	currency: String
+	exchange: String
 	quoteType: String!
 	marketHours: String!
 	changePercent: Float!
@@ -2621,13 +2621,13 @@ type GqlPriceUpdate {
 	dayHigh: Float!
 	dayLow: Float!
 	change: Float!
-	shortName: String!
+	shortName: String
 	expiration: Int
 	openPrice: Float!
 	previousClose: Float!
 	strikePrice: Float
 	underlyingSymbol: String
-	openInterest: Float!
+	openInterest: Float
 	optionType: String!
 	miniOption: Boolean!
 	lastSize: Float!
@@ -2638,8 +2638,8 @@ type GqlPriceUpdate {
 	priceHint: Int!
 	vol24Hr: Float!
 	volAllCurrencies: Float!
-	fromCurrency: String!
-	lastMarket: String!
+	fromCurrency: String
+	lastMarket: String
 	circulatingSupply: Float!
 	marketCap: Float!
 }

@@ -95,7 +95,7 @@ impl PriceMerger {
         if !self.snapshots.contains_key(symbol) {
             let update = init!(PriceUpdate {
                 symbol: symbol.to_string(),
-                currency: default_currency(symbol).to_string(),
+                currency: Some(default_currency(symbol).to_string()),
                 quote_type: self.quote_type,
                 market_hours: MarketHoursType::RegularMarket,
                 ..PriceUpdate::default()
@@ -117,7 +117,7 @@ impl PriceMerger {
                     snapshot.last_size = s;
                 }
                 if let Some(x) = trade.x {
-                    snapshot.exchange = x.to_string();
+                    snapshot.exchange = Some(x.to_string());
                 }
                 if let Some(t) = trade.t {
                     snapshot.timestamp_ms = Some(t);
@@ -261,7 +261,7 @@ mod tests {
             .expect("crypto trade dropped");
         assert_eq!(snapshot.symbol, "BTC-USD");
         assert_eq!(snapshot.quote_type, QuoteType::Cryptocurrency);
-        assert_eq!(snapshot.currency, "USD");
+        assert_eq!(snapshot.currency.as_deref(), Some("USD"));
     }
 
     #[test]

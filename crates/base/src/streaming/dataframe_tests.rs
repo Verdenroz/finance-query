@@ -123,7 +123,7 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
         quote_type: QuoteType::Option,
         strike_price: Some(150.0),
         underlying_symbol: Some("AAPL".into()),
-        open_interest: 12.0,
+        open_interest: Some(12.0),
         expiration: Some(1_737_072_000),
         day_volume: 5.0,
         bid_size: 3.0,
@@ -141,14 +141,22 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
 }
 
 #[test]
-fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
+fn open_interest_keeps_a_real_zero_and_nulls_an_absent_one_and_crypto_fields_on_crypto() {
     let option = PriceUpdate {
         quote_type: QuoteType::Option,
+        open_interest: Some(0.0),
         ..Default::default()
     };
     let df = option.to_dataframe().unwrap();
     let open_interest = df.column("open_interest").unwrap().f64().unwrap().get(0);
     assert_eq!(open_interest, Some(0.0));
+
+    let absent = PriceUpdate {
+        quote_type: QuoteType::Option,
+        ..Default::default()
+    };
+    let df = absent.to_dataframe().unwrap();
+    assert_eq!(df.column("open_interest").unwrap().null_count(), 1);
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
