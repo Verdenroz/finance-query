@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0] - 2026-12-02
+## [4.0.0] - 2026-12-06
 
 <!-- soothfast:notes -->
 ### 📖 Overview
@@ -57,6 +57,16 @@ compile are the percent and fraction ones; check those by hand.
 let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 ```
 
+- More models are `#[non_exhaustive]`: 67 response structs in the corporate,
+  fundamentals, discovery, options and market models (`Options`,
+  `ScreenerQuote`, `FinancialStatement` and the earnings, holder, filing and
+  transcript types among them), `IndicatorsSummary` with its ten `*Data`
+  structs, `IndicatorError`, and `PriceUpdate`. Replace a struct literal
+  with `init!`. `IndicatorsSummary` and the `*Data` structs take the base
+  form, `init!(MacdData { macd, ..Default::default() })`. The indicator
+  result structs (`MacdResult`, `BollingerBands` and the rest), `Interval`,
+  `TimeRange`, `Frequency`, `StatementType` and `ValueFormat` stay
+  exhaustive (#950, #951).
 - `Operation` gains `EconomicReleaseDates`, `EconomicLatestObservation`
   (`fred`), `AnalystEstimates`, `AnalystRecommendations` (`fmp`) and
   `SymbolSentiment` (`polygon`). An exhaustive `match` on `Operation` with
@@ -120,6 +130,16 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   last three are now left out of the JSON. Volume, size and open interest
   fields are `f64` (were `i64`), `mini_option` is `bool` and serializes as
   `true` or `false`, and `price_hint` is `u8` (#924).
+- `PriceUpdate::currency`, `exchange`, `short_name`, `from_currency` and
+  `last_market` are `Option<String>`, and `open_interest` is `Option<f64>`.
+  They were `""` or `0.0` when the feed left them out; the JSON keys are now
+  omitted and the GraphQL fields are nullable. A zero open interest is kept
+  as `Some(0.0)` on an option tick and is `None` on any other quote type
+  (#951).
+- GraphQL `GqlPriceUpdate.timestampMs` and `GqlResearchReport.reportDate`
+  are the new `EpochMillis` scalar, a JSON number of milliseconds since the
+  Unix epoch, where they were `Int`. A generated client needs a 64-bit
+  mapping for the scalar (#951).
 - `OptionContractUpdate` renames `contract_symbol`, `underlying` and `time`
   to `symbol`, `underlying_symbol` and `timestamp_ms`, and its `volume` and
   `open_interest` are `Option<f64>`. `TradeTick` and `OrderBookUpdate`
@@ -196,6 +216,14 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 | `position_size_pct` | `position_size_fraction` |
 | `PositionSizing::Atr` `risk_pct` | `risk_fraction` |
 | `PositionSizing::VolatilityTarget` `target_vol_pct` | `target_vol` |
+
+- The `StopLoss` and `TakeProfit` conditions name their field
+  `stop_loss_rate` and `take_profit_rate`, where both were `pct`. The value
+  is still a fraction (#949).
+- `five_year_avg_dividend_yield` on `SummaryDetail` and `Quote` is a
+  fraction like `dividend_yield`: `0.46` becomes `0.0046`, and its `fmt`
+  string reads `0.46%`. Yahoo sends this one field in percent points. REST,
+  GraphQL, MCP and frames carry the new value (#949).
 
 **Statements**
 

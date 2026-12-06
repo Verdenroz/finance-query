@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-02
+## [4.0.0] - 2026-12-06
 
 Response units and names follow the library's 4.0 rules: `pct` and `percent`
 fields are percent points, backtest outputs are fractions, volumes are
@@ -66,6 +66,15 @@ read the renamed fields must update; none are aliased.
   being `0` or `""`, volumes and sizes are floats, and `miniOption` is a
   boolean. GraphQL `GqlPriceUpdate` changes the same way, and
   `GqlCotObservation` open interest and positions are `Float` (#924).
+- **Absent stream fields are omitted.** `currency`, `exchange`,
+  `shortName`, `fromCurrency`, `lastMarket` and `openInterest` are left out
+  of `/v2/stream` messages when the feed does not send them, and are
+  nullable on `GqlPriceUpdate`. A zero `openInterest` is still sent on
+  option ticks (#951).
+- **GraphQL `timestampMs` and `reportDate` are `EpochMillis`**, a 64-bit
+  scalar serialized as a JSON number, where they were `Int` (#951).
+- **`fiveYearAvgDividendYield` is a fraction** like `dividendYield`: `0.46`
+  becomes `0.0046` (#949).
 - **Error messages name providers by id** (`fred`, not `FRED`). Status
   codes and GraphQL error codes are unchanged (#926).
 

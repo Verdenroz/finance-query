@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-02
+## [4.0.0] - 2026-12-06
 
 Tool parameters and results follow the library's 4.0 names and units. The
 tool set and tool names are unchanged.
@@ -40,6 +40,8 @@ tool set and tool names are unchanged.
   key-statistics percents and performance returns are no longer fractions
   (#904, #747).
 - **Volume in candles and quotes is a float** (`1234.0`) (#808, #904).
+- **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
+  `dividendYield`: `0.46` becomes `0.0046` (#949).
 
 ### Fixed
 
