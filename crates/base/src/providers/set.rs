@@ -358,7 +358,6 @@ impl ProviderSet {
         .await
     }
 
-    #[cfg(feature = "fred")]
     pub(crate) async fn economic_release_dates(
         &self,
     ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
@@ -381,6 +380,18 @@ impl ProviderSet {
                 routed => return routed,
             }
         }
+        self.release_dates_fallback(call).await
+    }
+
+    #[cfg(feature = "fred")]
+    async fn release_dates_fallback<F, Fut>(
+        &self,
+        call: F,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>>
+    where
+        F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
+        Fut: std::future::Future<Output = Result<Vec<crate::models::economic::ReleaseDate>>>,
+    {
         match self.adapter(Provider::Fred) {
             Some(fred) => self.call_one(fred, &call).await,
             None => {
@@ -388,6 +399,18 @@ impl ProviderSet {
                 self.scope(fred.fetch(Capability::ECONOMIC, &call)).await
             }
         }
+    }
+
+    #[cfg(not(feature = "fred"))]
+    async fn release_dates_fallback<F, Fut>(
+        &self,
+        call: F,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>>
+    where
+        F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
+        Fut: std::future::Future<Output = Result<Vec<crate::models::economic::ReleaseDate>>>,
+    {
+        self.fetch(Capability::ECONOMIC, &call).await
     }
 
     #[doc(hidden)]

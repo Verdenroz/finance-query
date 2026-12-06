@@ -1129,8 +1129,8 @@ impl Ticker {
     /// time-sorted list.
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
-    /// monthly options expirations, plus — when the `fred` feature is enabled —
-    /// a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
+    /// monthly options expirations, plus — when an `ECONOMIC` provider serves
+    /// release dates — a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
     /// the forward window `[now, now + range]` and sorted ascending by
     /// timestamp.
     ///
@@ -1143,16 +1143,13 @@ impl Ticker {
         let now = chrono::Utc::now().timestamp();
         let window = (now, now + range.approx_duration_secs());
 
-        // The FRED economic-release fetch is independent of the per-symbol
+        // The economic-release fetch is independent of the per-symbol
         // quote/options work, so run all three concurrently.
-        #[cfg(feature = "fred")]
         let (calendar_events, options, releases) = tokio::join!(
             self.calendar_events(),
             self.options(None),
             self.providers.economic_release_dates(),
         );
-        #[cfg(not(feature = "fred"))]
-        let (calendar_events, options) = tokio::join!(self.calendar_events(), self.options(None));
 
         let calendar_events = calendar_events?;
         let options = options.ok();
@@ -1182,7 +1179,6 @@ impl Ticker {
             window,
         );
 
-        #[cfg(feature = "fred")]
         if let Ok(releases) = releases {
             events.extend(crate::models::calendar::release::build_economic_events(
                 releases, window,

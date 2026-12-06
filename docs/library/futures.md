@@ -162,7 +162,7 @@ contracts have no natural benchmark to compare against.
 
 ## Commitments of Traders
 
-`commitments_of_traders()` (`cftc` feature) fetches weekly CFTC positioning data for this contract — see the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It's a separate operation from `quote()`: CFTC has no price data at all, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Polygon`) to get both quotes and positioning from one handle.
+`commitments_of_traders()` fetches weekly CFTC positioning data for this contract — see the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It's a separate operation from `quote()`: CFTC has no price data at all, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Polygon`) to get both quotes and positioning from one handle.
 
 ## Provider Reference
 

@@ -120,13 +120,10 @@ pub enum Operation {
     /// Earnings call transcript, provider-neutral shape.
     EarningsTranscript,
     /// Total value locked in a DeFi protocol.
-    #[cfg(feature = "defi")]
     ProtocolTvl,
     /// Historical total value locked in a DeFi protocol.
-    #[cfg(feature = "defi")]
     ProtocolTvlHistory,
     /// Weekly CFTC Commitments of Traders futures positioning.
-    #[cfg(feature = "cftc")]
     CommitmentsOfTraders,
     /// Aggregated analyst price-target consensus.
     PriceTargetConsensus,
@@ -167,7 +164,6 @@ pub enum Operation {
     /// Scheduled macro data releases.
     EconomicReleases,
     /// Upcoming scheduled release dates of major macro data.
-    #[cfg(feature = "fred")]
     EconomicReleaseDates,
     /// Analyst revenue, EBITDA and EPS forecasts.
     #[cfg(feature = "fmp")]
@@ -176,16 +172,12 @@ pub enum Operation {
     #[cfg(feature = "fmp")]
     AnalystRecommendations,
     /// News-derived sentiment score for one symbol.
-    #[cfg(feature = "polygon")]
     SymbolSentiment,
     /// Most recent observation of a macro series.
-    #[cfg(feature = "fred")]
     EconomicLatestObservation,
     /// US Treasury securities auctions, announced through settled.
-    #[cfg(feature = "fiscaldata")]
     TreasuryAuctions,
     /// US Treasury auctions scheduled but not yet held.
-    #[cfg(feature = "fiscaldata")]
     UpcomingAuctions,
     /// ETF profile and portfolio holdings.
     EtfProfile,
@@ -202,10 +194,8 @@ pub enum Operation {
     /// Grouped daily OHLCV bars for every forex ticker on one date.
     ForexGroupedDaily,
     /// Coins/nfts/categories trending in the last 24h.
-    #[cfg(feature = "crypto")]
     CryptoTrending,
     /// Aggregate global cryptocurrency market statistics.
-    #[cfg(feature = "crypto")]
     CryptoGlobal,
 }
 
@@ -280,11 +270,8 @@ impl Operation {
             Self::RiskFactors => "risk_factors",
             Self::PressReleases => "press_releases",
             Self::EarningsTranscript => "earnings_transcript",
-            #[cfg(feature = "defi")]
             Self::ProtocolTvl => "protocol_tvl",
-            #[cfg(feature = "defi")]
             Self::ProtocolTvlHistory => "protocol_tvl_history",
-            #[cfg(feature = "cftc")]
             Self::CommitmentsOfTraders => "commitments_of_traders",
             Self::PriceTargetConsensus => "price_target_consensus",
             Self::PriceTargetSummary => "price_target_summary",
@@ -305,19 +292,14 @@ impl Operation {
             Self::EconomicSearch => "economic_search",
             Self::EconomicCategories => "economic_categories",
             Self::EconomicReleases => "economic_releases",
-            #[cfg(feature = "fred")]
             Self::EconomicReleaseDates => "economic_release_dates",
-            #[cfg(feature = "fred")]
             Self::EconomicLatestObservation => "economic_latest_observation",
-            #[cfg(feature = "polygon")]
             Self::SymbolSentiment => "symbol_sentiment",
             #[cfg(feature = "fmp")]
             Self::AnalystEstimates => "analyst_estimates",
             #[cfg(feature = "fmp")]
             Self::AnalystRecommendations => "analyst_recommendations",
-            #[cfg(feature = "fiscaldata")]
             Self::TreasuryAuctions => "treasury_auctions",
-            #[cfg(feature = "fiscaldata")]
             Self::UpcomingAuctions => "upcoming_auctions",
             Self::EtfProfile => "etf_profile",
             Self::EarningsSurprises => "earnings_surprises",
@@ -326,9 +308,7 @@ impl Operation {
             Self::GroupedDaily => "grouped_daily",
             Self::CryptoGroupedDaily => "crypto_grouped_daily",
             Self::ForexGroupedDaily => "forex_grouped_daily",
-            #[cfg(feature = "crypto")]
             Self::CryptoTrending => "crypto_trending",
-            #[cfg(feature = "crypto")]
             Self::CryptoGlobal => "crypto_global",
         }
     }
@@ -374,29 +354,23 @@ impl Operation {
             | Self::EarningsTranscript => Capability::CORPORATE,
             Self::Options => Capability::OPTIONS,
             Self::CryptoQuote | Self::CryptoNews => Capability::CRYPTO,
-            #[cfg(feature = "defi")]
             Self::ProtocolTvl | Self::ProtocolTvlHistory => Capability::CRYPTO,
-            #[cfg(feature = "crypto")]
             Self::CryptoTrending | Self::CryptoGlobal => Capability::CRYPTO,
             Self::EconomicSeries
             | Self::EconomicSeriesAsOf
             | Self::EconomicSearch
             | Self::EconomicCategories
             | Self::EconomicReleases => Capability::ECONOMIC,
-            #[cfg(feature = "fred")]
             Self::EconomicReleaseDates | Self::EconomicLatestObservation => Capability::ECONOMIC,
             #[cfg(feature = "fmp")]
             Self::AnalystEstimates | Self::AnalystRecommendations => Capability::FUNDAMENTALS,
-            #[cfg(feature = "polygon")]
             Self::SymbolSentiment => Capability::CORPORATE,
-            #[cfg(feature = "fiscaldata")]
             Self::TreasuryAuctions | Self::UpcomingAuctions => Capability::ECONOMIC,
             Self::ForexQuote | Self::ForexNews => Capability::FOREX,
             Self::IndicesQuote | Self::IndexConstituents | Self::IndexConstituentChanges => {
                 Capability::INDICES
             }
             Self::FuturesQuote => Capability::FUTURES,
-            #[cfg(feature = "cftc")]
             Self::CommitmentsOfTraders => Capability::FUTURES,
             Self::CommoditiesQuote => Capability::COMMODITIES,
             Self::Filings

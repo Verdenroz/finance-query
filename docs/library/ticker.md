@@ -1151,9 +1151,10 @@ Puts:
 `calendar(range)` aggregates this symbol's upcoming events — earnings (with
 analyst estimates), ex-dividend and dividend-payment dates, and standard monthly
 options expirations — into one list sorted ascending by timestamp. Events are
-limited to the forward window `[now, now + range]`. With the `fred` feature
-enabled, market-wide economic releases (CPI, NFP, GDP, …) are appended with a
-`None` symbol.
+limited to the forward window `[now, now + range]`. When an `ECONOMIC` provider
+serves release dates (FRED with the `fred` feature, or your own adapter),
+market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
+symbol.
 
 ```rust capture-output
 #[tokio::main]
@@ -1205,8 +1206,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `event` | `EventKind` | The specific event and its payload |
 
 **`EventKind` variants:** `Earnings` (analyst EPS/revenue estimates), `ExDividend`,
-`DividendPayment`, `OptionsExpiration` (standard monthly only), and — with the
-`fred` feature — `EconomicRelease`.
+`DividendPayment`, `OptionsExpiration` (standard monthly only), and
+`EconomicRelease`.
 
 ## News
 

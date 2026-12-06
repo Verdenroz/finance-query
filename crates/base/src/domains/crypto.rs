@@ -11,9 +11,7 @@ domain_handle! {
     pub struct CryptoCoin { id, id }
     cache: crate::models::crypto::CryptoQuote, chart,
     extra: {
-        #[cfg(feature = "defi")]
         tvl_cache: crate::models::crypto::defi::ProtocolTvl,
-        #[cfg(feature = "defi")]
         tvl_history_cache: Vec<crate::models::crypto::defi::TvlPoint>,
     }
 }
@@ -37,11 +35,10 @@ impl CryptoCoin {
     /// slug** (e.g. `providers.crypto("aave")`).
     ///
     /// Routed through `Capability::CRYPTO`; only DefiLlama serves it, so route
-    /// `CRYPTO` to include [`Provider::DefiLlama`](crate::Provider::DefiLlama).
+    /// `CRYPTO` to include `Provider::DefiLlama`.
     /// The id is a protocol slug here, not a coin id — most DefiLlama slugs
     /// happen to match their CoinGecko id, but not all do. The response is
     /// cached on the handle, so a repeat call costs nothing.
-    #[cfg(feature = "defi")]
     pub async fn tvl(&self) -> Result<crate::models::crypto::defi::ProtocolTvl> {
         fetch_via!(
             cache: tvl_cache,
@@ -58,7 +55,6 @@ impl CryptoCoin {
     /// Fetch this protocol's full TVL history, oldest first.
     ///
     /// Same routing and slug semantics as [`tvl`](Self::tvl).
-    #[cfg(feature = "defi")]
     pub async fn tvl_history(&self) -> Result<Vec<crate::models::crypto::defi::TvlPoint>> {
         fetch_via!(
             cache: tvl_history_cache,

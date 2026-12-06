@@ -190,7 +190,6 @@ pub trait CryptoProvider: ProviderCore {
     ) -> Result<crate::models::crypto::CryptoQuote>;
 
     /// Fetch total value locked in a DeFi protocol.
-    #[cfg(feature = "defi")]
     async fn fetch_protocol_tvl(
         &self,
         _protocol: &str,
@@ -199,7 +198,6 @@ pub trait CryptoProvider: ProviderCore {
     }
 
     /// Fetch a DeFi protocol's TVL history, oldest first.
-    #[cfg(feature = "defi")]
     async fn fetch_protocol_tvl_history(
         &self,
         _protocol: &str,
@@ -208,13 +206,11 @@ pub trait CryptoProvider: ProviderCore {
     }
 
     /// Fetch coins/nfts/categories trending in the last 24h (CoinGecko only).
-    #[cfg(feature = "crypto")]
     async fn fetch_crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
         Err(self.not_supported(Operation::CryptoTrending))
     }
 
     /// Fetch aggregate global cryptocurrency market statistics (CoinGecko only).
-    #[cfg(feature = "crypto")]
     async fn fetch_crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
         Err(self.not_supported(Operation::CryptoGlobal))
     }
@@ -291,7 +287,6 @@ pub trait EconomicProvider: ProviderCore {
     ///
     /// FRED-only; no other provider integrated here exposes a release
     /// schedule.
-    #[cfg(feature = "fred")]
     async fn fetch_economic_release_dates(
         &self,
     ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
@@ -299,7 +294,6 @@ pub trait EconomicProvider: ProviderCore {
     }
 
     /// Fetch only the newest observation of a series, `None` when it has none.
-    #[cfg(feature = "fred")]
     async fn fetch_economic_latest_observation(
         &self,
         _series_id: &str,
@@ -313,7 +307,6 @@ pub trait EconomicProvider: ProviderCore {
     /// NOTE: Treasury publishes the auction record itself through FiscalData;
     /// no other provider integrated here carries per-auction bidder
     /// breakdowns. Stays FiscalData-only.
-    #[cfg(feature = "fiscaldata")]
     async fn fetch_treasury_auctions(
         &self,
         _query: &crate::models::economic::TreasuryAuctionQuery,
@@ -326,7 +319,6 @@ pub trait EconomicProvider: ProviderCore {
     ///
     /// NOTE: FiscalData-only for the same reason as
     /// [`fetch_treasury_auctions`](Self::fetch_treasury_auctions).
-    #[cfg(feature = "fiscaldata")]
     async fn fetch_upcoming_auctions(
         &self,
     ) -> Result<Vec<crate::models::economic::UpcomingAuction>> {
@@ -388,7 +380,6 @@ pub trait FuturesProvider: ProviderCore {
 
     /// Fetch weekly CFTC Commitments of Traders positioning for a futures
     /// symbol, broken down by trader category.
-    #[cfg(feature = "cftc")]
     async fn fetch_commitments_of_traders(
         &self,
         _symbol: &str,
