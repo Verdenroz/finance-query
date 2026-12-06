@@ -185,12 +185,6 @@ impl TickersBuilder {
         self
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn config(mut self, config: ClientConfig) -> Self {
-        self.config = config;
-        self
-    }
-
     /// Set the maximum number of concurrent requests for batch operations.
     ///
     /// Controls how many HTTP requests run in parallel when methods like

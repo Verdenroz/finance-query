@@ -94,11 +94,6 @@ impl TickerBuilder {
         self.config.proxy = Some(p.into());
         self
     }
-    #[allow(dead_code)]
-    pub(crate) fn config(mut self, c: ClientConfig) -> Self {
-        self.config = c;
-        self
-    }
     /// Pre-inject a shared provider set (used by `Providers::ticker`).
     ///
     /// Not part of the stable public API — see [`ProviderAdapter`](crate::ProviderAdapter).
@@ -260,11 +255,6 @@ impl Ticker {
     /// `Providers::ticker` instead.
     pub fn client_handle(&self) -> Result<ClientHandle> {
         session_of(&self.providers).map(ClientHandle)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn provider_set(&self) -> &Arc<ProviderSet> {
-        &self.providers
     }
 
     /// Translate a response value when a non-English language is configured

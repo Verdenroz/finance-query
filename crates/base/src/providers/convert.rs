@@ -3,7 +3,6 @@
 use super::Provider;
 use crate::constants::{Frequency, StatementType};
 
-#[allow(dead_code)] // used by fmp, polygon, alphavantage feature-gated providers
 pub(crate) fn json_value_to_f64(value: serde_json::Value) -> Option<f64> {
     value
         .as_f64()
@@ -17,7 +16,6 @@ pub(crate) fn json_value_to_f64(value: serde_json::Value) -> Option<f64> {
         })
 }
 
-#[allow(dead_code)] // used by fmp, polygon, alphavantage feature-gated providers
 pub fn build_financial_statement(
     symbol: String,
     statement_type: StatementType,
@@ -61,7 +59,6 @@ pub fn build_options(
     options
 }
 
-#[allow(dead_code)] // used by fmp feature-gated provider
 pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
     use chrono::{Datelike, Utc};
     let end = Utc::now();

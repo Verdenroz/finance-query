@@ -99,9 +99,6 @@ chrono = { workspace = true, features = ["serde"] }
 async-trait = "0.1"
 futures = "0.3"
 
-# Compile-time string concatenation
-const_format = "0.2"
-
 # Logging and tracing
 tracing.workspace = true
 

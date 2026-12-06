@@ -10,10 +10,6 @@
 //! `build_client` resolves in order: scoped key, singleton, environment
 //! variable. Anything dispatched outside a scope behaves exactly as before.
 
-// Everything below is reached from the keyed adapters' `build_client`, which
-// only exists when one of their features is enabled.
-#![allow(dead_code)]
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock, Weak};
 use std::time::Duration;

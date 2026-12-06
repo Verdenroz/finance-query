@@ -184,7 +184,7 @@ impl ReleaseSource for DefaultReleaseSource {
         match observation {
             Ok(observation) => observation.map(|o| (o.date, o.value)),
             Err(e) => {
-                warn!(target: log_target!(), "economic stream poll failed for {series_id}: {e}");
+                warn!(target: module_path!(), "economic stream poll failed for {series_id}: {e}");
                 None
             }
         }
