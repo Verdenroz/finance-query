@@ -3,6 +3,7 @@
 //! Contains the fully typed Quote struct for serialization and API responses.
 
 use crate::models::format::{Both, Format};
+use crate::models::quote::MarketState;
 use finance_query_derive::FormatConvert;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -89,7 +90,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Quote type (e.g., "EQUITY", "ETF", "MUTUALFUND")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
 
     /// Currency code (e.g., "USD")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,7 +152,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Current market state (e.g., "REGULAR", "POST", "PRE")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub market_state: Option<String>,
+    pub market_state: Option<crate::models::quote::MarketState>,
 
     // ===== ALTERNATIVE TRADING METRICS (from summaryDetail) =====
     /// Day's high price
@@ -432,7 +433,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Recommendation key (e.g., "buy", "hold", "sell")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub recommendation_key: Option<String>,
+    pub recommendation_key: Option<crate::models::quote::RecommendationKey>,
 
     /// Number of analyst opinions
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -893,8 +894,8 @@ impl Quote<Both> {
             exchange_name: price.and_then(|p| p.exchange_name.clone()),
 
             quote_type: price
-                .and_then(|p| p.quote_type.clone())
-                .or_else(|| quote_type.and_then(|q| q.quote_type.clone())),
+                .and_then(|p| p.quote_type)
+                .or_else(|| quote_type.and_then(|q| q.quote_type)),
 
             currency: price.and_then(|p| p.currency.clone()).or_else(|| {
                 summary_detail
@@ -926,7 +927,7 @@ impl Quote<Both> {
             regular_market_previous_close: price
                 .and_then(|p| p.regular_market_previous_close.clone()),
             regular_market_volume: price.and_then(|p| p.regular_market_volume.clone()),
-            market_state: price.and_then(|p| p.market_state.clone()),
+            market_state: price.and_then(|p| p.market_state),
 
             // ===== ALTERNATIVE TRADING METRICS (from summaryDetail) =====
             day_high: summary_detail.and_then(|s| s.day_high.clone()),
@@ -1031,7 +1032,7 @@ impl Quote<Both> {
             target_mean_price: financial_data.and_then(|f| f.target_mean_price.clone()),
             target_median_price: financial_data.and_then(|f| f.target_median_price.clone()),
             recommendation_mean: financial_data.and_then(|f| f.recommendation_mean.clone()),
-            recommendation_key: financial_data.and_then(|f| f.recommendation_key.clone()),
+            recommendation_key: financial_data.and_then(|f| f.recommendation_key),
             number_of_analyst_opinions: financial_data
                 .and_then(|f| f.number_of_analyst_opinions.clone()),
             total_cash: financial_data.and_then(|f| f.total_cash.clone()),
@@ -1185,12 +1186,12 @@ impl Quote<Both> {
     /// Returns post-market price if in post-market, pre-market price if in pre-market,
     /// otherwise regular market price.
     pub fn live_price(&self) -> Option<f64> {
-        if self.market_state.as_deref() == Some("POST") {
+        if self.market_state == Some(MarketState::Post) {
             self.post_market_price
                 .as_ref()
                 .and_then(|p| p.raw)
                 .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else if self.market_state.as_deref() == Some("PRE") {
+        } else if self.market_state == Some(MarketState::Pre) {
             self.pre_market_price
                 .as_ref()
                 .and_then(|p| p.raw)
@@ -1216,16 +1217,16 @@ impl Quote<Both> {
 
     /// Returns whether the market is currently open
     pub fn is_market_open(&self) -> bool {
-        self.market_state.as_deref() == Some("REGULAR")
+        self.market_state == Some(MarketState::Regular)
     }
 
     /// Returns whether this is in pre-market trading
     pub fn is_pre_market(&self) -> bool {
-        self.market_state.as_deref() == Some("PRE")
+        self.market_state == Some(MarketState::Pre)
     }
 
     /// Returns whether this is in post-market trading
     pub fn is_post_market(&self) -> bool {
-        self.market_state.as_deref() == Some("POST")
+        self.market_state == Some(MarketState::Post)
     }
 }

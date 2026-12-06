@@ -11,7 +11,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(p) = price {
         println!(
             "Market State: {}",
-            p.market_state.as_deref().unwrap_or("N/A")
+            p.market_state.map_or("N/A", |s| s.as_str())
         );
         println!("Currency: {}", p.currency.as_deref().unwrap_or("N/A"));
     }

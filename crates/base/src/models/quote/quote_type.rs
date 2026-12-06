@@ -72,7 +72,7 @@ pub struct QuoteTypeData {
 
     /// Quote type (e.g., "EQUITY", "ETF", "MUTUALFUND")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
 
     /// Short company name
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -124,7 +124,10 @@ mod tests {
         let quote_type: QuoteTypeData = serde_json::from_str(json).unwrap();
         assert_eq!(quote_type.symbol.as_deref(), Some("AAPL"));
         assert_eq!(quote_type.exchange.as_deref(), Some("NMS"));
-        assert_eq!(quote_type.quote_type.as_deref(), Some("EQUITY"));
+        assert_eq!(
+            quote_type.quote_type,
+            Some(crate::models::quote::QuoteType::Equity)
+        );
         assert_eq!(quote_type.long_name.as_deref(), Some("Apple Inc."));
     }
 }

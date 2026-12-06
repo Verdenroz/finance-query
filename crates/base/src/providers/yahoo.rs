@@ -383,7 +383,10 @@ fn profile_and_price_to_company_profile(
         description: profile
             .as_ref()
             .and_then(|p| p.long_business_summary.clone()),
-        asset_type: price.as_ref().and_then(|p| p.quote_type.clone()),
+        asset_type: price
+            .as_ref()
+            .and_then(|p| p.quote_type)
+            .map(|t| t.to_string()),
         exchange: price.as_ref().and_then(|p| p.exchange_name.clone()),
         currency: price.as_ref().and_then(|p| p.currency.clone()),
         country: profile.as_ref().and_then(|p| p.country.clone()),
@@ -1050,7 +1053,7 @@ fn search_quotes_to_symbol_matches(
                 id: None,
                 name: q.short_name.or(q.long_name),
                 exchange: q.exchange,
-                asset_type: q.quote_type,
+                asset_type: q.quote_type.map(|t| t.to_string()),
                 currency: None,
                 active: None,
                 market_cap_rank: None,
@@ -1080,9 +1083,9 @@ fn screener_quotes_to_screener_matches(
                 volume: q.regular_market_volume.and_then(|v| v.raw),
                 exchange: Some(q.exchange),
                 country: None,
-                is_etf: Some(q.quote_type == "ETF"),
+                is_etf: Some(q.quote_type == crate::models::quote::QuoteType::Etf),
                 is_actively_trading: None,
-                is_fund: Some(q.quote_type == "MUTUALFUND"),
+                is_fund: Some(q.quote_type == crate::models::quote::QuoteType::MutualFund),
             })
         })
         .collect()

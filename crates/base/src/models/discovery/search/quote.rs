@@ -65,7 +65,7 @@ pub struct SearchQuote {
     pub long_name: Option<String>,
     /// Quote type (EQUITY, ETF, OPTION, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
     /// Exchange code
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange: Option<String>,
