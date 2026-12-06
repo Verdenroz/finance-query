@@ -24,6 +24,7 @@ flamegraph.svg
 
 # Rust build artifacts
 /target/
+/examples/custom-provider/target/
 /.tools/
 **/*.rs.bk
 *.pdb
