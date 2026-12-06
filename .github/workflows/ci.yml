@@ -118,6 +118,7 @@ jobs:
               - 'crates/base/**'
               - 'crates/congress/**'
               - 'crates/types/**'
+              - 'crates/yahoo/**'
               - '.github/workflows/ci.yml'
             deploy_config:
               - 'Caddyfile'

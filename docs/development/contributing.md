@@ -10,7 +10,7 @@ We welcome contributions to FinanceQuery! This guide will help you get started.
 
 Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
-The library is split across workspace crates: shared models, adapters and handles in `crates/base/`, one crate per provider under `crates/`, and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
+The library is split across workspace crates: shared models and dispatch in `crates/base/`, one crate per provider under `crates/` (Yahoo in `crates/yahoo/`), and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
 
 ## Code Standards
 
@@ -112,10 +112,10 @@ Use `no_run` for examples that require network access:
 
 **Library side:**
 
-1. Add endpoint URL in `crates/base/src/adapters/yahoo/endpoints.rs`:
+1. Add endpoint URL in `crates/yahoo/src/adapters/yahoo/endpoints.rs`:
 
     ```rust ignore
-    // crates/base/src/adapters/yahoo/endpoints.rs
+    // crates/yahoo/src/adapters/yahoo/endpoints.rs
     pub fn options_chain(symbol: &str) -> String {
         format!("{}/v7/finance/options/{}", BASE_URL, symbol)
     }

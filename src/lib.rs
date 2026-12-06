@@ -70,58 +70,7 @@ macro_rules! log_target {
 /// Error types and result definitions.
 pub use finance_query_base::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
-pub mod finance {
-    pub use finance_query_base::finance::*;
-
-    /// Get world market indices quotes
-    ///
-    /// Returns quotes for major world indices, optionally filtered by region.
-    ///
-    /// # Arguments
-    ///
-    /// * `region` - Optional region filter. If None, returns all world indices.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use finance_query::{finance, IndicesRegion};
-    ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// // Get all world indices
-    /// let all = finance::indices(None).await?;
-    /// println!("Fetched {} indices", all.success_count());
-    ///
-    /// // Get only Americas indices
-    /// let americas = finance::indices(Some(IndicesRegion::Americas)).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub async fn indices(
-        region: Option<crate::constants::indices::Region>,
-    ) -> crate::error::Result<crate::BatchQuotesResponse> {
-        use crate::Tickers;
-        use crate::constants::indices::all_symbols;
-
-        let symbols: Vec<&str> = match region {
-            Some(r) => r.symbols().to_vec(),
-            None => all_symbols(),
-        };
-
-        let tickers = Tickers::new(symbols).await?;
-        tickers.quotes().await
-    }
-
-    #[cfg(feature = "alphavantage")]
-    pub use finance_query_alphavantage::adapters::alphavantage::api::{
-        earnings_calendar, ipo_calendar,
-    };
-    #[cfg(feature = "fmp")]
-    pub use finance_query_fmp::adapters::fmp::api::{
-        analyst_estimates, analyst_recommendations, insider_trading,
-    };
-    #[cfg(feature = "polygon")]
-    pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
-}
+pub mod finance;
 pub use finance_query_base::edgar;
 
 // Internal modules
@@ -130,7 +79,7 @@ pub use finance_query_base::__InitFields;
 pub use finance_query_base::init;
 pub(crate) use finance_query_base::models;
 #[allow(unused_imports)] // each is used only by a feature-gated provider adapter
-pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
+pub(crate) use finance_query_base::support::rate_limiter;
 use finance_query_types::constants;
 mod client_handle;
 mod providers;
@@ -601,7 +550,7 @@ pub use finance_query_congress::adapters::housetrades::fuzz::{
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub use finance_query_base::__fuzz_pricing;
+pub use finance_query_yahoo::fuzz::__fuzz_pricing;
 
 /// Wrappers over internal parsers for `benches/`.
 ///
@@ -609,7 +558,7 @@ pub use finance_query_base::__fuzz_pricing;
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod __bench {
-    pub use finance_query_base::__bench::*;
+    pub use finance_query_yahoo::bench::*;
 
     #[cfg(feature = "housetrades")]
     pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;

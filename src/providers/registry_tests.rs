@@ -46,7 +46,9 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
 
 fn adapter_capabilities(provider: Provider) -> Capability {
     match provider {
-        Provider::Yahoo => ProviderAdapter::capabilities(&yahoo::YahooProvider::unauthenticated()),
+        Provider::Yahoo => ProviderAdapter::capabilities(
+            &finance_query_yahoo::providers::yahoo::YahooProvider::unauthenticated(),
+        ),
         #[cfg(feature = "polygon")]
         Provider::Polygon => ProviderAdapter::capabilities(
             &finance_query_polygon::providers::polygon::PolygonProvider,

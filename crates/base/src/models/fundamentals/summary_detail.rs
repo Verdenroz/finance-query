@@ -304,7 +304,8 @@ pub struct SummaryDetail<F: Format = Both> {
 
 impl SummaryDetail<Both> {
     /// Rescales the 5-year average yield, which Yahoo sends in percent, to a fraction like the other yields.
-    pub(crate) fn with_fraction_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_fraction_units(self) -> Self {
         Self {
             five_year_avg_dividend_yield: self
                 .five_year_avg_dividend_yield

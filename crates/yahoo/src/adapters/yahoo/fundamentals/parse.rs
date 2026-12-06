@@ -1,5 +1,6 @@
 //! Yahoo fundamentals-timeseries response parsing.
 
+use crate::init;
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
@@ -120,13 +121,13 @@ pub(crate) fn parse_statement(
         });
     }
 
-    Ok(FinancialStatement {
+    Ok(init!(FinancialStatement {
         symbol: symbol.to_uppercase(),
         statement_type,
         frequency,
         statement,
         provider_id: None,
-    })
+    }))
 }
 
 /// Strip frequency prefix from metric name

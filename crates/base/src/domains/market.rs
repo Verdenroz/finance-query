@@ -96,8 +96,8 @@ impl MarketCalendar {
 
 /// Market-wide performance statistics backed by configured data providers.
 ///
-/// Routes through [`crate::Capability::MARKET`]. Unlike [`crate::finance::sector`] and
-/// [`crate::finance::market_summary`] — Yahoo-only convenience shortcuts — these
+/// Routes through [`crate::Capability::MARKET`]. Unlike `finance::sector` and
+/// `finance::market_summary` — Yahoo-only convenience shortcuts — these
 /// honour the configured provider priority.
 pub struct Market {
     providers: Arc<ProviderSet>,

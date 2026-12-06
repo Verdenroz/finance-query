@@ -320,7 +320,6 @@ mod tests {
     use crate::error::StreamErrorKind;
     use crate::streaming::handle::SourceStream;
     use crate::streaming::update::PriceUpdate;
-    use crate::streaming::yahoo::pricing::PricingData;
     use futures::StreamExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -362,12 +361,12 @@ mod tests {
             ready.signal();
             let subs: Vec<String> = subscriptions.read().await.iter().cloned().collect();
             for sym in subs {
-                let data = PricingData {
-                    id: sym,
+                let update = PriceUpdate {
+                    symbol: sym,
                     price: 42.0,
                     ..Default::default()
                 };
-                let _ = broadcast_tx.send(data.into());
+                let _ = broadcast_tx.send(update);
             }
             while let Some(cmd) = command_rx.recv().await {
                 if matches!(cmd, StreamCommand::Close) {

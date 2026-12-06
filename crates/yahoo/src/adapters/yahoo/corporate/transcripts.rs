@@ -5,6 +5,7 @@
 
 use crate::adapters::yahoo::client::YahooClient;
 use crate::error::{FinanceError, Result};
+use crate::init;
 use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
 use crate::models::quote::quote_type::QuoteTypeResponse;
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
@@ -102,14 +103,14 @@ pub async fn fetch_all_for_symbol(
             let quartr_id = quartr_id.clone();
             async move {
                 match fetch(client, &call.event_id, &quartr_id).await {
-                    Ok(transcript) => Some(TranscriptWithMeta {
+                    Ok(transcript) => Some(init!(TranscriptWithMeta {
                         event_id: call.event_id,
                         quarter: call.quarter,
                         year: call.year,
                         title: call.title,
                         url: call.url,
                         transcript,
-                    }),
+                    })),
                     Err(e) => {
                         tracing::warn!(target: log_target!(),
                             "Failed to fetch transcript for Q{} {}: {}",

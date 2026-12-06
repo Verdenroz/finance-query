@@ -65,7 +65,8 @@ pub struct FundPerformance {
 
 impl FundPerformance {
     /// Rescales the overview return percents from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             performance_overview: self.performance_overview.map(|o| PerformanceOverview {
                 ytd_return_pct: o.ytd_return_pct.map(FormattedValue::fraction_to_percent),

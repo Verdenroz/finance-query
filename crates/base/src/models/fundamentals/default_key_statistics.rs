@@ -283,7 +283,8 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
 impl DefaultKeyStatistics<Both> {
     /// Rescales the percent fields from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             fifty_two_week_change_percent: self
                 .fifty_two_week_change_percent

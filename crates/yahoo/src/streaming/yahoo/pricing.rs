@@ -5,6 +5,7 @@
 use prost::Message;
 use std::cmp::Ordering;
 
+use crate::init;
 use crate::streaming::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 
 /// Internal protobuf struct for decoding Yahoo Finance WebSocket messages.
@@ -288,7 +289,7 @@ impl From<PricingData> for PriceUpdate {
             ],
             hint_scale(data.price_hint),
         );
-        let update = Self {
+        let update = init!(PriceUpdate {
             symbol: data.id,
             price,
             timestamp_ms: (data.time != 0).then_some(data.time),
@@ -322,12 +323,13 @@ impl From<PricingData> for PriceUpdate {
             last_market: non_empty(data.last_market),
             circulating_supply: data.circulating_supply,
             market_cap: data.market_cap,
-        };
-        Self {
-            open_interest: (data.open_interest != 0 || update.is_option_tick())
-                .then_some(data.open_interest as f64),
+        });
+        let open_interest = (data.open_interest != 0 || update.is_option_tick())
+            .then_some(data.open_interest as f64);
+        init!(PriceUpdate {
+            open_interest,
             ..update
-        }
+        })
     }
 }
 

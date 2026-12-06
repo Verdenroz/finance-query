@@ -40,7 +40,8 @@
 //! ```
 
 pub use finance_query_base::streaming::*;
-pub(crate) use finance_query_base::support::streaming::{handle, source, update, yahoo};
+pub(crate) use finance_query_base::support::streaming::{handle, source, update};
+pub(crate) use finance_query_yahoo::streaming::yahoo;
 
 #[cfg(feature = "polygon")]
 use finance_query_polygon::streaming::polygon;

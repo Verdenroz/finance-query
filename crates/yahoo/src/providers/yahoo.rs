@@ -712,6 +712,11 @@ impl MarketProvider for YahooProvider {
             MoverDirection::Gainers => Screener::DayGainers,
             MoverDirection::Losers => Screener::DayLosers,
             MoverDirection::MostActive => Screener::MostActives,
+            _ => {
+                return Err(
+                    crate::providers::Operation::MarketMovers.not_supported(crate::Provider::Yahoo)
+                );
+            }
         };
         let results = crate::adapters::yahoo::discovery::screeners::fetch(
             &*self.client().await?,

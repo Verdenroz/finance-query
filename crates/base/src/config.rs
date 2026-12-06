@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Default HTTP request timeout
-pub(crate) const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+#[doc(hidden)]
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Default language for API requests
 pub(crate) const DEFAULT_LANG: &str = "en-US";
@@ -40,7 +41,8 @@ impl Default for ClientConfig {
 impl ClientConfig {
     /// The default config plus the endpoint of the enclosing
     /// `Providers::scope` for `provider_key`, when there is one.
-    pub(crate) fn scoped(provider_key: &str) -> Self {
+    #[doc(hidden)]
+    pub fn scoped(provider_key: &str) -> Self {
         Self {
             origin: crate::adapters::keys::scoped_key(provider_key)
                 .and_then(|key| key.base_url)

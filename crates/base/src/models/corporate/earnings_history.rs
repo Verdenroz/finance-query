@@ -62,7 +62,8 @@ pub struct EarningsHistoryEntry {
 
 impl EarningsHistory {
     /// Rescales the surprise percent of every entry from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             history: self
                 .history

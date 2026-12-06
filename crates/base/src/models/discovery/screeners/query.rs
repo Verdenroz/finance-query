@@ -324,7 +324,6 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, average daily volume > 200K.
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -344,7 +343,6 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, forward dividend yield > 3%, average daily volume > 100K.
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -365,7 +363,6 @@ impl ScreenerQuery<EquityField> {
     /// Filters: US region, market cap > $10B, positive EPS growth.
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{EquityScreenerQuery, finance};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

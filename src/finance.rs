@@ -1,8 +1,3 @@
-//! Non-symbol-specific Yahoo Finance operations
-//!
-//! This module provides functions for operations that don't require a specific stock symbol,
-//! such as searching for symbols and fetching screener data.
-
 use crate::constants::Region;
 use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
@@ -12,6 +7,7 @@ use crate::models::discovery::screeners::ScreenerResults;
 use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
 use crate::models::market::sectors::SectorData;
+use finance_query_yahoo::adapters::yahoo;
 
 // Re-export options for convenience
 pub use crate::models::discovery::lookup::{LookupOptions, LookupType};
@@ -27,7 +23,6 @@ pub use crate::models::discovery::search::SearchOptions;
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, SearchOptions, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -47,10 +42,7 @@ pub use crate::models::discovery::search::SearchOptions;
 /// # }
 /// ```
 pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResults> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let results = client.search(query, options).await;
     #[cfg(feature = "sentiment")]
     let results = results.map(|mut r| {
@@ -77,7 +69,6 @@ pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResult
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, LookupOptions, LookupType, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -101,10 +92,7 @@ pub async fn lookup(
     query: &str,
     options: &LookupOptions,
 ) -> Result<crate::models::discovery::lookup::LookupResults> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     client.lookup(query, options).await
 }
 
@@ -120,7 +108,6 @@ pub async fn lookup(
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, Screener};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -137,11 +124,8 @@ pub async fn lookup(
 /// # }
 /// ```
 pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerResults> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::discovery::screeners::fetch(&client, screener_type, count).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::discovery::screeners::fetch(&client, screener_type, count).await
 }
 
 /// Execute a custom screener query
@@ -157,7 +141,6 @@ pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerRes
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, EquityField, EquityScreenerQuery, ScreenerFieldExt};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -177,11 +160,8 @@ pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerRes
 pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerField>(
     query: crate::models::discovery::screeners::ScreenerQuery<F>,
 ) -> Result<ScreenerResults> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::discovery::screeners::fetch_custom(&client, query).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::discovery::screeners::fetch_custom(&client, query).await
 }
 
 /// Get general market news
@@ -189,7 +169,6 @@ pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerFie
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -201,7 +180,7 @@ pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerFie
 /// # }
 /// ```
 pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
-    let news = crate::scrapers::stockanalysis::scrape_general_news().await;
+    let news = finance_query_yahoo::scrapers::stockanalysis::scrape_general_news().await;
     #[cfg(feature = "sentiment")]
     let news = news.map(|mut articles| {
         for article in articles.iter_mut() {
@@ -228,7 +207,6 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -246,14 +224,9 @@ pub async fn earnings_transcript(
     quarter: Option<&str>,
     year: Option<i32>,
 ) -> Result<Transcript> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    let transcript = crate::adapters::yahoo::corporate::transcripts::fetch_for_symbol(
-        &client, symbol, quarter, year,
-    )
-    .await;
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    let transcript =
+        yahoo::corporate::transcripts::fetch_for_symbol(&client, symbol, quarter, year).await;
     #[cfg(feature = "sentiment")]
     let transcript = transcript.map(|mut t| {
         t.score_sentiment();
@@ -274,7 +247,6 @@ pub async fn earnings_transcript(
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -293,14 +265,9 @@ pub async fn earnings_transcripts(
     symbol: &str,
     limit: Option<usize>,
 ) -> Result<Vec<TranscriptWithMeta>> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    let transcripts = crate::adapters::yahoo::corporate::transcripts::fetch_all_for_symbol(
-        &client, symbol, limit,
-    )
-    .await;
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    let transcripts =
+        yahoo::corporate::transcripts::fetch_all_for_symbol(&client, symbol, limit).await;
     #[cfg(feature = "sentiment")]
     let transcripts = transcripts.map(|mut list| {
         for t in list.iter_mut() {
@@ -322,7 +289,6 @@ pub async fn earnings_transcripts(
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -335,11 +301,8 @@ pub async fn earnings_transcripts(
 /// # }
 /// ```
 pub async fn hours(region: Option<Region>) -> Result<crate::models::market::hours::MarketHours> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::hours::fetch(&client, region.map(|r| r.region())).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::hours::fetch(&client, region.map(|r| r.region())).await
 }
 
 /// Fetch detailed sector data from Yahoo Finance
@@ -354,7 +317,6 @@ pub async fn hours(region: Option<Region>) -> Result<crate::models::market::hour
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, Sector};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -369,11 +331,8 @@ pub async fn hours(region: Option<Region>) -> Result<crate::models::market::hour
 /// # }
 /// ```
 pub async fn sector(sector_type: Sector) -> Result<SectorData> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::sectors::fetch(&client, sector_type).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::sectors::fetch(&client, sector_type).await
 }
 
 /// Fetch detailed industry data from Yahoo Finance
@@ -388,7 +347,6 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -403,11 +361,8 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// # }
 /// ```
 pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::industries::fetch(&client, industry_key.as_ref()).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::industries::fetch(&client, industry_key.as_ref()).await
 }
 
 /// Get list of available currencies
@@ -417,7 +372,6 @@ pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -426,11 +380,8 @@ pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
 /// # }
 /// ```
 pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Currency>> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::currencies::fetch(&client).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::currencies::fetch(&client).await
 }
 
 /// Get list of supported exchanges
@@ -441,7 +392,6 @@ pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Curre
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -453,7 +403,7 @@ pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Curre
 /// # }
 /// ```
 pub async fn exchanges() -> Result<Vec<crate::models::market::exchanges::Exchange>> {
-    crate::scrapers::yahoo_exchanges::scrape_exchanges().await
+    finance_query_yahoo::scrapers::yahoo_exchanges::scrape_exchanges().await
 }
 
 /// Get market summary
@@ -467,7 +417,6 @@ pub async fn exchanges() -> Result<Vec<crate::models::market::exchanges::Exchang
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -481,11 +430,8 @@ pub async fn exchanges() -> Result<Vec<crate::models::market::exchanges::Exchang
 pub async fn market_summary(
     region: Option<Region>,
 ) -> Result<Vec<crate::models::market::market_summary::MarketSummaryQuote>> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::market_summary::fetch(&client, region).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::market_summary::fetch(&client, region).await
 }
 
 /// Get trending tickers for a region
@@ -499,7 +445,6 @@ pub async fn market_summary(
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::{finance, Region};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -513,11 +458,8 @@ pub async fn market_summary(
 pub async fn trending(
     region: Option<Region>,
 ) -> Result<Vec<crate::models::discovery::trending::TrendingQuote>> {
-    let client = crate::adapters::yahoo::session::get_or_auth(
-        &crate::adapters::yahoo::client::ambient_config(),
-    )
-    .await?;
-    crate::adapters::yahoo::market::trending::fetch(&client, region).await
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::market::trending::fetch(&client, region).await
 }
 
 /// Fetch the current CNN Fear & Greed Index from Alternative.me.
@@ -527,7 +469,6 @@ pub async fn trending(
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -537,7 +478,7 @@ pub async fn trending(
 /// # }
 /// ```
 pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> {
-    crate::adapters::yahoo::market::fear_and_greed::fetch().await
+    yahoo::market::fear_and_greed::fetch().await
 }
 
 /// Fetch the crypto Fear & Greed Index from Alternative.me — current value
@@ -555,7 +496,6 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
 /// # Examples
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::finance;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -568,7 +508,7 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
 pub async fn fear_and_greed_crypto(
     limit: u32,
 ) -> Result<Vec<crate::models::sentiment::FearAndGreed>> {
-    crate::adapters::yahoo::market::fear_and_greed::fetch_history(limit).await
+    yahoo::market::fear_and_greed::fetch_history(limit).await
 }
 
 #[cfg(feature = "fmp")]
@@ -579,25 +519,70 @@ pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
 #[cfg(feature = "alphavantage")]
 pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
 
+#[cfg(feature = "alphavantage")]
+pub use finance_query_alphavantage::adapters::alphavantage::api::{
+    earnings_calendar, ipo_calendar,
+};
+#[cfg(feature = "fmp")]
+pub use finance_query_fmp::adapters::fmp::api::{
+    analyst_estimates, analyst_recommendations, insider_trading,
+};
+#[cfg(feature = "polygon")]
+pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
+
+/// Get world market indices quotes
+///
+/// Returns quotes for major world indices, optionally filtered by region.
+///
+/// # Arguments
+///
+/// * `region` - Optional region filter. If None, returns all world indices.
+///
+/// # Examples
+///
+/// ```no_run
+/// use finance_query::{finance, IndicesRegion};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// // Get all world indices
+/// let all = finance::indices(None).await?;
+/// println!("Fetched {} indices", all.success_count());
+///
+/// // Get only Americas indices
+/// let americas = finance::indices(Some(IndicesRegion::Americas)).await?;
+/// # Ok(())
+/// # }
+/// ```
+pub async fn indices(
+    region: Option<crate::constants::indices::Region>,
+) -> crate::error::Result<crate::BatchQuotesResponse> {
+    use crate::Tickers;
+    use crate::constants::indices::all_symbols;
+
+    let symbols: Vec<&str> = match region {
+        Some(r) => r.symbols().to_vec(),
+        None => all_symbols(),
+    };
+
+    let tickers = Tickers::new(symbols).await?;
+    tickers.quotes().await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::support::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn finance_calls_share_one_session() {
         let config = ClientConfig::default();
-        let first = crate::adapters::yahoo::session::get_or_auth(&config)
-            .await
-            .unwrap();
+        let first = yahoo::session::get_or_auth(&config).await.unwrap();
 
         let _ = search("apple", &SearchOptions::default()).await;
         let _ = hours(None).await;
 
-        let after = crate::adapters::yahoo::session::get_or_auth(&config)
-            .await
-            .unwrap();
+        let after = yahoo::session::get_or_auth(&config).await.unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &after));
     }
 }
