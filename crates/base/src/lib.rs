@@ -32,6 +32,7 @@ pub mod edgar {
 
 // Internal modules
 mod backoff;
+pub mod config;
 mod init;
 /// Internals the `finance-query` provider code reaches into; not public API.
 pub mod support;
@@ -446,7 +447,7 @@ const _: () = {
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
 pub fn __fuzz_pricing(bytes: &[u8]) {
-    use crate::streaming::pricing::PricingData;
+    use crate::streaming::yahoo::pricing::PricingData;
 
     let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
     let _ = PricingData::from_base64(&encoded).map(streaming::PriceUpdate::from);
@@ -462,7 +463,7 @@ pub mod __bench {
     use crate::adapters::yahoo::quote::quotes::parse_quotes_batch;
     use crate::models::quote::Quote;
     use crate::streaming::PriceUpdate;
-    use crate::streaming::pricing::{MarketHoursTypeProto, PricingData, QuoteTypeProto};
+    use crate::streaming::yahoo::pricing::{MarketHoursTypeProto, PricingData, QuoteTypeProto};
 
     /// A base64 pricing frame shaped like a live equity tick.
     pub fn pricing_frame() -> String {

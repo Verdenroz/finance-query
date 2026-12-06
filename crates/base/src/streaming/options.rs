@@ -7,7 +7,7 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-use super::pricing::OptionType;
+use super::update::OptionType;
 
 /// Option greeks for a contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Init)]

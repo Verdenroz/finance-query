@@ -250,7 +250,7 @@ mod tests {
     use super::*;
     use crate::adapters::polygon::options::snapshots::OptionsSnapshotDTO;
     use crate::adapters::polygon::websocket::parse_messages;
-    use crate::streaming::pricing::OptionType;
+    use crate::streaming::update::OptionType;
 
     fn event(frame: &str) -> PolygonMessage {
         parse_messages(frame).remove(0)

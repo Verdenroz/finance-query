@@ -165,7 +165,7 @@ async fn enrich_with_logos(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use crate::config::ClientConfig;
     use crate::models::discovery::lookup::LookupType;
 
     #[test]

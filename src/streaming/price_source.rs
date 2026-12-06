@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::client::{PriceStream, RECONNECT_BACKOFF_SECS, StreamResult};
-use super::pricing::PriceUpdate;
 use super::source::{ReconnectConfig, StreamSource};
+use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 
 /// Which upstream backend a [`PriceStream`] connects to.

@@ -977,7 +977,7 @@ mod injected_fred {
         build_providers(
             &[Provider::Yahoo],
             vec![Arc::new(ScheduledFred)],
-            &crate::adapters::yahoo::client::ClientConfig::default(),
+            &crate::config::ClientConfig::default(),
             routes,
             BUILTIN,
         )

@@ -87,7 +87,7 @@ pub(crate) async fn fetch_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use crate::config::ClientConfig;
 
     #[tokio::test]
     #[ignore] // Requires network access

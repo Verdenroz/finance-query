@@ -14,7 +14,7 @@ use std::task::{Context, Poll};
 use futures::stream::Stream;
 use serde::{Deserialize, Serialize};
 
-use super::pricing::PriceUpdate;
+use super::update::PriceUpdate;
 use crate::error::FinanceError;
 
 /// A predicate over incoming price ticks.
