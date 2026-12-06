@@ -42,11 +42,9 @@ pub use init::__InitFields;
 pub mod models;
 #[cfg(feature = "risk")]
 use finance_query_types::perf_metrics;
-mod client_handle;
 pub mod providers;
 pub(crate) mod rate_limiter;
 mod scrapers;
-mod tickers;
 mod utils;
 
 #[cfg(feature = "fred")]
@@ -163,7 +161,6 @@ pub use providers::{
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use client_handle::ClientHandle;
 
 // Domain-specific query handles — constructable via Providers factory methods.
 pub use domains::CryptoCoin;
@@ -182,16 +179,6 @@ pub use domains::Snapshot;
 // requiring fmp/polygon/alphavantage.
 pub use domains::Market;
 pub use domains::MarketCalendar;
-
-pub use tickers::{
-    BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
-    BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
-    BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
-    SymbolMap, Tickers, TickersBuilder,
-};
-
-#[cfg(feature = "indicators")]
-pub use tickers::BatchIndicatorsResponse;
 
 // ============================================================================
 // Error types and results
@@ -429,16 +416,6 @@ pub use indicators::{
 // walk-forward validation, Monte Carlo simulation, and multi-symbol portfolio.
 #[cfg(feature = "backtesting")]
 pub use finance_query_backtesting as backtesting;
-
-// ============================================================================
-// Compile-time thread-safety assertions
-// ============================================================================
-// Ticker and Tickers must be Send + Sync so they can be shared across
-// async tasks and held across .await points (e.g., in Arc, tokio::spawn).
-const _: () = {
-    const fn assert_send_sync<T: Send + Sync>() {}
-    let _ = assert_send_sync::<Tickers>;
-};
 
 /// Decode a Yahoo pricing frame from arbitrary bytes, for `fuzz/fuzz_targets`.
 ///

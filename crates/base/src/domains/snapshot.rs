@@ -12,7 +12,7 @@ domain_handle! {
     /// Snapshots for a watchlist spanning several asset classes, from one request.
     ///
     /// Routes through [`Capability::QUOTE`]. Unlike
-    /// [`Tickers`](crate::Tickers) — which is equity-shaped and returns full quote
+    /// `Tickers` — which is equity-shaped and returns full quote
     /// summaries — this takes provider-spelled symbols from any market (`"AAPL"`,
     /// `"X:BTCUSD"`, `"I:SPX"`, `"C:EURUSD"`, `"O:NCLH221014C00005000"`) and
     /// returns one flattened row each. Polygon is currently the only provider whose

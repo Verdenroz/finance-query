@@ -1,10 +1,10 @@
 use super::{BatchQuotesResponse, Tickers};
-use crate::adapters::yahoo::session::client_of;
 use crate::error::{FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::Capability;
+use finance_query_base::support::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -135,7 +135,7 @@ impl Tickers {
             let logo_future = async move {
                 if let Ok(client) = client_of(&providers_logo).await {
                     let syms_ref: Vec<&str> = syms_logo.iter().map(String::as_str).collect();
-                    crate::adapters::yahoo::quote::quotes::fetch_with_fields(
+                    finance_query_base::support::yahoo::quote::quotes::fetch_with_fields(
                         &client,
                         &syms_ref,
                         Some(&["logoUrl", "companyLogoUrl"]),
@@ -359,10 +359,10 @@ mod tests {
     #[test]
     fn batch_quotes_as_converts_by_move_and_keeps_errors() {
         let mut response = BatchQuotesResponse::with_capacity(2);
-        let summary = QuoteSummaryResponse {
+        let summary = crate::init!(QuoteSummaryResponse {
             symbol: "AAPL".into(),
             ..Default::default()
-        };
+        });
         response
             .quotes
             .insert("AAPL".into(), Quote::from_response(&summary, None, None));
