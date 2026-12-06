@@ -5,9 +5,9 @@ use super::book::{BookLevel, OrderBookUpdate};
 use super::economic::SeriesUpdate;
 #[cfg(feature = "polygon")]
 use super::options::{Greeks, OptionContractUpdate};
-use super::pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 #[cfg(feature = "polygon")]
 use super::trades::TradeTick;
+use super::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 use crate::models::dataframe_test_util::{columns, micros};
 use polars::prelude::DataType;
 use serde_json::json;
