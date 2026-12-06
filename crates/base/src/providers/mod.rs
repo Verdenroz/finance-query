@@ -10,7 +10,6 @@ pub mod mock;
 
 pub mod local_exchanges;
 pub mod market_calendar;
-pub(crate) mod types;
 
 pub use adapter::CryptoProvider;
 pub use adapter::EconomicProvider;

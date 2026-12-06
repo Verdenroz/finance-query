@@ -35,7 +35,7 @@ use crate::providers::{
 #[cfg(feature = "risk")]
 use crate::risk;
 use finance_query_base::support::cache::{CacheEntry, CacheMode, FetchGuards, filter_by_range};
-use finance_query_base::support::providers::recommendation_from_similar;
+use crate::providers::recommendation_from_similar;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

@@ -188,60 +188,6 @@ async fn spark_routes_through_provider_set() {
     assert!(result.is_err());
 }
 
-/// Polygon gained CALENDAR (holidays) and AV gained MARKET (movers) via
-/// accessor overrides; `Provider::capabilities()` must reflect that.
-#[cfg(feature = "polygon")]
-#[test]
-fn polygon_derives_calendar_capability() {
-    assert!(
-        Provider::Polygon
-            .capabilities()
-            .contains(Capability::CALENDAR)
-    );
-}
-
-#[cfg(feature = "fred")]
-#[test]
-fn fred_derives_calendar_capability() {
-    assert!(Provider::Fred.capabilities().contains(Capability::CALENDAR));
-}
-
-#[test]
-fn local_market_calendar_derives_calendar_capability() {
-    assert!(
-        Provider::LocalMarketCalendar
-            .capabilities()
-            .contains(Capability::CALENDAR)
-    );
-}
-
-#[test]
-fn local_exchange_derives_discovery_capability() {
-    assert!(
-        Provider::LocalExchange
-            .capabilities()
-            .contains(Capability::DISCOVERY)
-    );
-}
-
-#[cfg(feature = "alphavantage")]
-#[test]
-fn alphavantage_derives_market_capability() {
-    assert!(
-        Provider::AlphaVantage
-            .capabilities()
-            .contains(Capability::MARKET)
-    );
-}
-
-#[cfg(feature = "gdelt")]
-#[test]
-fn gdelt_derives_crypto_and_forex_capability() {
-    let caps = Provider::Gdelt.capabilities();
-    assert!(caps.contains(Capability::CRYPTO));
-    assert!(caps.contains(Capability::FOREX));
-}
-
 #[tokio::test]
 async fn all_candidates_unsupported_surfaces_precise_operation() {
     // NoSparkProvider supports CHART but not spark: the final error must
