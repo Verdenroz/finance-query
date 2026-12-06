@@ -3,6 +3,7 @@
 //! Optimizes data fetching by using batch endpoints and concurrent requests.
 
 use super::macros::define_batch_response;
+use crate::adapters::yahoo::session::session_of;
 use crate::config::ClientConfig;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::Result;
@@ -466,7 +467,7 @@ impl Tickers {
     /// configured. For session sharing across multiple tickers, prefer
     /// `Providers::tickers` instead.
     pub fn client_handle(&self) -> Result<ClientHandle> {
-        self.providers.yahoo_session().map(ClientHandle)
+        session_of(&self.providers).map(ClientHandle)
     }
 
     /// Returns `true` if a cache entry exists and is still usable.
