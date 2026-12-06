@@ -388,12 +388,3 @@ pub use indicators::{
     atr,
     patterns,
 };
-
-// ============================================================================
-// Backtesting Engine (requires "backtesting" feature)
-// ============================================================================
-// Strategy backtesting with pre-built and custom strategies, position tracking,
-// stop-loss/take-profit, comprehensive performance metrics, parameter optimization,
-// walk-forward validation, Monte Carlo simulation, and multi-symbol portfolio.
-#[cfg(feature = "backtesting")]
-pub use finance_query_backtesting as backtesting;

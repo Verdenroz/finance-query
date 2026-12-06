@@ -9,6 +9,7 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CoinQuoteDTO, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
+use crate::adapters::common::keyless_http_client;
 use crate::error::{FinanceError, Result};
 use crate::models::crypto::CoinQuote;
 use crate::providers::Provider;
@@ -28,13 +29,7 @@ pub(crate) struct CoinGeckoClient {
 
 impl CoinGeckoClient {
     pub fn new(origin: &str, limiter: Arc<RateLimiter>) -> Result<Self> {
-        let http = Client::builder()
-            .timeout(Duration::from_secs(30))
-            .user_agent(format!(
-                "finance-query/{} (https://github.com/Verdenroz/finance-query)",
-                env!("CARGO_PKG_VERSION")
-            ))
-            .build()?;
+        let http = keyless_http_client(Duration::from_secs(30))?;
 
         Ok(Self {
             http,

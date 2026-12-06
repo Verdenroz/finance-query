@@ -7,30 +7,24 @@ use crate::error::{FinanceError, Result};
 use crate::providers::Provider;
 
 /// Coin id / ticker vocabulary shared by the keyless crypto exchanges.
-#[allow(dead_code)] // only feature-gated adapters call it
 pub mod coins;
 
 /// Canonical chart assembly shared by the keyless crypto exchanges.
-#[allow(dead_code)]
 pub mod crypto_chart;
 
 /// `YYYY-MM-DD` date-range parsing shared by calendar-style adapters.
 pub mod date_range;
 
 /// Error hygiene shared by the adapters that carry an API key.
-#[allow(dead_code)]
 pub mod keyed;
 
 /// Numeric parsing shared by the macro-data adapters.
-#[allow(dead_code)]
 pub mod numbers;
 
 /// Period-label resolution shared by the macro-data adapters.
-#[allow(dead_code)]
 pub mod periods;
 
 /// Percent-string parsing shared by the adapters that report `"N%"` values.
-#[allow(dead_code)]
 pub mod percent;
 
 /// TLS-pinned WebSocket connect shared by the streaming sources.
@@ -83,7 +77,6 @@ const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
 ///
 /// Use whenever a user-supplied symbol/ticker/CIK is interpolated into a
 /// URL path via `format!`.
-#[allow(dead_code)] // unused when no URL-building adapter feature is enabled
 pub fn encode_path_segment(segment: &str) -> String {
     utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).to_string()
 }
@@ -91,7 +84,6 @@ pub fn encode_path_segment(segment: &str) -> String {
 /// The `User-Agent` every adapter identifies itself with. Several keyless
 /// public APIs (World Bank, FiscalData, Stooq, …) throttle or reject clients
 /// that send no identifiable agent.
-#[allow(dead_code)] // used by the keyless adapter modules
 pub(crate) fn user_agent() -> String {
     format!(
         "finance-query/{} (https://github.com/Verdenroz/finance-query)",
@@ -102,7 +94,6 @@ pub(crate) fn user_agent() -> String {
 /// Build a keyless adapter's HTTP client. Deliberately constructed per call —
 /// a `reqwest::Client` is bound to the runtime that first drives it, so a
 /// cached one fails with hyper `DispatchGone` once that runtime is dropped.
-#[allow(dead_code)] // used by the keyless adapter modules
 pub fn keyless_http_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .timeout(timeout)
@@ -116,7 +107,6 @@ pub fn keyless_http_client(timeout: std::time::Duration) -> Result<reqwest::Clie
 /// Adapters that distinguish extra statuses match those arms first and let
 /// this handle the tail, so every adapter reports the same shape for the
 /// statuses none of them special-case.
-#[allow(dead_code)] // used by the keyless adapter modules
 pub fn status_error(provider: impl Into<Option<Provider>>, status: StatusCode) -> FinanceError {
     match status {
         StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
@@ -129,7 +119,6 @@ pub fn status_error(provider: impl Into<Option<Provider>>, status: StatusCode) -
 }
 
 /// Fail a non-2xx response via [`status_error`]; succeed on any 2xx.
-#[allow(dead_code)] // used by the keyless adapter modules
 pub fn check_status(provider: impl Into<Option<Provider>>, status: StatusCode) -> Result<()> {
     if status.is_success() {
         return Ok(());

@@ -18,7 +18,6 @@
 /// Call `set_singleton(api_key, timeout)` from the provider's own
 /// `init_with_timeout` to keep that function's public doc comment
 /// hand-written and provider-specific.
-#[allow(unused_macros)]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! provider_singleton_state {
@@ -83,7 +82,6 @@ macro_rules! provider_singleton_state {
 /// dispatch (see [`crate::kit::keys`]), the singleton set by [`init`]/
 /// [`init_with_timeout`], then `$env_var`. It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
 /// invoked first in the same module (uses its `$struct_name`/`$static_name`).
-#[allow(unused_macros)]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! provider_build_client {
@@ -149,7 +147,6 @@ macro_rules! provider_build_client {
 /// outlive a single call is the token bucket. As with the keyed singletons the
 /// `reqwest::Client` is deliberately *not* cached: it is runtime-bound and a
 /// client built on a dropped runtime yields hyper `DispatchGone` errors.
-#[allow(unused_macros)]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! keyless_limiter {
@@ -169,5 +166,4 @@ macro_rules! keyless_limiter {
     };
 }
 
-#[allow(unused_imports)]
 pub use crate::{keyless_limiter, provider_build_client, provider_singleton_state};

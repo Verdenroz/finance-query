@@ -26,11 +26,6 @@ pub mod calendar {
     pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};
 }
 
-/// Response builders shared by the provider bridges and the handles.
-pub mod providers {
-    pub use crate::providers::types::recommendation_from_similar;
-}
-
 /// Offline mock providers for handle tests.
 #[cfg(any(test, feature = "test-support"))]
 pub use crate::providers::mock;
@@ -40,7 +35,7 @@ pub mod rate_limiter {
     pub use crate::rate_limiter::*;
 }
 
-/// Streaming machinery the Polygon streams build on.
+/// Streaming machinery shared by the Yahoo, Polygon and facade streams.
 pub mod streaming {
     /// Provider-neutral stream update types.
     pub mod update {
