@@ -138,10 +138,8 @@ async fn start_http(
 
 fn init_edgar() {
     if let Ok(email) = std::env::var("EDGAR_EMAIL") {
-        match finance_query::edgar::init_with_config(
-            email,
-            "finance-query-mcp",
-            std::time::Duration::from_secs(30),
+        match finance_query::edgar::init_with(
+            finance_query::edgar::EdgarOptions::new(email).app_name("finance-query-mcp"),
         ) {
             Ok(_) => info!("EDGAR client initialized"),
             Err(e) => tracing::warn!("Failed to initialize EDGAR client: {e}"),

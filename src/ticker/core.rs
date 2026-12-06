@@ -469,7 +469,7 @@ impl Ticker {
         Ok(filter_by_range(all, range))
     }
 
-    /// Get analyst recommendations and similar symbols.
+    /// Get symbols similar to this one.
     pub async fn recommendations(&self, limit: u32) -> Result<Recommendation> {
         if limit == 0 {
             return Err(FinanceError::InvalidParameter {
@@ -487,7 +487,7 @@ impl Ticker {
                     let r = p
                         .as_corporate()
                         .ok_or_else(|| {
-                            p.not_supported(crate::providers::Operation::Recommendations)
+                            p.not_supported(crate::providers::Operation::SimilarSymbols)
                         })?
                         .fetch_similar_symbols(&sym, limit)
                         .await?;
@@ -958,8 +958,21 @@ impl Ticker {
             self,
             FUNDAMENTALS,
             as_fundamentals,
-            GradingHistory,
-            fetch_grading_history
+            GradingActions,
+            fetch_grading_actions
+        )
+    }
+
+    /// Score this symbol from the sentiment insights on its recent news via the
+    /// configured [`Capability::CORPORATE`] provider (currently Polygon only).
+    /// Distinct from `news_sentiment`, which scores headlines offline.
+    pub async fn symbol_sentiment(&self) -> Result<crate::models::sentiment::SymbolSentiment> {
+        ticker_fetch!(
+            self,
+            CORPORATE,
+            as_corporate,
+            SymbolSentiment,
+            fetch_symbol_sentiment
         )
     }
 

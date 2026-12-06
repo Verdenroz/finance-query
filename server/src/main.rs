@@ -129,10 +129,8 @@ async fn create_app() -> Router {
 
     // Initialize EDGAR client (optional - requires contact email)
     if let Ok(email) = std::env::var("EDGAR_EMAIL") {
-        match finance_query::edgar::init_with_config(
-            email,
-            "finance-query-server",
-            std::time::Duration::from_secs(30),
+        match finance_query::edgar::init_with(
+            finance_query::edgar::EdgarOptions::new(email).app_name("finance-query-server"),
         ) {
             Ok(_) => info!("EDGAR client initialized"),
             Err(e) => warn!("Failed to initialize EDGAR client: {}", e),

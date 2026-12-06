@@ -53,7 +53,7 @@ use std::time::Duration;
 use tokio::sync::RwLock;
 
 /// SEC EDGAR rate limit: 10 requests per second.
-const EDGAR_RATE_PER_SEC: f64 = 10.0;
+const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
 
 /// Stable configuration stored in the EDGAR process-global singleton.
 ///
@@ -100,82 +100,89 @@ static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
 ///
 /// Returns an error if EDGAR has already been initialized.
 pub fn init(email: impl Into<String>) -> Result<()> {
-    init_with_config(email, "finance-query", Duration::from_secs(30))
+    init_with(EdgarOptions::new(email))
 }
 
-/// Initialize the global EDGAR client with full configuration.
+/// Settings for [`init_with`].
 ///
-/// Use this for custom app name and timeout settings.
-///
-/// # Arguments
-///
-/// * `email` - Contact email address (required by SEC)
-/// * `app_name` - Application name (included in User-Agent)
-/// * `timeout` - HTTP request timeout duration
+/// The defaults are the app name `finance-query`, a 30 second timeout and the
+/// 600 requests a minute SEC allows.
 ///
 /// # Example
 ///
 /// ```no_run
-/// use finance_query::edgar;
+/// use finance_query::edgar::{self, EdgarOptions};
 /// use std::time::Duration;
 ///
 /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init_with_config(
-///     "user@example.com",
-///     "my-app",
-///     Duration::from_secs(60),
+/// edgar::init_with(
+///     EdgarOptions::new("user@example.com")
+///         .app_name("my-app")
+///         .timeout(Duration::from_secs(60))
+///         .requests_per_minute(480),
 /// )?;
 /// # Ok(())
 /// # }
 /// ```
-pub fn init_with_config(
-    email: impl Into<String>,
-    app_name: impl Into<String>,
+#[derive(Debug, Clone)]
+pub struct EdgarOptions {
+    email: String,
+    app_name: String,
     timeout: Duration,
-) -> Result<()> {
-    init_with_rate(email, app_name, timeout, EDGAR_RATE_PER_SEC)
+    requests_per_minute: u32,
 }
 
-/// Initialize the global EDGAR client with a request rate below SEC's limit.
-///
-/// Long bulk downloads may prefer a margin under the 10 requests a second SEC
-/// allows. Rates above that limit are capped to it.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::edgar;
-/// use std::time::Duration;
-///
-/// # fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init_with_rate("user@example.com", "my-app", Duration::from_secs(60), 8.0)?;
-/// # Ok(())
-/// # }
-/// ```
+impl EdgarOptions {
+    /// Options with the SEC-required contact email and every other setting at its default.
+    pub fn new(email: impl Into<String>) -> Self {
+        Self {
+            email: email.into(),
+            app_name: "finance-query".to_string(),
+            timeout: Duration::from_secs(30),
+            requests_per_minute: EDGAR_REQUESTS_PER_MINUTE,
+        }
+    }
+
+    /// Application name included in the User-Agent.
+    pub fn app_name(mut self, app_name: impl Into<String>) -> Self {
+        self.app_name = app_name.into();
+        self
+    }
+
+    /// HTTP request timeout.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Request rate below SEC's limit, for long bulk downloads that want a
+    /// margin. Rates above the limit are capped to it, and zero is rejected by
+    /// [`init_with`].
+    pub fn requests_per_minute(mut self, limit: u32) -> Self {
+        self.requests_per_minute = limit;
+        self
+    }
+}
+
+/// Initialize the global EDGAR client with full configuration.
 ///
 /// # Errors
 ///
-/// Returns an error if EDGAR has already been initialized or the rate isn't positive.
-pub fn init_with_rate(
-    email: impl Into<String>,
-    app_name: impl Into<String>,
-    timeout: Duration,
-    requests_per_second: f64,
-) -> Result<()> {
-    if requests_per_second.is_nan() || requests_per_second <= 0.0 {
+/// Returns an error if EDGAR has already been initialized or the request rate is zero.
+pub fn init_with(options: EdgarOptions) -> Result<()> {
+    if options.requests_per_minute == 0 {
         return Err(FinanceError::InvalidParameter {
-            param: "requests_per_second".to_string(),
-            reason: "must be positive".to_string(),
+            param: "requests_per_minute".to_string(),
+            reason: "limit must be positive".to_string(),
         });
     }
+    let rate_per_sec = f64::from(options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE)) / 60.0;
     EDGAR_SINGLETON
         .set(EdgarSingleton {
-            email: email.into(),
-            app_name: app_name.into(),
-            timeout,
-            rate_limiter: Arc::new(RateLimiter::new(
-                requests_per_second.min(EDGAR_RATE_PER_SEC),
-            )),
+            email: options.email,
+            app_name: options.app_name,
+            timeout: options.timeout,
+            rate_limiter: Arc::new(RateLimiter::new(rate_per_sec)),
             cik_cache: Arc::new(RwLock::new(None)),
         })
         .map_err(|_| FinanceError::InvalidParameter {
@@ -197,7 +204,9 @@ fn build_client() -> Result<client::EdgarClient> {
             email,
             app_name: "finance-query".to_string(),
             timeout: Duration::from_secs(30),
-            rate_limiter: Arc::new(RateLimiter::new(EDGAR_RATE_PER_SEC)),
+            rate_limiter: Arc::new(RateLimiter::new(
+                f64::from(EDGAR_REQUESTS_PER_MINUTE) / 60.0,
+            )),
             cik_cache: Arc::new(RwLock::new(None)),
         });
     }
@@ -580,13 +589,11 @@ mod tests {
     }
 
     #[test]
-    fn test_init_with_rate_rejects_non_positive_rates() {
-        for rate in [0.0, -1.0, f64::NAN] {
-            assert!(matches!(
-                init_with_rate("test@example.com", "test", Duration::from_secs(1), rate),
-                Err(FinanceError::InvalidParameter { .. })
-            ));
-        }
+    fn test_init_with_rejects_a_zero_rate() {
+        assert!(matches!(
+            init_with(EdgarOptions::new("test@example.com").requests_per_minute(0)),
+            Err(FinanceError::InvalidParameter { .. })
+        ));
     }
 
     #[test]

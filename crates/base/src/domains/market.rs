@@ -28,13 +28,21 @@ domain_handle! {
 impl MarketCalendar {
     /// Fetch a calendar of `kind` over `[from, to]` (`YYYY-MM-DD` dates).
     ///
-    /// Cached per `(kind, from, to)`.
+    /// Cached per `(kind, from, to)`. Holiday and status kinds take no range, so
+    /// their dates are not validated.
     pub async fn fetch(
         &self,
         kind: CalendarKind,
         from: &str,
         to: &str,
     ) -> Result<Vec<MarketCalendarEntry>> {
+        if !matches!(
+            kind,
+            CalendarKind::MarketHoliday | CalendarKind::MarketStatus
+        ) {
+            crate::providers::stock_listing::date(from)?;
+            crate::providers::stock_listing::date(to)?;
+        }
         let key = format!("{kind:?}\u{1f}{from}\u{1f}{to}");
         let providers = Arc::clone(&self.providers);
         let (from, to) = (from.to_string(), to.to_string());

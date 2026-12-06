@@ -217,3 +217,63 @@ async fn forex_handle_reachable_with_no_builtin_forex_feature() {
     assert_eq!(quote.price, Some(1.25));
     assert_eq!(quote.symbol, "EURUSD=X");
 }
+
+struct Scorer;
+
+impl ProviderCore for Scorer {
+    fn id(&self) -> Provider {
+        Provider::custom("scorer")
+    }
+}
+
+#[finance_query::async_trait]
+impl finance_query::CorporateProvider for Scorer {
+    async fn fetch_news(&self, _symbol: &str) -> finance_query::Result<Vec<finance_query::News>> {
+        Ok(Vec::new())
+    }
+
+    async fn fetch_events(
+        &self,
+        _symbol: &str,
+    ) -> finance_query::Result<finance_query::ChartEvents> {
+        Ok(finance_query::ChartEvents::default())
+    }
+
+    async fn fetch_symbol_sentiment(
+        &self,
+        symbol: &str,
+    ) -> finance_query::Result<finance_query::SymbolSentiment> {
+        Ok(finance_query::init!(finance_query::SymbolSentiment {
+            score: Some(0.25),
+            label: Some(symbol.to_string()),
+        }))
+    }
+}
+
+impl ProviderAdapter for Scorer {
+    fn as_corporate(&self) -> Option<&dyn finance_query::CorporateProvider> {
+        Some(self)
+    }
+}
+
+#[tokio::test]
+async fn a_custom_provider_answers_the_symbol_sentiment_handle() {
+    let providers = Providers::builder()
+        .providers([])
+        .with_adapter(Arc::new(Scorer))
+        .route(Capability::CORPORATE, [Provider::custom("scorer")])
+        .build()
+        .await
+        .expect("builds");
+
+    let sentiment = providers
+        .ticker("AAPL")
+        .build()
+        .await
+        .expect("builds")
+        .symbol_sentiment()
+        .await
+        .expect("the custom adapter serves CORPORATE");
+    assert_eq!(sentiment.score, Some(0.25));
+    assert_eq!(sentiment.label.as_deref(), Some("AAPL"));
+}
