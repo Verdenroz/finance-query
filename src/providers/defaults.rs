@@ -23,7 +23,7 @@ fn edgar_details(
                 details.sic_description = subs.sic_description;
             }
             Err(err) => {
-                tracing::debug!(target: log_target!(), "no EDGAR submissions for {symbol}: {err}");
+                tracing::debug!(target: module_path!(), "no EDGAR submissions for {symbol}: {err}");
             }
         }
         details
