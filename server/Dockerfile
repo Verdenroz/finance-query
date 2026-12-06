@@ -34,11 +34,8 @@ COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
-COPY crates/derive ./crates/derive
-COPY crates/types ./crates/types
 COPY docs/Cargo.toml ./docs/
 COPY docs/tests ./docs/tests
-COPY crates/backtesting ./crates/backtesting
 COPY mcp/Cargo.toml ./mcp/
 COPY mcp/src ./mcp/src
 RUN cargo chef prepare --recipe-path recipe.json
@@ -67,11 +64,8 @@ COPY crates ./crates
 COPY benches ./benches
 COPY server/Cargo.toml ./server/
 COPY server/src ./server/src
-COPY crates/derive ./crates/derive
-COPY crates/types ./crates/types
 COPY docs/Cargo.toml ./docs/
 COPY docs/tests ./docs/tests
-COPY crates/backtesting ./crates/backtesting
 COPY mcp/Cargo.toml ./mcp/
 
 RUN cargo auditable build --locked --profile ${CARGO_PROFILE} -p finance-query-server --features ${CARGO_FEATURES} && \
