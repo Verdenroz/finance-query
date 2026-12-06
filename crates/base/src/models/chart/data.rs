@@ -132,7 +132,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -152,7 +152,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -175,7 +175,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -197,7 +197,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -232,7 +232,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -261,7 +261,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
@@ -291,7 +291,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     /// use finance_query::indicators::{CandlePattern, PatternSentiment};

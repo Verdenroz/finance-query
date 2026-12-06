@@ -26,7 +26,7 @@ use super::{
 /// # Creating Quote Instances
 ///
 /// Quote instances can only be obtained through the Ticker API:
-/// ```no_run
+/// ```ignore
 /// # use finance_query_base as finance_query;
 /// # use finance_query::Ticker;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

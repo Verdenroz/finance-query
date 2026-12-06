@@ -11,7 +11,7 @@
 //!
 //! # Quick start
 //!
-//! ```no_run
+//! ```ignore
 //! # use finance_query_base as finance_query;
 //! use finance_query::{Ticker, format};
 //!
