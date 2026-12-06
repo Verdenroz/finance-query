@@ -32,7 +32,6 @@ pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
 /// A set holding only `id`, routed for `cap`. The adapter is not initialized,
 /// so a missing key surfaces from the call that needs it.
 #[cfg(feature = "fred")]
-#[allow(dead_code)] // the economic stream builds its poll set with this
 pub(crate) fn solo_set(id: Provider, cap: Capability) -> Result<ProviderSet> {
     let adapter =
         build::factory_for(super::REGISTRY, id)?(&ClientConfig::default(), &mut Extensions::new())?;
