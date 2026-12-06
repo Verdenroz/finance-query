@@ -246,6 +246,35 @@ fn quote_frame_uses_plain_english_column_names() {
 }
 
 #[test]
+fn quote_reads_yahoo_keys_and_writes_plain_ones() {
+    let quote: Quote = serde_json::from_value(json!({
+        "symbol": "AAPL",
+        "averageDailyVolume10Day": 1.0,
+        "averageVolume10days": 2.0,
+        "priceToSalesTrailing12Months": 3.0,
+        "gmtOffSetMilliseconds": -18000000,
+        "firstTradeDateEpochUtc": 345479400,
+        "industryDisp": "Consumer Electronics"
+    }))
+    .unwrap();
+    assert_eq!(quote.gmt_offset_ms, Some(-18000000));
+    assert_eq!(quote.first_trade_date, Some(345479400));
+
+    let out = serde_json::to_value(&quote).unwrap();
+    for key in [
+        "averageDailyVolume10d",
+        "averageVolume10d",
+        "priceToSalesTtm",
+        "gmtOffsetMs",
+        "firstTradeDate",
+        "industryDisplay",
+    ] {
+        assert!(out.get(key).is_some(), "{key}");
+    }
+    assert!(out.get("gmtOffSetMilliseconds").is_none());
+}
+
+#[test]
 fn quote_accepts_the_old_52_week_keys() {
     let quote: Quote = serde_json::from_value(json!({
         "symbol": "AAPL",

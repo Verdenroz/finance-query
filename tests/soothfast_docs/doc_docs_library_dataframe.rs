@@ -22,11 +22,11 @@ fn doc_block_line_646() {
     }
 }
 
-// line 949
+// line 951
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_949() {
+fn doc_block_line_951() {
     use finance_query::Dividend;
     use finance_query::prelude::*;
 
@@ -40,11 +40,11 @@ fn doc_block_line_949() {
     assert_eq!(dividends[..1].to_dataframe().unwrap().height(), 1);
 }
 
-// line 990
+// line 992
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_990() {
+fn doc_block_line_992() {
     use finance_query::quote::TopHoldings;
 
     let top: TopHoldings = serde_json::from_str(
@@ -64,11 +64,11 @@ fn doc_block_line_990() {
     println!("{:?}", nested.column("holdings").unwrap().dtype());
 }
 
-// line 1016
+// line 1018
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1016() {
+fn doc_block_line_1018() {
     use finance_query::EdgarSearchSource;
 
     let hit: EdgarSearchSource = serde_json::from_str(
@@ -80,11 +80,11 @@ fn doc_block_line_1016() {
     println!("{:?}", df.column("ciks").unwrap().dtype());
 }
 
-// line 1066
+// line 1068
 #[cfg(all(feature = "dataframe", feature = "indicators"))]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1066() {
+fn doc_block_line_1068() {
     use finance_query::MacdResult;
 
     let macd = MacdResult {
@@ -98,11 +98,11 @@ fn doc_block_line_1066() {
     println!("{:?}", df.get_column_names());
 }
 
-// line 1086
+// line 1088
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1086() {
+fn doc_block_line_1088() {
     use finance_query::{init, streaming::PriceUpdate};
 
     let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
@@ -118,11 +118,11 @@ fn doc_block_line_1086() {
     println!("{}", df.width());
 }
 
-// line 1108
+// line 1110
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1108() {
+fn doc_block_line_1110() {
     use finance_query::CompanyFacts;
 
     let facts: CompanyFacts = serde_json::from_str(
@@ -140,11 +140,11 @@ fn doc_block_line_1108() {
     println!("{:?}", &df.get_column_names()[..3]);
 }
 
-// line 1159: compile-only (no_run)
+// line 1161: compile-only (no_run)
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1159() {
+fn doc_block_line_1161() {
         use finance_query::{Interval, Ticker, TimeRange};
         use polars::prelude::*;
 

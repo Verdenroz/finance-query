@@ -49,16 +49,14 @@ pub struct QuoteTypeData {
 
     /// First trade date as Unix epoch UTC
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(datetime = "s", rename = "first_trade_date")
-    )]
-    pub first_trade_date_epoch_utc: Option<i64>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    #[serde(alias = "firstTradeDateEpochUtc")]
+    pub first_trade_date: Option<i64>,
 
     /// GMT offset in milliseconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "gmt_offset_ms"))]
-    pub gmt_off_set_milliseconds: Option<i64>,
+    #[serde(alias = "gmtOffSetMilliseconds")]
+    pub gmt_offset_ms: Option<i64>,
 
     /// Full company name
     #[serde(skip_serializing_if = "Option::is_none")]

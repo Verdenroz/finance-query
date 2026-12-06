@@ -704,8 +704,9 @@ everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
 resolved when the article is fetched, null when the text is not understood.
 
-**Quote column names.** Frame columns use plain English; the JSON field names
-are unchanged unless noted.
+**Quote column names.** Frame columns use plain English, and the struct
+fields carry the same names, so the JSON keys are their camelCase forms
+(`averageDailyVolume10d`, `gmtOffsetMs`).
 
 | Before | After |
 |---|---|
@@ -713,9 +714,10 @@ are unchanged unless noted.
 | `average_daily_volume3_month` | `average_daily_volume_3m` |
 | `average_volume10days` | `average_volume_10d` |
 | `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
-| `week_52_change` | `fifty_two_week_change_percent` (field renamed) |
-| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` (field renamed) |
+| `week_52_change` | `fifty_two_week_change_percent` |
+| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` |
 | `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
 | `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
 | `sector_disp`, `industry_disp` | `sector_display`, `industry_display` |
 | `volume24_hr` | `volume_24h` |

@@ -478,7 +478,7 @@ fn upgrade_downgrade_history_to_grading_actions(
         .map(|g| {
             init!(crate::models::fundamentals::GradingAction {
                 symbol: Some(symbol.to_string()),
-                date: g.epoch_grade_date.and_then(epoch_to_date),
+                date: g.grade_date.and_then(epoch_to_date),
                 grading_company: g.firm,
                 previous_grade: g.from_grade,
                 new_grade: g.to_grade,
