@@ -52,23 +52,26 @@ pub const BUILTIN: &[(Provider, Factory)] = &[
     ),
 ];
 
-#[doc(hidden)]
-pub fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Factory> {
+fn find_factory(registry: &[(Provider, Factory)], id: Provider) -> Option<Factory> {
     registry
         .iter()
         .find_map(|(provider, factory)| (*provider == id).then_some(*factory))
-        .ok_or_else(|| FinanceError::InvalidParameter {
-            param: "provider".to_string(),
-            reason: match id {
-                Provider::Custom(id) => {
-                    format!(
-                        "no adapter registered for custom provider `{}`",
-                        id.as_str()
-                    )
-                }
-                other => format!("no adapter registered for provider `{other}`"),
-            },
-        })
+}
+
+#[doc(hidden)]
+pub fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Factory> {
+    find_factory(registry, id).ok_or_else(|| FinanceError::InvalidParameter {
+        param: "provider".to_string(),
+        reason: match id {
+            Provider::Custom(id) => {
+                format!(
+                    "no adapter registered for custom provider `{}`",
+                    id.as_str()
+                )
+            }
+            other => format!("no adapter registered for provider `{other}`"),
+        },
+    })
 }
 
 /// A set over an already-open Yahoo session. FRED rides along uninitialized so
@@ -117,15 +120,19 @@ pub async fn build_providers(
         adapter.initialize().await?;
         providers.push(adapter);
     }
-    if needs_edgar_injection(ids) {
-        providers.push(Arc::new(edgar::EdgarProvider));
+    if needs_edgar_injection(ids)
+        && let Some(factory) = find_factory(registry, Provider::Edgar)
+    {
+        providers.push(factory(config, &mut extensions)?);
     }
     // Uninitialized and unrouted: `calendar()` reaches it for release dates
     // whenever the ECONOMIC route cannot serve them, and a missing key only
     // skips those events.
     #[cfg(feature = "fred")]
-    if !providers.iter().any(|p| p.id() == Provider::Fred) {
-        providers.push(Arc::new(fred::FredProvider));
+    if !providers.iter().any(|p| p.id() == Provider::Fred)
+        && let Some(factory) = find_factory(registry, Provider::Fred)
+    {
+        providers.push(factory(config, &mut extensions)?);
     }
     for routed in routes.map.values() {
         for provider in &routed.providers {
@@ -147,5 +154,40 @@ mod tests {
     fn edgar_is_injected_unless_configured_explicitly() {
         assert!(needs_edgar_injection(&[Provider::Yahoo]));
         assert!(!needs_edgar_injection(&[Provider::Yahoo, Provider::Edgar]));
+    }
+
+    async fn build(ids: &[Provider], registry: &[(Provider, Factory)]) -> Result<ProviderSet> {
+        build_providers(
+            ids,
+            Vec::new(),
+            &ClientConfig::default(),
+            Routes::new(Fetch::Sequential),
+            registry,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn registry_without_edgar_or_fred_injects_neither() {
+        let set = build(&[Provider::Yahoo], &BUILTIN[..1]).await.unwrap();
+        assert!(set.adapter(Provider::Edgar).is_none());
+        assert!(set.adapter(Provider::Fred).is_none());
+    }
+
+    #[tokio::test]
+    async fn builtin_injects_edgar_once() {
+        let injected = build(&[Provider::Yahoo], BUILTIN).await.unwrap();
+        assert!(injected.adapter(Provider::Edgar).is_some());
+        let explicit = build(&[Provider::Yahoo, Provider::Edgar], BUILTIN)
+            .await
+            .unwrap();
+        assert!(explicit.adapter(Provider::Edgar).is_some());
+    }
+
+    #[cfg(feature = "fred")]
+    #[tokio::test]
+    async fn builtin_injects_fred_once() {
+        let set = build(&[Provider::Yahoo], BUILTIN).await.unwrap();
+        assert!(set.adapter(Provider::Fred).is_some());
     }
 }
