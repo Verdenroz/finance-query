@@ -401,7 +401,7 @@ async fn alphavantage_serves_the_earnings_calendar() {
         .await;
     let providers = alphavantage_providers(&server).await;
     let entries = providers
-        .scope(finance_query::finance::earnings_calendar())
+        .scope(finance_query::alphavantage::earnings_calendar())
         .await
         .unwrap();
     assert_eq!(entries[0].symbol, "IBM");
@@ -424,7 +424,7 @@ async fn alphavantage_serves_the_ipo_calendar() {
         .await;
     let providers = alphavantage_providers(&server).await;
     let entries = providers
-        .scope(finance_query::finance::ipo_calendar())
+        .scope(finance_query::alphavantage::ipo_calendar())
         .await
         .unwrap();
     assert_eq!(entries[0].symbol.as_deref(), Some("NEW"));

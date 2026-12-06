@@ -218,27 +218,6 @@ pub trait FundamentalsProvider: ProviderCore {
     ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
         Err(self.not_supported(Operation::GradingHistory))
     }
-
-    /// Fetch analyst revenue, EBITDA and EPS estimates for `frequency`.
-    #[cfg(feature = "fmp")]
-    #[doc(hidden)]
-    async fn fetch_analyst_estimates(
-        &self,
-        _symbol: &str,
-        _frequency: crate::Frequency,
-    ) -> Result<Vec<crate::models::fundamentals::AnalystEstimate>> {
-        Err(self.not_supported(Operation::AnalystEstimates))
-    }
-
-    /// Fetch analyst buy/hold/sell rating counts.
-    #[cfg(feature = "fmp")]
-    #[doc(hidden)]
-    async fn fetch_analyst_recommendations(
-        &self,
-        _symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::AnalystRecommendation>> {
-        Err(self.not_supported(Operation::AnalystRecommendations))
-    }
 }
 
 /// [`crate::Capability::CORPORATE`] — news, corporate events, similar-symbol
@@ -323,17 +302,6 @@ pub trait OptionsProvider: ProviderCore {
 pub trait FilingsProvider: ProviderCore {
     /// Fetch regulatory filings for one symbol.
     async fn fetch_filings(&self, symbol: &str) -> Result<crate::models::filings::ProviderFilings>;
-
-    /// Fetch insider transactions in the provider's own flat record shape.
-    #[cfg(feature = "fmp")]
-    #[doc(hidden)]
-    async fn fetch_insider_transactions(
-        &self,
-        _symbol: &str,
-        _limit: u32,
-    ) -> Result<Vec<crate::models::corporate::insider_trade::InsiderTransaction>> {
-        Err(self.not_supported(Operation::InsiderTransactions))
-    }
 
     /// Fetch the sectioned text of one filing by accession number.
     async fn fetch_filing_sections(

@@ -98,20 +98,31 @@ mod tickers;
 // Feature-gated external data source modules
 #[cfg(feature = "alphavantage")]
 pub mod alphavantage {
-    //! Alpha Vantage configuration (requires the `alphavantage` feature).
+    //! Alpha Vantage configuration and calls only it serves (requires the
+    //! `alphavantage` feature).
     //!
     //! Call [`init`] before constructing a provider when the API key should
     //! come from application configuration instead of the process environment.
+    pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
+    pub use finance_query_alphavantage::adapters::alphavantage::api::{
+        earnings_calendar, ipo_calendar,
+    };
     pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fmp")]
 pub mod fmp {
-    //! Financial Modeling Prep configuration (requires the `fmp` feature).
+    //! Financial Modeling Prep configuration and calls only it serves
+    //! (requires the `fmp` feature).
     //!
     //! Quotes, charts, fundamentals, corporate, and research data are served
-    //! through [`Providers`](crate::Providers). Only key configuration is
-    //! exposed here; the adapter's raw response types stay internal.
+    //! through [`Providers`](crate::Providers); the adapter's raw response
+    //! types stay internal.
+    pub use crate::models::corporate::insider_trade::InsiderTransaction;
+    pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
+    pub use finance_query_fmp::adapters::fmp::api::{
+        analyst_estimates, analyst_recommendations, insider_trading,
+    };
     pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
 }
 
@@ -122,8 +133,9 @@ pub mod polygon {
     //!
     //! REST operations route through [`Providers`](crate::Providers) and
     //! Polygon's real-time channels through
-    //! [`streaming`](crate::streaming). Only key configuration is exposed
-    //! here; the adapter's raw response types stay internal.
+    //! [`streaming`](crate::streaming). [`symbol_sentiment`] is the one call
+    //! only Polygon serves; the adapter's raw response types stay internal.
+    pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
     pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
 }
 
@@ -310,18 +322,6 @@ pub use domains::Snapshot;
 pub use domains::Market;
 /// Created via [`Providers::calendar`].
 pub use domains::MarketCalendar;
-
-// Provider-specific financial data functions
-// (FMP, Polygon, Alpha Vantage — defined in the finance module)
-#[cfg(feature = "polygon")]
-pub use finance::symbol_sentiment;
-#[cfg(feature = "fmp")]
-pub use finance::{
-    AnalystEstimate, AnalystRecommendation, InsiderTransaction, analyst_estimates,
-    analyst_recommendations, insider_trading,
-};
-#[cfg(feature = "alphavantage")]
-pub use finance::{EarningsCalendarEntry, IpoCalendarEntry, earnings_calendar, ipo_calendar};
 
 pub use tickers::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,

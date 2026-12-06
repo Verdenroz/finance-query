@@ -1,4 +1,4 @@
-//! Provider-specific Polygon operations, called as `finance::<name>`.
+//! Provider-specific Polygon operations, re-exported as `finance_query::polygon::<name>`.
 
 use crate::error::Result;
 use crate::providers::polygon::PolygonProvider;

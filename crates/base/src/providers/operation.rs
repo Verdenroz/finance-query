@@ -147,8 +147,6 @@ pub enum Operation {
     FilingSearch,
     /// Insider transactions reported on Forms 3/4/5.
     InsiderTrades,
-    /// Insider transactions in a provider's flat record shape.
-    InsiderTransactions,
     /// Institutional holdings reported on Form 13F-HR.
     InstitutionalHoldings,
     /// Congressional (senate) stock-trade disclosures.
@@ -165,12 +163,6 @@ pub enum Operation {
     EconomicReleases,
     /// Upcoming scheduled release dates of major macro data.
     EconomicReleaseDates,
-    /// Analyst revenue, EBITDA and EPS forecasts.
-    #[cfg(feature = "fmp")]
-    AnalystEstimates,
-    /// Analyst buy/hold/sell rating counts.
-    #[cfg(feature = "fmp")]
-    AnalystRecommendations,
     /// News-derived sentiment score for one symbol.
     SymbolSentiment,
     /// Most recent observation of a macro series.
@@ -284,7 +276,6 @@ impl Operation {
             Self::UnifiedSnapshot => "unified_snapshot",
             Self::FilingSearch => "filing_search",
             Self::InsiderTrades => "insider_trades",
-            Self::InsiderTransactions => "insider_transactions",
             Self::InstitutionalHoldings => "institutional_holdings",
             Self::CongressionalTrades => "congressional_trades",
             Self::FailsToDeliver => "fails_to_deliver",
@@ -295,10 +286,6 @@ impl Operation {
             Self::EconomicReleaseDates => "economic_release_dates",
             Self::EconomicLatestObservation => "economic_latest_observation",
             Self::SymbolSentiment => "symbol_sentiment",
-            #[cfg(feature = "fmp")]
-            Self::AnalystEstimates => "analyst_estimates",
-            #[cfg(feature = "fmp")]
-            Self::AnalystRecommendations => "analyst_recommendations",
             Self::TreasuryAuctions => "treasury_auctions",
             Self::UpcomingAuctions => "upcoming_auctions",
             Self::EtfProfile => "etf_profile",
@@ -362,8 +349,6 @@ impl Operation {
             | Self::EconomicCategories
             | Self::EconomicReleases => Capability::ECONOMIC,
             Self::EconomicReleaseDates | Self::EconomicLatestObservation => Capability::ECONOMIC,
-            #[cfg(feature = "fmp")]
-            Self::AnalystEstimates | Self::AnalystRecommendations => Capability::FUNDAMENTALS,
             Self::SymbolSentiment => Capability::CORPORATE,
             Self::TreasuryAuctions | Self::UpcomingAuctions => Capability::ECONOMIC,
             Self::ForexQuote | Self::ForexNews => Capability::FOREX,
@@ -378,7 +363,6 @@ impl Operation {
             | Self::RiskFactors
             | Self::FilingSearch
             | Self::InsiderTrades
-            | Self::InsiderTransactions
             | Self::InstitutionalHoldings
             | Self::CongressionalTrades
             | Self::FailsToDeliver => Capability::FILINGS,
