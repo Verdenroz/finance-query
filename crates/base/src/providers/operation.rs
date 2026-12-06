@@ -42,7 +42,7 @@ pub enum Operation {
     /// Symbol news.
     News,
     /// Similar-symbol recommendations.
-    Recommendations,
+    SimilarSymbols,
     /// Options chain.
     Options,
     /// Corporate calendar events (earnings, dividends, splits).
@@ -62,11 +62,11 @@ pub enum Operation {
     /// Market-wide forex news.
     ForexNews,
     /// Stock market index quote.
-    IndicesQuote,
+    IndexQuote,
     /// Futures contract quote.
     FuturesQuote,
     /// Commodity price quote.
-    CommoditiesQuote,
+    CommodityQuote,
     /// SEC EDGAR filing data.
     Filings,
     /// Symbol search by free-text query.
@@ -147,8 +147,6 @@ pub enum Operation {
     FilingSearch,
     /// Insider transactions reported on Forms 3/4/5.
     InsiderTrades,
-    /// Insider transactions in a provider's flat record shape.
-    InsiderTransactions,
     /// Institutional holdings reported on Form 13F-HR.
     InstitutionalHoldings,
     /// Congressional (senate) stock-trade disclosures.
@@ -165,12 +163,6 @@ pub enum Operation {
     EconomicReleases,
     /// Upcoming scheduled release dates of major macro data.
     EconomicReleaseDates,
-    /// Analyst revenue, EBITDA and EPS forecasts.
-    #[cfg(feature = "fmp")]
-    AnalystEstimates,
-    /// Analyst buy/hold/sell rating counts.
-    #[cfg(feature = "fmp")]
-    AnalystRecommendations,
     /// News-derived sentiment score for one symbol.
     SymbolSentiment,
     /// Most recent observation of a macro series.
@@ -184,7 +176,7 @@ pub enum Operation {
     /// Earnings-surprise history.
     EarningsSurprises,
     /// Raw per-analyst grade-action history.
-    GradingHistory,
+    GradingActions,
     /// The provider's whole listed-security universe.
     ListingStatus,
     /// Grouped daily OHLCV bars for every stock ticker on one date.
@@ -231,7 +223,7 @@ impl Operation {
             Self::ChartRange => "chart_range",
             Self::Financials => "financials",
             Self::News => "news",
-            Self::Recommendations => "recommendations",
+            Self::SimilarSymbols => "similar_symbols",
             Self::Options => "options",
             Self::Events => "events",
             Self::QuotesBatch => "quotes_batch",
@@ -241,9 +233,9 @@ impl Operation {
             Self::EconomicSeries => "economic_series",
             Self::ForexQuote => "forex_quote",
             Self::ForexNews => "forex_news",
-            Self::IndicesQuote => "indices_quote",
+            Self::IndexQuote => "index_quote",
             Self::FuturesQuote => "futures_quote",
-            Self::CommoditiesQuote => "commodities_quote",
+            Self::CommodityQuote => "commodity_quote",
             Self::Filings => "filings",
             Self::SymbolSearch => "symbol_search",
             Self::SymbolDetails => "symbol_details",
@@ -284,7 +276,6 @@ impl Operation {
             Self::UnifiedSnapshot => "unified_snapshot",
             Self::FilingSearch => "filing_search",
             Self::InsiderTrades => "insider_trades",
-            Self::InsiderTransactions => "insider_transactions",
             Self::InstitutionalHoldings => "institutional_holdings",
             Self::CongressionalTrades => "congressional_trades",
             Self::FailsToDeliver => "fails_to_deliver",
@@ -295,15 +286,11 @@ impl Operation {
             Self::EconomicReleaseDates => "economic_release_dates",
             Self::EconomicLatestObservation => "economic_latest_observation",
             Self::SymbolSentiment => "symbol_sentiment",
-            #[cfg(feature = "fmp")]
-            Self::AnalystEstimates => "analyst_estimates",
-            #[cfg(feature = "fmp")]
-            Self::AnalystRecommendations => "analyst_recommendations",
             Self::TreasuryAuctions => "treasury_auctions",
             Self::UpcomingAuctions => "upcoming_auctions",
             Self::EtfProfile => "etf_profile",
             Self::EarningsSurprises => "earnings_surprises",
-            Self::GradingHistory => "grading_history",
+            Self::GradingActions => "grading_actions",
             Self::ListingStatus => "listing_status",
             Self::GroupedDaily => "grouped_daily",
             Self::CryptoGroupedDaily => "crypto_grouped_daily",
@@ -343,10 +330,10 @@ impl Operation {
             | Self::RatiosTtm
             | Self::EtfProfile
             | Self::EarningsSurprises
-            | Self::GradingHistory
+            | Self::GradingActions
             | Self::CompanyProfile => Capability::FUNDAMENTALS,
             Self::News
-            | Self::Recommendations
+            | Self::SimilarSymbols
             | Self::Events
             | Self::PressReleases
             | Self::ExecutiveCompensation
@@ -362,23 +349,20 @@ impl Operation {
             | Self::EconomicCategories
             | Self::EconomicReleases => Capability::ECONOMIC,
             Self::EconomicReleaseDates | Self::EconomicLatestObservation => Capability::ECONOMIC,
-            #[cfg(feature = "fmp")]
-            Self::AnalystEstimates | Self::AnalystRecommendations => Capability::FUNDAMENTALS,
             Self::SymbolSentiment => Capability::CORPORATE,
             Self::TreasuryAuctions | Self::UpcomingAuctions => Capability::ECONOMIC,
             Self::ForexQuote | Self::ForexNews => Capability::FOREX,
-            Self::IndicesQuote | Self::IndexConstituents | Self::IndexConstituentChanges => {
+            Self::IndexQuote | Self::IndexConstituents | Self::IndexConstituentChanges => {
                 Capability::INDICES
             }
             Self::FuturesQuote => Capability::FUTURES,
             Self::CommitmentsOfTraders => Capability::FUTURES,
-            Self::CommoditiesQuote => Capability::COMMODITIES,
+            Self::CommodityQuote => Capability::COMMODITIES,
             Self::Filings
             | Self::FilingSections
             | Self::RiskFactors
             | Self::FilingSearch
             | Self::InsiderTrades
-            | Self::InsiderTransactions
             | Self::InstitutionalHoldings
             | Self::CongressionalTrades
             | Self::FailsToDeliver => Capability::FILINGS,

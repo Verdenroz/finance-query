@@ -212,7 +212,7 @@ impl ForexProvider for Demo {
 
 #[async_trait]
 impl IndicesProvider for Demo {
-    async fn fetch_indices_quote(&self, _s: &str) -> Result<IndexQuote> {
+    async fn fetch_index_quote(&self, _s: &str) -> Result<IndexQuote> {
         Ok(IndexQuote::default())
     }
 }
@@ -226,7 +226,7 @@ impl FuturesProvider for Demo {
 
 #[async_trait]
 impl CommoditiesProvider for Demo {
-    async fn fetch_commodities_quote(&self, _s: &str) -> Result<CommodityQuote> {
+    async fn fetch_commodity_quote(&self, _s: &str) -> Result<CommodityQuote> {
         Ok(CommodityQuote::default())
     }
 }

@@ -511,25 +511,6 @@ pub async fn fear_and_greed_crypto(
     yahoo::market::fear_and_greed::fetch_history(limit).await
 }
 
-#[cfg(feature = "fmp")]
-pub use crate::models::corporate::insider_trade::InsiderTransaction;
-#[cfg(feature = "fmp")]
-pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
-
-#[cfg(feature = "alphavantage")]
-pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
-
-#[cfg(feature = "alphavantage")]
-pub use finance_query_alphavantage::adapters::alphavantage::api::{
-    earnings_calendar, ipo_calendar,
-};
-#[cfg(feature = "fmp")]
-pub use finance_query_fmp::adapters::fmp::api::{
-    analyst_estimates, analyst_recommendations, insider_trading,
-};
-#[cfg(feature = "polygon")]
-pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
-
 /// Get world market indices quotes
 ///
 /// Returns quotes for major world indices, optionally filtered by region.
