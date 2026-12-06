@@ -70,6 +70,7 @@ jobs:
               - 'mcp/**'
               - 'docs/**'
               - 'benches/**'
+              - 'examples/**'
               - 'tests/**'
               - 'fuzz/**'
               - 'Cargo.toml'
@@ -245,6 +246,8 @@ jobs:
       # validates the lib's own default-feature build.
       - name: Test lib (default features)
         run: cargo test -p finance-query --tests --verbose
+      - name: Test the out-of-workspace provider example
+        run: cargo test --manifest-path examples/custom-provider/Cargo.toml --target-dir target
 
   rustdoc:
     name: Rustdoc

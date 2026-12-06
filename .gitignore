@@ -120,3 +120,4 @@ docs/superpowers/
 /docs/server/finance-query-server.md
 /docs/server/finance-query-mcp.md
 /docs/server/api/
+examples/custom-provider/Cargo.lock
