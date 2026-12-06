@@ -3,9 +3,7 @@
 //! Optimizes data fetching by using batch endpoints and concurrent requests.
 
 use super::macros::define_batch_response;
-use crate::adapters::yahoo::session::session_of;
-use crate::client_handle::ClientHandle;
-use crate::config::ClientConfig;
+use crate::ClientHandle;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
 use crate::error::Result;
 #[cfg(any(feature = "backtesting", feature = "indicators"))]
@@ -21,7 +19,9 @@ use crate::models::quote::Quote;
 use crate::providers::{
     BUILTIN, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
 };
-use crate::utils::{CacheEntry, CacheMode};
+use finance_query_base::support::cache::{CacheEntry, CacheMode};
+use finance_query_base::support::config::ClientConfig;
+use finance_query_base::support::yahoo::session::session_of;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -145,7 +145,7 @@ impl TickersBuilder {
                     .filter(|s| seen.insert(Arc::clone(s)))
                     .collect()
             },
-            config: crate::adapters::yahoo::client::ambient_config(),
+            config: finance_query_base::support::yahoo::client::ambient_config(),
             shared_client: None,
             injected_providers: None,
             max_concurrency: DEFAULT_MAX_CONCURRENCY,
@@ -212,7 +212,6 @@ impl TickersBuilder {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// use finance_query::Tickers;
     /// use std::time::Duration;
@@ -342,7 +341,6 @@ impl TickersBuilder {
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::Tickers;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -414,7 +412,6 @@ impl Tickers {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::Tickers;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -515,12 +512,12 @@ impl Tickers {
         key: K,
         value: V,
     ) {
-        crate::utils::cache_insert(
+        finance_query_base::support::cache::cache_insert(
             map,
             key,
             value,
             self.cache_mode,
-            crate::utils::eviction_threshold_for(self.symbols.len()),
+            finance_query_base::support::cache::eviction_threshold_for(self.symbols.len()),
         );
     }
 
@@ -554,7 +551,7 @@ mod tests {
 
     #[tokio::test]
     async fn default_caches_quotes_across_calls() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let provider = CountingProvider::new();
         let tickers = Tickers::builder(["AAPL", "MSFT"])
@@ -571,7 +568,7 @@ mod tests {
 
     #[tokio::test]
     async fn no_cache_refetches_quotes() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let provider = CountingProvider::new();
         let tickers = Tickers::builder(["AAPL", "MSFT"])
@@ -589,7 +586,7 @@ mod tests {
 
     #[tokio::test]
     async fn concurrent_event_accessors_fetch_once() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let provider = CountingProvider::new();
         let tickers = Tickers::builder(["AAPL", "MSFT"])
@@ -608,7 +605,7 @@ mod tests {
 
     #[tokio::test]
     async fn calendar_reuses_the_options_cache() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let provider = CountingProvider::new();
         let tickers = Tickers::builder(["AAPL"])
@@ -637,7 +634,7 @@ mod tests {
 
     #[tokio::test]
     async fn batch_keys_follow_input_order_fetched_and_cached() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let tickers = Tickers::builder(["MSFT", "AAPL", "GOOG"])
             .with_provider_set(provider_set(CountingProvider::slow_chart("MSFT")))
@@ -651,7 +648,7 @@ mod tests {
 
     #[tokio::test]
     async fn duplicate_symbols_keep_first_occurrence_order() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let tickers = Tickers::builder(["MSFT", "AAPL", "MSFT", "GOOG", "AAPL"])
             .with_provider_set(provider_set(CountingProvider::slow_chart("MSFT")))
@@ -664,7 +661,7 @@ mod tests {
 
     #[tokio::test]
     async fn duplicate_input_symbols_are_dropped() {
-        use crate::providers::mock::{CountingProvider, provider_set};
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let tickers = Tickers::builder(["A", "B", "A"])
             .with_provider_set(provider_set(CountingProvider::new()))

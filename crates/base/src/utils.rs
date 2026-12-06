@@ -71,11 +71,9 @@ pub fn now_unix_secs() -> i64 {
 /// retain cost across many inserts instead of running on every single write.
 ///
 /// This is a floor, not a ceiling: a handle whose working set is inherently
-/// larger — a [`Tickers`] basket keys one entry per symbol — raises it via
+/// larger — a `Tickers` basket keys one entry per symbol — raises it via
 /// [`eviction_threshold_for`], or the cache could never hold a full working set
 /// and would never produce a hit.
-///
-/// [`Tickers`]: crate::Tickers
 pub const EVICTION_THRESHOLD: usize = 64;
 
 /// Eviction threshold for a cache whose working set is `working_set` entries.
