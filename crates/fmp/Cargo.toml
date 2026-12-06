@@ -1,7 +1,11 @@
 [package]
 name = "finance-query-fmp"
 version.workspace = true
-description = "Financial Modeling Prep provider for the finance-query library"
+description = "Financial Modeling Prep provider for the finance-query library. Internal crate: depend on finance-query"
+documentation = "https://docs.rs/finance-query"
+readme = "../../README.md"
+keywords = ["finance", "market-data"]
+categories = ["api-bindings", "finance"]
 edition.workspace = true
 authors.workspace = true
 license.workspace = true

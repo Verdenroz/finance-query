@@ -59,6 +59,16 @@ read the renamed fields must update; none are aliased.
 - The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec
   (#740).
 
+- **Stream messages follow the library's stream models.** On
+  `/v2/stream`, `id` is `symbol`, `time` is `timestampMs`, `expireDate` is
+  `expiration` and `optionsType` is `optionType`. `expiration`,
+  `strikePrice` and `underlyingSymbol` are left out when absent instead of
+  being `0` or `""`, volumes and sizes are floats, and `miniOption` is a
+  boolean. GraphQL `GqlPriceUpdate` changes the same way, and
+  `GqlCotObservation` open interest and positions are `Float` (#924).
+- **Error messages name providers by id** (`fred`, not `FRED`). Status
+  codes and GraphQL error codes are unchanged (#926).
+
 ### Fixed
 
 - The feeds stream answers a bad request with an error reply instead of

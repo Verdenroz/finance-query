@@ -48,7 +48,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 
 ```toml
 [dependencies]
-finance-query = { version = "3", features = ["polygon", "fmp"] }
+finance-query = { version = "4", features = ["polygon", "fmp"] }
 ```
 
 ## Provider Initialization

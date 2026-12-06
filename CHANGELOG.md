@@ -33,10 +33,10 @@ compile are the percent and fraction ones; check those by hand.
 **Crates and build**
 
 - Nothing changes for a dependency on `finance-query`. A crate that
-  depended on `finance-query-types`, `finance-query-derive` or
-  `finance-query-backtesting` directly keeps the same package names. The
-  other crates are new on crates.io and are not meant to be depended on
-  directly.
+  depended on `finance-query-derive` directly keeps the same package name.
+  Every other crate, including `finance-query-types` and
+  `finance-query-backtesting`, is new on crates.io and is not meant to be
+  depended on directly.
 - The MCP server moved from `finance-query-mcp/` to `mcp/`. A local `.env`
   for it now lives at `mcp/.env`.
 - polars is re-exported, so a project that depends on polars directly moves
@@ -102,6 +102,57 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
   `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
   in percent points (#904).
+
+**Streaming**
+
+- `PriceUpdate` field renames, with the JSON keys on REST and WebSocket
+  following the struct (#924):
+
+| 3.4 | 4.0 |
+|---|---|
+| `id` | `symbol` |
+| `time` | `timestamp_ms` (`Option<i64>`; JSON `timestampMs`) |
+| `expire_date` | `expiration` (`Option<i64>`) |
+| `options_type` (field and frame column) | `option_type` |
+
+- `PriceUpdate::timestamp_ms`, `expiration`, `strike_price` and
+  `underlying_symbol` are `Option`. They were `0` or `""` when absent; the
+  last three are now left out of the JSON. Volume, size and open interest
+  fields are `f64` (were `i64`), `mini_option` is `bool` and serializes as
+  `true` or `false`, and `price_hint` is `u8` (#924).
+- `OptionContractUpdate` renames `contract_symbol`, `underlying` and `time`
+  to `symbol`, `underlying_symbol` and `timestamp_ms`, and its `volume` and
+  `open_interest` are `Option<f64>`. `TradeTick` and `OrderBookUpdate`
+  rename `time` to `timestamp_ms: Option<i64>`. The frame column is still
+  `timestamp` (#924).
+- `AlertCondition::VolumeAbove` holds an `f64`: write
+  `VolumeAbove(1_000.0)`. `CotObservation` open interest and position
+  fields are `Option<f64>` (#924).
+
+**Errors**
+
+- `FinanceError` variants drop the `Error` suffix and carry typed fields
+  (#926):
+
+| 3.4 | 4.0 |
+|---|---|
+| `HttpError(e)`, `JsonParseError(e)` | `Http(source)`, `Json(source)`, with boxed sources |
+| `RuntimeError(e)` | `Io(e)` |
+| `NetworkError { api }` | `Network { provider }` |
+| `ExternalApiError { api, status }` | `ExternalApi { provider, service, status }` |
+| `MacroDataError { provider, context }` | `Provider { provider, context }` |
+| `Timeout { timeout_ms }` | `Timeout { timeout }`, a `Duration` |
+| `RateLimited { retry_after: Some(secs) }` | `retry_after` is an `Option<Duration>` |
+| `ResponseStructureError`, `FeedParseError`, `IndicatorError`, `TranslationError`, `InternalError`, `ApiError`, `ServerError` | `ResponseStructure`, `FeedParse`, `Indicator`, `Translation`, `Internal`, `Api`, `Server` |
+| `StreamError::ConnectionFailed(msg)` and the other `StreamError` variants | `FinanceError::Stream { kind, context }` with `StreamErrorKind::{Connect, Protocol, Closed}` |
+
+- Provider fields are the `Provider` enum where they were `String`
+  (`Option<Provider>` on `ExternalApi`), and error messages print the
+  provider id: `fred`, not `FRED`. To test an HTTP error for a timeout,
+  downcast the source:
+  `source.downcast_ref::<reqwest::Error>().is_some_and(|e| e.is_timeout())`.
+- `Ticker::client_handle` and `Tickers::client_handle` return
+  `Result<ClientHandle>`; add `?` (#926).
 
 **Percent points and fractions**
 
