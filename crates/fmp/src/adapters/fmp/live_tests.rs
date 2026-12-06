@@ -16,14 +16,14 @@ use super::{
     Period, client::FmpClientBuilder, corporate, discovery, forex, fundamentals, indices, market,
     quote,
 };
-use crate::{
+use finance_query_base::{
     StatementType,
     error::{FinanceError, Result},
     models::{
         calendar::market::CalendarKind, discovery::reference::ScreenerFilters, indices::MajorIndex,
         market::performance::MoverDirection,
     },
-    rate_limiter::RateLimiter,
+    support::rate_limiter::RateLimiter,
 };
 
 type Check = std::result::Result<(), String>;

@@ -1,10 +1,10 @@
 //! Analyst estimates, recommendations, earnings surprises, and grade history.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::fundamentals::{EarningsSurprise, GradingAction};
+use finance_query_base::error::Result;
+use finance_query_base::models::fundamentals::{EarningsSurprise, GradingAction};
 
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::Period;
@@ -57,7 +57,7 @@ pub struct AnalystEstimateDTO {
     pub number_analysts_estimated_eps: Option<i32>,
 }
 
-impl From<AnalystEstimateDTO> for crate::models::fundamentals::AnalystEstimate {
+impl From<AnalystEstimateDTO> for finance_query_base::models::fundamentals::AnalystEstimate {
     fn from(d: AnalystEstimateDTO) -> Self {
         let AnalystEstimateDTO {
             symbol,
@@ -118,7 +118,9 @@ pub struct AnalystRecommendationDTO {
     pub analyst_ratings_strong_sell: Option<i32>,
 }
 
-impl From<AnalystRecommendationDTO> for crate::models::fundamentals::AnalystRecommendation {
+impl From<AnalystRecommendationDTO>
+    for finance_query_base::models::fundamentals::AnalystRecommendation
+{
     fn from(d: AnalystRecommendationDTO) -> Self {
         let AnalystRecommendationDTO {
             symbol,

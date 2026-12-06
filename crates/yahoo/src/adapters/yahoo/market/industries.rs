@@ -1,6 +1,6 @@
 use crate::adapters::yahoo::client::YahooClient;
-use crate::error::Result;
-use crate::models::market::industries::IndustryData;
+use finance_query_base::error::Result;
+use finance_query_base::models::market::industries::IndustryData;
 
 /// Fetch detailed industry data from Yahoo Finance
 ///

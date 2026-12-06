@@ -1,11 +1,11 @@
 //! Provider-specific FMP operations, re-exported as `finance_query::fmp::<name>`.
 
-use crate::Frequency;
 use crate::adapters::fmp::corporate::insider_trading as raw_insider;
 use crate::adapters::fmp::fundamentals::estimates as raw_estimates;
-use crate::error::Result;
-use crate::models::corporate::insider_trade::InsiderTransaction;
-use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
+use finance_query_base::Frequency;
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::insider_trade::InsiderTransaction;
+use finance_query_base::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
 
 /// Fetch insider trading transactions for a symbol.
 pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTransaction>> {

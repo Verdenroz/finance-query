@@ -3,9 +3,9 @@
 //! Resolves a series id to a dataset query, then folds the flat string rows
 //! FiscalData returns into the canonical [`EconomicSeries`].
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
 
 use super::client::{DATE_FIELD, SeriesQuery};
 use super::models::{FiscalMeta, FiscalRow};
@@ -145,7 +145,7 @@ pub(super) fn resolve(series_id: &str) -> Result<Resolved<'_>> {
 /// A missing figure arrives as the literal string `"null"`, or as an empty
 /// string, rather than as JSON `null`.
 pub(super) fn parse_value(raw: &str) -> Option<f64> {
-    crate::adapters::common::numbers::parse_number(raw, &["null"])
+    finance_query_base::support::common::numbers::parse_number(raw, &["null"])
 }
 
 /// Map raw rows onto the canonical [`EconomicSeries`].
@@ -190,7 +190,7 @@ pub(super) fn to_canonical(
 }
 
 /// Fetch a FiscalData series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let resolved = resolve(series_id)?;
     let (rows, meta) = super::client()?.series(&resolved.query()).await?;

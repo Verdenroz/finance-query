@@ -11,12 +11,12 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tracing::debug;
 
-use crate::adapters::common::keyed::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::{
     bounded_body, http_client, is_auth_error, rate_limited, redact_key, transport_error,
 };
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 const FMP_BASE: &str = "https://financialmodelingprep.com";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -48,7 +48,7 @@ impl FmpClientBuilder {
     }
 
     pub(super) fn build_with_limiter(self, limiter: Arc<RateLimiter>) -> Result<FmpClient> {
-        let scoped = crate::adapters::keys::scoped_key("fmp");
+        let scoped = finance_query_base::support::keys::scoped_key("fmp");
         let base_url = self
             .base_url
             .or_else(|| scoped.as_ref().and_then(|s| s.base_url.clone()))

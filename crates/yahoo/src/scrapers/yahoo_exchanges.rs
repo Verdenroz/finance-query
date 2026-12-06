@@ -3,10 +3,10 @@
 //! Scrapes the Yahoo Finance help page to get a list of supported exchanges
 //! with their suffixes and data providers.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::market::exchanges::Exchange;
-use crate::scrapers::html;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::market::exchanges::Exchange;
+use finance_query_base::support::scrapers::html;
 use tracing::info;
 
 const EXCHANGES_URL: &str = "https://help.yahoo.com/kb/finance-for-web/SLN2310.html";

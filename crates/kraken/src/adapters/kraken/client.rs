@@ -12,10 +12,10 @@ use tracing::debug;
 use super::models::{
     KrakenCandle, KrakenEnvelope, KrakenTicker, OhlcEntry, OhlcResult, TickerResult,
 };
-use crate::adapters::common::{check_status, keyless_http_client};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{check_status, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const KRAKEN_BASE: &str = "https://api.kraken.com/0/public";
 

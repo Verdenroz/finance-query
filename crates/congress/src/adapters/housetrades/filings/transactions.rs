@@ -15,12 +15,12 @@
 //! left of it on the same line is the description; the asset-type code sits
 //! either there or on the continuation line.
 
-use crate::init;
+use finance_query_base::init;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::models::filings::{CongressionalTrade, TradeType};
+use finance_query_base::models::filings::{CongressionalTrade, TradeType};
 
 use super::super::models::PtrIndexEntry;
 use super::index::parse_us_date;

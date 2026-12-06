@@ -1,15 +1,17 @@
 //! FRED (Federal Reserve Economic Data) provider implementation.
 
-use super::{CalendarProvider, EconomicProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
-use crate::providers::Operation;
+use finance_query_base::error::Result;
+use finance_query_base::providers::Operation;
+use finance_query_base::providers::{
+    CalendarProvider, EconomicProvider, ProviderAdapter, ProviderCore,
+};
 
 #[doc(hidden)]
 pub struct FredProvider;
 
 impl ProviderCore for FredProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Fred
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Fred
     }
 }
 
@@ -18,7 +20,7 @@ impl EconomicProvider for FredProvider {
     async fn fetch_economic_series(
         &self,
         series_id: &str,
-    ) -> Result<crate::models::economic::EconomicSeries> {
+    ) -> Result<finance_query_base::models::economic::EconomicSeries> {
         crate::adapters::fred::fetch_economic_series_response(series_id).await
     }
 
@@ -26,7 +28,7 @@ impl EconomicProvider for FredProvider {
         &self,
         series_id: &str,
         date: &str,
-    ) -> Result<crate::models::economic::EconomicSeries> {
+    ) -> Result<finance_query_base::models::economic::EconomicSeries> {
         crate::adapters::fred::economic::catalog::series_as_of(series_id, date).await
     }
 
@@ -34,33 +36,33 @@ impl EconomicProvider for FredProvider {
         &self,
         query: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::economic::EconomicSeriesMatch>> {
+    ) -> Result<Vec<finance_query_base::models::economic::EconomicSeriesMatch>> {
         crate::adapters::fred::economic::catalog::search(query, limit).await
     }
 
     async fn fetch_economic_categories(
         &self,
         parent_id: i64,
-    ) -> Result<Vec<crate::models::economic::EconomicCategory>> {
+    ) -> Result<Vec<finance_query_base::models::economic::EconomicCategory>> {
         crate::adapters::fred::economic::catalog::categories(parent_id).await
     }
 
     async fn fetch_economic_releases(
         &self,
-    ) -> Result<Vec<crate::models::economic::EconomicRelease>> {
+    ) -> Result<Vec<finance_query_base::models::economic::EconomicRelease>> {
         crate::adapters::fred::economic::catalog::releases().await
     }
 
     async fn fetch_economic_release_dates(
         &self,
-    ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
+    ) -> Result<Vec<finance_query_base::models::economic::ReleaseDate>> {
         crate::adapters::fred::release_dates().await
     }
 
     async fn fetch_economic_latest_observation(
         &self,
         series_id: &str,
-    ) -> Result<Option<crate::models::economic::MacroObservation>> {
+    ) -> Result<Option<finance_query_base::models::economic::MacroObservation>> {
         crate::adapters::fred::latest_observation(series_id).await
     }
 }
@@ -71,11 +73,11 @@ impl EconomicProvider for FredProvider {
 impl CalendarProvider for FredProvider {
     async fn fetch_market_calendar(
         &self,
-        kind: crate::models::calendar::market::CalendarKind,
+        kind: finance_query_base::models::calendar::market::CalendarKind,
         from: &str,
         to: &str,
-    ) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
-        if kind != crate::models::calendar::market::CalendarKind::Economic {
+    ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+        if kind != finance_query_base::models::calendar::market::CalendarKind::Economic {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
         crate::adapters::fred::fetch_market_calendar_response(from, to).await
@@ -88,7 +90,7 @@ impl ProviderAdapter for FredProvider {
         true
     }
 
-    async fn initialize(&self) -> crate::error::Result<()> {
+    async fn initialize(&self) -> finance_query_base::error::Result<()> {
         let _ = crate::adapters::fred::build_client()?;
         Ok(())
     }

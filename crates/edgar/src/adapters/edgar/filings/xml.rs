@@ -7,8 +7,8 @@
 //! namespace resolution. Prefixes are simply stripped, which is correct here
 //! because EDGAR ownership/13F schemas have no colliding local names.
 
-use crate::error::{FinanceError, Result};
-use crate::feeds::{find, find_byte, trim_ascii, unescape};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::feeds::{find, find_byte, trim_ascii, unescape};
 
 /// One element: its local name, its own text, and its child elements.
 #[derive(Debug, Default, Clone)]

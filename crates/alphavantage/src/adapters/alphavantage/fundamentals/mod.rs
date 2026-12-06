@@ -1,7 +1,7 @@
 //! Fundamental data endpoints: company overview, financials, earnings, dividends, splits, calendars.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 use std::collections::HashMap;
 
 use super::build_client;
@@ -84,29 +84,31 @@ pub async fn company_overview(symbol: &str) -> Result<CompanyOverviewDTO> {
 /// Fetch a canonical [`CompanyProfile`] for a symbol.
 pub(crate) async fn fetch_company_profile_response(
     symbol: &str,
-) -> Result<crate::models::fundamentals::CompanyProfile> {
+) -> Result<finance_query_base::models::fundamentals::CompanyProfile> {
     let dto = company_overview(symbol).await?;
-    Ok(init!(crate::models::fundamentals::CompanyProfile {
-        symbol: Some(dto.symbol),
-        name: dto.name,
-        description: dto.description,
-        asset_type: dto.asset_type,
-        exchange: dto.exchange,
-        currency: dto.currency,
-        country: dto.country,
-        sector: dto.sector,
-        industry: dto.industry,
-        market_capitalization: dto.market_capitalization,
-        isin: None,
-        cusip: None,
-        active: None,
-        is_etf: None,
-        is_adr: None,
-        is_fund: None,
-        cik: None,
-        ipo_date: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
-    }))
+    Ok(init!(
+        finance_query_base::models::fundamentals::CompanyProfile {
+            symbol: Some(dto.symbol),
+            name: dto.name,
+            description: dto.description,
+            asset_type: dto.asset_type,
+            exchange: dto.exchange,
+            currency: dto.currency,
+            country: dto.country,
+            sector: dto.sector,
+            industry: dto.industry,
+            market_capitalization: dto.market_capitalization,
+            isin: None,
+            cusip: None,
+            active: None,
+            is_etf: None,
+            is_adr: None,
+            is_fund: None,
+            cik: None,
+            ipo_date: None,
+            provider_id: Some(finance_query_base::Provider::AlphaVantage),
+        }
+    ))
 }
 
 /// Fetch ETF profile and top holdings.
@@ -262,13 +264,13 @@ pub async fn earnings(symbol: &str) -> Result<EarningsHistoryDTO> {
 /// Fetch canonical quarterly earnings-surprise history for a symbol.
 pub(crate) async fn fetch_earnings_surprises_response(
     symbol: &str,
-) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {
+) -> Result<Vec<finance_query_base::models::fundamentals::EarningsSurprise>> {
     let history = earnings(symbol).await?;
     Ok(history
         .quarterly_earnings
         .into_iter()
         .map(|e| {
-            init!(crate::models::fundamentals::EarningsSurprise {
+            init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(history.symbol.clone()),
                 date: e.reported_date.or(e.fiscal_date_ending),
                 actual_eps: e.reported_eps,
@@ -419,13 +421,13 @@ pub async fn ipo_calendar() -> Result<Vec<IpoCalendarEntryDTO>> {
 /// Fetch canonical FinancialStatement for a symbol.
 pub async fn fetch_financials_response(
     symbol: &str,
-    stmt_type: crate::StatementType,
-    frequency: crate::Frequency,
-) -> Result<crate::models::fundamentals::FinancialStatement> {
+    stmt_type: finance_query_base::StatementType,
+    frequency: finance_query_base::Frequency,
+) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
     let stmts = match stmt_type {
-        crate::StatementType::Income => income_statement(symbol).await?,
-        crate::StatementType::Balance => balance_sheet(symbol).await?,
-        crate::StatementType::CashFlow => cash_flow(symbol).await?,
+        finance_query_base::StatementType::Income => income_statement(symbol).await?,
+        finance_query_base::StatementType::Balance => balance_sheet(symbol).await?,
+        finance_query_base::StatementType::CashFlow => cash_flow(symbol).await?,
         _ => {
             return Err(FinanceError::InvalidParameter {
                 param: "stmt_type".to_string(),
@@ -435,8 +437,8 @@ pub async fn fetch_financials_response(
     };
 
     let reports = match frequency {
-        crate::Frequency::Annual => &stmts.annual_reports,
-        crate::Frequency::Quarterly => &stmts.quarterly_reports,
+        finance_query_base::Frequency::Annual => &stmts.annual_reports,
+        finance_query_base::Frequency::Quarterly => &stmts.quarterly_reports,
         _ => {
             return Err(FinanceError::InvalidParameter {
                 param: "frequency".to_string(),
@@ -447,11 +449,11 @@ pub async fn fetch_financials_response(
 
     let data = pivot_av_reports(reports);
 
-    Ok(crate::providers::build_financial_statement(
+    Ok(finance_query_base::providers::build_financial_statement(
         symbol.to_string(),
         stmt_type,
         frequency,
-        crate::Provider::AlphaVantage,
+        finance_query_base::Provider::AlphaVantage,
         data,
     ))
 }
@@ -592,11 +594,11 @@ mod tests {
         }))
         .unwrap();
 
-        let statement = crate::providers::build_financial_statement(
+        let statement = finance_query_base::providers::build_financial_statement(
             "AAPL".into(),
-            crate::StatementType::Income,
-            crate::Frequency::Annual,
-            crate::Provider::AlphaVantage,
+            finance_query_base::StatementType::Income,
+            finance_query_base::Frequency::Annual,
+            finance_query_base::Provider::AlphaVantage,
             pivot_av_reports(&[report]),
         );
 

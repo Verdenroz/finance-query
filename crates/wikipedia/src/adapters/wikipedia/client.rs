@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use reqwest::Client;
 
-use crate::adapters::common::{check_status, keyless_http_client};
-use crate::error::Result;
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::Result;
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{check_status, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const WIKIPEDIA_BASE: &str = "https://en.wikipedia.org/wiki";
 

@@ -11,10 +11,10 @@
 //! article ("Historical components of the S&P 500") whose `table#changes`
 //! tracks additions/removals.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
-use crate::scrapers::html;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
+use finance_query_base::support::scrapers::html;
 
 const SP500_ARTICLE: &str = "List_of_S%26P_500_companies";
 const SP500_CHANGES_ARTICLE: &str = "Historical_components_of_the_S%26P_500";
@@ -27,8 +27,8 @@ pub(crate) async fn fetch_index_constituents_response(
             let page = super::client()?.page_html(SP500_ARTICLE).await?;
             parse_sp500_constituents(&page)
         }
-        _ => Err(crate::providers::Operation::IndexConstituents
-            .not_supported(crate::Provider::Wikipedia)),
+        _ => Err(finance_query_base::providers::Operation::IndexConstituents
+            .not_supported(finance_query_base::Provider::Wikipedia)),
     }
 }
 
@@ -40,8 +40,10 @@ pub(crate) async fn fetch_index_constituent_changes_response(
             let page = super::client()?.page_html(SP500_CHANGES_ARTICLE).await?;
             parse_sp500_changes(&page)
         }
-        _ => Err(crate::providers::Operation::IndexConstituentChanges
-            .not_supported(crate::Provider::Wikipedia)),
+        _ => Err(
+            finance_query_base::providers::Operation::IndexConstituentChanges
+                .not_supported(finance_query_base::Provider::Wikipedia),
+        ),
     }
 }
 

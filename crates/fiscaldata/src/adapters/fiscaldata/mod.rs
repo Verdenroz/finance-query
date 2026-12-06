@@ -19,9 +19,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::FiscalDataClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. FiscalData publishes no quota but is a small public
 /// service; stay polite.
@@ -34,7 +34,7 @@ keyless_limiter!(rate = FISCALDATA_RATE_PER_SEC);
 /// Build a client against the live API, or the scoped endpoint's origin,
 /// reusing the shared token bucket.
 fn client() -> Result<FiscalDataClient> {
-    let origin = crate::adapters::keys::scoped_key("fiscaldata")
+    let origin = finance_query_base::support::keys::scoped_key("fiscaldata")
         .and_then(|scoped| scoped.base_url)
         .unwrap_or_else(|| client::FISCALDATA_ORIGIN.to_string());
     FiscalDataClient::new(
@@ -54,10 +54,10 @@ mod tests {
     use super::client::FiscalDataClient;
     use super::economic::{CURATED, Resolved, parse_value, resolve, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::models::economic::SeriesFrequency;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> FiscalDataClient {

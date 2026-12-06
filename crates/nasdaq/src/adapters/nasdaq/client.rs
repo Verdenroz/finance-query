@@ -15,10 +15,10 @@ use super::models::{
     NasdaqDividendRow, NasdaqDividendsEnvelope, NasdaqEarningsEnvelope, NasdaqEarningsRow,
     NasdaqIpoEnvelope, NasdaqIpoRow, NasdaqSplitRow, NasdaqSplitsEnvelope,
 };
-use crate::adapters::common::check_status;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::check_status;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const NASDAQ_ORIGIN: &str = "https://api.nasdaq.com";
 pub(super) const NASDAQ_PATH: &str = "/api";
@@ -140,7 +140,7 @@ impl NasdaqClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::support::rate_limiter::RateLimiter;
 
     fn test_client(base_url: &str) -> NasdaqClient {
         NasdaqClient::new(

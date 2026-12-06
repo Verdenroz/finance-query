@@ -2,8 +2,8 @@
 //! `finance_query::alphavantage::<name>`.
 
 use crate::adapters::alphavantage::fundamentals;
-use crate::error::Result;
-use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
+use finance_query_base::error::Result;
+use finance_query_base::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
 
 /// Fetch the upcoming earnings calendar (market-wide, not symbol-filtered).
 pub async fn earnings_calendar() -> Result<Vec<EarningsCalendarEntry>> {

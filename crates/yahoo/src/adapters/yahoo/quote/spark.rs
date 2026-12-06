@@ -5,8 +5,8 @@
 
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::constants::{Interval, TimeRange};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_types::constants::{Interval, TimeRange};
 use tracing::info;
 
 /// Fetch spark data for multiple symbols in a single request.
@@ -28,7 +28,7 @@ pub async fn fetch(
     range: TimeRange,
 ) -> Result<serde_json::Value> {
     if symbols.is_empty() {
-        return Err(crate::error::FinanceError::InvalidParameter {
+        return Err(finance_query_base::error::FinanceError::InvalidParameter {
             param: "symbols".to_string(),
             reason: "At least one symbol is required".to_string(),
         });
@@ -64,7 +64,7 @@ pub async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

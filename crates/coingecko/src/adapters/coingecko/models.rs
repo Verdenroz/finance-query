@@ -1,13 +1,13 @@
 //! CoinGecko data models.
 //!
-//! Re-exports canonical type from `crate::models::crypto`.
+//! Re-exports canonical type from `finance_query_base::models::crypto`.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::init;
-use crate::models::crypto::CoinQuote;
+use finance_query_base::init;
+use finance_query_base::models::crypto::CoinQuote;
 
 // ============================================================================
 // Markets (`/coins/markets`)

@@ -20,7 +20,7 @@
 //! longer tickers and non-US symbols.
 //!
 //! GDELT has no concept of a corporate calendar (earnings/dividends/splits),
-//! so the provider bridge reports [`crate::error::FinanceError::NotSupported`]
+//! so the provider bridge reports [`finance_query_base::error::FinanceError::NotSupported`]
 //! for that operation rather than implementing it here.
 
 pub(crate) mod client;
@@ -31,9 +31,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::GdeltClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing: GDELT asks callers to keep requests to roughly one
 /// every 5 seconds.
@@ -55,8 +55,8 @@ pub use forex::fetch_forex_news_response;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> GdeltClient {

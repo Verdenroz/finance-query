@@ -2,9 +2,9 @@
 ///
 /// Fetch market summary from Yahoo Finance.
 use crate::adapters::yahoo::client::YahooClient;
-use crate::constants::Region;
-use crate::error::Result;
-use crate::models::market::market_summary::MarketSummaryQuote;
+use finance_query_base::error::Result;
+use finance_query_base::models::market::market_summary::MarketSummaryQuote;
+use finance_query_types::constants::Region;
 
 /// Fetch market summary from Yahoo Finance.
 ///
@@ -19,7 +19,7 @@ pub async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

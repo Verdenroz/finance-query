@@ -3,13 +3,13 @@
 //! No authentication required. Returns the current market sentiment index
 //! (Alternative.me's index specifically reflects crypto/Bitcoin sentiment).
 
-use crate::init;
+use finance_query_base::init;
 use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::error::{FinanceError, Result};
-use crate::models::sentiment::{FearAndGreed, FearGreedLabel};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::sentiment::{FearAndGreed, FearGreedLabel};
 
 const BASE_URL: &str = "https://api.alternative.me/fng";
 
@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(fg.value, 20);
         assert_eq!(
             fg.classification,
-            crate::models::sentiment::FearGreedLabel::ExtremeFear
+            finance_query_base::models::sentiment::FearGreedLabel::ExtremeFear
         );
         assert_eq!(fg.timestamp, 1_700_000_000);
     }

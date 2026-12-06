@@ -21,7 +21,9 @@ use super::{
     chart, corporate, crypto, discovery, economic, filings, forex, fundamentals, indices, options,
     quote,
 };
-use crate::{FinanceError, Frequency, Interval, StatementType, TimeRange, error::Result};
+use finance_query_base::{
+    FinanceError, Frequency, Interval, StatementType, TimeRange, error::Result,
+};
 
 type Check = std::result::Result<(), String>;
 
@@ -727,12 +729,12 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         (
             "fetch_filing_sections_response_10k",
             ten_k,
-            crate::models::filings::FilingSectionForm::TenK,
+            finance_query_base::models::filings::FilingSectionForm::TenK,
         ),
         (
             "fetch_filing_sections_response_8k",
             eight_k,
-            crate::models::filings::FilingSectionForm::EightK,
+            finance_query_base::models::filings::FilingSectionForm::EightK,
         ),
     ] {
         match accession {
@@ -774,7 +776,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
             filings::fetch_filing_sections_response(
                 Some(&ticker),
                 &accession,
-                crate::models::filings::FilingSectionForm::TenK,
+                finance_query_base::models::filings::FilingSectionForm::TenK,
             ),
             |sections| non_empty(sections, "agent-filed 10-K sections"),
         )

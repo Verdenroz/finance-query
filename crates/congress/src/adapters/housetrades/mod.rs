@@ -24,9 +24,9 @@ pub(crate) mod pdf;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::{HOUSE_BASE, HouseTradesClient};
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. The House Clerk site publishes no documented rate
 /// limit; this only keeps a symbol lookup's burst of PDF fetches polite.
@@ -46,8 +46,8 @@ pub(crate) use filings::fetch_congressional_trades_response;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> HouseTradesClient {

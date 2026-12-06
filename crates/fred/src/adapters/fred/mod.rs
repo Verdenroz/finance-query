@@ -37,15 +37,15 @@ pub(crate) mod client;
 pub(crate) mod economic;
 pub mod models;
 
-use crate::adapters::singleton::provider_singleton_state;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
 use client::FredClientBuilder;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::rate_limiter::RateLimiter;
+use finance_query_base::support::singleton::provider_singleton_state;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use crate::models::economic::{MacroSeries, TreasuryYield};
+pub use finance_query_base::models::economic::{MacroSeries, TreasuryYield};
 pub use models::ReleaseDate;
 
 /// FRED free-tier rate limit: 120 requests/minute = 2 req/sec.
@@ -113,7 +113,7 @@ fn usable_key(value: Option<String>) -> Option<String> {
 }
 
 pub(crate) fn build_client() -> Result<client::FredClient> {
-    if let Some(scoped) = crate::adapters::keys::scoped_key("fred") {
+    if let Some(scoped) = finance_query_base::support::keys::scoped_key("fred") {
         let mut builder = FredClientBuilder::new(&scoped.api_key).timeout(scoped.timeout);
         if let Some(origin) = &scoped.base_url {
             builder = builder.base_url(format!("{origin}{}", client::FRED_PATH));
@@ -137,7 +137,7 @@ pub(crate) fn build_client() -> Result<client::FredClient> {
 
 pub(crate) async fn latest_observation(
     series_id: &str,
-) -> Result<Option<crate::models::economic::MacroObservation>> {
+) -> Result<Option<finance_query_base::models::economic::MacroObservation>> {
     build_client()?.latest_observation(series_id).await
 }
 
@@ -178,15 +178,17 @@ pub async fn treasury_yields(year: u32) -> Result<Vec<TreasuryYield>> {
 /// Fetch canonical EconomicSeries for a FRED series ID.
 pub async fn fetch_economic_series_response(
     series_id: &str,
-) -> Result<crate::models::economic::EconomicSeries> {
+) -> Result<finance_query_base::models::economic::EconomicSeries> {
     let series = crate::adapters::fred::series(series_id).await?;
     Ok(series_to_canonical(series))
 }
 
 /// Map a FRED [`MacroSeries`] to the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
-fn series_to_canonical(series: MacroSeries) -> crate::models::economic::EconomicSeries {
-    crate::init!(crate::models::economic::EconomicSeries {
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
+fn series_to_canonical(
+    series: MacroSeries,
+) -> finance_query_base::models::economic::EconomicSeries {
+    finance_query_base::init!(finance_query_base::models::economic::EconomicSeries {
         series_id: series.id,
         title: None,
         units: None,
@@ -194,10 +196,12 @@ fn series_to_canonical(series: MacroSeries) -> crate::models::economic::Economic
         observations: series
             .observations
             .into_iter()
-            .map(|o| crate::init!(crate::models::economic::MacroObservation {
-                date: o.date,
-                value: o.value,
-            }))
+            .map(|o| finance_query_base::init!(
+                finance_query_base::models::economic::MacroObservation {
+                    date: o.date,
+                    value: o.value,
+                }
+            ))
             .collect(),
     })
 }
@@ -207,7 +211,7 @@ fn series_to_canonical(series: MacroSeries) -> crate::models::economic::Economic
 pub async fn fetch_market_calendar_response(
     from: &str,
     to: &str,
-) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
+) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
     Ok(release_dates_to_calendar_entries(
         release_dates_between(from, to).await?,
     ))
@@ -219,10 +223,10 @@ pub async fn fetch_market_calendar_response(
 /// stays `None`.
 fn release_dates_to_calendar_entries(
     dates: Vec<ReleaseDate>,
-) -> Vec<crate::models::calendar::market::MarketCalendarEntry> {
-    use crate::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
+) -> Vec<finance_query_base::models::calendar::market::MarketCalendarEntry> {
+    use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
 
-    crate::support::calendar::drop_phantom_daily_fills(dates)
+    finance_query_base::support::calendar::drop_phantom_daily_fills(dates)
         .into_iter()
         .map(|rd| {
             MarketCalendarEntry::new(
@@ -246,7 +250,7 @@ fn release_dates_to_calendar_entries(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::support::rate_limiter::RateLimiter;
 
     #[test]
     fn test_init_errors_on_double_init() {
@@ -428,7 +432,7 @@ mod tests {
 
     #[test]
     fn release_dates_map_to_economic_calendar_entries() {
-        let dates = vec![crate::init!(ReleaseDate {
+        let dates = vec![finance_query_base::init!(ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
             date: "2026-01-14".to_string(),
@@ -438,8 +442,10 @@ mod tests {
         assert_eq!(entries[0].symbol, None);
         assert_eq!(entries[0].date.as_deref(), Some("2026-01-14"));
         match &entries[0].detail {
-            crate::models::calendar::market::CalendarDetail::Economic {
-                event, country, ..
+            finance_query_base::models::calendar::market::CalendarDetail::Economic {
+                event,
+                country,
+                ..
             } => {
                 assert_eq!(event.as_deref(), Some("Consumer Price Index"));
                 assert_eq!(country.as_deref(), Some("US"));

@@ -7,12 +7,14 @@
 //! and without an `exchange` breakdown.
 
 use crate::adapters::yahoo::client::YahooClient;
-use crate::constants::sectors::Sector;
-use crate::constants::{Interval, TimeRange};
-use crate::error::Result;
-use crate::init;
-use crate::models::chart::Candle;
-use crate::models::market::performance::{SectorPerformance, SectorPerformanceHistory};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::chart::Candle;
+use finance_query_base::models::market::performance::{
+    SectorPerformance, SectorPerformanceHistory,
+};
+use finance_query_types::constants::sectors::Sector;
+use finance_query_types::constants::{Interval, TimeRange};
 use std::collections::BTreeMap;
 
 fn range_for_limit(limit: u32) -> TimeRange {
@@ -150,7 +152,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn fetches_ten_days_of_history_from_live_yahoo() {
-        use crate::config::ClientConfig;
+        use finance_query_base::config::ClientConfig;
 
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let history = fetch_sector_performance_history(&client, 10).await.unwrap();

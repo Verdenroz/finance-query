@@ -1,11 +1,11 @@
 //! DISCOVERY capability: symbol search and the listed-security universe.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::BTreeSet;
 
 use crate::adapters::alphavantage::models::{ListingEntryDTO, SymbolMatchDTO};
-use crate::error::Result;
-use crate::models::discovery::reference::{ExchangeInfo, SymbolMatch};
+use finance_query_base::error::Result;
+use finance_query_base::models::discovery::reference::{ExchangeInfo, SymbolMatch};
 
 pub(crate) fn to_symbol_match(dto: SymbolMatchDTO) -> SymbolMatch {
     init!(SymbolMatch {

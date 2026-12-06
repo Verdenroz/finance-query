@@ -8,8 +8,8 @@ use std::io::Read;
 use chrono::{Datelike, Utc};
 use futures::stream::{self, StreamExt};
 
-use crate::error::{FinanceError, Result};
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::filings::CongressionalTrade;
 
 use super::models::PtrIndexEntry;
 use index::{parse_index, parse_us_date};
@@ -117,7 +117,7 @@ pub(crate) async fn fetch_congressional_trades_response(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::filings::TradeType;
+    use finance_query_base::models::filings::TradeType;
 
     /// Values in these assertions were read off the filings themselves, not
     /// captured from this extractor.

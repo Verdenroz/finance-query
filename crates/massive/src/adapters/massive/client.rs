@@ -11,12 +11,12 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tracing::debug;
 
-use crate::adapters::common::keyed::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::{
     bounded_body, http_client, is_auth_error, rate_limited, redact_key, transport_error,
 };
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 use super::models::PaginatedResponseDTO;
 
@@ -64,7 +64,7 @@ impl MassiveClientBuilder {
     }
 
     pub(super) fn build_with_limiter(self, limiter: Arc<RateLimiter>) -> Result<MassiveClient> {
-        let scoped = crate::adapters::keys::scoped_key("massive");
+        let scoped = finance_query_base::support::keys::scoped_key("massive");
         let base_url = self
             .base_url
             .or_else(|| scoped.as_ref().and_then(|s| s.base_url.clone()))
@@ -143,10 +143,10 @@ impl MassiveClient {
         path: &str,
         params: &[(&str, &str)],
         rule: PathRule,
-        cursor: Option<&crate::PageCursor>,
+        cursor: Option<&finance_query_base::PageCursor>,
     ) -> Result<(T, String)> {
         let url = self.page_url(
-            cursor.map_or(path, crate::PageCursor::target),
+            cursor.map_or(path, finance_query_base::PageCursor::target),
             path,
             params,
             rule,
@@ -188,7 +188,7 @@ impl MassiveClient {
         params: &[(&str, &str)],
         rule: PathRule,
         current: &str,
-    ) -> Result<Option<crate::PageCursor>> {
+    ) -> Result<Option<finance_query_base::PageCursor>> {
         next.map(|target| {
             let target = self.page_url(&target, path, params, rule)?.to_string();
             if target == current || !rule.advances(&target, current) {
@@ -197,8 +197,8 @@ impl MassiveClient {
                     context: "provider repeated its continuation".into(),
                 });
             }
-            Ok(crate::PageCursor::continuation(
-                crate::Provider::Massive,
+            Ok(finance_query_base::PageCursor::continuation(
+                finance_query_base::Provider::Massive,
                 target,
             ))
         })
@@ -435,7 +435,7 @@ impl ErrorEnvelope {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::support::rate_limiter::RateLimiter;
 
     #[test]
     fn error_envelope_maps_bodies_to_errors() {

@@ -3,7 +3,7 @@
 /// Fetches quote type data including company ID (quartrId).
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::error::Result;
+use finance_query_base::error::Result;
 use tracing::info;
 
 /// Fetch quote type data including company ID (quartrId)
@@ -30,7 +30,7 @@ pub(crate) async fn fetch(client: &YahooClient, symbol: &str) -> Result<serde_js
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

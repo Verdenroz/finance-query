@@ -2,8 +2,8 @@
 //!
 //! Internal module for constructing Yahoo Finance API URLs.
 
-use crate::constants::screeners::Screener;
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_types::constants::screeners::Screener;
 use std::borrow::Cow;
 
 const HOSTS: [&str; 4] = [

@@ -1,12 +1,12 @@
 //! Stock aggregate bar endpoints: OHLCV bars, daily summary, previous close.
 
-use crate::Provider;
-use crate::adapters::common::encode_path_segment;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::chart::{Candle, Chart};
-use crate::{Interval, TimeRange};
 use chrono::Datelike;
+use finance_query_base::Provider;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::support::common::encode_path_segment;
+use finance_query_base::{Interval, TimeRange};
 
 use super::build_client;
 use super::models::*;
@@ -362,7 +362,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::RateLimited { .. })
+            Err(finance_query_base::error::FinanceError::RateLimited { .. })
         ));
     }
 
@@ -381,7 +381,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -400,7 +400,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::ExternalApi { .. })
+            Err(finance_query_base::error::FinanceError::ExternalApi { .. })
         ));
     }
 
@@ -419,7 +419,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::SymbolNotFound { .. })
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
         ));
     }
 
@@ -438,7 +438,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::Server { .. })
+            Err(finance_query_base::error::FinanceError::Server { .. })
         ));
     }
 }

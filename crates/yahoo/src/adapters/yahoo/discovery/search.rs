@@ -3,8 +3,8 @@
 /// Search for quotes, news, and research reports on Yahoo Finance.
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::error::Result;
-pub(crate) use crate::models::discovery::search::SearchOptions;
+use finance_query_base::error::Result;
+pub(crate) use finance_query_base::models::discovery::search::SearchOptions;
 use tracing::info;
 
 /// Search for quotes, news, and research reports
@@ -23,7 +23,7 @@ pub(crate) async fn fetch_bytes(
     options: &SearchOptions,
 ) -> Result<impl std::ops::Deref<Target = [u8]>> {
     if query.trim().is_empty() {
-        return Err(crate::error::FinanceError::InvalidParameter {
+        return Err(finance_query_base::error::FinanceError::InvalidParameter {
             param: "query".to_string(),
             reason: "Empty search query".to_string(),
         });
@@ -75,7 +75,7 @@ pub(crate) async fn fetch_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]
@@ -83,7 +83,7 @@ mod tests {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = SearchOptions::new().quotes_count(5);
         let bytes = fetch_bytes(&client, "Apple", &options).await.unwrap();
-        let results: crate::models::discovery::search::SearchResults =
+        let results: finance_query_base::models::discovery::search::SearchResults =
             serde_json::from_slice(&bytes).unwrap();
         assert!(!results.quotes.0.is_empty());
     }
@@ -97,14 +97,14 @@ mod tests {
             .news_count(3)
             .enable_research_reports(true);
         let bytes = fetch_bytes(&client, "NVDA", &options).await.unwrap();
-        let results: crate::models::discovery::search::SearchResults =
+        let results: finance_query_base::models::discovery::search::SearchResults =
             serde_json::from_slice(&bytes).unwrap();
         assert!(!results.quotes.0.is_empty());
     }
 
     #[test]
     fn search_results_parse_from_slice() {
-        use crate::models::discovery::search::SearchResults;
+        use finance_query_base::models::discovery::search::SearchResults;
 
         // Realistic minimal search payload: top-level fields plus one quote
         // that only carries the always-present `symbol`, mirroring a partial

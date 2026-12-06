@@ -26,10 +26,10 @@ use futures::stream::Stream;
 use serde::{Deserialize, Serialize};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::adapters::common::keyed::redact_key;
-use crate::adapters::common::ws_tls;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::redact_key;
+use finance_query_base::support::common::ws_tls;
 
 const MASSIVE_WEBSOCKET_BASE: &str = "wss://socket.massive.com";
 const AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -422,7 +422,7 @@ impl MassiveStream {
 
     /// Create a new builder for a Massive WebSocket stream.
     ///
-    /// Requires [`crate::massive::init`] to have been called first.
+    /// Requires [`finance_query_base::massive::init`] to have been called first.
     pub fn from_singleton() -> Result<MassiveStreamBuilder> {
         Self::builder(super::api_key()?)
     }

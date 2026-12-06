@@ -1,11 +1,11 @@
 //! SEC filing endpoints: filing index, 10-K sections, 8-K text, risk factors.
 
-use crate::init;
+use finance_query_base::init;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{FinanceError, Result};
-use crate::models::filings::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::filings::{
     FilingSection, FilingSectionForm, ProviderFiling, ProviderFilings, RiskFactor,
 };
 

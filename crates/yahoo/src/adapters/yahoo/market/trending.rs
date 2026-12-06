@@ -2,9 +2,9 @@
 ///
 /// Fetch trending tickers for a region from Yahoo Finance.
 use crate::adapters::yahoo::client::YahooClient;
-use crate::constants::Region;
-use crate::error::Result;
-use crate::models::discovery::trending::TrendingQuote;
+use finance_query_base::error::Result;
+use finance_query_base::models::discovery::trending::TrendingQuote;
+use finance_query_types::constants::Region;
 
 /// Fetch trending tickers for a region from Yahoo Finance.
 ///
@@ -16,7 +16,7 @@ pub async fn fetch(client: &YahooClient, region: Option<Region>) -> Result<Vec<T
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

@@ -1,7 +1,7 @@
 use crate::adapters::yahoo::endpoints::{api, base, resolve};
-use crate::config::ClientConfig;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
+use finance_query_base::config::ClientConfig;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
 use reqwest::Proxy;
 use std::borrow::Cow;
 use std::sync::{Arc, RwLock};

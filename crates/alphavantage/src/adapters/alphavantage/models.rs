@@ -1,6 +1,6 @@
 //! Shared types and deserialization helpers for Alpha Vantage responses.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize a string value to `Option<f64>`.
@@ -258,7 +258,7 @@ pub struct MarketStatusDTO {
 ///
 /// Alpha Vantage's fields are coarser than a Form 3/4/5 line item — no
 /// accession number, form type, or derivative/non-derivative distinction —
-/// so mapping into the canonical [`InsiderTrade`](crate::models::filings::InsiderTrade)
+/// so mapping into the canonical [`InsiderTrade`](finance_query_base::models::filings::InsiderTrade)
 /// leaves those fields `None`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -648,7 +648,9 @@ pub struct EarningsCalendarEntryDTO {
     pub currency: Option<String>,
 }
 
-impl From<EarningsCalendarEntryDTO> for crate::models::calendar::EarningsCalendarEntry {
+impl From<EarningsCalendarEntryDTO>
+    for finance_query_base::models::calendar::EarningsCalendarEntry
+{
     fn from(d: EarningsCalendarEntryDTO) -> Self {
         init!(Self {
             symbol: d.symbol,
@@ -677,7 +679,7 @@ pub struct IpoCalendarEntryDTO {
     pub exchange: Option<String>,
 }
 
-impl From<IpoCalendarEntryDTO> for crate::models::calendar::IpoCalendarEntry {
+impl From<IpoCalendarEntryDTO> for finance_query_base::models::calendar::IpoCalendarEntry {
     fn from(d: IpoCalendarEntryDTO) -> Self {
         init!(Self {
             symbol: d.symbol,

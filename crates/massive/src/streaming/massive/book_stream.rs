@@ -2,9 +2,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::MassiveBookSource;
-use crate::streaming::book::OrderBookUpdate;
-use crate::streaming::handle::{RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle};
-use crate::streaming::source::{ReconnectConfig, StreamResult};
+use finance_query_base::support::streaming::book::OrderBookUpdate;
+use finance_query_base::support::streaming::handle::{
+    RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle,
+};
+use finance_query_base::support::streaming::source::{ReconnectConfig, StreamResult};
 
 /// Channel capacity — book updates are large but less frequent than prints.
 const CHANNEL_CAPACITY: usize = 1024;
@@ -41,7 +43,7 @@ impl DepthStream {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
@@ -78,7 +80,7 @@ impl DepthStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot

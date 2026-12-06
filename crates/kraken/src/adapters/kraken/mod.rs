@@ -23,9 +23,9 @@ pub(crate) mod symbols;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::KrakenClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Kraken's public counter allows roughly one call per
 /// second sustained for unauthenticated clients.
@@ -49,9 +49,9 @@ mod tests {
     use super::crypto::to_quote;
     use super::models::KrakenCandle;
     use super::*;
-    use crate::Interval;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::Interval;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> KrakenClient {
@@ -130,7 +130,10 @@ mod tests {
         assert_eq!(candles[0].timestamp, 1_723_507_200);
         assert_eq!(candles[0].close, 60600.0);
         assert_eq!(candles[0].adj_close, Some(60600.0));
-        assert_eq!(candles[0].provider_id, Some(crate::Provider::Kraken));
+        assert_eq!(
+            candles[0].provider_id,
+            Some(finance_query_base::Provider::Kraken)
+        );
     }
 
     #[tokio::test]

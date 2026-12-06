@@ -2,9 +2,9 @@
 //!
 //! Scrapes news from stockanalysis.com
 
-use crate::error::{FinanceError, Result};
-use crate::models::corporate::news::News;
-use crate::scrapers::html;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::corporate::news::News;
+use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use tracing::info;

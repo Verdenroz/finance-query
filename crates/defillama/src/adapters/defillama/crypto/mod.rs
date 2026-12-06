@@ -1,10 +1,10 @@
 //! `CRYPTO` capability for DefiLlama — protocol TVL.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::HashMap;
 
-use crate::error::{FinanceError, Result};
-use crate::models::crypto::defi::{ChainAllocation, ProtocolTvl, TvlPoint};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::crypto::defi::{ChainAllocation, ProtocolTvl, TvlPoint};
 
 use super::models::{LiteProtocol, LiteResponse, Period, ProtocolResponse};
 

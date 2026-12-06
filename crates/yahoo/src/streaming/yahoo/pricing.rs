@@ -5,8 +5,10 @@
 use prost::Message;
 use std::cmp::Ordering;
 
-use crate::init;
-use crate::streaming::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
+use finance_query_base::init;
+use finance_query_base::support::streaming::update::{
+    MarketHoursType, OptionType, PriceUpdate, QuoteType,
+};
 
 fn quote_type(code: i32) -> QuoteType {
     match code {

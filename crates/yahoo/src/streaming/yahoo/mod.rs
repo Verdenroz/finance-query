@@ -15,11 +15,13 @@ use tokio::time::interval;
 use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, error, info, warn};
 
-use crate::adapters::common::ws_tls;
+use finance_query_base::support::common::ws_tls;
 
-use super::source::{Ready, StreamCommand, StreamResult, StreamSource, apply_command};
-use super::update::PriceUpdate;
-use crate::error::{FinanceError, StreamErrorKind};
+use finance_query_base::error::{FinanceError, StreamErrorKind};
+use finance_query_base::support::streaming::source::{
+    Ready, StreamCommand, StreamResult, StreamSource, apply_command,
+};
+use finance_query_base::support::streaming::update::PriceUpdate;
 use pricing::{PricingData, PricingDecodeError};
 
 pub(crate) mod pricing;
@@ -208,7 +210,7 @@ pub(crate) fn handle_text_message(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::streaming::update::QuoteType;
+    use finance_query_base::support::streaming::update::QuoteType;
 
     fn frame(message: &str) -> String {
         serde_json::json!({ "type": "pricing", "message": message }).to_string()

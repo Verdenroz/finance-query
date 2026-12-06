@@ -7,10 +7,12 @@ use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use tracing::debug;
 
-use crate::adapters::common::keyed::{http_client, is_auth_error, redact_key, transport_error};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::{
+    http_client, is_auth_error, redact_key, transport_error,
+};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 const AV_ORIGIN: &str = "https://www.alphavantage.co";
 const AV_PATH: &str = "/query";
@@ -45,7 +47,7 @@ impl AlphaVantageClientBuilder {
         self,
         limiter: Arc<RateLimiter>,
     ) -> Result<AlphaVantageClient> {
-        let scoped = crate::adapters::keys::scoped_key("alphavantage");
+        let scoped = finance_query_base::support::keys::scoped_key("alphavantage");
         let http = http_client(scoped.as_ref(), "alphavantage", self.timeout)?;
 
         let base_url = self.base_url.unwrap_or_else(|| {

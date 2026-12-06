@@ -1,10 +1,10 @@
 //! Symbol search (`/search`) — CoinGecko as an additional keyless route for
-//! [`Capability::DISCOVERY`](crate::providers::Capability::DISCOVERY),
+//! [`Capability::DISCOVERY`](finance_query_base::providers::Capability::DISCOVERY),
 //! alongside FMP/Massive/Alpha Vantage.
 
-use crate::error::Result;
-use crate::init;
-use crate::models::discovery::reference::SymbolMatch;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::discovery::reference::SymbolMatch;
 
 use super::models::SearchCoinDTO;
 
@@ -12,7 +12,7 @@ use super::models::SearchCoinDTO;
 ///
 /// `symbol` is the ticker (uppercased), matching every other DISCOVERY
 /// provider; the CoinGecko coin id goes in `id`, since that — not the ticker —
-/// is what [`Providers::crypto`](crate::Providers::crypto) accepts. Coins
+/// is what [`Providers::crypto`](finance_query_base::Providers::crypto) accepts. Coins
 /// aren't tied to one listing exchange or quote currency, so
 /// `exchange`/`currency` stay `None`; a returned coin is presumed tradable.
 fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {

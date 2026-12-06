@@ -1,7 +1,9 @@
 use crate::adapters::yahoo::client::YahooClient;
-use crate::constants::screeners::Screener;
-use crate::error::Result;
-use crate::models::discovery::screeners::{ScreenerField, ScreenerQuery, ScreenerResults};
+use finance_query_base::error::Result;
+use finance_query_base::models::discovery::screeners::{
+    ScreenerField, ScreenerQuery, ScreenerResults,
+};
+use finance_query_types::constants::screeners::Screener;
 
 /// Fetch data from a predefined Yahoo Finance screener.
 ///

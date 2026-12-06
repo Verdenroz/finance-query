@@ -1,9 +1,9 @@
 //! Stock snapshot endpoints: full market, single ticker, top movers.
 
-use crate::adapters::common::encode_path_segment;
-use crate::error::Result;
-use crate::init;
-use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+use finance_query_base::support::common::encode_path_segment;
 
 use super::build_client;
 use super::models::*;

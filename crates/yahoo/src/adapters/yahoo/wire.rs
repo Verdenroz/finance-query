@@ -1,9 +1,9 @@
 //! Response envelopes of the Yahoo chart, spark, recommendation and quote-type endpoints.
 
-use crate::init;
-use crate::models::chart::spark::Spark;
-use crate::models::chart::{ChartMeta, result::ChartResult};
-use crate::models::corporate::recommendation::result::RecommendationResult;
+use finance_query_base::init;
+use finance_query_base::models::chart::spark::Spark;
+use finance_query_base::models::chart::{ChartMeta, result::ChartResult};
+use finance_query_base::models::corporate::recommendation::result::RecommendationResult;
 use serde::{Deserialize, Serialize};
 
 /// Response wrapper for chart endpoint

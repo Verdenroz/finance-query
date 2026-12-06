@@ -3,11 +3,13 @@
 use chrono::{Datelike, NaiveDate};
 
 use super::models::{NasdaqDividendRow, NasdaqEarningsRow, NasdaqIpoRow, NasdaqSplitRow};
-use crate::adapters::common::date_range::parse_date_range;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
-use crate::providers::Operation;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::calendar::market::{
+    CalendarDetail, CalendarKind, MarketCalendarEntry,
+};
+use finance_query_base::providers::Operation;
+use finance_query_base::support::common::date_range::parse_date_range;
 
 /// Earnings/dividends/splits are fetched one day at a time; cap the range so
 /// a broad request doesn't fan out into hundreds of HTTP calls.
@@ -44,7 +46,9 @@ pub(crate) async fn fetch_market_calendar_response(
             .await
         }
         CalendarKind::Ipo => ipo_calendar(from, to).await,
-        _ => Err(Operation::from_calendar(kind).not_supported(crate::Provider::Nasdaq)),
+        _ => {
+            Err(Operation::from_calendar(kind).not_supported(finance_query_base::Provider::Nasdaq))
+        }
     }
 }
 

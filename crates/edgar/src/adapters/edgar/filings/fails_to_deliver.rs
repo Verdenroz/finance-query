@@ -7,14 +7,14 @@
 //! most recent half-month is typically published with a few weeks' lag, so lookup
 //! walks backward from the current period until it collects enough periods.
 
-use crate::init;
+use finance_query_base::init;
 use std::io::{Cursor, Read};
 
 use chrono::{Datelike, NaiveDate, Utc};
 
 use crate::adapters::edgar::build_client;
-use crate::error::{FinanceError, Result};
-use crate::models::filings::FailToDeliver;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::filings::FailToDeliver;
 
 const SEC_WWW_BASE: &str = "https://www.sec.gov";
 

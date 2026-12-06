@@ -3,29 +3,30 @@
 //! Wraps YahooClient and delegates conversion to adapter functions
 //! to keep this file focused on routing and lifecycle.
 
-use super::{
+use crate::adapters::yahoo::client::YahooClient;
+use crate::adapters::yahoo::session::LazySession;
+use finance_query_base::config::ClientConfig;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::providers::Operation;
+use finance_query_base::providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, DiscoveryProvider,
     FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider, OptionsProvider,
     ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use crate::adapters::yahoo::client::YahooClient;
-use crate::adapters::yahoo::session::LazySession;
-use crate::config::ClientConfig;
-use crate::constants::{Interval, TimeRange};
-use crate::error::Result;
-use crate::init;
-use crate::providers::Operation;
+use finance_query_types::constants::{Interval, TimeRange};
 use std::sync::Arc;
 
-/// Completes the Yahoo-derived [`SymbolDetails`](crate::models::discovery::reference::SymbolDetails)
+/// Completes the Yahoo-derived [`SymbolDetails`](finance_query_base::models::discovery::reference::SymbolDetails)
 /// for a symbol with fields another source supplies.
 #[doc(hidden)]
-pub type SymbolDetailsHook =
-    fn(
-        String,
-        crate::models::discovery::reference::SymbolDetails,
-    )
-        -> futures::future::BoxFuture<'static, crate::models::discovery::reference::SymbolDetails>;
+pub type SymbolDetailsHook = fn(
+    String,
+    finance_query_base::models::discovery::reference::SymbolDetails,
+) -> futures::future::BoxFuture<
+    'static,
+    finance_query_base::models::discovery::reference::SymbolDetails,
+>;
 
 #[doc(hidden)]
 pub struct YahooProvider {
@@ -58,8 +59,8 @@ impl YahooProvider {
 }
 
 impl ProviderCore for YahooProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Yahoo
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Yahoo
     }
 }
 
@@ -68,14 +69,19 @@ impl QuoteProvider for YahooProvider {
     async fn fetch_quote(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::quote::QuoteSummaryResponse> {
+    ) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
         crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol).await
     }
 
     async fn fetch_quotes_batch(
         &self,
         symbols: &[&str],
-    ) -> Result<Vec<(String, crate::models::quote::QuoteSummaryResponse)>> {
+    ) -> Result<
+        Vec<(
+            String,
+            finance_query_base::models::quote::QuoteSummaryResponse,
+        )>,
+    > {
         crate::adapters::yahoo::quote::quotes::fetch_quotes_batch(&*self.client().await?, symbols)
             .await
     }
@@ -88,7 +94,7 @@ impl ChartProvider for YahooProvider {
         symbol: &str,
         interval: Interval,
         range: TimeRange,
-    ) -> Result<crate::models::chart::Chart> {
+    ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::yahoo::chart::fetch_chart(&*self.client().await?, symbol, interval, range)
             .await
     }
@@ -99,7 +105,7 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         start: i64,
         end: i64,
-    ) -> Result<crate::models::chart::Chart> {
+    ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::yahoo::chart::fetch_chart_with_dates(
             &*self.client().await?,
             symbol,
@@ -115,7 +121,7 @@ impl ChartProvider for YahooProvider {
         symbols: &[&str],
         interval: Interval,
         range: TimeRange,
-    ) -> Result<Vec<(String, crate::models::chart::spark::Spark)>> {
+    ) -> Result<Vec<(String, finance_query_base::models::chart::spark::Spark)>> {
         use crate::adapters::yahoo::wire::SparkResponse;
 
         let json = crate::adapters::yahoo::quote::spark::fetch(
@@ -156,12 +162,12 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_short_interest(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::ShortInterest>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            crate::error::FinanceError::ResponseStructure {
+            finance_query_base::error::FinanceError::ResponseStructure {
                 field: "defaultKeyStatistics".into(),
                 context: format!("no key statistics returned for {symbol}"),
             }
@@ -169,28 +175,32 @@ impl FundamentalsProvider for YahooProvider {
 
         let mut out = Vec::new();
         if let Some(shares) = stats.shares_short.as_ref().and_then(|v| v.raw) {
-            out.push(init!(crate::models::fundamentals::ShortInterest {
-                settlement_date: stats
-                    .date_short_interest
-                    .as_ref()
-                    .and_then(|v| v.raw)
-                    .and_then(epoch_to_date),
-                short_interest: Some(shares as f64),
-                avg_daily_volume: None,
-                days_to_cover: stats.short_ratio.as_ref().and_then(|v| v.raw),
-            }));
+            out.push(init!(
+                finance_query_base::models::fundamentals::ShortInterest {
+                    settlement_date: stats
+                        .date_short_interest
+                        .as_ref()
+                        .and_then(|v| v.raw)
+                        .and_then(epoch_to_date),
+                    short_interest: Some(shares as f64),
+                    avg_daily_volume: None,
+                    days_to_cover: stats.short_ratio.as_ref().and_then(|v| v.raw),
+                }
+            ));
         }
         if let Some(shares) = stats.shares_short_prior_month.as_ref().and_then(|v| v.raw) {
-            out.push(init!(crate::models::fundamentals::ShortInterest {
-                settlement_date: stats
-                    .shares_short_previous_month_date
-                    .as_ref()
-                    .and_then(|v| v.raw)
-                    .and_then(epoch_to_date),
-                short_interest: Some(shares as f64),
-                avg_daily_volume: None,
-                days_to_cover: None,
-            }));
+            out.push(init!(
+                finance_query_base::models::fundamentals::ShortInterest {
+                    settlement_date: stats
+                        .shares_short_previous_month_date
+                        .as_ref()
+                        .and_then(|v| v.raw)
+                        .and_then(epoch_to_date),
+                    short_interest: Some(shares as f64),
+                    avg_daily_volume: None,
+                    days_to_cover: None,
+                }
+            ));
         }
         Ok(out)
     }
@@ -200,31 +210,33 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_share_float(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::ShareFloat> {
+    ) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            crate::error::FinanceError::ResponseStructure {
+            finance_query_base::error::FinanceError::ResponseStructure {
                 field: "defaultKeyStatistics".into(),
                 context: format!("no key statistics returned for {symbol}"),
             }
         })?;
-        Ok(init!(crate::models::fundamentals::ShareFloat {
-            symbol: Some(symbol.to_string()),
-            float_percent: None,
-            float_shares: stats.float_shares.as_ref().and_then(|v| v.raw),
-            shares_outstanding: stats.shares_outstanding.as_ref().and_then(|v| v.raw),
-            date: None,
-        }))
+        Ok(init!(
+            finance_query_base::models::fundamentals::ShareFloat {
+                symbol: Some(symbol.to_string()),
+                float_percent: None,
+                float_shares: stats.float_shares.as_ref().and_then(|v| v.raw),
+                shares_outstanding: stats.shares_outstanding.as_ref().and_then(|v| v.raw),
+                date: None,
+            }
+        ))
     }
 
     async fn fetch_financials(
         &self,
         symbol: &str,
-        stmt_type: crate::StatementType,
-        frequency: crate::Frequency,
-    ) -> Result<crate::models::fundamentals::FinancialStatement> {
+        stmt_type: finance_query_base::StatementType,
+        frequency: finance_query_base::Frequency,
+    ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
         let mut stmt = crate::adapters::yahoo::fundamentals::fetch(
             &*self.client().await?,
             symbol,
@@ -232,9 +244,9 @@ impl FundamentalsProvider for YahooProvider {
             frequency,
         )
         .await?;
-        stmt.provider_id = Some(super::Provider::Yahoo);
-        stmt.statement = super::statement_metrics::canonicalize(
-            super::Provider::Yahoo,
+        stmt.provider_id = Some(finance_query_base::providers::Provider::Yahoo);
+        stmt.statement = finance_query_base::providers::statement_metrics::canonicalize(
+            finance_query_base::providers::Provider::Yahoo,
             stmt_type,
             stmt.statement,
         );
@@ -247,7 +259,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_rating_consensus(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::RatingConsensus> {
+    ) -> Result<finance_query_base::models::fundamentals::RatingConsensus> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -262,7 +274,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_company_profile(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::CompanyProfile> {
+    ) -> Result<finance_query_base::models::fundamentals::CompanyProfile> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -278,7 +290,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_price_target_consensus(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::PriceTargetConsensus> {
+    ) -> Result<finance_query_base::models::fundamentals::PriceTargetConsensus> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -293,7 +305,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_grading_actions(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::GradingAction>> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -307,7 +319,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_earnings_surprises(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::EarningsSurprise>> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -325,7 +337,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_etf_profile(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::EtfProfile> {
+    ) -> Result<finance_query_base::models::fundamentals::EtfProfile> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -344,7 +356,7 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_key_metrics_ttm(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::KeyMetricsTtm> {
+    ) -> Result<finance_query_base::models::fundamentals::KeyMetricsTtm> {
         super::yahoo_ttm::fetch_key_metrics_ttm(&*self.client().await?, symbol).await
     }
 
@@ -354,21 +366,21 @@ impl FundamentalsProvider for YahooProvider {
     async fn fetch_ratios_ttm(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::FinancialRatiosTtm> {
+    ) -> Result<finance_query_base::models::fundamentals::FinancialRatiosTtm> {
         super::yahoo_ttm::fetch_ratios_ttm(&*self.client().await?, symbol).await
     }
 }
 
 fn recommendation_trend_to_rating_consensus(
     symbol: &str,
-    trend: Option<crate::models::corporate::RecommendationTrend>,
-) -> crate::models::fundamentals::RatingConsensus {
+    trend: Option<finance_query_base::models::corporate::RecommendationTrend>,
+) -> finance_query_base::models::fundamentals::RatingConsensus {
     let period = trend.and_then(|t| {
         t.trend
             .into_iter()
             .find(|p| p.period.as_deref() == Some("0m"))
     });
-    init!(crate::models::fundamentals::RatingConsensus {
+    init!(finance_query_base::models::fundamentals::RatingConsensus {
         symbol: Some(symbol.to_string()),
         strong_buy: period.as_ref().and_then(|p| p.strong_buy).map(i64::from),
         buy: period.as_ref().and_then(|p| p.buy).map(i64::from),
@@ -381,10 +393,10 @@ fn recommendation_trend_to_rating_consensus(
 
 fn profile_and_price_to_company_profile(
     symbol: &str,
-    profile: Option<crate::models::corporate::AssetProfile>,
-    price: Option<crate::models::quote::price::Price>,
-) -> crate::models::fundamentals::CompanyProfile {
-    init!(crate::models::fundamentals::CompanyProfile {
+    profile: Option<finance_query_base::models::corporate::AssetProfile>,
+    price: Option<finance_query_base::models::quote::price::Price>,
+) -> finance_query_base::models::fundamentals::CompanyProfile {
+    init!(finance_query_base::models::fundamentals::CompanyProfile {
         symbol: Some(symbol.to_string()),
         name: price
             .as_ref()
@@ -414,81 +426,85 @@ fn profile_and_price_to_company_profile(
         is_fund: None,
         cik: None,
         ipo_date: None,
-        provider_id: Some(crate::Provider::Yahoo),
+        provider_id: Some(finance_query_base::Provider::Yahoo),
     })
 }
 
 fn profile_and_price_to_symbol_details(
     symbol: &str,
-    profile: Option<crate::models::corporate::AssetProfile>,
-    price: Option<crate::models::quote::price::Price>,
-    key_stats: Option<crate::models::quote::DefaultKeyStatistics>,
-) -> crate::models::discovery::reference::SymbolDetails {
+    profile: Option<finance_query_base::models::corporate::AssetProfile>,
+    price: Option<finance_query_base::models::quote::price::Price>,
+    key_stats: Option<finance_query_base::models::quote::DefaultKeyStatistics>,
+) -> finance_query_base::models::discovery::reference::SymbolDetails {
     let company_profile =
         profile_and_price_to_company_profile(symbol, profile.clone(), price.clone());
-    init!(crate::models::discovery::reference::SymbolDetails {
-        symbol: symbol.to_string(),
-        name: company_profile.name,
-        description: company_profile.description,
-        exchange: company_profile.exchange,
-        asset_type: company_profile.asset_type,
-        market_cap: company_profile.market_capitalization,
-        cik: None,
-        sic_code: None,
-        sic_description: None,
-        homepage_url: profile.as_ref().and_then(|p| p.website.clone()),
-        employees: profile
-            .as_ref()
-            .and_then(|p| p.full_time_employees)
-            .map(|v| v as u64),
-        list_date: None,
-        shares_outstanding: key_stats
-            .as_ref()
-            .and_then(|k| k.shares_outstanding.as_ref())
-            .and_then(|v| v.raw),
-        composite_figi: None,
-        share_class_figi: None,
-        active: None,
-        delisted_utc: None,
-        provider_id: Some(crate::Provider::Yahoo),
-    })
+    init!(
+        finance_query_base::models::discovery::reference::SymbolDetails {
+            symbol: symbol.to_string(),
+            name: company_profile.name,
+            description: company_profile.description,
+            exchange: company_profile.exchange,
+            asset_type: company_profile.asset_type,
+            market_cap: company_profile.market_capitalization,
+            cik: None,
+            sic_code: None,
+            sic_description: None,
+            homepage_url: profile.as_ref().and_then(|p| p.website.clone()),
+            employees: profile
+                .as_ref()
+                .and_then(|p| p.full_time_employees)
+                .map(|v| v as u64),
+            list_date: None,
+            shares_outstanding: key_stats
+                .as_ref()
+                .and_then(|k| k.shares_outstanding.as_ref())
+                .and_then(|v| v.raw),
+            composite_figi: None,
+            share_class_figi: None,
+            active: None,
+            delisted_utc: None,
+            provider_id: Some(finance_query_base::Provider::Yahoo),
+        }
+    )
 }
 
 fn financial_data_to_price_target_consensus(
     symbol: &str,
-    data: Option<crate::models::quote::FinancialData>,
-) -> crate::models::fundamentals::PriceTargetConsensus {
-    init!(crate::models::fundamentals::PriceTargetConsensus {
-        symbol: Some(symbol.to_string()),
-        target_high: data
-            .as_ref()
-            .and_then(|d| d.target_high_price.as_ref())
-            .and_then(|v| v.raw),
-        target_low: data
-            .as_ref()
-            .and_then(|d| d.target_low_price.as_ref())
-            .and_then(|v| v.raw),
-        target_consensus: data
-            .as_ref()
-            .and_then(|d| d.target_mean_price.as_ref())
-            .and_then(|v| v.raw),
-        target_median: data
-            .as_ref()
-            .and_then(|d| d.target_median_price.as_ref())
-            .and_then(|v| v.raw),
-    })
+    data: Option<finance_query_base::models::quote::FinancialData>,
+) -> finance_query_base::models::fundamentals::PriceTargetConsensus {
+    init!(
+        finance_query_base::models::fundamentals::PriceTargetConsensus {
+            symbol: Some(symbol.to_string()),
+            target_high: data
+                .as_ref()
+                .and_then(|d| d.target_high_price.as_ref())
+                .and_then(|v| v.raw),
+            target_low: data
+                .as_ref()
+                .and_then(|d| d.target_low_price.as_ref())
+                .and_then(|v| v.raw),
+            target_consensus: data
+                .as_ref()
+                .and_then(|d| d.target_mean_price.as_ref())
+                .and_then(|v| v.raw),
+            target_median: data
+                .as_ref()
+                .and_then(|d| d.target_median_price.as_ref())
+                .and_then(|v| v.raw),
+        }
+    )
 }
 
 fn upgrade_downgrade_history_to_grading_actions(
     symbol: &str,
-    history: Option<crate::models::quote::UpgradeDowngradeHistory>,
-) -> Vec<crate::models::fundamentals::GradingAction> {
+    history: Option<finance_query_base::models::quote::UpgradeDowngradeHistory>,
+) -> Vec<finance_query_base::models::fundamentals::GradingAction> {
     history
         .map(|h| h.history)
         .unwrap_or_default()
         .into_iter()
         .map(|g| {
-            init!(crate::models::fundamentals::GradingAction {
+            init!(finance_query_base::models::fundamentals::GradingAction {
                 symbol: Some(symbol.to_string()),
                 date: g.grade_date.and_then(epoch_to_date),
                 grading_company: g.firm,
@@ -501,14 +517,14 @@ fn upgrade_downgrade_history_to_grading_actions(
 
 fn earnings_history_to_surprises(
     symbol: &str,
-    history: Option<crate::models::quote::EarningsHistory>,
-) -> Vec<crate::models::fundamentals::EarningsSurprise> {
+    history: Option<finance_query_base::models::quote::EarningsHistory>,
+) -> Vec<finance_query_base::models::fundamentals::EarningsSurprise> {
     history
         .map(|h| h.history)
         .unwrap_or_default()
         .into_iter()
         .map(|e| {
-            init!(crate::models::fundamentals::EarningsSurprise {
+            init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(symbol.to_string()),
                 date: e.quarter.and_then(|v| v.raw).and_then(epoch_to_date),
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
@@ -522,11 +538,11 @@ fn earnings_history_to_surprises(
 
 fn fund_modules_to_etf_profile(
     symbol: &str,
-    price: Option<crate::models::quote::price::Price>,
-    summary_detail: Option<crate::models::quote::SummaryDetail>,
-    fund_profile: Option<crate::models::quote::FundProfile>,
-    top_holdings: Option<crate::models::quote::TopHoldings>,
-) -> crate::models::fundamentals::EtfProfile {
+    price: Option<finance_query_base::models::quote::price::Price>,
+    summary_detail: Option<finance_query_base::models::quote::SummaryDetail>,
+    fund_profile: Option<finance_query_base::models::quote::FundProfile>,
+    top_holdings: Option<finance_query_base::models::quote::TopHoldings>,
+) -> finance_query_base::models::fundamentals::EtfProfile {
     let (asset_type, fees) = match fund_profile {
         Some(p) => (p.legal_type, p.fees_expenses_investment),
         None => (None, None),
@@ -536,7 +552,7 @@ fn fund_modules_to_etf_profile(
         None => (Vec::new(), None),
     };
 
-    init!(crate::models::fundamentals::EtfProfile {
+    init!(finance_query_base::models::fundamentals::EtfProfile {
         symbol: Some(symbol.to_string()),
         name: price
             .as_ref()
@@ -563,11 +579,13 @@ fn fund_modules_to_etf_profile(
         inception_date: None,
         holdings: holdings
             .into_iter()
-            .map(|h| init!(crate::models::fundamentals::EtfHolding {
-                symbol: h.symbol,
-                description: h.holding_name,
-                weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
-            }))
+            .map(
+                |h| init!(finance_query_base::models::fundamentals::EtfHolding {
+                    symbol: h.symbol,
+                    description: h.holding_name,
+                    weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
+                })
+            )
             .collect(),
         sector_weightings: sector_weightings
             .map(sector_weighting_rows)
@@ -577,9 +595,9 @@ fn fund_modules_to_etf_profile(
 }
 
 fn sector_weighting_rows(
-    sw: crate::models::corporate::top_holdings::SectorWeighting,
-) -> Vec<crate::models::fundamentals::EtfSectorWeighting> {
-    use crate::constants::sectors::Sector;
+    sw: finance_query_base::models::corporate::top_holdings::SectorWeighting,
+) -> Vec<finance_query_base::models::fundamentals::EtfSectorWeighting> {
+    use finance_query_types::constants::sectors::Sector;
     [
         (Sector::RealEstate, sw.realestate),
         (Sector::ConsumerCyclical, sw.consumer_cyclical),
@@ -596,10 +614,12 @@ fn sector_weighting_rows(
     .into_iter()
     .filter_map(|(sector, weight)| {
         weight.and_then(|v| v.raw).map(|w| {
-            init!(crate::models::fundamentals::EtfSectorWeighting {
-                sector: Some(sector.display_name().to_string()),
-                weight: Some(w),
-            })
+            init!(
+                finance_query_base::models::fundamentals::EtfSectorWeighting {
+                    sector: Some(sector.display_name().to_string()),
+                    weight: Some(w),
+                }
+            )
         })
     })
     .collect()
@@ -614,7 +634,7 @@ impl FuturesProvider for YahooProvider {
     async fn fetch_futures_quote(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::futures::FuturesQuote> {
+    ) -> Result<finance_query_base::models::futures::FuturesQuote> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -628,10 +648,10 @@ impl FuturesProvider for YahooProvider {
 
 fn price_and_summary_to_futures_quote(
     symbol: &str,
-    price: Option<crate::models::quote::price::Price>,
-    summary_detail: Option<crate::models::quote::SummaryDetail>,
-) -> crate::models::futures::FuturesQuote {
-    init!(crate::models::futures::FuturesQuote {
+    price: Option<finance_query_base::models::quote::price::Price>,
+    summary_detail: Option<finance_query_base::models::quote::SummaryDetail>,
+) -> finance_query_base::models::futures::FuturesQuote {
+    init!(finance_query_base::models::futures::FuturesQuote {
         symbol: symbol.to_string(),
         name: price
             .as_ref()
@@ -655,14 +675,17 @@ fn price_and_summary_to_futures_quote(
 
 #[async_trait::async_trait]
 impl CorporateProvider for YahooProvider {
-    async fn fetch_news(&self, symbol: &str) -> Result<Vec<crate::models::corporate::news::News>> {
+    async fn fetch_news(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::yahoo::corporate::news::fetch_news(symbol).await
     }
 
     async fn fetch_events(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::chart::events::ChartEvents> {
+    ) -> Result<finance_query_base::models::chart::events::ChartEvents> {
         crate::adapters::yahoo::chart::fetch_events(&*self.client().await?, symbol).await
     }
 
@@ -670,7 +693,7 @@ impl CorporateProvider for YahooProvider {
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
         crate::adapters::yahoo::corporate::recommendations::fetch(
             &*self.client().await?,
             symbol,
@@ -684,7 +707,8 @@ impl CorporateProvider for YahooProvider {
         symbol: &str,
         quarter: Option<&str>,
         year: Option<i32>,
-    ) -> Result<crate::models::corporate::earnings_transcript::EarningsTranscript> {
+    ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript>
+    {
         let transcript = crate::adapters::yahoo::corporate::transcripts::fetch_for_symbol(
             &*self.client().await?,
             symbol,
@@ -693,7 +717,7 @@ impl CorporateProvider for YahooProvider {
         )
         .await?;
         Ok(init!(
-            crate::models::corporate::earnings_transcript::EarningsTranscript {
+            finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
                 symbol: Some(symbol.to_string()),
                 quarter: Some(transcript.quarter().to_string()),
                 year: Some(transcript.year()),
@@ -711,19 +735,18 @@ impl MarketProvider for YahooProvider {
     /// so movers work on the default keyless route.
     async fn fetch_market_movers(
         &self,
-        direction: crate::models::market::performance::MoverDirection,
-    ) -> Result<Vec<crate::models::market::performance::MoverQuote>> {
-        use crate::constants::screeners::Screener;
-        use crate::models::market::performance::MoverDirection;
+        direction: finance_query_base::models::market::performance::MoverDirection,
+    ) -> Result<Vec<finance_query_base::models::market::performance::MoverQuote>> {
+        use finance_query_base::models::market::performance::MoverDirection;
+        use finance_query_types::constants::screeners::Screener;
 
         let screener = match direction {
             MoverDirection::Gainers => Screener::DayGainers,
             MoverDirection::Losers => Screener::DayLosers,
             MoverDirection::MostActive => Screener::MostActives,
             _ => {
-                return Err(
-                    crate::providers::Operation::MarketMovers.not_supported(crate::Provider::Yahoo)
-                );
+                return Err(finance_query_base::providers::Operation::MarketMovers
+                    .not_supported(finance_query_base::Provider::Yahoo));
             }
         };
         let results = crate::adapters::yahoo::discovery::screeners::fetch(
@@ -740,8 +763,8 @@ impl MarketProvider for YahooProvider {
     /// fails to fetch is dropped rather than failing the whole call.
     async fn fetch_sector_performance(
         &self,
-    ) -> Result<Vec<crate::models::market::performance::SectorPerformance>> {
-        use crate::constants::sectors::Sector;
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformance>> {
+        use finance_query_types::constants::sectors::Sector;
 
         let client = self.client().await?;
         let client = &client;
@@ -764,7 +787,8 @@ impl MarketProvider for YahooProvider {
     async fn fetch_sector_performance_history(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::market::performance::SectorPerformanceHistory>> {
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformanceHistory>>
+    {
         crate::adapters::yahoo::market::sector_history::fetch_sector_performance_history(
             &*self.client().await?,
             limit,
@@ -779,11 +803,13 @@ impl MarketProvider for YahooProvider {
     /// the same fan-out over ~160 industry slugs is too costly for one
     /// call, and thin industries wouldn't have enough sampled P/Es for a
     /// meaningful aggregate.
-    async fn fetch_sector_pe(&self) -> Result<Vec<crate::models::market::performance::SectorPe>> {
-        use crate::constants::sectors::Sector;
-        use crate::models::discovery::screeners::{
+    async fn fetch_sector_pe(
+        &self,
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
+        use finance_query_base::models::discovery::screeners::{
             EquityField, EquityScreenerQuery, ScreenerFieldExt,
         };
+        use finance_query_types::constants::sectors::Sector;
 
         const SAMPLE_SIZE: u32 = 50;
 
@@ -799,7 +825,7 @@ impl MarketProvider for YahooProvider {
                 .size(SAMPLE_SIZE);
             match crate::adapters::yahoo::discovery::screeners::fetch_custom(client, query).await {
                 Ok(results) => median_trailing_pe(&results.quotes).map(|pe| {
-                    init!(crate::models::market::performance::SectorPe {
+                    init!(finance_query_base::models::market::performance::SectorPe {
                         sector: sector.display_name().to_string(),
                         exchange: None,
                         pe: Some(pe),
@@ -824,7 +850,7 @@ impl MarketProvider for YahooProvider {
 /// non-finite values (negative-earnings companies aren't meaningfully
 /// "priced" via P/E, so including them would skew the aggregate).
 fn median_trailing_pe(
-    quotes: &[crate::models::discovery::screeners::ScreenerQuote],
+    quotes: &[finance_query_base::models::discovery::screeners::ScreenerQuote],
 ) -> Option<f64> {
     let mut values: Vec<f64> = quotes
         .iter()
@@ -844,36 +870,40 @@ fn median_trailing_pe(
 }
 
 fn sector_data_to_performance(
-    data: crate::models::market::sectors::SectorData,
-) -> crate::models::market::performance::SectorPerformance {
-    init!(crate::models::market::performance::SectorPerformance {
-        sector: data.name,
-        exchange: None,
-        change_percent: data
-            .performance
-            .and_then(|p| p.day_change_percent)
-            .and_then(|v| v.raw),
-    })
+    data: finance_query_base::models::market::sectors::SectorData,
+) -> finance_query_base::models::market::performance::SectorPerformance {
+    init!(
+        finance_query_base::models::market::performance::SectorPerformance {
+            sector: data.name,
+            exchange: None,
+            change_percent: data
+                .performance
+                .and_then(|p| p.day_change_percent)
+                .and_then(|v| v.raw),
+        }
+    )
 }
 
 /// Map screener rows to canonical mover quotes.
 fn screener_quotes_to_movers(
-    results: crate::models::discovery::screeners::ScreenerResults,
-) -> Vec<crate::models::market::performance::MoverQuote> {
+    results: finance_query_base::models::discovery::screeners::ScreenerResults,
+) -> Vec<finance_query_base::models::market::performance::MoverQuote> {
     results
         .quotes
         .into_iter()
         .map(|q| {
-            init!(crate::models::market::performance::MoverQuote {
-                name: Some(q.short_name.clone())
-                    .filter(|s| !s.is_empty())
-                    .or(q.long_name),
-                symbol: q.symbol,
-                price: q.regular_market_price.raw,
-                change: q.regular_market_change.raw,
-                change_percent: q.regular_market_change_percent.raw,
-                exchange: None,
-            })
+            init!(
+                finance_query_base::models::market::performance::MoverQuote {
+                    name: Some(q.short_name.clone())
+                        .filter(|s| !s.is_empty())
+                        .or(q.long_name),
+                    symbol: q.symbol,
+                    price: q.regular_market_price.raw,
+                    change: q.regular_market_change.raw,
+                    change_percent: q.regular_market_change_percent.raw,
+                    exchange: None,
+                }
+            )
         })
         .collect()
 }
@@ -883,7 +913,10 @@ impl IndicesProvider for YahooProvider {
     /// Derived from the generic quote endpoint rather than a dedicated index
     /// endpoint: Yahoo resolves index symbols (`^GSPC`) the same way it
     /// resolves equities, so the default keyless route serves index quotes.
-    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote> {
+    async fn fetch_index_quote(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::indices::IndexQuote> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -893,9 +926,9 @@ impl IndicesProvider for YahooProvider {
 
 fn price_to_index_quote(
     symbol: &str,
-    price: Option<&crate::models::quote::price::Price>,
-) -> crate::models::indices::IndexQuote {
-    init!(crate::models::indices::IndexQuote {
+    price: Option<&finance_query_base::models::quote::price::Price>,
+) -> finance_query_base::models::indices::IndexQuote {
+    init!(finance_query_base::models::indices::IndexQuote {
         symbol: symbol.to_string(),
         name: price.and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
         price: price.and_then(|p| p.current_price()),
@@ -913,7 +946,7 @@ impl CommoditiesProvider for YahooProvider {
     async fn fetch_commodity_quote(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::commodities::CommodityQuote> {
+    ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -923,9 +956,9 @@ impl CommoditiesProvider for YahooProvider {
 
 fn price_to_commodity_quote(
     symbol: &str,
-    price: Option<&crate::models::quote::price::Price>,
-) -> crate::models::commodities::CommodityQuote {
-    init!(crate::models::commodities::CommodityQuote {
+    price: Option<&finance_query_base::models::quote::price::Price>,
+) -> finance_query_base::models::commodities::CommodityQuote {
+    init!(finance_query_base::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
         name: price.and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
         unit: None,
@@ -945,7 +978,7 @@ impl DiscoveryProvider for YahooProvider {
         &self,
         query: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
         let options =
             crate::adapters::yahoo::discovery::search::SearchOptions::new().quotes_count(limit);
         let results = self.client().await?.search(query, &options).await?;
@@ -958,7 +991,7 @@ impl DiscoveryProvider for YahooProvider {
     async fn fetch_symbol_details(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::discovery::reference::SymbolDetails> {
+    ) -> Result<finance_query_base::models::discovery::reference::SymbolDetails> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -980,9 +1013,9 @@ impl DiscoveryProvider for YahooProvider {
     /// response carries none of them as a result column.
     async fn fetch_screener(
         &self,
-        filters: &crate::models::discovery::reference::ScreenerFilters,
-    ) -> Result<Vec<crate::models::discovery::reference::ScreenerMatch>> {
-        use crate::models::discovery::screeners::{
+        filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
+        use finance_query_base::models::discovery::screeners::{
             EquityField, EquityScreenerQuery, ScreenerFieldExt,
         };
 
@@ -1025,13 +1058,13 @@ impl DiscoveryProvider for YahooProvider {
     }
 }
 
-fn add_range_condition<F: crate::models::discovery::screeners::ScreenerField>(
-    query: crate::models::discovery::screeners::ScreenerQuery<F>,
+fn add_range_condition<F: finance_query_base::models::discovery::screeners::ScreenerField>(
+    query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
     field: F,
     min: Option<f64>,
     max: Option<f64>,
-) -> crate::models::discovery::screeners::ScreenerQuery<F> {
-    use crate::models::discovery::screeners::ScreenerFieldExt;
+) -> finance_query_base::models::discovery::screeners::ScreenerQuery<F> {
+    use finance_query_base::models::discovery::screeners::ScreenerFieldExt;
 
     match (min, max) {
         (Some(min), Some(max)) => query.add_condition(field.between(min, max)),
@@ -1042,50 +1075,56 @@ fn add_range_condition<F: crate::models::discovery::screeners::ScreenerField>(
 }
 
 fn search_quotes_to_symbol_matches(
-    quotes: crate::models::discovery::search::SearchQuotes,
-) -> Vec<crate::models::discovery::reference::SymbolMatch> {
+    quotes: finance_query_base::models::discovery::search::SearchQuotes,
+) -> Vec<finance_query_base::models::discovery::reference::SymbolMatch> {
     quotes
         .into_iter()
         .map(|q| {
-            init!(crate::models::discovery::reference::SymbolMatch {
-                symbol: q.symbol,
-                id: None,
-                name: q.short_name.or(q.long_name),
-                exchange: q.exchange,
-                asset_type: q.quote_type.map(|t| t.to_string()),
-                currency: None,
-                active: None,
-                market_cap_rank: None,
-                thumbnail: q.logo_url.clone(),
-                image: q.logo_url,
-                ipo_date: None,
-                delisted_date: None,
-            })
+            init!(
+                finance_query_base::models::discovery::reference::SymbolMatch {
+                    symbol: q.symbol,
+                    id: None,
+                    name: q.short_name.or(q.long_name),
+                    exchange: q.exchange,
+                    asset_type: q.quote_type.map(|t| t.to_string()),
+                    currency: None,
+                    active: None,
+                    market_cap_rank: None,
+                    thumbnail: q.logo_url.clone(),
+                    image: q.logo_url,
+                    ipo_date: None,
+                    delisted_date: None,
+                }
+            )
         })
         .collect()
 }
 
 fn screener_quotes_to_screener_matches(
-    quotes: Vec<crate::models::discovery::screeners::ScreenerQuote>,
-) -> Vec<crate::models::discovery::reference::ScreenerMatch> {
+    quotes: Vec<finance_query_base::models::discovery::screeners::ScreenerQuote>,
+) -> Vec<finance_query_base::models::discovery::reference::ScreenerMatch> {
     quotes
         .into_iter()
         .map(|q| {
-            init!(crate::models::discovery::reference::ScreenerMatch {
-                symbol: q.symbol,
-                name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
-                price: q.regular_market_price.raw,
-                market_cap: q.market_cap.and_then(|v| v.raw).map(|v| v as f64),
-                sector: None,
-                industry: None,
-                beta: None,
-                volume: q.regular_market_volume.and_then(|v| v.raw),
-                exchange: Some(q.exchange),
-                country: None,
-                is_etf: Some(q.quote_type == crate::models::quote::QuoteType::Etf),
-                is_actively_trading: None,
-                is_fund: Some(q.quote_type == crate::models::quote::QuoteType::MutualFund),
-            })
+            init!(
+                finance_query_base::models::discovery::reference::ScreenerMatch {
+                    symbol: q.symbol,
+                    name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
+                    price: q.regular_market_price.raw,
+                    market_cap: q.market_cap.and_then(|v| v.raw).map(|v| v as f64),
+                    sector: None,
+                    industry: None,
+                    beta: None,
+                    volume: q.regular_market_volume.and_then(|v| v.raw),
+                    exchange: Some(q.exchange),
+                    country: None,
+                    is_etf: Some(q.quote_type == finance_query_base::models::quote::QuoteType::Etf),
+                    is_actively_trading: None,
+                    is_fund: Some(
+                        q.quote_type == finance_query_base::models::quote::QuoteType::MutualFund
+                    ),
+                }
+            )
         })
         .collect()
 }
@@ -1097,11 +1136,11 @@ impl CalendarProvider for YahooProvider {
     /// a snapshot, not a dated event.
     async fn fetch_market_calendar(
         &self,
-        kind: crate::models::calendar::market::CalendarKind,
+        kind: finance_query_base::models::calendar::market::CalendarKind,
         _from: &str,
         _to: &str,
-    ) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
-        if kind != crate::models::calendar::market::CalendarKind::MarketStatus {
+    ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+        if kind != finance_query_base::models::calendar::market::CalendarKind::MarketStatus {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
         let hours =
@@ -1111,15 +1150,15 @@ impl CalendarProvider for YahooProvider {
 }
 
 fn market_times_to_calendar_entries(
-    markets: Vec<crate::models::market::hours::MarketTime>,
-) -> Vec<crate::models::calendar::market::MarketCalendarEntry> {
+    markets: Vec<finance_query_base::models::market::hours::MarketTime>,
+) -> Vec<finance_query_base::models::calendar::market::MarketCalendarEntry> {
     markets
         .into_iter()
         .map(|m| {
-            crate::models::calendar::market::MarketCalendarEntry::new(
+            finance_query_base::models::calendar::market::MarketCalendarEntry::new(
                 None,
                 None,
-                crate::models::calendar::market::CalendarDetail::MarketHoliday {
+                finance_query_base::models::calendar::market::CalendarDetail::MarketHoliday {
                     name: Some(m.name),
                     exchange: None,
                     status: Some(m.status),
@@ -1137,7 +1176,7 @@ impl OptionsProvider for YahooProvider {
         &self,
         symbol: &str,
         date: Option<i64>,
-    ) -> Result<crate::models::options::Options> {
+    ) -> Result<finance_query_base::models::options::Options> {
         crate::adapters::yahoo::options::fetch(&*self.client().await?, symbol, date).await
     }
 }
@@ -1195,7 +1234,7 @@ mod tests {
         assert!(pes.iter().any(|p| p.pe.is_some_and(|pe| pe > 0.0)));
     }
 
-    fn fixture_asset_profile() -> crate::models::corporate::AssetProfile {
+    fn fixture_asset_profile() -> finance_query_base::models::corporate::AssetProfile {
         serde_json::from_value(serde_json::json!({
             "website": "https://www.apple.com",
             "fullTimeEmployees": 164_000,
@@ -1204,7 +1243,7 @@ mod tests {
         .unwrap()
     }
 
-    fn fixture_details_price() -> crate::models::quote::price::Price {
+    fn fixture_details_price() -> finance_query_base::models::quote::price::Price {
         serde_json::from_value(serde_json::json!({
             "shortName": "Apple Inc.",
             "exchangeName": "NMS",
@@ -1214,7 +1253,7 @@ mod tests {
         .unwrap()
     }
 
-    fn fixture_key_stats() -> crate::models::quote::DefaultKeyStatistics {
+    fn fixture_key_stats() -> finance_query_base::models::quote::DefaultKeyStatistics {
         serde_json::from_value(serde_json::json!({
             "sharesOutstanding": {"raw": 15_000_000_000i64, "fmt": "15B"}
         }))
@@ -1247,7 +1286,7 @@ mod tests {
 
     #[test]
     fn screener_rows_map_to_mover_quotes() {
-        let results: crate::models::discovery::screeners::ScreenerResults =
+        let results: finance_query_base::models::discovery::screeners::ScreenerResults =
             serde_json::from_value(serde_json::json!({
                 "quotes": [{
                     "symbol": "NVDA",
@@ -1271,7 +1310,7 @@ mod tests {
         assert_eq!(movers[0].change_percent, Some(4.81));
     }
 
-    fn fixture_price() -> crate::models::quote::price::Price {
+    fn fixture_price() -> finance_query_base::models::quote::price::Price {
         serde_json::from_value(serde_json::json!({
             "shortName": "S&P 500",
             "regularMarketPrice": {"raw": 5678.9, "fmt": "5,678.90"},
@@ -1306,7 +1345,7 @@ mod tests {
 
     #[test]
     fn search_quotes_map_to_symbol_matches() {
-        let quotes: crate::models::discovery::search::SearchQuotes =
+        let quotes: finance_query_base::models::discovery::search::SearchQuotes =
             serde_json::from_value(serde_json::json!([{
                 "symbol": "AAPL",
                 "shortName": "Apple Inc.",
@@ -1329,7 +1368,7 @@ mod tests {
 
     #[test]
     fn screener_quotes_map_to_screener_matches() {
-        let quotes: Vec<crate::models::discovery::screeners::ScreenerQuote> =
+        let quotes: Vec<finance_query_base::models::discovery::screeners::ScreenerQuote> =
             serde_json::from_value(serde_json::json!([{
                 "symbol": "NVDA",
                 "shortName": "NVIDIA Corporation",
@@ -1355,7 +1394,7 @@ mod tests {
 
     #[test]
     fn range_condition_picks_between_gte_or_lte() {
-        use crate::models::discovery::screeners::{EquityField, EquityScreenerQuery};
+        use finance_query_base::models::discovery::screeners::{EquityField, EquityScreenerQuery};
 
         let both = add_range_condition(
             EquityScreenerQuery::new(),
@@ -1379,18 +1418,20 @@ mod tests {
     #[test]
     fn market_times_map_to_calendar_entries() {
         let markets = vec![
-            serde_json::from_value::<crate::models::market::hours::MarketTime>(serde_json::json!({
-                "id": "us",
-                "name": "U.S. markets",
-                "status": "closed",
-                "open": "2026-08-03T00:00:00Z",
-                "close": "2026-08-03T06:30:00Z"
-            }))
+            serde_json::from_value::<finance_query_base::models::market::hours::MarketTime>(
+                serde_json::json!({
+                    "id": "us",
+                    "name": "U.S. markets",
+                    "status": "closed",
+                    "open": "2026-08-03T00:00:00Z",
+                    "close": "2026-08-03T06:30:00Z"
+                }),
+            )
             .unwrap(),
         ];
         let entries = market_times_to_calendar_entries(markets);
         assert_eq!(entries.len(), 1);
-        let crate::models::calendar::market::CalendarDetail::MarketHoliday {
+        let finance_query_base::models::calendar::market::CalendarDetail::MarketHoliday {
             name,
             exchange,
             status,
@@ -1409,7 +1450,7 @@ mod tests {
 
     #[test]
     fn sector_data_maps_to_sector_performance() {
-        let data: crate::models::market::sectors::SectorData =
+        let data: finance_query_base::models::market::sectors::SectorData =
             serde_json::from_value(serde_json::json!({
                 "name": "Technology",
                 "key": "technology",
@@ -1429,7 +1470,9 @@ mod tests {
         assert_eq!(performance.change_percent, Some(1.23));
     }
 
-    fn quote_with_pe(pe: Option<f64>) -> crate::models::discovery::screeners::ScreenerQuote {
+    fn quote_with_pe(
+        pe: Option<f64>,
+    ) -> finance_query_base::models::discovery::screeners::ScreenerQuote {
         serde_json::from_value(serde_json::json!({
             "symbol": "AAPL",
             "quoteType": "EQUITY",
@@ -1473,7 +1516,7 @@ mod tests {
 
     #[test]
     fn recommendation_trend_maps_current_period_to_rating_consensus() {
-        let trend: crate::models::corporate::RecommendationTrend =
+        let trend: finance_query_base::models::corporate::RecommendationTrend =
             serde_json::from_value(serde_json::json!({
                 "trend": [
                     {"period": "0m", "strongBuy": 5, "buy": 10, "hold": 3, "sell": 1, "strongSell": 0},
@@ -1493,7 +1536,7 @@ mod tests {
 
     #[test]
     fn profile_and_price_map_to_company_profile() {
-        let profile: crate::models::corporate::AssetProfile =
+        let profile: finance_query_base::models::corporate::AssetProfile =
             serde_json::from_value(serde_json::json!({
                 "country": "United States",
                 "sector": "Technology",
@@ -1501,14 +1544,15 @@ mod tests {
                 "longBusinessSummary": "Designs and sells consumer electronics."
             }))
             .unwrap();
-        let price: crate::models::quote::price::Price = serde_json::from_value(serde_json::json!({
-            "shortName": "Apple Inc.",
-            "quoteType": "EQUITY",
-            "exchangeName": "NMS",
-            "currency": "USD",
-            "marketCap": {"raw": 3_000_000_000_000_i64, "fmt": "3.00T"}
-        }))
-        .unwrap();
+        let price: finance_query_base::models::quote::price::Price =
+            serde_json::from_value(serde_json::json!({
+                "shortName": "Apple Inc.",
+                "quoteType": "EQUITY",
+                "exchangeName": "NMS",
+                "currency": "USD",
+                "marketCap": {"raw": 3_000_000_000_000_i64, "fmt": "3.00T"}
+            }))
+            .unwrap();
         let company = profile_and_price_to_company_profile("AAPL", Some(profile), Some(price));
         assert_eq!(company.symbol.as_deref(), Some("AAPL"));
         assert_eq!(company.name.as_deref(), Some("Apple Inc."));
@@ -1527,13 +1571,14 @@ mod tests {
 
     #[test]
     fn financial_data_maps_to_price_target_consensus() {
-        let data: crate::models::quote::FinancialData = serde_json::from_value(serde_json::json!({
-            "targetHighPrice": {"raw": 250.0, "fmt": "250.00"},
-            "targetLowPrice": {"raw": 180.0, "fmt": "180.00"},
-            "targetMeanPrice": {"raw": 215.0, "fmt": "215.00"},
-            "targetMedianPrice": {"raw": 210.0, "fmt": "210.00"}
-        }))
-        .unwrap();
+        let data: finance_query_base::models::quote::FinancialData =
+            serde_json::from_value(serde_json::json!({
+                "targetHighPrice": {"raw": 250.0, "fmt": "250.00"},
+                "targetLowPrice": {"raw": 180.0, "fmt": "180.00"},
+                "targetMeanPrice": {"raw": 215.0, "fmt": "215.00"},
+                "targetMedianPrice": {"raw": 210.0, "fmt": "210.00"}
+            }))
+            .unwrap();
         let consensus = financial_data_to_price_target_consensus("AAPL", Some(data));
         assert_eq!(consensus.symbol.as_deref(), Some("AAPL"));
         assert_eq!(consensus.target_high, Some(250.0));
@@ -1544,7 +1589,7 @@ mod tests {
 
     #[test]
     fn upgrade_downgrade_history_maps_to_grading_actions() {
-        let history: crate::models::quote::UpgradeDowngradeHistory =
+        let history: finance_query_base::models::quote::UpgradeDowngradeHistory =
             serde_json::from_value(serde_json::json!({
                 "history": [{
                     "epochGradeDate": 1_700_000_000,
@@ -1569,7 +1614,7 @@ mod tests {
 
     #[test]
     fn earnings_history_maps_to_surprises() {
-        let history: crate::models::quote::EarningsHistory =
+        let history: finance_query_base::models::quote::EarningsHistory =
             serde_json::from_value(serde_json::json!({
                 "history": [{
                     "quarter": {"raw": 1_700_000_000, "fmt": "3Q2023"},
@@ -1593,12 +1638,12 @@ mod tests {
     #[test]
     fn fund_modules_map_to_etf_profile() {
         let price = fixture_price();
-        let summary_detail: crate::models::quote::SummaryDetail =
+        let summary_detail: finance_query_base::models::quote::SummaryDetail =
             serde_json::from_value(serde_json::json!({
                 "dividendYield": {"raw": 0.0058, "fmt": "0.58%"}
             }))
             .unwrap();
-        let fund_profile: crate::models::quote::FundProfile =
+        let fund_profile: finance_query_base::models::quote::FundProfile =
             serde_json::from_value(serde_json::json!({
                 "legalType": "Exchange Traded Fund",
                 "feesExpensesInvestment": {
@@ -1608,7 +1653,7 @@ mod tests {
                 }
             }))
             .unwrap();
-        let top_holdings: crate::models::quote::TopHoldings =
+        let top_holdings: finance_query_base::models::quote::TopHoldings =
             serde_json::from_value(serde_json::json!({
                 "holdings": [{
                     "symbol": "MSFT",
@@ -1650,17 +1695,18 @@ mod tests {
 
     #[test]
     fn price_and_summary_map_to_futures_quote() {
-        let price: crate::models::quote::price::Price = serde_json::from_value(serde_json::json!({
-            "shortName": "E-mini S&P 500 Dec 26",
-            "exchangeName": "CME",
-            "regularMarketPrice": {"raw": 5678.9, "fmt": "5,678.90"},
-            "regularMarketChange": {"raw": 12.3, "fmt": "12.30"},
-            "regularMarketChangePercent": {"raw": 0.22, "fmt": "0.22%"},
-            "regularMarketVolume": {"raw": 150_000, "fmt": "150,000"},
-            "regularMarketTime": 1_700_000_000
-        }))
-        .unwrap();
-        let summary_detail: crate::models::quote::SummaryDetail =
+        let price: finance_query_base::models::quote::price::Price =
+            serde_json::from_value(serde_json::json!({
+                "shortName": "E-mini S&P 500 Dec 26",
+                "exchangeName": "CME",
+                "regularMarketPrice": {"raw": 5678.9, "fmt": "5,678.90"},
+                "regularMarketChange": {"raw": 12.3, "fmt": "12.30"},
+                "regularMarketChangePercent": {"raw": 0.22, "fmt": "0.22%"},
+                "regularMarketVolume": {"raw": 150_000, "fmt": "150,000"},
+                "regularMarketTime": 1_700_000_000
+            }))
+            .unwrap();
+        let summary_detail: finance_query_base::models::quote::SummaryDetail =
             serde_json::from_value(serde_json::json!({
                 "openInterest": {"raw": 42_000, "fmt": "42,000"}
             }))

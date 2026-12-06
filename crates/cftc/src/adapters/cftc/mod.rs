@@ -17,8 +17,8 @@
 //! `cftc_contract_market_code` passed straight through. Financial futures (equity indices, rates,
 //! currencies) are reported separately by the CFTC in the Traders in
 //! Financial Futures report, which this adapter does not serve — the CFTC
-//! itself has no price-quote data at all, so [`Provider::Cftc`](crate::Provider::Cftc)
-//! only ever answers [`FuturesContract::commitments_of_traders`](crate::FuturesContract::commitments_of_traders),
+//! itself has no price-quote data at all, so [`Provider::Cftc`](finance_query_base::Provider::Cftc)
+//! only ever answers [`FuturesContract::commitments_of_traders`](finance_query_base::FuturesContract::commitments_of_traders),
 //! reporting `NotSupported` for a plain quote.
 
 pub(crate) mod client;
@@ -27,9 +27,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::CftcClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Socrata's anonymous tier throttles by rolling-hour
 /// count rather than per-second; this only keeps a burst from looking
@@ -51,8 +51,8 @@ pub use futures::fetch_commitments_of_traders_response;
 mod tests {
     use super::futures::{resolve_contract_code, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> CftcClient {

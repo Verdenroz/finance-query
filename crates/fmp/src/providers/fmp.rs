@@ -1,12 +1,12 @@
 //! Financial Modeling Prep (FMP) provider implementation.
 
-use super::{
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, CryptoProvider,
     DiscoveryProvider, FilingsProvider, ForexProvider, FundamentalsProvider, IndicesProvider,
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use crate::error::Result;
-use crate::init;
 
 #[doc(hidden)]
 pub struct FmpProvider;
@@ -22,14 +22,19 @@ impl QuoteProvider for FmpProvider {
     async fn fetch_quote(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::quote::QuoteSummaryResponse> {
+    ) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
         crate::adapters::fmp::quote::fetch_canonical_quote(symbol).await
     }
 
     async fn fetch_quotes_batch(
         &self,
         symbols: &[&str],
-    ) -> Result<Vec<(String, crate::models::quote::QuoteSummaryResponse)>> {
+    ) -> Result<
+        Vec<(
+            String,
+            finance_query_base::models::quote::QuoteSummaryResponse,
+        )>,
+    > {
         crate::adapters::fmp::quote::fetch_canonical_quotes_batch(symbols).await
     }
 }
@@ -38,22 +43,22 @@ impl QuoteProvider for FmpProvider {
 impl ChartProvider for FmpProvider {
     async fn fetch_stock_bars_page(
         &self,
-        request: &crate::StockBarsRequest,
-        cursor: Option<&crate::PageCursor>,
-    ) -> Result<crate::ProviderPage<crate::StockBar>> {
+        request: &finance_query_base::StockBarsRequest,
+        cursor: Option<&finance_query_base::PageCursor>,
+    ) -> Result<finance_query_base::ProviderPage<finance_query_base::StockBar>> {
         crate::adapters::fmp::quote::bars::fetch_stock_bars_page(request, cursor).await
     }
 
     async fn fetch_chart(
         &self,
         symbol: &str,
-        interval: crate::Interval,
-        range: crate::TimeRange,
-    ) -> Result<crate::models::chart::Chart> {
+        interval: finance_query_base::Interval,
+        range: finance_query_base::TimeRange,
+    ) -> Result<finance_query_base::models::chart::Chart> {
         let (from, to) = range_dates(range);
         let candles = fetch_candles(symbol, interval, from, to).await?;
 
-        Ok(init!(crate::models::chart::Chart {
+        Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
             meta: Default::default(),
             candles,
@@ -66,15 +71,15 @@ impl ChartProvider for FmpProvider {
     async fn fetch_chart_range(
         &self,
         symbol: &str,
-        interval: crate::Interval,
+        interval: finance_query_base::Interval,
         start: i64,
         end: i64,
-    ) -> Result<crate::models::chart::Chart> {
+    ) -> Result<finance_query_base::models::chart::Chart> {
         let from = timestamp_to_date_str(start);
         let to = timestamp_to_date_str(end);
         let candles = fetch_candles(symbol, interval, from, to).await?;
 
-        Ok(init!(crate::models::chart::Chart {
+        Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
             meta: Default::default(),
             candles,
@@ -87,15 +92,18 @@ impl ChartProvider for FmpProvider {
 
 #[async_trait::async_trait]
 impl FundamentalsProvider for FmpProvider {
-    async fn fetch_company_profile(&self, symbol: &str) -> Result<crate::CompanyProfile> {
+    async fn fetch_company_profile(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::CompanyProfile> {
         crate::adapters::fmp::quote::profile::fetch_company_profile(symbol).await
     }
     async fn fetch_financials(
         &self,
         symbol: &str,
-        stmt_type: crate::StatementType,
-        frequency: crate::Frequency,
-    ) -> Result<crate::models::fundamentals::FinancialStatement> {
+        stmt_type: finance_query_base::StatementType,
+        frequency: finance_query_base::Frequency,
+    ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
         let period = frequency.try_into()?;
         let limit = Some(50u32);
 
@@ -104,7 +112,7 @@ impl FundamentalsProvider for FmpProvider {
         )
         .await?;
 
-        Ok(super::build_financial_statement(
+        Ok(finance_query_base::providers::build_financial_statement(
             symbol.to_string(),
             stmt_type,
             frequency,
@@ -116,7 +124,7 @@ impl FundamentalsProvider for FmpProvider {
     async fn fetch_price_target_consensus(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::PriceTargetConsensus> {
+    ) -> Result<finance_query_base::models::fundamentals::PriceTargetConsensus> {
         crate::adapters::fmp::fundamentals::consensus::fetch_price_target_consensus_response(symbol)
             .await
     }
@@ -124,7 +132,7 @@ impl FundamentalsProvider for FmpProvider {
     async fn fetch_price_target_summary(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::PriceTargetSummary> {
+    ) -> Result<finance_query_base::models::fundamentals::PriceTargetSummary> {
         crate::adapters::fmp::fundamentals::consensus::fetch_price_target_summary_response(symbol)
             .await
     }
@@ -132,42 +140,42 @@ impl FundamentalsProvider for FmpProvider {
     async fn fetch_rating_consensus(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::RatingConsensus> {
+    ) -> Result<finance_query_base::models::fundamentals::RatingConsensus> {
         crate::adapters::fmp::fundamentals::consensus::fetch_rating_consensus_response(symbol).await
     }
 
     async fn fetch_key_metrics_ttm(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::KeyMetricsTtm> {
+    ) -> Result<finance_query_base::models::fundamentals::KeyMetricsTtm> {
         crate::adapters::fmp::fundamentals::ttm::fetch_key_metrics_ttm_response(symbol).await
     }
 
     async fn fetch_ratios_ttm(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::FinancialRatiosTtm> {
+    ) -> Result<finance_query_base::models::fundamentals::FinancialRatiosTtm> {
         crate::adapters::fmp::fundamentals::ttm::fetch_ratios_ttm_response(symbol).await
     }
 
     async fn fetch_share_float(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::ShareFloat> {
+    ) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
         crate::adapters::fmp::fundamentals::float::fetch_share_float_response(symbol).await
     }
 
     async fn fetch_etf_profile(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::fundamentals::EtfProfile> {
+    ) -> Result<finance_query_base::models::fundamentals::EtfProfile> {
         crate::adapters::fmp::fundamentals::fund_holdings::fetch_etf_profile_response(symbol).await
     }
 
     async fn fetch_earnings_surprises(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::EarningsSurprise>> {
         crate::adapters::fmp::fundamentals::estimates::fetch_earnings_surprises_response(symbol)
             .await
     }
@@ -175,7 +183,7 @@ impl FundamentalsProvider for FmpProvider {
     async fn fetch_grading_actions(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::GradingAction>> {
         crate::adapters::fmp::fundamentals::estimates::fetch_grading_history_response(symbol, 50)
             .await
     }
@@ -183,14 +191,17 @@ impl FundamentalsProvider for FmpProvider {
 
 #[async_trait::async_trait]
 impl CorporateProvider for FmpProvider {
-    async fn fetch_news(&self, symbol: &str) -> Result<Vec<crate::models::corporate::news::News>> {
+    async fn fetch_news(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::fmp::corporate::fetch_canonical_news(symbol, 50).await
     }
 
     async fn fetch_events(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::chart::events::ChartEvents> {
+    ) -> Result<finance_query_base::models::chart::events::ChartEvents> {
         crate::adapters::fmp::corporate::fetch_canonical_events(symbol).await
     }
 
@@ -198,7 +209,7 @@ impl CorporateProvider for FmpProvider {
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
         crate::adapters::fmp::quote::fetch_canonical_similar_symbols(symbol, limit).await
     }
 
@@ -206,14 +217,14 @@ impl CorporateProvider for FmpProvider {
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::press_release::PressRelease>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::press_release::PressRelease>> {
         crate::adapters::fmp::corporate::fetch_press_releases_response(symbol, limit).await
     }
 
     async fn fetch_executive_compensation(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::corporate::governance::ExecutiveCompensation>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::governance::ExecutiveCompensation>> {
         crate::adapters::fmp::corporate::ownership::fetch_executive_compensation_response(symbol)
             .await
     }
@@ -221,7 +232,7 @@ impl CorporateProvider for FmpProvider {
     async fn fetch_employee_count(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::corporate::governance::EmployeeCount>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::governance::EmployeeCount>> {
         crate::adapters::fmp::corporate::ownership::fetch_employee_count_response(symbol).await
     }
 }
@@ -235,7 +246,7 @@ impl FilingsProvider for FmpProvider {
     async fn fetch_filings(
         &self,
         _symbol: &str,
-    ) -> Result<crate::models::filings::ProviderFilings> {
+    ) -> Result<finance_query_base::models::filings::ProviderFilings> {
         Err(self.not_supported(Operation::Filings))
     }
 
@@ -243,7 +254,7 @@ impl FilingsProvider for FmpProvider {
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::filings::InsiderTrade>> {
+    ) -> Result<Vec<finance_query_base::models::filings::InsiderTrade>> {
         crate::adapters::fmp::corporate::insider_trading::fetch_insider_trades_response(
             symbol, limit,
         )
@@ -253,7 +264,7 @@ impl FilingsProvider for FmpProvider {
     async fn fetch_congressional_trades(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::filings::CongressionalTrade>> {
+    ) -> Result<Vec<finance_query_base::models::filings::CongressionalTrade>> {
         crate::adapters::fmp::corporate::insider_trading::fetch_congressional_trades_response(
             symbol,
         )
@@ -263,7 +274,7 @@ impl FilingsProvider for FmpProvider {
     async fn fetch_fails_to_deliver(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::filings::FailToDeliver>> {
+    ) -> Result<Vec<finance_query_base::models::filings::FailToDeliver>> {
         crate::adapters::fmp::corporate::insider_trading::fetch_fails_to_deliver_response(symbol)
             .await
     }
@@ -275,21 +286,24 @@ impl DiscoveryProvider for FmpProvider {
         &self,
         page: u32,
         limit: u32,
-    ) -> Result<Vec<crate::SymbolMatch>> {
+    ) -> Result<Vec<finance_query_base::SymbolMatch>> {
         crate::adapters::fmp::quote::company::fetch_delisted_stocks_page_at(page, limit).await
     }
     async fn fetch_delisted_stocks_page(
         &self,
         limit: u32,
-        cursor: Option<&crate::PageCursor>,
-    ) -> Result<crate::ProviderPage<crate::SymbolMatch>> {
+        cursor: Option<&finance_query_base::PageCursor>,
+    ) -> Result<finance_query_base::ProviderPage<finance_query_base::SymbolMatch>> {
         crate::adapters::fmp::quote::company::fetch_delisted_stocks_page(limit, cursor).await
     }
-    async fn fetch_stock_list(&self) -> Result<Vec<crate::SymbolMatch>> {
+    async fn fetch_stock_list(&self) -> Result<Vec<finance_query_base::SymbolMatch>> {
         crate::adapters::fmp::discovery::stocks::fetch_stock_list(false).await
     }
 
-    async fn fetch_company_profiles_bulk(&self, part: u32) -> Result<Vec<crate::CompanyProfile>> {
+    async fn fetch_company_profiles_bulk(
+        &self,
+        part: u32,
+    ) -> Result<Vec<finance_query_base::CompanyProfile>> {
         crate::adapters::fmp::quote::profile::fetch_company_profiles_bulk(part).await
     }
 
@@ -297,21 +311,21 @@ impl DiscoveryProvider for FmpProvider {
         &self,
         query: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
         crate::adapters::fmp::discovery::screener::fetch_symbol_search_response(query, limit).await
     }
 
     async fn fetch_screener(
         &self,
-        filters: &crate::models::discovery::reference::ScreenerFilters,
-    ) -> Result<Vec<crate::models::discovery::reference::ScreenerMatch>> {
+        filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
         crate::adapters::fmp::discovery::screener::fetch_screener_response(filters).await
     }
 
     async fn fetch_listing_status(
         &self,
         active: bool,
-    ) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
         if active {
             crate::adapters::fmp::discovery::stocks::fetch_stock_list(true).await
         } else {
@@ -324,10 +338,10 @@ impl DiscoveryProvider for FmpProvider {
 impl CalendarProvider for FmpProvider {
     async fn fetch_market_calendar(
         &self,
-        kind: crate::models::calendar::market::CalendarKind,
+        kind: finance_query_base::models::calendar::market::CalendarKind,
         from: &str,
         to: &str,
-    ) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
+    ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         crate::adapters::fmp::market::calendars::fetch_market_calendar_response(kind, from, to)
             .await
     }
@@ -337,8 +351,8 @@ impl CalendarProvider for FmpProvider {
 impl MarketProvider for FmpProvider {
     async fn fetch_market_movers(
         &self,
-        direction: crate::models::market::performance::MoverDirection,
-    ) -> Result<Vec<crate::models::market::performance::MoverQuote>> {
+        direction: finance_query_base::models::market::performance::MoverDirection,
+    ) -> Result<Vec<finance_query_base::models::market::performance::MoverQuote>> {
         crate::adapters::fmp::market::market_performance::fetch_market_movers_response(direction)
             .await
     }
@@ -346,7 +360,8 @@ impl MarketProvider for FmpProvider {
     async fn fetch_sector_performance_history(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::market::performance::SectorPerformanceHistory>> {
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformanceHistory>>
+    {
         crate::adapters::fmp::market::market_performance::fetch_sector_performance_history_response(
             limit,
         )
@@ -355,17 +370,19 @@ impl MarketProvider for FmpProvider {
 
     async fn fetch_sector_performance(
         &self,
-    ) -> Result<Vec<crate::models::market::performance::SectorPerformance>> {
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformance>> {
         crate::adapters::fmp::market::market_performance::fetch_sector_performance_response().await
     }
 
-    async fn fetch_sector_pe(&self) -> Result<Vec<crate::models::market::performance::SectorPe>> {
+    async fn fetch_sector_pe(
+        &self,
+    ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
         crate::adapters::fmp::market::market_performance::fetch_sector_pe_response().await
     }
 
     async fn fetch_industry_pe(
         &self,
-    ) -> Result<Vec<crate::models::market::performance::IndustryPe>> {
+    ) -> Result<Vec<finance_query_base::models::market::performance::IndustryPe>> {
         crate::adapters::fmp::market::market_performance::fetch_industry_pe_response().await
     }
 }
@@ -376,35 +393,38 @@ impl ForexProvider for FmpProvider {
         &self,
         from: &str,
         to: &str,
-    ) -> Result<crate::models::forex::ForexQuote> {
+    ) -> Result<finance_query_base::models::forex::ForexQuote> {
         crate::adapters::fmp::forex::fetch_canonical_forex_quote(from, to).await
     }
 
     async fn fetch_forex_news(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::news::News>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::fmp::corporate::news::fetch_forex_news_response(limit).await
     }
 }
 
 #[async_trait::async_trait]
 impl IndicesProvider for FmpProvider {
-    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote> {
+    async fn fetch_index_quote(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::indices::IndexQuote> {
         crate::adapters::fmp::indices::fetch_canonical_index_quote(symbol).await
     }
 
     async fn fetch_index_constituents(
         &self,
-        index: crate::models::indices::MajorIndex,
-    ) -> Result<Vec<crate::models::indices::IndexConstituent>> {
+        index: finance_query_base::models::indices::MajorIndex,
+    ) -> Result<Vec<finance_query_base::models::indices::IndexConstituent>> {
         crate::adapters::fmp::indices::fetch_index_constituents_response(index).await
     }
 
     async fn fetch_index_constituent_changes(
         &self,
-        index: crate::models::indices::MajorIndex,
-    ) -> Result<Vec<crate::models::indices::IndexConstituentChange>> {
+        index: finance_query_base::models::indices::MajorIndex,
+    ) -> Result<Vec<finance_query_base::models::indices::IndexConstituentChange>> {
         crate::adapters::fmp::indices::fetch_index_constituent_changes_response(index).await
     }
 }
@@ -414,7 +434,7 @@ impl CommoditiesProvider for FmpProvider {
     async fn fetch_commodity_quote(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::commodities::CommodityQuote> {
+    ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
         crate::adapters::fmp::commodities::fetch_canonical_commodity_quote(symbol).await
     }
 }
@@ -425,14 +445,14 @@ impl CryptoProvider for FmpProvider {
         &self,
         id: &str,
         vs_currency: &str,
-    ) -> Result<crate::models::crypto::CryptoQuote> {
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
         crate::adapters::fmp::crypto::fetch_canonical_crypto_quote(id, vs_currency).await
     }
 
     async fn fetch_crypto_news(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::news::News>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::fmp::corporate::news::fetch_crypto_news_response(limit).await
     }
 }
@@ -498,19 +518,19 @@ impl ProviderAdapter for FmpProvider {
 /// interval granularity.
 async fn fetch_candles(
     symbol: &str,
-    interval: crate::Interval,
+    interval: finance_query_base::Interval,
     from: String,
     to: String,
-) -> Result<Vec<crate::models::chart::Candle>> {
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let params = crate::adapters::fmp::quote::HistoricalPriceParams {
         from: Some(from),
         to: Some(to),
     };
     match interval {
-        crate::Interval::OneDay
-        | crate::Interval::OneWeek
-        | crate::Interval::OneMonth
-        | crate::Interval::ThreeMonths => {
+        finance_query_base::Interval::OneDay
+        | finance_query_base::Interval::OneWeek
+        | finance_query_base::Interval::OneMonth
+        | finance_query_base::Interval::ThreeMonths => {
             crate::adapters::fmp::quote::fetch_daily_chart_candles(symbol, Some(params)).await
         }
         _ => {
@@ -522,8 +542,8 @@ async fn fetch_candles(
     }
 }
 
-fn range_dates(range: crate::TimeRange) -> (String, String) {
-    super::range_to_dates(range)
+fn range_dates(range: finance_query_base::TimeRange) -> (String, String) {
+    finance_query_base::providers::range_to_dates(range)
 }
 
 /// Convert a unix timestamp to YYYY-MM-DD date string.
@@ -533,20 +553,20 @@ fn timestamp_to_date_str(ts: i64) -> String {
         .unwrap_or_else(|| "1970-01-01".to_string())
 }
 
-/// Map crate::Interval to FMP's intraday interval string. `TwoMinutes`,
+/// Map finance_query_base::Interval to FMP's intraday interval string. `TwoMinutes`,
 /// `NinetyMinutes`, and `FiveDays` have no FMP equivalent (its
 /// historical-chart endpoint only documents
 /// 1min/5min/15min/30min/1hour/4hour) and return `None`.
-fn fmp_interval_str(interval: crate::Interval) -> Option<&'static str> {
+fn fmp_interval_str(interval: finance_query_base::Interval) -> Option<&'static str> {
     Some(match interval {
-        crate::Interval::OneMinute => "1min",
-        crate::Interval::FiveMinutes => "5min",
-        crate::Interval::FifteenMinutes => "15min",
-        crate::Interval::ThirtyMinutes => "30min",
-        crate::Interval::OneHour => "1hour",
-        crate::Interval::TwoMinutes
-        | crate::Interval::NinetyMinutes
-        | crate::Interval::FiveDays => {
+        finance_query_base::Interval::OneMinute => "1min",
+        finance_query_base::Interval::FiveMinutes => "5min",
+        finance_query_base::Interval::FifteenMinutes => "15min",
+        finance_query_base::Interval::ThirtyMinutes => "30min",
+        finance_query_base::Interval::OneHour => "1hour",
+        finance_query_base::Interval::TwoMinutes
+        | finance_query_base::Interval::NinetyMinutes
+        | finance_query_base::Interval::FiveDays => {
             return None;
         }
         _ => "1hour",
@@ -556,7 +576,7 @@ fn fmp_interval_str(interval: crate::Interval) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Interval;
+    use finance_query_base::Interval;
 
     #[test]
     fn timestamp_to_date_str_formats_utc_day() {
@@ -592,7 +612,7 @@ mod tests {
 
     #[test]
     fn range_dates_returns_well_formed_ordered_bounds() {
-        let (from, to) = range_dates(crate::TimeRange::OneMonth);
+        let (from, to) = range_dates(finance_query_base::TimeRange::OneMonth);
         // YYYY-MM-DD shape.
         assert_eq!(from.len(), 10);
         assert_eq!(to.len(), 10);

@@ -1,9 +1,9 @@
 //! Massive parsers exposed to `benches/` through `__bench`.
 
-use crate::models::quote::Quote;
+use finance_query_base::models::quote::Quote;
 
 /// Parse a Massive single-ticker snapshot body and convert it to a [`Quote`].
-pub fn parse_polygon_quote(body: &[u8]) -> crate::Result<Quote> {
+pub fn parse_polygon_quote(body: &[u8]) -> finance_query_base::Result<Quote> {
     let snapshot: crate::adapters::massive::models::SingleSnapshotResponseDTO =
         serde_json::from_slice(body)?;
     let response =
@@ -11,8 +11,10 @@ pub fn parse_polygon_quote(body: &[u8]) -> crate::Result<Quote> {
     Ok(Quote::from_response(&response, None, None))
 }
 
-/// Parse a Massive aggregates body into [`StockBar`](crate::StockBar)s.
-pub fn parse_polygon_bars(body: &[u8]) -> crate::Result<Vec<crate::StockBar>> {
+/// Parse a Massive aggregates body into [`StockBar`](finance_query_base::StockBar)s.
+pub fn parse_polygon_bars(
+    body: &[u8],
+) -> finance_query_base::Result<Vec<finance_query_base::StockBar>> {
     let response: crate::adapters::massive::models::AggregateResponseDTO =
         serde_json::from_slice(body)?;
     response
@@ -23,16 +25,18 @@ pub fn parse_polygon_bars(body: &[u8]) -> crate::Result<Vec<crate::StockBar>> {
         .collect()
 }
 
-/// Parse a Massive income-statements body into a [`FinancialStatement`](crate::FinancialStatement).
-pub fn parse_polygon_income(body: &[u8]) -> crate::Result<crate::FinancialStatement> {
+/// Parse a Massive income-statements body into a [`FinancialStatement`](finance_query_base::FinancialStatement).
+pub fn parse_polygon_income(
+    body: &[u8],
+) -> finance_query_base::Result<finance_query_base::FinancialStatement> {
     let response: crate::adapters::massive::models::PaginatedResponseDTO<
         crate::adapters::massive::IncomeStatementDTO,
     > = serde_json::from_slice(body)?;
-    Ok(crate::providers::build_financial_statement(
+    Ok(finance_query_base::providers::build_financial_statement(
         "AAPL".to_string(),
-        crate::StatementType::Income,
-        crate::Frequency::Quarterly,
-        crate::Provider::Massive,
+        finance_query_base::StatementType::Income,
+        finance_query_base::Frequency::Quarterly,
+        finance_query_base::Provider::Massive,
         crate::adapters::massive::pivot_statements(response.results.unwrap_or_default()),
     ))
 }

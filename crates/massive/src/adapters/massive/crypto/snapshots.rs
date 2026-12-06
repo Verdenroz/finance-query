@@ -1,8 +1,8 @@
 //! Crypto snapshot endpoints: single ticker.
 
-use crate::error::Result;
-use crate::init;
-use crate::models::crypto::CryptoQuote;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::crypto::CryptoQuote;
 
 use super::super::build_client;
 use super::super::models::*;

@@ -5,10 +5,10 @@
 
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::wire::QuoteTypeResponse;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::corporate::transcript::{Transcript, TranscriptWithMeta};
 
 /// Fetch earnings call transcript by event ID and company ID (low-level)
 ///
@@ -240,7 +240,7 @@ mod tests {
     #[ignore = "requires network access"]
     async fn test_fetch_for_symbol_latest() {
         use crate::adapters::yahoo::client::YahooClient;
-        use crate::config::ClientConfig;
+        use finance_query_base::config::ClientConfig;
 
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
 

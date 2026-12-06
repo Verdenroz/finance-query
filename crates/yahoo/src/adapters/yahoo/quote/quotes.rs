@@ -1,14 +1,16 @@
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::error::Result;
+use finance_query_base::error::Result;
 /// Batch quotes endpoint
 ///
 /// Fetches basic quote data for multiple symbols in a single request.
 /// This uses the /v7/finance/quote endpoint which is more efficient for batch requests
 /// than calling quoteSummary for each symbol individually.
-use crate::init;
-use crate::models::fundamentals::{DefaultKeyStatistics, SummaryDetail};
-use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse, QuoteTypeData};
+use finance_query_base::init;
+use finance_query_base::models::fundamentals::{DefaultKeyStatistics, SummaryDetail};
+use finance_query_base::models::quote::{
+    FormattedValue, Price, QuoteSummaryResponse, QuoteTypeData,
+};
 use tracing::info;
 
 /// Fetch batch quotes for multiple symbols
@@ -502,8 +504,8 @@ pub(crate) fn parse_quotes_batch(body: &[u8]) -> Result<Vec<(String, QuoteSummar
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
-    use crate::models::quote::Quote;
+    use finance_query_base::config::ClientConfig;
+    use finance_query_base::models::quote::Quote;
 
     const BATCH_FIXTURE: &[u8] =
         include_bytes!("../../../../../../tests/fixtures/yahoo/batch_quote.json");
