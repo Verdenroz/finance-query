@@ -127,17 +127,6 @@ finance-query-nasdaq = { workspace = true, optional = true }
 finance-query-wikipedia = { workspace = true, optional = true }
 finance-query-congress = { workspace = true, optional = true }
 
-# Optional: CSV parsing for macro-economic data (Treasury yields)
-
-# Optional: offline VADER lexicon-based news/text sentiment scoring
-
-# Optional: fully local machine translation (CTranslate2 + opus-mt bilingual)
-# Extract Argos `.argosmodel` packages (zip: CT2 model dir + SentencePiece)
-
-# Optional: inflate PDF content streams for House PTR text extraction
-
-# Optional: headless-Chromium browser automation for the Senate eFD adapter
-
 [features]
 default = []
 # Every feature except `translation-offline`, which compiles CTranslate2 from
