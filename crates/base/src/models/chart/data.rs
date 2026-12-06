@@ -132,8 +132,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -152,8 +151,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -175,8 +173,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -197,8 +194,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -232,8 +228,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -261,8 +256,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -291,8 +285,7 @@ impl Chart {
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// # use finance_query_base as finance_query;
+    /// ```no_run
     /// use finance_query::{Ticker, Interval, TimeRange};
     /// use finance_query::indicators::{CandlePattern, PatternSentiment};
     ///

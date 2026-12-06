@@ -11,8 +11,7 @@
 //!
 //! # Quick start
 //!
-//! ```ignore
-//! # use finance_query_base as finance_query;
+//! ```no_run
 //! use finance_query::{Ticker, format};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {

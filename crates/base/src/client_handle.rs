@@ -11,7 +11,7 @@ use std::sync::Arc;
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```no_run
 /// use finance_query::Ticker;
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

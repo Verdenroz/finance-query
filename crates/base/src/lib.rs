@@ -342,8 +342,7 @@ pub mod streaming;
 /// | [`format::Raw`]   | `f64`                 | direct (no unwrapping) |
 /// | [`format::Pretty`] | `String`             | human-readable string |
 ///
-/// ```ignore
-/// # use finance_query_base as finance_query;
+/// ```no_run
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// use finance_query::{format, Ticker};
 /// let ticker = Ticker::new("AAPL").await?;

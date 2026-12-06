@@ -26,8 +26,7 @@ use super::{
 /// # Creating Quote Instances
 ///
 /// Quote instances can only be obtained through the Ticker API:
-/// ```ignore
-/// # use finance_query_base as finance_query;
+/// ```no_run
 /// # use finance_query::Ticker;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let ticker = Ticker::builder("AAPL").logo().build().await?;
