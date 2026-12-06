@@ -29,13 +29,13 @@ use finance_query_edgar::adapters::edgar;
 use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;
+use crate::providers::recommendation_from_similar;
 use crate::providers::{
     Capability, Fetch, Provider, ProviderSet, REGISTRY, Routes, build_providers, shared_yahoo_set,
 };
 #[cfg(feature = "risk")]
 use crate::risk;
 use finance_query_base::support::cache::{CacheEntry, CacheMode, FetchGuards, filter_by_range};
-use crate::providers::recommendation_from_similar;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

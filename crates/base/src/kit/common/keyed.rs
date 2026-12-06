@@ -17,10 +17,7 @@ pub fn http_client(
         reqwest::Client::builder()
             .timeout(timeout)
             .connect_timeout(std::time::Duration::from_secs(10))
-            .user_agent(format!(
-                "finance-query/{} (https://github.com/Verdenroz/finance-query)",
-                env!("CARGO_PKG_VERSION")
-            ))
+            .user_agent(super::user_agent())
             .redirect(reqwest::redirect::Policy::none())
             .build()
     };
