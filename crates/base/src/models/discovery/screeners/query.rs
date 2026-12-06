@@ -35,13 +35,16 @@ pub enum ScreenerQuoteType {
 }
 
 impl std::str::FromStr for ScreenerQuoteType {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
             "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
             "mutualfund" | "fund" | "funds" => Ok(ScreenerQuoteType::MutualFund),
-            _ => Err(()),
+            _ => Err(finance_query_types::ParseEnumError::new(
+                "ScreenerQuoteType",
+                s,
+            )),
         }
     }
 }
@@ -67,13 +70,13 @@ pub enum SortType {
 }
 
 impl std::str::FromStr for SortType {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
             "asc" | "ascending" => Ok(SortType::Asc),
             "desc" | "descending" => Ok(SortType::Desc),
-            _ => Err(()),
+            _ => Err(finance_query_types::ParseEnumError::new("SortType", s)),
         }
     }
 }

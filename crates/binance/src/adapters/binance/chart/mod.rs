@@ -40,6 +40,7 @@ pub(super) fn interval_code(interval: Interval) -> Option<&'static str> {
         Interval::OneWeek => "1w",
         Interval::OneMonth => "1M",
         Interval::ThreeMonths => return None,
+        _ => return None,
     })
 }
 

@@ -5,32 +5,6 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::models::quote::QuoteType;
 
-impl From<i32> for QuoteType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => QuoteType::None,
-            5 => QuoteType::AltSymbol,
-            7 => QuoteType::Heartbeat,
-            8 => QuoteType::Equity,
-            9 => QuoteType::Index,
-            11 => QuoteType::MutualFund,
-            12 => QuoteType::MoneyMarket,
-            13 => QuoteType::Option,
-            14 => QuoteType::Currency,
-            15 => QuoteType::Warrant,
-            17 => QuoteType::Bond,
-            18 => QuoteType::Future,
-            20 => QuoteType::Etf,
-            23 => QuoteType::Commodity,
-            28 => QuoteType::EcnQuote,
-            41 => QuoteType::Cryptocurrency,
-            42 => QuoteType::Indicator,
-            1000 => QuoteType::Industry,
-            _ => QuoteType::Unknown,
-        }
-    }
-}
-
 /// Option type enumeration
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
@@ -41,16 +15,6 @@ pub enum OptionType {
     #[default]
     Call,
     Put,
-}
-
-impl From<i32> for OptionType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => OptionType::Call,
-            1 => OptionType::Put,
-            _ => OptionType::Call,
-        }
-    }
 }
 
 impl std::fmt::Display for OptionType {
@@ -80,18 +44,6 @@ pub enum MarketHoursType {
     RegularMarket,
     PostMarket,
     ExtendedHoursMarket,
-}
-
-impl From<i32> for MarketHoursType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => MarketHoursType::PreMarket,
-            1 => MarketHoursType::RegularMarket,
-            2 => MarketHoursType::PostMarket,
-            3 => MarketHoursType::ExtendedHoursMarket,
-            _ => MarketHoursType::PreMarket,
-        }
-    }
 }
 
 impl std::fmt::Display for MarketHoursType {
@@ -225,26 +177,5 @@ impl PriceUpdate {
     #[cfg(feature = "dataframe")]
     fn is_crypto_tick(&self) -> bool {
         self.quote_type == QuoteType::Cryptocurrency
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_quote_type_from_i32() {
-        assert_eq!(QuoteType::from(8), QuoteType::Equity);
-        assert_eq!(QuoteType::from(41), QuoteType::Cryptocurrency);
-        assert_eq!(QuoteType::from(20), QuoteType::Etf);
-        assert_eq!(QuoteType::from(0), QuoteType::None);
-        assert_eq!(QuoteType::from(999), QuoteType::Unknown);
-    }
-
-    #[test]
-    fn test_market_hours_from_i32() {
-        assert_eq!(MarketHoursType::from(0), MarketHoursType::PreMarket);
-        assert_eq!(MarketHoursType::from(1), MarketHoursType::RegularMarket);
-        assert_eq!(MarketHoursType::from(2), MarketHoursType::PostMarket);
     }
 }

@@ -467,14 +467,14 @@ impl EquityField {
 }
 
 impl std::str::FromStr for EquityField {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         EquityField::all()
             .iter()
             .find(|f| f.as_str() == s)
             .copied()
-            .ok_or(())
+            .ok_or_else(|| finance_query_types::ParseEnumError::new("EquityField", s))
     }
 }
 
@@ -584,14 +584,14 @@ impl FundField {
 }
 
 impl std::str::FromStr for FundField {
-    type Err = ();
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         FundField::all()
             .iter()
             .find(|f| f.as_str() == s)
             .copied()
-            .ok_or(())
+            .ok_or_else(|| finance_query_types::ParseEnumError::new("FundField", s))
     }
 }
 

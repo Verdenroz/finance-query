@@ -31,65 +31,63 @@ pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
 pub use trade_stream::{TradeStream, TradeStreamBuilder};
 
 pub(crate) use book::PolygonBookSource;
+pub use finance_query_base::AssetClass;
 pub(crate) use options::PolygonOptionsSource;
 pub use price::PolygonPriceSource;
 pub(crate) use trades::PolygonTradeSource;
 
-/// Asset class of a Polygon real-time cluster.
-///
-/// Each variant is a separate upstream connection with its own channel
-/// vocabulary and symbol format.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub enum AssetClass {
-    /// US equities and ETFs (`AAPL`).
-    #[default]
-    Stocks,
-    /// Options contracts in OCC format (`O:AAPL250117C00150000`).
-    Options,
-    /// Currency pairs (`EUR/USD`).
-    Forex,
-    /// Crypto pairs (`BTC-USD`).
-    Crypto,
-    /// Futures contracts (`ESZ4`).
-    Futures,
-    /// Index values (`I:SPX`).
-    Indices,
+/// Polygon's per-class wire vocabulary for the shared [`AssetClass`].
+pub(crate) trait AssetClassExt: Copy {
+    fn cluster(self) -> StreamResult<ClusterDTO>;
+    /// Channels carrying price-forming events for this class.
+    fn price_channels(self) -> &'static [&'static str];
+    /// Channel carrying individual trade prints, where the class has one.
+    fn trade_channel(self) -> Option<&'static str>;
+    fn label(self) -> &'static str;
+    /// Put a user-supplied symbol into the cluster's wire format.
+    ///
+    /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
+    /// the whole chain is followed; a full OCC symbol stays exact.
+    fn wire_symbol(self, symbol: &str) -> String;
 }
 
-impl AssetClass {
-    pub(crate) fn cluster(self) -> ClusterDTO {
+impl AssetClassExt for AssetClass {
+    fn cluster(self) -> StreamResult<ClusterDTO> {
         match self {
-            Self::Stocks => ClusterDTO::Stocks,
-            Self::Options => ClusterDTO::Options,
-            Self::Forex => ClusterDTO::Forex,
-            Self::Crypto => ClusterDTO::Crypto,
-            Self::Futures => ClusterDTO::Futures,
-            Self::Indices => ClusterDTO::Indices,
+            Self::Stocks => Ok(ClusterDTO::Stocks),
+            Self::Options => Ok(ClusterDTO::Options),
+            Self::Forex => Ok(ClusterDTO::Forex),
+            Self::Crypto => Ok(ClusterDTO::Crypto),
+            Self::Futures => Ok(ClusterDTO::Futures),
+            Self::Indices => Ok(ClusterDTO::Indices),
+            _ => Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: format!("{self:?} has no Polygon cluster"),
+            }),
         }
     }
 
-    /// Channels carrying price-forming events for this class.
-    pub(crate) fn price_channels(self) -> &'static [&'static str] {
+    fn price_channels(self) -> &'static [&'static str] {
         match self {
             Self::Stocks | Self::Options | Self::Futures => &["T", "Q"],
             Self::Forex => &["C", "CA"],
             Self::Crypto => &["XT", "XQ"],
             Self::Indices => &["V"],
+            _ => &[],
         }
     }
 
-    /// Channel carrying individual trade prints, where the class has one.
-    pub(crate) fn trade_channel(self) -> Option<&'static str> {
+    fn trade_channel(self) -> Option<&'static str> {
         match self {
             Self::Stocks | Self::Options | Self::Futures => Some("T"),
             Self::Crypto => Some("XT"),
             // Forex and indices publish no per-trade prints.
             Self::Forex | Self::Indices => None,
+            _ => None,
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
             Self::Stocks => "polygon-stocks",
             Self::Options => "polygon-options",
@@ -97,14 +95,11 @@ impl AssetClass {
             Self::Crypto => "polygon-crypto",
             Self::Futures => "polygon-futures",
             Self::Indices => "polygon-indices",
+            _ => "polygon",
         }
     }
 
-    /// Put a user-supplied symbol into the cluster's wire format.
-    ///
-    /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
-    /// the whole chain is followed; a full OCC symbol stays exact.
-    pub(crate) fn wire_symbol(self, symbol: &str) -> String {
+    fn wire_symbol(self, symbol: &str) -> String {
         let symbol = symbol.trim().to_uppercase();
         match self {
             Self::Indices if !symbol.starts_with("I:") => format!("I:{symbol}"),
@@ -197,6 +192,7 @@ where
     T: Clone + Send + 'static,
     H: SessionHandler<T>,
 {
+    let cluster = class.cluster()?;
     let initial: Vec<String> = subscriptions.read().await.iter().cloned().collect();
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
@@ -209,7 +205,7 @@ where
                 context: e.to_string(),
             }
         })?
-        .cluster(class.cluster())
+        .cluster(cluster)
         .subscribe(&channel_refs)
         .build()
         .await

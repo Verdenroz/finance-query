@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Interval {
     /// 1 minute
     #[serde(rename = "1m")]
@@ -115,7 +116,7 @@ impl std::fmt::Display for Interval {
 }
 
 impl std::str::FromStr for Interval {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     /// Parses the same short codes returned by [`Interval::as_str`] (e.g. `"1d"`,
     /// `"1wk"`), case-insensitively. `"60m"` is also accepted as an alias for
@@ -134,7 +135,7 @@ impl std::str::FromStr for Interval {
             "1wk" => Ok(Interval::OneWeek),
             "1mo" => Ok(Interval::OneMonth),
             "3mo" => Ok(Interval::ThreeMonths),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Interval", s)),
         }
     }
 }
@@ -171,7 +172,10 @@ mod tests {
         }
         assert_eq!("1D".parse(), Ok(Interval::OneDay));
         assert_eq!(" 1d ".parse(), Ok(Interval::OneDay));
-        assert_eq!("bogus".parse::<Interval>(), Err(()));
+        assert_eq!(
+            "bogus".parse::<Interval>(),
+            Err(crate::ParseEnumError::new("Interval", "bogus"))
+        );
     }
 
     #[test]

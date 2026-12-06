@@ -85,24 +85,21 @@ fn doc_block_line_1018() {
 #[rustfmt::skip]
 #[test]
 fn doc_block_line_1070() {
-    use finance_query::MacdResult;
+    use finance_query::indicators::macd;
 
-    let macd = MacdResult {
-        macd_line: vec![None, Some(1.0), Some(1.5)],
-        signal_line: vec![None, None, Some(1.2)],
-        histogram: vec![None, None, Some(0.3)],
-    };
+    let closes: Vec<f64> = (1..=40).map(f64::from).collect();
+    let result = macd(&closes, 12, 26, 9).unwrap();
 
-    let df = macd.to_dataframe().unwrap();
-    assert_eq!(df.height(), 3);
+    let df = result.to_dataframe().unwrap();
+    assert_eq!(df.height(), 40);
     println!("{:?}", df.get_column_names());
 }
 
-// line 1090
+// line 1087
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1090() {
+fn doc_block_line_1087() {
     use finance_query::{init, streaming::PriceUpdate};
 
     let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
@@ -118,11 +115,11 @@ fn doc_block_line_1090() {
     println!("{}", df.width());
 }
 
-// line 1112
+// line 1109
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1112() {
+fn doc_block_line_1109() {
     use finance_query::CompanyFacts;
 
     let facts: CompanyFacts = serde_json::from_str(
@@ -140,11 +137,11 @@ fn doc_block_line_1112() {
     println!("{:?}", &df.get_column_names()[..3]);
 }
 
-// line 1163: compile-only (no_run)
+// line 1160: compile-only (no_run)
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1163() {
+fn doc_block_line_1160() {
         use finance_query::{Interval, Ticker, TimeRange};
         use polars::prelude::*;
 
