@@ -54,6 +54,19 @@ read the renamed fields must update; none are aliased.
   `1234.0` where it returned `1234`, and the GraphQL `volume` fields are
   `Float` where they were `Int`. Open interest and bid/ask sizes follow
   (#808, #904).
+- **Quote, profile, search and screener keys drop Yahoo's casing.**
+  `averageDailyVolume10Day` and `averageDailyVolume3Month` are
+  `averageDailyVolume10d` and `averageDailyVolume3m`, `averageVolume10days`
+  is `averageVolume10d`, `priceToSalesTrailing12Months` is
+  `priceToSalesTtm`, `gmtOffSetMilliseconds` is `gmtOffsetMs`,
+  `firstTradeDateEpochUtc` is `firstTradeDate`, `sectorDisp`,
+  `industryDisp`, `exchDisp` and `typeDisp` end in `Display`, `address1`
+  to `address3` are `addressLine1` to `addressLine3`, `epochGradeDate` is
+  `gradeDate`, and the EPS revision counts are `upLast7d`, `upLast30d`,
+  `downLast7d`, `downLast30d` and `downLast90d`. GraphQL fields change the
+  same way (#957).
+- **News `publishedAt` is an integer** of epoch seconds where it was an
+  RFC 3339 string (#956).
 - **`/v2/fred/treasury-yields`** returns `YYYY-MM-DD` dates oldest first.
   GraphQL stays newest first (#759).
 - The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec

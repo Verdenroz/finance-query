@@ -45,6 +45,9 @@ compile are the percent and fraction ones; check those by hand.
   `current_thread` runtime such as `#[tokio::test]`, run it in
   `spawn_blocking` (#772).
 - `finance-query-derive` no longer exports the `FieldsInit` derive (#806).
+- Every crate declares `rust-version = "1.95"`, the floor the polars
+  dependency tree sets. `coingecko` and `defillama` are new aliases of the
+  `crypto` and `defi` features (#955).
 
 **Constructing models**
 
@@ -73,6 +76,11 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   those features enabled needs new arms. A set whose `ECONOMIC` route
   returns release dates from a provider other than FRED now uses that
   provider's dates (#807).
+
+- Enums an upstream can extend are `#[non_exhaustive]`:
+  `streaming::QuoteType`, `streaming::MarketHoursType`, `LookupType`,
+  `StreamCommand`, `EnsembleMode` and `ScreenerQuoteType`. A `match` on one
+  needs a wildcard arm (#956).
 
 **Types**
 
@@ -112,6 +120,31 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
   `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
   in percent points (#904).
+
+- The screener enum `QuoteType` is `ScreenerQuoteType`, so it no longer
+  shares a name with `streaming::QuoteType`. Its wire strings are unchanged
+  (#956).
+- `finance::Period` is removed. `analyst_estimates` takes `Frequency`:
+  `Period::Quarter` becomes `Frequency::Quarterly` (#956).
+- `News.published_at` is `Option<i64>` in epoch seconds, where it was a
+  chrono `DateTime<Utc>`. The frame column is still a datetime (#956).
+- Fields that carried Yahoo's auto-cased names use the names their frame
+  columns already had. REST, GraphQL and MCP keys are the camelCase forms
+  (`averageDailyVolume10d`, `gmtOffsetMs`, `sectorDisplay`), with no
+  aliases on output; Yahoo's keys are still read on input (#957):
+
+| 3.4 | 4.0 |
+|---|---|
+| `average_daily_volume10_day`, `average_daily_volume3_month` | `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `average_volume10days` | `average_volume_10d` |
+| `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
+| `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `sector_disp`, `industry_disp`, `exch_disp`, `type_disp` | `sector_display`, `industry_display`, `exchange_display`, `type_display` |
+| `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
+| `volume24_hr`, `beta3_year` | `volume_24h`, `beta_3y` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `up_last7days`, `up_last30days`, `down_last7_days`, `down_last30days`, `down_last90days` | `up_last_7d`, `up_last_30d`, `down_last_7d`, `down_last_30d`, `down_last_90d` |
 
 **Streaming**
 

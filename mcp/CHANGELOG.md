@@ -32,6 +32,10 @@ tool set and tool names are unchanged.
   with values 100 times smaller. `max_drawdown_pct`, `drawdown_pct` and
   `time_in_market_pct` are `max_drawdown`, `drawdown` and `time_in_market`
   with the same values (#741).
+- **`get_quote`, `get_company_profile`, `search`, `lookup` and `screener`
+  results drop Yahoo's casing**, with the same renames as the REST API:
+  `averageDailyVolume10d`, `gmtOffsetMs`, `firstTradeDate`, `sectorDisplay`,
+  `exchangeDisplay`, `addressLine1` and the rest (#957).
 - **`get_financials` metric keys are snake_case**, the same for every
   provider (`total_revenue`, not `TotalRevenue`), and its `metrics` filter
   takes those names (#784).
