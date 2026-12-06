@@ -235,14 +235,14 @@ mod tests {
         assert_eq!(misspelled.dividend_yield, Some(0.0044));
     }
 
-    /// Aliases are deserialize-only, so the emitted JSON shape is unchanged.
+    /// Aliases are deserialize-only, so the emitted JSON drops the suffix.
     #[test]
-    fn serialized_output_stays_snake_case() {
+    fn serialized_output_drops_the_ttm_suffix() {
         let parsed: KeyMetricsTtm =
-            serde_json::from_value(serde_json::json!({ "marketCap": 3.4e12 })).unwrap();
+            serde_json::from_value(serde_json::json!({ "enterpriseValueTTM": 3.5e12 })).unwrap();
         let json = serde_json::to_value(&parsed).unwrap();
-        assert!(json.get("market_cap").is_some());
-        assert!(json.get("marketCap").is_none());
+        assert!(json.get("enterpriseValue").is_some());
+        assert!(json.get("enterpriseValueTTM").is_none());
     }
 
     #[test]

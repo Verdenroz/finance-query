@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 /// An insider trading transaction record.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct InsiderTransaction {

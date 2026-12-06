@@ -66,6 +66,7 @@ finance_query_types::impl_frame_enum!(AssetClass {
 /// a batch is never silently short: check [`error`](Self::error) before reading
 /// the price fields.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

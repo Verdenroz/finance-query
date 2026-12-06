@@ -336,8 +336,8 @@ fn etf_profile_nests_holdings_and_weightings() {
     let profile: EtfProfile = serde_json::from_value(json!({
         "symbol": "SPY",
         "holdings": [{"symbol": "AAPL", "weight": 0.07}, {"symbol": "MSFT"}],
-        "sector_weightings": [{"sector": "Tech", "weight": 0.3}],
-        "country_weightings": []
+        "sectorWeightings": [{"sector": "Tech", "weight": 0.3}],
+        "countryWeightings": []
     }))
     .unwrap();
     let flat = profile.to_dataframe().unwrap();

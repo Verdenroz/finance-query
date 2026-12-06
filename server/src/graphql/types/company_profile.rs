@@ -8,7 +8,7 @@ use serde::Deserialize;
 /// camelCase.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCompanyProfile {
     pub symbol: Option<String>,
     pub name: Option<String>,

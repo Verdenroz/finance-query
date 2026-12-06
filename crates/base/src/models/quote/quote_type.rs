@@ -19,6 +19,7 @@ pub struct QuoteTypeResponse {
 
 /// Container for quote type results
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct QuoteTypeContainer {
     /// Quote type results
@@ -27,6 +28,7 @@ pub struct QuoteTypeContainer {
 
 /// Quote type result for a symbol
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct QuoteTypeResult {
     /// Quartr ID (company ID for earnings transcripts)
