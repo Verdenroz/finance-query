@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use crate::error::Result;
 use crate::models::economic::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
-#[cfg(feature = "fiscaldata")]
 use crate::models::economic::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 use crate::providers::{Capability, Operation, ProviderSet};
 
@@ -121,7 +120,6 @@ impl EconomicCatalog {
     /// Covers auctions from announcement onwards, so the newest rows carry
     /// their terms with the result figures still unset. US Treasury FiscalData
     /// is the only provider.
-    #[cfg(feature = "fiscaldata")]
     pub async fn treasury_auctions(
         &self,
         query: &TreasuryAuctionQuery,
@@ -142,7 +140,6 @@ impl EconomicCatalog {
     /// first.
     ///
     /// US Treasury FiscalData is the only provider.
-    #[cfg(feature = "fiscaldata")]
     pub async fn upcoming_auctions(&self) -> Result<Vec<UpcomingAuction>> {
         dispatch_via!(
             self,

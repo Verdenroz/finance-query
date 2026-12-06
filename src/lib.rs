@@ -400,15 +400,14 @@ pub use models::{
 pub use models::sentiment::analyze as analyze_sentiment;
 // Multi-provider capability response types (feature-gated)
 pub use models::commodities::CommodityQuote;
-pub use models::crypto::CryptoQuote;
+pub use models::crypto::defi::{ProtocolTvl, TvlPoint};
+pub use models::crypto::{CryptoQuote, GlobalCryptoStats, TrendingCoin};
 pub use models::economic::{
-    EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch,
+    EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch, MacroObservation,
+    ReleaseDate, TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction,
 };
-#[cfg(feature = "fiscaldata")]
-pub use models::economic::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 pub use models::forex::ForexQuote;
 pub use models::futures::FuturesQuote;
-#[cfg(feature = "cftc")]
 pub use models::futures::cot::{CommitmentsOfTraders, CotObservation};
 pub use models::indices::{IndexConstituent, IndexConstituentChange, IndexQuote, MajorIndex};
 pub use models::quote::snapshot::{AssetClass, MarketSnapshot};

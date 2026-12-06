@@ -273,7 +273,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
         dispatch_via!(
             self,
@@ -289,7 +288,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
         dispatch_via!(
             self,

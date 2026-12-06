@@ -7,7 +7,6 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Commitments of Traders weekly positioning models (CFTC).
-#[cfg(feature = "cftc")]
 pub mod cot;
 
 /// A futures contract quote.

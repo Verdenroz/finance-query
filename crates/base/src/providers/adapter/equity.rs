@@ -272,7 +272,6 @@ pub trait CorporateProvider: ProviderCore {
     }
 
     /// Score one symbol from the sentiment insights on its recent news.
-    #[cfg(feature = "polygon")]
     async fn fetch_symbol_sentiment(
         &self,
         _symbol: &str,
