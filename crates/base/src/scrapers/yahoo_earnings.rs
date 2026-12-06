@@ -28,6 +28,7 @@ static EARNINGS_CALL_URL_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
 /// Represents an earnings call with its identifiers and metadata.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsCall {
     /// Event ID needed for fetching the transcript
     pub event_id: String,

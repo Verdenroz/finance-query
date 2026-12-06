@@ -24,6 +24,7 @@ pub struct SecFilings {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SecFiling {
     /// Maximum age of this data in seconds
     #[serde(default)]
@@ -63,6 +64,7 @@ pub struct SecFiling {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SecExhibit {
     /// Type/number of exhibit (e.g., "EX-21.1", "10-K")
     #[serde(default)]

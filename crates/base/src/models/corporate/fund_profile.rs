@@ -56,6 +56,7 @@ pub struct FundProfile {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ManagementInfo {
     /// Name of the fund manager
     #[serde(default)]
@@ -71,6 +72,7 @@ pub struct ManagementInfo {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct FeesExpenses {
     /// Annual expense ratio from the latest report
     #[serde(default)]
@@ -94,6 +96,7 @@ pub struct FeesExpenses {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct FeesExpensesCat {
     /// Category average annual expense ratio
     #[serde(default)]

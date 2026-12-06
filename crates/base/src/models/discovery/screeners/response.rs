@@ -69,6 +69,7 @@ struct RawCustomResult {
 /// This removes Yahoo Finance's nested wrapper structure and internal metadata.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ScreenerResults {
     /// Array of quotes matching the screener criteria
     pub quotes: Vec<ScreenerQuote>,

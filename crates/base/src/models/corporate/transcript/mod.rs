@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Transcript {
     /// The transcript content including speakers and paragraphs.
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
@@ -96,6 +97,7 @@ impl Transcript {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct TranscriptContent {
     /// Company ID (quartrId).
     pub company_id: i64,
@@ -118,6 +120,7 @@ pub struct TranscriptContent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct SpeakerMapping {
     /// Speaker ID (referenced in paragraphs).
     pub speaker: i32,
@@ -130,6 +133,7 @@ pub struct SpeakerMapping {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct SpeakerData {
     /// Company the speaker represents.
     #[serde(default)]
@@ -146,6 +150,7 @@ pub struct SpeakerData {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct TranscriptData {
     /// Number of speakers in the call.
     #[serde(default)]
@@ -163,6 +168,7 @@ pub struct TranscriptData {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct Paragraph {
     /// Speaker ID (use speaker_mapping to get name).
     #[serde(default)]
@@ -197,6 +203,7 @@ pub struct Paragraph {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct Sentence {
     /// Start time in seconds.
     #[serde(default)]
@@ -217,6 +224,7 @@ pub struct Sentence {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct Word {
     /// The word (lowercase).
     #[serde(default)]
@@ -240,6 +248,7 @@ pub struct Word {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TranscriptMetadata {
     /// Date of the earnings call (Unix timestamp).
     #[serde(default)]
@@ -285,6 +294,7 @@ pub struct TranscriptMetadata {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TranscriptWithMeta {
     /// Event ID.
     pub event_id: String,

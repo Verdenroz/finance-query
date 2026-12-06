@@ -28,6 +28,7 @@ pub struct EarningsTrend {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsTrendPeriod {
     /// End date for this period
     #[serde(default)]
@@ -60,6 +61,7 @@ pub struct EarningsTrendPeriod {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsEstimate {
     /// Average estimate
     #[serde(default)]
@@ -95,6 +97,7 @@ pub struct EarningsEstimate {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RevenueEstimate {
     /// Average estimate
     #[serde(default)]
@@ -126,6 +129,7 @@ pub struct RevenueEstimate {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EpsTrend {
     /// Current EPS
     #[serde(default)]
@@ -157,6 +161,7 @@ pub struct EpsTrend {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EpsRevisions {
     /// Number of upward revisions in last 7 days
     #[serde(default)]

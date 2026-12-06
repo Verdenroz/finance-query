@@ -35,6 +35,7 @@ pub struct CalendarEvents {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsCalendar {
     /// List of earnings dates (usually contains 1-2 dates)
     #[serde(default)]

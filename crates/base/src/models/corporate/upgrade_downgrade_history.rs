@@ -24,6 +24,7 @@ pub struct UpgradeDowngradeHistory {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct GradeChange {
     /// Timestamp of the grade change (epoch)
     #[serde(default)]

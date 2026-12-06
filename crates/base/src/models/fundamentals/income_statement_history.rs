@@ -4,6 +4,7 @@ use serde_json::Value;
 /// Income statement history (annual statements)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct IncomeStatementHistory {
     /// List of annual income statements
     #[serde(default)]
@@ -17,6 +18,7 @@ pub struct IncomeStatementHistory {
 /// Income statement history (quarterly statements)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct IncomeStatementHistoryQuarterly {
     /// List of quarterly income statements
     #[serde(default)]

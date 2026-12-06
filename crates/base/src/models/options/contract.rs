@@ -8,6 +8,7 @@ use std::ops::Deref;
 /// acting like a `Vec<OptionContract>` for iteration, indexing, etc.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(transparent)]
+#[non_exhaustive]
 pub struct Contracts(pub Vec<OptionContract>);
 
 impl Deref for Contracts {

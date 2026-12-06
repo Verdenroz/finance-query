@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct NewsThumbnail {
     /// Available image resolutions
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
@@ -18,6 +19,7 @@ pub struct NewsThumbnail {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct ThumbnailResolution {
     /// Image URL
     pub url: Option<String>,

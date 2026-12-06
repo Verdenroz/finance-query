@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 /// Use `Ticker::options()` to obtain options data.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Options {
     /// Option chain container
     #[doc(hidden)]

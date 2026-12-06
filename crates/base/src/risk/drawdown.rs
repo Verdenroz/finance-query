@@ -4,6 +4,7 @@ use crate::models::chart::Candle;
 
 /// Maximum drawdown result.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct DrawdownResult {
     /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30% loss from peak)
     pub max_drawdown: f64,

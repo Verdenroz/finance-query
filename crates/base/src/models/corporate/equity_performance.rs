@@ -38,6 +38,7 @@ pub struct EquityPerformance {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Benchmark {
     /// Benchmark symbol (e.g., "^GSPC" for S&P 500)
     #[serde(default)]
@@ -53,6 +54,7 @@ pub struct Benchmark {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PerformanceOverview {
     /// Date the performance data is as of (Unix timestamp)
     #[serde(default)]

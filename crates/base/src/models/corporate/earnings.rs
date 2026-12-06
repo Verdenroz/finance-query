@@ -37,6 +37,7 @@ pub struct Earnings {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsChart {
     /// Quarterly earnings data
     #[serde(default)]
@@ -124,6 +125,7 @@ fn number_or_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct QuarterlyEarnings {
     /// Date/quarter identifier
     #[serde(default)]
@@ -160,6 +162,7 @@ pub struct QuarterlyEarnings {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct FinancialsChart {
     /// Yearly financial data
     #[serde(default)]
@@ -177,6 +180,7 @@ pub struct FinancialsChart {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct YearlyFinancials {
     /// Date
     #[serde(default)]
@@ -197,6 +201,7 @@ pub struct YearlyFinancials {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct QuarterlyFinancials {
     /// Date
     #[serde(default)]

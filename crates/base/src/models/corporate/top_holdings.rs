@@ -124,6 +124,7 @@ impl TopHoldings {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Holding {
     /// Stock symbol
     #[serde(default)]
@@ -143,6 +144,7 @@ pub struct Holding {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EquityHoldings {
     /// Price to earnings ratio
     #[serde(default)]
@@ -165,6 +167,7 @@ pub struct EquityHoldings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct BondRating {
     /// US Government bonds percentage
     #[serde(default)]
@@ -211,6 +214,7 @@ pub struct BondRating {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
 pub struct SectorWeighting {
     /// Real estate sector percentage
     #[serde(default, skip_serializing_if = "Option::is_none")]

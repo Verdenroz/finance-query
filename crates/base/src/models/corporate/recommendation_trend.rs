@@ -24,6 +24,7 @@ pub struct RecommendationTrend {
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RecommendationPeriod {
     /// Time period (e.g., "0m", "-1m", "-2m")
     #[serde(default)]

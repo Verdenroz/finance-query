@@ -55,6 +55,7 @@ pub struct MarketSummaryQuote {
     derive(crate::ToDataFrame),
     dataframe(crate = "crate", columnar)
 )]
+#[non_exhaustive]
 pub struct SparkData {
     /// Close prices
     #[serde(default)]
