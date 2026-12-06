@@ -1,4 +1,9 @@
 """
+Integer milliseconds since the Unix epoch, serialized as a JSON number.
+"""
+scalar EpochMillis
+
+"""
 Threshold predicate for a price alert subscription.
 
 Mirrors [`AlertConditionKind`] one-for-one; the `From` impls below are
@@ -2611,7 +2616,7 @@ A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 type GqlPriceUpdate {
 	symbol: String!
 	price: Float!
-	timestampMs: Int
+	timestampMs: EpochMillis
 	currency: String
 	exchange: String
 	quoteType: String!
@@ -3007,7 +3012,7 @@ A research report result from `search`.
 type GqlResearchReport {
 	reportHeadline: String
 	author: String
-	reportDate: Int
+	reportDate: EpochMillis
 	id: String
 	provider: String
 }

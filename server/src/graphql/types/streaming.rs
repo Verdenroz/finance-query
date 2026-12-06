@@ -4,6 +4,8 @@ use async_graphql::{Enum, InputObject, SimpleObject};
 use finance_query::streaming::{AlertConditionKind, AlertEvent, AlertRule, PriceUpdate};
 use serde::Deserialize;
 
+use crate::graphql::types::scalars::EpochMillis;
+
 /// A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
@@ -11,7 +13,7 @@ use serde::Deserialize;
 pub struct GqlPriceUpdate {
     pub symbol: String,
     pub price: f64,
-    pub timestamp_ms: Option<i64>,
+    pub timestamp_ms: Option<EpochMillis>,
     pub currency: Option<String>,
     pub exchange: Option<String>,
     pub quote_type: String,
@@ -49,7 +51,7 @@ impl From<PriceUpdate> for GqlPriceUpdate {
         Self {
             symbol: u.symbol,
             price: u.price,
-            timestamp_ms: u.timestamp_ms,
+            timestamp_ms: u.timestamp_ms.map(EpochMillis),
             currency: u.currency,
             exchange: u.exchange,
             quote_type: format!("{:?}", u.quote_type),

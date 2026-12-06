@@ -31,6 +31,7 @@ pub mod press_release;
 pub mod quote;
 pub mod recommendation;
 pub mod risk;
+pub mod scalars;
 pub mod screener;
 pub mod search;
 pub mod sector;
