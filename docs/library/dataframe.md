@@ -1042,7 +1042,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `recommendation_key` | `Quote`, `FinancialData` | `strong_buy`, `buy`, `hold`, `underperform`, `sell`, `none`, `unknown` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
-| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
+| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `forex`, `crypto`, `futures`, `indices` |
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |

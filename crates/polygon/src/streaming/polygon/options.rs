@@ -20,7 +20,7 @@ use crate::streaming::options::{
 };
 use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 
-use super::{AssetClass, SessionHandler, prune_symbols, run_polygon_session};
+use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_polygon_session};
 
 /// Concurrent chain snapshots per refresh tick — Polygon's own rate limiter
 /// still paces the requests.

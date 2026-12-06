@@ -11,7 +11,7 @@ use crate::init;
 use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 use crate::streaming::trades::TradeTick;
 
-use super::{AssetClass, Decode, run_polygon_session};
+use super::{AssetClass, AssetClassExt, Decode, run_polygon_session};
 
 /// Trade-print source for one Polygon cluster.
 pub(crate) struct PolygonTradeSource {
