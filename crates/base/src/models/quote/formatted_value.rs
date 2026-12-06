@@ -116,6 +116,14 @@ impl FormattedValue<f64> {
             ..self
         }
     }
+
+    /// Rescales `raw` from percent to a fraction, leaving `fmt` and `long_fmt` untouched.
+    pub(crate) fn percent_to_fraction(self) -> Self {
+        Self {
+            raw: self.raw.map(|v| v / 100.0),
+            ..self
+        }
+    }
 }
 
 impl<T> FormattedValue<T> {

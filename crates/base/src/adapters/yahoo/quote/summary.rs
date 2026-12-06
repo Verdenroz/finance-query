@@ -6,6 +6,7 @@ use crate::error::{FinanceError, Result};
 /// Fetches full quote summary data for a single symbol.
 /// Uses the /v10/finance/quoteSummary endpoint with all available modules.
 use crate::init;
+use crate::models::fundamentals::SummaryDetail;
 use crate::models::quote::price::Price;
 use crate::models::quote::{
     DefaultKeyStatistics, EarningsHistory, EquityPerformance, FundOwnership, FundPerformance,
@@ -119,7 +120,9 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
         price: price.map(Price::with_percent_changes).map(Box::new),
-        summary_detail: deserialize_module!("summaryDetail"),
+        summary_detail: deserialize_module!("summaryDetail")
+            .map(SummaryDetail::with_fraction_units)
+            .map(Box::new),
         financial_data: deserialize_module!("financialData"),
         default_key_statistics: deserialize_module!("defaultKeyStatistics")
             .map(DefaultKeyStatistics::with_percent_units)
@@ -249,6 +252,28 @@ mod tests {
         assert!((raw(&breakdown.institutions_percent_held) - 60.0).abs() < 1e-9);
         let holdings = response.top_holdings.unwrap().holdings.unwrap();
         assert!((raw(&holdings[0].holding_percent) - 8.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parse_summary_converts_five_year_avg_dividend_yield_to_a_fraction() {
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "summaryDetail": {
+                        "dividendYield": {"raw": 0.003, "fmt": "0.30%"},
+                        "fiveYearAvgDividendYield": {"raw": 0.46, "fmt": "0.46"}
+                    }
+                }],
+                "error": null
+            }
+        });
+
+        let detail = parse_summary(json, "AAPL").unwrap().summary_detail.unwrap();
+        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+            v.as_ref().and_then(|v| v.raw).unwrap()
+        };
+        assert!((raw(&detail.dividend_yield) - 0.003).abs() < 1e-9);
+        assert!((raw(&detail.five_year_avg_dividend_yield) - 0.0046).abs() < 1e-9);
     }
 
     #[test]
