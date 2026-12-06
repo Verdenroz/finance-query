@@ -196,6 +196,27 @@ async fn yahoo_serves_market_status() {
 }
 
 #[tokio::test]
+async fn calendar_rejects_a_malformed_range_date() {
+    let providers = Providers::builder()
+        .providers([Provider::LocalMarketCalendar])
+        .route(Capability::CALENDAR, [Provider::LocalMarketCalendar])
+        .build()
+        .await
+        .unwrap();
+    for (from, to) in [("2026-13-01", "2026-12-31"), ("2026-12-01", "tomorrow")] {
+        let result = providers
+            .calendar()
+            .fetch(CalendarKind::Earnings, from, to)
+            .await;
+        assert!(matches!(
+            result,
+            Err(finance_query::FinanceError::InvalidParameter { .. })
+        ));
+    }
+    assert!(providers.calendar().holidays().await.is_ok());
+}
+
+#[tokio::test]
 async fn local_calendar_serves_market_holidays() {
     let providers = Providers::builder()
         .providers([Provider::LocalMarketCalendar])
