@@ -2170,7 +2170,6 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
- "finance-query-edgar",
  "finance-query-types",
  "futures",
  "mockito",
