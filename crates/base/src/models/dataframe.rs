@@ -277,7 +277,6 @@ delegate_wrapped_rows!(
     crate::SearchQuotes => crate::SearchQuote,
 );
 
-#[cfg(feature = "cftc")]
 delegate_to_inherent!(crate::models::futures::cot::CommitmentsOfTraders);
 
 #[cfg(feature = "fred")]

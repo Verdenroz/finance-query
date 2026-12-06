@@ -500,4 +500,90 @@ mod tests {
         let custom = Provider::custom("acme");
         assert!(!Provider::VARIANTS.contains(&custom.frame_value()));
     }
+
+    /// Companion to `tests/provider_wire_format.rs`, which can only name the
+    /// variants it hard-codes. The match has no wildcard, so a new variant fails
+    /// to compile until it is pinned here.
+    fn id_for(provider: Provider) -> &'static str {
+        match provider {
+            Provider::Yahoo => "yahoo",
+            #[cfg(feature = "massive")]
+            Provider::Massive => "massive",
+            #[cfg(feature = "fmp")]
+            Provider::Fmp => "fmp",
+            #[cfg(feature = "alphavantage")]
+            Provider::AlphaVantage => "alphavantage",
+            #[cfg(feature = "coingecko")]
+            Provider::CoinGecko => "coingecko",
+            #[cfg(feature = "fred")]
+            Provider::Fred => "fred",
+            #[cfg(feature = "worldbank")]
+            Provider::WorldBank => "worldbank",
+            #[cfg(feature = "fiscaldata")]
+            Provider::FiscalData => "fiscaldata",
+            #[cfg(feature = "bls")]
+            Provider::Bls => "bls",
+            #[cfg(feature = "frankfurter")]
+            Provider::Frankfurter => "frankfurter",
+            #[cfg(feature = "binance")]
+            Provider::Binance => "binance",
+            #[cfg(feature = "kraken")]
+            Provider::Kraken => "kraken",
+            #[cfg(feature = "finra")]
+            Provider::Finra => "finra",
+            #[cfg(feature = "defillama")]
+            Provider::DefiLlama => "defillama",
+            #[cfg(feature = "gdelt")]
+            Provider::Gdelt => "gdelt",
+            #[cfg(feature = "cftc")]
+            Provider::Cftc => "cftc",
+            #[cfg(feature = "nasdaq")]
+            Provider::Nasdaq => "nasdaq",
+            #[cfg(feature = "wikipedia")]
+            Provider::Wikipedia => "wikipedia",
+            #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+            Provider::CongressTrades => "congresstrades",
+            Provider::Edgar => "edgar",
+            Provider::LocalMarketCalendar => "local_market_calendar",
+            Provider::LocalExchange => "local_exchange",
+            Provider::Custom(id) => id.as_str(),
+        }
+    }
+
+    /// `id_for` panics on a variant missing from the pin, but only for variants
+    /// `all()` lists; this catches one missing from that hand-maintained list.
+    #[test]
+    fn every_variant_has_its_serialized_form_pinned() {
+        const EXPECTED: usize = 4
+            + cfg!(feature = "massive") as usize
+            + cfg!(feature = "fmp") as usize
+            + cfg!(feature = "alphavantage") as usize
+            + cfg!(feature = "coingecko") as usize
+            + cfg!(feature = "fred") as usize
+            + cfg!(feature = "worldbank") as usize
+            + cfg!(feature = "fiscaldata") as usize
+            + cfg!(feature = "bls") as usize
+            + cfg!(feature = "frankfurter") as usize
+            + cfg!(feature = "binance") as usize
+            + cfg!(feature = "kraken") as usize
+            + cfg!(feature = "finra") as usize
+            + cfg!(feature = "defillama") as usize
+            + cfg!(feature = "gdelt") as usize
+            + cfg!(feature = "cftc") as usize
+            + cfg!(feature = "nasdaq") as usize
+            + cfg!(feature = "wikipedia") as usize
+            + cfg!(any(feature = "housetrades", feature = "senatetrades")) as usize;
+
+        let all = Provider::all();
+        assert_eq!(all.len(), EXPECTED, "Provider::all() is missing a variant");
+        for provider in all {
+            let id = id_for(provider);
+            assert_eq!(
+                serde_json::to_string(&provider).unwrap(),
+                format!("\"{id}\"")
+            );
+            assert_eq!(provider.as_str(), id);
+            assert_eq!(Provider::from_id_str(id), Some(provider));
+        }
+    }
 }
