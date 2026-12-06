@@ -196,6 +196,14 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         // would leave it as `...24h` / `...24hUsd`.
         "priceChangePercentage24H: Float",
         "marketCapChangePercentage24HUsd: Float",
+        // Named explicitly so the wire matches the library's serde keys.
+        "averageDailyVolume3m: JSON",
+        "averageDailyVolume10d: JSON",
+        "upLast7d: JSON",
+        "upLast30d: JSON",
+        "downLast7d: JSON",
+        "downLast30d: JSON",
+        "downLast90d: JSON",
         // `%K`/`%D` on the serde side, plain `k`/`d` on the wire.
         "\tk: Float",
         "\td: Float",
