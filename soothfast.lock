@@ -1,6 +1,6 @@
 {
   "binds": {
-    "finance_query::BatchQuotesResponse": "37f9b9aceb68a87f",
+    "finance_query::BatchQuotesResponse": "85dfe98a7915a93c",
     "finance_query::BollingerBands": "4551d0602a01f279",
     "finance_query::Candle": "6b152fa5b2499598",
     "finance_query::CandlePattern": "d537c8c08f1fe740",
@@ -51,8 +51,8 @@
     "finance_query::backtesting::strategy::prebuilt::SmaCrossover": "c8c0c46bfbbefe96",
     "finance_query::crypto::CoinQuote": "dcbcc73e7eede1c1",
     "finance_query::defi::ProtocolTvl": "d2e36ca17b9fb6df",
-    "finance_query::error::ErrorCategory": "097d7603a22d9d23",
-    "finance_query::error::FinanceError": "3465b538fb7db697",
+    "finance_query::error::ErrorCategory": "9f7212e485f9e961",
+    "finance_query::error::FinanceError": "147aa388d6ebfd60",
     "finance_query::feeds::FeedEntry": "f60087138cf75ba4",
     "finance_query::fred::MacroObservation": "595120f2e5f50242",
     "finance_query::fred::MacroSeries": "92381598f79241e0",
