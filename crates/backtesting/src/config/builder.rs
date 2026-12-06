@@ -24,20 +24,20 @@ impl BacktestConfigBuilder {
     }
 
     /// Set commission as a fraction of trade value (0.01 = 1%)
-    pub fn commission_rate(mut self, pct: f64) -> Self {
-        self.config.commission_rate = pct;
+    pub fn commission_rate(mut self, rate: f64) -> Self {
+        self.config.commission_rate = rate;
         self
     }
 
     /// Set slippage as a fraction of price (0.01 = 1%)
-    pub fn slippage_rate(mut self, pct: f64) -> Self {
-        self.config.slippage_rate = pct;
+    pub fn slippage_rate(mut self, rate: f64) -> Self {
+        self.config.slippage_rate = rate;
         self
     }
 
     /// Set position size as fraction of available equity
-    pub fn position_size_fraction(mut self, pct: f64) -> Self {
-        self.config.position_size_fraction = pct;
+    pub fn position_size_fraction(mut self, fraction: f64) -> Self {
+        self.config.position_size_fraction = fraction;
         self
     }
 
@@ -66,14 +66,14 @@ impl BacktestConfigBuilder {
     }
 
     /// Set stop-loss distance as a fraction (auto-exit if loss exceeds this)
-    pub fn stop_loss_rate(mut self, pct: f64) -> Self {
-        self.config.stop_loss_rate = Some(pct);
+    pub fn stop_loss_rate(mut self, rate: f64) -> Self {
+        self.config.stop_loss_rate = Some(rate);
         self
     }
 
     /// Set take-profit distance as a fraction (auto-exit if profit exceeds this)
-    pub fn take_profit_rate(mut self, pct: f64) -> Self {
-        self.config.take_profit_rate = Some(pct);
+    pub fn take_profit_rate(mut self, rate: f64) -> Self {
+        self.config.take_profit_rate = Some(rate);
         self
     }
 
@@ -95,8 +95,8 @@ impl BacktestConfigBuilder {
     ///
     /// For longs: exits when price drops this fraction below its peak since entry.
     /// For shorts: exits when price rises this fraction above its trough since entry.
-    pub fn trailing_stop_rate(mut self, pct: f64) -> Self {
-        self.config.trailing_stop_rate = Some(pct);
+    pub fn trailing_stop_rate(mut self, rate: f64) -> Self {
+        self.config.trailing_stop_rate = Some(rate);
         self
     }
 
@@ -125,8 +125,8 @@ impl BacktestConfigBuilder {
     /// Half the spread is applied adversely on entry and half on exit,
     /// independent of [`slippage_rate`](BacktestConfig::slippage_rate).
     /// For example, `0.0002` represents a 2-basis-point spread (1 bp per side).
-    pub fn spread_rate(mut self, pct: f64) -> Self {
-        self.config.spread_rate = pct;
+    pub fn spread_rate(mut self, rate: f64) -> Self {
+        self.config.spread_rate = rate;
         self
     }
 
@@ -134,8 +134,8 @@ impl BacktestConfigBuilder {
     ///
     /// Models purchase taxes such as UK Stamp Duty (0.005 = 0.5 %). Applied on
     /// long entries and short covers; not applied on sells.
-    pub fn transaction_tax_rate(mut self, pct: f64) -> Self {
-        self.config.transaction_tax_rate = pct;
+    pub fn transaction_tax_rate(mut self, rate: f64) -> Self {
+        self.config.transaction_tax_rate = rate;
         self
     }
 
@@ -179,8 +179,8 @@ impl BacktestConfigBuilder {
     /// The engine liquidates the position when equity falls below it.
     /// Consulted for any levered position, and for a short at any leverage;
     /// an unlevered long is never checked.
-    pub fn maintenance_margin_rate(mut self, pct: f64) -> Self {
-        self.config.maintenance_margin_rate = pct;
+    pub fn maintenance_margin_rate(mut self, rate: f64) -> Self {
+        self.config.maintenance_margin_rate = rate;
         self
     }
 

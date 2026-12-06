@@ -12,7 +12,7 @@ use super::Condition;
 /// # Execution Model
 ///
 /// This condition evaluates at **bar close**: it fires when the closing price
-/// implies a loss ≥ `pct`. The resulting exit signal is deferred to the **next
+/// implies a loss ≥ `stop_loss_rate`. The resulting exit signal is deferred to the **next
 /// bar's open** (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `min(open, stop_level)`), use
@@ -29,8 +29,8 @@ use super::Condition;
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct StopLoss {
-    /// Stop-loss percentage (e.g., 0.05 for 5%)
-    pub pct: f64,
+    /// Stop-loss as a fraction (e.g., 0.05 for 5%)
+    pub stop_loss_rate: f64,
 }
 
 impl StopLoss {
@@ -38,9 +38,9 @@ impl StopLoss {
     ///
     /// # Arguments
     ///
-    /// * `pct` - Stop-loss percentage (e.g., 0.05 for 5%)
-    pub fn new(pct: f64) -> Self {
-        Self { pct }
+    /// * `stop_loss_rate` - Stop-loss as a fraction (e.g., 0.05 for 5%)
+    pub fn new(stop_loss_rate: f64) -> Self {
+        Self { stop_loss_rate }
     }
 }
 
@@ -48,7 +48,7 @@ impl Condition for StopLoss {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
         if let Some(pos) = ctx.position {
             let pnl_rate = pos.unrealized_return(ctx.close());
-            pnl_rate <= -self.pct
+            pnl_rate <= -self.stop_loss_rate
         } else {
             false
         }
@@ -59,7 +59,7 @@ impl Condition for StopLoss {
     }
 
     fn description(&self) -> String {
-        format!("stop loss at {:.1}%", self.pct * 100.0)
+        format!("stop loss at {:.1}%", self.stop_loss_rate * 100.0)
     }
 }
 
@@ -73,8 +73,8 @@ impl Condition for StopLoss {
 /// let exit = rsi(14).above(70.0).or(stop_loss(0.05));
 /// ```
 #[inline]
-pub fn stop_loss(pct: f64) -> StopLoss {
-    StopLoss::new(pct)
+pub fn stop_loss(stop_loss_rate: f64) -> StopLoss {
+    StopLoss::new(stop_loss_rate)
 }
 
 /// Condition: position P/L is at or above the take-profit threshold.
@@ -82,7 +82,7 @@ pub fn stop_loss(pct: f64) -> StopLoss {
 /// # Execution Model
 ///
 /// This condition evaluates at **bar close**: it fires when the closing price
-/// implies a gain ≥ `pct`. The resulting exit signal is deferred to the **next
+/// implies a gain ≥ `take_profit_rate`. The resulting exit signal is deferred to the **next
 /// bar's open** (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `max(open, target_level)`), use
@@ -97,8 +97,8 @@ pub fn stop_loss(pct: f64) -> StopLoss {
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct TakeProfit {
-    /// Take-profit percentage (e.g., 0.10 for 10%)
-    pub pct: f64,
+    /// Take-profit as a fraction (e.g., 0.10 for 10%)
+    pub take_profit_rate: f64,
 }
 
 impl TakeProfit {
@@ -106,9 +106,9 @@ impl TakeProfit {
     ///
     /// # Arguments
     ///
-    /// * `pct` - Take-profit percentage (e.g., 0.10 for 10%)
-    pub fn new(pct: f64) -> Self {
-        Self { pct }
+    /// * `take_profit_rate` - Take-profit as a fraction (e.g., 0.10 for 10%)
+    pub fn new(take_profit_rate: f64) -> Self {
+        Self { take_profit_rate }
     }
 }
 
@@ -116,7 +116,7 @@ impl Condition for TakeProfit {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
         if let Some(pos) = ctx.position {
             let pnl_rate = pos.unrealized_return(ctx.close());
-            pnl_rate >= self.pct
+            pnl_rate >= self.take_profit_rate
         } else {
             false
         }
@@ -127,7 +127,7 @@ impl Condition for TakeProfit {
     }
 
     fn description(&self) -> String {
-        format!("take profit at {:.1}%", self.pct * 100.0)
+        format!("take profit at {:.1}%", self.take_profit_rate * 100.0)
     }
 }
 
@@ -141,8 +141,8 @@ impl Condition for TakeProfit {
 /// let exit = rsi(14).above(70.0).or(take_profit(0.15));
 /// ```
 #[inline]
-pub fn take_profit(pct: f64) -> TakeProfit {
-    TakeProfit::new(pct)
+pub fn take_profit(take_profit_rate: f64) -> TakeProfit {
+    TakeProfit::new(take_profit_rate)
 }
 
 /// Condition: check if we have any position.
