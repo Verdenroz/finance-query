@@ -5,6 +5,7 @@ resolver = "2"
 [workspace.package]
 version = "3.4.0"
 edition = "2024"
+rust-version = "1.95"
 authors = ["Harvey Tseng <harveytseng2@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/Verdenroz/finance-query"
@@ -49,6 +50,7 @@ tokio-test = "0.4"
 name = "finance-query"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 description = "A Rust library for querying financial data"
 license.workspace = true
@@ -170,6 +172,8 @@ backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-bas
 fred = ["finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
 crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-base/crypto"]
+# Provider-named alias of `crypto`
+coingecko = ["crypto"]
 # Enable World Bank Open Data global macro indicators (keyless)
 worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank", "finance-query-base/worldbank"]
 # Enable US Treasury FiscalData federal debt/interest statistics (keyless)
@@ -188,6 +192,8 @@ finra = ["dep:finance-query-finra", "finance-query-types/finra", "finance-query-
 openfigi = ["dep:finance-query-openfigi", "finance-query-base/openfigi"]
 # Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
 defi = ["dep:finance-query-defillama", "finance-query-types/defi", "finance-query-base/defi"]
+# Provider-named alias of `defi`
+defillama = ["defi"]
 # Enable GDELT DOC 2.0 global news search (keyless)
 gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt", "finance-query-base/gdelt"]
 # Enable CFTC Commitments of Traders futures positioning data (keyless)

@@ -352,6 +352,27 @@ jobs:
       - name: Run network integration tests
         run: cargo nextest run --workspace --profile ci-network --run-ignored ignored-only
 
+  msrv:
+    name: MSRV
+    runs-on: ubuntu-latest
+    # A cold build on a second toolchain, so nightly only.
+    if: github.event_name == 'schedule'
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read rust-version
+        id: msrv
+        run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - name: Check the library on its rust-version
+        run: cargo check -p finance-query --lib --features full
+
   # Keeps the "Test Suite" required-status-check name stable across the
   # split. The network job runs on the nightly schedule only. `always()` matters: without it a sub-job failure cascades
   # this to skipped, and GitHub treats a skipped required check as passing.
