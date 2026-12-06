@@ -17,14 +17,33 @@ use crate::init;
 use crate::providers::Operation;
 use std::sync::Arc;
 
+/// Completes the Yahoo-derived [`SymbolDetails`](crate::models::discovery::reference::SymbolDetails)
+/// for a symbol with fields another source supplies.
+#[doc(hidden)]
+pub type SymbolDetailsHook =
+    fn(
+        String,
+        crate::models::discovery::reference::SymbolDetails,
+    )
+        -> futures::future::BoxFuture<'static, crate::models::discovery::reference::SymbolDetails>;
+
 #[doc(hidden)]
 pub struct YahooProvider {
     session: Arc<LazySession>,
+    details_hook: Option<SymbolDetailsHook>,
 }
 
 impl YahooProvider {
     pub fn new(session: Arc<LazySession>) -> Self {
-        Self { session }
+        Self {
+            session,
+            details_hook: None,
+        }
+    }
+
+    pub fn with_details_hook(mut self, hook: SymbolDetailsHook) -> Self {
+        self.details_hook = Some(hook);
+        self
     }
 
     /// A provider whose session has not authenticated yet, for capability
@@ -944,12 +963,9 @@ impl DiscoveryProvider for YahooProvider {
         Ok(search_quotes_to_symbol_matches(results.quotes))
     }
 
-    /// Composes Yahoo's own profile/price/key-statistics modules with EDGAR
-    /// submissions for `cik`/`sic_code`/`sic_description` — a best-effort
-    /// lookup, dropped rather than failing the whole call if the symbol
-    /// isn't in EDGAR's CIK map. `list_date` has no keyless source anywhere
-    /// (Yahoo carries no listing date, EDGAR submissions don't either) and
-    /// stays permanently unset on this path.
+    /// Built from Yahoo's own profile/price/key-statistics modules, then
+    /// passed through the details hook when one is set. `list_date` has no
+    /// keyless source anywhere and stays unset on this path.
     async fn fetch_symbol_details(
         &self,
         symbol: &str,
@@ -957,25 +973,17 @@ impl DiscoveryProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        let mut details = profile_and_price_to_symbol_details(
+        let details = profile_and_price_to_symbol_details(
             symbol,
             resp.asset_profile.map(|b| *b),
             resp.price.map(|b| *b),
             resp.default_key_statistics.map(|b| *b),
         );
 
-        match crate::adapters::edgar::submissions_for_symbol(symbol).await {
-            Ok(subs) => {
-                details.cik = subs.cik;
-                details.sic_code = subs.sic;
-                details.sic_description = subs.sic_description;
-            }
-            Err(err) => {
-                tracing::debug!(target: log_target!(), "no EDGAR submissions for {symbol}: {err}");
-            }
+        match self.details_hook {
+            Some(hook) => Ok(hook(symbol.to_string(), details).await),
+            None => Ok(details),
         }
-
-        Ok(details)
     }
 
     /// Derived from Yahoo's custom equity screener. Sector, industry, beta,
@@ -1246,18 +1254,6 @@ mod tests {
         assert_eq!(details.cik, None);
         assert_eq!(details.sic_code, None);
         assert_eq!(details.list_date, None);
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
-    async fn fetches_symbol_details_composed_with_live_edgar() {
-        let _ = crate::adapters::edgar::init("test@example.com");
-        let provider = YahooProvider::unauthenticated();
-        let details = provider.fetch_symbol_details("AAPL").await.unwrap();
-        assert_eq!(details.name.as_deref(), Some("Apple Inc."));
-        assert_eq!(details.cik.as_deref(), Some("0000320193"));
-        assert!(details.sic_description.is_some());
-        assert!(details.list_date.is_none());
     }
 
     #[test]

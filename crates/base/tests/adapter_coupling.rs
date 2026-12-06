@@ -369,6 +369,39 @@ fn manifest_depends_on_no_provider_crate() {
 }
 
 #[test]
+fn provider_crates_depend_on_no_other_provider_crate() {
+    let providers = provider_crates();
+    let mut offenders = Vec::new();
+    for name in &providers {
+        let text = std::fs::read_to_string(manifest(&format!("../{name}/Cargo.toml")))
+            .expect("provider manifest is readable");
+        let mut in_dependencies = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_dependencies = line.contains("dependencies");
+            }
+            if !in_dependencies {
+                continue;
+            }
+            let entry = line.trim_start_matches('[');
+            for other in providers.iter().filter(|other| *other != name) {
+                if entry.starts_with(&format!("finance-query-{other}"))
+                    || entry.starts_with(&format!("dependencies.finance-query-{other}"))
+                {
+                    offenders.push(format!("crates/{name}/Cargo.toml: {other}"));
+                }
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "a provider crate depends on base and never on another provider; the facade wires \
+         providers together, so compose them in src/providers (or hand the crate a hook):\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
 fn sources_name_no_provider_crate() {
     let mut offenders = Vec::new();
     for path in files_under("src") {
