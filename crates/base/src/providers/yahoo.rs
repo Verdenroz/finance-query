@@ -8,8 +8,9 @@ use super::{
     FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider, OptionsProvider,
     ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use crate::adapters::yahoo::client::{ClientConfig, YahooClient};
+use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::session::LazySession;
+use crate::config::ClientConfig;
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
 use crate::init;

@@ -1,23 +1,13 @@
 use super::auth::YahooAuth;
+use crate::config::ClientConfig;
 use crate::constants::{Interval, Region, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::init;
-use std::sync::Arc;
-use std::time::Duration;
 use tracing::{debug, info};
 
 // ============================================================================
 // Client Configuration Constants
 // ============================================================================
-
-/// Default HTTP request timeout
-pub(crate) const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Default language for API requests
-pub(crate) const DEFAULT_LANG: &str = "en-US";
-
-/// Default region for API requests
-pub(crate) const DEFAULT_REGION: &str = "US";
 
 /// Merge parameter for timeseries - don't merge data
 pub(crate) const API_PARAM_MERGE: &str = "false";
@@ -25,44 +15,10 @@ pub(crate) const API_PARAM_MERGE: &str = "false";
 /// Pad timeseries - fill gaps in data
 pub(crate) const API_PARAM_PAD_TIMESERIES: &str = "true";
 
-/// Configuration for Yahoo Finance client
-#[derive(Debug, Clone)]
-pub struct ClientConfig {
-    /// HTTP request timeout
-    pub timeout: Duration,
-    /// Optional proxy URL
-    pub proxy: Option<String>,
-    /// Language code for API requests (e.g., "en-US", "ja-JP", "de-DE")
-    pub lang: String,
-    /// Region code for API requests (e.g., "US", "JP", "DE")
-    pub region: String,
-    /// Origin that replaces every Yahoo host, set by a provider endpoint override.
-    pub origin: Option<Arc<str>>,
-}
-
-impl Default for ClientConfig {
-    fn default() -> Self {
-        Self {
-            timeout: DEFAULT_TIMEOUT,
-            proxy: None,
-            lang: DEFAULT_LANG.to_string(),
-            region: DEFAULT_REGION.to_string(),
-            origin: None,
-        }
-    }
-}
-
-impl ClientConfig {
-    /// The default config plus the Yahoo endpoint of the enclosing
-    /// `Providers::scope`, when there is one.
-    pub(crate) fn ambient() -> Self {
-        Self {
-            origin: crate::adapters::keys::scoped_key("yahoo")
-                .and_then(|key| key.base_url)
-                .map(Arc::from),
-            ..Self::default()
-        }
-    }
+/// The default config plus the Yahoo endpoint of the enclosing
+/// `Providers::scope`, when there is one.
+pub(crate) fn ambient_config() -> ClientConfig {
+    ClientConfig::scoped("yahoo")
 }
 
 /// Yahoo Finance API client
@@ -1234,10 +1190,12 @@ impl YahooClient {
 #[cfg(test)]
 mod tests {
     use crate::adapters::keys::{KeyMap, ScopedKey, scope};
+    use crate::config::DEFAULT_TIMEOUT;
+    use std::sync::Arc;
 
     #[tokio::test]
     async fn ambient_has_no_origin_outside_a_scope() {
-        assert!(ClientConfig::ambient().origin.is_none());
+        assert!(ambient_config().origin.is_none());
     }
 
     #[tokio::test]
@@ -1245,7 +1203,7 @@ mod tests {
         let mut key = ScopedKey::new(String::new(), DEFAULT_TIMEOUT);
         key.base_url = Some("http://127.0.0.1:9".to_string());
         let keys = Arc::new(KeyMap::from([("yahoo", key)]));
-        let origin = scope(keys, async { ClientConfig::ambient().origin }).await;
+        let origin = scope(keys, async { ambient_config().origin }).await;
         assert_eq!(origin.as_deref(), Some("http://127.0.0.1:9"));
     }
 
