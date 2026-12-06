@@ -22,6 +22,7 @@ finance-query-alphavantage = { version = "=3.4.0", path = "crates/alphavantage" 
 finance-query-polygon = { version = "=3.4.0", path = "crates/polygon" }
 finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
 finance-query-coingecko = { version = "=3.4.0", path = "crates/coingecko" }
+finance-query-fred = { version = "=3.4.0", path = "crates/fred" }
 finance-query-worldbank = { version = "=3.4.0", path = "crates/worldbank" }
 finance-query-fiscaldata = { version = "=3.4.0", path = "crates/fiscaldata" }
 finance-query-bls = { version = "=3.4.0", path = "crates/bls" }
@@ -114,6 +115,7 @@ finance-query-alphavantage = { workspace = true, optional = true }
 finance-query-polygon = { workspace = true, optional = true }
 finance-query-fmp = { workspace = true, optional = true }
 finance-query-coingecko = { workspace = true, optional = true }
+finance-query-fred = { workspace = true, optional = true }
 finance-query-worldbank = { workspace = true, optional = true }
 finance-query-fiscaldata = { workspace = true, optional = true }
 finance-query-bls = { workspace = true, optional = true }
@@ -169,7 +171,7 @@ indicators = ["finance-query-types/indicators", "finance-query-base/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
 backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-base/backtesting"]
 # Enable FRED API and US Treasury yield curve
-fred = ["finance-query-types/fred", "finance-query-base/fred"]
+fred = ["dep:finance-query-fred", "finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
 crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-base/crypto"]
 # Provider-named alias of `crypto`

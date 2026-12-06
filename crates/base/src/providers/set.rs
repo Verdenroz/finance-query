@@ -399,10 +399,7 @@ impl ProviderSet {
     {
         match self.adapter(Provider::Fred) {
             Some(fred) => self.call_one(fred, &call).await,
-            None => {
-                let fred = super::solo_set(super::BUILTIN, Provider::Fred, Capability::ECONOMIC)?;
-                self.scope(fred.fetch(Capability::ECONOMIC, &call)).await
-            }
+            None => self.fetch(Capability::ECONOMIC, &call).await,
         }
     }
 

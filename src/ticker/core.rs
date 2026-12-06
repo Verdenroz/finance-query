@@ -30,7 +30,7 @@ use finance_query_base::support::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;
 use crate::providers::{
-    BUILTIN, Capability, Fetch, Provider, ProviderSet, Routes, build_providers, shared_yahoo_set,
+    Capability, Fetch, Provider, ProviderSet, REGISTRY, Routes, build_providers, shared_yahoo_set,
 };
 #[cfg(feature = "risk")]
 use crate::risk;
@@ -161,7 +161,7 @@ impl TickerBuilder {
                     Vec::new(),
                     &self.config,
                     Routes::new(Fetch::Sequential),
-                    BUILTIN,
+                    REGISTRY,
                 )
                 .await?,
             )
