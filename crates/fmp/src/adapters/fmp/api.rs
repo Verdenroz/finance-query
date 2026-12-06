@@ -25,7 +25,7 @@ where
 pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTransaction>> {
     via(Capability::FILINGS, |p| async move {
         p.as_filings()
-            .ok_or_else(|| p.not_supported(Operation::InsiderTrades))?
+            .ok_or_else(|| p.not_supported(Operation::InsiderTransactions))?
             .fetch_insider_transactions(symbol, limit)
             .await
     })

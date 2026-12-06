@@ -104,6 +104,44 @@ fn capabilities_report_crypto_forex_economic_without_features() {
     );
 }
 
+struct MoversOnlyProvider;
+
+impl ProviderCore for MoversOnlyProvider {
+    fn id(&self) -> Provider {
+        Provider::Yahoo
+    }
+}
+
+#[async_trait::async_trait]
+impl MarketProvider for MoversOnlyProvider {
+    async fn fetch_market_movers(
+        &self,
+        _: crate::models::market::performance::MoverDirection,
+    ) -> Result<Vec<crate::models::market::performance::MoverQuote>> {
+        Err(FinanceError::Api("not exercised by these tests".into()))
+    }
+}
+
+#[tokio::test]
+async fn pe_defaults_report_their_own_operation() {
+    let sector = MoversOnlyProvider.fetch_sector_pe().await.unwrap_err();
+    let industry = MoversOnlyProvider.fetch_industry_pe().await.unwrap_err();
+    assert!(matches!(
+        sector,
+        FinanceError::NotSupported {
+            operation: Operation::SectorPe,
+            ..
+        }
+    ));
+    assert!(matches!(
+        industry,
+        FinanceError::NotSupported {
+            operation: Operation::IndustryPe,
+            ..
+        }
+    ));
+}
+
 #[tokio::test]
 async fn fetch_spark_defaults_to_not_supported() {
     let err = NoSparkProvider

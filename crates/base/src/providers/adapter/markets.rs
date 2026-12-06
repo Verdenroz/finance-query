@@ -163,7 +163,7 @@ pub trait MarketProvider: ProviderCore {
 
     /// Fetch sector price/earnings ratios.
     async fn fetch_sector_pe(&self) -> Result<Vec<crate::models::market::performance::SectorPe>> {
-        Err(self.not_supported(Operation::SectorPerformance))
+        Err(self.not_supported(Operation::SectorPe))
     }
 
     /// Fetch industry price/earnings ratios.
@@ -175,7 +175,7 @@ pub trait MarketProvider: ProviderCore {
     async fn fetch_industry_pe(
         &self,
     ) -> Result<Vec<crate::models::market::performance::IndustryPe>> {
-        Err(self.not_supported(Operation::SectorPerformance))
+        Err(self.not_supported(Operation::IndustryPe))
     }
 }
 
