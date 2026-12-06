@@ -286,10 +286,10 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
         regular_market_time: extract_int(&mut record, "regularMarketTime"),
         regular_market_volume: extract_formatted(&mut record, "dayvolume")
             .or_else(|| extract_formatted(&mut record, "regularMarketVolume")),
-        average_daily_volume3_month: extract_formatted(&mut record, "avgdailyvol3m")
+        average_daily_volume_3m: extract_formatted(&mut record, "avgdailyvol3m")
             .or_else(|| extract_formatted(&mut record, "avgDailyVol3m"))
             .or_else(|| extract_formatted(&mut record, "averageDailyVolume3Month")),
-        average_daily_volume10_day: extract_formatted(&mut record, "averageDailyVolume10Day"),
+        average_daily_volume_10d: extract_formatted(&mut record, "averageDailyVolume10Day"),
         market_cap: extract_int(&mut record, "intradaymarketcap")
             .or_else(|| extract_int(&mut record, "marketCap")),
         shares_outstanding: extract_int(&mut record, "sharesOutstanding"),
@@ -408,7 +408,7 @@ mod tests {
         let quote = map_custom_record_to_quote(record).unwrap();
         assert_eq!(quote.market_cap.and_then(|v| v.raw), Some(4975383080382));
         assert_eq!(
-            quote.average_daily_volume3_month.and_then(|v| v.raw),
+            quote.average_daily_volume_3m.and_then(|v| v.raw),
             Some(42880493.75)
         );
         assert_eq!(

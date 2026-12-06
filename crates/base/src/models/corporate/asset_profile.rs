@@ -14,18 +14,18 @@ use serde::{Deserialize, Serialize};
 pub struct AssetProfile {
     /// Street address line 1
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
-    pub address1: Option<String>,
+    #[serde(alias = "address1")]
+    pub address_line1: Option<String>,
 
     /// Street address line 2
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line2"))]
-    pub address2: Option<String>,
+    #[serde(alias = "address2")]
+    pub address_line2: Option<String>,
 
     /// Street address line 3
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line3"))]
-    pub address3: Option<String>,
+    #[serde(alias = "address3")]
+    pub address_line3: Option<String>,
 
     /// City
     #[serde(default)]
@@ -65,8 +65,8 @@ pub struct AssetProfile {
 
     /// Industry disp (display name)
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
-    pub industry_disp: Option<String>,
+    #[serde(alias = "industryDisp")]
+    pub industry_display: Option<String>,
 
     /// Sector
     #[serde(default)]
@@ -78,8 +78,8 @@ pub struct AssetProfile {
 
     /// Sector disp (display name)
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
-    pub sector_disp: Option<String>,
+    #[serde(alias = "sectorDisp")]
+    pub sector_display: Option<String>,
 
     /// Long business summary
     #[serde(default)]
@@ -116,19 +116,15 @@ pub struct AssetProfile {
 
     /// Governance epoch date
     #[serde(default)]
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(date = "s", rename = "governance_date")
-    )]
-    pub governance_epoch_date: Option<i64>,
+    #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
+    #[serde(alias = "governanceEpochDate")]
+    pub governance_date: Option<i64>,
 
     /// Compensation as of epoch date
     #[serde(default)]
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(date = "s", rename = "compensation_as_of_date")
-    )]
-    pub compensation_as_of_epoch_date: Option<i64>,
+    #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
+    #[serde(alias = "compensationAsOfEpochDate")]
+    pub compensation_as_of_date: Option<i64>,
 
     /// Maximum age of this data in seconds
     #[serde(default)]

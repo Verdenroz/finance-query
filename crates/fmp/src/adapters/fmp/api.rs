@@ -1,7 +1,8 @@
 //! Provider-specific FMP operations, called as `finance::<name>`.
 
+use crate::Frequency;
 use crate::error::Result;
-use crate::finance::{AnalystEstimate, AnalystRecommendation, InsiderTransaction, Period};
+use crate::finance::{AnalystEstimate, AnalystRecommendation, InsiderTransaction};
 use crate::providers::fmp::FmpProvider;
 use crate::providers::{
     Capability, Fetch, Operation, Provider, ProviderAdapter, ProviderSet, Routes,
@@ -33,11 +34,11 @@ pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTran
 }
 
 /// Fetch analyst estimates for a symbol.
-pub async fn analyst_estimates(symbol: &str, period: Period) -> Result<Vec<AnalystEstimate>> {
+pub async fn analyst_estimates(symbol: &str, frequency: Frequency) -> Result<Vec<AnalystEstimate>> {
     via(Capability::FUNDAMENTALS, |p| async move {
         p.as_fundamentals()
             .ok_or_else(|| p.not_supported(Operation::AnalystEstimates))?
-            .fetch_analyst_estimates(symbol, period)
+            .fetch_analyst_estimates(symbol, frequency)
             .await
     })
     .await

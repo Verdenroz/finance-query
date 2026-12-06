@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 )]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum QuoteType {
     #[default]
     None,
@@ -149,6 +150,7 @@ finance_query_types::impl_frame_enum!(OptionType {
 )]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum MarketHoursType {
     #[default]
     PreMarket,

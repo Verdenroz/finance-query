@@ -231,12 +231,12 @@ pub trait FundamentalsProvider: ProviderCore {
         Err(self.not_supported(Operation::GradingHistory))
     }
 
-    /// Fetch analyst revenue, EBITDA and EPS estimates for `period`.
+    /// Fetch analyst revenue, EBITDA and EPS estimates for `frequency`.
     #[cfg(feature = "fmp")]
     async fn fetch_analyst_estimates(
         &self,
         _symbol: &str,
-        _period: crate::finance::Period,
+        _frequency: crate::Frequency,
     ) -> Result<Vec<crate::finance::AnalystEstimate>> {
         Err(self.not_supported(Operation::AnalystEstimates))
     }

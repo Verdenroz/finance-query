@@ -47,6 +47,7 @@ impl Ready {
 
 /// Commands sent to a running streaming session.
 #[doc(hidden)]
+#[non_exhaustive]
 pub enum StreamCommand {
     /// Add symbols to the subscription.
     Subscribe(Vec<String>),

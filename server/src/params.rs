@@ -9,8 +9,8 @@
 
 use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
-    Frequency, IndicesRegion, Interval, LookupType, QuoteType, Region, SortType, StatementType,
-    TimeRange, ValueFormat,
+    Frequency, IndicesRegion, Interval, LookupType, Region, ScreenerQuoteType, SortType,
+    StatementType, TimeRange, ValueFormat,
 };
 use serde::{Deserialize, Deserializer};
 
@@ -1152,7 +1152,7 @@ pub struct CustomScreenerRequest {
     /// Field to sort by (default: intradaymarketcap)
     pub sort_field: Option<String>,
     /// Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)
-    pub quote_type: Option<QuoteType>,
+    pub quote_type: Option<ScreenerQuoteType>,
     /// Filter conditions
     #[serde(default)]
     pub filters: Vec<FilterCondition>,
