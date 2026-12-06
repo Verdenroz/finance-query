@@ -77,8 +77,8 @@ impl PortfolioConfig {
     }
 
     /// Cap the fraction of initial capital allocated to any single symbol.
-    pub fn max_allocation_per_symbol(mut self, pct: f64) -> Self {
-        self.max_allocation_per_symbol = Some(pct);
+    pub fn max_allocation_per_symbol(mut self, fraction: f64) -> Self {
+        self.max_allocation_per_symbol = Some(fraction);
         self
     }
 
@@ -168,7 +168,7 @@ impl PortfolioConfig {
         // Apply per-symbol cap
         let cap = self
             .max_allocation_per_symbol
-            .map(|pct| initial_capital * pct)
+            .map(|fraction| initial_capital * fraction)
             .unwrap_or(f64::MAX);
 
         base.min(cap).min(available).max(0.0)

@@ -153,6 +153,7 @@ pub use Indicator as IndicatorType;
 
 /// Error type for indicator calculations
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum IndicatorError {
     /// Not enough data points to calculate the indicator
     #[error("Insufficient data: need at least {need} data points, got {got}")]

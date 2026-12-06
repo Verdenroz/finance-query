@@ -24,10 +24,11 @@ pub struct EarningsTrend {
 }
 
 /// Earnings trend for a specific period
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsTrendPeriod {
     /// End date for this period
     #[serde(default)]
@@ -56,10 +57,11 @@ pub struct EarningsTrendPeriod {
 }
 
 /// Earnings estimate data
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EarningsEstimate {
     /// Average estimate
     #[serde(default)]
@@ -91,10 +93,11 @@ pub struct EarningsEstimate {
 }
 
 /// Revenue estimate data
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RevenueEstimate {
     /// Average estimate
     #[serde(default)]
@@ -122,10 +125,11 @@ pub struct RevenueEstimate {
 }
 
 /// EPS trend over time
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EpsTrend {
     /// Current EPS
     #[serde(default)]
@@ -153,10 +157,11 @@ pub struct EpsTrend {
 }
 
 /// EPS revision data
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EpsRevisions {
     /// Number of upward revisions in last 7 days
     #[serde(default)]

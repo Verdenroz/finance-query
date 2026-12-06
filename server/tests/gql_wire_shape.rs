@@ -24,6 +24,8 @@ use finance_query_server::{
             crypto::{GqlCoinQuote, GqlGlobalCryptoStats},
             indicators::GqlStochasticData,
             keyless::GqlCommitmentsOfTraders,
+            scalars::EpochMillis,
+            streaming::GqlPriceUpdate,
         },
     },
 };
@@ -199,6 +201,10 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "\td: Float",
         // `gmt_offset`, camelCased by async-graphql.
         "gmtOffset: Int",
+        // Epoch milliseconds overflow GraphQL's 32-bit `Int`.
+        "timestampMs: EpochMillis",
+        "reportDate: EpochMillis",
+        "scalar EpochMillis",
     ] {
         assert!(
             sdl.contains(expected),
@@ -206,4 +212,33 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
              serde attributes alone would disagree with the wire here"
         );
     }
+}
+
+#[test]
+fn epoch_millis_round_trips_a_current_timestamp_as_a_json_number() {
+    use async_graphql::{ScalarType, Value};
+
+    let millis = 1_774_040_720_000_i64;
+    assert!(millis > i64::from(i32::MAX));
+
+    let parsed = EpochMillis::parse(Value::from(millis)).unwrap();
+    assert_eq!(parsed, EpochMillis(millis));
+    assert_eq!(
+        serde_json::to_value(parsed.to_value()).unwrap(),
+        json!(millis)
+    );
+    assert!(EpochMillis::parse(Value::from("1774040720000")).is_err());
+}
+
+#[test]
+fn price_update_carries_timestamp_ms_as_epoch_millis() {
+    let update = finance_query::init!(finance_query::streaming::PriceUpdate {
+        timestamp_ms: Some(1_774_040_720_000),
+        ..Default::default()
+    });
+
+    assert_eq!(
+        GqlPriceUpdate::from(update).timestamp_ms,
+        Some(EpochMillis(1_774_040_720_000))
+    );
 }

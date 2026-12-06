@@ -103,14 +103,14 @@ fn doc_block_line_1066() {
 #[rustfmt::skip]
 #[test]
 fn doc_block_line_1086() {
-    use finance_query::streaming::PriceUpdate;
+    use finance_query::{init, streaming::PriceUpdate};
 
     let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
         .into_iter()
-        .map(|symbol| PriceUpdate {
+        .map(|symbol| init!(PriceUpdate {
             symbol: symbol.to_string(),
             ..PriceUpdate::default()
-        })
+        }))
         .collect();
 
     let df = PriceUpdate::vec_to_dataframe(&ticks).unwrap();

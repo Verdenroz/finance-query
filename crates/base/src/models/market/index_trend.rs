@@ -90,10 +90,11 @@ pub struct SectorTrend {
 }
 
 /// Growth estimate for a specific period
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TrendEstimate {
     /// Period (e.g., "0q", "+1q", "0y", "+1y", "LTG")
     #[serde(default)]

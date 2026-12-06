@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::init;
 use crate::streaming::client::StreamResult;
 use crate::streaming::pricing::{MarketHoursType, PriceUpdate, QuoteType};
 use crate::streaming::source::{Ready, StreamCommand, StreamSource};
@@ -92,13 +93,13 @@ impl PriceMerger {
     /// second lookup to hand back the mutable borrow.
     fn entry(&mut self, symbol: &str) -> &mut PriceUpdate {
         if !self.snapshots.contains_key(symbol) {
-            let mut update = PriceUpdate {
+            let update = init!(PriceUpdate {
                 symbol: symbol.to_string(),
+                currency: Some(default_currency(symbol).to_string()),
                 quote_type: self.quote_type,
                 market_hours: MarketHoursType::RegularMarket,
-                ..Default::default()
-            };
-            update.currency = default_currency(symbol).to_string();
+                ..PriceUpdate::default()
+            });
             self.snapshots.insert(symbol.to_string(), update);
         }
         self.snapshots.get_mut(symbol).expect("inserted above")
@@ -116,7 +117,7 @@ impl PriceMerger {
                     snapshot.last_size = s;
                 }
                 if let Some(x) = trade.x {
-                    snapshot.exchange = x.to_string();
+                    snapshot.exchange = Some(x.to_string());
                 }
                 if let Some(t) = trade.t {
                     snapshot.timestamp_ms = Some(t);
@@ -260,7 +261,7 @@ mod tests {
             .expect("crypto trade dropped");
         assert_eq!(snapshot.symbol, "BTC-USD");
         assert_eq!(snapshot.quote_type, QuoteType::Cryptocurrency);
-        assert_eq!(snapshot.currency, "USD");
+        assert_eq!(snapshot.currency.as_deref(), Some("USD"));
     }
 
     #[test]

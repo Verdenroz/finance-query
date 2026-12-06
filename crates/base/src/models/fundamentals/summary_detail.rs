@@ -108,7 +108,7 @@ pub struct SummaryDetail<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_rate: Option<F::Value<f64>>,
 
-    /// Dividend yield percentage
+    /// Dividend yield as a fraction (0.003 is 0.3%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_yield: Option<F::Value<f64>>,
 
@@ -134,7 +134,7 @@ pub struct SummaryDetail<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fifty_two_week_low: Option<F::Value<f64>>,
 
-    /// 5-year average dividend yield
+    /// 5-year average dividend yield as a fraction (0.0046 is 0.46%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub five_year_avg_dividend_yield: Option<F::Value<f64>>,
 
@@ -300,6 +300,18 @@ pub struct SummaryDetail<F: Format = Both> {
         skip_serializing_if = "Option::is_none"
     )]
     pub ytd_return: Option<F::Value<f64>>,
+}
+
+impl SummaryDetail<Both> {
+    /// Rescales the 5-year average yield, which Yahoo sends in percent, to a fraction like the other yields.
+    pub(crate) fn with_fraction_units(self) -> Self {
+        Self {
+            five_year_avg_dividend_yield: self
+                .five_year_avg_dividend_yield
+                .map(crate::models::quote::FormattedValue::percent_to_fraction),
+            ..self
+        }
+    }
 }
 
 #[cfg(test)]

@@ -496,16 +496,16 @@ mod tests {
         let rules = parse_rules(&cmd.alerts.unwrap()).unwrap();
         let mut evaluator = AlertEvaluator::new(rules);
 
-        let below = finance_query::streaming::PriceUpdate {
+        let below = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
             price: 149.0,
             ..Default::default()
-        };
-        let above = finance_query::streaming::PriceUpdate {
+        });
+        let above = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
             price: 151.0,
             ..Default::default()
-        };
+        });
 
         assert!(evaluator.evaluate(&below).is_empty());
         assert_eq!(evaluator.evaluate(&above).len(), 1);

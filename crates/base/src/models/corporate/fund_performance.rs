@@ -89,10 +89,11 @@ impl FundPerformance {
 }
 
 /// Performance overview with key return metrics
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PerformanceOverview {
     /// As of date (Unix timestamp)
     #[serde(default)]
@@ -117,10 +118,11 @@ pub struct PerformanceOverview {
 }
 
 /// Category average performance overview
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PerformanceOverviewCat {
     /// Year-to-date return, in percent (category average)
     #[serde(default)]
@@ -140,10 +142,11 @@ pub struct PerformanceOverviewCat {
 }
 
 /// Trailing returns at market price
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TrailingReturns {
     /// As of date (Unix timestamp)
     #[serde(default)]
@@ -188,10 +191,11 @@ pub struct TrailingReturns {
 }
 
 /// Trailing returns at NAV (Net Asset Value)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TrailingReturnsNav {
     /// Year-to-date return
     #[serde(default)]
@@ -223,10 +227,11 @@ pub struct TrailingReturnsNav {
 }
 
 /// Category average trailing returns
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TrailingReturnsCat {
     /// Year-to-date return (category average)
     #[serde(default)]
@@ -266,10 +271,11 @@ pub struct TrailingReturnsCat {
 }
 
 /// Annual total returns by year
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AnnualTotalReturns {
     /// Annual returns for this fund
     #[serde(default)]
@@ -283,10 +289,11 @@ pub struct AnnualTotalReturns {
 }
 
 /// Single year's return data
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AnnualReturn {
     /// Year (e.g., "2024")
     #[serde(default)]
@@ -298,8 +305,9 @@ pub struct AnnualReturn {
 }
 
 /// Past quarterly returns
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PastQuarterlyReturns {
     /// Quarterly returns
     #[serde(default)]
@@ -307,10 +315,11 @@ pub struct PastQuarterlyReturns {
 }
 
 /// Risk overview statistics
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RiskOverviewStatistics {
     /// Risk statistics for various time periods
     #[serde(default)]
@@ -319,10 +328,11 @@ pub struct RiskOverviewStatistics {
 }
 
 /// Category average risk overview statistics
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RiskOverviewStatisticsCat {
     /// Category average risk statistics
     #[serde(default)]
@@ -331,10 +341,11 @@ pub struct RiskOverviewStatisticsCat {
 }
 
 /// Risk statistics for a specific time period
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RiskStatistic {
     /// Time period (e.g., "3y", "5y", "10y")
     #[serde(default)]
