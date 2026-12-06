@@ -154,7 +154,7 @@ impl FundamentalsProvider for YahooProvider {
     /// Derived from `defaultKeyStatistics` rather than a dedicated endpoint:
     /// Yahoo reports the current and prior-month settlement snapshots (with
     /// `shortRatio` as days-to-cover), so the default keyless route serves
-    /// short interest without an API key. Route to Polygon for deeper history.
+    /// short interest without an API key. Route to Massive for deeper history.
     async fn fetch_short_interest(
         &self,
         symbol: &str,

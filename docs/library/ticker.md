@@ -81,18 +81,18 @@ See [Multi-Provider Architecture](providers/index.md) for provider configuration
 
 ### Multi-Provider Configuration
 
-Multi-provider routing (Polygon, FMP, Alpha Vantage, etc.) is configured through
+Multi-provider routing (Massive, FMP, Alpha Vantage, etc.) is configured through
 [`ProvidersBuilder`](providers/index.md), not `TickerBuilder`. Pass the configured
 `Providers` to `providers.ticker()`:
 
-```rust no_run feature=polygon,fmp
+```rust no_run feature=massive,fmp
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
-    // Route quote to Polygon (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
+    // Route quote to Massive (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()

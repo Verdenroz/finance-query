@@ -94,7 +94,7 @@ pub(crate) async fn get_fails_to_deliver(
 /// GET /v2/filings/{symbol}/sections?accessionNumber=<str>&form=<ten-k|eight-k>
 ///
 /// Sectioned text of one filing. Routes through EDGAR (best-effort HTML
-/// extraction) or Polygon when configured.
+/// extraction) or Massive when configured.
 pub(crate) async fn get_filing_sections(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
@@ -131,7 +131,7 @@ pub(crate) async fn get_filing_sections(
 /// GET /v2/filings/{symbol}/risk-factors
 ///
 /// Risk factors extracted from this symbol's SEC filings. Routes through
-/// EDGAR (best-effort HTML extraction) or Polygon when configured.
+/// EDGAR (best-effort HTML extraction) or Massive when configured.
 pub(crate) async fn get_risk_factors(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,

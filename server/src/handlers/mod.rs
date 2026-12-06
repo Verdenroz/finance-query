@@ -139,7 +139,7 @@ pub(crate) fn api_routes() -> Router {
             "/filings/{symbol}/fails-to-deliver",
             get(filings::get_fails_to_deliver),
         )
-        // GET /v2/filings/{symbol}/risk-factors (EDGAR, falling back to Polygon)
+        // GET /v2/filings/{symbol}/risk-factors (EDGAR, falling back to Massive)
         .route(
             "/filings/{symbol}/risk-factors",
             get(filings::get_risk_factors),

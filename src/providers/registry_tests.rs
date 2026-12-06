@@ -49,9 +49,9 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::Yahoo => ProviderAdapter::capabilities(
             &finance_query_yahoo::providers::yahoo::YahooProvider::unauthenticated(),
         ),
-        #[cfg(feature = "polygon")]
-        Provider::Polygon => ProviderAdapter::capabilities(
-            &finance_query_polygon::providers::polygon::PolygonProvider,
+        #[cfg(feature = "massive")]
+        Provider::Massive => ProviderAdapter::capabilities(
+            &finance_query_massive::providers::massive::MassiveProvider,
         ),
         #[cfg(feature = "fmp")]
         Provider::Fmp => {

@@ -19,7 +19,7 @@ finance-query-base = { version = "=3.4.0", path = "crates/base" }
 finance-query-derive = { version = "=3.4.0", path = "crates/derive" }
 finance-query-backtesting = { version = "=3.4.0", path = "crates/backtesting" }
 finance-query-alphavantage = { version = "=3.4.0", path = "crates/alphavantage" }
-finance-query-polygon = { version = "=3.4.0", path = "crates/polygon" }
+finance-query-massive = { version = "=3.4.0", path = "crates/massive" }
 finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
 finance-query-coingecko = { version = "=3.4.0", path = "crates/coingecko" }
 finance-query-fred = { version = "=3.4.0", path = "crates/fred" }
@@ -110,7 +110,7 @@ finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: provider crates, each pulled in by its feature
 finance-query-alphavantage = { workspace = true, optional = true }
-finance-query-polygon = { workspace = true, optional = true }
+finance-query-massive = { workspace = true, optional = true }
 finance-query-fmp = { workspace = true, optional = true }
 finance-query-coingecko = { workspace = true, optional = true }
 finance-query-fred = { workspace = true, optional = true }
@@ -140,7 +140,7 @@ full = [
     "fred",
     "crypto",
     "alphavantage",
-    "polygon",
+    "massive",
     "fmp",
     "risk",
     "translation",
@@ -213,13 +213,15 @@ senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "
 fuzzing = ["finance-query-yahoo/fuzzing", "finance-query-congress?/fuzzing"]
 # Internal: unstable and outside semver. Exposes thin wrappers over internal
 # parsers to `benches/`; enabled by `bench-gate` only.
-bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-polygon?/bench-internals", "finance-query-congress?/bench-internals"]
+bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-massive?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["finance-query-base/sentiment"]
 # Enable Alpha Vantage financial data API
 alphavantage = ["dep:finance-query-alphavantage", "finance-query-types/alphavantage", "finance-query-base/alphavantage"]
-# Enable Polygon.io financial data API
-polygon = ["dep:finance-query-polygon", "finance-query-types/polygon", "finance-query-base/polygon"]
+# Enable Massive financial data API
+massive = ["dep:finance-query-massive", "finance-query-types/massive", "finance-query-base/massive"]
+# Former name of `massive`
+polygon = ["massive"]
 # Enable Financial Modeling Prep (FMP) financial data API
 fmp = ["dep:finance-query-fmp", "finance-query-types/fmp", "finance-query-base/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
@@ -236,7 +238,7 @@ translation-offline = ["translation", "reqwest/blocking", "finance-query-base/tr
 # feature whose representative work is pure-Rust compute or serde. HTTP-only
 # providers (alphavantage) hit the same public models already covered by the
 # wire parsers; translation-offline is excluded (native build).
-bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "polygon", "bench-internals"]
+bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "massive", "bench-internals"]
 
 [package.metadata.docs.rs]
 # Everything except `translation-offline`: docs.rs cannot afford the
@@ -249,7 +251,7 @@ features = [
     "fred",
     "crypto",
     "alphavantage",
-    "polygon",
+    "massive",
     "fmp",
     "risk",
     "translation",
@@ -313,7 +315,7 @@ required-features = ["translation-offline"]
 [[bench]]
 name = "soothfast"
 harness = false
-required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "crypto", "housetrades", "fmp", "polygon", "bench-internals"]
+required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "crypto", "housetrades", "fmp", "massive", "bench-internals"]
 
 [profile.release]
 opt-level = 3

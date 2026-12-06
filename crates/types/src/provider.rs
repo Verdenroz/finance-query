@@ -14,9 +14,9 @@ pub enum Provider {
     #[default]
     /// Yahoo Finance (always available).
     Yahoo,
-    /// Polygon.io (requires `polygon` feature).
-    #[cfg(feature = "polygon")]
-    Polygon,
+    /// Massive, formerly Polygon.io (requires `massive` feature).
+    #[cfg(feature = "massive")]
+    Massive,
     /// Financial Modeling Prep (requires `fmp` feature).
     #[cfg(feature = "fmp")]
     Fmp,
@@ -101,8 +101,8 @@ impl Provider {
     pub fn from_id_str(s: &str) -> Option<Self> {
         match s {
             "yahoo" => Some(Self::Yahoo),
-            #[cfg(feature = "polygon")]
-            "polygon" => Some(Self::Polygon),
+            #[cfg(feature = "massive")]
+            "massive" | "polygon" => Some(Self::Massive),
             #[cfg(feature = "fmp")]
             "fmp" => Some(Self::Fmp),
             #[cfg(feature = "alphavantage")]
@@ -156,8 +156,8 @@ impl Provider {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Yahoo => "yahoo",
-            #[cfg(feature = "polygon")]
-            Self::Polygon => "polygon",
+            #[cfg(feature = "massive")]
+            Self::Massive => "massive",
             #[cfg(feature = "fmp")]
             Self::Fmp => "fmp",
             #[cfg(feature = "alphavantage")]
@@ -201,8 +201,8 @@ impl Provider {
 
     pub(crate) const BUILT_IN: &'static [Self] = &[
         Self::Yahoo,
-        #[cfg(feature = "polygon")]
-        Self::Polygon,
+        #[cfg(feature = "massive")]
+        Self::Massive,
         #[cfg(feature = "fmp")]
         Self::Fmp,
         #[cfg(feature = "alphavantage")]
@@ -272,8 +272,8 @@ impl Provider {
                     | Capability::FUTURES
                     | Capability::COMMODITIES
             }
-            #[cfg(feature = "polygon")]
-            Self::Polygon => {
+            #[cfg(feature = "massive")]
+            Self::Massive => {
                 Capability::QUOTE
                     | Capability::CHART
                     | Capability::FUNDAMENTALS
@@ -455,7 +455,7 @@ impl crate::FrameEnum for Provider {
 
     const VARIANTS: &'static [&'static str] = &[
         "yahoo",
-        "polygon",
+        "massive",
         "fmp",
         "alphavantage",
         "coingecko",

@@ -2,7 +2,7 @@
 //!
 //! Requires the **`finra`** feature flag.
 //!
-//! `Ticker::short_volume()` previously needed Polygon. FINRA publishes the
+//! `Ticker::short_volume()` previously needed Massive. FINRA publishes the
 //! same daily aggregated short volume itself, free and without credentials,
 //! through the `otcMarket/regShoDaily` dataset — so routing `FUNDAMENTALS`
 //! here gives the method a keyless provider.

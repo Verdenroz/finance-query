@@ -1,7 +1,7 @@
 //! Forex (foreign exchange) market data models.
 //!
 //! Canonical public types for currency pair quotes and exchange rates,
-//! shared across Polygon, FMP, and Alpha Vantage providers.
+//! shared across Massive, FMP, and Alpha Vantage providers.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

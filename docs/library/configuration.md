@@ -331,7 +331,7 @@ API keys for each provider are read from environment variables:
 
 | Provider | Env var | Feature flag |
 |----------|---------|-------------|
-| Polygon.io | `POLYGON_API_KEY` | `polygon` |
+| Massive | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) | `massive` |
 | FMP | `FMP_API_KEY` | `fmp` |
 | Alpha Vantage | `ALPHAVANTAGE_API_KEY` | `alphavantage` |
 | FRED | `FRED_API_KEY` | `fred` |
@@ -341,13 +341,13 @@ API keys for each provider are read from environment variables:
 No manual init calls are needed — `TickerBuilder::build()` reads keys automatically.
 
 ```bash
-export POLYGON_API_KEY="your-polygon-key"
+export MASSIVE_API_KEY="your-massive-key"
 export FMP_API_KEY="your-fmp-key"
 ```
 
 ### Provider Selection
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers, Ticker};
 
 #[tokio::main]
@@ -356,9 +356,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     // Route specific capabilities to preferred providers (routing lives on Providers::builder)
-    // (requires the `polygon` and `fmp` features)
+    // (requires the `massive` and `fmp` features)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
@@ -379,7 +379,7 @@ See [Multi-Provider Architecture](providers/index.md) for the complete provider 
 - `requests_per_minute(provider, limit)` sets the key's request budget. Instances using the same key share one budget: the most recently built instance that sets it wins, and instances that leave it unset keep the current rate.
 - `endpoint(provider, origin)` sends the provider's requests to a compatible HTTPS service or a local HTTP fixture without changing process-wide settings. Credentials, query strings, paths and non-loopback HTTP origins are rejected, and page continuations cannot leave the origin.
 
-Both need an explicit key, and `build()` rejects them for a provider that is not configured or does not support them. Polygon, FMP and Alpha Vantage support both. FRED supports `endpoint` and keeps the key requirement. The keyless FiscalData, DefiLlama, CoinGecko and Nasdaq support `endpoint` alone and need no key; Alpha Vantage's mock serves `/query` and Nasdaq's serves `/api/...`; DefiLlama's protocol and stablecoin requests both go to the one origin.
+Both need an explicit key, and `build()` rejects them for a provider that is not configured or does not support them. Massive, FMP and Alpha Vantage support both. FRED supports `endpoint` and keeps the key requirement. The keyless FiscalData, DefiLlama, CoinGecko and Nasdaq support `endpoint` alone and need no key; Alpha Vantage's mock serves `/query` and Nasdaq's serves `/api/...`; DefiLlama's protocol and stablecoin requests both go to the one origin.
 
 Yahoo is keyless too, and its one origin serves every Yahoo host, so a mock must also serve `/v1/test/getcrumb`. EDGAR is keyless as well, and its one origin serves `www.sec.gov`, `data.sec.gov` and `efts.sec.gov` (their paths do not overlap). It still needs the contact email from `edgar::init` or `EDGAR_EMAIL`. Under an endpoint EDGAR does not share its CIK cache, follows no redirects and refuses other SEC hosts such as `xbrl.sec.gov`. Requests to an unknown Yahoo host fail rather than reach live Yahoo, and a redirect is never followed. `finance::fear_and_greed` reads alternative.me, which `endpoint` does not cover.
 
@@ -399,16 +399,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, std::env::var("POLYGON_API_KEY")?)
-        .requests_per_minute(Provider::Polygon, 300)
-        .route(Capability::CHART, [Provider::Polygon])
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, std::env::var("MASSIVE_API_KEY")?)
+        .requests_per_minute(Provider::Massive, 300)
+        .route(Capability::CHART, [Provider::Massive])
         .build()
         .await?;
     Ok(())

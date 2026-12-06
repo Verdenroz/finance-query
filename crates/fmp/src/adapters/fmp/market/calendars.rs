@@ -274,7 +274,7 @@ pub async fn fetch_market_calendar_response(
             })
             .collect(),
         // FMP serves neither; dispatch falls through to a provider that does
-        // (Polygon for holidays, Alpha Vantage for live status).
+        // (Massive for holidays, Alpha Vantage for live status).
         _ => {
             let operation = Operation::from_calendar(kind);
             return Err(crate::error::FinanceError::NotSupported {

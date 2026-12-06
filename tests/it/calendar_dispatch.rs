@@ -94,9 +94,9 @@ async fn fmp_serves_economic() {
     assert!(matches!(entries[0].detail, CalendarDetail::Economic { .. }));
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[tokio::test]
-async fn polygon_serves_market_holidays() {
+async fn massive_serves_market_holidays() {
     let mut server = Server::new_async().await;
     let mock = server
         .mock("GET", "/v1/marketstatus/upcoming")
@@ -109,11 +109,11 @@ async fn polygon_serves_market_holidays() {
         .create_async()
         .await;
     let providers = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, "calendar-fixture")
-        .endpoint(Provider::Polygon, server.url())
-        .requests_per_minute(Provider::Polygon, 600_000)
-        .route(Capability::CALENDAR, [Provider::Polygon])
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, "calendar-fixture")
+        .endpoint(Provider::Massive, server.url())
+        .requests_per_minute(Provider::Massive, 600_000)
+        .route(Capability::CALENDAR, [Provider::Massive])
         .build()
         .await
         .unwrap();

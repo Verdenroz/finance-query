@@ -57,6 +57,17 @@ fn the_documented_id_deserializes() {
     );
 }
 
+#[cfg(feature = "massive")]
+#[test]
+fn the_former_polygon_id_deserializes_to_massive() {
+    assert_eq!(Provider::from_id_str("polygon"), Some(Provider::Massive));
+    assert_eq!(
+        serde_json::from_str::<Provider>("\"polygon\"").unwrap(),
+        Provider::Massive
+    );
+    assert_eq!(json(Provider::Massive), "\"massive\"");
+}
+
 #[test]
 fn deserializes_from_inputs_that_cannot_borrow() {
     // from_str on an unescaped literal is the one shape that hands the

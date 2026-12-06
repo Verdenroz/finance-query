@@ -11,8 +11,8 @@
 mod alphavantage;
 #[cfg(feature = "fmp")]
 mod fmp;
-#[cfg(feature = "polygon")]
-mod polygon;
+#[cfg(feature = "massive")]
+mod massive;
 mod yahoo;
 
 use std::collections::BTreeMap;
@@ -101,12 +101,12 @@ fn table(provider: Provider, statement_type: StatementType) -> Table {
         (Provider::Fmp, StatementType::Balance) => fmp::BALANCE,
         #[cfg(feature = "fmp")]
         (Provider::Fmp, StatementType::CashFlow) => fmp::CASHFLOW,
-        #[cfg(feature = "polygon")]
-        (Provider::Polygon, StatementType::Income) => polygon::INCOME,
-        #[cfg(feature = "polygon")]
-        (Provider::Polygon, StatementType::Balance) => polygon::BALANCE,
-        #[cfg(feature = "polygon")]
-        (Provider::Polygon, StatementType::CashFlow) => polygon::CASHFLOW,
+        #[cfg(feature = "massive")]
+        (Provider::Massive, StatementType::Income) => massive::INCOME,
+        #[cfg(feature = "massive")]
+        (Provider::Massive, StatementType::Balance) => massive::BALANCE,
+        #[cfg(feature = "massive")]
+        (Provider::Massive, StatementType::CashFlow) => massive::CASHFLOW,
         #[cfg(feature = "alphavantage")]
         (Provider::AlphaVantage, StatementType::Income) => alphavantage::INCOME,
         #[cfg(feature = "alphavantage")]
@@ -117,15 +117,15 @@ fn table(provider: Provider, statement_type: StatementType) -> Table {
     }
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 fn derived(provider: Provider, statement_type: StatementType, metrics: &Metrics) -> Metrics {
     match (provider, statement_type) {
-        (Provider::Polygon, StatementType::Income) => polygon::derive_net_income(metrics),
+        (Provider::Massive, StatementType::Income) => massive::derive_net_income(metrics),
         _ => Metrics::new(),
     }
 }
 
-#[cfg(not(feature = "polygon"))]
+#[cfg(not(feature = "massive"))]
 fn derived(_: Provider, _: StatementType, _: &Metrics) -> Metrics {
     Metrics::new()
 }
@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(out["fooBar"]["2024-09-30"], 1.0);
     }
 
-    #[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
+    #[cfg(any(feature = "fmp", feature = "massive", feature = "alphavantage"))]
     fn assert_table_is_canonical(name: &str, statement_type: StatementType, table: Table) {
         let vocabulary = vocabulary(statement_type);
         let mut sources = BTreeSet::new();
@@ -372,22 +372,22 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "polygon")]
-    mod polygon {
+    #[cfg(feature = "massive")]
+    mod massive {
         use super::*;
 
         #[test]
         fn tables_are_canonical() {
             for statement_type in STATEMENTS {
-                let table = table(Provider::Polygon, statement_type);
-                assert_table_is_canonical("polygon", statement_type, table);
+                let table = table(Provider::Massive, statement_type);
+                assert_table_is_canonical("massive", statement_type, table);
             }
         }
 
         #[test]
         fn net_income_is_consolidated_less_noncontrolling_interest() {
             let out = canonicalize(
-                Provider::Polygon,
+                Provider::Massive,
                 StatementType::Income,
                 metrics(&[
                     (
@@ -424,7 +424,7 @@ mod tests {
         #[test]
         fn net_income_without_noncontrolling_interest_is_consolidated() {
             let out = canonicalize(
-                Provider::Polygon,
+                Provider::Massive,
                 StatementType::Income,
                 metrics(&[("consolidated_net_income_loss", &[("2024-09-30", 93.7)])]),
             );
@@ -434,7 +434,7 @@ mod tests {
         #[test]
         fn net_income_is_omitted_without_consolidated() {
             let out = canonicalize(
-                Provider::Polygon,
+                Provider::Massive,
                 StatementType::Income,
                 metrics(&[("noncontrolling_interest", &[("2024-09-30", 10.0)])]),
             );

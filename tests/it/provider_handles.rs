@@ -7,7 +7,7 @@
 
 /// `Discovery` and `MarketCalendar` need a keyed-provider feature (see the
 /// re-export gates in `src/lib.rs`); the keyed set here satisfies both.
-#[cfg(any(feature = "fmp", feature = "polygon", feature = "alphavantage"))]
+#[cfg(any(feature = "fmp", feature = "massive", feature = "alphavantage"))]
 #[allow(dead_code)]
 fn _verify_market_wide_handles(providers: &finance_query::Providers) {
     let _disco: finance_query::Discovery = providers.discovery();

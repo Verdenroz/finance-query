@@ -169,7 +169,7 @@ fn doc_block_line_307() {
 }
 
 // line 350: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_350() {
@@ -181,9 +181,9 @@ fn doc_block_line_350() {
         let ticker = Ticker::new("AAPL").await?;
 
         // Route specific capabilities to preferred providers (routing lives on Providers::builder)
-        // (requires the `polygon` and `fmp` features)
+        // (requires the `massive` and `fmp` features)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
@@ -211,7 +211,7 @@ fn doc_block_line_388() {
 }
 
 // line 402: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_402() {
@@ -220,10 +220,10 @@ fn doc_block_line_402() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .providers([Provider::Polygon])
-            .api_key(Provider::Polygon, std::env::var("POLYGON_API_KEY")?)
-            .requests_per_minute(Provider::Polygon, 300)
-            .route(Capability::CHART, [Provider::Polygon])
+            .providers([Provider::Massive])
+            .api_key(Provider::Massive, std::env::var("MASSIVE_API_KEY")?)
+            .requests_per_minute(Provider::Massive, 300)
+            .route(Capability::CHART, [Provider::Massive])
             .build()
             .await?;
         Ok(())

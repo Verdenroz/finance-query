@@ -12,12 +12,12 @@ fn doc_block_line_72() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            // Route quotes to Polygon first, Yahoo as fallback
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            // Route quotes to Massive first, Yahoo as fallback
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             // Route fundamentals to FMP first, Yahoo as fallback
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
-            // Route corporate (news, recommendations) to Polygon only
-            .route(Capability::CORPORATE, [Provider::Polygon])
+            // Route corporate (news, recommendations) to Massive only
+            .route(Capability::CORPORATE, [Provider::Massive])
             .fetch(Fetch::Sequential)
             .build()
             .await?;
@@ -27,7 +27,7 @@ fn doc_block_line_72() {
 }
 
 // line 171: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_171() {
@@ -35,17 +35,17 @@ fn doc_block_line_171() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Sequential: try Polygon, then Yahoo if Polygon fails
+        // Sequential: try Massive, then Yahoo if Massive fails
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;
         let ticker = providers.ticker("AAPL").build().await?;
 
-        // Parallel: race Polygon against Yahoo, use whichever responds first
+        // Parallel: race Massive against Yahoo, use whichever responds first
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Parallel)
             .build()
             .await?;
@@ -85,7 +85,7 @@ fn doc_block_line_264() {
 }
 
 // line 347: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_347() {
@@ -94,7 +94,7 @@ fn doc_block_line_347() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;

@@ -27,7 +27,7 @@ fn doc_block_line_61() {
 }
 
 // line 94: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_94() {
@@ -35,9 +35,9 @@ fn doc_block_line_94() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Route quote to Polygon, fall back to Yahoo (routing lives on Providers::builder)
+        // Route quote to Massive, fall back to Yahoo (routing lives on Providers::builder)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;

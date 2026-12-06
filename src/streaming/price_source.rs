@@ -8,7 +8,7 @@ use super::yahoo::YahooStreamSource;
 
 /// Which upstream backend a [`PriceStream`] connects to.
 ///
-/// Yahoo multiplexes every asset class onto one connection; Polygon runs a
+/// Yahoo multiplexes every asset class onto one connection; Massive runs a
 /// separate cluster per asset class, so its variant carries the class to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -16,10 +16,10 @@ pub enum PriceSource {
     /// Yahoo Finance WebSocket — keyless, all asset classes (default).
     #[default]
     Yahoo,
-    /// Polygon.io real-time cluster for one asset class. Requires the
-    /// `polygon` feature and the `POLYGON_API_KEY` environment variable set.
-    #[cfg(feature = "polygon")]
-    Polygon(crate::streaming::AssetClass),
+    /// Massive real-time cluster for one asset class. Requires the
+    /// `massive` feature and the `MASSIVE_API_KEY` environment variable set.
+    #[cfg(feature = "massive")]
+    Massive(crate::streaming::AssetClass),
 }
 
 /// Builder for creating price streams with custom configuration
@@ -46,13 +46,13 @@ impl PriceStreamBuilder {
     /// # Example
     ///
     /// ```no_run
-    /// # #[cfg(feature = "polygon")]
+    /// # #[cfg(feature = "massive")]
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// use finance_query::streaming::{AssetClass, PriceSource, PriceStreamBuilder};
     ///
     /// let stream = PriceStreamBuilder::new()
     ///     .symbols(["BTC-USD"])
-    ///     .source(PriceSource::Polygon(AssetClass::Crypto))
+    ///     .source(PriceSource::Massive(AssetClass::Crypto))
     ///     .build()
     ///     .await?;
     /// # Ok(())
@@ -103,8 +103,8 @@ impl PriceStreamBuilder {
     pub async fn build(self) -> StreamResult<PriceStream> {
         let source: Arc<dyn StreamSource<PriceUpdate>> = match self.source {
             PriceSource::Yahoo => Arc::new(YahooStreamSource),
-            #[cfg(feature = "polygon")]
-            PriceSource::Polygon(class) => Arc::new(super::polygon::PolygonPriceSource::new(class)),
+            #[cfg(feature = "massive")]
+            PriceSource::Massive(class) => Arc::new(super::massive::MassivePriceSource::new(class)),
         };
         let reconnect =
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);
