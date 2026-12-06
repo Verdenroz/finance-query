@@ -143,7 +143,6 @@ fn run_rayon_on_this_thread() {
 /// Deterministic synthetic OHLCV candles. `Candle` is `#[non_exhaustive]`
 /// outside the crate, so construct via `serde_json` (matches benches/backtesting.rs).
 fn synthetic_candles(n: usize) -> Vec<Candle> {
-    run_rayon_on_this_thread();
     let closes = synthetic_closes(n);
     closes
         .iter()
@@ -857,6 +856,13 @@ fn backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     (config, synthetic_candles(1000))
 }
 
+/// `backtest_inputs` for the items that reach the engine's rayon paths.
+#[fixture]
+fn inline_rayon_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
+    run_rayon_on_this_thread();
+    backtest_inputs()
+}
+
 /// Sized variant of `backtest_inputs` — candle count scales with `n`, config fixed.
 fn backtest_inputs_sized(n: usize) -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
@@ -886,7 +892,7 @@ fn bt_sma_crossover(input: &(BacktestConfig, Vec<Candle>)) {
 /// triggers the engine's parallel indicator-computation path (threshold 4).
 #[bench(
     group = "backtesting",
-    setup = backtest_inputs,
+    setup = inline_rayon_backtest_inputs,
     covers = "finance_query::backtesting::StrategyBuilder::build"
 )]
 fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
@@ -909,7 +915,7 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
 
 #[bench(
     group = "backtesting",
-    setup = backtest_inputs,
+    setup = inline_rayon_backtest_inputs,
     covers = "finance_query::backtesting::GridSearch::run"
 )]
 fn bt_grid_search(input: &(BacktestConfig, Vec<Candle>)) {
@@ -1038,7 +1044,7 @@ fn bt_fractional_kelly_sizing(input: &(BacktestConfig, Vec<Candle>)) {
 
 #[bench(
     group = "backtesting",
-    setup = backtest_inputs,
+    setup = inline_rayon_backtest_inputs,
     covers = "finance_query::backtesting::GridSearch::run_pareto"
 )]
 fn bt_grid_pareto(input: &(BacktestConfig, Vec<Candle>)) {
@@ -1145,7 +1151,7 @@ fn bt_portfolio_3_symbols(input: &(PortfolioConfig, Vec<SymbolData>)) {
 
 #[bench(
     group = "backtesting",
-    setup = backtest_inputs,
+    setup = inline_rayon_backtest_inputs,
     alloc = 3000,
     covers = "finance_query::backtesting::WalkForwardConfig::run"
 )]
@@ -1225,7 +1231,7 @@ fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
 
 #[bench(
     group = "backtesting",
-    setup = backtest_inputs,
+    setup = inline_rayon_backtest_inputs,
     alloc = 130,
     covers = "finance_query::backtesting::StrategyBuilder::regime_filter"
 )]
