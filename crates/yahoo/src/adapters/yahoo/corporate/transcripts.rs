@@ -4,10 +4,10 @@
 //! Supports fetching by symbol with optional quarter/year filters.
 
 use crate::adapters::yahoo::client::YahooClient;
+use crate::adapters::yahoo::wire::QuoteTypeResponse;
 use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
-use crate::models::quote::quote_type::QuoteTypeResponse;
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
 
 /// Fetch earnings call transcript by event ID and company ID (low-level)

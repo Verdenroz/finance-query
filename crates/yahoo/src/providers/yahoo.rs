@@ -116,8 +116,7 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<Vec<(String, crate::models::chart::spark::Spark)>> {
-        use crate::models::chart::spark::Spark;
-        use crate::models::chart::spark::response::SparkResponse;
+        use crate::adapters::yahoo::wire::SparkResponse;
 
         let json = crate::adapters::yahoo::quote::spark::fetch(
             &*self.client().await?,
@@ -131,8 +130,7 @@ impl ChartProvider for YahooProvider {
         let mut out = Vec::new();
         if let Some(results) = spark_response.spark.result {
             for result in &results {
-                if let Some(spark) = Spark::from_response(
-                    result,
+                if let Some(spark) = result.into_spark(
                     Some(interval.as_str().to_string()),
                     Some(range.as_str().to_string()),
                 ) {

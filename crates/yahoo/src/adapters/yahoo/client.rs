@@ -366,7 +366,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json: serde_json::Value = response.json().await?;
 
-        let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
+        let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
@@ -452,7 +452,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json: serde_json::Value = response.json().await?;
 
-        let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
+        let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
@@ -534,7 +534,7 @@ impl YahooClient {
         limit: u32,
     ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
         use crate::adapters::yahoo::endpoints::api;
-        use crate::models::corporate::recommendation::response::RecommendationResponse;
+        use crate::adapters::yahoo::wire::RecommendationResponse;
 
         crate::adapters::yahoo::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching similar quotes for: {}", symbol);

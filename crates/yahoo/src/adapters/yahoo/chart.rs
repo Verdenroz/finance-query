@@ -510,8 +510,8 @@ pub(crate) fn parse_chart_data(
 ) -> Result<crate::models::chart::Chart> {
     use crate::Provider;
 
-    let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
-        .map_err(FinanceError::from)?;
+    let chart_response =
+        crate::adapters::yahoo::wire::ChartResponse::from_json(json).map_err(FinanceError::from)?;
     let results = chart_response
         .chart
         .result
@@ -598,7 +598,7 @@ pub async fn fetch_events(
     client: &YahooClient,
     symbol: &str,
 ) -> Result<crate::models::chart::events::ChartEvents> {
-    use crate::models::chart::response::ChartResponse;
+    use crate::adapters::yahoo::wire::ChartResponse;
 
     let json = fetch(client, symbol, Interval::OneDay, TimeRange::Max).await?;
     let chart_response = ChartResponse::from_json(json).map_err(FinanceError::from)?;
