@@ -3,9 +3,8 @@ use std::time::Duration;
 
 use super::PolygonBookSource;
 use crate::streaming::book::OrderBookUpdate;
-use crate::streaming::client::StreamResult;
 use crate::streaming::handle::{RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle};
-use crate::streaming::source::ReconnectConfig;
+use crate::streaming::source::{ReconnectConfig, StreamResult};
 
 /// Channel capacity — book updates are large but less frequent than prints.
 const CHANNEL_CAPACITY: usize = 1024;

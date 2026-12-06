@@ -5,11 +5,8 @@ mod alerts;
 mod batch;
 #[cfg(feature = "polygon")]
 pub(crate) mod book;
-pub(crate) mod client;
 #[cfg(all(test, feature = "dataframe"))]
 mod dataframe_tests;
-#[cfg(feature = "fred")]
-mod economic;
 pub(crate) mod handle;
 mod news;
 #[cfg(feature = "polygon")]
@@ -28,12 +25,10 @@ pub use alerts::{
 pub use batch::{Batched, StreamBatchExt};
 #[cfg(feature = "polygon")]
 pub use book::{BookLevel, OrderBookUpdate};
-pub use client::{PriceStream, StreamResult};
-#[cfg(feature = "fred")]
-pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
 #[cfg(feature = "polygon")]
 pub use options::{Greeks, OptionContractUpdate};
+pub use source::StreamResult;
 #[cfg(feature = "polygon")]
 pub use trades::TradeTick;
 pub use update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};

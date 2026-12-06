@@ -40,12 +40,18 @@
 //! ```
 
 pub use finance_query_base::streaming::*;
-pub(crate) use finance_query_base::support::streaming::{client, source, update, yahoo};
+pub(crate) use finance_query_base::support::streaming::{handle, source, update, yahoo};
 
 #[cfg(feature = "polygon")]
 use finance_query_polygon::streaming::polygon;
+mod client;
+#[cfg(feature = "fred")]
+mod economic;
 mod price_source;
 
+pub use client::PriceStream;
+#[cfg(feature = "fred")]
+pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 #[cfg(feature = "polygon")]
 pub use polygon::{
     AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
