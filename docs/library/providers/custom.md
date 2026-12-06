@@ -90,6 +90,49 @@ Response models are `#[non_exhaustive]`, so a struct literal does not compile ou
 
 `Options` has a constructor in place of public fields: `Options::from_contracts(symbol, expiration_dates, calls, puts)`.
 
+`Dividend` takes `..Dividend::default()` as its base like the other models. `ChartEvents::from_parts(dividends, splits, capital_gains)` wraps the three lists a `CorporateProvider` returns from `fetch_events`.
+
+## Reading the builder's options
+
+`ProvidersBuilder::api_key`, `endpoint` and `requests_per_minute` apply to a custom provider by its id, the same as to a built-in one. The provider reads them with `ProviderOptions::current` inside a fetch method:
+
+```rust no_run
+use finance_query::{
+    FinanceError, ForexProvider, ForexQuote, Provider, ProviderCore, ProviderOptions, Result,
+    async_trait, init,
+};
+
+struct Desk;
+
+impl ProviderCore for Desk {
+    fn id(&self) -> Provider {
+        Provider::custom("desk")
+    }
+}
+
+#[async_trait]
+impl ForexProvider for Desk {
+    async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
+        let options = ProviderOptions::current(self.id());
+        let Some(key) = options.api_key else {
+            return Err(FinanceError::AuthenticationFailed {
+                context: "the desk needs an API key".to_string(),
+            });
+        };
+        let origin = options.endpoint.as_deref().unwrap_or("https://rates.example");
+        // call `{origin}/{from}{to}` with `key`, within `options.requests_per_minute`
+        Ok(init!(ForexQuote {
+            symbol: format!("{from}{to}"),
+            ..ForexQuote::default()
+        }))
+    }
+}
+```
+
+The builder rejects an endpoint or budget for a provider whose `ProviderAdapter::accepts_endpoint` or `accepts_request_budget` returns `false`, so override whichever the provider honours. A custom provider needs no API key for an endpoint or budget; the key is `None` when none was set. The library does not enforce the budget: the provider paces its own requests.
+
+`ProviderOptions::current` returns empty options outside a fetch, so read it per call rather than caching it in the adapter. [`examples/custom-provider`](https://github.com/Verdenroz/finance-query/tree/master/examples/custom-provider) has a `RateDesk` provider and tests for each setting.
+
 ## What is stable
 
 Within a major version:
