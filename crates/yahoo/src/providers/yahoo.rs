@@ -292,7 +292,7 @@ impl FundamentalsProvider for YahooProvider {
 
     /// Derived from `upgradeDowngradeHistory`, the same module
     /// `Ticker::grading_history()` surfaces.
-    async fn fetch_grading_history(
+    async fn fetch_grading_actions(
         &self,
         symbol: &str,
     ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
@@ -885,10 +885,7 @@ impl IndicesProvider for YahooProvider {
     /// Derived from the generic quote endpoint rather than a dedicated index
     /// endpoint: Yahoo resolves index symbols (`^GSPC`) the same way it
     /// resolves equities, so the default keyless route serves index quotes.
-    async fn fetch_indices_quote(
-        &self,
-        symbol: &str,
-    ) -> Result<crate::models::indices::IndexQuote> {
+    async fn fetch_index_quote(&self, symbol: &str) -> Result<crate::models::indices::IndexQuote> {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
@@ -915,7 +912,7 @@ impl CommoditiesProvider for YahooProvider {
     /// Derived from the generic quote endpoint: Yahoo resolves commodity
     /// futures symbols (`GC=F`) the same way it resolves equities. `unit`
     /// stays unset, matching FMP's own commodity mapping.
-    async fn fetch_commodities_quote(
+    async fn fetch_commodity_quote(
         &self,
         symbol: &str,
     ) -> Result<crate::models::commodities::CommodityQuote> {

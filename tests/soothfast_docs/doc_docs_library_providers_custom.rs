@@ -62,3 +62,39 @@ fn doc_block_line_22() {
         Ok(())
     }
 }
+
+// line 99: compile-only (no_run)
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_99() {
+    use finance_query::{
+        FinanceError, ForexProvider, ForexQuote, Provider, ProviderCore, ProviderOptions, Result,
+        async_trait, init,
+    };
+
+    struct Desk;
+
+    impl ProviderCore for Desk {
+        fn id(&self) -> Provider {
+            Provider::custom("desk")
+        }
+    }
+
+    #[async_trait]
+    impl ForexProvider for Desk {
+        async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
+            let options = ProviderOptions::current(self.id());
+            let Some(key) = options.api_key else {
+                return Err(FinanceError::AuthenticationFailed {
+                    context: "the desk needs an API key".to_string(),
+                });
+            };
+            let origin = options.endpoint.as_deref().unwrap_or("https://rates.example");
+            // call `{origin}/{from}{to}` with `key`, within `options.requests_per_minute`
+            Ok(init!(ForexQuote {
+                symbol: format!("{from}{to}"),
+                ..ForexQuote::default()
+            }))
+        }
+    }
+}

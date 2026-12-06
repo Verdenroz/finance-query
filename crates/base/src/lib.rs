@@ -127,8 +127,8 @@ pub use providers::{
     OptionsProvider, ProviderAdapter, ProviderCore, ProviderSet, QuoteProvider, Routes,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderPage,
-    RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 
 /// The attribute every capability trait implementation needs.

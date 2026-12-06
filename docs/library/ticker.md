@@ -876,7 +876,7 @@ See [Risk Analytics](risk.md) for the full `RiskSummary` field reference and sta
 
 ## Recommendations
 
-Get similar stocks and analyst recommendations:
+Get similar stocks:
 
 ```rust capture-output
 #[tokio::main]
