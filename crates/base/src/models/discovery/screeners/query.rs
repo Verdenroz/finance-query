@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 /// deserializing a request body takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
+#[non_exhaustive]
 pub enum QuoteType {
     /// Equity (stocks) — use [`EquityScreenerQuery`] with [`EquityField`] conditions.
     #[default]
