@@ -5,118 +5,9 @@
 /// (equity, ETF, mutual fund, index, future, currency, cryptocurrency).
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::constants::Region;
 use crate::error::Result;
-use serde::{Deserialize, Serialize};
-use std::fmt;
+pub(crate) use crate::models::discovery::lookup::LookupOptions;
 use tracing::info;
-
-/// Asset types available for lookup
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-#[non_exhaustive]
-pub enum LookupType {
-    /// All asset types
-    #[default]
-    All,
-    /// Stocks/equities
-    Equity,
-    /// Mutual funds
-    #[serde(rename = "mutualfund")]
-    MutualFund,
-    /// Exchange-traded funds
-    #[serde(rename = "etf")]
-    Etf,
-    /// Market indices
-    Index,
-    /// Futures contracts
-    Future,
-    /// Fiat currencies
-    Currency,
-    /// Cryptocurrencies
-    Cryptocurrency,
-}
-
-impl fmt::Display for LookupType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            LookupType::All => write!(f, "all"),
-            LookupType::Equity => write!(f, "equity"),
-            LookupType::MutualFund => write!(f, "mutualfund"),
-            LookupType::Etf => write!(f, "etf"),
-            LookupType::Index => write!(f, "index"),
-            LookupType::Future => write!(f, "future"),
-            LookupType::Currency => write!(f, "currency"),
-            LookupType::Cryptocurrency => write!(f, "cryptocurrency"),
-        }
-    }
-}
-
-/// Lookup configuration options
-#[derive(Debug, Clone)]
-pub struct LookupOptions {
-    /// Asset type to search for (default: All)
-    pub lookup_type: LookupType,
-    /// Maximum number of results (default: 25)
-    pub count: u32,
-    /// Include logo URLs by fetching from quotes endpoint (default: false)
-    /// Note: This requires an additional API call for symbols returned
-    pub include_logo: bool,
-    /// Include pricing data (default: true)
-    pub fetch_pricing_data: bool,
-    /// Region for language/region settings. If None, uses client default.
-    pub region: Option<Region>,
-}
-
-impl Default for LookupOptions {
-    fn default() -> Self {
-        Self {
-            lookup_type: LookupType::All,
-            count: 25,
-            include_logo: false,
-            fetch_pricing_data: true,
-            region: None,
-        }
-    }
-}
-
-impl LookupOptions {
-    /// Create new lookup options with defaults
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Set the asset type to look up
-    pub fn lookup_type(mut self, lookup_type: LookupType) -> Self {
-        self.lookup_type = lookup_type;
-        self
-    }
-
-    /// Set maximum number of results
-    pub fn count(mut self, count: u32) -> Self {
-        self.count = count;
-        self
-    }
-
-    /// Enable or disable logo URL fetching
-    /// Note: When enabled, an additional API call is made to fetch logos
-    pub fn include_logo(mut self, include: bool) -> Self {
-        self.include_logo = include;
-        self
-    }
-
-    /// Enable or disable pricing data
-    pub fn fetch_pricing_data(mut self, fetch: bool) -> Self {
-        self.fetch_pricing_data = fetch;
-        self
-    }
-
-    /// Set region for language/localization settings
-    pub fn region(mut self, region: Region) -> Self {
-        self.region = Some(region);
-        self
-    }
-}
 
 /// Fetch and parse lookup results in a single pass over the body.
 ///
@@ -275,6 +166,7 @@ async fn enrich_with_logos(
 mod tests {
     use super::*;
     use crate::config::ClientConfig;
+    use crate::models::discovery::lookup::LookupType;
 
     #[test]
     fn lookup_results_parse_from_bytes() {

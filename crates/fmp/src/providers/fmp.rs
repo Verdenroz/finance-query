@@ -184,7 +184,7 @@ impl FundamentalsProvider for FmpProvider {
         &self,
         symbol: &str,
         frequency: crate::Frequency,
-    ) -> Result<Vec<crate::finance::AnalystEstimate>> {
+    ) -> Result<Vec<crate::models::fundamentals::AnalystEstimate>> {
         let estimates = crate::adapters::fmp::fundamentals::estimates::analyst_estimates(
             symbol,
             frequency.into(),
@@ -197,7 +197,7 @@ impl FundamentalsProvider for FmpProvider {
     async fn fetch_analyst_recommendations(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::finance::AnalystRecommendation>> {
+    ) -> Result<Vec<crate::models::fundamentals::AnalystRecommendation>> {
         let recommendations =
             crate::adapters::fmp::fundamentals::estimates::analyst_recommendations(symbol).await?;
         Ok(recommendations.into_iter().map(Into::into).collect())
@@ -277,7 +277,7 @@ impl FilingsProvider for FmpProvider {
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::finance::InsiderTransaction>> {
+    ) -> Result<Vec<crate::models::corporate::insider_trade::InsiderTransaction>> {
         let trades =
             crate::adapters::fmp::corporate::insider_trading::insider_trading(symbol, limit)
                 .await?;

@@ -2,7 +2,8 @@
 
 use crate::Frequency;
 use crate::error::Result;
-use crate::finance::{AnalystEstimate, AnalystRecommendation, InsiderTransaction};
+use crate::models::corporate::insider_trade::InsiderTransaction;
+use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
 use crate::providers::fmp::FmpProvider;
 use crate::providers::{
     Capability, Fetch, Operation, Provider, ProviderAdapter, ProviderSet, Routes,
