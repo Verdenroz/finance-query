@@ -167,7 +167,7 @@ dataframe = ["dep:polars", "finance-query-types/dataframe", "finance-query-backt
 # Enable technical analysis indicators
 indicators = ["finance-query-types/indicators", "finance-query-base/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
-backtesting = ["indicators", "dep:finance-query-backtesting", "finance-query-base/backtesting"]
+backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
 fred = ["dep:finance-query-fred", "finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
