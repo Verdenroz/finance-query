@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// Provider-reported stock identity and listing lifecycle.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -36,6 +37,7 @@ pub struct StockListing {
 
 /// A ticker a security started trading under on a date.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -49,6 +51,7 @@ pub struct TickerChange {
 
 /// An open-ended provider stock-type code.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

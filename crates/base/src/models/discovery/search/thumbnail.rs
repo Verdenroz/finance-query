@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Thumbnail image with multiple resolutions
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -18,6 +19,7 @@ pub struct NewsThumbnail {
 
 /// Individual thumbnail resolution
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

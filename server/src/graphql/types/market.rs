@@ -19,7 +19,7 @@ pub struct GqlTrendingQuote {
 /// Fear & Greed index response, mirroring `finance_query::models::sentiment::FearAndGreed`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlFearAndGreed {
     pub value: Option<i32>,
     pub classification: Option<String>,
@@ -50,7 +50,7 @@ pub struct GqlMarketSummaryQuote {
 /// `types/sector.rs`, which is a nested field on Yahoo-only `finance::sector`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlMarketSectorPerformance {
     pub sector: String,
     pub exchange: Option<String>,
@@ -61,7 +61,7 @@ pub struct GqlMarketSectorPerformance {
 /// `Providers::market()`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlMarketSectorPe {
     pub sector: String,
     pub exchange: Option<String>,

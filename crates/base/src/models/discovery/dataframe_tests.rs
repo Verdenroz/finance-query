@@ -71,7 +71,7 @@ fn listing_frames() {
 
 #[test]
 fn symbol_match_and_details_columns() {
-    let matches: Vec<SymbolMatch> = parse(json!([{"symbol": "BTC", "market_cap_rank": 1}]));
+    let matches: Vec<SymbolMatch> = parse(json!([{"symbol": "BTC", "marketCapRank": 1}]));
     assert_eq!(
         columns(&SymbolMatch::vec_to_dataframe(&matches).unwrap()),
         [
@@ -116,7 +116,7 @@ fn exchange_and_screener_match_columns() {
         ]
     );
 
-    let matches: Vec<ScreenerMatch> = parse(json!([{"symbol": "AAPL", "is_etf": false}]));
+    let matches: Vec<ScreenerMatch> = parse(json!([{"symbol": "AAPL", "isEtf": false}]));
     let cols = columns(&ScreenerMatch::vec_to_dataframe(&matches).unwrap());
     assert_eq!(cols.len(), 13);
     assert!(cols.contains(&"beta:f64".to_string()));

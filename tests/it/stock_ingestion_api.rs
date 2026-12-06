@@ -614,13 +614,13 @@ fn stock_ingestion_compatibility_with_older_serialized_models() {
         serde_json::from_value(json!({"symbol":"AAPL"})).unwrap();
     let value = serde_json::to_value(profile).unwrap();
     assert!(value.get("cik").is_none());
-    assert!(value.get("ipo_date").is_none());
+    assert!(value.get("ipoDate").is_none());
     let details: finance_query::SymbolDetails =
         serde_json::from_value(json!({"symbol":"AAPL"})).unwrap();
     assert!(
         serde_json::to_value(details)
             .unwrap()
-            .get("composite_figi")
+            .get("compositeFigi")
             .is_none()
     );
     assert!(StockListingRequest::new("2020-02-30", true).is_err());

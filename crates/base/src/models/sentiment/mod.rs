@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 /// Unlike [`FearAndGreed`] (a market-wide 0—100 gauge from Alternative.me),
 /// this reflects news sentiment for a specific stock.
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

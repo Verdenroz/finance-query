@@ -120,6 +120,7 @@ pub struct GqlLookupResults {
 /// Reference detail for one symbol, provider-routed (Capability::DISCOVERY).
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlSymbolDetails {
     pub symbol: String,
     pub name: Option<String>,

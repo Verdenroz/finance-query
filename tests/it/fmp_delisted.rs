@@ -70,8 +70,8 @@ async fn fmp_delisted_listing_status_reads_one_page_and_preserves_dates_and_reus
     assert_eq!(result[99].ipo_date, None);
     assert_eq!(result[99].delisted_date, None);
     let encoded = serde_json::to_value(&result[98]).unwrap();
-    assert_eq!(encoded["ipo_date"], "2009-02-03");
-    assert_eq!(encoded["delisted_date"], "2025-06-07");
+    assert_eq!(encoded["ipoDate"], "2009-02-03");
+    assert_eq!(encoded["delistedDate"], "2025-06-07");
     assert_eq!(client.listing_status(false).await.unwrap().len(), 100);
     first.assert_async().await;
     second.assert_async().await;
@@ -127,6 +127,6 @@ fn old_symbol_json_remains_readable_without_dates() {
     assert!(row.ipo_date.is_none());
     assert!(row.delisted_date.is_none());
     let encoded = serde_json::to_value(row).unwrap();
-    assert!(encoded.get("ipo_date").is_none());
-    assert!(encoded.get("delisted_date").is_none());
+    assert!(encoded.get("ipoDate").is_none());
+    assert!(encoded.get("delistedDate").is_none());
 }

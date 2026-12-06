@@ -33,6 +33,7 @@ pub enum CalendarKind {
 ///
 /// The `kind`-specific payload lives in [`MarketCalendarEntry::detail`].
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct MarketCalendarEntry {
     /// Ticker symbol. `None` for economic releases, which are market-wide.
@@ -57,6 +58,7 @@ impl MarketCalendarEntry {
 
 /// The event-specific payload of a [`MarketCalendarEntry`].
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all_fields = "camelCase")]
 #[non_exhaustive]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CalendarDetail {
