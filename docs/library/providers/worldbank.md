@@ -92,7 +92,7 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md), th
 | `series_id` | The string you passed in |
 | `title` | Indicator name and country, e.g. `"GDP (current US$) — United States"` |
 | `units` | The API's `unit` field when it is populated (usually empty — most indicators state their unit in the title) |
-| `frequency` | `"Annual"`, `"Quarterly"`, or `"Monthly"`, inferred from the period labels |
+| `frequency` | `Annual`, `Quarterly`, or `Monthly`, inferred from the period labels |
 | `observations` | Chronological (oldest first), with `value: None` for periods the World Bank has no figure for |
 <!-- /soothfast:bind -->
 
