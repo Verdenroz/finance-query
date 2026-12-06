@@ -12,6 +12,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-06
+
+Tool parameters and results follow the library's 4.0 names and units. The
+tool set and tool names are unchanged.
+
+### Changed
+
+- **`run_backtest` parameters are renamed** with no aliases:
+  `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct`,
+  `maintenance_margin_pct`, `stop_loss_pct`, `take_profit_pct` and
+  `trailing_stop_pct` become `*_rate`, `position_size_pct` becomes
+  `position_size_fraction`, and the sizing `risk_pct` and `target_vol_pct`
+  become `risk_fraction` and `target_vol`. Values are unchanged (#914).
+- **`run_backtest` results are fractions.** `total_return_pct`,
+  `annualized_return_pct`, `avg_trade_return_pct`, `avg_win_pct`,
+  `avg_loss_pct` and `return_pct` are `total_return`, `annualized_return`,
+  `avg_trade_return`, `avg_win_return`, `avg_loss_return` and `net_return`,
+  with values 100 times smaller. `max_drawdown_pct`, `drawdown_pct` and
+  `time_in_market_pct` are `max_drawdown`, `drawdown` and `time_in_market`
+  with the same values (#741).
+- **`get_quote`, `get_company_profile`, `search`, `lookup` and `screener`
+  results drop Yahoo's casing**, with the same renames as the REST API:
+  `averageDailyVolume10d`, `gmtOffsetMs`, `firstTradeDate`, `sectorDisplay`,
+  `exchangeDisplay`, `addressLine1` and the rest (#957).
+- **`get_financials` metric keys are snake_case**, the same for every
+  provider (`total_revenue`, not `TotalRevenue`), and its `metrics` filter
+  takes those names (#784).
+- **Percent fields from `get_quote`, `get_holders` and `get_analysis` are
+  percent points.** Earnings surprise, institution and fund holdings,
+  key-statistics percents and performance returns are no longer fractions
+  (#904, #747).
+- **Volume in candles and quotes is a float** (`1234.0`) (#808, #904).
+- **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
+  `dividendYield`: `0.46` becomes `0.0046` (#949).
+
+### Fixed
+
+- The hosted image is built with the backtesting feature, so `run_backtest`
+  is served (#777).
+
 ## [3.4.0] - 2026-11-18
 
 Every tool advertises a title and read-only hints, `fq-mcp` is listed on the

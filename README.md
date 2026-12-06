@@ -47,10 +47,10 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-finance-query = "3"
+finance-query = "4"
 
 # Or with additional features
-finance-query = { version = "3", features = ["dataframe", "indicators", "fred", "crypto", "risk", "translation"] }
+finance-query = { version = "4", features = ["dataframe", "indicators", "fred", "crypto", "risk", "translation"] }
 ```
 
 **Single symbol:**

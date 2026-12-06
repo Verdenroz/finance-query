@@ -10,6 +10,94 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-06
+
+Response units and names follow the library's 4.0 rules: `pct` and `percent`
+fields are percent points, backtest outputs are fractions, volumes are
+floats, and statement metrics use one snake_case vocabulary. Clients that
+read the renamed fields must update; none are aliased.
+
+### Changed
+
+- **Statement metric keys are snake_case.** `/v2/financials` and the
+  GraphQL statement fields return `total_revenue` where they returned
+  `TotalRevenue`, `totalRevenue` or `revenue`, the same for every provider.
+  The `metrics` filter matches exactly, so
+  `?metrics=TotalRevenue,NetIncome` becomes `?metrics=total_revenue,net_income`.
+  Cached statements are keyed `financials-v2`, so none are served under the
+  old names after a deploy (#784).
+- **Backtest result keys are fractions and renamed.** `totalReturnPct`,
+  `annualizedReturnPct`, `avgTradeReturnPct`, `avgWinPct`, `avgLossPct` and
+  `returnPct` are `totalReturn`, `annualizedReturn`, `avgTradeReturn`,
+  `avgWinReturn`, `avgLossReturn` and `netReturn`, and their values are 100
+  times smaller (`16.52` is now `0.1652`). `maxDrawdownPct`, `drawdownPct`
+  and `timeInMarketPct` are `maxDrawdown`, `drawdown` and `timeInMarket`
+  with the same values (#741).
+- **Backtest request parameters are renamed** with no aliases, on REST,
+  GraphQL and MCP: `commission_pct`, `slippage_pct`, `spread_pct`,
+  `transaction_tax_pct` and `maintenance_margin_pct` become `*_rate`,
+  `stop_loss_pct`, `take_profit_pct` and `trailing_stop_pct` become `*_rate`,
+  `position_size_pct` becomes `position_size_fraction`, and the sizing
+  `risk_pct` and `target_vol_pct` become `risk_fraction` and `target_vol`.
+  Values are unchanged (#914).
+- **Percent fields from Yahoo's `quoteSummary` are percent points.**
+  Earnings history `surprisePercent`, institution and fund `pctHeld` and
+  `pctChange`, major holders, key statistics `heldPercent*` and
+  `shortPercentOfFloat`, net share purchase activity, top holdings, and
+  fund and equity performance returns no longer arrive as fractions. The
+  earnings surprise from the Yahoo provider is percent points too (#904,
+  #747).
+- **`fiftyTwoWeekChange` and `SandP52WeekChange` are
+  `fiftyTwoWeekChangePercent` and `sp500FiftyTwoWeekChangePercent`**, in
+  percent points (#904).
+- **Candle, quote, option and futures volume is a float.** REST returns
+  `1234.0` where it returned `1234`, and the GraphQL `volume` fields are
+  `Float` where they were `Int`. Open interest and bid/ask sizes follow
+  (#808, #904).
+- **Quote, profile, search and screener keys drop Yahoo's casing.**
+  `averageDailyVolume10Day` and `averageDailyVolume3Month` are
+  `averageDailyVolume10d` and `averageDailyVolume3m`, `averageVolume10days`
+  is `averageVolume10d`, `priceToSalesTrailing12Months` is
+  `priceToSalesTtm`, `gmtOffSetMilliseconds` is `gmtOffsetMs`,
+  `firstTradeDateEpochUtc` is `firstTradeDate`, `sectorDisp`,
+  `industryDisp`, `exchDisp` and `typeDisp` end in `Display`, `address1`
+  to `address3` are `addressLine1` to `addressLine3`, `epochGradeDate` is
+  `gradeDate`, and the EPS revision counts are `upLast7d`, `upLast30d`,
+  `downLast7d`, `downLast30d` and `downLast90d`. GraphQL fields change the
+  same way (#957).
+- **News `published_at` is an integer** of epoch seconds where it was an
+  RFC 3339 string (#956).
+- **`/v2/fred/treasury-yields`** returns `YYYY-MM-DD` dates oldest first.
+  GraphQL stays newest first (#759).
+- The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec
+  (#740).
+
+- **Stream messages follow the library's stream models.** On
+  `/v2/stream`, `id` is `symbol`, `time` is `timestampMs`, `expireDate` is
+  `expiration` and `optionsType` is `optionType`. `expiration`,
+  `strikePrice` and `underlyingSymbol` are left out when absent instead of
+  being `0` or `""`, volumes and sizes are floats, and `miniOption` is a
+  boolean. GraphQL `GqlPriceUpdate` changes the same way, and
+  `GqlCotObservation` open interest and positions are `Float` (#924).
+- **Absent stream fields are omitted.** `currency`, `exchange`,
+  `shortName`, `fromCurrency`, `lastMarket` and `openInterest` are left out
+  of `/v2/stream` messages when the feed does not send them, and are
+  nullable on `GqlPriceUpdate`. A zero `openInterest` is still sent on
+  option ticks (#951).
+- **GraphQL `timestampMs` and `reportDate` are `EpochMillis`**, a 64-bit
+  scalar serialized as a JSON number, where they were `Int` (#951).
+- **`fiveYearAvgDividendYield` is a fraction** like `dividendYield`: `0.46`
+  becomes `0.0046` (#949).
+- **Error messages name providers by id** (`fred`, not `FRED`). Status
+  codes and GraphQL error codes are unchanged (#926).
+
+### Fixed
+
+- The feeds stream answers a bad request with an error reply instead of
+  closing (#776).
+- Batch cache keys ignore symbol case (#788).
+- Rate-limit bucket eviction no longer scans every entry (#902).
+
 ## [3.4.0] - 2026-11-18
 
 A data-quality pass across the REST routes: batch quotes are fully populated,

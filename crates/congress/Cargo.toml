@@ -1,7 +1,11 @@
 [package]
 name = "finance-query-congress"
 version.workspace = true
-description = "Congressional trades provider for the finance-query library"
+description = "Congressional trades provider for the finance-query library. Internal crate: depend on finance-query"
+documentation = "https://docs.rs/finance-query"
+readme = "../../README.md"
+keywords = ["finance", "market-data"]
+categories = ["api-bindings", "finance"]
 edition.workspace = true
 authors.workspace = true
 license.workspace = true

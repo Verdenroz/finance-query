@@ -15,7 +15,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! finance-query = { version = "3", features = ["dataframe"] }
+//! finance-query = { version = "4", features = ["dataframe"] }
 //! ```
 //!
 //! ## Example

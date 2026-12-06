@@ -674,7 +674,7 @@ AAPL: 23 expirations
 
     ```toml
     [dependencies]
-    finance-query = { version = "3", features = ["indicators"] }
+    finance-query = { version = "4", features = ["indicators"] }
     ```
 
 Fetch technical indicators for all symbols concurrently.
