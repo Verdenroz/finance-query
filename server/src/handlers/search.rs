@@ -30,6 +30,7 @@ fn lookup_type_to_gql(lookup_type: LookupType) -> &'static str {
         LookupType::Future => "FUTURE",
         LookupType::Currency => "CURRENCY",
         LookupType::Cryptocurrency => "CRYPTOCURRENCY",
+        _ => "ALL",
     }
 }
 

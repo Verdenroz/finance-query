@@ -14,6 +14,7 @@ use tracing::info;
 /// Asset types available for lookup
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum LookupType {
     /// All asset types
     #[default]
