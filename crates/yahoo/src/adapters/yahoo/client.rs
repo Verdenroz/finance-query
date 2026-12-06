@@ -1026,7 +1026,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    #[ignore] // Ignore by default as it makes real network requests
+    #[ignore = "requires network access"]
     async fn test_client_creation() {
         let client = YahooClient::new(ClientConfig::default()).await;
         assert!(client.is_ok());
@@ -1040,7 +1040,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_get_quotes() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client.get_quotes(&["AAPL", "GOOGL"]).await;
@@ -1050,7 +1050,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_get_chart() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client
@@ -1063,7 +1063,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_search() {
         use crate::adapters::yahoo::discovery::search::SearchOptions;
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
@@ -1075,7 +1075,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_get_recommendations() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client.get_recommendations("AAPL", 5).await;
@@ -1085,7 +1085,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_get_quote_type() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client.get_quote_type("AAPL").await;
@@ -1095,7 +1095,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_get_financials() {
         use crate::constants::{Frequency, StatementType};
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();

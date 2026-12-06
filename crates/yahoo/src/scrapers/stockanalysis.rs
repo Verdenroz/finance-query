@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_scrape_symbol_news() {
         let news = scrape_symbol_news("AAPL").await;
         assert!(news.is_ok(), "Failed: {:?}", news.err());
@@ -292,7 +292,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_scrape_general_news() {
         let news = scrape_general_news().await;
         assert!(news.is_ok());

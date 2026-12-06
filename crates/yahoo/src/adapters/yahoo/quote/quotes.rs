@@ -660,7 +660,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_batch_quotes() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = fetch(&client, &["AAPL", "GOOGL"]).await;

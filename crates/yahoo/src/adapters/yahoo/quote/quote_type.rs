@@ -33,7 +33,7 @@ mod tests {
     use crate::config::ClientConfig;
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_quote_type() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = fetch(&client, "AAPL").await;
