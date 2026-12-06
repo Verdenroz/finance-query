@@ -58,13 +58,13 @@ pub struct CoinQuote {
     /// Full coin name (e.g., `"Bitcoin"`)
     pub name: String,
     /// Current price in the requested currency
-    pub current_price: Option<f64>,
+    pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
     /// 24-hour price change percentage
-    pub price_change_percentage_24h: Option<f64>,
+    pub change_percent_24h: Option<f64>,
     /// 24-hour trading volume
-    pub total_volume: Option<f64>,
+    pub volume_24h: Option<f64>,
     /// Circulating supply
     pub circulating_supply: Option<f64>,
     /// URL to the coin's logo image
@@ -116,7 +116,7 @@ pub struct GlobalCryptoStats {
     /// Ethereum's percentage of total market cap
     pub eth_dominance: Option<f64>,
     /// 24-hour percentage change in total market cap (USD)
-    pub market_cap_change_percentage_24h_usd: Option<f64>,
+    pub market_cap_change_percent_24h_usd: Option<f64>,
 }
 
 #[cfg(all(test, feature = "dataframe"))]

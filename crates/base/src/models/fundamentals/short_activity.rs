@@ -49,10 +49,10 @@ pub struct ShareFloat {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// Freely tradable shares.
-    pub float_shares: Option<f64>,
+    pub float_shares: Option<i64>,
     /// Total shares outstanding, as reported by the provider. `None` when the
     /// provider does not report it; it is never derived from `float_percent`.
-    pub outstanding_shares: Option<f64>,
+    pub shares_outstanding: Option<i64>,
     /// Freely tradable shares as a percentage of shares outstanding (0-100).
     pub float_percent: Option<f64>,
     /// As-of date (`YYYY-MM-DD`).
@@ -146,15 +146,12 @@ mod tests {
             [
                 "symbol",
                 "float_shares",
-                "outstanding_shares",
+                "shares_outstanding",
                 "float_percent",
                 "date"
             ]
         );
-        assert_eq!(
-            df.column("float_shares").unwrap().dtype(),
-            &DataType::Float64
-        );
+        assert_eq!(df.column("float_shares").unwrap().dtype(), &DataType::Int64);
         assert_eq!(df.column("date").unwrap().dtype(), &DataType::Date);
     }
 }

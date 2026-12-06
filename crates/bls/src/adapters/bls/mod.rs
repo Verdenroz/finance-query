@@ -52,6 +52,7 @@ mod tests {
     use super::economic::{parse_value, resolve_period, to_canonical};
     use super::*;
     use crate::error::FinanceError;
+    use crate::models::economic::SeriesFrequency;
     use crate::providers::Provider;
     use crate::rate_limiter::RateLimiter;
     use std::sync::Arc;
@@ -102,17 +103,23 @@ mod tests {
     fn monthly_quarterly_and_annual_periods_resolve_to_period_starts() {
         assert_eq!(resolve_period("2026", "M01").unwrap().date, "2026-01-01");
         assert_eq!(resolve_period("2026", "M12").unwrap().date, "2026-12-01");
-        assert_eq!(resolve_period("2026", "M06").unwrap().frequency, "Monthly");
+        assert_eq!(
+            resolve_period("2026", "M06").unwrap().frequency,
+            SeriesFrequency::Monthly
+        );
         assert_eq!(resolve_period("2026", "Q01").unwrap().date, "2026-01-01");
         assert_eq!(resolve_period("2026", "Q04").unwrap().date, "2026-10-01");
         assert_eq!(
             resolve_period("2026", "Q02").unwrap().frequency,
-            "Quarterly"
+            SeriesFrequency::Quarterly
         );
         assert_eq!(resolve_period("2026", "S01").unwrap().date, "2026-01-01");
         assert_eq!(resolve_period("2026", "S02").unwrap().date, "2026-07-01");
         assert_eq!(resolve_period("2026", "A01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "A01").unwrap().frequency, "Annual");
+        assert_eq!(
+            resolve_period("2026", "A01").unwrap().frequency,
+            SeriesFrequency::Annual
+        );
     }
 
     #[test]
@@ -152,7 +159,7 @@ mod tests {
         let series = to_canonical("CUUR0000SA0", raw);
 
         assert_eq!(series.series_id, "CUUR0000SA0");
-        assert_eq!(series.frequency.as_deref(), Some("Monthly"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Monthly));
         // The M13 annual average is dropped; three monthly rows remain.
         assert_eq!(series.observations.len(), 3);
         assert_eq!(series.observations[0].date, "2026-01-01");

@@ -83,7 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{} {}: {} {} on {}",
             trade.office.as_deref().unwrap_or("?"),
             trade.last_name.as_deref().unwrap_or("?"),
-            trade.trade_type.as_deref().unwrap_or("?"),
+            trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
             trade.transaction_date.as_deref().unwrap_or("?")
         );
@@ -103,7 +103,7 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 | `last_name` | `Option<String>` | Legislator's last name |
 | `office` | `Option<String>` | `"House"` or `"Senate"`, depending on which source the row came from |
 | `district` | `Option<String>` | District, for House members; always `None` for Senate rows |
-| `trade_type` | `Option<String>` | Transaction type (e.g. `"Purchase"`, `"Sale"`) |
+| `trade_type` | `Option<TradeType>` | Transaction type (e.g. `Purchase`, `Sale`) |
 | `amount` | `Option<String>` | Reported transaction amount range (e.g. `"$1,001 - $15,000"`) |
 | `amount_low` | `Option<f64>` | Lower bound of `amount` in dollars |
 | `amount_high` | `Option<f64>` | Upper bound of `amount` in dollars; `None` for an open range such as `"Over $50,000,000"` |

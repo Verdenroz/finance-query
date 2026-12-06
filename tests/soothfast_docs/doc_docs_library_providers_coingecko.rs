@@ -23,8 +23,8 @@ fn doc_block_line_19() {
         let top = crypto::coins("usd", 10).await?;
 
         for coin in &top {
-            let price   = coin.current_price.unwrap_or(0.0);
-            let change  = coin.price_change_percentage_24h.unwrap_or(0.0);
+            let price   = coin.price.unwrap_or(0.0);
+            let change  = coin.change_percent_24h.unwrap_or(0.0);
             let rank    = coin.market_cap_rank.unwrap_or(0);
             println!("#{} {} ({}): ${:.2} ({:+.2}%)", rank, coin.name, coin.symbol, price, change);
         }
@@ -43,7 +43,7 @@ fn doc_block_line_45() {
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Look up by CoinGecko ID
         let btc = crypto::coin("bitcoin", "usd").await?;
-        println!("Bitcoin: ${:.2}", btc.current_price.unwrap_or(0.0));
+        println!("Bitcoin: ${:.2}", btc.price.unwrap_or(0.0));
 
         let eth = crypto::coin("ethereum", "usd").await?;
         let mktcap = eth.market_cap.unwrap_or(0.0);

@@ -10,7 +10,7 @@
 
 #![cfg(feature = "worldbank")]
 
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, Provider, Providers, SeriesFrequency};
 
 /// The provider id round-trips through the string form documented in the page.
 #[test]
@@ -51,7 +51,7 @@ async fn us_gdp_series_has_chronological_annual_observations() {
         .unwrap();
 
     assert_eq!(series.series_id, "USA/NY.GDP.MKTP.CD");
-    assert_eq!(series.frequency.as_deref(), Some("Annual"));
+    assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
     assert!(series.observations.len() > 50);
     assert!(
         series

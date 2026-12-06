@@ -179,11 +179,7 @@ fn dto_to_series(
         } else {
             Some(dto.unit)
         },
-        frequency: if dto.interval.is_empty() {
-            None
-        } else {
-            Some(dto.interval)
-        },
+        frequency: (!dto.interval.is_empty()).then(|| dto.interval.parse().unwrap_or_default()),
         observations: dto
             .data
             .into_iter()
@@ -198,6 +194,7 @@ fn dto_to_series(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::economic::SeriesFrequency;
 
     #[test]
     fn dto_to_series_maps_fields_and_observations() {
@@ -216,7 +213,7 @@ mod tests {
         assert_eq!(series.series_id, "REAL_GDP");
         assert_eq!(series.title.as_deref(), Some("Real Gross Domestic Product"));
         assert_eq!(series.units.as_deref(), Some("billions of dollars"));
-        assert_eq!(series.frequency.as_deref(), Some("annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations.len(), 2);
         assert_eq!(series.observations[0].date, "2023-01-01");
         assert_eq!(series.observations[0].value, Some(22403.435));
@@ -285,7 +282,7 @@ mod tests {
 
         let series = dto_to_series("REAL_GDP", dto);
         assert_eq!(series.series_id, "REAL_GDP");
-        assert_eq!(series.frequency.as_deref(), Some("annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations[0].value, Some(22403.435));
         assert_eq!(series.observations[1].value, None);
     }

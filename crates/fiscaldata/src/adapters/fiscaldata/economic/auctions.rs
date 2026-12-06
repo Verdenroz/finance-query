@@ -6,7 +6,9 @@
 
 use crate::error::{FinanceError, Result};
 use crate::init;
-use crate::models::economic::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
+use crate::models::economic::{
+    TreasuryAuction, TreasuryAuctionQuery, TreasurySecurityType, UpcomingAuction,
+};
 
 use super::super::client::{DATE_FIELD, RowQuery};
 use super::super::models::FiscalRow;
@@ -70,9 +72,22 @@ fn check_date(param: &str, value: &str) -> Result<()> {
 /// Compose the FiscalData row filter for `query`.
 fn build_filter(query: &TreasuryAuctionQuery) -> Result<Option<String>> {
     let mut clauses: Vec<String> = Vec::new();
-    if let Some(security_type) = &query.security_type {
-        check_value("security_type", security_type)?;
-        clauses.push(format!("security_type:eq:{security_type}"));
+    if query
+        .security_types
+        .contains(&TreasurySecurityType::Unknown)
+    {
+        return Err(FinanceError::InvalidParameter {
+            param: "security_type".to_string(),
+            reason: "unrecognised security type".to_string(),
+        });
+    }
+    match query.security_types.as_slice() {
+        [] => {}
+        [one] => clauses.push(format!("security_type:eq:{one}")),
+        many => {
+            let names: Vec<&str> = many.iter().map(TreasurySecurityType::as_str).collect();
+            clauses.push(format!("security_type:in:({})", names.join(",")));
+        }
     }
     if let Some(security_term) = &query.security_term {
         check_value("security_term", security_term)?;
@@ -109,19 +124,23 @@ fn flag(row: &FiscalRow, field: &str) -> Option<bool> {
     }
 }
 
+fn security_type(row: &FiscalRow) -> Option<TreasurySecurityType> {
+    text(row, "security_type")?.parse().ok()
+}
+
 fn to_auction(row: &FiscalRow) -> Option<TreasuryAuction> {
     Some(init!(TreasuryAuction {
         record_date: text(row, DATE_FIELD)?,
         cusip: text(row, "cusip")?,
-        security_type: text(row, "security_type")?,
+        security_type: security_type(row)?,
         security_term: text(row, "security_term")?,
         auction_date: text(row, "auction_date")?,
         issue_date: text(row, "issue_date")?,
         maturity_date: text(row, "maturity_date")?,
         reopening: flag(row, "reopening"),
         auction_format: text(row, "auction_format"),
-        int_rate: number(row, "int_rate"),
-        offering_amt: number(row, "offering_amt"),
+        interest_rate: number(row, "int_rate"),
+        offering_amount: number(row, "offering_amt"),
         total_tendered: number(row, "total_tendered"),
         total_accepted: number(row, "total_accepted"),
         bid_to_cover_ratio: number(row, "bid_to_cover_ratio"),
@@ -141,11 +160,11 @@ fn to_auction(row: &FiscalRow) -> Option<TreasuryAuction> {
 fn to_upcoming(row: &FiscalRow) -> Option<UpcomingAuction> {
     Some(init!(UpcomingAuction {
         record_date: text(row, DATE_FIELD)?,
-        security_type: text(row, "security_type")?,
+        security_type: security_type(row)?,
         security_term: text(row, "security_term")?,
         cusip: text(row, "cusip")?,
         reopening: flag(row, "reopening"),
-        offering_amt: number(row, "offering_amt"),
+        offering_amount: number(row, "offering_amt"),
         announcement_date: text(row, "announcemt_date")?,
         auction_date: text(row, "auction_date")?,
         issue_date: text(row, "issue_date")?,
@@ -283,7 +302,7 @@ mod tests {
     #[test]
     fn query_fields_become_filter_clauses() {
         let query = TreasuryAuctionQuery::new()
-            .security_type("Bill")
+            .security_types([TreasurySecurityType::Bill])
             .security_term("13-Week")
             .dates(Some("2026-01-01"), Some("2026-06-30"));
         assert_eq!(
@@ -297,7 +316,7 @@ mod tests {
 
     #[test]
     fn filter_value_with_grammar_characters_is_rejected() {
-        let query = TreasuryAuctionQuery::new().security_type("Bill,Note");
+        let query = TreasuryAuctionQuery::new().security_term("13-Week,Note");
         assert!(matches!(
             build_filter(&query),
             Err(FinanceError::InvalidParameter { .. })
@@ -317,14 +336,14 @@ mod tests {
     fn bill_maps_discount_rate_and_leaves_yield_unset() {
         let auction = to_auction(&bill_row()).unwrap();
         assert_eq!(auction.cusip, "912797UK1");
-        assert_eq!(auction.security_type, "Bill");
+        assert_eq!(auction.security_type, TreasurySecurityType::Bill);
         assert_eq!(auction.maturity_date, "2026-10-15");
         assert_eq!(auction.reopening, Some(true));
         assert_eq!(auction.bid_to_cover_ratio, Some(2.85));
         assert_eq!(auction.high_discnt_rate, Some(3.735));
         assert_eq!(auction.high_investment_rate, Some(3.803));
         assert_eq!(auction.high_yield, None);
-        assert_eq!(auction.int_rate, None);
+        assert_eq!(auction.interest_rate, None);
         // Columns absent from the response, not merely null.
         assert_eq!(auction.comp_accepted, None);
     }
@@ -354,7 +373,7 @@ mod tests {
         );
         assert_eq!(schedule[0].announcement_date, "2026-09-10");
         assert_eq!(schedule[0].reopening, Some(false));
-        assert_eq!(schedule[0].offering_amt, None);
+        assert_eq!(schedule[0].offering_amount, None);
     }
 
     #[test]
@@ -385,7 +404,7 @@ mod tests {
             .await;
 
         let query = TreasuryAuctionQuery::new()
-            .security_type("Bill")
+            .security_types([TreasurySecurityType::Bill])
             .dates(Some("2026-01-01"), None)
             .limit(25);
         let (rows, _) = test_client(&server.url())

@@ -15,6 +15,9 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use super::enums::{AcquiredDisposed, ShareType, TradeType, TransactionCode};
+use crate::streaming::OptionType;
+
 /// One transaction line from a Form 3, 4, or 5.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -48,10 +51,10 @@ pub struct InsiderTrade {
     /// Transaction date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub transaction_date: Option<String>,
-    /// SEC transaction code (`"P"` purchase, `"S"` sale, `"M"` option exercise…).
-    pub transaction_code: Option<String>,
-    /// `"A"` if shares were acquired, `"D"` if disposed.
-    pub acquired_disposed: Option<String>,
+    /// SEC transaction code (purchase, sale, option exercise…).
+    pub transaction_code: Option<TransactionCode>,
+    /// Whether shares were acquired or disposed.
+    pub acquired_disposed: Option<AcquiredDisposed>,
     /// Number of shares (or derivative units) transacted.
     pub shares: Option<f64>,
     /// Price per share, when reported.
@@ -79,10 +82,10 @@ pub struct InstitutionalHolding {
     pub value: Option<f64>,
     /// Share or principal amount held.
     pub shares: Option<f64>,
-    /// Whether `shares` is a share count (`"SH"`) or principal amount (`"PRN"`).
-    pub share_type: Option<String>,
-    /// `"CALL"` or `"PUT"` when the position is an option.
-    pub put_call: Option<String>,
+    /// Whether `shares` is a share count or a principal amount.
+    pub share_type: Option<ShareType>,
+    /// Call or put when the position is an option.
+    pub put_call: Option<OptionType>,
     /// Investment discretion (`"SOLE"`, `"DFND"`, `"OTR"`).
     pub investment_discretion: Option<String>,
     /// Shares over which the filer has sole voting authority.
@@ -114,8 +117,8 @@ pub struct CongressionalTrade {
     pub office: Option<String>,
     /// District, for House members.
     pub district: Option<String>,
-    /// Transaction type (e.g. `"Purchase"`, `"Sale"`).
-    pub trade_type: Option<String>,
+    /// Transaction type.
+    pub trade_type: Option<TradeType>,
     /// Reported transaction amount range (e.g. `"$1,001 - $15,000"`).
     pub amount: Option<String>,
     /// Lower bound of `amount` in dollars.

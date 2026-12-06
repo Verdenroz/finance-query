@@ -326,7 +326,8 @@ pub(super) fn details_to_canonical(
         list_date: d.list_date,
         shares_outstanding: d
             .weighted_shares_outstanding
-            .or(d.share_class_shares_outstanding),
+            .or(d.share_class_shares_outstanding)
+            .map(|v| v.round() as i64),
         composite_figi: d.composite_figi,
         share_class_figi: d.share_class_figi,
         active: d.active,
