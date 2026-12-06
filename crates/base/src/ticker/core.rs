@@ -1,7 +1,7 @@
 //! Symbol-specific data access from multiple providers.
 
 use crate::adapters::edgar;
-use crate::adapters::yahoo::session::LazySession;
+use crate::adapters::yahoo::session::{LazySession, client_of, session_of};
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
 use crate::config::ClientConfig;
@@ -283,7 +283,7 @@ impl Ticker {
     /// configured. For session sharing across multiple tickers, prefer
     /// `Providers::ticker` instead.
     pub fn client_handle(&self) -> Result<ClientHandle> {
-        self.providers.yahoo_session().map(ClientHandle)
+        session_of(&self.providers).map(ClientHandle)
     }
 
     #[allow(dead_code)]
@@ -338,7 +338,7 @@ impl Ticker {
             {
                 return e.value.clone();
             }
-            let fetched = match self.providers.first_yahoo().await {
+            let fetched = match client_of(&self.providers).await {
                 Ok(y) => y.get_logo_url(&self.symbol).await,
                 Err(e) => Err(e),
             };
