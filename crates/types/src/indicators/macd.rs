@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// MACD calculation result containing the MACD line, signal line, and histogram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct MacdResult {
     /// MACD line (fast EMA - slow EMA)

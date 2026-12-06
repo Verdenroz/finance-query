@@ -37,16 +37,11 @@ pub struct GqlCapitalGain {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlDividendAnalytics {
-    #[serde(alias = "total_paid")]
     pub total_paid: f64,
-    #[serde(alias = "payment_count")]
     pub payment_count: i64,
-    #[serde(alias = "average_payment")]
     pub average_payment: f64,
     pub cagr: Option<f64>,
-    #[serde(alias = "last_payment")]
     pub last_payment: Option<GqlDividend>,
-    #[serde(alias = "first_payment")]
     pub first_payment: Option<GqlDividend>,
 }
 

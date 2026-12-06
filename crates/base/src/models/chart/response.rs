@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Response wrapper for chart endpoint
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct ChartResponse {
     /// Chart container
@@ -15,6 +16,7 @@ pub struct ChartResponse {
 
 /// Container for chart results
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct ChartContainer {
     /// Chart results

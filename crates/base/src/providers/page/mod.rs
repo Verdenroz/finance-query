@@ -12,6 +12,7 @@ mod dataframe_tests;
 
 /// One provider response, without collecting subsequent pages.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ProviderPage<T> {
     /// Records returned on this page.
@@ -53,6 +54,7 @@ impl<T> ProviderPage<T> {
 ///
 /// Treat persisted cursors as opaque values. Validation runs again when used.
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct PageCursor {
     pub(crate) version: u8,
     pub(crate) provider: Provider,

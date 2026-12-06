@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 /// Chart result for a single symbol
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct ChartResult {
     /// Metadata about the chart

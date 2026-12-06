@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Stochastic Oscillator calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct StochasticResult {
     /// %K line (optionally slow-smoothed)

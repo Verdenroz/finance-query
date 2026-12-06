@@ -47,6 +47,7 @@ pub enum RebalanceMode {
 /// Configuration for multi-symbol portfolio backtesting.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct PortfolioConfig {
     /// Shared per-trade settings (commission, slippage, stop-loss, etc.)
     pub base: BacktestConfig,

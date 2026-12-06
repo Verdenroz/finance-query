@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// Build one with `init!`, or obtain it via `Ticker::dividends()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),

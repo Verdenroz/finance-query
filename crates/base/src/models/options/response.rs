@@ -32,6 +32,7 @@ pub struct Options {
 
 /// Container for option chain results
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct OptionChainContainer {
     /// Results array

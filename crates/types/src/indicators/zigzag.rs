@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// A single confirmed ZigZag swing point.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),

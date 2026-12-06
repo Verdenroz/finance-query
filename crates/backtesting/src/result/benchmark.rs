@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Populated when a benchmark symbol is supplied to `backtest_with_benchmark`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BenchmarkMetrics {
     /// Benchmark symbol (e.g. `"SPY"`)
     pub symbol: String,

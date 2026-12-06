@@ -15,6 +15,7 @@ use super::BacktestConfig;
 /// by the active scheme.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all_fields = "camelCase")]
 pub enum PositionSizing {
     /// Commit [`BacktestConfig::position_size_fraction`] of equity on every entry.
     #[default]
