@@ -343,7 +343,6 @@ macro_rules! domain_handle {
 /// Dispatch an uncached provider call. `$owned` names values cloned per
 /// attempt (dispatch may try several providers); `$arg`s are the call's own
 /// arguments and may borrow those clones.
-#[allow(unused_macros)]
 macro_rules! dispatch_via {
     (
         $self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident,
@@ -399,7 +398,6 @@ macro_rules! fetch_via {
 
 /// Fetch via the provider dispatch — two identifier fields (e.g. forex's
 /// `from`/`to`), cached under the empty-string key. Use inside a method body.
-#[allow(unused_macros)]
 macro_rules! fetch_via_two {
     ($self:expr, $field1:ident, $field2:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {{
         let __a = $self.$field1.clone();
@@ -428,7 +426,6 @@ macro_rules! fetch_via_two {
 
 /// Fetch with one extra string argument (e.g. `vs_currency` for crypto),
 /// keyed in the cache by that argument.
-#[allow(unused_macros)]
 macro_rules! fetch_via_with {
     ($self:expr, $field:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $arg:expr, $ret:ty) => {{
         let __sym = $self.$field.clone();
@@ -457,7 +454,6 @@ macro_rules! fetch_via_with {
 
 /// Fetch chart candles via the `CHART` capability, keyed by `(interval, range)`.
 /// `$sym` is the chart-ready symbol expression for this asset class.
-#[allow(unused_macros)]
 macro_rules! fetch_chart_via {
     ($self:expr, $sym:expr, $interval:expr, $range:expr) => {{
         let __sym: String = $sym;
@@ -494,7 +490,6 @@ macro_rules! fetch_chart_via {
 /// cached `chart()`; `risk()` annualises with the handle's `$cal`
 /// ([`TradingCalendar`](crate::risk::TradingCalendar)). Crypto is hand-written
 /// (its `chart()` also takes a `vs_currency`).
-#[allow(unused_macros)]
 macro_rules! impl_chartable_analytics {
     ($name:ident, $cal:expr) => {
         impl $name {

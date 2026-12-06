@@ -29,13 +29,13 @@ use finance_query_edgar::adapters::edgar;
 use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 
 use super::macros::ticker_fetch;
+use crate::providers::recommendation_from_similar;
 use crate::providers::{
     Capability, Fetch, Provider, ProviderSet, REGISTRY, Routes, build_providers, shared_yahoo_set,
 };
 #[cfg(feature = "risk")]
 use crate::risk;
 use finance_query_base::support::cache::{CacheEntry, CacheMode, FetchGuards, filter_by_range};
-use finance_query_base::support::providers::recommendation_from_similar;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -92,11 +92,6 @@ impl TickerBuilder {
     /// Set the proxy URL.
     pub fn proxy(mut self, p: impl Into<String>) -> Self {
         self.config.proxy = Some(p.into());
-        self
-    }
-    #[allow(dead_code)]
-    pub(crate) fn config(mut self, c: ClientConfig) -> Self {
-        self.config = c;
         self
     }
     /// Pre-inject a shared provider set (used by `Providers::ticker`).
@@ -260,11 +255,6 @@ impl Ticker {
     /// `Providers::ticker` instead.
     pub fn client_handle(&self) -> Result<ClientHandle> {
         session_of(&self.providers).map(ClientHandle)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn provider_set(&self) -> &Arc<ProviderSet> {
-        &self.providers
     }
 
     /// Translate a response value when a non-English language is configured
