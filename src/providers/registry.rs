@@ -28,7 +28,10 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         finance_query_coingecko::providers::coingecko::CoinGeckoProvider
     ),
     #[cfg(feature = "fred")]
-    plain!(Provider::Fred, fred::FredProvider),
+    plain!(
+        Provider::Fred,
+        finance_query_fred::providers::fred::FredProvider
+    ),
     #[cfg(feature = "worldbank")]
     plain!(
         Provider::WorldBank,

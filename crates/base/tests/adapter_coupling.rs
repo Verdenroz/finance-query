@@ -11,11 +11,11 @@ use syn::visit::Visit;
 use syn::{Attribute, Expr, Item, LitStr, Macro, Token};
 
 /// Modules of `crates/base/src/adapters` that are not provider adapters.
-/// Edgar, FRED and Yahoo stay in core by design.
-const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar", "fred", "yahoo"];
+/// Edgar and Yahoo stay in core by design.
+const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar", "yahoo"];
 
-/// Modules of `crates/base/src/providers` that are not provider bridges. Edgar,
-/// FRED and Yahoo stay in core by design; the helper functions re-exported at the root are not
+/// Modules of `crates/base/src/providers` that are not provider bridges. Edgar
+/// and Yahoo stay in core by design; the helper functions re-exported at the root are not
 /// modules, so they never count.
 const PROVIDERS_NEUTRAL: &[&str] = &[
     "adapter",
@@ -24,7 +24,6 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "custom_adapter_tests",
     "edgar",
     "extensions",
-    "fred",
     "health",
     "local_exchanges",
     "market_calendar",

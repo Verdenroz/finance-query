@@ -23,7 +23,7 @@ pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     let mut providers: Vec<Arc<dyn ProviderAdapter>> =
         vec![Arc::new(yahoo::YahooProvider::new(Arc::clone(&session)))];
     #[cfg(feature = "fred")]
-    providers.push(Arc::new(fred::FredProvider));
+    providers.push(Arc::new(finance_query_fred::providers::fred::FredProvider));
     let mut extensions = Extensions::new();
     extensions.insert(session);
     ProviderSet::new(providers, Routes::new(Fetch::Sequential)).with_extensions(extensions)

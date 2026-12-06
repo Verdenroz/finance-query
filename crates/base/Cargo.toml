@@ -61,9 +61,6 @@ finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-backtesting = { workspace = true, optional = true }
 
-# Optional: CSV parsing for macro-economic data (Treasury yields)
-csv = { version = "1", optional = true }
-
 # Optional: offline VADER lexicon-based news/text sentiment scoring
 vader_sentiment = { version = "0.1", optional = true }
 
@@ -82,7 +79,7 @@ indicators = ["finance-query-types/indicators"]
 # Enable backtesting engine for strategy simulation (requires indicators)
 backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
-fred = ["dep:csv", "finance-query-types/fred"]
+fred = ["finance-query-types/fred"]
 # Enable CoinGecko cryptocurrency data
 crypto = ["finance-query-types/crypto"]
 # Enable World Bank Open Data global macro indicators (keyless)

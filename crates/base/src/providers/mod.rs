@@ -9,8 +9,6 @@ pub(crate) mod retry;
 pub mod mock;
 
 pub mod edgar;
-#[cfg(feature = "fred")]
-pub mod fred;
 pub mod local_exchanges;
 pub mod market_calendar;
 pub(crate) mod types;
