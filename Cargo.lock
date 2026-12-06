@@ -1699,11 +1699,9 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "soothfast",
  "syn 2.0.119",
  "tokio",
- "tokio-test",
  "tracing",
 ]
 
@@ -1754,7 +1752,6 @@ dependencies = [
  "finance-query-derive",
  "finance-query-types",
  "futures",
- "mockito",
  "percent-encoding",
  "polars",
  "reqwest 0.13.5",
@@ -1762,12 +1759,10 @@ dependencies = [
  "rustls-native-certs",
  "serde",
  "serde_json",
- "serial_test",
  "syn 2.0.119",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
- "tokio-test",
  "tokio-tungstenite 0.28.0",
  "tracing",
  "vader_sentiment",
@@ -1947,7 +1942,6 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "tokio",
  "tracing",
 ]
@@ -2084,7 +2078,6 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "tokio",
  "tokio-tungstenite 0.28.0",
  "tracing",
@@ -2109,11 +2102,9 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "soothfast",
  "tokio",
  "tokio-stream",
- "tokio-test",
  "tower",
  "tower-http",
  "tracing",
@@ -2140,7 +2131,6 @@ version = "3.4.0"
 dependencies = [
  "async-trait",
  "finance-query-base",
- "mockito",
  "reqwest 0.13.5",
  "tokio",
 ]
@@ -5174,31 +5164,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serial_test"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "699f4197115b8a7e7ff19c9a315a4bd6fffec26cc4626ef45ecaea389e081c6d"
-dependencies = [
- "futures-executor",
- "futures-util",
- "log",
- "once_cell",
- "parking_lot",
- "serial_test_derive",
-]
-
-[[package]]
-name = "serial_test_derive"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94e153fc76e1c6a068703d6d29c508a0b15c061c4b7e43da59cc097bc342673c"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5828,17 +5793,6 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tokio-util",
-]
-
-[[package]]
-name = "tokio-test"
-version = "0.4.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12bc5db7778a8e08ee255090861e0e7aac55e784300077e7ed293c7be36168b2"
-dependencies = [
- "futures-core",
- "tokio",
- "tokio-stream",
 ]
 
 [[package]]

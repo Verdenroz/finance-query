@@ -128,9 +128,6 @@ translation = []
 translation-offline = ["translation", "dep:ct2rs", "dep:zip", "reqwest/blocking"]
 
 [dev-dependencies]
-tokio-test.workspace = true
-mockito.workspace = true
-serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 finance-query = { path = "../..", features = ["full"] }
 syn = { version = "2", features = ["full", "visit"] }
