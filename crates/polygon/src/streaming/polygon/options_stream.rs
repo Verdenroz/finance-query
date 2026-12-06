@@ -2,10 +2,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::PolygonOptionsSource;
-use crate::streaming::client::StreamResult;
 use crate::streaming::handle::{RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle};
 use crate::streaming::options::OptionContractUpdate;
-use crate::streaming::source::ReconnectConfig;
+use crate::streaming::source::{ReconnectConfig, StreamResult};
 
 /// Channel capacity — a wide chain fans out many contracts per tick.
 const CHANNEL_CAPACITY: usize = 2048;

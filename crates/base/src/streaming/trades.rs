@@ -1,6 +1,6 @@
 //! Tick-by-tick trade streaming.
 //!
-//! [`PriceStream`](super::PriceStream) coalesces activity into a last-price
+//! `PriceStream` coalesces activity into a last-price
 //! tick; this stream pushes every individual print, which is what
 //! execution-quality and microstructure work needs.
 

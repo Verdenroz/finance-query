@@ -15,11 +15,10 @@ use tracing::warn;
 use crate::adapters::polygon::options::snapshots::options_chain_snapshot;
 use crate::adapters::polygon::websocket::PolygonMessage;
 use crate::init;
-use crate::streaming::client::StreamResult;
 use crate::streaming::options::{
     ContractParts, Greeks, OptionContractUpdate, parse_contract_symbol,
 };
-use crate::streaming::source::{Ready, StreamCommand, StreamSource};
+use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 
 use super::{AssetClass, SessionHandler, prune_symbols, run_polygon_session};
 

@@ -8,8 +8,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use crate::adapters::polygon::websocket::PolygonMessage;
 use crate::error::{FinanceError, StreamErrorKind};
 use crate::init;
-use crate::streaming::client::StreamResult;
-use crate::streaming::source::{Ready, StreamCommand, StreamSource};
+use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 use crate::streaming::trades::TradeTick;
 
 use super::{AssetClass, Decode, run_polygon_session};
