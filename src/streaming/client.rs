@@ -12,13 +12,9 @@ use std::time::Duration;
 use futures::stream::Stream;
 
 use super::handle::SourceStream;
-use super::source::{ReconnectConfig, StreamSource};
+use super::source::{ReconnectConfig, StreamResult, StreamSource};
 use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
-use crate::error::FinanceError;
-
-/// Result type for streaming operations
-pub type StreamResult<T> = std::result::Result<T, FinanceError>;
 
 /// Reconnection backoff duration
 pub const RECONNECT_BACKOFF_SECS: u64 = 3;
@@ -34,7 +30,6 @@ const CHANNEL_CAPACITY: usize = 1024;
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::streaming::PriceStream;
 /// use futures::StreamExt;
 ///
@@ -67,7 +62,6 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -134,7 +128,6 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -156,7 +149,6 @@ impl PriceStream {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::PriceStream;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

@@ -11,8 +11,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
 use crate::init;
-use crate::streaming::client::StreamResult;
-use crate::streaming::source::{Ready, StreamCommand, StreamSource};
+use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 use crate::streaming::update::{MarketHoursType, PriceUpdate, QuoteType};
 
 use super::{AssetClass, SessionHandler, prune_symbols, run_polygon_session};
