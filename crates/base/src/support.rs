@@ -15,9 +15,9 @@ pub mod rate_limiter {
 
 /// Streaming machinery the Polygon streams build on.
 pub mod streaming {
-    /// Pricing wire types.
-    pub mod pricing {
-        pub use crate::streaming::pricing::*;
+    /// Provider-neutral stream update types.
+    pub mod update {
+        pub use crate::streaming::update::*;
     }
     /// The Yahoo stream source.
     pub mod yahoo {

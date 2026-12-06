@@ -18,9 +18,12 @@ use tracing::{debug, error, info, warn};
 use crate::adapters::common::ws_tls;
 
 use super::client::StreamResult;
-use super::pricing::{PriceUpdate, PricingData, PricingDecodeError};
 use super::source::{Ready, StreamCommand, StreamSource, apply_command};
+use super::update::PriceUpdate;
 use crate::error::{FinanceError, StreamErrorKind};
+use pricing::{PricingData, PricingDecodeError};
+
+pub(crate) mod pricing;
 
 /// Yahoo Finance WebSocket URL.
 const YAHOO_WS_URL: &str = "wss://streamer.finance.yahoo.com/?version=2";
@@ -206,7 +209,7 @@ pub(crate) fn handle_text_message(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::streaming::pricing::{PricingData, QuoteType};
+    use crate::streaming::update::QuoteType;
 
     fn frame(message: &str) -> String {
         serde_json::json!({ "type": "pricing", "message": message }).to_string()
