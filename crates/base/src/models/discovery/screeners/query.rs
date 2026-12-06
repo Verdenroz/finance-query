@@ -5,7 +5,7 @@ use super::fields::{EquityField, FundField};
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
-// QuoteType
+// ScreenerQuoteType
 // ============================================================================
 
 /// Quote type for custom screener queries.
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 #[non_exhaustive]
-pub enum QuoteType {
+pub enum ScreenerQuoteType {
     /// Equity (stocks) — use [`EquityScreenerQuery`] with [`EquityField`] conditions.
     #[default]
     #[serde(rename = "EQUITY", alias = "equity", alias = "stock", alias = "stocks")]
@@ -34,13 +34,13 @@ pub enum QuoteType {
     MutualFund,
 }
 
-impl std::str::FromStr for QuoteType {
+impl std::str::FromStr for ScreenerQuoteType {
     type Err = ();
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
-            "equity" | "stock" | "stocks" => Ok(QuoteType::Equity),
-            "mutualfund" | "fund" | "funds" => Ok(QuoteType::MutualFund),
+            "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
+            "mutualfund" | "fund" | "funds" => Ok(ScreenerQuoteType::MutualFund),
             _ => Err(()),
         }
     }
@@ -136,7 +136,7 @@ pub struct ScreenerQuery<F: ScreenerField = EquityField> {
     pub query: QueryGroup<F>,
 
     /// Quote type — determines which Yahoo Finance screener endpoint is used.
-    pub quote_type: QuoteType,
+    pub quote_type: ScreenerQuoteType,
 }
 
 /// Type alias for equity (stock) screener queries.
@@ -174,7 +174,7 @@ impl Default for ScreenerQuery<EquityField> {
             ],
             top_operator: LogicalOperator::And,
             query: QueryGroup::new(LogicalOperator::And),
-            quote_type: QuoteType::Equity,
+            quote_type: ScreenerQuoteType::Equity,
         }
     }
 }
@@ -197,7 +197,7 @@ impl Default for ScreenerQuery<FundField> {
             ],
             top_operator: LogicalOperator::And,
             query: QueryGroup::new(LogicalOperator::And),
-            quote_type: QuoteType::MutualFund,
+            quote_type: ScreenerQuoteType::MutualFund,
         }
     }
 }
@@ -396,7 +396,7 @@ mod tests {
         let query = EquityScreenerQuery::new();
         assert_eq!(query.size, 25);
         assert_eq!(query.offset, 0);
-        assert_eq!(query.quote_type, QuoteType::Equity);
+        assert_eq!(query.quote_type, ScreenerQuoteType::Equity);
         assert_eq!(query.sort_field, EquityField::IntradayMarketCap);
     }
 
@@ -404,7 +404,7 @@ mod tests {
     fn test_default_fund_query() {
         let query = FundScreenerQuery::new();
         assert_eq!(query.size, 25);
-        assert_eq!(query.quote_type, QuoteType::MutualFund);
+        assert_eq!(query.quote_type, ScreenerQuoteType::MutualFund);
         assert_eq!(query.sort_field, FundField::IntradayPrice);
     }
 
