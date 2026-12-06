@@ -433,7 +433,7 @@ pub struct PriceUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,
-    /// Option open interest, absent when not provided.
+    /// Option open interest. A zero on the wire is `Some(0.0)` on an option tick and `None` on any other.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_interest: Option<f64>,
@@ -475,12 +475,12 @@ pub struct PriceUpdate {
     pub market_cap: f64,
 }
 
-#[cfg(feature = "dataframe")]
 impl PriceUpdate {
     fn is_option_tick(&self) -> bool {
         self.quote_type == QuoteType::Option
     }
 
+    #[cfg(feature = "dataframe")]
     fn is_crypto_tick(&self) -> bool {
         self.quote_type == QuoteType::Cryptocurrency
     }
@@ -583,7 +583,7 @@ impl From<PricingData> for PriceUpdate {
             ],
             hint_scale(data.price_hint),
         );
-        Self {
+        let update = Self {
             symbol: data.id,
             price,
             timestamp_ms: (data.time != 0).then_some(data.time),
@@ -602,7 +602,7 @@ impl From<PricingData> for PriceUpdate {
             previous_close,
             strike_price: (data.strike_price != 0.0).then_some(strike_price),
             underlying_symbol: non_empty(data.underlying_symbol),
-            open_interest: (data.open_interest != 0).then_some(data.open_interest as f64),
+            open_interest: None,
             option_type: OptionType::from(data.options_type as i32),
             mini_option: data.mini_option != 0,
             last_size: data.last_size as f64,
@@ -617,6 +617,11 @@ impl From<PricingData> for PriceUpdate {
             last_market: non_empty(data.last_market),
             circulating_supply: data.circulating_supply,
             market_cap: data.market_cap,
+        };
+        Self {
+            open_interest: (data.open_interest != 0 || update.is_option_tick())
+                .then_some(data.open_interest as f64),
+            ..update
         }
     }
 }
@@ -777,6 +782,20 @@ mod tests {
         assert_eq!(update.open_interest, Some(12.0));
         assert_eq!(update.from_currency.as_deref(), Some("BTC"));
         assert_eq!(update.last_market.as_deref(), Some("Coinbase"));
+    }
+
+    #[test]
+    fn zero_open_interest_is_kept_only_on_an_option() {
+        let decode = |quote_type| {
+            PriceUpdate::from(PricingData {
+                quote_type,
+                open_interest: 0,
+                ..Default::default()
+            })
+            .open_interest
+        };
+        assert_eq!(decode(QuoteTypeProto::Option as i32), Some(0.0));
+        assert_eq!(decode(QuoteTypeProto::Equity as i32), None);
     }
 
     #[test]

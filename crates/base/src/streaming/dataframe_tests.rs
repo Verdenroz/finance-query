@@ -141,7 +141,7 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
 }
 
 #[test]
-fn open_interest_keeps_a_real_zero_and_nulls_an_absent_one_and_crypto_fields_on_crypto() {
+fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
     let option = PriceUpdate {
         quote_type: QuoteType::Option,
         open_interest: Some(0.0),
