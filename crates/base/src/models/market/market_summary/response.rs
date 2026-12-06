@@ -22,9 +22,9 @@ pub struct MarketSummaryQuote {
     /// Short name
     pub short_name: Option<String>,
     /// Quote type (INDEX, CURRENCY, FUTURE, etc.)
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
     /// Market state (REGULAR, PRE, POST, CLOSED)
-    pub market_state: Option<String>,
+    pub market_state: Option<crate::models::quote::MarketState>,
     /// Regular market price
     #[serde(default)]
     pub regular_market_price: Option<FormattedValue<f64>>,
