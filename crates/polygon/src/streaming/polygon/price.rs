@@ -14,7 +14,7 @@ use crate::init;
 use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 use crate::streaming::update::{MarketHoursType, PriceUpdate, QuoteType};
 
-use super::{AssetClass, SessionHandler, prune_symbols, run_polygon_session};
+use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_polygon_session};
 
 /// Real-time price source backed by one Polygon cluster.
 pub struct PolygonPriceSource {
@@ -81,6 +81,7 @@ impl PriceMerger {
                 AssetClass::Crypto => QuoteType::Cryptocurrency,
                 AssetClass::Futures => QuoteType::Future,
                 AssetClass::Indices => QuoteType::Index,
+                _ => QuoteType::Unknown,
             },
             snapshots: HashMap::new(),
         }

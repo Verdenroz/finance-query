@@ -204,6 +204,7 @@ pub(crate) fn interval_to_gql(interval: finance_query::Interval) -> &'static str
         Interval::OneWeek => "ONE_WEEK",
         Interval::OneMonth => "ONE_MONTH",
         Interval::ThreeMonths => "THREE_MONTHS",
+        _ => unreachable!("Interval variant missing a GraphQL mapping"),
     }
 }
 
@@ -221,6 +222,7 @@ pub(crate) fn range_to_gql(range: finance_query::TimeRange) -> &'static str {
         TimeRange::TenYears => "TEN_YEARS",
         TimeRange::YearToDate => "YEAR_TO_DATE",
         TimeRange::Max => "MAX",
+        _ => unreachable!("TimeRange variant missing a GraphQL mapping"),
     }
 }
 

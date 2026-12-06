@@ -73,19 +73,7 @@ pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
             end.format("%Y-%m-%d").to_string(),
         );
     }
-    let days = match range {
-        crate::TimeRange::OneDay => 1,
-        crate::TimeRange::FiveDays => 5,
-        crate::TimeRange::OneMonth => 30,
-        crate::TimeRange::ThreeMonths => 90,
-        crate::TimeRange::SixMonths => 180,
-        crate::TimeRange::OneYear => 365,
-        crate::TimeRange::TwoYears => 730,
-        crate::TimeRange::FiveYears => 1825,
-        crate::TimeRange::TenYears => 3650,
-        crate::TimeRange::Max => 36500,
-        crate::TimeRange::YearToDate => unreachable!("YTD handled by early return above"),
-    };
+    let days = range.approx_duration_secs() / 86_400;
     let start = end - chrono::Duration::days(days);
     (
         start.format("%Y-%m-%d").to_string(),

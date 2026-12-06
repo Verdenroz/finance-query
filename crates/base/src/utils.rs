@@ -226,15 +226,6 @@ pub fn range_to_cutoff(range: TimeRange) -> i64 {
     const DAY: i64 = 86400;
 
     match range {
-        TimeRange::OneDay => now - DAY,
-        TimeRange::FiveDays => now - 5 * DAY,
-        TimeRange::OneMonth => now - 30 * DAY,
-        TimeRange::ThreeMonths => now - 90 * DAY,
-        TimeRange::SixMonths => now - 180 * DAY,
-        TimeRange::OneYear => now - 365 * DAY,
-        TimeRange::TwoYears => now - 2 * 365 * DAY,
-        TimeRange::FiveYears => now - 5 * 365 * DAY,
-        TimeRange::TenYears => now - 10 * 365 * DAY,
         TimeRange::YearToDate => {
             // Compute Jan 1 00:00:00 UTC of the current year from the Unix timestamp.
             // Algorithm: convert epoch seconds to days, walk the Gregorian calendar.
@@ -253,6 +244,7 @@ pub fn range_to_cutoff(range: TimeRange) -> i64 {
             (epoch_days - remaining) * DAY
         }
         TimeRange::Max => 0, // No cutoff
+        range => now - range.approx_duration_secs(),
     }
 }
 

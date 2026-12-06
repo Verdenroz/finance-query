@@ -34,6 +34,7 @@ pub(crate) async fn get_sector(
         finance_query::ValueFormat::Raw => "RAW",
         finance_query::ValueFormat::Pretty => "PRETTY",
         finance_query::ValueFormat::Both => "BOTH",
+        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
     };
     let selection = build_rest_composite_selection(
         params.fields.as_deref(),
@@ -74,6 +75,7 @@ pub(crate) async fn get_industry(
         finance_query::ValueFormat::Raw => "RAW",
         finance_query::ValueFormat::Pretty => "PRETTY",
         finance_query::ValueFormat::Both => "BOTH",
+        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
     };
     let selection = build_rest_composite_selection(
         params.fields.as_deref(),

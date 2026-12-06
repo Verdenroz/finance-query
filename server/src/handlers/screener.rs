@@ -25,6 +25,7 @@ fn format_to_gql(format: Option<ValueFormat>) -> &'static str {
         ValueFormat::Raw => "RAW",
         ValueFormat::Pretty => "PRETTY",
         ValueFormat::Both => "BOTH",
+        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
     }
 }
 

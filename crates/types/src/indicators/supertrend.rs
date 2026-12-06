@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// Result of SuperTrend calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SuperTrendResult {
     /// SuperTrend line
     pub value: Vec<Option<f64>>,

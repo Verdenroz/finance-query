@@ -96,7 +96,7 @@ impl FundamentalsProvider for FmpProvider {
         stmt_type: crate::StatementType,
         frequency: crate::Frequency,
     ) -> Result<crate::models::fundamentals::FinancialStatement> {
-        let period = frequency.into();
+        let period = frequency.try_into()?;
         let limit = Some(50u32);
 
         let data = crate::adapters::fmp::fundamentals::fetch_financials_data(
@@ -187,7 +187,7 @@ impl FundamentalsProvider for FmpProvider {
     ) -> Result<Vec<crate::models::fundamentals::AnalystEstimate>> {
         let estimates = crate::adapters::fmp::fundamentals::estimates::analyst_estimates(
             symbol,
-            frequency.into(),
+            frequency.try_into()?,
             4,
         )
         .await?;
