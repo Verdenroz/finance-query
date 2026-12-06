@@ -259,7 +259,6 @@ pub use providers::CryptoProvider;
 pub use providers::EconomicProvider;
 pub use providers::ForexProvider;
 pub use providers::config::{Providers, ProvidersBuilder};
-#[doc(hidden)]
 pub use providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, DiscoveryProvider,
     FilingsProvider, FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider,

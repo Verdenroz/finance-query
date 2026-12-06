@@ -42,7 +42,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 | **SEC EDGAR** | *(always available)* | Keyless | *(email via `edgar::init`)* |
 | **Local Market Calendar** | *(always available)* | Keyless, no network call | *(keyless)* |
 | **Local Exchange** | *(always available)* | Keyless, no network call | *(keyless)* |
-| **Custom** | *(your own adapter)* | n/a | *(yours)* |
+| **[Custom](custom.md)** | *(your own adapter)* | n/a | *(yours)* |
 
 <!-- /soothfast:bind -->
 

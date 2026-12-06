@@ -62,6 +62,7 @@ pages = [
   "library/providers/senatetrades.md",
   "library/providers/nasdaq.md",
   "library/providers/wikipedia.md",
+  "library/providers/custom.md",
 ]
 
 [[site.nav]]
