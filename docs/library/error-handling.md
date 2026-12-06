@@ -32,7 +32,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Translation` | Translation backend failure (`translation` feature) | ✗ |
 | `Stream` | A streaming connection failed or ended. `kind` is `Connect`, `Protocol` or `Closed` | ✗ |
 | `NotSupported` | Provider doesn't support the requested operation | ✗ |
-| `NoProviderAvailable` | No configured provider supports this operation | ✗ |
+| `NoProviderAvailable` | No configured provider serves the requested capability | ✗ |
 | `NoProviderSupports` | Several routed providers were tried and each declined the operation. Lists the providers that declined | ✗ |
 | `ProviderNotRegistered` | A route names a provider id no adapter was registered for. Raised by `build()`, so a misconfigured route fails at startup rather than on the first request | ✗ |
 
