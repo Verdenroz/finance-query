@@ -483,10 +483,10 @@ pub async fn fetch_share_float_response(
         })?;
     Ok(init!(crate::models::fundamentals::ShareFloat {
         symbol: d.ticker.or_else(|| Some(symbol.to_string())),
-        float_shares: d.free_float,
+        float_shares: d.free_float.map(|v| v.round() as i64),
         // Massive's float endpoint reports no shares-outstanding figure, and
         // `free_float_percent` is rounded to 2dp, so a derived one is a guess.
-        outstanding_shares: None,
+        shares_outstanding: None,
         float_percent: d.free_float_percent,
         date: d.effective_date,
     }))
@@ -616,12 +616,12 @@ mod tests {
 
         let share_float = init!(crate::models::fundamentals::ShareFloat {
             symbol: d.ticker,
-            float_shares: d.free_float,
-            outstanding_shares: None,
+            float_shares: d.free_float.map(|v| v.round() as i64),
+            shares_outstanding: None,
             float_percent: d.free_float_percent,
             date: d.effective_date,
         });
         assert_eq!(share_float.float_percent, Some(98.5));
-        assert!(share_float.outstanding_shares.is_none());
+        assert!(share_float.shares_outstanding.is_none());
     }
 }

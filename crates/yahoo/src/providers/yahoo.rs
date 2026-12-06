@@ -196,16 +196,8 @@ impl FundamentalsProvider for YahooProvider {
         Ok(init!(crate::models::fundamentals::ShareFloat {
             symbol: Some(symbol.to_string()),
             float_percent: None,
-            float_shares: stats
-                .float_shares
-                .as_ref()
-                .and_then(|v| v.raw)
-                .map(|r| r as f64),
-            outstanding_shares: stats
-                .shares_outstanding
-                .as_ref()
-                .and_then(|v| v.raw)
-                .map(|r| r as f64),
+            float_shares: stats.float_shares.as_ref().and_then(|v| v.raw),
+            shares_outstanding: stats.shares_outstanding.as_ref().and_then(|v| v.raw),
             date: None,
         }))
     }
@@ -436,8 +428,7 @@ fn profile_and_price_to_symbol_details(
         shares_outstanding: key_stats
             .as_ref()
             .and_then(|k| k.shares_outstanding.as_ref())
-            .and_then(|v| v.raw)
-            .map(|v| v as f64),
+            .and_then(|v| v.raw),
         composite_figi: None,
         share_class_figi: None,
         active: None,
@@ -1245,7 +1236,7 @@ mod tests {
         );
         assert_eq!(details.employees, Some(164_000));
         assert_eq!(details.market_cap, Some(3_500_000_000_000.0));
-        assert_eq!(details.shares_outstanding, Some(15_000_000_000.0));
+        assert_eq!(details.shares_outstanding, Some(15_000_000_000));
         assert_eq!(details.cik, None);
         assert_eq!(details.sic_code, None);
         assert_eq!(details.list_date, None);

@@ -436,8 +436,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_share_float_response",
         fundamentals::float::fetch_share_float_response("AAPL"),
         |f| {
-            number(f.float_shares, "float_shares")?;
-            number(f.outstanding_shares, "outstanding_shares")?;
+            number(f.float_shares.map(|v| v as f64), "float_shares")?;
+            number(f.shares_outstanding.map(|v| v as f64), "shares_outstanding")?;
             number(f.float_percent, "float_percent")?;
             text(f.date.as_deref(), "date")
         },

@@ -79,7 +79,7 @@ pub struct SymbolDetails {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub list_date: Option<String>,
     /// Shares outstanding, weighted across share classes.
-    pub shares_outstanding: Option<f64>,
+    pub shares_outstanding: Option<i64>,
     /// Composite security identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub composite_figi: Option<String>,

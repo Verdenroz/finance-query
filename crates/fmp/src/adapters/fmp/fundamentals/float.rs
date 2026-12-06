@@ -49,8 +49,8 @@ fn date_only(raw: Option<String>) -> Option<String> {
 pub(crate) fn to_share_float(dto: SharesFloatDTO, symbol: &str) -> ShareFloat {
     init!(ShareFloat {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
-        float_shares: dto.float_shares,
-        outstanding_shares: dto.outstanding_shares,
+        float_shares: dto.float_shares.map(|v| v.round() as i64),
+        shares_outstanding: dto.outstanding_shares.map(|v| v.round() as i64),
         float_percent: dto.free_float,
         date: date_only(dto.date),
     })
@@ -85,8 +85,8 @@ mod tests {
         .unwrap();
 
         let out = to_share_float(dto, "AAPL");
-        assert_eq!(out.float_shares, Some(15_200_000_000.0));
-        assert_eq!(out.outstanding_shares, Some(15_300_000_000.0));
+        assert_eq!(out.float_shares, Some(15_200_000_000));
+        assert_eq!(out.shares_outstanding, Some(15_300_000_000));
         assert_eq!(out.float_percent, Some(99.89));
         assert_eq!(out.date.as_deref(), Some("2024-05-01"));
     }
