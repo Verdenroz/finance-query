@@ -32,6 +32,7 @@ pub mod edgar {
 
 // Internal modules
 mod backoff;
+pub mod config;
 mod init;
 /// Internals the `finance-query` provider code reaches into; not public API.
 pub mod support;

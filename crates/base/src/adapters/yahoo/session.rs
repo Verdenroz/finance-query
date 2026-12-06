@@ -5,7 +5,8 @@
 //! runtime fails with `DispatchGone`. Keying on the runtime id means a session
 //! is only ever handed back to the runtime that created it.
 
-use super::client::{ClientConfig, YahooClient};
+use super::client::YahooClient;
+use crate::config::ClientConfig;
 use crate::error::Result;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};

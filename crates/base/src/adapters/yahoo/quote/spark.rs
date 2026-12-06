@@ -77,7 +77,7 @@ pub async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::yahoo::client::ClientConfig;
+    use crate::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]
