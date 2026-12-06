@@ -585,7 +585,7 @@ mod tests {
 
     fn err() -> FinanceError {
         FinanceError::NoProviderAvailable {
-            operation: crate::providers::Capability::QUOTE,
+            capability: crate::providers::Capability::QUOTE,
             candidates: Vec::new(),
         }
     }

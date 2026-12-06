@@ -201,13 +201,13 @@ pub enum FinanceError {
 
     /// No configured provider supports this operation or all providers failed.
     #[error(
-        "no provider available for {operation} (supported by: {}; route it via Providers::builder().route(...))",
+        "no provider available for {capability} (supported by: {}; route it via Providers::builder().route(...))",
         join_providers(candidates)
     )]
     NoProviderAvailable {
         /// The capability no configured provider declared
-        operation: Capability,
-        /// Providers whose `capabilities()` declare this operation
+        capability: Capability,
+        /// Providers whose `capabilities()` declare this capability
         /// (informational — may still need a feature flag enabled and/or routing).
         candidates: Vec<Provider>,
     },

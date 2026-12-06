@@ -103,7 +103,7 @@ pub fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
     providers
         .extension::<LazySession>()
         .ok_or_else(|| FinanceError::NoProviderAvailable {
-            operation: Capability::QUOTE,
+            capability: Capability::QUOTE,
             candidates: vec![Provider::Yahoo],
         })
 }

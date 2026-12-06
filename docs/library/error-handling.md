@@ -229,9 +229,9 @@ match &error {
         // e.g. AlphaVantage doesn't do options — expected
         eprintln!("{} does not support {}", provider, operation);
     }
-    FinanceError::NoProviderAvailable { operation, .. } => {
+    FinanceError::NoProviderAvailable { capability, .. } => {
         // No configured provider supports this operation
-        eprintln!("No provider available for {:?}", operation);
+        eprintln!("No provider available for {:?}", capability);
     }
     _ => {}
 }

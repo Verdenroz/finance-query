@@ -131,7 +131,7 @@ impl ProviderSet {
 
     fn no_provider(cap: Capability) -> FinanceError {
         FinanceError::NoProviderAvailable {
-            operation: cap,
+            capability: cap,
             candidates: cap.candidate_providers(),
         }
     }
