@@ -1,4 +1,5 @@
 use super::{BatchQuotesResponse, Tickers};
+use crate::adapters::yahoo::session::client_of;
 use crate::error::{FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
@@ -132,7 +133,7 @@ impl Tickers {
             let providers_logo = Arc::clone(&self.providers);
             let syms_logo = symbol_strings.clone();
             let logo_future = async move {
-                if let Ok(client) = providers_logo.first_yahoo().await {
+                if let Ok(client) = client_of(&providers_logo).await {
                     let syms_ref: Vec<&str> = syms_logo.iter().map(String::as_str).collect();
                     crate::adapters::yahoo::quote::quotes::fetch_with_fields(
                         &client,

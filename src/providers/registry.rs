@@ -114,10 +114,10 @@ mod tests {
     fn every_built_in_provider_has_an_adapter() {
         let config = ClientConfig::default();
         for provider in Provider::all() {
-            let mut session = None;
+            let mut extensions = Extensions::new();
             assert!(
                 factory_for(REGISTRY, provider)
-                    .is_ok_and(|build| build(&config, &mut session).is_ok()),
+                    .is_ok_and(|build| build(&config, &mut extensions).is_ok()),
                 "{provider} is not in REGISTRY"
             );
         }

@@ -7,7 +7,8 @@
 
 use super::client::YahooClient;
 use crate::config::ClientConfig;
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
+use crate::providers::{Capability, Provider, ProviderSet};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -96,6 +97,19 @@ impl LazySession {
             .await
             .map(Arc::clone)
     }
+}
+
+pub(crate) fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
+    providers
+        .extension::<LazySession>()
+        .ok_or_else(|| FinanceError::NoProviderAvailable {
+            operation: Capability::QUOTE,
+            candidates: vec![Provider::Yahoo],
+        })
+}
+
+pub(crate) async fn client_of(providers: &ProviderSet) -> Result<Arc<YahooClient>> {
+    session_of(providers)?.client().await
 }
 
 /// Drop the cached session for this runtime and config.
