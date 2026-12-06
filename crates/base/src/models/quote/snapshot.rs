@@ -11,31 +11,35 @@ use serde::{Deserialize, Serialize};
 
 use super::MarketState;
 
-/// Which market a snapshot row belongs to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Market a snapshot row or a real-time stream belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
 pub enum AssetClass {
-    /// Equities.
+    /// Equities and ETFs.
+    #[default]
     Stocks,
     /// Options contracts.
     Options,
     /// Currency pairs.
-    Fx,
+    Forex,
     /// Cryptocurrency pairs.
     Crypto,
+    /// Futures contracts.
+    Futures,
     /// Stock market indices.
     Indices,
 }
 
 impl AssetClass {
-    /// Lowercase provider-facing name (`"stocks"`, `"fx"`, …).
+    /// Lowercase name (`"stocks"`, `"forex"`, …).
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Stocks => "stocks",
             Self::Options => "options",
-            Self::Fx => "fx",
+            Self::Forex => "forex",
             Self::Crypto => "crypto",
+            Self::Futures => "futures",
             Self::Indices => "indices",
         }
     }
@@ -50,8 +54,9 @@ impl std::fmt::Display for AssetClass {
 finance_query_types::impl_frame_enum!(AssetClass {
     Stocks => "stocks",
     Options => "options",
-    Fx => "fx",
+    Forex => "forex",
     Crypto => "crypto",
+    Futures => "futures",
     Indices => "indices",
 });
 
@@ -110,8 +115,9 @@ mod tests {
         for (variant, name) in [
             (AssetClass::Stocks, "stocks"),
             (AssetClass::Options, "options"),
-            (AssetClass::Fx, "fx"),
+            (AssetClass::Forex, "forex"),
             (AssetClass::Crypto, "crypto"),
+            (AssetClass::Futures, "futures"),
             (AssetClass::Indices, "indices"),
         ] {
             assert_eq!(variant.as_str(), name);

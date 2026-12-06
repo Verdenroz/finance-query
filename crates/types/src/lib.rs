@@ -12,6 +12,7 @@ mod dataframe;
 mod frame_enum;
 #[cfg(feature = "indicators")]
 pub mod indicators;
+mod parse_error;
 #[doc(hidden)]
 pub mod perf_metrics;
 mod provider;
@@ -19,6 +20,7 @@ mod provider;
 pub use capability::Capability;
 pub use chart::{Candle, Dividend};
 pub use frame_enum::FrameEnum;
+pub use parse_error::ParseEnumError;
 pub use provider::{CustomId, Provider};
 
 #[cfg(feature = "dataframe")]

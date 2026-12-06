@@ -206,7 +206,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_lookup() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = LookupOptions::new().count(5);
@@ -216,7 +216,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_lookup_equity() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = LookupOptions::new()
@@ -227,7 +227,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_lookup_with_logo() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let options = LookupOptions::new()

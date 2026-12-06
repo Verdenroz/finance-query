@@ -255,7 +255,7 @@ impl TickersBuilder {
 
     /// Pre-inject a shared provider set (used by `Providers::tickers`).
     ///
-    /// Not part of the stable public API — see [`ProviderAdapter`](crate::ProviderAdapter).
+    /// Not part of the stable API, no semver guarantees.
     #[doc(hidden)]
     pub fn with_provider_set(mut self, set: Arc<ProviderSet>) -> Self {
         self.injected_providers = Some(set);

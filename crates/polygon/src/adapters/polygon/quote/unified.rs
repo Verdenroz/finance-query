@@ -126,7 +126,7 @@ fn parse_asset_class(raw: Option<&str>) -> Option<AssetClass> {
     match raw? {
         "stocks" => Some(AssetClass::Stocks),
         "options" => Some(AssetClass::Options),
-        "fx" => Some(AssetClass::Fx),
+        "fx" => Some(AssetClass::Forex),
         "crypto" => Some(AssetClass::Crypto),
         "indices" => Some(AssetClass::Indices),
         _ => None,
@@ -256,7 +256,7 @@ mod tests {
             parse_asset_class(Some("options")),
             Some(AssetClass::Options)
         );
-        assert_eq!(parse_asset_class(Some("fx")), Some(AssetClass::Fx));
+        assert_eq!(parse_asset_class(Some("fx")), Some(AssetClass::Forex));
         assert_eq!(parse_asset_class(Some("crypto")), Some(AssetClass::Crypto));
         assert_eq!(
             parse_asset_class(Some("indices")),

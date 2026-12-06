@@ -22,6 +22,7 @@ fn statement_to_gql(statement: StatementType) -> &'static str {
         StatementType::Income => "INCOME",
         StatementType::Balance => "BALANCE",
         StatementType::CashFlow => "CASH_FLOW",
+        _ => unreachable!("StatementType variant missing a GraphQL mapping"),
     }
 }
 
@@ -29,6 +30,7 @@ fn frequency_to_gql(frequency: Frequency) -> &'static str {
     match frequency {
         Frequency::Annual => "ANNUAL",
         Frequency::Quarterly => "QUARTERLY",
+        _ => unreachable!("Frequency variant missing a GraphQL mapping"),
     }
 }
 

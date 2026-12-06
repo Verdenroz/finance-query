@@ -54,6 +54,8 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 
 RSS/Atom feeds need no feature flag.
 
+`fuzzing`, `bench-internals` and `bench-gate` exist for the repository's own fuzz and benchmark targets. They are internal, unstable and outside semver.
+
 ## Quick Example
 
 ```rust no_run covers=finance_query::de_quote

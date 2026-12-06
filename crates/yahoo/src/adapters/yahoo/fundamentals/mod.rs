@@ -18,16 +18,6 @@ use crate::models::fundamentals::FinancialStatement;
 /// * `statement_type` - Type of statement (income, balance, cashflow)
 /// * `frequency` - Annual or Quarterly
 ///
-/// # Example
-///
-/// ```ignore
-/// # use finance_query_base as finance_query;
-/// use finance_query::{Ticker, StatementType, Frequency};
-///
-/// let ticker = Ticker::new("AAPL").await?;
-/// let statement = ticker.financials(StatementType::Income, Frequency::Annual).await?;
-/// println!("Revenue: {:?}", statement.statement.get("TotalRevenue"));
-/// ```
 /// Delegates to [`YahooClient::get_financials`] for the typed result.
 pub async fn fetch(
     client: &YahooClient,
@@ -46,7 +36,7 @@ mod tests {
     use crate::config::ClientConfig;
 
     #[tokio::test]
-    #[ignore] // Requires network access
+    #[ignore = "requires network access"]
     async fn test_fetch_financials() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = fetch(&client, "AAPL", StatementType::Income, Frequency::Annual).await;
