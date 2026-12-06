@@ -449,6 +449,7 @@ dependencies = [
  "finance-query-base",
  "finance-query-congress",
  "finance-query-derive",
+ "finance-query-edgar",
  "finance-query-types",
  "finance-query-yahoo",
  "futures",
@@ -470,7 +471,6 @@ dependencies = [
  "finance-query-types",
  "futures",
  "percent-encoding",
- "regex",
  "reqwest",
  "rustls",
  "rustls-native-certs",
@@ -510,6 +510,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-edgar"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "futures",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "finance-query-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -537,6 +554,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-edgar",
  "finance-query-types",
  "futures",
  "prost",
