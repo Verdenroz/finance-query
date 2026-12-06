@@ -61,13 +61,15 @@ impl Chart {
         self.frame(self.is_daily_or_longer())
     }
 
-    pub(crate) fn is_daily_or_longer(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_daily_or_longer(&self) -> bool {
         self.interval
             .is_some_and(|interval| interval.duration_secs() >= 86_400)
     }
 
     /// The frame with or without the `date` column, so a batch can give every chart one schema.
-    pub(crate) fn frame(
+    #[doc(hidden)]
+    pub fn frame(
         &self,
         with_date: bool,
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {

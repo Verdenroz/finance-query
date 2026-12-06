@@ -274,6 +274,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
 # Testing
+finance-query-base = { workspace = true, features = ["test-support"] }
 tokio-test.workspace = true
 mockito.workspace = true
 serial_test.workspace = true
