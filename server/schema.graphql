@@ -381,10 +381,7 @@ type GqlChartsBatch {
 }
 
 """
-A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-which has no serde rename of its own (plain snake_case JSON keys) — must
-not rename for deserialization either, even though GraphQL field names
-are camelCase.
+A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 """
 type GqlCoinQuote {
 	id: String!
@@ -491,9 +488,7 @@ type GqlCommodityQuote {
 }
 
 """
-Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CompanyProfile`.
 """
 type GqlCompanyProfile {
 	symbol: String
@@ -518,9 +513,7 @@ type GqlCompanyProfile {
 }
 
 """
-Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-its own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CongressionalTrade`.
 """
 type GqlCongressionalTrade {
 	symbol: String
@@ -674,9 +667,7 @@ type GqlDividend {
 """
 Computed dividend analytics.
 
-Mirrors `finance_query::models::chart::DividendAnalytics`, which has no
-serde rename of its own (plain snake_case JSON keys) — must not rename
-for deserialization either, even though GraphQL field names are camelCase.
+Mirrors `finance_query::models::chart::DividendAnalytics`.
 """
 type GqlDividendAnalytics {
 	totalPaid: Float!
@@ -1182,9 +1173,7 @@ type GqlFactDataPointEdge {
 }
 
 """
-Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::FailToDeliver`.
 """
 type GqlFailToDeliver {
 	symbol: String
@@ -1274,8 +1263,7 @@ type GqlFeedEntryEdge {
 }
 
 """
-Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::FibonacciLevels`.
 """
 type GqlFibonacciLevels {
 	swingHigh: Float
@@ -2931,10 +2919,7 @@ type GqlRatingConsensus {
 
 """
 Similar-stock recommendations for one symbol, mirroring
-`finance_query::Recommendation`, which has no serde rename of its own
-(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps
-deserialization accepting those keys while `rename_all` documents the
-camelCase names GraphQL actually puts on the wire.
+`finance_query::Recommendation`.
 """
 type GqlRecommendation {
 	symbol: String!
@@ -3039,10 +3024,7 @@ type GqlRiskFactor {
 """
 Risk/performance summary for a symbol.
 
-Mirrors `finance_query::risk::RiskSummary`, which has no serde rename of
-its own (its JSON keys are plain snake_case matching its Rust field
-names) — so this type must NOT rename for deserialization either, even
-though the GraphQL-facing field names are camelCase.
+Mirrors `finance_query::risk::RiskSummary`.
 """
 type GqlRiskSummary {
 	var95: Float!
@@ -4254,8 +4236,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
-same no-serde-rename rule as [`GqlCoinQuote`].
+Mirrors `finance_query::coingecko::TrendingCoin`.
 """
 type GqlTrendingCoin {
 	id: String
@@ -4423,8 +4404,7 @@ type GqlWord {
 }
 
 """
-Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::ZigZagPoint`.
 """
 type GqlZigZagPoint {
 	index: Int

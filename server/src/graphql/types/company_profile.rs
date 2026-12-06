@@ -3,9 +3,7 @@
 use async_graphql::SimpleObject;
 use serde::Deserialize;
 
-/// Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-/// own — this deserializes snake_case keys while its GraphQL name stays
-/// camelCase.
+/// Mirrors `finance_query::CompanyProfile`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]

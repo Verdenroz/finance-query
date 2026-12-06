@@ -41,9 +41,7 @@ pub struct GqlRiskFactor {
     pub filing_date: Option<String>,
 }
 
-/// Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-/// its own — this deserializes snake_case keys while its GraphQL name stays
-/// camelCase.
+/// Mirrors `finance_query::CongressionalTrade`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -63,9 +61,7 @@ pub struct GqlCongressionalTrade {
     pub link: Option<String>,
 }
 
-/// Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-/// own — this deserializes snake_case keys while its GraphQL name stays
-/// camelCase.
+/// Mirrors `finance_query::FailToDeliver`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
