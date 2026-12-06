@@ -72,7 +72,11 @@ pub(crate) fn to_news_at(article: GdeltArticle, now: DateTime<Utc>) -> News {
         link: article.url,
         source: article.domain.unwrap_or_default(),
         img: article.socialimage.unwrap_or_default(),
-        published_at: article.seendate.as_deref().and_then(parse_seendate),
+        published_at: article
+            .seendate
+            .as_deref()
+            .and_then(parse_seendate)
+            .map(|seen| seen.timestamp()),
         time: article
             .seendate
             .as_deref()

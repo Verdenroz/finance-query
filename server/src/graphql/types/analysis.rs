@@ -40,7 +40,7 @@ pub struct GqlUpgradeDowngradeHistory {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlGradeChange {
-    pub epoch_grade_date: Option<i64>,
+    pub grade_date: Option<i64>,
     pub firm: Option<String>,
     pub from_grade: Option<String>,
     pub to_grade: Option<String>,
@@ -116,12 +116,11 @@ pub struct GqlEpsTrend {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEpsRevisions {
-    pub up_last7days: Option<Json<GqlFormattedValue>>,
-    pub up_last30days: Option<Json<GqlFormattedValue>>,
-    #[serde(rename = "downLast7Days")]
-    pub down_last7_days: Option<Json<GqlFormattedValue>>,
-    pub down_last30days: Option<Json<GqlFormattedValue>>,
-    pub down_last90days: Option<Json<GqlFormattedValue>>,
+    pub up_last_7d: Option<Json<GqlFormattedValue>>,
+    pub up_last_30d: Option<Json<GqlFormattedValue>>,
+    pub down_last_7d: Option<Json<GqlFormattedValue>>,
+    pub down_last_30d: Option<Json<GqlFormattedValue>>,
+    pub down_last_90d: Option<Json<GqlFormattedValue>>,
     pub eps_revisions_currency: Option<String>,
 }
 

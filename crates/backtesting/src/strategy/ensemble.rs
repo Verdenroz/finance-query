@@ -23,6 +23,7 @@ use crate::signal::{SignalDirection, SignalStrength};
 
 /// Voting mode that determines how sub-strategy signals are combined.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EnsembleMode {
     /// All active sub-strategies must agree on the same direction ("no-dissent" semantics).
     ///

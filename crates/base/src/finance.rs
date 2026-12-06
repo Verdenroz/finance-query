@@ -580,16 +580,6 @@ pub async fn fear_and_greed_crypto(
 
 // ── Financial Modeling Prep (FMP) ───────────────────────────────────
 
-/// Time period for analyst estimates.
-#[cfg(feature = "fmp")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Period {
-    /// Annual (yearly) estimates.
-    Annual,
-    /// Quarterly estimates.
-    Quarter,
-}
-
 /// An insider trading transaction record.
 #[cfg(feature = "fmp")]
 #[non_exhaustive]

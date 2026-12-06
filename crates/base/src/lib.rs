@@ -316,8 +316,9 @@ pub use constants::exchange_codes::ExchangeCode;
 pub use constants::industries::Industry;
 pub use models::discovery::screeners::{
     ConditionValue, EquityField, EquityScreenerQuery, FundField, FundScreenerQuery,
-    LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand, QuoteType, ScreenerField,
-    ScreenerFieldExt, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, SortType,
+    LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand, ScreenerField,
+    ScreenerFieldExt, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, ScreenerQuoteType,
+    SortType,
 };
 
 // ============================================================================

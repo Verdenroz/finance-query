@@ -189,12 +189,12 @@ assert = [
 # Yahoo attaches `dispSecIndFlag` to the top-ranked hit alone, and only when
 # that hit is an equity — a futures or ETF best match leaves it unset on every
 # result, so whether `q=apple` populates it depends on Yahoo's ranking. The
-# `sectorDisp` and `industryDisp` display names also come and go between runs.
+# `sectorDisplay` and `industryDisplay` display names also come and go between runs.
 [[probe]]
 name = "search"
 shape = false
 path = "/v2/search?q=apple"
-sometimes = ["quotes[].dispSecIndFlag", "quotes[].industryDisp", "quotes[].sectorDisp"]
+sometimes = ["quotes[].dispSecIndFlag", "quotes[].industryDisplay", "quotes[].sectorDisplay"]
 assert = ["quotes#len >= 1"]
 
 [[probe]]
@@ -303,7 +303,7 @@ assert = [
   "quotes#len >= 1",
   "quotes[].shortName exists",
   "quotes[].marketCap > 0",
-  "quotes[].averageDailyVolume3Month > 0",
+  "quotes[].averageDailyVolume3m > 0",
 ]
 
 [[probe]]

@@ -15,7 +15,9 @@ pub use condition::{
     ScreenerField, ScreenerFieldExt,
 };
 pub use fields::{EquityField, FundField};
-pub use query::{EquityScreenerQuery, FundScreenerQuery, QuoteType, ScreenerQuery, SortType};
+pub use query::{
+    EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortType,
+};
 pub use quote::ScreenerQuote;
 pub use response::ScreenerResults;
 pub use values::{ScreenerFundCategory, ScreenerPeerGroup};

@@ -33,7 +33,7 @@
 //! // text fields automatically.
 //! let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
 //! let quote = ticker.quote::<finance_query::format::Both>().await?;
-//! // quote.sector_disp / long_business_summary are now Japanese.
+//! // quote.sector_display / long_business_summary are now Japanese.
 //! # Ok(())
 //! # }
 //! ```
