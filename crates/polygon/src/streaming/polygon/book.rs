@@ -8,8 +8,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use crate::adapters::polygon::websocket::PolygonMessage;
 use crate::init;
 use crate::streaming::book::{BookLevel, OrderBookUpdate};
-use crate::streaming::client::StreamResult;
-use crate::streaming::source::{Ready, StreamCommand, StreamSource};
+use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 
 use super::{AssetClass, Decode, run_polygon_session};
 

@@ -73,7 +73,6 @@ stream_handle! {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::streaming::EconomicStream;
     /// use futures::StreamExt;
     ///
@@ -273,6 +272,7 @@ async fn run_economic_loop(
                         }
                     }
                     Some(StreamCommand::Close) | None => break,
+                    Some(_) => {}
                 }
             }
         }
@@ -358,6 +358,36 @@ mod tests {
         let release = classify("FEDFUNDS", "2026-02-01", Some(5.5), Some(&last)).unwrap();
         assert!(!release.revision);
         assert_eq!(release.date, "2026-02-01");
+    }
+
+    #[cfg(feature = "dataframe")]
+    #[test]
+    fn series_update_columns() {
+        use finance_query_base::models::dataframe_test_util::columns;
+
+        let expected = [
+            "series_id:str",
+            "date:date",
+            "value:f64",
+            "previous_value:f64",
+            "revision:bool",
+            "observed_at:datetime[μs, UTC]",
+        ];
+        let row = SeriesUpdate {
+            series_id: "FEDFUNDS".into(),
+            date: "2024-01-01".into(),
+            value: None,
+            previous_value: None,
+            revision: false,
+            observed_at: 0,
+        };
+        let df = row.to_dataframe().unwrap();
+        assert_eq!(columns(&df), expected);
+        assert_eq!(df.height(), 1);
+
+        let empty = SeriesUpdate::vec_to_dataframe(&[]).unwrap();
+        assert_eq!(columns(&empty), expected);
+        assert_eq!(empty.height(), 0);
     }
 
     #[tokio::test]

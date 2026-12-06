@@ -24,8 +24,7 @@ use crate::adapters::polygon::websocket::{ClusterDTO, PolygonMessage, PolygonStr
 
 use crate::error::{FinanceError, StreamErrorKind};
 
-use super::client::StreamResult;
-use super::source::{Ready, StreamCommand, apply_command};
+use super::source::{Ready, StreamCommand, StreamResult, apply_command};
 
 pub use book_stream::{DepthStream, DepthStreamBuilder};
 pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
