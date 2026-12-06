@@ -25,6 +25,7 @@ pub fn statement_to_gql(statement: StatementType) -> &'static str {
         StatementType::Income => "INCOME",
         StatementType::Balance => "BALANCE",
         StatementType::CashFlow => "CASH_FLOW",
+        _ => unreachable!("StatementType variant missing a GraphQL mapping"),
     }
 }
 
@@ -32,6 +33,7 @@ pub fn frequency_to_gql(frequency: Frequency) -> &'static str {
     match frequency {
         Frequency::Annual => "ANNUAL",
         Frequency::Quarterly => "QUARTERLY",
+        _ => unreachable!("Frequency variant missing a GraphQL mapping"),
     }
 }
 
@@ -50,6 +52,7 @@ pub fn interval_to_gql(interval: Interval) -> &'static str {
         Interval::OneWeek => "ONE_WEEK",
         Interval::OneMonth => "ONE_MONTH",
         Interval::ThreeMonths => "THREE_MONTHS",
+        _ => unreachable!("Interval variant missing a GraphQL mapping"),
     }
 }
 
@@ -67,6 +70,7 @@ pub fn range_to_gql(range: TimeRange) -> &'static str {
         TimeRange::TenYears => "TEN_YEARS",
         TimeRange::YearToDate => "YEAR_TO_DATE",
         TimeRange::Max => "MAX",
+        _ => unreachable!("TimeRange variant missing a GraphQL mapping"),
     }
 }
 

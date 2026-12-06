@@ -11,7 +11,7 @@ use crate::init;
 use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
 use crate::streaming::trades::TradeTick;
 
-use super::{AssetClass, Decode, run_polygon_session};
+use super::{AssetClass, AssetClassExt, Decode, run_polygon_session};
 
 /// Trade-print source for one Polygon cluster.
 pub(crate) struct PolygonTradeSource {
@@ -22,6 +22,7 @@ pub(crate) struct PolygonTradeSource {
 impl PolygonTradeSource {
     /// Fails fast for asset classes that publish no per-trade prints.
     pub(crate) fn new(class: AssetClass) -> StreamResult<Self> {
+        class.cluster()?;
         let channel = class.trade_channel().ok_or_else(|| FinanceError::Stream {
             kind: StreamErrorKind::Connect,
             context: format!("{} publishes no trade prints", class.label()),
