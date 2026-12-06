@@ -89,9 +89,9 @@ impl Options {
     /// `expiration_dates` is every expiration the provider lists, including ones
     /// with no contracts loaded; when empty, the dates are taken from the
     /// contracts. Contracts are grouped into one chain per `expiration`, in
-    /// ascending order. Contracts with no `expiration` form a chain dated `0`,
-    /// which [`loaded_expiration`](Self::loaded_expiration) skips. Strikes are the
-    /// sorted, de-duplicated union over all contracts.
+    /// ascending order. Contracts with no `expiration` are kept and returned by
+    /// [`calls`](Self::calls) and [`puts`](Self::puts), but belong to no listed
+    /// expiration. Strikes are the sorted, de-duplicated union over all contracts.
     ///
     /// `provider_id` starts as `None`; set the field to name the serving provider.
     pub fn from_contracts(
@@ -125,7 +125,11 @@ impl Options {
         strikes.dedup_by(|a, b| a.total_cmp(b).is_eq());
 
         let expiration_dates = if expiration_dates.is_empty() {
-            by_expiration.keys().copied().collect()
+            by_expiration
+                .keys()
+                .copied()
+                .filter(|&date| date != 0)
+                .collect()
         } else {
             let mut dates = expiration_dates;
             dates.sort_unstable();
@@ -478,10 +482,15 @@ mod tests {
         let options = Options::from_contracts(
             "X",
             vec![],
-            vec![dated("C2", 1.0, Some(200)), dated("C1", 1.0, Some(100))],
+            vec![
+                dated("C2", 1.0, Some(200)),
+                dated("C1", 1.0, Some(100)),
+                dated("C0", 1.0, None),
+            ],
             vec![],
         );
         assert_eq!(options.expiration_dates(), [100, 200]);
+        assert_eq!(options.calls().len(), 3);
         assert_eq!(options.strikes(), [1.0]);
     }
 
