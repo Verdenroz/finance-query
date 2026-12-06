@@ -273,6 +273,8 @@ pub enum ErrorCategory {
     Validation,
     /// Parsing errors
     Parsing,
+    /// The provider reported or returned a failure
+    Provider,
     /// Other errors
     Other,
 }
@@ -336,10 +338,10 @@ impl FinanceError {
             Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
-            Self::Json(_)
-            | Self::ResponseStructure { .. }
-            | Self::Provider { .. }
-            | Self::FeedParse { .. } => ErrorCategory::Parsing,
+            Self::Json(_) | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
+                ErrorCategory::Parsing
+            }
+            Self::Provider { .. } => ErrorCategory::Provider,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
             | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
@@ -585,6 +587,14 @@ mod tests {
             }
             .category(),
             ErrorCategory::NotFound
+        );
+        assert_eq!(
+            FinanceError::Provider {
+                provider: Provider::Yahoo,
+                context: "test".to_string()
+            }
+            .category(),
+            ErrorCategory::Provider
         );
     }
 

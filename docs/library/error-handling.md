@@ -119,9 +119,9 @@ The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`,
 ## Error Categorization
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
-Use `category()` for logging and metrics: every variant maps to one of eight
+Use `category()` for logging and metrics: every variant maps to one of nine
 `ErrorCategory` values — `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
-`Validation`, `Parsing`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
+`Validation`, `Parsing`, `Provider`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
 a `match` on it needs a wildcard arm.
 <!-- /soothfast:bind -->
 

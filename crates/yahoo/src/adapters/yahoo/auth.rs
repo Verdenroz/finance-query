@@ -99,17 +99,16 @@ impl YahooAuth {
         // Apply proxy if configured
         if let Some(proxy_url) = &config.proxy {
             debug!(target: log_target!(), "Configuring proxy: {}", proxy_url);
-            let proxy = Proxy::all(proxy_url).map_err(|e| FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: format!("Invalid proxy URL: {}", e),
+            let proxy = Proxy::all(proxy_url).map_err(|e| FinanceError::InvalidParameter {
+                param: "proxy".to_string(),
+                reason: format!("Invalid proxy URL: {}", e),
             })?;
             builder = builder.proxy(proxy);
         }
 
-        let client = builder.build().map_err(|e| FinanceError::Provider {
-            provider: Provider::Yahoo,
-            context: format!("Failed to create HTTP client: {}", e),
-        })?;
+        let client = builder
+            .build()
+            .map_err(|e| FinanceError::Internal(format!("Failed to create HTTP client: {}", e)))?;
 
         // Visit fc.yahoo.com to establish session
         let (fc, crumb_url) = urls(config.origin.as_deref())?;
