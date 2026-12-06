@@ -1,4 +1,5 @@
 use super::quote::ScreenerQuote;
+use crate::models::quote::QuoteType;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -271,7 +272,7 @@ fn map_custom_record_to_quote(record: serde_json::Value) -> Result<ScreenerQuote
         long_name: extract_string(&mut record, "longName"),
         display_name: extract_string(&mut record, "displayName"),
         quote_type: extract_string(&mut record, "quoteType")
-            .unwrap_or_else(|| "EQUITY".to_string()),
+            .map_or(QuoteType::Equity, |s| s.parse().unwrap_or_default()),
         exchange: extract_string(&mut record, "exchange").unwrap_or_default(),
         regular_market_price,
         regular_market_change,

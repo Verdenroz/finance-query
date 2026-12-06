@@ -428,11 +428,11 @@ fn row_to_response(row: QuoteRow) -> (String, QuoteSummaryResponse) {
         long_name: row.long_name,
         exchange_name: row.exchange_name,
         exchange: row.exchange,
-        quote_type: row.quote_type,
+        quote_type: row.quote_type.and_then(|s| s.parse().ok()),
         underlying_symbol: row.underlying_symbol,
         quote_source_name: row.quote_source_name,
         currency: row.currency,
-        market_state: row.market_state,
+        market_state: row.market_state.and_then(|s| s.parse().ok()),
         exchange_data_delayed_by: row
             .exchange_data_delayed_by
             .and_then(|v| i32::try_from(v).ok()),

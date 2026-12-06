@@ -7,34 +7,7 @@ use prost::Message;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 
-/// Quote type enumeration
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[allow(missing_docs)]
-#[non_exhaustive]
-pub enum QuoteType {
-    #[default]
-    None,
-    AltSymbol,
-    Heartbeat,
-    Equity,
-    Index,
-    MutualFund,
-    MoneyMarket,
-    Option,
-    Currency,
-    Warrant,
-    Bond,
-    Future,
-    Etf,
-    Commodity,
-    EcnQuote,
-    Cryptocurrency,
-    Indicator,
-    Industry,
-}
+pub use crate::models::quote::QuoteType;
 
 impl From<i32> for QuoteType {
     fn from(value: i32) -> Self {
@@ -57,56 +30,10 @@ impl From<i32> for QuoteType {
             41 => QuoteType::Cryptocurrency,
             42 => QuoteType::Indicator,
             1000 => QuoteType::Industry,
-            _ => QuoteType::None,
+            _ => QuoteType::Unknown,
         }
     }
 }
-
-impl std::fmt::Display for QuoteType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::None => "NONE",
-            Self::AltSymbol => "ALT_SYMBOL",
-            Self::Heartbeat => "HEARTBEAT",
-            Self::Equity => "EQUITY",
-            Self::Index => "INDEX",
-            Self::MutualFund => "MUTUAL_FUND",
-            Self::MoneyMarket => "MONEY_MARKET",
-            Self::Option => "OPTION",
-            Self::Currency => "CURRENCY",
-            Self::Warrant => "WARRANT",
-            Self::Bond => "BOND",
-            Self::Future => "FUTURE",
-            Self::Etf => "ETF",
-            Self::Commodity => "COMMODITY",
-            Self::EcnQuote => "ECN_QUOTE",
-            Self::Cryptocurrency => "CRYPTOCURRENCY",
-            Self::Indicator => "INDICATOR",
-            Self::Industry => "INDUSTRY",
-        })
-    }
-}
-
-finance_query_types::impl_frame_enum!(QuoteType {
-    None => "none",
-    AltSymbol => "alt_symbol",
-    Heartbeat => "heartbeat",
-    Equity => "equity",
-    Index => "index",
-    MutualFund => "mutual_fund",
-    MoneyMarket => "money_market",
-    Option => "option",
-    Currency => "currency",
-    Warrant => "warrant",
-    Bond => "bond",
-    Future => "future",
-    Etf => "etf",
-    Commodity => "commodity",
-    EcnQuote => "ecn_quote",
-    Cryptocurrency => "cryptocurrency",
-    Indicator => "indicator",
-    Industry => "industry",
-});
 
 /// Option type enumeration
 #[derive(
@@ -657,7 +584,8 @@ mod tests {
         assert_eq!(QuoteType::from(8), QuoteType::Equity);
         assert_eq!(QuoteType::from(41), QuoteType::Cryptocurrency);
         assert_eq!(QuoteType::from(20), QuoteType::Etf);
-        assert_eq!(QuoteType::from(999), QuoteType::None);
+        assert_eq!(QuoteType::from(0), QuoteType::None);
+        assert_eq!(QuoteType::from(999), QuoteType::Unknown);
     }
 
     #[test]
