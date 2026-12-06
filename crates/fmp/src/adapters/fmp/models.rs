@@ -15,11 +15,11 @@ pub enum Period {
     Quarter,
 }
 
-impl From<crate::finance::Period> for Period {
-    fn from(p: crate::finance::Period) -> Self {
-        match p {
-            crate::finance::Period::Annual => Self::Annual,
-            crate::finance::Period::Quarter => Self::Quarter,
+impl From<crate::Frequency> for Period {
+    fn from(f: crate::Frequency) -> Self {
+        match f {
+            crate::Frequency::Annual => Self::Annual,
+            crate::Frequency::Quarterly => Self::Quarter,
         }
     }
 }
@@ -157,4 +157,17 @@ pub struct IntradayPriceDTO {
     pub close: Option<f64>,
     /// Trading volume.
     pub volume: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Period;
+    use crate::Frequency;
+
+    #[test]
+    fn frequency_maps_to_the_wire_period() {
+        assert_eq!(Period::from(Frequency::Annual), Period::Annual);
+        assert_eq!(Period::from(Frequency::Quarterly), Period::Quarter);
+        assert_eq!(Period::from(Frequency::Quarterly).as_str(), "quarter");
+    }
 }

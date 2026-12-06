@@ -231,12 +231,12 @@ pub trait FundamentalsProvider: ProviderCore {
         Err(self.not_supported(Operation::GradingHistory))
     }
 
-    /// Fetch analyst revenue, EBITDA and EPS estimates for `period`.
+    /// Fetch analyst revenue, EBITDA and EPS estimates for `frequency`.
     #[cfg(feature = "fmp")]
     async fn fetch_analyst_estimates(
         &self,
         _symbol: &str,
-        _period: crate::finance::Period,
+        _frequency: crate::Frequency,
     ) -> Result<Vec<crate::finance::AnalystEstimate>> {
         Err(self.not_supported(Operation::AnalystEstimates))
     }
@@ -342,7 +342,7 @@ pub trait FilingsProvider: ProviderCore {
         _symbol: &str,
         _limit: u32,
     ) -> Result<Vec<crate::finance::InsiderTransaction>> {
-        Err(self.not_supported(Operation::InsiderTrades))
+        Err(self.not_supported(Operation::InsiderTransactions))
     }
 
     /// Fetch the sectioned text of one filing by accession number.

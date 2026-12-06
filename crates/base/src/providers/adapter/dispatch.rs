@@ -143,37 +143,12 @@ pub trait ProviderAdapter: ProviderCore {
         if self.as_calendar().is_some() {
             caps = caps | Capability::CALENDAR;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "binance",
-            feature = "crypto",
-            feature = "defi",
-            feature = "fmp",
-            feature = "gdelt",
-            feature = "kraken",
-            feature = "polygon"
-        ))]
         if self.as_crypto().is_some() {
             caps = caps | Capability::CRYPTO;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "bls",
-            feature = "fiscaldata",
-            feature = "fred",
-            feature = "polygon",
-            feature = "worldbank"
-        ))]
         if self.as_economic().is_some() {
             caps = caps | Capability::ECONOMIC;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "fmp",
-            feature = "frankfurter",
-            feature = "gdelt",
-            feature = "polygon"
-        ))]
         if self.as_forex().is_some() {
             caps = caps | Capability::FOREX;
         }

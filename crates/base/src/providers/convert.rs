@@ -55,96 +55,10 @@ pub fn build_options(
     calls: Vec<crate::models::options::OptionContract>,
     puts: Vec<crate::models::options::OptionContract>,
 ) -> crate::models::options::Options {
-    use std::collections::BTreeMap;
-
-    let mut chains_by_expiration: BTreeMap<
-        i64,
-        (
-            Vec<crate::models::options::OptionContract>,
-            Vec<crate::models::options::OptionContract>,
-        ),
-    > = BTreeMap::new();
-
-    for contract in calls {
-        let exp = contract.expiration.unwrap_or(0);
-        chains_by_expiration
-            .entry(exp)
-            .or_default()
-            .0
-            .push(contract);
-    }
-    for contract in puts {
-        let exp = contract.expiration.unwrap_or(0);
-        chains_by_expiration
-            .entry(exp)
-            .or_default()
-            .1
-            .push(contract);
-    }
-
-    let option_chains: Vec<crate::models::options::response::OptionChainData> =
-        chains_by_expiration
-            .into_iter()
-            .map(
-                |(expiration, (c, p))| crate::models::options::response::OptionChainData {
-                    expiration_date: expiration,
-                    has_mini_options: None,
-                    calls: Some(c),
-                    puts: Some(p),
-                },
-            )
-            .collect();
-
-    let expiration_dates = if expiration_dates.is_empty() {
-        option_chains
-            .iter()
-            .map(|chain| chain.expiration_date)
-            .collect()
-    } else {
-        let mut v: Vec<i64> = expiration_dates;
-        v.sort_unstable();
-        v.dedup();
-        v
-    };
-
-    let mut strikes: Vec<f64> = option_chains
-        .iter()
-        .flat_map(|chain| {
-            chain
-                .calls
-                .as_deref()
-                .unwrap_or_default()
-                .iter()
-                .map(|c| c.strike)
-                .chain(
-                    chain
-                        .puts
-                        .as_deref()
-                        .unwrap_or_default()
-                        .iter()
-                        .map(|p| p.strike),
-                )
-        })
-        .collect();
-    strikes.sort_by(|a, b| a.total_cmp(b));
-    strikes.dedup_by(|a, b| a.total_cmp(b).is_eq());
-
-    let result = crate::models::options::response::OptionChainResult {
-        underlying_symbol: Some(symbol),
-        expiration_dates: Some(expiration_dates),
-        strikes: Some(strikes),
-        has_mini_options: None,
-        quote: None,
-        options: option_chains,
-    };
-
-    crate::models::options::Options {
-        option_chain: crate::models::options::response::OptionChainContainer {
-            result: vec![result],
-            error: None,
-        },
-        provider_id: Some(provider_id),
-    }
+    let mut options =
+        crate::models::options::Options::from_contracts(symbol, expiration_dates, calls, puts);
+    options.provider_id = Some(provider_id);
+    options
 }
 
 #[allow(dead_code)] // used by fmp feature-gated provider
