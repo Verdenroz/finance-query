@@ -380,6 +380,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- bench: Run rayon on the measuring thread (#946)
 - Bump soothfast to 0.15.1 (#941)
 - Ignore paths no bench reads in the gate (#939)
 - Run the bench gate on self-hosted runner pools (#935)
