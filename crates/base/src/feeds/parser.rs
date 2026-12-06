@@ -123,7 +123,8 @@ fn parse_date(raw: &str) -> Option<String> {
         .map(|dt| dt.to_rfc3339())
 }
 
-pub(crate) fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+/// Index of the first `needle` at or after `from`.
+pub fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
     if from > haystack.len() {
         return None;
     }
@@ -133,7 +134,8 @@ pub(crate) fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize>
         .map(|p| p + from)
 }
 
-pub(crate) fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize> {
+/// Index of the first `byte` at or after `from`.
+pub fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize> {
     if from > haystack.len() {
         return None;
     }
@@ -143,7 +145,8 @@ pub(crate) fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize>
         .map(|p| p + from)
 }
 
-pub(crate) fn trim_ascii(bytes: &[u8]) -> &[u8] {
+/// `bytes` without leading and trailing ASCII whitespace.
+pub fn trim_ascii(bytes: &[u8]) -> &[u8] {
     let start = bytes
         .iter()
         .position(|b| !b.is_ascii_whitespace())
@@ -159,7 +162,7 @@ pub(crate) fn trim_ascii(bytes: &[u8]) -> &[u8] {
 /// Decode the 5 predefined XML entities and numeric character references
 /// (`&#NN;` / `&#xHH;`). Unrecognized or malformed entities are left as a
 /// literal `&` rather than erroring — real-world feeds are inconsistent here.
-pub(crate) fn unescape(raw: &[u8]) -> String {
+pub fn unescape(raw: &[u8]) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut i = 0;
     loop {

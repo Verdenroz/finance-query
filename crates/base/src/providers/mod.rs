@@ -8,7 +8,6 @@ pub(crate) mod retry;
 #[doc(hidden)]
 pub mod mock;
 
-pub mod edgar;
 pub mod local_exchanges;
 pub mod market_calendar;
 pub(crate) mod types;

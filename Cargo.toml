@@ -24,6 +24,7 @@ finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
 finance-query-coingecko = { version = "=3.4.0", path = "crates/coingecko" }
 finance-query-fred = { version = "=3.4.0", path = "crates/fred" }
 finance-query-yahoo = { version = "=3.4.0", path = "crates/yahoo" }
+finance-query-edgar = { version = "=3.4.0", path = "crates/edgar" }
 finance-query-worldbank = { version = "=3.4.0", path = "crates/worldbank" }
 finance-query-fiscaldata = { version = "=3.4.0", path = "crates/fiscaldata" }
 finance-query-bls = { version = "=3.4.0", path = "crates/bls" }
@@ -110,6 +111,7 @@ finance-query-derive.workspace = true
 finance-query-types.workspace = true
 finance-query-base.workspace = true
 finance-query-yahoo.workspace = true
+finance-query-edgar.workspace = true
 finance-query-backtesting = { workspace = true, optional = true }
 
 # Optional: provider crates, each pulled in by its feature
@@ -207,7 +209,7 @@ nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq", "finance-que
 # Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
 wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia", "finance-query-base/wikipedia"]
 # Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
-secftd = ["finance-query-base/secftd"]
+secftd = ["finance-query-edgar/secftd"]
 # Enable House of Representatives Periodic Transaction Report disclosures (keyless)
 housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-base/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)

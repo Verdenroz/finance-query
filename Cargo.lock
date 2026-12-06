@@ -1678,6 +1678,7 @@ dependencies = [
  "finance-query-congress",
  "finance-query-defillama",
  "finance-query-derive",
+ "finance-query-edgar",
  "finance-query-finra",
  "finance-query-fiscaldata",
  "finance-query-fmp",
@@ -1757,7 +1758,6 @@ dependencies = [
  "mockito",
  "percent-encoding",
  "polars",
- "regex",
  "reqwest 0.13.5",
  "rustls",
  "rustls-native-certs",
@@ -1879,6 +1879,26 @@ dependencies = [
  "quote",
  "serde_json",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "finance-query-edgar"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "finance-query",
+ "finance-query-base",
+ "futures",
+ "mockito",
+ "regex",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zip",
 ]
 
 [[package]]
@@ -2150,6 +2170,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-edgar",
  "finance-query-types",
  "futures",
  "mockito",

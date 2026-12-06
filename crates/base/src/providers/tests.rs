@@ -880,7 +880,7 @@ impl ChartProvider for KeyObservingProvider {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        let observed = crate::adapters::keys::scoped_key("fmp").map(|k| k.api_key);
+        let observed = crate::kit::keys::scoped_key("fmp").map(|k| k.api_key);
         *self.seen.lock().expect("not poisoned") = Some(observed);
         tokio::task::yield_now().await;
         Ok(init!(crate::models::chart::Chart {
@@ -900,11 +900,11 @@ impl ProviderAdapter for KeyObservingProvider {
     }
 }
 
-fn scoped_fmp(key: &str) -> crate::adapters::keys::KeyMap {
-    let mut keys = crate::adapters::keys::KeyMap::new();
+fn scoped_fmp(key: &str) -> crate::kit::keys::KeyMap {
+    let mut keys = crate::kit::keys::KeyMap::new();
     keys.insert(
         "fmp",
-        crate::adapters::keys::ScopedKey::new(key.to_string(), std::time::Duration::from_secs(30)),
+        crate::kit::keys::ScopedKey::new(key.to_string(), std::time::Duration::from_secs(30)),
     );
     keys
 }

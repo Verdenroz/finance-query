@@ -121,7 +121,9 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::CongressTrades => ProviderAdapter::capabilities(
             &finance_query_congress::providers::congresstrades::CongressTradesProvider,
         ),
-        Provider::Edgar => ProviderAdapter::capabilities(&edgar::EdgarProvider),
+        Provider::Edgar => {
+            ProviderAdapter::capabilities(&finance_query_edgar::providers::edgar::EdgarProvider)
+        }
         Provider::LocalMarketCalendar => {
             ProviderAdapter::capabilities(&market_calendar::LocalMarketCalendarProvider)
         }

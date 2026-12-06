@@ -71,7 +71,16 @@ macro_rules! log_target {
 pub use finance_query_base::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
 pub mod finance;
-pub use finance_query_base::edgar;
+pub mod edgar {
+    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
+    //!
+    //!
+    //! Requires a one-time [`init`] call with a contact email address.
+    pub use finance_query_edgar::adapters::edgar::{
+        archive, company_facts, filing_index, init, init_with_config, init_with_rate, resolve_cik,
+        search, submissions,
+    };
+}
 
 // Internal modules
 #[doc(hidden)]

@@ -33,9 +33,6 @@ chrono-tz = { version = "0.10", optional = true }
 
 percent-encoding = "2"
 
-# Regex for parsing
-regex = "1"
-
 # Async utilities
 async-trait = "0.1"
 futures = "0.3"
@@ -105,8 +102,6 @@ cftc = ["finance-query-types/cftc"]
 nasdaq = ["finance-query-types/nasdaq"]
 # Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
 wikipedia = ["finance-query-types/wikipedia"]
-# Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
-secftd = ["dep:zip"]
 # Enable House of Representatives Periodic Transaction Report disclosures (keyless)
 housetrades = ["finance-query-types/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)

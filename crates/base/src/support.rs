@@ -1,7 +1,12 @@
 //! Internals the `finance-query` provider code reaches into. Not a public API.
 
-pub use crate::adapters::{common, edgar, keys, singleton};
 pub use crate::config;
+pub use crate::kit::{common, keys, singleton};
+
+/// Byte-level scanning helpers of the feed parser.
+pub mod feeds {
+    pub use crate::feeds::parser::{find, find_byte, trim_ascii, unescape};
+}
 
 /// HTML table scraping helpers.
 pub mod scrapers {

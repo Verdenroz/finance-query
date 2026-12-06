@@ -13,20 +13,10 @@ macro_rules! log_target {
 
 // === Modules ===
 // Public modules
-/// External data source adapters (internal — use the public API modules).
-pub(crate) mod adapters;
 /// Error types and result definitions.
 pub mod error;
-pub mod edgar {
-    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
-    //!
-    //!
-    //! Requires a one-time [`init`] call with a contact email address.
-    pub use crate::adapters::edgar::{
-        archive, company_facts, filing_index, init, init_with_config, init_with_rate, resolve_cik,
-        search, submissions,
-    };
-}
+/// Shared plumbing for provider crates. No provider adapter lives in this crate.
+pub(crate) mod kit;
 
 // Internal modules
 mod backoff;

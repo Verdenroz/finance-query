@@ -117,6 +117,7 @@ jobs:
               - 'src/**'
               - 'crates/base/**'
               - 'crates/congress/**'
+              - 'crates/edgar/**'
               - 'crates/types/**'
               - 'crates/yahoo/**'
               - '.github/workflows/ci.yml'

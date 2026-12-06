@@ -29,7 +29,6 @@ impl EdgarSearchResults {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// # #[cfg(feature = "dataframe")]
     /// # use finance_query::edgar;
     /// # #[cfg(feature = "dataframe")]

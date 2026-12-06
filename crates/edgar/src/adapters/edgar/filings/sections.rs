@@ -146,9 +146,15 @@ pub async fn fetch_filing_sections_response(
     let client = build_client()?;
     let index = client.filing_index(accession_number).await?;
 
-    let form_str = match form {
-        FilingSectionForm::TenK => "10-K",
-        FilingSectionForm::EightK => "8-K",
+    let (form_str, heading) = match form {
+        FilingSectionForm::TenK => ("10-K", &*TEN_K_ITEM),
+        FilingSectionForm::EightK => ("8-K", &*EIGHT_K_ITEM),
+        other => {
+            return Err(FinanceError::InvalidParameter {
+                param: "form".to_string(),
+                reason: format!("filing sections are not available for {other:?}"),
+            });
+        }
     };
     let filename =
         primary_document_name(&index).ok_or_else(|| FinanceError::ResponseStructure {
@@ -162,10 +168,6 @@ pub async fn fetch_filing_sections_response(
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
 
-    let heading = match form {
-        FilingSectionForm::TenK => &*TEN_K_ITEM,
-        FilingSectionForm::EightK => &*EIGHT_K_ITEM,
-    };
     Ok(slice_sections(&text, heading))
 }
 
