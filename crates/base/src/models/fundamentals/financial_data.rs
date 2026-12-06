@@ -83,7 +83,7 @@ pub struct FinancialData<F: Format = Both> {
 
     /// Recommendation key (e.g., "buy", "hold", "sell")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub recommendation_key: Option<String>,
+    pub recommendation_key: Option<crate::models::quote::RecommendationKey>,
 
     /// Mean analyst recommendation (1.0 = strong buy, 5.0 = sell)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -168,7 +168,10 @@ mod tests {
             Some(Some(144748003328))
         );
         assert_eq!(data.financial_currency.as_deref(), Some("USD"));
-        assert_eq!(data.recommendation_key.as_deref(), Some("buy"));
+        assert_eq!(
+            data.recommendation_key,
+            Some(crate::models::quote::RecommendationKey::Buy)
+        );
     }
 
     #[test]
@@ -183,7 +186,10 @@ mod tests {
         let raw = data.into_raw();
         assert_eq!(raw.current_price, Some(276.97));
         assert_eq!(raw.financial_currency.as_deref(), Some("USD"));
-        assert_eq!(raw.recommendation_key.as_deref(), Some("buy"));
+        assert_eq!(
+            raw.recommendation_key,
+            Some(crate::models::quote::RecommendationKey::Buy)
+        );
     }
 
     #[test]

@@ -178,7 +178,7 @@ fn financial_data_columns() {
         "operating_margins:f64",
         "profit_margins:f64",
         "quick_ratio:f64",
-        "recommendation_key:str",
+        "recommendation_key:enum",
         "recommendation_mean:f64",
         "return_on_assets:f64",
         "return_on_equity:f64",

@@ -138,7 +138,7 @@ Each update yielded by the stream contains:
 | `short_name` | `Option<String>` | Short name/description |
 | `currency` | `Option<String>` | Currency code (e.g., `"USD"`) |
 | `exchange` | `Option<String>` | Exchange code (e.g., `"NMS"`) |
-| `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.) |
+| `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.), the same enum `Quote.quote_type` holds |
 | `market_hours` | `MarketHoursType` | Session (PreMarket, RegularMarket, PostMarket) |
 | `timestamp_ms` | `Option<i64>` | Unix timestamp in milliseconds, the `timestamp` (`Datetime(us, UTC)`) column in frames |
 
