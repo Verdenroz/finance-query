@@ -146,6 +146,17 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 | `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
 | `up_last7days`, `up_last30days`, `down_last7_days`, `down_last30days`, `down_last90days` | `up_last_7d`, `up_last_30d`, `down_last_7d`, `down_last_30d`, `down_last_90d` |
 
+- `quote_type`, `market_state` and `recommendation_key` are the enums
+  `QuoteType`, `MarketState` and `RecommendationKey` where they were
+  strings, on `Quote`, `Price`, `QuoteTypeData`, `FinancialData`,
+  `MarketSummaryQuote` and the search, lookup and screener quotes. Compare
+  with `Some(QuoteType::Etf)`, and use `as_str()` for Yahoo's text. A value
+  the library does not know reads as `Unknown`. The frame columns are
+  `Enum` columns with lowercase values (`mutual_fund`, `strong_buy`).
+  `streaming::QuoteType` is the same type, so stream JSON now spells
+  `MUTUALFUND`, `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` without the
+  underscore, as REST does (#960).
+
 **Streaming**
 
 - `PriceUpdate` field renames, with the JSON keys on REST and WebSocket

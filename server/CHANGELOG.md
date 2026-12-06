@@ -67,6 +67,11 @@ read the renamed fields must update; none are aliased.
   same way (#957).
 - **News `published_at` is an integer** of epoch seconds where it was an
   RFC 3339 string (#956).
+- **`quoteType` is spelled one way everywhere.** `/v2/lookup` returns
+  `EQUITY` where it returned `equity`, and `/v2/stream` sends `MUTUALFUND`,
+  `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` where it sent the underscored
+  forms. A `quoteType` or `marketState` the server does not know is
+  `UNKNOWN`, and an unknown `recommendationKey` is `unknown` (#960).
 - **`/v2/fred/treasury-yields`** returns `YYYY-MM-DD` dates oldest first.
   GraphQL stays newest first (#759).
 - The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec
