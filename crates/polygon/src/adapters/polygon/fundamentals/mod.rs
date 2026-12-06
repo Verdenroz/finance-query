@@ -3,7 +3,7 @@
 use crate::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::fundamentals::FinancialStatement;
 use crate::providers::build_financial_statement;
 use crate::{Frequency, Provider, StatementType};
@@ -366,7 +366,12 @@ pub async fn fetch_financials_response(
     let timeframe = match frequency {
         Frequency::Annual => "annual",
         Frequency::Quarterly => "quarterly",
-        _ => unreachable!("Frequency variant missing a Polygon timeframe"),
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "frequency".to_string(),
+                reason: format!("{frequency:?} is not supported by Polygon"),
+            });
+        }
     };
     let params = [("timeframe", timeframe), ("limit", "100")];
 
@@ -389,7 +394,12 @@ pub async fn fetch_financials_response(
                 .results
                 .unwrap_or_default(),
         ),
-        _ => unreachable!("StatementType variant missing a Polygon statement"),
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "stmt_type".to_string(),
+                reason: format!("{stmt_type:?} is not supported by Polygon"),
+            });
+        }
     };
 
     Ok(build_financial_statement(

@@ -2,7 +2,7 @@
 
 use crate::Provider;
 use crate::adapters::common::encode_path_segment;
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::chart::{Candle, Chart};
 use crate::{Interval, TimeRange};
@@ -64,8 +64,8 @@ pub async fn stock_aggregates(
 }
 
 /// Helper: convert interval to (multiplier, timespan).
-fn interval_to_polygon(interval: Interval) -> (u32, Timespan) {
-    match interval {
+fn interval_to_polygon(interval: Interval) -> Result<(u32, Timespan)> {
+    Ok(match interval {
         Interval::OneMinute => (1, Timespan::Minute),
         Interval::TwoMinutes => (2, Timespan::Minute),
         Interval::FiveMinutes => (5, Timespan::Minute),
@@ -78,8 +78,13 @@ fn interval_to_polygon(interval: Interval) -> (u32, Timespan) {
         Interval::OneWeek => (1, Timespan::Week),
         Interval::OneMonth => (1, Timespan::Month),
         Interval::ThreeMonths => (3, Timespan::Month),
-        _ => unreachable!("Interval variant missing a Polygon timespan"),
-    }
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "interval".to_string(),
+                reason: format!("{interval:?} is not supported by Polygon"),
+            });
+        }
+    })
 }
 
 /// Helper: convert TimeRange to (from, to) date strings.
@@ -173,7 +178,7 @@ pub async fn fetch_chart_response(
     range: TimeRange,
 ) -> Result<Chart> {
     let (from, to) = range_to_dates(range);
-    let (mult, timespan) = interval_to_polygon(interval);
+    let (mult, timespan) = interval_to_polygon(interval)?;
     let aggs = stock_aggregates(symbol, mult, timespan, &from, &to, None).await?;
     let candles = aggs_to_candles(aggs);
     Ok(init!(Chart {
@@ -195,7 +200,7 @@ pub async fn fetch_chart_range_response(
 ) -> Result<Chart> {
     let from = timestamp_to_date(start);
     let to = timestamp_to_date(end);
-    let (mult, timespan) = interval_to_polygon(interval);
+    let (mult, timespan) = interval_to_polygon(interval)?;
     let aggs = stock_aggregates(symbol, mult, timespan, &from, &to, None).await?;
     let candles = aggs_to_candles(aggs);
     Ok(init!(Chart {
@@ -237,14 +242,17 @@ mod tests {
     #[test]
     fn interval_to_polygon_supports_yahoo_verified_intraday_granularities() {
         assert_eq!(
-            interval_to_polygon(Interval::TwoMinutes),
+            interval_to_polygon(Interval::TwoMinutes).unwrap(),
             (2, Timespan::Minute)
         );
         assert_eq!(
-            interval_to_polygon(Interval::NinetyMinutes),
+            interval_to_polygon(Interval::NinetyMinutes).unwrap(),
             (90, Timespan::Minute)
         );
-        assert_eq!(interval_to_polygon(Interval::FiveDays), (5, Timespan::Day));
+        assert_eq!(
+            interval_to_polygon(Interval::FiveDays).unwrap(),
+            (5, Timespan::Day)
+        );
     }
 
     #[tokio::test]

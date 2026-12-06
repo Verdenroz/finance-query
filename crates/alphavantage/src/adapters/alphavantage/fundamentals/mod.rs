@@ -426,13 +426,23 @@ pub async fn fetch_financials_response(
         crate::StatementType::Income => income_statement(symbol).await?,
         crate::StatementType::Balance => balance_sheet(symbol).await?,
         crate::StatementType::CashFlow => cash_flow(symbol).await?,
-        _ => unreachable!("StatementType variant missing an Alpha Vantage statement"),
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "stmt_type".to_string(),
+                reason: format!("{stmt_type:?} is not supported by Alpha Vantage"),
+            });
+        }
     };
 
     let reports = match frequency {
         crate::Frequency::Annual => &stmts.annual_reports,
         crate::Frequency::Quarterly => &stmts.quarterly_reports,
-        _ => unreachable!("Frequency variant missing an Alpha Vantage report list"),
+        _ => {
+            return Err(FinanceError::InvalidParameter {
+                param: "frequency".to_string(),
+                reason: format!("{frequency:?} is not supported by Alpha Vantage"),
+            });
+        }
     };
 
     let data = pivot_av_reports(reports);

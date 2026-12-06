@@ -81,7 +81,7 @@ impl PriceMerger {
                 AssetClass::Crypto => QuoteType::Cryptocurrency,
                 AssetClass::Futures => QuoteType::Future,
                 AssetClass::Indices => QuoteType::Index,
-                _ => unreachable!("AssetClass variant missing a QuoteType"),
+                _ => QuoteType::Unknown,
             },
             snapshots: HashMap::new(),
         }

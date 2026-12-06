@@ -38,7 +38,7 @@ pub(crate) use trades::PolygonTradeSource;
 
 /// Polygon's per-class wire vocabulary for the shared [`AssetClass`].
 pub(crate) trait AssetClassExt: Copy {
-    fn cluster(self) -> ClusterDTO;
+    fn cluster(self) -> StreamResult<ClusterDTO>;
     /// Channels carrying price-forming events for this class.
     fn price_channels(self) -> &'static [&'static str];
     /// Channel carrying individual trade prints, where the class has one.
@@ -52,15 +52,18 @@ pub(crate) trait AssetClassExt: Copy {
 }
 
 impl AssetClassExt for AssetClass {
-    fn cluster(self) -> ClusterDTO {
+    fn cluster(self) -> StreamResult<ClusterDTO> {
         match self {
-            Self::Stocks => ClusterDTO::Stocks,
-            Self::Options => ClusterDTO::Options,
-            Self::Forex => ClusterDTO::Forex,
-            Self::Crypto => ClusterDTO::Crypto,
-            Self::Futures => ClusterDTO::Futures,
-            Self::Indices => ClusterDTO::Indices,
-            _ => unreachable!("AssetClass variant missing a Polygon cluster"),
+            Self::Stocks => Ok(ClusterDTO::Stocks),
+            Self::Options => Ok(ClusterDTO::Options),
+            Self::Forex => Ok(ClusterDTO::Forex),
+            Self::Crypto => Ok(ClusterDTO::Crypto),
+            Self::Futures => Ok(ClusterDTO::Futures),
+            Self::Indices => Ok(ClusterDTO::Indices),
+            _ => Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                context: format!("{self:?} has no Polygon cluster"),
+            }),
         }
     }
 
@@ -70,7 +73,7 @@ impl AssetClassExt for AssetClass {
             Self::Forex => &["C", "CA"],
             Self::Crypto => &["XT", "XQ"],
             Self::Indices => &["V"],
-            _ => unreachable!("AssetClass variant missing price channels"),
+            _ => &[],
         }
     }
 
@@ -80,7 +83,7 @@ impl AssetClassExt for AssetClass {
             Self::Crypto => Some("XT"),
             // Forex and indices publish no per-trade prints.
             Self::Forex | Self::Indices => None,
-            _ => unreachable!("AssetClass variant missing a trade channel"),
+            _ => None,
         }
     }
 
@@ -92,7 +95,7 @@ impl AssetClassExt for AssetClass {
             Self::Crypto => "polygon-crypto",
             Self::Futures => "polygon-futures",
             Self::Indices => "polygon-indices",
-            _ => unreachable!("AssetClass variant missing a label"),
+            _ => "polygon",
         }
     }
 
@@ -189,6 +192,7 @@ where
     T: Clone + Send + 'static,
     H: SessionHandler<T>,
 {
+    let cluster = class.cluster()?;
     let initial: Vec<String> = subscriptions.read().await.iter().cloned().collect();
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
@@ -201,7 +205,7 @@ where
                 context: e.to_string(),
             }
         })?
-        .cluster(class.cluster())
+        .cluster(cluster)
         .subscribe(&channel_refs)
         .build()
         .await

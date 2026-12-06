@@ -15,12 +15,17 @@ pub enum Period {
     Quarter,
 }
 
-impl From<crate::Frequency> for Period {
-    fn from(f: crate::Frequency) -> Self {
+impl TryFrom<crate::Frequency> for Period {
+    type Error = crate::error::FinanceError;
+
+    fn try_from(f: crate::Frequency) -> Result<Self, Self::Error> {
         match f {
-            crate::Frequency::Annual => Self::Annual,
-            crate::Frequency::Quarterly => Self::Quarter,
-            _ => unreachable!("Frequency variant missing an FMP period"),
+            crate::Frequency::Annual => Ok(Self::Annual),
+            crate::Frequency::Quarterly => Ok(Self::Quarter),
+            _ => Err(crate::error::FinanceError::InvalidParameter {
+                param: "frequency".to_string(),
+                reason: format!("{f:?} is not supported by FMP"),
+            }),
         }
     }
 }
@@ -167,8 +172,14 @@ mod tests {
 
     #[test]
     fn frequency_maps_to_the_wire_period() {
-        assert_eq!(Period::from(Frequency::Annual), Period::Annual);
-        assert_eq!(Period::from(Frequency::Quarterly), Period::Quarter);
-        assert_eq!(Period::from(Frequency::Quarterly).as_str(), "quarter");
+        assert_eq!(Period::try_from(Frequency::Annual).unwrap(), Period::Annual);
+        assert_eq!(
+            Period::try_from(Frequency::Quarterly).unwrap(),
+            Period::Quarter
+        );
+        assert_eq!(
+            Period::try_from(Frequency::Quarterly).unwrap().as_str(),
+            "quarter"
+        );
     }
 }
