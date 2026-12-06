@@ -184,7 +184,7 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
 }
 
 /// Scrape general market news.
-pub(crate) async fn scrape_general_news() -> Result<Vec<News>> {
+pub async fn scrape_general_news() -> Result<Vec<News>> {
     let url = "https://stockanalysis.com/news/";
 
     info!(target: log_target!(), "Fetching general news");

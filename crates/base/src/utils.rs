@@ -14,7 +14,7 @@ use tokio::time::Instant;
 /// Per-key mutex map that collapses concurrent identical cache misses into a
 /// single in-flight fetch, so N callers missing the same key don't each issue
 /// their own upstream request.
-pub(crate) struct FetchGuards<K> {
+pub struct FetchGuards<K> {
     guards: RwLock<HashMap<K, Arc<Mutex<()>>>>,
 }
 
@@ -31,7 +31,7 @@ impl<K: Eq + Hash + Clone> FetchGuards<K> {
     /// with the same key serialize instead of each fetching independently.
     /// `action` is expected to recheck the cache after acquiring the lock,
     /// since a concurrent holder may have just populated it.
-    pub(crate) async fn dedup<T, Fut>(&self, key: K, action: impl FnOnce() -> Fut) -> T
+    pub async fn dedup<T, Fut>(&self, key: K, action: impl FnOnce() -> Fut) -> T
     where
         Fut: std::future::Future<Output = T>,
     {
@@ -58,7 +58,7 @@ impl<K: Eq + Hash + Clone> FetchGuards<K> {
 
 /// Returns the current time as Unix timestamp in seconds.
 #[inline]
-pub(crate) fn now_unix_secs() -> i64 {
+pub fn now_unix_secs() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -76,24 +76,24 @@ pub(crate) fn now_unix_secs() -> i64 {
 /// and would never produce a hit.
 ///
 /// [`Tickers`]: crate::Tickers
-pub(crate) const EVICTION_THRESHOLD: usize = 64;
+pub const EVICTION_THRESHOLD: usize = 64;
 
 /// Eviction threshold for a cache whose working set is `working_set` entries.
 ///
 /// Sized so a full working set survives a sweep: eviction keeps the newest half,
 /// so the threshold must be at least twice the working set.
 #[inline]
-pub(crate) fn eviction_threshold_for(working_set: usize) -> usize {
+pub fn eviction_threshold_for(working_set: usize) -> usize {
     EVICTION_THRESHOLD.max(working_set.saturating_mul(2))
 }
 
 /// Default TTL for handles that don't call `.cache(ttl)` explicitly, matching
 /// the server's own real-time quote TTL (`server/src/cache.rs::ttl::QUOTES`).
-pub(crate) const DEFAULT_CACHE_TTL: Duration = Duration::from_secs(60);
+pub const DEFAULT_CACHE_TTL: Duration = Duration::from_secs(60);
 
 /// How long a cached response stays usable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CacheMode {
+pub enum CacheMode {
     /// Cache until the owning handle is dropped.
     Lifetime,
     /// Cache for a bounded duration.
@@ -110,7 +110,7 @@ impl Default for CacheMode {
 
 impl CacheMode {
     #[inline]
-    pub(crate) fn enabled(self) -> bool {
+    pub fn enabled(self) -> bool {
         !matches!(self, Self::Off)
     }
 }
@@ -119,9 +119,9 @@ impl CacheMode {
 ///
 /// Stores the value directly. Callers must clone on read, which is appropriate
 /// for our access patterns where cached data is typically consumed immediately.
-pub(crate) struct CacheEntry<T> {
+pub struct CacheEntry<T> {
     /// The cached value.
-    pub(crate) value: T,
+    pub value: T,
     /// Timestamp when this entry was created.
     fetched_at: Instant,
 }
@@ -129,7 +129,7 @@ pub(crate) struct CacheEntry<T> {
 impl<T> CacheEntry<T> {
     /// Create a new cache entry with the current timestamp.
     #[inline]
-    pub(crate) fn new(value: T) -> Self {
+    pub fn new(value: T) -> Self {
         Self {
             value,
             fetched_at: Instant::now(),
@@ -138,7 +138,7 @@ impl<T> CacheEntry<T> {
 
     /// Returns `true` if the entry is still usable under `mode`.
     #[inline]
-    pub(crate) fn is_fresh(&self, mode: CacheMode) -> bool {
+    pub fn is_fresh(&self, mode: CacheMode) -> bool {
         match mode {
             CacheMode::Lifetime => true,
             CacheMode::Ttl(ttl) => self.fetched_at.elapsed() < ttl,
@@ -148,7 +148,7 @@ impl<T> CacheEntry<T> {
 
     /// Returns `true` if the entry exists and is still usable under `mode`.
     #[inline]
-    pub(crate) fn is_fresh_entry(entry: Option<&CacheEntry<T>>, mode: CacheMode) -> bool {
+    pub fn is_fresh_entry(entry: Option<&CacheEntry<T>>, mode: CacheMode) -> bool {
         matches!(entry, Some(e) if e.is_fresh(mode))
     }
 }
@@ -159,7 +159,7 @@ impl<T> CacheEntry<T> {
 /// `threshold` comes from [`eviction_threshold_for`] so a handle with a large
 /// working set — a `Tickers` basket of more than 32 symbols — can still hold
 /// every key it needs at once.
-pub(crate) fn cache_insert<K: Eq + Hash, V>(
+pub fn cache_insert<K: Eq + Hash, V>(
     map: &mut HashMap<K, CacheEntry<V>>,
     key: K,
     value: V,
@@ -197,7 +197,8 @@ fn evict<K: Eq + Hash, V>(map: &mut HashMap<K, CacheEntry<V>>, mode: CacheMode, 
 }
 
 /// Trait for types with a timestamp field
-pub(crate) trait HasTimestamp {
+#[doc(hidden)]
+pub trait HasTimestamp {
     /// Returns the Unix timestamp
     fn timestamp(&self) -> i64;
 }
@@ -221,7 +222,7 @@ impl HasTimestamp for CapitalGain {
 }
 
 /// Calculate cutoff timestamp for a given time range
-pub(crate) fn range_to_cutoff(range: TimeRange) -> i64 {
+pub fn range_to_cutoff(range: TimeRange) -> i64 {
     let now = now_unix_secs();
 
     const DAY: i64 = 86400;
@@ -263,7 +264,7 @@ const fn is_leap_year(year: i32) -> bool {
 }
 
 /// Filter a list of timestamped items by time range
-pub(crate) fn filter_by_range<T: HasTimestamp>(items: Vec<T>, range: TimeRange) -> Vec<T> {
+pub fn filter_by_range<T: HasTimestamp>(items: Vec<T>, range: TimeRange) -> Vec<T> {
     match range {
         TimeRange::Max => items,
         range => {

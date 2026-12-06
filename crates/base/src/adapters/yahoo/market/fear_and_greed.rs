@@ -13,7 +13,7 @@ use crate::models::sentiment::{FearAndGreed, FearGreedLabel};
 const BASE_URL: &str = "https://api.alternative.me/fng";
 
 /// Fetch the current Fear & Greed Index from Alternative.me.
-pub(crate) async fn fetch() -> Result<FearAndGreed> {
+pub async fn fetch() -> Result<FearAndGreed> {
     let raw = fetch_raw(1, BASE_URL).await?;
     parse_current(raw)
 }
@@ -21,7 +21,7 @@ pub(crate) async fn fetch() -> Result<FearAndGreed> {
 /// Fetch `limit` historical entries (newest first) of the Fear & Greed Index
 /// from Alternative.me. Alternative.me's index specifically reflects crypto
 /// (Bitcoin) market sentiment.
-pub(crate) async fn fetch_history(limit: u32) -> Result<Vec<FearAndGreed>> {
+pub async fn fetch_history(limit: u32) -> Result<Vec<FearAndGreed>> {
     let raw = fetch_raw(limit, BASE_URL).await?;
     parse_history(raw)
 }

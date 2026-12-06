@@ -28,10 +28,7 @@ const MAJOR_ECONOMIC_RELEASE_IDS: &[u64] = &[
 /// FRED returns dates as `YYYY-MM-DD`; each is interpreted as midnight UTC.
 /// Only releases in [`MAJOR_ECONOMIC_RELEASE_IDS`] that fall within `window`
 /// are emitted.
-pub(crate) fn build_economic_events(
-    releases: Vec<ReleaseDate>,
-    window: (i64, i64),
-) -> Vec<CalendarEvent> {
+pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> Vec<CalendarEvent> {
     let (start, end) = window;
     let releases = drop_phantom_daily_fills(
         releases

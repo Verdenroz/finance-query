@@ -10,7 +10,6 @@
 //! # Quick Start
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
 //! use finance_query::{Ticker, Interval, TimeRange};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -46,7 +45,7 @@ use serde::{Deserialize, Serialize};
 
 /// Comprehensive risk summary for a symbol.
 ///
-/// Obtain via [`Ticker::risk`](crate::Ticker::risk).
+/// Obtain via `Ticker::risk`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
