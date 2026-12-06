@@ -10,7 +10,7 @@ We welcome contributions to FinanceQuery! This guide will help you get started.
 
 Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
-The library is split across workspace crates: shared models and dispatch in `crates/base/`, one crate per provider under `crates/` (Yahoo in `crates/yahoo/`, EDGAR in `crates/edgar/`), and a thin `finance-query` facade in `src/`. The server is in `server/src/` and the MCP server in `mcp/`.
+The library is split across workspace crates. The `finance-query` facade in `src/` owns the handles (`Ticker`, `Tickers`), the `finance` functions, the stream handles and the default provider registry (`src/providers/registry.rs`). `crates/base/` owns the models, the capability traits, dispatch (`ProviderSet`, `Routes`, health, retry), the shared provider kit and the two offline local providers. Every data source is its own crate under `crates/`, including Yahoo (`crates/yahoo/`, which depends on `crates/edgar/`), EDGAR and FRED. The server is in `server/src/` and the MCP server in `mcp/`.
 
 ## Code Standards
 
@@ -136,7 +136,7 @@ Use `no_run` for examples that require network access:
 3. Add method to `Ticker`:
 
     ```rust ignore
-    // crates/base/src/ticker/
+    // src/ticker/
     pub async fn options(&self) -> Result<OptionsChain> {
         let url = endpoints::options_chain(&self.symbol);
         self.client.fetch_json(&url).await
