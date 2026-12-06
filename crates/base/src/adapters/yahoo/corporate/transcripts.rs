@@ -238,7 +238,8 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn test_fetch_for_symbol_latest() {
-        use crate::adapters::yahoo::client::{ClientConfig, YahooClient};
+        use crate::adapters::yahoo::client::YahooClient;
+        use crate::config::ClientConfig;
 
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
 

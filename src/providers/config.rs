@@ -3,7 +3,7 @@ use crate::providers::{
     Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, REGISTRY, RetryPolicy, Routes,
     build_providers,
 };
-use finance_query_base::support::yahoo::client::ClientConfig;
+use finance_query_base::support::config::ClientConfig;
 use std::sync::Arc;
 use std::time::Duration;
 
