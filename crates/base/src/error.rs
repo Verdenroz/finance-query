@@ -119,17 +119,9 @@ pub enum FinanceError {
         context: String,
     },
 
-    /// Unexpected API response
-    #[error("Unexpected response: {0}")]
-    UnexpectedResponse(String),
-
-    /// Internal error
+    /// A library invariant was violated; not tied to any provider
     #[error("Internal error: {0}")]
     Internal(String),
-
-    /// General API error
-    #[error("API error: {0}")]
-    Api(String),
 
     /// I/O error
     #[error("I/O error: {0}")]

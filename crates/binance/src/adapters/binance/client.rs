@@ -118,10 +118,11 @@ impl BinanceClient {
             // itself falls through to the shared mapping below.
             StatusCode::IM_A_TEAPOT => FinanceError::RateLimited { retry_after: None },
             // 451 is the geo-block: Binance restricts some regions (US retail).
-            StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::Api(
-                "Binance is not available from this region; route CRYPTO to Kraken or CoinGecko"
+            StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::Provider {
+                provider: Provider::Binance,
+                context: "not available from this region; route CRYPTO to Kraken or CoinGecko"
                     .to_string(),
-            ),
+            },
             s => status_error(Provider::Binance, s),
         })
     }

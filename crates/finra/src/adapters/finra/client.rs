@@ -105,7 +105,10 @@ impl FinraClient {
         if let Ok(err) = serde_json::from_slice::<FinraError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("FINRA ({symbol}): {message}"));
+            return FinanceError::Provider {
+                provider: Provider::Finra,
+                context: format!("{symbol}: {message}"),
+            };
         }
         status_error(Provider::Finra, status)
     }

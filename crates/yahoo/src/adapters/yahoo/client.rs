@@ -3,6 +3,7 @@ use crate::config::ClientConfig;
 use crate::constants::{Interval, Region, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::init;
+use crate::providers::Provider;
 use tracing::{debug, info};
 
 // ============================================================================
@@ -97,7 +98,10 @@ impl YahooClient {
             // 403 with no mention of the crumb: an IP block or abuse throttle.
             // Refreshing would cost a handshake, a retry, and an invalidated
             // shared session per blocked request — worst exactly when throttled.
-            FinanceError::UnexpectedResponse(format!("HTTP {status}"))
+            FinanceError::Provider {
+                provider: Provider::Yahoo,
+                context: format!("HTTP {status}"),
+            }
         }
     }
 
@@ -123,7 +127,10 @@ impl YahooClient {
                 status,
                 context: format!("HTTP {}", status),
             },
-            _ => FinanceError::UnexpectedResponse(format!("HTTP {}", status)),
+            _ => FinanceError::Provider {
+                provider: Provider::Yahoo,
+                context: format!("HTTP {}", status),
+            },
         }
     }
 
@@ -1257,7 +1264,7 @@ mod tests {
         assert!(
             matches!(
                 YahooClient::map_auth_status(403, blocked_body),
-                FinanceError::UnexpectedResponse(_)
+                FinanceError::Provider { .. }
             ),
             "a non-crumb 403 must not trigger a refresh"
         );

@@ -175,10 +175,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(msg.contains("not available in this dataset"), "got {msg}");
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 

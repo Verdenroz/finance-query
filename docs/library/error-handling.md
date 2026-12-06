@@ -23,9 +23,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `InvalidParameter` | Bad input: invalid symbols, unsupported interval/range combo | ✗ |
 | `Timeout` | Request timed out | ✓ |
 | `Server` | Provider returned 5xx status | ✓ |
-| `UnexpectedResponse` | Unexpected API response format | ✗ |
 | `Internal` | Internal library error | ✗ |
-| `Api` | Generic API-level error | ✗ |
 | `Io` | I/O error | ✗ |
 | `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
 | `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |

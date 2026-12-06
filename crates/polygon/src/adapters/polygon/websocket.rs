@@ -29,6 +29,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::adapters::common::keyed::redact_key;
 use crate::adapters::common::ws_tls;
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 
 const POLYGON_WEBSOCKET_BASE: &str = "wss://socket.massive.com";
 const AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -283,7 +284,10 @@ impl PolygonStreamBuilder {
                     "Polygon WebSocket connect rejected: {e}"
                 )))
             } else {
-                FinanceError::Api(format!("Polygon WebSocket connect error: {e}"))
+                FinanceError::Provider {
+                    provider: Provider::Polygon,
+                    context: format!("WebSocket connect error: {e}"),
+                }
             }
         })?;
 
@@ -302,7 +306,10 @@ impl PolygonStreamBuilder {
                 .await
                 .send(Message::Text(auth_msg.to_string().into()))
                 .await
-                .map_err(|e| FinanceError::Api(format!("Polygon WebSocket auth error: {e}")))?;
+                .map_err(|e| FinanceError::Provider {
+                    provider: Provider::Polygon,
+                    context: format!("WebSocket auth error: {e}"),
+                })?;
         }
 
         wait_for_authentication(&mut read, &self.api_key).await?;
@@ -319,8 +326,9 @@ impl PolygonStreamBuilder {
                 .await
                 .send(Message::Text(sub_msg.to_string().into()))
                 .await
-                .map_err(|e| {
-                    FinanceError::Api(format!("Polygon WebSocket subscribe error: {e}"))
+                .map_err(|e| FinanceError::Provider {
+                    provider: Provider::Polygon,
+                    context: format!("WebSocket subscribe error: {e}"),
                 })?;
         }
 
@@ -388,7 +396,10 @@ impl PolygonSender {
             .await
             .send(Message::Text(msg.to_string().into()))
             .await
-            .map_err(|e| FinanceError::Api(format!("Polygon WebSocket {action} error: {e}")))
+            .map_err(|e| FinanceError::Provider {
+                provider: Provider::Polygon,
+                context: format!("WebSocket {action} error: {e}"),
+            })
     }
 }
 
@@ -430,8 +441,9 @@ where
 {
     tokio::time::timeout(AUTH_TIMEOUT, async {
         while let Some(frame) = futures::StreamExt::next(read).await {
-            let frame = frame.map_err(|error| {
-                FinanceError::Api(format!("Polygon WebSocket auth error: {error}"))
+            let frame = frame.map_err(|error| FinanceError::Provider {
+                provider: Provider::Polygon,
+                context: format!("WebSocket auth error: {error}"),
             })?;
             let Message::Text(text) = frame else {
                 continue;
@@ -463,16 +475,18 @@ where
                 }
             }
         }
-        Err(FinanceError::Api(
-            "Polygon WebSocket closed before authentication completed".to_string(),
-        ))
+        Err(FinanceError::Provider {
+            provider: Provider::Polygon,
+            context: "WebSocket closed before authentication completed".to_string(),
+        })
     })
     .await
-    .map_err(|_| {
-        FinanceError::Api(format!(
-            "Polygon WebSocket authentication timed out after {}s",
+    .map_err(|_| FinanceError::Provider {
+        provider: Provider::Polygon,
+        context: format!(
+            "WebSocket authentication timed out after {}s",
             AUTH_TIMEOUT.as_secs()
-        ))
+        ),
     })?
 }
 

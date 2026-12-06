@@ -86,7 +86,10 @@ impl CftcClient {
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("CFTC ({contract_code}): {message}"));
+            return FinanceError::Provider {
+                provider: Provider::Cftc,
+                context: format!("{contract_code}: {message}"),
+            };
         }
         FinanceError::ExternalApi {
             provider: Some(Provider::Cftc),

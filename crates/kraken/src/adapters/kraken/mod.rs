@@ -224,8 +224,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => assert!(msg.contains("EService"), "got {msg}"),
-            other => panic!("expected Api, got {other:?}"),
+            FinanceError::Provider { context: msg, .. } => {
+                assert!(msg.contains("EService"), "got {msg}")
+            }
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 

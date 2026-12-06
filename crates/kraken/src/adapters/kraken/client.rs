@@ -120,7 +120,10 @@ impl KrakenClient {
             } else if detail.contains("Rate limit") {
                 FinanceError::RateLimited { retry_after: None }
             } else {
-                FinanceError::Api(format!("Kraken: {detail}"))
+                FinanceError::Provider {
+                    provider: Provider::Kraken,
+                    context: detail,
+                }
             });
         }
 

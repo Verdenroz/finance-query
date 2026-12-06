@@ -13,6 +13,7 @@ use crate::models::quote::{
     InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
     TopHoldings,
 };
+use crate::providers::Provider;
 use serde_json::Value;
 use tracing::info;
 
@@ -82,7 +83,10 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     if let Some(error) = quote_summary.get("error")
         && !error.is_null()
     {
-        return Err(FinanceError::Api(format!("API error: {}", error)));
+        return Err(FinanceError::Provider {
+            provider: Provider::Yahoo,
+            context: error.to_string(),
+        });
     }
 
     let result = quote_summary
