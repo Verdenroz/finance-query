@@ -1,16 +1,16 @@
 //! Compile and runtime tests for docs/library/providers/defillama.md
 //!
-//! Requires the `defi` feature flag:
-//!   cargo test --test it doc_defillama --features defi
-//!   cargo test --test it doc_defillama --features defi -- --ignored
+//! Requires the `defillama` feature flag:
+//!   cargo test --test it doc_defillama --features defillama
+//!   cargo test --test it doc_defillama --features defillama -- --ignored
 //!
 //! Offline behaviour (slug normalisation, breakdown-key exclusion, change
 //! computation, peg-keyed supply maps, error mapping) is covered by the mock +
 //! unit tests in `src/adapters/defillama/mod.rs`.
 
-#![cfg(feature = "defi")]
+#![cfg(feature = "defillama")]
 
-use finance_query::defi::{ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint};
+use finance_query::defillama::{ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint};
 use finance_query::{Capability, Provider, Providers};
 
 /// Verifies the fields documented on the page exist with the stated types.
@@ -102,7 +102,7 @@ async fn quotes_are_not_supported_by_defillama_alone() {
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn chains_are_ranked_largest_first() {
-    let chains = finance_query::defi::chains().await.unwrap();
+    let chains = finance_query::defillama::chains().await.unwrap();
     assert!(chains.len() > 50);
     let tvls: Vec<f64> = chains.iter().map(|c| c.tvl.unwrap_or(0.0)).collect();
     assert!(
@@ -114,7 +114,7 @@ async fn chains_are_ranked_largest_first() {
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn stablecoins_are_ranked_and_carry_their_peg_type() {
-    let coins = finance_query::defi::stablecoins().await.unwrap();
+    let coins = finance_query::defillama::stablecoins().await.unwrap();
     assert!(!coins.is_empty());
     assert!(coins[0].circulating.is_some_and(|c| c > 0.0));
     assert!(

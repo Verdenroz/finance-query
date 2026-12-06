@@ -1,6 +1,6 @@
 //! DefiLlama — keyless DeFi TVL, chain rankings, and stablecoin supplies.
 //!
-//! Requires the **`defi`** feature flag.
+//! Requires the **`defillama`** feature flag.
 //!
 //! The library covered CeFi crypto (exchange quotes, aggregated market caps)
 //! but nothing on-chain. DefiLlama is the FOSS standard here: keyless, no

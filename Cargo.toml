@@ -138,7 +138,7 @@ full = [
     "indicators",
     "backtesting",
     "fred",
-    "crypto",
+    "coingecko",
     "alphavantage",
     "polygon",
     "fmp",
@@ -153,7 +153,7 @@ full = [
     "kraken",
     "finra",
     "openfigi",
-    "defi",
+    "defillama",
     "gdelt",
     "cftc",
     "nasdaq",
@@ -171,9 +171,7 @@ backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
 fred = ["dep:finance-query-fred", "finance-query-types/fred", "finance-query-base/fred"]
 # Enable CoinGecko cryptocurrency data
-crypto = ["dep:finance-query-coingecko", "finance-query-types/crypto", "finance-query-base/crypto"]
-# Provider-named alias of `crypto`
-coingecko = ["crypto"]
+coingecko = ["dep:finance-query-coingecko", "finance-query-types/coingecko", "finance-query-base/coingecko"]
 # Enable World Bank Open Data global macro indicators (keyless)
 worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank", "finance-query-base/worldbank"]
 # Enable US Treasury FiscalData federal debt/interest statistics (keyless)
@@ -191,9 +189,7 @@ finra = ["dep:finance-query-finra", "finance-query-types/finra", "finance-query-
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
 openfigi = ["dep:finance-query-openfigi", "finance-query-base/openfigi"]
 # Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defi = ["dep:finance-query-defillama", "finance-query-types/defi", "finance-query-base/defi"]
-# Provider-named alias of `defi`
-defillama = ["defi"]
+defillama = ["dep:finance-query-defillama", "finance-query-types/defillama", "finance-query-base/defillama"]
 # Enable GDELT DOC 2.0 global news search (keyless)
 gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt", "finance-query-base/gdelt"]
 # Enable CFTC Commitments of Traders futures positioning data (keyless)
@@ -236,7 +232,7 @@ translation-offline = ["translation", "reqwest/blocking", "finance-query-base/tr
 # feature whose representative work is pure-Rust compute or serde. HTTP-only
 # providers (alphavantage) hit the same public models already covered by the
 # wire parsers; translation-offline is excluded (native build).
-bench-gate = ["risk", "backtesting", "translation", "fred", "crypto", "sentiment", "dataframe", "housetrades", "fmp", "polygon", "bench-internals"]
+bench-gate = ["risk", "backtesting", "translation", "fred", "coingecko", "sentiment", "dataframe", "housetrades", "fmp", "polygon", "bench-internals"]
 
 [package.metadata.docs.rs]
 # Everything except `translation-offline`: docs.rs cannot afford the
@@ -247,7 +243,7 @@ features = [
     "indicators",
     "backtesting",
     "fred",
-    "crypto",
+    "coingecko",
     "alphavantage",
     "polygon",
     "fmp",
@@ -262,7 +258,7 @@ features = [
     "kraken",
     "finra",
     "openfigi",
-    "defi",
+    "defillama",
     "gdelt",
     "cftc",
     "nasdaq",
@@ -313,7 +309,7 @@ required-features = ["translation-offline"]
 [[bench]]
 name = "soothfast"
 harness = false
-required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "crypto", "housetrades", "fmp", "polygon", "bench-internals"]
+required-features = ["risk", "backtesting", "translation", "sentiment", "dataframe", "fred", "coingecko", "housetrades", "fmp", "polygon", "bench-internals"]
 
 [profile.release]
 opt-level = 3

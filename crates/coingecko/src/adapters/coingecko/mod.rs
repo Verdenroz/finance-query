@@ -1,6 +1,6 @@
 //! CoinGecko cryptocurrency data.
 //!
-//! Requires the **`crypto`** feature flag.
+//! Requires the **`coingecko`** feature flag.
 //!
 //! Uses the CoinGecko public API (no key required, 30 req/min free tier).
 //! Rate limiting is handled automatically via a process-global client.
@@ -8,17 +8,17 @@
 //! # Quick Start
 //!
 //! ```text
-//! use finance_query::crypto;
+//! use finance_query::coingecko;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // Top 10 coins by market cap in USD
-//! let top = crypto::coins("usd", 10).await?;
+//! let top = coingecko::coins("usd", 10).await?;
 //! for coin in &top {
 //!     println!("{}: ${:.2}", coin.symbol, coin.price.unwrap_or(0.0));
 //! }
 //!
 //! // Single coin by CoinGecko ID
-//! let btc = crypto::coin("bitcoin", "usd").await?;
+//! let btc = coingecko::coin("bitcoin", "usd").await?;
 //! println!("BTC: ${:.2}", btc.price.unwrap_or(0.0));
 //! # Ok(())
 //! # }

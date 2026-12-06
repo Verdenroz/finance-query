@@ -140,9 +140,9 @@ pub mod fred {
     };
 }
 
-#[cfg(feature = "crypto")]
-pub mod crypto {
-    //! CoinGecko cryptocurrency data (requires `crypto` feature).
+#[cfg(feature = "coingecko")]
+pub mod coingecko {
+    //! CoinGecko cryptocurrency data (requires `coingecko` feature).
     //!
     //! Keyless shortcuts, the crypto counterpart to [`finance`](crate::finance).
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
@@ -213,9 +213,9 @@ pub mod openfigi {
     };
 }
 
-#[cfg(feature = "defi")]
-pub mod defi {
-    //! Market-wide DeFi data via DefiLlama (requires `defi` feature, keyless).
+#[cfg(feature = "defillama")]
+pub mod defillama {
+    //! Market-wide DeFi data via DefiLlama (requires `defillama` feature, keyless).
     //!
     //! Chain rankings and stablecoin supplies describe the market as a whole,
     //! not one asset, so there is no symbol handle to hang them off — they sit
@@ -227,9 +227,9 @@ pub mod defi {
     //!
     //! ```no_run
     //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    //! use finance_query::defi;
+    //! use finance_query::defillama;
     //!
-    //! for chain in defi::chains().await?.into_iter().take(5) {
+    //! for chain in defillama::chains().await?.into_iter().take(5) {
     //!     println!("{}: ${:?}", chain.name, chain.tvl);
     //! }
     //! # Ok(())

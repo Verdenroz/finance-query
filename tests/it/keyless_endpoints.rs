@@ -1,7 +1,7 @@
 #![cfg(all(
     feature = "fiscaldata",
-    feature = "defi",
-    feature = "crypto",
+    feature = "defillama",
+    feature = "coingecko",
     feature = "fred",
     feature = "nasdaq",
     feature = "alphavantage"
