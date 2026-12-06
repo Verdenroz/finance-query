@@ -450,6 +450,7 @@ dependencies = [
  "finance-query-congress",
  "finance-query-derive",
  "finance-query-types",
+ "finance-query-yahoo",
  "futures",
  "reqwest",
  "serde",
@@ -463,19 +464,16 @@ name = "finance-query-base"
 version = "3.4.0"
 dependencies = [
  "async-trait",
- "base64",
  "chrono",
  "const_format",
  "finance-query-derive",
  "finance-query-types",
  "futures",
  "percent-encoding",
- "prost",
  "regex",
  "reqwest",
  "rustls",
  "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
  "thiserror",
@@ -528,6 +526,28 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "finance-query-yahoo"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "finance-query-types",
+ "futures",
+ "prost",
+ "regex",
+ "reqwest",
+ "ryu",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
 ]
 
 [[package]]
