@@ -42,6 +42,68 @@ fn capabilities_derive_from_accessors() {
     assert!(!caps.contains(Capability::QUOTE));
 }
 
+struct MarketsOnlyProvider;
+
+impl ProviderCore for MarketsOnlyProvider {
+    fn id(&self) -> Provider {
+        Provider::Yahoo
+    }
+}
+
+#[async_trait::async_trait]
+impl CryptoProvider for MarketsOnlyProvider {
+    async fn fetch_crypto_quote(
+        &self,
+        _: &str,
+        _: &str,
+    ) -> Result<crate::models::crypto::CryptoQuote> {
+        Err(FinanceError::Api("not exercised by these tests".into()))
+    }
+}
+
+#[async_trait::async_trait]
+impl ForexProvider for MarketsOnlyProvider {
+    async fn fetch_forex_quote(
+        &self,
+        _: &str,
+        _: &str,
+    ) -> Result<crate::models::forex::ForexQuote> {
+        Err(FinanceError::Api("not exercised by these tests".into()))
+    }
+}
+
+#[async_trait::async_trait]
+impl EconomicProvider for MarketsOnlyProvider {
+    async fn fetch_economic_series(
+        &self,
+        _: &str,
+    ) -> Result<crate::models::economic::EconomicSeries> {
+        Err(FinanceError::Api("not exercised by these tests".into()))
+    }
+}
+
+#[async_trait::async_trait]
+impl ProviderAdapter for MarketsOnlyProvider {
+    fn as_crypto(&self) -> Option<&dyn CryptoProvider> {
+        Some(self)
+    }
+    fn as_forex(&self) -> Option<&dyn ForexProvider> {
+        Some(self)
+    }
+    fn as_economic(&self) -> Option<&dyn EconomicProvider> {
+        Some(self)
+    }
+}
+
+#[test]
+fn capabilities_report_crypto_forex_economic_without_features() {
+    let caps = ProviderAdapter::capabilities(&MarketsOnlyProvider);
+    assert_eq!(
+        caps,
+        Capability::CRYPTO | Capability::FOREX | Capability::ECONOMIC
+    );
+}
+
 #[tokio::test]
 async fn fetch_spark_defaults_to_not_supported() {
     let err = NoSparkProvider
