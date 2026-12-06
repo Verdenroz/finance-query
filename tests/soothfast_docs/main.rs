@@ -29,6 +29,7 @@ mod doc_docs_library_providers_binance;
 mod doc_docs_library_providers_bls;
 mod doc_docs_library_providers_cftc;
 mod doc_docs_library_providers_coingecko;
+mod doc_docs_library_providers_custom;
 mod doc_docs_library_providers_defillama;
 mod doc_docs_library_providers_edgar;
 mod doc_docs_library_providers_finra;

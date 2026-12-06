@@ -122,12 +122,14 @@ pub trait CalendarProvider: ProviderCore {
 
     /// Fetch the upcoming earnings calendar in the provider's own flat record shape.
     #[cfg(feature = "alphavantage")]
+    #[doc(hidden)]
     async fn fetch_earnings_calendar(&self) -> Result<Vec<crate::finance::EarningsCalendarEntry>> {
         Err(self.not_supported(Operation::EarningsCalendar))
     }
 
     /// Fetch the upcoming IPO calendar in the provider's own flat record shape.
     #[cfg(feature = "alphavantage")]
+    #[doc(hidden)]
     async fn fetch_ipo_calendar(&self) -> Result<Vec<crate::finance::IpoCalendarEntry>> {
         Err(self.not_supported(Operation::IpoCalendar))
     }
@@ -168,10 +170,7 @@ pub trait MarketProvider: ProviderCore {
 
     /// Fetch industry price/earnings ratios.
     ///
-    /// NOTE: FMP is the only route among the providers integrated here.
-    /// Yahoo's screener fan-out backs `fetch_sector_pe` across 11 sectors,
-    /// but industries run to roughly 160 and the thin ones carry too few
-    /// sampled P/Es to aggregate into a publishable number.
+    /// Among the built-in providers, only FMP serves this.
     async fn fetch_industry_pe(
         &self,
     ) -> Result<Vec<crate::models::market::performance::IndustryPe>> {
@@ -236,10 +235,7 @@ pub trait EconomicProvider: ProviderCore {
     /// Fetch a series as it stood on `date` (`YYYY-MM-DD`) rather than as
     /// currently revised — the point-in-time view backtests need.
     ///
-    /// NOTE: this vintage/realtime-window concept is unique to FRED/ALFRED
-    /// among the providers integrated here — WorldBank, FiscalData, and BLS
-    /// all serve only the latest value per period, with no revision
-    /// history. Stays FRED-only.
+    /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_series_as_of(
         &self,
         _series_id: &str,
@@ -250,10 +246,7 @@ pub trait EconomicProvider: ProviderCore {
 
     /// Search the provider's series catalog by free text.
     ///
-    /// NOTE: WorldBank and BLS treat series ids as opaque, live-validated
-    /// strings with no local catalog; FiscalData carries only 7 curated
-    /// series. None is a meaningful substitute for FRED's live full-text
-    /// search over its ~800k series, so this stays FRED-only.
+    /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_search(
         &self,
         _query: &str,
@@ -264,8 +257,7 @@ pub trait EconomicProvider: ProviderCore {
 
     /// List the child categories of `parent_id` in the series category tree.
     ///
-    /// NOTE: none of WorldBank/FiscalData/BLS models a category/topic tree
-    /// in this crate. Stays FRED-only.
+    /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_categories(
         &self,
         _parent_id: i64,
@@ -275,8 +267,7 @@ pub trait EconomicProvider: ProviderCore {
 
     /// List the provider's scheduled data releases.
     ///
-    /// NOTE: no keyless provider integrated here models a scheduled-release
-    /// entity. Stays FRED-only.
+    /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_releases(
         &self,
     ) -> Result<Vec<crate::models::economic::EconomicRelease>> {
@@ -304,9 +295,7 @@ pub trait EconomicProvider: ProviderCore {
     /// Fetch US Treasury securities auctions matching `query`, most recent
     /// auction date first.
     ///
-    /// NOTE: Treasury publishes the auction record itself through FiscalData;
-    /// no other provider integrated here carries per-auction bidder
-    /// breakdowns. Stays FiscalData-only.
+    /// Among the built-in providers, only FiscalData serves this.
     async fn fetch_treasury_auctions(
         &self,
         _query: &crate::models::economic::TreasuryAuctionQuery,
@@ -317,8 +306,7 @@ pub trait EconomicProvider: ProviderCore {
     /// Fetch the US Treasury auctions scheduled but not yet held, soonest
     /// first.
     ///
-    /// NOTE: FiscalData-only for the same reason as
-    /// [`fetch_treasury_auctions`](Self::fetch_treasury_auctions).
+    /// Among the built-in providers, only FiscalData serves this.
     async fn fetch_upcoming_auctions(
         &self,
     ) -> Result<Vec<crate::models::economic::UpcomingAuction>> {
