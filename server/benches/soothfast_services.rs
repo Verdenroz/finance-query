@@ -218,10 +218,10 @@ async fn rest_quote(fx: &GraphqlFixture, selection: &str) {
     let response = fx
         ._fixture
         .providers
-        .scope(
-            fx.schema
-                .execute(async_graphql::Request::new(query).variables(variables)),
-        )
+        .scope(graphql::execute(
+            &fx.schema,
+            async_graphql::Request::new(query).variables(variables),
+        ))
         .await;
     let data = response.data.into_json().unwrap();
     soothfast::keep(unwrap_ticker_field(data, "quote"));

@@ -20,6 +20,8 @@ use axum::{
     routing::post,
 };
 
+use futures_util::future::BoxFuture;
+
 use crate::AppState;
 use query::QueryRoot;
 use subscription::SubscriptionRoot;
@@ -36,10 +38,21 @@ pub fn build_schema(state: AppState) -> FinanceSchema {
         .finish()
 }
 
+/// Execute a request against the schema.
+///
+/// Callers outside this crate go through this function so that the schema's
+/// resolvers are compiled once, here, instead of once per calling crate.
+pub fn execute(
+    schema: &FinanceSchema,
+    request: async_graphql::Request,
+) -> BoxFuture<'_, async_graphql::Response> {
+    Box::pin(schema.execute(request))
+}
+
 /// HTTP handler: execute a GraphQL query or mutation.
 async fn graphql_handler(schema: Extension<FinanceSchema>, req: GraphQLRequest) -> GraphQLResponse {
     let timer = crate::metrics::GraphqlTimer::new("http");
-    let response = schema.execute(req.into_inner()).await;
+    let response = execute(&schema, req.into_inner()).await;
     timer.observe(response.is_ok());
 
     for err in &response.errors {
