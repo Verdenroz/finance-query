@@ -18,6 +18,7 @@ pub use enums::{SeriesFrequency, TreasurySecurityType};
 /// `.series()`. Supported providers:
 /// Alpha Vantage, Polygon, FRED.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EconomicSeries {
     /// Series identifier (e.g., `"REAL_GDP"`, `"FEDFUNDS"`, `"inflation"`)
@@ -34,6 +35,7 @@ pub struct EconomicSeries {
 
 /// A single observation in a FRED data series.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -50,6 +52,7 @@ pub struct MacroObservation {
 /// Obtain via `fred::series`.
 #[cfg(feature = "fred")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct MacroSeries {
     /// FRED series ID (e.g., `"FEDFUNDS"`, `"CPIAUCSL"`, `"DGS10"`)
@@ -77,6 +80,7 @@ pub struct ReleaseDate {
 /// Obtain via `fred::treasury_yields`, which returns rows oldest first.
 #[cfg(feature = "fred")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

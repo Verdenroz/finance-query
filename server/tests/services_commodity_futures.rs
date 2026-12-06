@@ -57,7 +57,7 @@ async fn commodity_and_index_services_shape_fmp_responses_and_map_errors() {
     assert_eq!(value["symbol"], "GCUSD");
     assert_eq!(value["name"], "Gold");
     assert_eq!(value["price"], 2650.5);
-    assert_eq!(value["change_percent"], 0.45);
+    assert_eq!(value["changePercent"], 0.45);
     quote.assert_async().await;
 
     let value = commodity_futures::get_index_constituents(&cache, &providers, "^GSPC")

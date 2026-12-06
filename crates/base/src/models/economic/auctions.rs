@@ -22,6 +22,7 @@ use super::TreasurySecurityType;
 /// [`high_yield`](Self::high_yield) unset, while notes and bonds do the
 /// reverse.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -87,6 +88,7 @@ pub struct TreasuryAuction {
 /// Treasury announces terms in stages, so [`offering_amount`](Self::offering_amount)
 /// is unset until the formal announcement lands.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -4,7 +4,7 @@ use crate::models::dataframe_test_util::columns;
 #[test]
 fn futures_quote_columns() {
     let quotes: Vec<FuturesQuote> = serde_json::from_value(serde_json::json!([
-        {"symbol": "ESM26", "open_interest": 10, "volume": 20}
+        {"symbol": "ESM26", "openInterest": 10, "volume": 20}
     ]))
     .unwrap();
 
@@ -33,10 +33,10 @@ fn commitments_of_traders_frame() {
 
     let mut cot: CommitmentsOfTraders = serde_json::from_value(serde_json::json!({
         "symbol": "GC=F",
-        "market_and_exchange_name": "GOLD",
-        "cftc_contract_market_code": "088691",
+        "marketAndExchangeName": "GOLD",
+        "cftcContractMarketCode": "088691",
         "observations": [
-            {"report_date": "2024-01-02", "open_interest": 100}
+            {"reportDate": "2024-01-02", "openInterest": 100}
         ]
     }))
     .unwrap();

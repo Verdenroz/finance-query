@@ -8,11 +8,9 @@ use serde::Deserialize;
 use crate::graphql::pagination::{self, Page};
 
 /// Mirrors `finance_query::cftc::CommitmentsOfTraders`.
-// The library model is plain snake_case, so a `#[serde(rename_all)]` here would
-// match nothing and `#[serde(default)]` would zero it — see tests/gql_wire_shape.rs.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCommitmentsOfTraders {
     /// The symbol the series was requested with (`"GC=F"`, or a raw CFTC code).
     pub symbol: String,
@@ -40,10 +38,9 @@ impl GqlCommitmentsOfTraders {
 
 /// Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
 /// broken down by trader category.
-// Same no-serde-rename rule as `GqlCommitmentsOfTraders` above.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCotObservation {
     /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
     pub report_date: String,

@@ -19,15 +19,12 @@ use crate::models::economic::{
 // Response types
 // ============================================================================
 
-// FRED's entry payloads are already snake_case and field-for-field identical
-// to the public models, so the envelopes deserialize straight into them.
-
 /// `/series/search` and `/series` envelope.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SeriesSearchResponseDTO {
     /// Matching series. FRED spells the key `seriess` (sic).
     #[serde(default)]
-    pub seriess: Vec<EconomicSeriesMatch>,
+    pub seriess: Vec<SeriesMatchDTO>,
 }
 
 /// `/category/children` envelope.
@@ -35,7 +32,7 @@ pub struct SeriesSearchResponseDTO {
 pub struct CategoriesResponseDTO {
     /// Child categories.
     #[serde(default)]
-    pub categories: Vec<EconomicCategory>,
+    pub categories: Vec<CategoryDTO>,
 }
 
 /// `/releases` envelope.
@@ -43,7 +40,91 @@ pub struct CategoriesResponseDTO {
 pub struct ReleasesResponseDTO {
     /// Releases.
     #[serde(default)]
-    pub releases: Vec<EconomicRelease>,
+    pub releases: Vec<ReleaseDTO>,
+}
+
+/// One series from `/series/search`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SeriesMatchDTO {
+    /// Series identifier.
+    pub id: String,
+    /// Human-readable title.
+    pub title: Option<String>,
+    /// Reporting frequency.
+    pub frequency: Option<String>,
+    /// Unit of measurement.
+    pub units: Option<String>,
+    /// Seasonal adjustment description.
+    pub seasonal_adjustment: Option<String>,
+    /// Date of the earliest observation.
+    pub observation_start: Option<String>,
+    /// Date of the latest observation.
+    pub observation_end: Option<String>,
+    /// Popularity score.
+    pub popularity: Option<i64>,
+    /// Provider notes.
+    pub notes: Option<String>,
+}
+
+impl From<SeriesMatchDTO> for EconomicSeriesMatch {
+    fn from(d: SeriesMatchDTO) -> Self {
+        init!(EconomicSeriesMatch {
+            id: d.id,
+            title: d.title,
+            frequency: d.frequency,
+            units: d.units,
+            seasonal_adjustment: d.seasonal_adjustment,
+            observation_start: d.observation_start,
+            observation_end: d.observation_end,
+            popularity: d.popularity,
+            notes: d.notes,
+        })
+    }
+}
+
+/// One category from `/category/children`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CategoryDTO {
+    /// Category identifier.
+    pub id: i64,
+    /// Category name.
+    pub name: Option<String>,
+    /// Parent category identifier.
+    pub parent_id: Option<i64>,
+}
+
+impl From<CategoryDTO> for EconomicCategory {
+    fn from(d: CategoryDTO) -> Self {
+        init!(EconomicCategory {
+            id: d.id,
+            name: d.name,
+            parent_id: d.parent_id,
+        })
+    }
+}
+
+/// One release from `/releases`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ReleaseDTO {
+    /// Release identifier.
+    pub id: i64,
+    /// Release name.
+    pub name: Option<String>,
+    /// Whether the release has a press release.
+    pub press_release: Option<bool>,
+    /// Link to the release.
+    pub link: Option<String>,
+}
+
+impl From<ReleaseDTO> for EconomicRelease {
+    fn from(d: ReleaseDTO) -> Self {
+        init!(EconomicRelease {
+            id: d.id,
+            name: d.name,
+            press_release: d.press_release,
+            link: d.link,
+        })
+    }
 }
 
 /// `/series/observations` envelope.
@@ -99,7 +180,7 @@ pub async fn search(query: &str, limit: u32) -> Result<Vec<EconomicSeriesMatch>>
             ],
         )
         .await?;
-    Ok(resp.seriess)
+    Ok(resp.seriess.into_iter().map(Into::into).collect())
 }
 
 /// List the child categories of `parent_id`. FRED's root category is `0`.
@@ -108,13 +189,13 @@ pub async fn categories(parent_id: i64) -> Result<Vec<EconomicCategory>> {
     let resp: CategoriesResponseDTO = build_client()?
         .get_json("category/children", &[("category_id", &id)])
         .await?;
-    Ok(resp.categories)
+    Ok(resp.categories.into_iter().map(Into::into).collect())
 }
 
 /// List every economic-data release FRED publishes.
 pub async fn releases() -> Result<Vec<EconomicRelease>> {
     let resp: ReleasesResponseDTO = build_client()?.get_json("releases", &[]).await?;
-    Ok(resp.releases)
+    Ok(resp.releases.into_iter().map(Into::into).collect())
 }
 
 /// Fetch a series as it stood on `date` (`YYYY-MM-DD`) — ALFRED's vintage view.
