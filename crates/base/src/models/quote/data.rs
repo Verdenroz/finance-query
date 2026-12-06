@@ -308,7 +308,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_rate: Option<F::Value<f64>>,
 
-    /// Dividend yield percentage
+    /// Dividend yield as a fraction (0.003 is 0.3%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_yield: Option<F::Value<f64>>,
 
@@ -320,7 +320,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_annual_dividend_yield: Option<F::Value<f64>>,
 
-    /// 5-year average dividend yield
+    /// 5-year average dividend yield as a fraction (0.0046 is 0.46%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub five_year_avg_dividend_yield: Option<F::Value<f64>>,
 

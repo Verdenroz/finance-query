@@ -341,7 +341,7 @@ pub struct Signal {
     /// [`Position`] and takes precedence over [`BacktestConfig::stop_loss_rate`]
     /// for the lifetime of that position.
     ///
-    /// Set via the `.stop_loss(pct)` builder method.
+    /// Set via the `.stop_loss(rate)` builder method.
     ///
     /// [`Position`]: crate::Position
     /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
@@ -353,7 +353,7 @@ pub struct Signal {
     /// When set on an entry signal, stored on the resulting [`Position`] and
     /// takes precedence over [`BacktestConfig::take_profit_rate`].
     ///
-    /// Set via the `.take_profit(pct)` builder method.
+    /// Set via the `.take_profit(rate)` builder method.
     ///
     /// [`Position`]: crate::Position
     /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
@@ -365,7 +365,7 @@ pub struct Signal {
     /// When set on an entry signal, stored on the resulting [`Position`] and
     /// takes precedence over [`BacktestConfig::trailing_stop_rate`].
     ///
-    /// Set via the `.trailing_stop(pct)` builder method.
+    /// Set via the `.trailing_stop(rate)` builder method.
     ///
     /// [`Position`]: crate::Position
     /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
