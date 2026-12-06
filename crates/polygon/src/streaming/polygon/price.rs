@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::polygon::websocket::PolygonMessage;
+use crate::init;
 use crate::streaming::client::StreamResult;
 use crate::streaming::pricing::{MarketHoursType, PriceUpdate, QuoteType};
 use crate::streaming::source::{Ready, StreamCommand, StreamSource};
@@ -92,13 +93,13 @@ impl PriceMerger {
     /// second lookup to hand back the mutable borrow.
     fn entry(&mut self, symbol: &str) -> &mut PriceUpdate {
         if !self.snapshots.contains_key(symbol) {
-            let mut update = PriceUpdate {
+            let update = init!(PriceUpdate {
                 symbol: symbol.to_string(),
+                currency: default_currency(symbol).to_string(),
                 quote_type: self.quote_type,
                 market_hours: MarketHoursType::RegularMarket,
-                ..Default::default()
-            };
-            update.currency = default_currency(symbol).to_string();
+                ..PriceUpdate::default()
+            });
             self.snapshots.insert(symbol.to_string(), update);
         }
         self.snapshots.get_mut(symbol).expect("inserted above")

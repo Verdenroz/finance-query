@@ -2,6 +2,7 @@
 //!
 //! This module contains the protobuf message definition for streaming price data.
 
+use finance_query_derive::Init;
 use prost::Message;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -374,13 +375,15 @@ impl PricingData {
 ///
 /// This is the user-facing struct with properly typed enum fields
 /// that serialize to readable strings like `"EQUITY"` or `"CRYPTOCURRENCY"`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
-#[allow(missing_docs)]
+#[non_exhaustive]
 pub struct PriceUpdate {
+    /// Ticker symbol (e.g., "AAPL", "NVDA").
     pub symbol: String,
+    /// Current price.
     pub price: f64,
     /// Milliseconds since the Unix epoch, absent when not provided.
     #[cfg_attr(
@@ -388,15 +391,25 @@ pub struct PriceUpdate {
         dataframe(datetime = "ms", rename = "timestamp")
     )]
     pub timestamp_ms: Option<i64>,
+    /// Currency code (e.g., "USD").
     pub currency: String,
+    /// Exchange code (e.g., "NMS", "NYQ").
     pub exchange: String,
+    /// Asset type of the instrument.
     pub quote_type: QuoteType,
+    /// Trading session the update belongs to.
     pub market_hours: MarketHoursType,
+    /// Percent change from the previous close.
     pub change_percent: f64,
+    /// Day's trading volume.
     pub day_volume: f64,
+    /// Day's high price.
     pub day_high: f64,
+    /// Day's low price.
     pub day_low: f64,
+    /// Price change from the previous close.
     pub change: f64,
+    /// Short name or description.
     pub short_name: String,
     /// Expiry as Unix seconds, absent when not provided.
     #[cfg_attr(
@@ -405,35 +418,54 @@ pub struct PriceUpdate {
     )]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expiration: Option<i64>,
+    /// Opening price.
     pub open_price: f64,
+    /// Previous close price.
     pub previous_close: f64,
+    /// Option strike price, absent when not provided.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub strike_price: Option<f64>,
+    /// Underlying symbol of an option or derivative, absent when not provided.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,
+    /// Option open interest.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub open_interest: f64,
+    /// Call or put, meaningful on option ticks.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     pub option_type: OptionType,
+    /// Whether the option is a mini contract.
     pub mini_option: bool,
+    /// Size of the last trade.
     pub last_size: f64,
+    /// Bid price.
     pub bid: f64,
+    /// Bid size.
     pub bid_size: f64,
+    /// Ask price.
     pub ask: f64,
+    /// Ask size.
     pub ask_size: f64,
+    /// Decimal places Yahoo quotes the price to.
     pub price_hint: u8,
+    /// 24-hour volume, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
     pub vol_24hr: f64,
+    /// Volume across all currencies, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
     pub vol_all_currencies: f64,
+    /// Base currency of a forex or crypto pair.
     #[cfg_attr(feature = "dataframe", dataframe(unset))]
     pub from_currency: String,
+    /// Venue of the last crypto trade.
     #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub last_market: String,
+    /// Circulating supply, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub circulating_supply: f64,
+    /// Market capitalization, meaningful on crypto ticks.
     #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
     pub market_cap: f64,
 }

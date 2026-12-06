@@ -1084,14 +1084,14 @@ Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeT
 Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` frame holds null, not the protobuf zero default, for the fields that do not apply to the tick's `quote_type`: `option_type`, `strike_price`, `underlying_symbol`, `open_interest` and `expiration` are null unless the tick is an option, and `vol_24hr`, `vol_all_currencies`, `last_market`, `circulating_supply` and `market_cap` are null unless it is crypto. `from_currency` is null when empty. `expiration` is a Date column from the tick's `expiration` field.
 
 ```rust feature=dataframe
-use finance_query::streaming::PriceUpdate;
+use finance_query::{init, streaming::PriceUpdate};
 
 let ticks: Vec<PriceUpdate> = ["AAPL", "MSFT"]
     .into_iter()
-    .map(|symbol| PriceUpdate {
+    .map(|symbol| init!(PriceUpdate {
         symbol: symbol.to_string(),
         ..PriceUpdate::default()
-    })
+    }))
     .collect();
 
 let df = PriceUpdate::vec_to_dataframe(&ticks).unwrap();

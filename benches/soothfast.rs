@@ -90,7 +90,7 @@ use finance_query::{
     MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
     Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
     ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
-    TrendingQuote, analyze_sentiment,
+    TrendingQuote, analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -1910,7 +1910,7 @@ fn risk_tracking_error(series: &(Vec<f64>, Vec<f64>)) {
 
 #[fixture]
 fn make_price_update() -> PriceUpdate {
-    PriceUpdate {
+    init!(PriceUpdate {
         symbol: "AAPL".to_string(),
         price: 175.5,
         timestamp_ms: Some(1_774_040_720_000),
@@ -1944,7 +1944,7 @@ fn make_price_update() -> PriceUpdate {
         last_market: String::new(),
         circulating_supply: 0.0,
         market_cap: 2_700_000_000_000.0,
-    }
+    })
 }
 
 #[fixture]
