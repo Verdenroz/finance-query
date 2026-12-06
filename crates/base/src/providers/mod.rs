@@ -54,4 +54,6 @@ pub use stock_bars::StockBarsRequest;
 pub use stock_listing::StockListingRequest;
 
 #[cfg(test)]
+mod custom_adapter_tests;
+#[cfg(test)]
 mod tests;
