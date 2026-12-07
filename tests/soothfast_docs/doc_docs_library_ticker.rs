@@ -38,7 +38,7 @@ fn doc_block_line_36() {
 }
 
 // line 88: compile-only (no_run)
-#[cfg(all(feature = "polygon", feature = "fmp"))]
+#[cfg(all(feature = "massive", feature = "fmp"))]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_88() {
@@ -46,9 +46,9 @@ fn doc_block_line_88() {
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Capability, Fetch, Provider, Providers};
 
-        // Route quote to Polygon (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
+        // Route quote to Massive (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()

@@ -585,8 +585,8 @@ async fn symbol_not_found_is_excluded_from_health_accounting() {
 fn id_for(provider: Provider) -> &'static str {
     match provider {
         Provider::Yahoo => "yahoo",
-        #[cfg(feature = "polygon")]
-        Provider::Polygon => "polygon",
+        #[cfg(feature = "massive")]
+        Provider::Massive => "massive",
         #[cfg(feature = "fmp")]
         Provider::Fmp => "fmp",
         #[cfg(feature = "alphavantage")]
@@ -634,7 +634,7 @@ fn id_for(provider: Provider) -> &'static str {
 #[test]
 fn every_variant_has_its_serialized_form_pinned() {
     const EXPECTED: usize = 4
-        + cfg!(feature = "polygon") as usize
+        + cfg!(feature = "massive") as usize
         + cfg!(feature = "fmp") as usize
         + cfg!(feature = "alphavantage") as usize
         + cfg!(feature = "coingecko") as usize

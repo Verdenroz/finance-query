@@ -47,7 +47,7 @@ build: ## Build library and server in release mode
 	$(CARGO) build --release --workspace
 
 # CI always tests `full`. Locally, narrow it to what you touch
-# (`make test FEATURES=fmp,polygon`) and keep it the same between runs, or
+# (`make test FEATURES=fmp,massive`) and keep it the same between runs, or
 # every change of feature set rebuilds the dependencies it affects.
 FEATURES ?= full
 comma := ,

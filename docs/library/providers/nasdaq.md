@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["nasdaq"] }
     ```
 
-`Capability::CALENDAR` previously needed a keyed provider (FMP, Polygon, or Alpha Vantage) for earnings/IPO/dividend/split calendars. This adapter serves those four keylessly from `api.nasdaq.com`'s public calendar endpoints — the same undocumented API several third-party calendar wrappers already rely on.
+`Capability::CALENDAR` previously needed a keyed provider (FMP, Massive, or Alpha Vantage) for earnings/IPO/dividend/split calendars. This adapter serves those four keylessly from `api.nasdaq.com`'s public calendar endpoints — the same undocumented API several third-party calendar wrappers already rely on.
 
 ## Setup
 

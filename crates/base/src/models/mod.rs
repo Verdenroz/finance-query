@@ -37,15 +37,15 @@ pub mod sentiment;
 // Provider-specific (gated on the provider feature that supplies them)
 /// Commodities market data (gold, silver, oil, etc.) — Yahoo / FMP / Alpha Vantage.
 pub mod commodities;
-/// Cryptocurrency market data — CoinGecko, Alpha Vantage, FMP, Polygon.
+/// Cryptocurrency market data — CoinGecko, Alpha Vantage, FMP, Massive.
 pub mod crypto;
-/// Macro-economic data — FRED, Alpha Vantage, Polygon.
+/// Macro-economic data — FRED, Alpha Vantage, Massive.
 pub mod economic;
-/// Forex (foreign exchange) data models — Polygon / FMP / Alpha Vantage.
+/// Forex (foreign exchange) data models — Massive / FMP / Alpha Vantage.
 pub mod forex;
-/// Futures market data models — Yahoo / Polygon / CFTC.
+/// Futures market data models — Yahoo / Massive / CFTC.
 pub mod futures;
-/// Stock market index data models — Yahoo / Polygon / FMP.
+/// Stock market index data models — Yahoo / Massive / FMP.
 pub mod indices;
 
 #[cfg(feature = "dataframe")]

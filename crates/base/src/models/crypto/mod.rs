@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Providers::crypto` then
 /// `.quote()`. Supported providers:
-/// Alpha Vantage, CoinGecko, FMP, Polygon.
+/// Alpha Vantage, CoinGecko, FMP, Massive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

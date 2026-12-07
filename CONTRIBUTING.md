@@ -77,7 +77,7 @@ cargo build
 | Variable | Provider |
 |----------|---------|
 | `FMP_API_KEY` | Financial Modeling Prep |
-| `POLYGON_API_KEY` | Polygon.io |
+| `MASSIVE_API_KEY` | Massive |
 | `ALPHAVANTAGE_API_KEY` | Alpha Vantage |
 | `FRED_API_KEY` | FRED |
 | `EDGAR_EMAIL` | SEC EDGAR (any valid email) |
@@ -171,7 +171,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`, `securi
 
 Examples:
 ```
-feat: add Polygon.io chart adapter
+feat: add Massive chart adapter
 fix: handle empty response from Yahoo fundamentals endpoint
 security: pin GitHub Actions to commit SHAs
 ```

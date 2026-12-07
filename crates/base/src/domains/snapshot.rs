@@ -15,7 +15,7 @@ domain_handle! {
     /// `Tickers` — which is equity-shaped and returns full quote
     /// summaries — this takes provider-spelled symbols from any market (`"AAPL"`,
     /// `"X:BTCUSD"`, `"I:SPX"`, `"C:EURUSD"`, `"O:NCLH221014C00005000"`) and
-    /// returns one flattened row each. Polygon is currently the only provider whose
+    /// returns one flattened row each. Massive is currently the only provider whose
     /// snapshot endpoint spans markets.
     pub struct Snapshot
     caches: { cache: Vec<MarketSnapshot> }

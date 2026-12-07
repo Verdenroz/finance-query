@@ -11,7 +11,7 @@
     ```
     The `CryptoCoin` handle (`providers.crypto(id)`) is also gated on the `coingecko` feature when
     using the CoinGecko provider, but the handle type itself is available with other provider
-    features (`alphavantage`, `fmp`, `polygon`).
+    features (`alphavantage`, `fmp`, `massive`).
 
 ## Top Coins
 
@@ -156,7 +156,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `chart`/`history` route through `Capability::CHART`, not `CRYPTO`. On the default
     Yahoo route the handle id must be the coin's **ticker** (e.g. `"BTC"`, which Yahoo
     resolves as `"BTC-USD"`) — *not* the CoinGecko id. To use the CoinGecko id for charts
-    too, route `Capability::CHART` to a crypto-aware provider (Polygon, FMP, or Alpha Vantage).
+    too, route `Capability::CHART` to a crypto-aware provider (Massive, FMP, or Alpha Vantage).
 
 ```rust no_run feature=coingecko
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};

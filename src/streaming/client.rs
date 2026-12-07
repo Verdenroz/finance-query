@@ -1,7 +1,7 @@
 //! Streaming client providing a Stream-based API for real-time price updates.
 //!
 //! Backed by a pluggable [`StreamSource`](super::source::StreamSource) — Yahoo
-//! is the default implementation, with additional providers (e.g. Polygon)
+//! is the default implementation, with additional providers (e.g. Massive)
 //! supported through the same abstraction.
 
 use std::pin::Pin;

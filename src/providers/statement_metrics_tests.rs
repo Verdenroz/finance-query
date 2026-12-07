@@ -48,15 +48,15 @@ fn fmp_tables_name_real_fields() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
-fn polygon_tables_name_real_fields() {
-    use finance_query_polygon::adapters::polygon::{
+fn massive_tables_name_real_fields() {
+    use finance_query_massive::adapters::massive::{
         BalanceSheetDTO, CashFlowStatementDTO, IncomeStatementDTO,
     };
 
     assert_dtos_cover_table(
-        Provider::Polygon,
+        Provider::Massive,
         [
             dto_keys::<IncomeStatementDTO>(),
             dto_keys::<BalanceSheetDTO>(),

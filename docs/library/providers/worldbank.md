@@ -85,7 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Response Shape
 
 <!-- soothfast:bind finance_query::EconomicSeries -->
-Results come back as the provider-neutral [`EconomicSeries`](../economic.md), the same type FRED, Alpha Vantage, and Polygon return:
+Results come back as the provider-neutral [`EconomicSeries`](../economic.md), the same type FRED, Alpha Vantage, and Massive return:
 
 | Field | Value from World Bank |
 |-------|----------------------|

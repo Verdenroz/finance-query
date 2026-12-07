@@ -25,7 +25,7 @@ pub struct Options {
     #[doc(hidden)]
     pub option_chain: OptionChainContainer,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }

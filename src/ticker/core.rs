@@ -740,8 +740,8 @@ impl Ticker {
     /// Fetch SEC filings via the configured [`Capability::FILINGS`] provider.
     ///
     /// Routes through the provider system; EDGAR is always available as a fallback
-    /// (auto-injected when no explicit FILINGS route is set). To prefer Polygon:
-    /// `.route(Capability::FILINGS, [Provider::Polygon, Provider::Edgar])`.
+    /// (auto-injected when no explicit FILINGS route is set). To prefer Massive:
+    /// `.route(Capability::FILINGS, [Provider::Massive, Provider::Edgar])`.
     ///
     /// For the full EDGAR submissions response or structured XBRL data, use
     /// [`edgar_submissions`](Self::edgar_submissions) / [`edgar_company_facts`](Self::edgar_company_facts).
@@ -752,8 +752,8 @@ impl Ticker {
     /// Fetch short-interest settlement reports via the configured
     /// [`Capability::FUNDAMENTALS`] provider. The default Yahoo route derives
     /// the current and prior-month snapshots from key statistics (keyless);
-    /// route to Polygon for the full bi-monthly history:
-    /// `.route(Capability::FUNDAMENTALS, [Provider::Polygon, Provider::Yahoo])`.
+    /// route to Massive for the full bi-monthly history:
+    /// `.route(Capability::FUNDAMENTALS, [Provider::Massive, Provider::Yahoo])`.
     pub async fn short_interest(&self) -> Result<Vec<crate::models::fundamentals::ShortInterest>> {
         ticker_fetch!(
             self,
@@ -765,7 +765,7 @@ impl Ticker {
     }
 
     /// Fetch daily short-volume data via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Polygon only).
+    /// [`Capability::FUNDAMENTALS`] provider (currently Massive only).
     pub async fn short_volume(&self) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
         ticker_fetch!(
             self,
@@ -778,7 +778,7 @@ impl Ticker {
 
     /// Fetch share float and shares outstanding via the configured
     /// [`Capability::FUNDAMENTALS`] provider (Yahoo-derived on the default
-    /// route; Polygon serves it too).
+    /// route; Massive serves it too).
     pub async fn share_float(&self) -> Result<crate::models::fundamentals::ShareFloat> {
         ticker_fetch!(
             self,
@@ -954,7 +954,7 @@ impl Ticker {
     }
 
     /// Score this symbol from the sentiment insights on its recent news via the
-    /// configured [`Capability::CORPORATE`] provider (currently Polygon only).
+    /// configured [`Capability::CORPORATE`] provider (currently Massive only).
     /// Distinct from `news_sentiment`, which scores headlines offline.
     pub async fn symbol_sentiment(&self) -> Result<crate::models::sentiment::SymbolSentiment> {
         ticker_fetch!(

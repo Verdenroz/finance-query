@@ -22,7 +22,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 
 | Feature | Description |
 |---------|-------------|
-| `polygon` | Polygon.io API (5 req/sec free) |
+| `massive` | Massive API (5 req/sec free) |
 | `fmp` | Financial Modeling Prep API (250 req/day free) |
 | `alphavantage` | Alpha Vantage API (25 req/day free) |
 | `coingecko` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
@@ -87,18 +87,18 @@ The network round-trip dominates each call — deserialization is far from the b
 Finance Query supports multiple data providers through feature flags:
 
 ```bash
-export POLYGON_API_KEY="your-key"
+export MASSIVE_API_KEY="your-key"
 export FMP_API_KEY="your-key"
 ```
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Route quote to Polygon, fall back to Yahoo (routing lives on Providers::builder)
+    // Route quote to Massive, fall back to Yahoo (routing lives on Providers::builder)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;

@@ -69,7 +69,7 @@ In scope:
 Out of scope:
 
 - The legacy v1 Python implementation (`v1/`) — see Supported Versions above.
-- Vulnerabilities in upstream data providers (Yahoo Finance, FMP, Polygon,
+- Vulnerabilities in upstream data providers (Yahoo Finance, FMP, Massive,
   Alpha Vantage, FRED, CoinGecko, SEC EDGAR) — report those to the provider.
 - Issues requiring a pre-compromised host, malicious local environment, or
   physical access.

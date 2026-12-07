@@ -1,6 +1,6 @@
 //! Symbol search (`/search`) — CoinGecko as an additional keyless route for
 //! [`Capability::DISCOVERY`](crate::providers::Capability::DISCOVERY),
-//! alongside FMP/Polygon/Alpha Vantage.
+//! alongside FMP/Massive/Alpha Vantage.
 
 use crate::error::Result;
 use crate::init;

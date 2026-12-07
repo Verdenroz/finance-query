@@ -216,7 +216,7 @@ impl Market {
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
-    /// Currently Polygon only. Not cached — one date is one request either way.
+    /// Currently Massive only. Not cached — one date is one request either way.
     pub async fn grouped_daily(&self, date: &str) -> Result<GroupedBars> {
         let date = date.to_string();
         dispatch_via!(

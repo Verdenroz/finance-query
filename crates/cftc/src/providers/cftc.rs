@@ -2,7 +2,7 @@
 //!
 //! CFTC publishes no price quotes, so `fetch_futures_quote` — `FuturesProvider`'s
 //! required primary operation — reports `NotSupported` and dispatch falls
-//! through to a quoting provider (e.g. Polygon); `fetch_commitments_of_traders`
+//! through to a quoting provider (e.g. Massive); `fetch_commitments_of_traders`
 //! is the operation this provider actually serves.
 
 use super::{FuturesProvider, Operation, ProviderAdapter, ProviderCore};
