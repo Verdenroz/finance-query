@@ -2,8 +2,8 @@
 ///
 /// Fetches similar/recommended quotes for a given symbol.
 use crate::adapters::yahoo::client::YahooClient;
-use crate::error::Result;
-use crate::models::corporate::recommendation::SimilarSymbol;
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::recommendation::SimilarSymbol;
 
 /// Fetch recommendations and convert to canonical `SimilarSymbol` models.
 ///
@@ -15,7 +15,7 @@ pub async fn fetch(client: &YahooClient, symbol: &str, limit: u32) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

@@ -1,12 +1,12 @@
 //! Stock fundamental data: balance sheets, cash flow, income statements, ratios, short interest, float.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{FinanceError, Result};
-use crate::models::fundamentals::FinancialStatement;
-use crate::providers::build_financial_statement;
-use crate::{Frequency, Provider, StatementType};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::fundamentals::FinancialStatement;
+use finance_query_base::providers::build_financial_statement;
+use finance_query_base::{Frequency, Provider, StatementType};
 
 use super::build_client;
 use super::models::PaginatedResponseDTO;
@@ -442,14 +442,14 @@ pub async fn stock_float(ticker: &str) -> Result<PaginatedResponseDTO<FloatDataD
 /// Fetch canonical short-interest reports for a stock ticker.
 pub async fn fetch_short_interest_response(
     symbol: &str,
-) -> Result<Vec<crate::models::fundamentals::ShortInterest>> {
+) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
     let paginated = stock_short_interest(symbol, &[("limit", "50")]).await?;
     Ok(paginated
         .results
         .unwrap_or_default()
         .into_iter()
         .map(|d| {
-            init!(crate::models::fundamentals::ShortInterest {
+            init!(finance_query_base::models::fundamentals::ShortInterest {
                 settlement_date: d.settlement_date,
                 short_interest: d.short_interest,
                 avg_daily_volume: d.avg_daily_volume,
@@ -462,14 +462,14 @@ pub async fn fetch_short_interest_response(
 /// Fetch canonical daily short-volume data for a stock ticker.
 pub async fn fetch_short_volume_response(
     symbol: &str,
-) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
+) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
     let paginated = stock_short_volume(symbol, &[("limit", "50")]).await?;
     Ok(paginated
         .results
         .unwrap_or_default()
         .into_iter()
         .map(|d| {
-            init!(crate::models::fundamentals::ShortVolume {
+            init!(finance_query_base::models::fundamentals::ShortVolume {
                 date: d.date,
                 short_volume: d.short_volume,
                 short_exempt_volume: d.exempt_volume,
@@ -482,26 +482,30 @@ pub async fn fetch_short_volume_response(
 /// Fetch canonical share float / shares outstanding for a stock ticker.
 pub async fn fetch_share_float_response(
     symbol: &str,
-) -> Result<crate::models::fundamentals::ShareFloat> {
+) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
     let paginated = stock_float(symbol).await?;
     let d = paginated
         .results
         .unwrap_or_default()
         .into_iter()
         .next()
-        .ok_or_else(|| crate::error::FinanceError::ResponseStructure {
-            field: "results".into(),
-            context: format!("no float data returned for {symbol}"),
-        })?;
-    Ok(init!(crate::models::fundamentals::ShareFloat {
-        symbol: d.ticker.or_else(|| Some(symbol.to_string())),
-        float_shares: d.free_float.map(|v| v.round() as i64),
-        // Massive's float endpoint reports no shares-outstanding figure, and
-        // `free_float_percent` is rounded to 2dp, so a derived one is a guess.
-        shares_outstanding: None,
-        float_percent: d.free_float_percent,
-        date: d.effective_date,
-    }))
+        .ok_or_else(
+            || finance_query_base::error::FinanceError::ResponseStructure {
+                field: "results".into(),
+                context: format!("no float data returned for {symbol}"),
+            },
+        )?;
+    Ok(init!(
+        finance_query_base::models::fundamentals::ShareFloat {
+            symbol: d.ticker.or_else(|| Some(symbol.to_string())),
+            float_shares: d.free_float.map(|v| v.round() as i64),
+            // Massive's float endpoint reports no shares-outstanding figure, and
+            // `free_float_percent` is rounded to 2dp, so a derived one is a guess.
+            shares_outstanding: None,
+            float_percent: d.free_float_percent,
+            date: d.effective_date,
+        }
+    ))
 }
 
 #[cfg(test)]
@@ -626,7 +630,7 @@ mod tests {
         assert_eq!(d.free_float, Some(15_000_000_000.0));
         assert_eq!(d.free_float_percent, Some(98.5));
 
-        let share_float = init!(crate::models::fundamentals::ShareFloat {
+        let share_float = init!(finance_query_base::models::fundamentals::ShareFloat {
             symbol: d.ticker,
             float_shares: d.free_float.map(|v| v.round() as i64),
             shares_outstanding: None,

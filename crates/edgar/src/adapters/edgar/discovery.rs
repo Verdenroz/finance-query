@@ -5,10 +5,10 @@
 
 use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::CompanyTickerEntry;
-use crate::error::Result;
-use crate::init;
-use crate::models::discovery::reference::SymbolMatch;
-use crate::providers::{Operation, Provider};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::discovery::reference::SymbolMatch;
+use finance_query_base::providers::{Operation, Provider};
 
 fn to_symbol_match(entry: CompanyTickerEntry, exchange: Option<&String>) -> SymbolMatch {
     init!(SymbolMatch {
@@ -85,7 +85,7 @@ mod tests {
         let err = fetch_listing_status_response(false).await.unwrap_err();
         assert!(matches!(
             err,
-            crate::error::FinanceError::NotSupported { .. }
+            finance_query_base::error::FinanceError::NotSupported { .. }
         ));
     }
 

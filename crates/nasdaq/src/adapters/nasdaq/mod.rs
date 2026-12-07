@@ -16,9 +16,9 @@ mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::NasdaqClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Nasdaq documents no quota; requests fan out per
 /// day/month in a range so keep this conservative.
@@ -31,7 +31,7 @@ keyless_limiter!(rate = NASDAQ_RATE_PER_SEC);
 /// Build a client against the live API, or the scoped endpoint's origin,
 /// reusing the shared token bucket.
 fn client() -> Result<NasdaqClient> {
-    let origin = crate::adapters::keys::scoped_key("nasdaq")
+    let origin = finance_query_base::support::keys::scoped_key("nasdaq")
         .and_then(|scoped| scoped.base_url)
         .unwrap_or_else(|| client::NASDAQ_ORIGIN.to_string());
     NasdaqClient::new(

@@ -4,12 +4,12 @@
 //! Handles the SEC-required User-Agent header and 10 req/sec rate limit internally.
 
 use super::endpoints as urls;
-use crate::error::{FinanceError, Result};
-use crate::models::filings::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
 };
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::providers::Provider;
+use finance_query_base::support::rate_limiter::RateLimiter;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;

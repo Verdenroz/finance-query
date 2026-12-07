@@ -2,9 +2,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::MassiveOptionsSource;
-use crate::streaming::handle::{RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle};
-use crate::streaming::options::OptionContractUpdate;
-use crate::streaming::source::{ReconnectConfig, StreamResult};
+use finance_query_base::support::streaming::handle::{
+    RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle,
+};
+use finance_query_base::support::streaming::options::OptionContractUpdate;
+use finance_query_base::support::streaming::source::{ReconnectConfig, StreamResult};
 
 /// Channel capacity — a wide chain fans out many contracts per tick.
 const CHANNEL_CAPACITY: usize = 2048;
@@ -45,7 +47,7 @@ impl OptionsChainStream {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
@@ -96,7 +98,7 @@ impl OptionsChainStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot

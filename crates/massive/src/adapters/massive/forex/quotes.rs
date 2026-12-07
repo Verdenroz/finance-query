@@ -1,9 +1,9 @@
 //! Forex quote endpoints: last quote, historical quotes, currency conversion.
 
-use crate::adapters::common::encode_path_segment;
-use crate::error::Result;
-use crate::init;
-use crate::models::forex::ForexQuote;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::forex::ForexQuote;
+use finance_query_base::support::common::encode_path_segment;
 use serde::{Deserialize, Serialize};
 
 use super::super::build_client;

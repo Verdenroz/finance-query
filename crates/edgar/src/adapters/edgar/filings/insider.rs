@@ -4,14 +4,14 @@
 //! the filing's XML document, so each filing costs one index lookup plus one
 //! document fetch on top of the shared submissions call.
 
-use crate::init;
+use finance_query_base::init;
 use futures::stream::{self, StreamExt};
 
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
-use crate::error::Result;
-use crate::models::filings::InsiderTrade;
+use finance_query_base::error::Result;
+use finance_query_base::models::filings::InsiderTrade;
 
 /// Forms that report insider ownership changes, amendments included.
 const OWNERSHIP_FORMS: [&str; 6] = ["3", "4", "5", "3/A", "4/A", "5/A"];
@@ -184,7 +184,7 @@ async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::filings::{AcquiredDisposed, TransactionCode};
+    use finance_query_base::models::filings::{AcquiredDisposed, TransactionCode};
 
     const FORM4: &[u8] = br#"<?xml version="1.0"?>
     <ownershipDocument>

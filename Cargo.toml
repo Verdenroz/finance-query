@@ -173,37 +173,37 @@ fred = ["dep:finance-query-fred", "finance-query-types/fred", "finance-query-bas
 # Enable CoinGecko cryptocurrency data
 coingecko = ["dep:finance-query-coingecko", "finance-query-types/coingecko", "finance-query-base/coingecko"]
 # Enable World Bank Open Data global macro indicators (keyless)
-worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank", "finance-query-base/worldbank"]
+worldbank = ["dep:finance-query-worldbank", "finance-query-types/worldbank"]
 # Enable US Treasury FiscalData federal debt/interest statistics (keyless)
-fiscaldata = ["dep:finance-query-fiscaldata", "finance-query-types/fiscaldata", "finance-query-base/fiscaldata"]
+fiscaldata = ["dep:finance-query-fiscaldata", "finance-query-types/fiscaldata"]
 # Enable BLS labor/inflation statistics (keyless v1; BLS_API_KEY upgrades to v2)
-bls = ["dep:finance-query-bls", "finance-query-types/bls", "finance-query-base/bls"]
+bls = ["dep:finance-query-bls", "finance-query-types/bls"]
 # Enable Frankfurter ECB reference exchange rates (keyless forex)
-frankfurter = ["dep:finance-query-frankfurter", "finance-query-types/frankfurter", "finance-query-base/frankfurter"]
+frankfurter = ["dep:finance-query-frankfurter", "finance-query-types/frankfurter"]
 # Enable Binance public market data (keyless crypto quotes + OHLCV)
-binance = ["dep:finance-query-binance", "finance-query-types/binance", "finance-query-base/binance"]
+binance = ["dep:finance-query-binance", "finance-query-types/binance"]
 # Enable Kraken public market data (keyless crypto, US-accessible)
-kraken = ["dep:finance-query-kraken", "finance-query-types/kraken", "finance-query-base/kraken"]
+kraken = ["dep:finance-query-kraken", "finance-query-types/kraken"]
 # Enable FINRA daily short-sale volume (free, non-commercial use)
-finra = ["dep:finance-query-finra", "finance-query-types/finra", "finance-query-base/finra"]
+finra = ["dep:finance-query-finra", "finance-query-types/finra"]
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
 openfigi = ["dep:finance-query-openfigi", "finance-query-base/openfigi"]
 # Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defillama = ["dep:finance-query-defillama", "finance-query-types/defillama", "finance-query-base/defillama"]
+defillama = ["dep:finance-query-defillama", "finance-query-types/defillama"]
 # Enable GDELT DOC 2.0 global news search (keyless)
-gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt", "finance-query-base/gdelt"]
+gdelt = ["dep:finance-query-gdelt", "finance-query-types/gdelt"]
 # Enable CFTC Commitments of Traders futures positioning data (keyless)
-cftc = ["dep:finance-query-cftc", "finance-query-types/cftc", "finance-query-base/cftc"]
+cftc = ["dep:finance-query-cftc", "finance-query-types/cftc"]
 # Enable Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless)
-nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq", "finance-query-base/nasdaq"]
+nasdaq = ["dep:finance-query-nasdaq", "finance-query-types/nasdaq"]
 # Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
-wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia", "finance-query-base/wikipedia"]
+wikipedia = ["dep:finance-query-wikipedia", "finance-query-types/wikipedia"]
 # Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
 secftd = ["finance-query-edgar/secftd"]
 # Enable House of Representatives Periodic Transaction Report disclosures (keyless)
-housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades", "finance-query-base/housetrades"]
+housetrades = ["dep:finance-query-congress", "finance-query-congress/house", "finance-query-types/housetrades"]
 # Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
-senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades", "finance-query-base/senatetrades"]
+senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "finance-query-types/senatetrades"]
 # Internal: unstable and outside semver. Exposes internal parsers to `fuzz/`
 # targets; never enabled by `full` or a normal build.
 fuzzing = ["finance-query-yahoo/fuzzing", "finance-query-congress?/fuzzing"]

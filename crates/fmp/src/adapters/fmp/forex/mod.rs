@@ -1,7 +1,7 @@
 //! Forex endpoints for Financial Modeling Prep.
 
-use crate::error::Result;
-use crate::init;
+use finance_query_base::error::Result;
+use finance_query_base::init;
 
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::FmpQuoteDTO;
@@ -12,10 +12,10 @@ fn forex_quote_to_canonical(
     from: &str,
     to: &str,
     quotes: &[FmpQuoteDTO],
-) -> crate::models::forex::ForexQuote {
+) -> finance_query_base::models::forex::ForexQuote {
     let q = quotes.first();
     let price = q.and_then(|q| q.price);
-    init!(crate::models::forex::ForexQuote {
+    init!(finance_query_base::models::forex::ForexQuote {
         symbol: pair.to_string(),
         base_currency: Some(from.to_uppercase()),
         quote_currency: Some(to.to_uppercase()),
@@ -32,7 +32,7 @@ fn forex_quote_to_canonical(
 pub async fn fetch_canonical_forex_quote(
     from: &str,
     to: &str,
-) -> Result<crate::models::forex::ForexQuote> {
+) -> Result<finance_query_base::models::forex::ForexQuote> {
     let pair = format!("{}{}", from.to_uppercase(), to.to_uppercase());
     let quotes = forex_quote(&pair).await?;
     Ok(forex_quote_to_canonical(&pair, from, to, &quotes))

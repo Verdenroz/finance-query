@@ -1,10 +1,10 @@
 //! Insider trading, congressional trading, and fail-to-deliver endpoints.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::filings::{CongressionalTrade, FailToDeliver, InsiderTrade};
+use finance_query_base::error::Result;
+use finance_query_base::models::filings::{CongressionalTrade, FailToDeliver, InsiderTrade};
 
 use crate::adapters::fmp::build_client;
 
@@ -134,7 +134,9 @@ pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTrad
         .await
 }
 
-impl From<InsiderTradeDTO> for crate::models::corporate::insider_trade::InsiderTransaction {
+impl From<InsiderTradeDTO>
+    for finance_query_base::models::corporate::insider_trade::InsiderTransaction
+{
     fn from(d: InsiderTradeDTO) -> Self {
         let InsiderTradeDTO {
             symbol,
@@ -250,7 +252,7 @@ pub async fn fetch_fails_to_deliver_response(symbol: &str) -> Result<Vec<FailToD
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::filings::{TradeType, TransactionCode};
+    use finance_query_base::models::filings::{TradeType, TransactionCode};
 
     #[test]
     fn maps_insider_trade_fields() {

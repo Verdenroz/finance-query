@@ -40,13 +40,13 @@ pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::filings::{
+use client::EdgarClientBuilder;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
 };
-use crate::rate_limiter::RateLimiter;
-use client::EdgarClientBuilder;
+use finance_query_base::support::rate_limiter::RateLimiter;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -217,7 +217,7 @@ fn build_client() -> Result<client::EdgarClient> {
             reason: "EDGAR_EMAIL not set. Call edgar::init(email) or set EDGAR_EMAIL env var."
                 .to_string(),
         })?;
-    let origin = crate::adapters::keys::scoped_key("edgar")
+    let origin = finance_query_base::support::keys::scoped_key("edgar")
         .and_then(|scoped| scoped.base_url)
         .map(Arc::from);
     // A mock origin serves its own ticker map, which must not reach the shared cache.
@@ -358,7 +358,8 @@ pub async fn company_facts(cik: u64) -> Result<CompanyFacts> {
 /// Returns an error for a URL outside those locations, a missing file
 /// (`SymbolNotFound`), rate limiting (`RateLimited`) or a server error.
 pub async fn archive(url: &str) -> Result<Vec<u8>> {
-    let origin = crate::adapters::keys::scoped_key("edgar").and_then(|scoped| scoped.base_url);
+    let origin =
+        finance_query_base::support::keys::scoped_key("edgar").and_then(|scoped| scoped.base_url);
     if !is_archive_url(url, origin.as_deref()) {
         return Err(FinanceError::InvalidParameter {
             param: "url".to_string(),
@@ -492,8 +493,8 @@ pub async fn company_facts_for_symbol(symbol: &str) -> Result<CompanyFacts> {
 /// Fetch canonical ProviderFilings for a ticker symbol.
 pub async fn fetch_filings_response(
     symbol: &str,
-) -> Result<crate::models::filings::ProviderFilings> {
-    use crate::models::filings::{ProviderFiling, ProviderFilings};
+) -> Result<finance_query_base::models::filings::ProviderFilings> {
+    use finance_query_base::models::filings::{ProviderFiling, ProviderFilings};
 
     let subs = submissions_for_symbol(symbol).await?;
 
@@ -638,7 +639,7 @@ mod tests {
     }
 
     async fn scoped<F: std::future::Future>(origin: &str, f: F) -> F::Output {
-        use crate::adapters::keys::{KeyMap, ScopedKey, scope};
+        use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
         let mut key = ScopedKey::new(String::new(), Duration::from_secs(5));
         key.base_url = Some(origin.to_string());
         scope(Arc::new(KeyMap::from([("edgar", key)])), f).await

@@ -4,38 +4,6 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-/// Response wrapper for the quote type endpoint.
-///
-/// Deliberately minimal: the only consumer is transcript lookup
-/// (`adapters::yahoo::corporate::transcripts::get_quartr_id`), and serde
-/// ignores the many response fields nothing reads.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct QuoteTypeResponse {
-    /// Quote type container
-    pub quote_type: QuoteTypeContainer,
-}
-
-/// Container for quote type results
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct QuoteTypeContainer {
-    /// Quote type results
-    pub result: Vec<QuoteTypeResult>,
-}
-
-/// Quote type result for a symbol
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct QuoteTypeResult {
-    /// Quartr ID (company ID for earnings transcripts)
-    #[serde(rename = "quartrId")]
-    pub quartr_id: Option<String>,
-}
-
 /// Quote type metadata for a symbol (used in quoteSummary module)
 ///
 /// Contains exchange information, company names, timezone data, and other metadata.

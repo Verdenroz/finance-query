@@ -4,7 +4,7 @@
 //! extracting event IDs needed to fetch full transcripts.
 
 use crate::adapters::yahoo::endpoints::resolve;
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;

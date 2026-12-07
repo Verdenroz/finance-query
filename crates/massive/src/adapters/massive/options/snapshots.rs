@@ -1,14 +1,14 @@
 //! Options snapshot endpoints: options chain, single contract snapshot.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::Provider;
-use crate::adapters::common::encode_path_segment;
-use crate::error::Result;
-use crate::models::options::OptionContract;
-use crate::models::options::Options;
-use crate::providers::build_options;
+use finance_query_base::Provider;
+use finance_query_base::error::Result;
+use finance_query_base::models::options::OptionContract;
+use finance_query_base::models::options::Options;
+use finance_query_base::providers::build_options;
+use finance_query_base::support::common::encode_path_segment;
 
 use super::super::build_client;
 use super::super::models::*;

@@ -4,13 +4,13 @@
 //! per-market snapshot endpoints each cost their own request and rate-limit
 //! unit, which matters on the 5 req/sec free tier.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::massive::build_client;
-use crate::error::{FinanceError, Result};
-use crate::models::quote::MarketState;
-use crate::models::quote::snapshot::{AssetClass, MarketSnapshot};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::quote::MarketState;
+use finance_query_base::models::quote::snapshot::{AssetClass, MarketSnapshot};
 
 /// Massive caps `ticker.any_of` at 250 symbols per request.
 const MAX_SYMBOLS: usize = 250;

@@ -1,7 +1,7 @@
 //! FMP price and historical data endpoints.
 
-use crate::error::Result;
-use crate::init;
+use finance_query_base::error::Result;
+use finance_query_base::init;
 
 use crate::adapters::fmp::models::{
     FmpQuoteDTO, HistoricalPriceDTO, HistoricalPriceResponseDTO, IntradayPriceDTO,
@@ -28,8 +28,8 @@ pub struct HistoricalPriceParams {
 pub(crate) fn quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
-) -> crate::models::quote::QuoteSummaryResponse {
-    use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+) -> finance_query_base::models::quote::QuoteSummaryResponse {
+    use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
     let q = quotes.first();
     let price = init!(Price {
         regular_market_price: q.and_then(|q| q.price).map(|v| FormattedValue {
@@ -79,7 +79,7 @@ pub(crate) fn quote_to_canonical(
 /// Fetch a canonical quote summary for a symbol.
 pub async fn fetch_canonical_quote(
     symbol: &str,
-) -> Result<crate::models::quote::QuoteSummaryResponse> {
+) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
     let quotes = quote(symbol).await?;
     Ok(quote_to_canonical(symbol, &quotes))
 }
@@ -90,7 +90,12 @@ pub async fn fetch_canonical_quote(
 /// batch costs one request instead of N against the 250 req/day tier.
 pub async fn fetch_canonical_quotes_batch(
     symbols: &[&str],
-) -> Result<Vec<(String, crate::models::quote::QuoteSummaryResponse)>> {
+) -> Result<
+    Vec<(
+        String,
+        finance_query_base::models::quote::QuoteSummaryResponse,
+    )>,
+> {
     let quotes = batch_quote(symbols).await?;
     Ok(quotes
         .iter()
@@ -109,8 +114,8 @@ pub async fn fetch_canonical_quotes_batch(
 /// is what the backtesting engine and every consumer of `Chart` expect.
 pub(crate) fn historical_to_candles(
     historical: Vec<HistoricalPriceDTO>,
-) -> Vec<crate::models::chart::Candle> {
-    let mut candles: Vec<crate::models::chart::Candle> = historical
+) -> Vec<finance_query_base::models::chart::Candle> {
+    let mut candles: Vec<finance_query_base::models::chart::Candle> = historical
         .into_iter()
         .filter_map(|r| {
             let ts = chrono::NaiveDate::parse_from_str(r.date.as_deref()?, "%Y-%m-%d")
@@ -118,7 +123,7 @@ pub(crate) fn historical_to_candles(
                 .and_hms_opt(0, 0, 0)?
                 .and_utc()
                 .timestamp();
-            Some(crate::models::chart::Candle::__new(
+            Some(finance_query_base::models::chart::Candle::__new(
                 ts,
                 r.open?,
                 r.high?,
@@ -126,7 +131,7 @@ pub(crate) fn historical_to_candles(
                 r.close?,
                 r.volume.unwrap_or(0.0),
                 None,
-                Some(crate::providers::Provider::Fmp),
+                Some(finance_query_base::providers::Provider::Fmp),
             ))
         })
         .collect();
@@ -140,8 +145,8 @@ pub(crate) fn historical_to_candles(
 /// FMP reports intraday times in New York local time.
 pub(crate) fn intraday_to_candles(
     intraday: Vec<IntradayPriceDTO>,
-) -> Vec<crate::models::chart::Candle> {
-    let mut candles: Vec<crate::models::chart::Candle> = intraday
+) -> Vec<finance_query_base::models::chart::Candle> {
+    let mut candles: Vec<finance_query_base::models::chart::Candle> = intraday
         .into_iter()
         .filter_map(|r| {
             let local =
@@ -150,7 +155,7 @@ pub(crate) fn intraday_to_candles(
             let ts = chrono::TimeZone::from_local_datetime(&chrono_tz::America::New_York, &local)
                 .earliest()?
                 .timestamp();
-            Some(crate::models::chart::Candle::__new(
+            Some(finance_query_base::models::chart::Candle::__new(
                 ts,
                 r.open?,
                 r.high?,
@@ -158,7 +163,7 @@ pub(crate) fn intraday_to_candles(
                 r.close?,
                 r.volume.unwrap_or(0.0),
                 None,
-                Some(crate::providers::Provider::Fmp),
+                Some(finance_query_base::providers::Provider::Fmp),
             ))
         })
         .collect();
@@ -170,7 +175,7 @@ pub(crate) fn intraday_to_candles(
 pub async fn fetch_daily_chart_candles(
     symbol: &str,
     params: Option<HistoricalPriceParams>,
-) -> Result<Vec<crate::models::chart::Candle>> {
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let resp = historical_price_daily(symbol, params).await?;
     Ok(historical_to_candles(resp.historical))
 }
@@ -180,7 +185,7 @@ pub async fn fetch_intraday_chart_candles(
     symbol: &str,
     interval: &str,
     params: Option<HistoricalPriceParams>,
-) -> Result<Vec<crate::models::chart::Candle>> {
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let points = historical_price_intraday(symbol, interval, params).await?;
     Ok(intraday_to_candles(points))
 }
@@ -482,7 +487,7 @@ mod tests {
         assert_eq!(candles[0].volume, 82_488_700.0);
         assert_eq!(
             candles[0].provider_id,
-            Some(crate::providers::Provider::Fmp)
+            Some(finance_query_base::providers::Provider::Fmp)
         );
     }
 

@@ -1,10 +1,10 @@
-use crate::Provider;
+use finance_query_base::Provider;
 /// News adapter for Yahoo Finance provider.
 ///
 /// Wraps the StockAnalysis news scraper and sets Yahoo provider_id.
-use crate::error::Result;
-use crate::init;
-use crate::models::corporate::news::News;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::corporate::news::News;
 
 /// Fetch news for a symbol using the StockAnalysis scraper.
 ///

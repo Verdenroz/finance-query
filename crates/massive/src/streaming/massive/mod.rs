@@ -22,9 +22,11 @@ use tracing::{debug, info, warn};
 
 use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
 
-use crate::error::{FinanceError, StreamErrorKind};
+use finance_query_base::error::{FinanceError, StreamErrorKind};
 
-use super::source::{Ready, StreamCommand, StreamResult, apply_command};
+use finance_query_base::support::streaming::source::{
+    Ready, StreamCommand, StreamResult, apply_command,
+};
 
 pub use book_stream::{DepthStream, DepthStreamBuilder};
 pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};

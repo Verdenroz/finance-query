@@ -5,15 +5,15 @@
 //! through to a quoting provider (e.g. Massive); `fetch_commitments_of_traders`
 //! is the operation this provider actually serves.
 
-use super::{FuturesProvider, Operation, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{FuturesProvider, Operation, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct CftcProvider;
 
 impl ProviderCore for CftcProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Cftc
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Cftc
     }
 }
 
@@ -22,14 +22,14 @@ impl FuturesProvider for CftcProvider {
     async fn fetch_futures_quote(
         &self,
         _symbol: &str,
-    ) -> Result<crate::models::futures::FuturesQuote> {
+    ) -> Result<finance_query_base::models::futures::FuturesQuote> {
         Err(self.not_supported(Operation::FuturesQuote))
     }
 
     async fn fetch_commitments_of_traders(
         &self,
         symbol: &str,
-    ) -> Result<crate::models::futures::cot::CommitmentsOfTraders> {
+    ) -> Result<finance_query_base::models::futures::cot::CommitmentsOfTraders> {
         crate::adapters::cftc::fetch_commitments_of_traders_response(symbol).await
     }
 }

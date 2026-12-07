@@ -3,15 +3,15 @@
 //! Fetches the daily Treasury yield curve from the US Treasury Department.
 //! No API key required. Data published daily on business days.
 
-use crate::init;
-use crate::providers::Provider;
+use finance_query_base::init;
+use finance_query_base::providers::Provider;
 use std::time::Duration;
 
 use chrono::NaiveDate;
 
 use super::super::models::TreasuryYield;
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::keyless_http_client;
 use tracing::info;
 
 /// Base URL for Treasury's per-year par yield curve CSV archives.

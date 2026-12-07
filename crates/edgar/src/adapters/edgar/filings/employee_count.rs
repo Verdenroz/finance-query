@@ -5,10 +5,10 @@
 //! real "not reported" result, not a parsing failure.
 
 use crate::adapters::edgar::company_facts_for_symbol;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::corporate::governance::EmployeeCount;
-use crate::models::filings::{CompanyFacts, FactUnit};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::corporate::governance::EmployeeCount;
+use finance_query_base::models::filings::{CompanyFacts, FactUnit};
 
 fn to_employee_count(
     unit: &FactUnit,

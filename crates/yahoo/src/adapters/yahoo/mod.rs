@@ -8,6 +8,7 @@ pub mod client;
 pub(crate) mod common;
 pub(crate) mod endpoints;
 pub mod session;
+pub mod wire;
 
 // Capability-mapped endpoint modules
 pub(crate) mod chart; // CHART

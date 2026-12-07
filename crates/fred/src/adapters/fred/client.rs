@@ -1,7 +1,7 @@
 //! FRED API client with rate limiting and request pooling.
 
-use crate::init;
-use crate::providers::Provider;
+use finance_query_base::init;
+use finance_query_base::providers::Provider;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,9 +9,11 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{MacroObservation, MacroSeries, ReleaseDate};
-use crate::adapters::common::keyed::{http_client, is_auth_error, redact_key, transport_error};
-use crate::error::{FinanceError, Result};
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::keyed::{
+    http_client, is_auth_error, redact_key, transport_error,
+};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 const FRED_BASE: &str = "https://api.stlouisfed.org/fred";
 pub(super) const FRED_PATH: &str = "/fred";
@@ -44,7 +46,7 @@ impl FredClientBuilder {
     }
 
     pub(super) fn build_with_limiter(self, limiter: Arc<RateLimiter>) -> Result<FredClient> {
-        let scoped = crate::adapters::keys::scoped_key("fred");
+        let scoped = finance_query_base::support::keys::scoped_key("fred");
         let http = http_client(scoped.as_ref(), "fred", self.timeout)?;
 
         Ok(FredClient {

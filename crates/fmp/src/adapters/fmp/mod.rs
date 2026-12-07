@@ -42,8 +42,8 @@ pub(crate) mod indices; // INDICES
 pub(crate) mod market; // CALENDAR + MARKET
 pub(crate) mod quote; // QUOTE
 
-use crate::adapters::singleton::{provider_build_client, provider_singleton_state};
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::singleton::{provider_build_client, provider_singleton_state};
 use std::time::Duration;
 
 pub use models::*;
@@ -116,7 +116,7 @@ mod live_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
+    use finance_query_base::error::FinanceError;
 
     #[test]
     fn test_init_errors_on_double_init() {

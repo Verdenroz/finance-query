@@ -48,8 +48,8 @@ pub(crate) mod options; // OPTIONS
 
 pub(crate) mod websocket;
 
-use crate::adapters::singleton::{provider_build_client, provider_singleton_state};
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::singleton::{provider_build_client, provider_singleton_state};
 use std::time::Duration;
 
 fn invalid_page(field: &str) -> FinanceError {

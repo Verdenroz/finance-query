@@ -27,8 +27,8 @@ use chromiumoxide::element::Element;
 use chromiumoxide::page::Page;
 use futures::StreamExt;
 
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
 
 pub(super) const SENATE_BASE: &str = "https://efdsearch.senate.gov";
 

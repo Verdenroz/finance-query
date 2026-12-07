@@ -1,19 +1,19 @@
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
 /// Quote summary endpoint
 ///
 /// Fetches full quote summary data for a single symbol.
 /// Uses the /v10/finance/quoteSummary endpoint with all available modules.
-use crate::init;
-use crate::models::fundamentals::SummaryDetail;
-use crate::models::quote::price::Price;
-use crate::models::quote::{
+use finance_query_base::init;
+use finance_query_base::models::fundamentals::SummaryDetail;
+use finance_query_base::models::quote::price::Price;
+use finance_query_base::models::quote::{
     DefaultKeyStatistics, EarningsHistory, EquityPerformance, FundOwnership, FundPerformance,
     InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
     TopHoldings,
 };
-use crate::providers::Provider;
+use finance_query_base::providers::Provider;
 use serde_json::Value;
 use tracing::info;
 
@@ -30,7 +30,7 @@ pub(crate) async fn fetch_summary(
     info!(target: log_target!(), "Fetching quote summary for: {}", symbol);
 
     let base_url = api::quote_summary(symbol);
-    let modules = crate::models::quote::Module::all()
+    let modules = finance_query_base::models::quote::Module::all()
         .iter()
         .map(|m| m.as_str())
         .collect::<Vec<_>>()
@@ -239,7 +239,7 @@ mod tests {
         });
 
         let response = parse_summary(json, "AAPL").unwrap();
-        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+        let raw = |v: &Option<finance_query_base::models::quote::FormattedValue<f64>>| {
             v.as_ref().and_then(|v| v.raw).unwrap()
         };
         let stats = response.default_key_statistics.unwrap();
@@ -273,7 +273,7 @@ mod tests {
         });
 
         let detail = parse_summary(json, "AAPL").unwrap().summary_detail.unwrap();
-        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+        let raw = |v: &Option<finance_query_base::models::quote::FormattedValue<f64>>| {
             v.as_ref().and_then(|v| v.raw).unwrap()
         };
         assert!((raw(&detail.dividend_yield) - 0.003).abs() < 1e-9);
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn summary_and_batch_quotes_agree_on_change_percent() {
         use crate::adapters::yahoo::quote::quotes::parse_quotes_batch;
-        use crate::models::quote::Quote;
+        use finance_query_base::models::quote::Quote;
 
         let summary_json: Value = serde_json::from_str(include_str!(
             "../../../../../../tests/fixtures/yahoo/quote_summary_price.json"
@@ -335,7 +335,7 @@ mod tests {
         .unwrap();
         let from_batch = Quote::from_response(&batch[0].1, None, None);
 
-        let raw = |v: &Option<crate::models::quote::FormattedValue<f64>>| {
+        let raw = |v: &Option<finance_query_base::models::quote::FormattedValue<f64>>| {
             v.as_ref().and_then(|v| v.raw).unwrap()
         };
         assert!(

@@ -5,10 +5,7 @@ use serde::Deserialize;
 
 /// Risk/performance summary for a symbol.
 ///
-/// Mirrors `finance_query::risk::RiskSummary`, which has no serde rename of
-/// its own (its JSON keys are plain snake_case matching its Rust field
-/// names) — so this type must NOT rename for deserialization either, even
-/// though the GraphQL-facing field names are camelCase.
+/// Mirrors `finance_query::risk::RiskSummary`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]

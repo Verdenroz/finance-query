@@ -1,10 +1,10 @@
 //! Economic indicator endpoints: inflation, labor market, treasury yields.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use finance_query_base::error::Result;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation};
 
 use super::build_client;
 use super::models::PaginatedResponseDTO;
@@ -85,7 +85,7 @@ pub async fn treasury_yields(
 
 /// Fetch economic series (canonical) by series ID.
 pub async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
-    use crate::error::FinanceError;
+    use finance_query_base::error::FinanceError;
     let params: &[(&str, &str)] = &[];
     let paginated = match series_id {
         "inflation" => inflation(params).await?,
@@ -168,7 +168,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             err,
-            crate::error::FinanceError::InvalidParameter { .. }
+            finance_query_base::error::FinanceError::InvalidParameter { .. }
         ));
     }
 }

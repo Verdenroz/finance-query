@@ -2,8 +2,8 @@
 ///
 /// Fetch available currencies from Yahoo Finance.
 use crate::adapters::yahoo::client::YahooClient;
-use crate::error::Result;
-use crate::models::market::currencies::Currency;
+use finance_query_base::error::Result;
+use finance_query_base::models::market::currencies::Currency;
 
 /// Fetch currencies from Yahoo Finance.
 ///
@@ -15,7 +15,7 @@ pub async fn fetch(client: &YahooClient) -> Result<Vec<Currency>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

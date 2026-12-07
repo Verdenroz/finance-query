@@ -4,13 +4,13 @@
 //! Alpha Vantage's fields are coarser than a primary-source filing line item
 //! (no accession number, form type, or derivative/non-derivative split), but
 //! it populates the same canonical [`InsiderTrade`] model so callers can
-//! route [`Capability::FILINGS`](crate::providers::Capability::FILINGS)
+//! route [`Capability::FILINGS`](finance_query_base::providers::Capability::FILINGS)
 //! through Alpha Vantage as a fallback when EDGAR is unavailable or slow.
 
 use crate::adapters::alphavantage::models::InsiderTransactionDTO;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::filings::InsiderTrade;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::filings::InsiderTrade;
 
 use super::super::build_client;
 
@@ -72,7 +72,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::filings::AcquiredDisposed;
+    use finance_query_base::models::filings::AcquiredDisposed;
 
     fn transaction_dto() -> InsiderTransactionDTO {
         serde_json::from_value(serde_json::json!({

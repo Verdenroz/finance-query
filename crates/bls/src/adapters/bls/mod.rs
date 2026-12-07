@@ -20,9 +20,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::{BlsClient, Tier};
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. BLS caps by the day, not the second, so this only
 /// keeps a burst from looking abusive — the daily quota is the real limit.
@@ -51,10 +51,10 @@ pub(crate) use economic::fetch_economic_series_response;
 mod tests {
     use super::economic::{parse_value, resolve_period, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::models::economic::SeriesFrequency;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str, tier: Tier) -> BlsClient {

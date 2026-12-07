@@ -2,7 +2,7 @@
 ///
 /// Fetches options chain data including calls, puts, strikes, and expirations.
 use crate::adapters::yahoo::client::YahooClient;
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 /// Fetch options chain and return a canonical `Options` model.
 ///
@@ -11,14 +11,14 @@ pub async fn fetch(
     client: &YahooClient,
     symbol: &str,
     date: Option<i64>,
-) -> Result<crate::models::options::Options> {
+) -> Result<finance_query_base::models::options::Options> {
     client.get_options(symbol, date).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
+    use finance_query_base::config::ClientConfig;
 
     #[tokio::test]
     #[ignore = "requires network access"]

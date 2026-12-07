@@ -7,10 +7,7 @@ use crate::AppState;
 use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 
-/// A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-/// which has no serde rename of its own (plain snake_case JSON keys) — must
-/// not rename for deserialization either, even though GraphQL field names
-/// are camelCase.
+/// A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
 #[serde(rename_all = "camelCase", default)]
@@ -29,8 +26,7 @@ pub struct GqlCoinQuote {
     pub market_cap_rank: Option<u32>,
 }
 
-/// Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
-/// same no-serde-rename rule as [`GqlCoinQuote`].
+/// Mirrors `finance_query::coingecko::TrendingCoin`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]

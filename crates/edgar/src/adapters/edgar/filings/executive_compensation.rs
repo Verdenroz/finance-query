@@ -5,15 +5,15 @@
 //! column this parser doesn't model). Best-effort: unrecognized columns are
 //! ignored rather than failing the row.
 
-use crate::init;
+use finance_query_base::init;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
 use crate::adapters::edgar::{build_client, submissions_for_symbol};
-use crate::error::{FinanceError, Result};
-use crate::models::corporate::governance::ExecutiveCompensation;
-use crate::scrapers::html;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::corporate::governance::ExecutiveCompensation;
+use finance_query_base::support::scrapers::html;
 
 /// Block-level boundaries produce no text-flow separator when tags are
 /// stripped, so `Name<br/>Position` or `<div>Stock</div><div>Awards</div>`

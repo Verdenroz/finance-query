@@ -1,8 +1,8 @@
 //! `FOREX` capability for Frankfurter (ECB reference rates).
 
-use crate::error::Result;
-use crate::init;
-use crate::models::forex::ForexQuote;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::forex::ForexQuote;
 
 /// Midnight UTC of an ISO `YYYY-MM-DD` date, as a unix timestamp.
 ///
@@ -65,8 +65,10 @@ pub(crate) async fn fetch_forex_quote_response(from: &str, to: &str) -> Result<F
     }
 
     let series = super::client()?.recent_rates(&from, &to).await?;
-    to_quote(&from, &to, &series).ok_or_else(|| crate::error::FinanceError::SymbolNotFound {
-        symbol: Some(format!("{from}{to}")),
-        context: "Frankfurter returned no usable rate for this pair".to_string(),
+    to_quote(&from, &to, &series).ok_or_else(|| {
+        finance_query_base::error::FinanceError::SymbolNotFound {
+            symbol: Some(format!("{from}{to}")),
+            context: "Frankfurter returned no usable rate for this pair".to_string(),
+        }
     })
 }

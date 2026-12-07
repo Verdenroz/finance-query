@@ -29,16 +29,16 @@ mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod models;
 
-use crate::init;
 use client::CoinGeckoClient;
+use finance_query_base::init;
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use crate::adapters::singleton::keyless_limiter;
+use finance_query_base::support::singleton::keyless_limiter;
 
-use crate::error::Result;
-pub use crate::models::crypto::CoinQuote;
 pub use discovery::fetch_symbol_search_response;
+use finance_query_base::error::Result;
+pub use finance_query_base::models::crypto::CoinQuote;
 
 /// Process-global CoinGecko client (initialized lazily on first use).
 static COINGECKO_CLIENT: OnceLock<CoinGeckoClient> = OnceLock::new();
@@ -48,8 +48,8 @@ keyless_limiter!(rate = client::COINGECKO_RATE_PER_SEC);
 /// The shared client, or a fresh one against the scoped endpoint. The scoped
 /// client is not cached: each `Providers` owns its own origin.
 fn client() -> Result<Cow<'static, CoinGeckoClient>> {
-    if let Some(origin) =
-        crate::adapters::keys::scoped_key("coingecko").and_then(|scoped| scoped.base_url)
+    if let Some(origin) = finance_query_base::support::keys::scoped_key("coingecko")
+        .and_then(|scoped| scoped.base_url)
     {
         return Ok(Cow::Owned(CoinGeckoClient::new(&origin, shared_limiter())?));
     }
@@ -98,9 +98,9 @@ pub async fn coin(id: &str, vs_currency: &str) -> Result<CoinQuote> {
 pub async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
-) -> Result<crate::models::crypto::CryptoQuote> {
+) -> Result<finance_query_base::models::crypto::CryptoQuote> {
     let quote = coin(id, vs_currency).await?;
-    Ok(init!(crate::models::crypto::CryptoQuote {
+    Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: quote.id,
         symbol: quote.symbol,
         name: quote.name,
@@ -115,9 +115,11 @@ pub async fn fetch_crypto_quote_response(
     }))
 }
 
-/// Convert one trending-coin wrapper into the canonical [`TrendingCoin`](crate::models::crypto::TrendingCoin).
-fn to_trending_coin(w: models::TrendingCoinWrapperDTO) -> crate::models::crypto::TrendingCoin {
-    init!(crate::models::crypto::TrendingCoin {
+/// Convert one trending-coin wrapper into the canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin).
+fn to_trending_coin(
+    w: models::TrendingCoinWrapperDTO,
+) -> finance_query_base::models::crypto::TrendingCoin {
+    init!(finance_query_base::models::crypto::TrendingCoin {
         id: Some(w.item.id),
         symbol: Some(w.item.symbol.to_ascii_uppercase()),
         name: Some(w.item.name),
@@ -127,15 +129,18 @@ fn to_trending_coin(w: models::TrendingCoinWrapperDTO) -> crate::models::crypto:
     })
 }
 
-/// Fetch coins trending in the last 24h as canonical [`TrendingCoin`](crate::models::crypto::TrendingCoin)s.
-pub async fn fetch_crypto_trending_response() -> Result<Vec<crate::models::crypto::TrendingCoin>> {
+/// Fetch coins trending in the last 24h as canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin)s.
+pub async fn fetch_crypto_trending_response()
+-> Result<Vec<finance_query_base::models::crypto::TrendingCoin>> {
     let resp = client()?.trending().await?;
     Ok(resp.coins.into_iter().map(to_trending_coin).collect())
 }
 
-/// Convert the raw `/global` payload into canonical [`GlobalCryptoStats`](crate::models::crypto::GlobalCryptoStats).
-fn to_global_crypto_stats(data: models::GlobalDataDTO) -> crate::models::crypto::GlobalCryptoStats {
-    init!(crate::models::crypto::GlobalCryptoStats {
+/// Convert the raw `/global` payload into canonical [`GlobalCryptoStats`](finance_query_base::models::crypto::GlobalCryptoStats).
+fn to_global_crypto_stats(
+    data: models::GlobalDataDTO,
+) -> finance_query_base::models::crypto::GlobalCryptoStats {
+    init!(finance_query_base::models::crypto::GlobalCryptoStats {
         active_cryptocurrencies: data.active_cryptocurrencies,
         markets: data.markets,
         total_market_cap_usd: data.total_market_cap.get("usd").copied(),
@@ -147,7 +152,8 @@ fn to_global_crypto_stats(data: models::GlobalDataDTO) -> crate::models::crypto:
 }
 
 /// Fetch aggregate global cryptocurrency market statistics.
-pub async fn fetch_crypto_global_response() -> Result<crate::models::crypto::GlobalCryptoStats> {
+pub async fn fetch_crypto_global_response()
+-> Result<finance_query_base::models::crypto::GlobalCryptoStats> {
     let resp = client()?.global().await?;
     Ok(to_global_crypto_stats(resp.data))
 }

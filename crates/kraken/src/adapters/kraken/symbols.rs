@@ -4,9 +4,9 @@
 //! `XBT`, Dogecoin is `XDG`, and older pairs carry `X`/`Z` class prefixes
 //! (`XXBTZUSD`). Callers should never have to know that, so every spelling is
 //! translated here. Only the Kraken-specific aliasing lives in this file — the
-//! coin id table is shared with Binance in [`crate::adapters::common::coins`].
+//! coin id table is shared with Binance in [`finance_query_base::support::common::coins`].
 
-use crate::adapters::common::coins;
+use finance_query_base::support::common::coins;
 
 pub(crate) use coins::{asset_name, resolve_ticker};
 

@@ -80,7 +80,6 @@ fn coingecko_frames() {
     );
 }
 
-#[cfg(feature = "defillama")]
 #[test]
 fn defi_frames() {
     use super::defi::*;
@@ -149,7 +148,6 @@ fn defi_frames() {
     );
 }
 
-#[cfg(feature = "defillama")]
 #[test]
 fn protocol_tvl_exposes_chain_rows() {
     use super::defi::ProtocolTvl;

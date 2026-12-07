@@ -1,9 +1,9 @@
 //! News endpoints: stock news, FMP articles, press releases, crypto news, forex news.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 use crate::adapters::fmp::build_client;
 
@@ -60,20 +60,22 @@ pub struct PressReleaseDTO {
 /// Convert stock news DTOs into canonical News items.
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
-) -> Vec<crate::models::corporate::news::News> {
+) -> Vec<finance_query_base::models::corporate::news::News> {
     let now = chrono::Utc::now();
     articles
         .into_iter()
         .map(|a| {
             let time = a.published_date.unwrap_or_default();
-            init!(crate::models::corporate::news::News {
+            init!(finance_query_base::models::corporate::news::News {
                 title: a.title.unwrap_or_default(),
                 link: a.url.unwrap_or_default(),
                 source: a.site.or(a.publisher).unwrap_or_default(),
                 img: a.image.unwrap_or_default(),
-                published_at: crate::models::corporate::news::News::parse_published_at(&time, now),
+                published_at: finance_query_base::models::corporate::news::News::parse_published_at(
+                    &time, now
+                ),
                 time,
-                provider_id: Some(crate::providers::Provider::Fmp),
+                provider_id: Some(finance_query_base::providers::Provider::Fmp),
             })
         })
         .collect()
@@ -83,7 +85,7 @@ fn stock_news_to_canonical(
 pub async fn fetch_canonical_news(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     let articles = stock_news(symbol, limit).await?;
     Ok(stock_news_to_canonical(articles))
 }
@@ -146,14 +148,14 @@ pub async fn forex_news(limit: u32) -> Result<Vec<StockNewsDTO>> {
 /// Fetch canonical crypto news.
 pub async fn fetch_crypto_news_response(
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     Ok(stock_news_to_canonical(crypto_news(limit).await?))
 }
 
 /// Fetch canonical forex news.
 pub async fn fetch_forex_news_response(
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     Ok(stock_news_to_canonical(forex_news(limit).await?))
 }
 
@@ -161,17 +163,19 @@ pub async fn fetch_forex_news_response(
 pub async fn fetch_press_releases_response(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::press_release::PressRelease>> {
+) -> Result<Vec<finance_query_base::models::corporate::press_release::PressRelease>> {
     let dtos = press_releases(symbol, limit).await?;
     Ok(dtos
         .into_iter()
         .map(|d| {
-            init!(crate::models::corporate::press_release::PressRelease {
-                symbol: d.symbol.or_else(|| Some(symbol.to_string())),
-                date: d.date,
-                title: d.title,
-                text: d.text,
-            })
+            init!(
+                finance_query_base::models::corporate::press_release::PressRelease {
+                    symbol: d.symbol.or_else(|| Some(symbol.to_string())),
+                    date: d.date,
+                    title: d.title,
+                    text: d.text,
+                }
+            )
         })
         .collect())
 }

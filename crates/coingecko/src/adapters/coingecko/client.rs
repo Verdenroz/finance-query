@@ -9,11 +9,11 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CoinQuoteDTO, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::models::crypto::CoinQuote;
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::crypto::CoinQuote;
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const COINGECKO_ORIGIN: &str = "https://api.coingecko.com";
 const COINGECKO_PATH: &str = "/api/v3";

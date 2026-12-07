@@ -1,13 +1,13 @@
 //! Yahoo fundamentals-timeseries response parsing.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
-use crate::constants::{Frequency, StatementType};
-use crate::error::{FinanceError, Result};
-use crate::models::fundamentals::FinancialStatement;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::fundamentals::FinancialStatement;
+use finance_query_types::constants::{Frequency, StatementType};
 
 /// Raw response structure from Yahoo Finance fundamentals-timeseries API
 #[derive(Debug, Clone, Deserialize)]
@@ -179,8 +179,8 @@ mod tests {
 
     #[test]
     fn public_metric_names_match_statement_keys() {
-        use crate::fundamental_types::TOTAL_REVENUE;
-        let wire = crate::Frequency::Annual.prefix(TOTAL_REVENUE);
+        use finance_query_base::fundamental_types::TOTAL_REVENUE;
+        let wire = finance_query_base::Frequency::Annual.prefix(TOTAL_REVENUE);
         assert_eq!(strip_frequency_prefix(&wire), TOTAL_REVENUE);
     }
 

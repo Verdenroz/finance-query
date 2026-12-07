@@ -4,9 +4,9 @@
 //! separator, while the rest of the library speaks in coin ids (`bitcoin`),
 //! tickers (`BTC`), and separated pairs (`BTC-USD`). Everything is funnelled
 //! through here so the two conventions meet in exactly one place; the coin id
-//! table itself is shared with Kraken in [`crate::adapters::common::coins`].
+//! table itself is shared with Kraken in [`finance_query_base::support::common::coins`].
 
-use crate::adapters::common::coins;
+use finance_query_base::support::common::coins;
 
 pub(crate) use coins::asset_name;
 

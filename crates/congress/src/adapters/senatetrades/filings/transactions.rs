@@ -6,10 +6,10 @@
 //! produce no rows here rather than being specially detected, the same
 //! boundary the House adapter draws around non-text-layer PDFs.
 
-use crate::init;
 use chromiumoxide::element::Element;
+use finance_query_base::init;
 
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::models::filings::CongressionalTrade;
 
 use super::super::client::{SENATE_BASE, SenateTradesClient, wait_for_elements};
 use super::super::models::SenateFilingEntry;

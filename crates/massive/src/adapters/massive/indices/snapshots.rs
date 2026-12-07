@@ -1,10 +1,10 @@
 //! Index snapshot endpoints.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::indices::IndexQuote;
+use finance_query_base::error::Result;
+use finance_query_base::models::indices::IndexQuote;
 
 use super::super::build_client;
 

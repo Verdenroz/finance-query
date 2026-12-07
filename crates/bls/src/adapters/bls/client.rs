@@ -11,10 +11,10 @@ use reqwest::Client;
 use tracing::debug;
 
 use super::models::{BlsResponse, BlsSeries};
-use crate::adapters::common::{check_status, keyless_http_client};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{check_status, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const BLS_BASE: &str = "https://api.bls.gov/publicAPI";
 
@@ -75,7 +75,7 @@ impl BlsClient {
     fn scrub(&self, message: &str) -> String {
         match &self.tier {
             Tier::V1 => message.to_string(),
-            Tier::V2(key) => crate::adapters::common::keyed::redact_key(message, key),
+            Tier::V2(key) => finance_query_base::support::common::keyed::redact_key(message, key),
         }
     }
 
@@ -90,7 +90,7 @@ impl BlsClient {
             Tier::V1 => format!(
                 "{}/v1/timeseries/data/{}",
                 self.base_url,
-                crate::adapters::common::encode_path_segment(series_id)
+                finance_query_base::support::common::encode_path_segment(series_id)
             ),
             Tier::V2(_) => format!("{}/v2/timeseries/data/", self.base_url),
         };

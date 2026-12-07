@@ -1,7 +1,7 @@
 //! Public `openfigi` operations.
 
-use crate::error::Result;
-use crate::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
+use finance_query_base::error::Result;
+use finance_query_base::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
 
 /// Resolve a CUSIP to every instrument carrying it.
 ///

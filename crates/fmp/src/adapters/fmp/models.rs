@@ -15,14 +15,14 @@ pub enum Period {
     Quarter,
 }
 
-impl TryFrom<crate::Frequency> for Period {
-    type Error = crate::error::FinanceError;
+impl TryFrom<finance_query_base::Frequency> for Period {
+    type Error = finance_query_base::error::FinanceError;
 
-    fn try_from(f: crate::Frequency) -> Result<Self, Self::Error> {
+    fn try_from(f: finance_query_base::Frequency) -> Result<Self, Self::Error> {
         match f {
-            crate::Frequency::Annual => Ok(Self::Annual),
-            crate::Frequency::Quarterly => Ok(Self::Quarter),
-            _ => Err(crate::error::FinanceError::InvalidParameter {
+            finance_query_base::Frequency::Annual => Ok(Self::Annual),
+            finance_query_base::Frequency::Quarterly => Ok(Self::Quarter),
+            _ => Err(finance_query_base::error::FinanceError::InvalidParameter {
                 param: "frequency".to_string(),
                 reason: format!("{f:?} is not supported by FMP"),
             }),
@@ -168,7 +168,7 @@ pub struct IntradayPriceDTO {
 #[cfg(test)]
 mod tests {
     use super::Period;
-    use crate::Frequency;
+    use finance_query_base::Frequency;
 
     #[test]
     fn frequency_maps_to_the_wire_period() {

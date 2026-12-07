@@ -2,11 +2,11 @@
 //! calendar (earnings/dividends/splits), so this adapter never implements
 //! `fetch_events`.
 
-use crate::init;
 use chrono::{DateTime, NaiveDateTime, Utc};
+use finance_query_base::init;
 
-use crate::error::Result;
-use crate::models::corporate::news::News;
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::news::News;
 
 use super::models::GdeltArticle;
 
@@ -25,7 +25,7 @@ const MIN_PHRASE_LEN: usize = 5;
 
 /// Build the DOC 2.0 `query` parameter for a ticker symbol.
 ///
-/// GDELT has no ticker vocabulary of its own — [`Ticker::news`](crate::Ticker::news)
+/// GDELT has no ticker vocabulary of its own — [`Ticker::news`](finance_query_base::Ticker::news)
 /// only ever hands this a bare symbol, never a company name — so the symbol
 /// itself, quoted for an exact phrase match, is the search term. This
 /// favours precision over recall: it surfaces articles that print the
@@ -36,7 +36,7 @@ const MIN_PHRASE_LEN: usize = 5;
 pub(crate) fn build_query(symbol: &str) -> Result<String> {
     let symbol = symbol.trim();
     if symbol.len() < MIN_PHRASE_LEN {
-        return Err(crate::error::FinanceError::InvalidParameter {
+        return Err(finance_query_base::error::FinanceError::InvalidParameter {
             param: "symbol".to_string(),
             reason: format!(
                 "GDELT rejects phrase queries shorter than {MIN_PHRASE_LEN} characters, so it \
@@ -82,7 +82,7 @@ pub(crate) fn to_news_at(article: GdeltArticle, now: DateTime<Utc>) -> News {
             .as_deref()
             .map(|d| relative_time_at(d, now))
             .unwrap_or_default(),
-        provider_id: Some(crate::Provider::Gdelt),
+        provider_id: Some(finance_query_base::Provider::Gdelt),
     })
 }
 
@@ -146,7 +146,7 @@ mod tests {
             assert!(
                 matches!(
                     build_query(symbol),
-                    Err(crate::error::FinanceError::InvalidParameter { .. })
+                    Err(finance_query_base::error::FinanceError::InvalidParameter { .. })
                 ),
                 "{symbol} should be rejected"
             );
@@ -237,6 +237,6 @@ mod tests {
         assert_eq!(news.source, "");
         assert_eq!(news.img, "");
         assert_eq!(news.time, "");
-        assert_eq!(news.provider_id, Some(crate::Provider::Gdelt));
+        assert_eq!(news.provider_id, Some(finance_query_base::Provider::Gdelt));
     }
 }

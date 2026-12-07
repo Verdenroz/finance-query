@@ -1,9 +1,9 @@
 //! Yahoo parsers exposed to `benches/` through `__bench`.
 
 use crate::adapters::yahoo::quote::quotes::parse_quotes_batch;
-use crate::models::quote::Quote;
-use crate::streaming::update::PriceUpdate;
 use crate::streaming::yahoo::pricing::{MarketHoursTypeProto, PricingData, QuoteTypeProto};
+use finance_query_base::models::quote::Quote;
+use finance_query_base::support::streaming::update::PriceUpdate;
 
 /// A base64 pricing frame shaped like a live equity tick.
 pub fn pricing_frame() -> String {
@@ -52,20 +52,22 @@ pub fn handle_text_frame(text: &str) -> Option<PriceUpdate> {
 }
 
 /// Parse a Yahoo batch-quote body and convert each row to a [`Quote`].
-pub fn parse_quote_batch(body: &[u8]) -> crate::Result<Vec<(String, Quote)>> {
+pub fn parse_quote_batch(body: &[u8]) -> finance_query_base::Result<Vec<(String, Quote)>> {
     Ok(parse_quotes_batch(body)?
         .into_iter()
         .map(|(symbol, response)| (symbol, Quote::from_response(&response, None, None)))
         .collect())
 }
 
-/// Parse a Yahoo chart body into a [`Chart`](crate::models::chart::Chart).
-pub fn parse_chart(body: &[u8]) -> crate::Result<crate::models::chart::Chart> {
+/// Parse a Yahoo chart body into a [`Chart`](finance_query_base::models::chart::Chart).
+pub fn parse_chart(
+    body: &[u8],
+) -> finance_query_base::Result<finance_query_base::models::chart::Chart> {
     crate::adapters::yahoo::chart::parse_chart_data(serde_json::from_slice(body)?, "AAPL")
 }
 
 /// Parse a Yahoo quote-summary body and convert it to a [`Quote`].
-pub fn parse_quote_summary(body: &[u8]) -> crate::Result<Quote> {
+pub fn parse_quote_summary(body: &[u8]) -> finance_query_base::Result<Quote> {
     let response = crate::adapters::yahoo::quote::summary::parse_summary(
         serde_json::from_slice(body)?,
         "AAPL",

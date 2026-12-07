@@ -4,7 +4,7 @@
 use chromiumoxide::element::Element;
 use chrono::NaiveDate;
 
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 use super::super::client::{
     SENATE_BASE, SenateTradesClient, find_element_if_present, wait_for_element, wait_for_elements,

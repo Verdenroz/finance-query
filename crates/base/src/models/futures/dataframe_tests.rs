@@ -26,7 +26,6 @@ fn futures_quote_columns() {
     );
 }
 
-#[cfg(feature = "cftc")]
 #[test]
 fn commitments_of_traders_frame() {
     use super::cot::CommitmentsOfTraders;

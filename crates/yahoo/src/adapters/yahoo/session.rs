@@ -6,9 +6,9 @@
 //! is only ever handed back to the runtime that created it.
 
 use super::client::YahooClient;
-use crate::config::ClientConfig;
-use crate::error::{FinanceError, Result};
-use crate::providers::{Capability, Provider, ProviderSet};
+use finance_query_base::config::ClientConfig;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::{Capability, Provider, ProviderSet};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;

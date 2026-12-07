@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
 
 use crate::adapters::fmp::models::Period;
 
@@ -517,21 +517,21 @@ pub fn pivot_financials<T: serde::Serialize>(
 /// Fetch canonical financial statement data for a symbol.
 pub async fn fetch_financials_data(
     symbol: &str,
-    stmt_type: crate::StatementType,
+    stmt_type: finance_query_base::StatementType,
     period: Period,
     limit: Option<u32>,
 ) -> Result<std::collections::HashMap<String, std::collections::HashMap<String, serde_json::Value>>>
 {
     let data = match stmt_type {
-        crate::StatementType::Income => {
+        finance_query_base::StatementType::Income => {
             let stmts = income_statement(symbol, period, limit).await?;
             pivot_financials(stmts)
         }
-        crate::StatementType::Balance => {
+        finance_query_base::StatementType::Balance => {
             let stmts = balance_sheet(symbol, period, limit).await?;
             pivot_financials(stmts)
         }
-        crate::StatementType::CashFlow => {
+        finance_query_base::StatementType::CashFlow => {
             let stmts = cash_flow(symbol, period, limit).await?;
             pivot_financials(stmts)
         }

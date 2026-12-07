@@ -6,12 +6,12 @@
 //! strategy against today's `GDPC1` is look-ahead bias — `as_of` asks for the
 //! series as it stood on a past date.
 
-use crate::init;
+use finance_query_base::init;
 use serde::Deserialize;
 
 use crate::adapters::fred::build_client;
-use crate::error::Result;
-use crate::models::economic::{
+use finance_query_base::error::Result;
+use finance_query_base::models::economic::{
     EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch, MacroObservation,
 };
 

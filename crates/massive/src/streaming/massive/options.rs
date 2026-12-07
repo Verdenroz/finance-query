@@ -14,17 +14,71 @@ use tracing::warn;
 
 use crate::adapters::massive::options::snapshots::options_chain_snapshot;
 use crate::adapters::massive::websocket::MassiveMessage;
-use crate::init;
-use crate::streaming::options::{
-    ContractParts, Greeks, OptionContractUpdate, parse_contract_symbol,
+use finance_query_base::init;
+use finance_query_base::support::streaming::options::{Greeks, OptionContractUpdate};
+use finance_query_base::support::streaming::source::{
+    Ready, StreamCommand, StreamResult, StreamSource,
 };
-use crate::streaming::source::{Ready, StreamCommand, StreamResult, StreamSource};
+use finance_query_base::support::streaming::update::OptionType;
 
 use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
 
 /// Concurrent chain snapshots per refresh tick — Massive's own rate limiter
 /// still paces the requests.
 const SNAPSHOT_CONCURRENCY: usize = 8;
+
+/// Contract metadata decoded from an OCC symbol.
+#[derive(Clone, Debug, PartialEq)]
+struct ContractParts {
+    underlying: String,
+    expiration: i64,
+    option_type: OptionType,
+    strike: f64,
+}
+
+/// Decode an OCC-style contract symbol (`O:AAPL250117C00150000`).
+///
+/// Returns `None` for anything that does not match the layout, so a malformed
+/// upstream ticker is skipped rather than mislabeled.
+fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
+    let body = symbol.strip_prefix("O:").unwrap_or(symbol);
+    // Trailing fixed-width fields: 6 date + 1 type + 8 strike.
+    if body.len() < 16 {
+        return None;
+    }
+    let split = body.len() - 15;
+    let (underlying, rest) = body.split_at(split);
+    if underlying.is_empty() || !underlying.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+
+    let (date, rest) = rest.split_at(6);
+    let (kind, strike) = rest.split_at(1);
+    if !date.chars().all(|c| c.is_ascii_digit()) || !strike.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+
+    let option_type = match kind {
+        "C" => OptionType::Call,
+        "P" => OptionType::Put,
+        _ => return None,
+    };
+
+    let year = 2000 + date[0..2].parse::<i32>().ok()?;
+    let month = date[2..4].parse::<u32>().ok()?;
+    let day = date[4..6].parse::<u32>().ok()?;
+    let expiration = chrono::NaiveDate::from_ymd_opt(year, month, day)?
+        .and_hms_opt(0, 0, 0)?
+        .and_utc()
+        .timestamp();
+
+    Some(ContractParts {
+        underlying: underlying.to_string(),
+        expiration,
+        option_type,
+        strike: strike.parse::<f64>().ok()? / 1000.0,
+    })
+}
 
 /// Live options-chain source backed by Massive's options cluster.
 pub(crate) struct MassiveOptionsSource {
@@ -249,10 +303,53 @@ mod tests {
     use super::*;
     use crate::adapters::massive::options::snapshots::OptionsSnapshotDTO;
     use crate::adapters::massive::websocket::parse_messages;
-    use crate::streaming::update::OptionType;
 
     fn event(frame: &str) -> MassiveMessage {
         parse_messages(frame).remove(0)
+    }
+
+    #[test]
+    fn parses_a_call_contract_symbol() {
+        let parts = parse_contract_symbol("O:AAPL250117C00150000").expect("should parse");
+        assert_eq!(parts.underlying, "AAPL");
+        assert_eq!(parts.option_type, OptionType::Call);
+        assert!((parts.strike - 150.0).abs() < 1e-9);
+        // 2025-01-17T00:00:00Z
+        assert_eq!(parts.expiration, 1737072000);
+    }
+
+    #[test]
+    fn parses_a_put_and_a_fractional_strike() {
+        let parts = parse_contract_symbol("O:SPY261218P00512500").expect("should parse");
+        assert_eq!(parts.underlying, "SPY");
+        assert_eq!(parts.option_type, OptionType::Put);
+        assert!((parts.strike - 512.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parses_without_the_o_prefix() {
+        assert_eq!(
+            parse_contract_symbol("AAPL250117C00150000")
+                .unwrap()
+                .underlying,
+            "AAPL"
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_symbols() {
+        for bad in [
+            "O:AAPL",
+            "AAPL250117X00150000",
+            "O:AAPL2501I7C00150000",
+            "",
+            "O:250117C00150000",
+        ] {
+            assert!(
+                parse_contract_symbol(bad).is_none(),
+                "expected {bad} to be rejected"
+            );
+        }
     }
 
     #[test]

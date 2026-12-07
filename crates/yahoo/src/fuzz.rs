@@ -1,7 +1,7 @@
 //! Yahoo decoders exposed to `fuzz/` targets through `__fuzz_pricing`.
 
-use crate::streaming::update::PriceUpdate;
 use crate::streaming::yahoo::pricing::PricingData;
+use finance_query_base::support::streaming::update::PriceUpdate;
 
 /// Decode a Yahoo pricing frame from arbitrary bytes, for `fuzz/fuzz_targets`.
 pub fn __fuzz_pricing(bytes: &[u8]) {

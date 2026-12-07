@@ -5,7 +5,6 @@
 
 #[cfg(all(test, feature = "dataframe"))]
 mod dataframe_tests;
-pub mod response;
 
 use super::ChartMeta;
 use finance_query_derive::Init;
@@ -44,40 +43,6 @@ pub struct Spark {
 }
 
 impl Spark {
-    /// Create from internal response data
-    #[doc(hidden)]
-    pub fn from_response(
-        result: &response::SparkSymbolResult,
-        interval: Option<String>,
-        range: Option<String>,
-    ) -> Option<Self> {
-        let data = result.response.first()?;
-
-        let prices = data
-            .indicators
-            .quote
-            .first()
-            .and_then(|q| q.close.as_deref())
-            .unwrap_or_default();
-        let (timestamps, closes) = match data.timestamp.as_deref() {
-            Some(timestamps) => timestamps
-                .iter()
-                .zip(prices)
-                .filter_map(|(&timestamp, &close)| Some((timestamp, close?)))
-                .unzip(),
-            None => (Vec::new(), prices.iter().flatten().copied().collect()),
-        };
-
-        Some(Self {
-            symbol: result.symbol.clone(),
-            meta: data.meta.clone(),
-            timestamps,
-            closes,
-            interval,
-            range,
-        })
-    }
-
     /// Number of data points
     pub fn len(&self) -> usize {
         self.closes.len()

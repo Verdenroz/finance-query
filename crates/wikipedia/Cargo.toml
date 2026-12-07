@@ -10,7 +10,8 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-finance-query-base = { workspace = true, features = ["wikipedia"] }
+finance-query-base.workspace = true
+finance-query-types = { workspace = true, features = ["wikipedia"] }
 reqwest = { workspace = true, features = ["json"] }
 async-trait = "0.1"
 

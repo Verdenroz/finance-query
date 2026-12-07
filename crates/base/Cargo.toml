@@ -73,36 +73,8 @@ indicators = ["finance-query-types/indicators"]
 fred = ["finance-query-types/fred"]
 # Enable CoinGecko cryptocurrency data
 coingecko = ["finance-query-types/coingecko"]
-# Enable World Bank Open Data global macro indicators (keyless)
-worldbank = ["finance-query-types/worldbank"]
-# Enable US Treasury FiscalData federal debt/interest statistics (keyless)
-fiscaldata = ["finance-query-types/fiscaldata"]
-# Enable BLS labor/inflation statistics (keyless v1; BLS_API_KEY upgrades to v2)
-bls = ["finance-query-types/bls"]
-# Enable Frankfurter ECB reference exchange rates (keyless forex)
-frankfurter = ["finance-query-types/frankfurter"]
-# Enable Binance public market data (keyless crypto quotes + OHLCV)
-binance = ["finance-query-types/binance"]
-# Enable Kraken public market data (keyless crypto, US-accessible)
-kraken = ["finance-query-types/kraken"]
-# Enable FINRA daily short-sale volume (free, non-commercial use)
-finra = ["finance-query-types/finra"]
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
 openfigi = []
-# Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defillama = ["finance-query-types/defillama"]
-# Enable GDELT DOC 2.0 global news search (keyless)
-gdelt = ["finance-query-types/gdelt"]
-# Enable CFTC Commitments of Traders futures positioning data (keyless)
-cftc = ["finance-query-types/cftc"]
-# Enable Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless)
-nasdaq = ["finance-query-types/nasdaq"]
-# Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
-wikipedia = ["finance-query-types/wikipedia"]
-# Enable House of Representatives Periodic Transaction Report disclosures (keyless)
-housetrades = ["finance-query-types/housetrades"]
-# Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
-senatetrades = ["finance-query-types/senatetrades"]
 # Expose the offline mock providers to the facade's tests. Dev-dependency only.
 test-support = []
 # Enable offline VADER lexicon-based news/transcript sentiment scoring

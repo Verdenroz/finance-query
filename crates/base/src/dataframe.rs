@@ -2,15 +2,34 @@ use finance_query_types::__dataframe::stack_rows;
 use finance_query_types::ToDataFrame;
 use polars::prelude::{DataFrame, PolarsResult};
 
+/// Implements [`ToDataFrame`](crate::ToDataFrame) for each type by forwarding
+/// `to_dataframe` to its inherent method of the same name.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! delegate_to_inherent {
+    ($($ty:ty),* $(,)?) => {
+        $(
+            impl $crate::ToDataFrame for $ty {
+                fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
+                    <$ty>::to_dataframe(self)
+                }
+            }
+        )*
+    };
+}
+
+/// Like [`delegate_to_inherent!`], and forwards `vec_to_dataframe` as well.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! delegate_rows_to_inherent {
     ($($ty:ty),* $(,)?) => {
         $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+            impl $crate::ToDataFrame for $ty {
+                fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
                     <$ty>::to_dataframe(self)
                 }
 
-                fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
+                fn vec_to_dataframe(items: &[Self]) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
                     <$ty>::vec_to_dataframe(items)
                 }
             }

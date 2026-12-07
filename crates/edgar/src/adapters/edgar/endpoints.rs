@@ -3,7 +3,7 @@
 //! All EDGAR API endpoints are free, public, and require no authentication
 //! (only a proper User-Agent header with contact email).
 
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
 use std::borrow::Cow;
 
 const HOSTS: [&str; 3] = [

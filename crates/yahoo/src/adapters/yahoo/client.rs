@@ -1,9 +1,9 @@
 use super::auth::YahooAuth;
-use crate::config::ClientConfig;
-use crate::constants::{Interval, Region, TimeRange};
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::providers::Provider;
+use finance_query_base::config::ClientConfig;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::providers::Provider;
+use finance_query_types::constants::{Interval, Region, TimeRange};
 use tracing::{debug, info};
 
 // ============================================================================
@@ -336,15 +336,15 @@ impl YahooClient {
 
     /// Fetch chart data for a symbol
     ///
-    /// Returns a canonical [`Chart`](crate::models::chart::Chart) with OHLCV candles,
+    /// Returns a canonical [`Chart`](finance_query_base::models::chart::Chart) with OHLCV candles,
     /// metadata, and optional events (dividends, splits, capital gains).
     pub async fn get_chart(
         &self,
         symbol: &str,
         interval: Interval,
         range: TimeRange,
-    ) -> Result<crate::models::chart::Chart> {
-        use crate::error::FinanceError;
+    ) -> Result<finance_query_base::models::chart::Chart> {
+        use finance_query_base::error::FinanceError;
 
         super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
@@ -366,7 +366,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json: serde_json::Value = response.json().await?;
 
-        let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
+        let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
@@ -383,11 +383,11 @@ impl YahooClient {
             })?;
 
         let meta = &result.meta;
-        let candles: Vec<crate::models::chart::Candle> = result
+        let candles: Vec<finance_query_base::models::chart::Candle> = result
             .to_candles()
             .into_iter()
             .map(|c| {
-                crate::models::chart::Candle::__new(
+                finance_query_base::models::chart::Candle::__new(
                     c.timestamp,
                     c.open,
                     c.high,
@@ -395,23 +395,23 @@ impl YahooClient {
                     c.close,
                     c.volume,
                     c.adj_close,
-                    Some(crate::Provider::Yahoo),
+                    Some(finance_query_base::Provider::Yahoo),
                 )
             })
             .collect();
 
-        let chart_meta = init!(crate::models::chart::ChartMeta {
-            provider_id: Some(crate::Provider::Yahoo),
+        let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
-        Ok(init!(crate::models::chart::Chart {
+        Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
             meta: chart_meta,
             candles,
             interval: Some(interval),
             range: None,
-            provider_id: Some(crate::Provider::Yahoo),
+            provider_id: Some(finance_query_base::Provider::Yahoo),
         }))
     }
 
@@ -425,8 +425,8 @@ impl YahooClient {
         interval: Interval,
         start: i64,
         end: i64,
-    ) -> Result<crate::models::chart::Chart> {
-        use crate::error::FinanceError;
+    ) -> Result<finance_query_base::models::chart::Chart> {
+        use finance_query_base::error::FinanceError;
 
         super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
@@ -452,7 +452,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json: serde_json::Value = response.json().await?;
 
-        let chart_response = crate::models::chart::response::ChartResponse::from_json(json)
+        let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
         let results = chart_response
             .chart
@@ -469,11 +469,11 @@ impl YahooClient {
             })?;
 
         let meta = &result.meta;
-        let candles: Vec<crate::models::chart::Candle> = result
+        let candles: Vec<finance_query_base::models::chart::Candle> = result
             .to_candles()
             .into_iter()
             .map(|c| {
-                crate::models::chart::Candle::__new(
+                finance_query_base::models::chart::Candle::__new(
                     c.timestamp,
                     c.open,
                     c.high,
@@ -481,23 +481,23 @@ impl YahooClient {
                     c.close,
                     c.volume,
                     c.adj_close,
-                    Some(crate::Provider::Yahoo),
+                    Some(finance_query_base::Provider::Yahoo),
                 )
             })
             .collect();
 
-        let chart_meta = init!(crate::models::chart::ChartMeta {
-            provider_id: Some(crate::Provider::Yahoo),
+        let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
-        Ok(init!(crate::models::chart::Chart {
+        Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
             meta: chart_meta,
             candles,
             interval: Some(interval),
             range: None,
-            provider_id: Some(crate::Provider::Yahoo),
+            provider_id: Some(finance_query_base::Provider::Yahoo),
         }))
     }
 
@@ -506,7 +506,7 @@ impl YahooClient {
         &self,
         query: &str,
         options: &crate::adapters::yahoo::discovery::search::SearchOptions,
-    ) -> Result<crate::models::discovery::search::SearchResults> {
+    ) -> Result<finance_query_base::models::discovery::search::SearchResults> {
         let bytes =
             crate::adapters::yahoo::discovery::search::fetch_bytes(self, query, options).await?;
         Ok(serde_json::from_slice(&bytes)?)
@@ -520,21 +520,21 @@ impl YahooClient {
         &self,
         query: &str,
         options: &crate::adapters::yahoo::discovery::lookup::LookupOptions,
-    ) -> Result<crate::models::discovery::lookup::LookupResults> {
+    ) -> Result<finance_query_base::models::discovery::lookup::LookupResults> {
         crate::adapters::yahoo::discovery::lookup::fetch_results(self, query, options).await
     }
 
     /// Get recommended/similar quotes for a symbol
     ///
-    /// Returns a list of [`SimilarSymbol`](crate::models::corporate::recommendation::SimilarSymbol)
+    /// Returns a list of [`SimilarSymbol`](finance_query_base::models::corporate::recommendation::SimilarSymbol)
     /// entries that Yahoo suggests as similar to the given symbol.
     pub async fn get_recommendations(
         &self,
         symbol: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
         use crate::adapters::yahoo::endpoints::api;
-        use crate::models::corporate::recommendation::response::RecommendationResponse;
+        use crate::adapters::yahoo::wire::RecommendationResponse;
 
         crate::adapters::yahoo::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching similar quotes for: {}", symbol);
@@ -547,7 +547,7 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json = response.json().await?;
         let recs: RecommendationResponse = serde_json::from_value(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructure {
+            finance_query_base::error::FinanceError::ResponseStructure {
                 field: "recommendations".to_string(),
                 context: format!("failed to parse recommendations for '{symbol}': {e}"),
             }
@@ -571,9 +571,9 @@ impl YahooClient {
     pub async fn get_financials(
         &self,
         symbol: &str,
-        statement_type: crate::constants::StatementType,
-        frequency: crate::constants::Frequency,
-    ) -> Result<crate::models::fundamentals::FinancialStatement> {
+        statement_type: finance_query_types::constants::StatementType,
+        frequency: finance_query_types::constants::Frequency,
+    ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
         use crate::adapters::yahoo::client::{API_PARAM_MERGE, API_PARAM_PAD_TIMESERIES};
 
         super::common::validate_symbol(symbol)?;
@@ -627,15 +627,15 @@ impl YahooClient {
 
     /// Get options chain for a symbol
     ///
-    /// Returns a canonical [`Options`](crate::models::options::Options) model with
+    /// Returns a canonical [`Options`](finance_query_base::models::options::Options) model with
     /// both call and put contracts for each available expiration date.
     pub async fn get_options(
         &self,
         symbol: &str,
         date: Option<i64>,
-    ) -> Result<crate::models::options::Options> {
-        use crate::Provider;
-        use crate::models::options::OptionContract;
+    ) -> Result<finance_query_base::models::options::Options> {
+        use finance_query_base::Provider;
+        use finance_query_base::models::options::OptionContract;
 
         super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
@@ -723,7 +723,7 @@ impl YahooClient {
             })
             .unwrap_or_default();
 
-        Ok(crate::providers::build_options(
+        Ok(finance_query_base::providers::build_options(
             symbol.to_string(),
             Provider::Yahoo,
             expiration_dates,
@@ -743,18 +743,19 @@ impl YahooClient {
     /// * `count` - Number of results to return (max 250)
     pub async fn get_screener(
         &self,
-        screener_type: crate::constants::screeners::Screener,
+        screener_type: finance_query_types::constants::screeners::Screener,
         count: u32,
-    ) -> Result<crate::models::discovery::screeners::ScreenerResults> {
+    ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
         let url = crate::adapters::yahoo::endpoints::builders::screener(screener_type, count);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::models::discovery::screeners::ScreenerResults::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructure {
-                field: "screeners".to_string(),
-                context: e,
-            }
-        })
+        finance_query_base::models::discovery::screeners::ScreenerResults::from_response(json)
+            .map_err(
+                |e| finance_query_base::error::FinanceError::ResponseStructure {
+                    field: "screeners".to_string(),
+                    context: e,
+                },
+            )
     }
 
     /// Execute a custom screener query
@@ -764,15 +765,20 @@ impl YahooClient {
     /// # Arguments
     ///
     /// * `query` - The custom screener query to execute
-    pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerField>(
+    pub async fn custom_screener<
+        F: finance_query_base::models::discovery::screeners::ScreenerField,
+    >(
         &self,
-        query: crate::models::discovery::screeners::ScreenerQuery<F>,
-    ) -> Result<crate::models::discovery::screeners::ScreenerResults> {
+        query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
+    ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
         let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
         let response = self.request_post_with_crumb(&url, &query).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::models::discovery::screeners::ScreenerResults::from_custom_response(json).map_err(
-            |e| crate::error::FinanceError::ResponseStructure {
+        finance_query_base::models::discovery::screeners::ScreenerResults::from_custom_response(
+            json,
+        )
+        .map_err(
+            |e| finance_query_base::error::FinanceError::ResponseStructure {
                 field: "custom_screener".to_string(),
                 context: e,
             },
@@ -789,13 +795,13 @@ impl YahooClient {
     /// * `sector_type` - The sector to fetch data for
     pub async fn get_sector(
         &self,
-        sector_type: crate::constants::sectors::Sector,
-    ) -> Result<crate::models::market::sectors::SectorData> {
+        sector_type: finance_query_types::constants::sectors::Sector,
+    ) -> Result<finance_query_base::models::market::sectors::SectorData> {
         let url = crate::adapters::yahoo::endpoints::builders::sector(sector_type.as_api_path());
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::models::market::sectors::SectorData::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructure {
+        finance_query_base::models::market::sectors::SectorData::from_response(json).map_err(|e| {
+            finance_query_base::error::FinanceError::ResponseStructure {
                 field: "sector".to_string(),
                 context: e,
             }
@@ -813,16 +819,16 @@ impl YahooClient {
     pub async fn get_industry(
         &self,
         industry_key: &str,
-    ) -> Result<crate::models::market::industries::IndustryData> {
+    ) -> Result<finance_query_base::models::market::industries::IndustryData> {
         let url = crate::adapters::yahoo::endpoints::builders::industry(industry_key);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::models::market::industries::IndustryData::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructure {
+        finance_query_base::models::market::industries::IndustryData::from_response(json).map_err(
+            |e| finance_query_base::error::FinanceError::ResponseStructure {
                 field: "industry".to_string(),
                 context: e,
-            }
-        })
+            },
+        )
     }
 
     /// Get market hours/time data
@@ -835,7 +841,7 @@ impl YahooClient {
     pub async fn get_hours(
         &self,
         region: Option<&str>,
-    ) -> Result<crate::models::market::hours::MarketHours> {
+    ) -> Result<finance_query_base::models::market::hours::MarketHours> {
         let config = self.config();
         let region = region.unwrap_or(&config.region);
         let params = [
@@ -847,8 +853,8 @@ impl YahooClient {
             .request_with_params(crate::adapters::yahoo::endpoints::api::MARKET_TIME, &params)
             .await?;
         let json: serde_json::Value = response.json().await?;
-        crate::models::market::hours::MarketHours::from_response(json).map_err(|e| {
-            crate::error::FinanceError::ResponseStructure {
+        finance_query_base::models::market::hours::MarketHours::from_response(json).map_err(|e| {
+            finance_query_base::error::FinanceError::ResponseStructure {
                 field: "hours".to_string(),
                 context: e,
             }
@@ -858,7 +864,9 @@ impl YahooClient {
     /// Get list of available currencies
     ///
     /// Returns currency information from Yahoo Finance.
-    pub async fn get_currencies(&self) -> Result<Vec<crate::models::market::currencies::Currency>> {
+    pub async fn get_currencies(
+        &self,
+    ) -> Result<Vec<finance_query_base::models::market::currencies::Currency>> {
         let config = self.config();
         tracing::info!(target: log_target!(),
             "Fetching currencies (lang={}, region={})",
@@ -873,9 +881,7 @@ impl YahooClient {
             .request_with_params(crate::adapters::yahoo::endpoints::api::CURRENCIES, &params)
             .await?;
         let json: serde_json::Value = response.json().await?;
-        Ok(crate::models::market::currencies::Currency::from_response(
-            json,
-        )?)
+        Ok(finance_query_base::models::market::currencies::Currency::from_response(json)?)
     }
 
     /// Get market summary
@@ -888,7 +894,7 @@ impl YahooClient {
     pub async fn get_market_summary(
         &self,
         region: Option<Region>,
-    ) -> Result<Vec<crate::models::market::market_summary::MarketSummaryQuote>> {
+    ) -> Result<Vec<finance_query_base::models::market::market_summary::MarketSummaryQuote>> {
         let config = self.config();
         let (lang, region) = match region {
             Some(r) => (r.lang(), r.region()),
@@ -903,7 +909,11 @@ impl YahooClient {
             )
             .await?;
         let json: serde_json::Value = response.json().await?;
-        Ok(crate::models::market::market_summary::MarketSummaryQuote::from_response(json)?)
+        Ok(
+            finance_query_base::models::market::market_summary::MarketSummaryQuote::from_response(
+                json,
+            )?,
+        )
     }
 
     /// Get trending tickers for a region
@@ -916,7 +926,7 @@ impl YahooClient {
     pub async fn get_trending(
         &self,
         region: Option<Region>,
-    ) -> Result<Vec<crate::models::discovery::trending::TrendingQuote>> {
+    ) -> Result<Vec<finance_query_base::models::discovery::trending::TrendingQuote>> {
         let config = self.config();
         let (lang, region) = match region {
             Some(r) => (r.lang(), r.region()),
@@ -931,13 +941,13 @@ impl YahooClient {
         let params = [("lang", lang), ("region", region)];
         let response = self.request_with_params(&url, &params).await?;
         let json: serde_json::Value = response.json().await?;
-        Ok(crate::models::discovery::trending::TrendingQuote::from_response(json)?)
+        Ok(finance_query_base::models::discovery::trending::TrendingQuote::from_response(json)?)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::config::DEFAULT_TIMEOUT;
+    use finance_query_base::config::DEFAULT_TIMEOUT;
     use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
     use std::sync::Arc;
 
@@ -1104,7 +1114,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_get_financials() {
-        use crate::constants::{Frequency, StatementType};
+        use finance_query_types::constants::{Frequency, StatementType};
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client
             .get_financials("AAPL", StatementType::Income, Frequency::Annual)

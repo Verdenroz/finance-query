@@ -6,7 +6,7 @@
 //! "Historical components of the S&P 500" for constituent-change history —
 //! the only tracked index with inline tables for either (see `indices` for
 //! why Nasdaq-100/Dow Jones stay unrouted). Reuses the crate's
-//! dependency-free HTML element matcher (`crate::scrapers::html`), the same
+//! dependency-free HTML element matcher (`finance_query_base::support::scrapers::html`), the same
 //! one `scrapers::yahoo_exchanges` already scrapes a table with.
 
 pub(crate) mod client;
@@ -14,9 +14,9 @@ pub(crate) mod indices;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::WikipediaClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. These are static, rarely-changing pages — there's no
 /// reason to hit them often even discounting Wikipedia's own tolerance.

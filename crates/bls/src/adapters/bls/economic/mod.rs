@@ -1,10 +1,10 @@
 //! `ECONOMIC` capability for the BLS Public Data API.
 
-use crate::adapters::common::numbers::parse_number;
-use crate::adapters::common::periods;
-use crate::error::Result;
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::numbers::parse_number;
+use finance_query_base::support::common::periods;
 
 use super::models::BlsSeries;
 
@@ -92,7 +92,7 @@ pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries
 }
 
 /// Fetch a BLS series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let series = super::client()?.series(series_id).await?;
     Ok(to_canonical(series_id, series))

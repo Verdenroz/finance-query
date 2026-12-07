@@ -4,9 +4,9 @@
 //! every auction from announcement through settlement, and
 //! `upcoming_auctions` holds the forward schedule.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::economic::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::economic::{
     TreasuryAuction, TreasuryAuctionQuery, TreasurySecurityType, UpcomingAuction,
 };
 
@@ -232,9 +232,9 @@ fn newest_schedule(rows: &[FiscalRow]) -> Vec<UpcomingAuction> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
     use std::time::Duration;
 

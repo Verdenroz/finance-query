@@ -5,9 +5,9 @@ use super::{TickerDetailsResponseDTO, TickerRefDTO, details_to_canonical};
 use crate::adapters::massive::client::PathRule;
 use crate::adapters::massive::models::{PaginatedResponseDTO, StockTypeDTO};
 use crate::adapters::massive::{build_client, invalid_page};
-use crate::init;
-use crate::providers::stock_listing::date;
-use crate::{
+use finance_query_base::init;
+use finance_query_base::providers::stock_listing::date;
+use finance_query_base::{
     FinanceError, PageCursor, Provider, ProviderPage, Result, StockListing, StockListingRequest,
     StockType, SymbolDetails, TickerChange,
 };
@@ -128,7 +128,7 @@ pub(crate) async fn fetch_symbol_details_at(symbol: &str, as_of: &str) -> Result
     let client = build_client()?;
     let path = format!(
         "/v3/reference/tickers/{}",
-        crate::adapters::common::encode_path_segment(symbol)
+        finance_query_base::support::common::encode_path_segment(symbol)
     );
     let (body, _): (TickerDetailsResponseDTO, _) = client
         .page(&path, &[("date", as_of)], PathRule::Exact, None)
@@ -180,7 +180,7 @@ pub(crate) async fn fetch_ticker_changes(id: &str) -> Result<Vec<TickerChange>> 
     let client = build_client()?;
     let path = format!(
         "/vX/reference/tickers/{}/events",
-        crate::adapters::common::encode_path_segment(id)
+        finance_query_base::support::common::encode_path_segment(id)
     );
     let (body, _): (TickerEventsDTO, _) = client
         .page(&path, &[("types", "ticker_change")], PathRule::Exact, None)

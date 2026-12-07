@@ -1,29 +1,32 @@
 //! GDELT DOC 2.0 provider (keyless) — news only for corporate, crypto, forex.
 
-use super::{
+use finance_query_base::error::Result;
+use finance_query_base::providers::{
     CorporateProvider, CryptoProvider, ForexProvider, Operation, ProviderAdapter, ProviderCore,
 };
-use crate::error::Result;
 
 #[doc(hidden)]
 pub struct GdeltProvider;
 
 impl ProviderCore for GdeltProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Gdelt
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Gdelt
     }
 }
 
 #[async_trait::async_trait]
 impl CorporateProvider for GdeltProvider {
-    async fn fetch_news(&self, symbol: &str) -> Result<Vec<crate::models::corporate::news::News>> {
+    async fn fetch_news(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::gdelt::fetch_news_response(symbol).await
     }
 
     async fn fetch_events(
         &self,
         _symbol: &str,
-    ) -> Result<crate::models::chart::events::ChartEvents> {
+    ) -> Result<finance_query_base::models::chart::events::ChartEvents> {
         Err(self.not_supported(Operation::Events))
     }
 }
@@ -34,14 +37,14 @@ impl CryptoProvider for GdeltProvider {
         &self,
         _id: &str,
         _vs_currency: &str,
-    ) -> Result<crate::models::crypto::CryptoQuote> {
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
         Err(self.not_supported(Operation::CryptoQuote))
     }
 
     async fn fetch_crypto_news(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::news::News>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::gdelt::fetch_crypto_news_response(limit).await
     }
 }
@@ -52,14 +55,14 @@ impl ForexProvider for GdeltProvider {
         &self,
         _from: &str,
         _to: &str,
-    ) -> Result<crate::models::forex::ForexQuote> {
+    ) -> Result<finance_query_base::models::forex::ForexQuote> {
         Err(self.not_supported(Operation::ForexQuote))
     }
 
     async fn fetch_forex_news(
         &self,
         limit: u32,
-    ) -> Result<Vec<crate::models::corporate::news::News>> {
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
         crate::adapters::gdelt::fetch_forex_news_response(limit).await
     }
 }

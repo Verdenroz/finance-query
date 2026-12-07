@@ -1,10 +1,10 @@
 //! Current Massive futures contract snapshots.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::futures::FuturesQuote;
+use finance_query_base::error::Result;
+use finance_query_base::models::futures::FuturesQuote;
 
 use super::super::{build_client, models::PaginatedResponseDTO};
 

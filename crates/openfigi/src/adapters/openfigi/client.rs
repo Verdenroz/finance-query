@@ -10,9 +10,9 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{MappingJob, MappingResult};
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const OPENFIGI_BASE: &str = "https://api.openfigi.com/v3";
 

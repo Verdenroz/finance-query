@@ -10,7 +10,8 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-finance-query-base = { workspace = true, features = ["bls"] }
+finance-query-base.workspace = true
+finance-query-types = { workspace = true, features = ["bls"] }
 reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

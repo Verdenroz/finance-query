@@ -5,9 +5,9 @@
 //! rather than "what has this company filed".
 
 use crate::adapters::edgar::build_client;
-use crate::error::Result;
-use crate::init;
-use crate::models::filings::{
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::filings::{
     EdgarSearchHit, EdgarSearchResults, FilingSearchFilters, FilingSearchHit,
 };
 

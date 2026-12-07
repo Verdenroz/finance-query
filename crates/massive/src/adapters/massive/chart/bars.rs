@@ -3,8 +3,8 @@
 use crate::adapters::massive::client::PathRule;
 use crate::adapters::massive::models::{AggBarDTO, AggregateResponseDTO};
 use crate::adapters::massive::{build_client, invalid_page};
-use crate::init;
-use crate::{PageCursor, Provider, ProviderPage, Result, StockBar, StockBarsRequest};
+use finance_query_base::init;
+use finance_query_base::{PageCursor, Provider, ProviderPage, Result, StockBar, StockBarsRequest};
 
 pub(crate) fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
     if chrono::DateTime::from_timestamp_millis(row.timestamp).is_none()
@@ -43,7 +43,7 @@ pub(crate) async fn fetch_stock_bars_page(
     ];
     let path = format!(
         "/v2/aggs/ticker/{}/range/1/{}/{}/{}",
-        crate::adapters::common::encode_path_segment(&request.symbol),
+        finance_query_base::support::common::encode_path_segment(&request.symbol),
         request.timespan,
         request.from,
         request.to

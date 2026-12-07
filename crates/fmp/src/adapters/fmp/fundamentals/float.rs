@@ -4,12 +4,12 @@
 //! through `Capability::FUNDAMENTALS`, alongside the short-interest data it is
 //! normally read with.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::build_client;
-use crate::error::{FinanceError, Result};
-use crate::models::fundamentals::ShareFloat;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::fundamentals::ShareFloat;
 
 /// Share float entry (`/stable/shares-float`).
 #[derive(Debug, Clone, Serialize, Deserialize)]

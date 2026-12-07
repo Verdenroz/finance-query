@@ -96,7 +96,6 @@ fn macro_series_and_yield_frames() {
     assert_eq!(columns(&df)[..2], ["date:date", "y1m:f64"]);
 }
 
-#[cfg(feature = "fiscaldata")]
 #[test]
 fn auction_frames_columns() {
     let auctions: Vec<TreasuryAuction> = serde_json::from_value(json!([{

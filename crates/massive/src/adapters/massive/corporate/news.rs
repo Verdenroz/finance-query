@@ -1,11 +1,11 @@
 //! Stock news endpoints with sentiment analysis.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::Provider;
-use crate::error::Result;
-use crate::models::corporate::news::News;
+use finance_query_base::Provider;
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::news::News;
 
 use super::super::build_client;
 use super::super::models::PaginatedResponseDTO;
@@ -101,7 +101,7 @@ pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
 /// Score a symbol from the sentiment insights on its 10 most recent articles.
 pub async fn fetch_symbol_sentiment_response(
     symbol: &str,
-) -> Result<crate::models::sentiment::SymbolSentiment> {
+) -> Result<finance_query_base::models::sentiment::SymbolSentiment> {
     let paginated = stock_news(&[("ticker", symbol), ("limit", "10")]).await?;
     let articles = paginated.results.unwrap_or_default();
 
@@ -136,8 +136,7 @@ pub async fn fetch_symbol_sentiment_response(
         (None, None)
     };
 
-    Ok(init!(crate::models::sentiment::SymbolSentiment {
-        score,
-        label
-    }))
+    Ok(init!(
+        finance_query_base::models::sentiment::SymbolSentiment { score, label }
+    ))
 }

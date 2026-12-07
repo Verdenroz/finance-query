@@ -3,12 +3,12 @@
 //! Both are extracted from the company's own SEC filings (DEF 14A proxies and
 //! 10-K cover pages), so figures are annual and lag the filing date.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::build_client;
-use crate::error::Result;
-use crate::models::corporate::governance::{EmployeeCount, ExecutiveCompensation};
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::governance::{EmployeeCount, ExecutiveCompensation};
 
 // ============================================================================
 // Response types

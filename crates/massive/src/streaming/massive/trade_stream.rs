@@ -2,9 +2,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{AssetClass, MassiveTradeSource};
-use crate::streaming::handle::{RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle};
-use crate::streaming::source::{ReconnectConfig, StreamResult};
-use crate::streaming::trades::TradeTick;
+use finance_query_base::support::streaming::handle::{
+    RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle,
+};
+use finance_query_base::support::streaming::source::{ReconnectConfig, StreamResult};
+use finance_query_base::support::streaming::trades::TradeTick;
 
 /// Channel capacity — trade prints are the highest-volume feed here.
 const CHANNEL_CAPACITY: usize = 4096;
@@ -14,7 +16,7 @@ stream_handle! {
     ///
     /// Requires the `massive` feature and the `MASSIVE_API_KEY` environment
     /// variable set.
-    /// This is a companion to [`PriceStream`](crate::streaming::PriceStream), not a
+    /// This is a companion to [`PriceStream`](finance_query_base::streaming::PriceStream), not a
     /// replacement — most consumers want the coalesced tick.
     ///
     /// # Example
@@ -42,7 +44,7 @@ impl TradeStream {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
@@ -90,7 +92,7 @@ impl TradeStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](crate::error::FinanceError::Stream) of kind `Connect`
+    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect`
     /// when the chosen asset class has no trade feed, or when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the

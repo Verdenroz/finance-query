@@ -5,8 +5,8 @@
 /// (equity, ETF, mutual fund, index, future, currency, cryptocurrency).
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
-use crate::error::Result;
-pub(crate) use crate::models::discovery::lookup::LookupOptions;
+use finance_query_base::error::Result;
+pub(crate) use finance_query_base::models::discovery::lookup::LookupOptions;
 use tracing::info;
 
 /// Fetch and parse lookup results in a single pass over the body.
@@ -18,9 +18,9 @@ pub(crate) async fn fetch_results(
     client: &YahooClient,
     query: &str,
     options: &LookupOptions,
-) -> Result<crate::models::discovery::lookup::LookupResults> {
+) -> Result<finance_query_base::models::discovery::lookup::LookupResults> {
     if query.trim().is_empty() {
-        return Err(crate::error::FinanceError::InvalidParameter {
+        return Err(finance_query_base::error::FinanceError::InvalidParameter {
             param: "query".to_string(),
             reason: "Empty lookup query".to_string(),
         });
@@ -63,13 +63,13 @@ pub(crate) async fn fetch_results(
     if options.include_logo {
         let json: serde_json::Value = response.json().await?;
         let json = enrich_with_logos(client, json).await?;
-        Ok(crate::models::discovery::lookup::LookupResults::from_json(
-            json,
-        )?)
+        Ok(finance_query_base::models::discovery::lookup::LookupResults::from_json(json)?)
     } else {
-        Ok(crate::models::discovery::lookup::LookupResults::from_slice(
-            &response.bytes().await?,
-        )?)
+        Ok(
+            finance_query_base::models::discovery::lookup::LookupResults::from_slice(
+                &response.bytes().await?,
+            )?,
+        )
     }
 }
 
@@ -165,8 +165,8 @@ async fn enrich_with_logos(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::ClientConfig;
-    use crate::models::discovery::lookup::LookupType;
+    use finance_query_base::config::ClientConfig;
+    use finance_query_base::models::discovery::lookup::LookupType;
 
     #[test]
     fn lookup_results_parse_from_bytes() {
@@ -186,7 +186,8 @@ mod tests {
             }
         }"#;
 
-        let parsed = crate::models::discovery::lookup::LookupResults::from_slice(body).unwrap();
+        let parsed =
+            finance_query_base::models::discovery::lookup::LookupResults::from_slice(body).unwrap();
         assert_eq!(parsed.result_count(), 2);
         assert_eq!(parsed.quotes().len(), 2);
         assert_eq!(parsed.quotes()[0].symbol, "AAPL");
@@ -196,7 +197,7 @@ mod tests {
 
     #[test]
     fn lookup_results_parse_from_bytes_empty_result() {
-        let parsed = crate::models::discovery::lookup::LookupResults::from_slice(
+        let parsed = finance_query_base::models::discovery::lookup::LookupResults::from_slice(
             br#"{"finance": {"result": []}}"#,
         )
         .unwrap();
