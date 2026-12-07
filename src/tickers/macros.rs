@@ -4,7 +4,7 @@
 ///
 /// Each response type contains:
 /// - `SymbolMap<T>` for successful results, in input symbol order
-/// - `SymbolMap<String>` for errors, in input symbol order
+/// - `SymbolMap<SymbolError>` for errors, in input symbol order
 /// - `success_count()`, `error_count()`, `all_successful()` convenience methods
 ///
 /// # Usage
@@ -27,8 +27,8 @@ macro_rules! define_batch_response {
         pub struct $name {
             #[doc = "Successfully fetched data, keyed by symbol"]
             pub $field: crate::tickers::SymbolMap<$type>,
-            #[doc = "Symbols that failed to fetch, with error messages"]
-            pub errors: crate::tickers::SymbolMap<String>,
+            #[doc = "Symbols that failed to fetch, with the failure"]
+            pub errors: crate::tickers::SymbolMap<crate::tickers::SymbolError>,
         }
 
         impl $name {
@@ -221,7 +221,7 @@ macro_rules! batch_fetch_cached {
         for (sym, result) in results {
             match result {
                 Ok(value) => parsed.push((sym, value)),
-                Err(e) => { response.errors.push(sym.to_string(), e.to_string()); }
+                Err(e) => { response.errors.push(sym.to_string(), (&e).into()); }
             }
         }
 

@@ -259,6 +259,7 @@ impl super::BatchIndicatorsResponse {
 mod tests {
     use super::*;
     use crate::models::quote::Quote;
+    use crate::tickers::SymbolError;
     use polars::prelude::DataType;
 
     fn response<T: serde::de::DeserializeOwned>(json: serde_json::Value) -> T {
@@ -302,7 +303,9 @@ mod tests {
                 {"timestamp": 172800, "amount": 0.2}
             ])),
         );
-        batch.errors.insert("BAD".into(), "boom".into());
+        batch
+            .errors
+            .insert("BAD".into(), SymbolError::not_found("boom"));
         let df = batch.to_dataframe().unwrap();
 
         assert_eq!(names(&df)[..3], ["symbol", "timestamp", "amount"]);
@@ -393,7 +396,7 @@ mod tests {
         };
         let batch: BatchFinancialsResponse = response(serde_json::json!({
             "financials": {"MSFT": statement("MSFT", 8.0), "AAPL": statement("AAPL", 4.0)},
-            "errors": {"BAD": "boom"}
+            "errors": {"BAD": {"category": "other", "message": "boom"}}
         }));
         let df = batch.to_dataframe().unwrap();
 
@@ -434,7 +437,7 @@ mod tests {
     fn financials_with_only_errors_keep_the_schema() {
         let batch: BatchFinancialsResponse = response(serde_json::json!({
             "financials": {},
-            "errors": {"AAPL": "boom"}
+            "errors": {"AAPL": {"category": "other", "message": "boom"}}
         }));
         let df = batch.to_dataframe().unwrap();
 
@@ -457,7 +460,7 @@ mod tests {
     fn all_errors_keep_typed_empty_schema() {
         let batch: BatchDividendsResponse = response(serde_json::json!({
             "dividends": {},
-            "errors": {"AAPL": "boom"}
+            "errors": {"AAPL": {"category": "other", "message": "boom"}}
         }));
         let df = batch.to_dataframe().unwrap();
 
@@ -470,7 +473,7 @@ mod tests {
 
         let charts: BatchChartsResponse = response(serde_json::json!({
             "charts": {},
-            "errors": {"AAPL": "boom"}
+            "errors": {"AAPL": {"category": "other", "message": "boom"}}
         }));
         let df = charts.to_dataframe().unwrap();
 
@@ -580,7 +583,9 @@ mod tests {
                 {"timestamp": 1728000, "amount": 0.2}
             ])),
         );
-        batch.errors.insert("BAD".into(), "boom".into());
+        batch
+            .errors
+            .insert("BAD".into(), SymbolError::not_found("boom"));
         let df = batch.to_dataframe().unwrap();
 
         assert_eq!(names(&df)[..3], ["symbol", "timestamp", "amount"]);
@@ -608,8 +613,9 @@ mod tests {
             .collect();
         assert_eq!(amounts, [0.75, 0.1, 0.2]);
 
-        let empty: BatchCapitalGainsResponse =
-            response(serde_json::json!({"capitalGains": {}, "errors": {"X": "boom"}}));
+        let empty: BatchCapitalGainsResponse = response(
+            serde_json::json!({"capitalGains": {}, "errors": {"X": {"category": "other", "message": "boom"}}}),
+        );
         let empty = empty.to_dataframe().unwrap();
         assert_eq!(names(&empty), names(&df));
         assert_eq!(empty.height(), 0);

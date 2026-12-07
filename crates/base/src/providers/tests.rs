@@ -24,7 +24,9 @@ impl ChartProvider for NoSparkProvider {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::Api("not exercised by these tests".into()))
+        Err(FinanceError::Internal(
+            "not exercised by these tests".into(),
+        ))
     }
 }
 
@@ -57,7 +59,9 @@ impl CryptoProvider for MarketsOnlyProvider {
         _: &str,
         _: &str,
     ) -> Result<crate::models::crypto::CryptoQuote> {
-        Err(FinanceError::Api("not exercised by these tests".into()))
+        Err(FinanceError::Internal(
+            "not exercised by these tests".into(),
+        ))
     }
 }
 
@@ -68,7 +72,9 @@ impl ForexProvider for MarketsOnlyProvider {
         _: &str,
         _: &str,
     ) -> Result<crate::models::forex::ForexQuote> {
-        Err(FinanceError::Api("not exercised by these tests".into()))
+        Err(FinanceError::Internal(
+            "not exercised by these tests".into(),
+        ))
     }
 }
 
@@ -78,7 +84,9 @@ impl EconomicProvider for MarketsOnlyProvider {
         &self,
         _: &str,
     ) -> Result<crate::models::economic::EconomicSeries> {
-        Err(FinanceError::Api("not exercised by these tests".into()))
+        Err(FinanceError::Internal(
+            "not exercised by these tests".into(),
+        ))
     }
 }
 
@@ -118,7 +126,9 @@ impl MarketProvider for MoversOnlyProvider {
         &self,
         _: crate::models::market::performance::MoverDirection,
     ) -> Result<Vec<crate::models::market::performance::MoverQuote>> {
-        Err(FinanceError::Api("not exercised by these tests".into()))
+        Err(FinanceError::Internal(
+            "not exercised by these tests".into(),
+        ))
     }
 }
 
@@ -237,7 +247,7 @@ impl ChartProvider for NoSparkEdgar {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::Api("not exercised".into()))
+        Err(FinanceError::Internal("not exercised".into()))
     }
 }
 
@@ -299,7 +309,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
             _: crate::Interval,
             _: crate::TimeRange,
         ) -> Result<crate::models::chart::Chart> {
-            Err(FinanceError::Api("upstream 500".into()))
+            Err(FinanceError::Internal("upstream 500".into()))
         }
         async fn fetch_spark(
             &self,
@@ -307,7 +317,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
             _: crate::Interval,
             _: crate::TimeRange,
         ) -> Result<Vec<(String, crate::models::chart::spark::Spark)>> {
-            Err(FinanceError::Api("upstream 500".into()))
+            Err(FinanceError::Internal("upstream 500".into()))
         }
     }
     #[async_trait::async_trait]
@@ -339,7 +349,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(err, FinanceError::Api(_)), "got {err:?}");
+    assert!(matches!(err, FinanceError::Internal(_)), "got {err:?}");
 }
 
 /// A [`ChartProvider`] that returns `RateLimited` for its first

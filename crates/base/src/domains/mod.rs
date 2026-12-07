@@ -580,7 +580,7 @@ mod tests {
 
     fn err() -> FinanceError {
         FinanceError::NoProviderAvailable {
-            operation: crate::providers::Capability::QUOTE,
+            capability: crate::providers::Capability::QUOTE,
             candidates: Vec::new(),
         }
     }
@@ -736,7 +736,7 @@ mod tests {
                         in_flight.fetch_sub(1, Ordering::SeqCst);
                         // Every attempt fails, so nothing is ever written to
                         // `entries` and each waiter runs its own fetch in turn.
-                        Err::<u32, FinanceError>(FinanceError::Api(format!("boom {i}")))
+                        Err::<u32, FinanceError>(FinanceError::Internal(format!("boom {i}")))
                     })
                     .await
             }));

@@ -8,6 +8,7 @@ use crate::error::{FinanceError, Result};
 use crate::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
 };
+use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -186,10 +187,10 @@ impl EdgarClient {
                 status,
                 context: format!("EDGAR server error for {}", url),
             },
-            _ => FinanceError::UnexpectedResponse(format!(
-                "EDGAR returned unexpected status {} for {}",
-                status, url
-            )),
+            _ => FinanceError::Provider {
+                provider: Provider::Edgar,
+                context: format!("unexpected status {} for {}", status, url),
+            },
         }
     }
 

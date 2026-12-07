@@ -362,7 +362,7 @@ mod tests {
     fn batch_with_errors_is_not_cached() {
         let value = serde_json::json!({
             "quotes": { "AAPL": {} },
-            "errors": { "BADSYM": "not found" },
+            "errors": { "BADSYM": { "category": "not_found", "message": "not found" } },
         });
         assert_eq!(write_ttl(&value, ttl::QUOTES, true), None);
         assert_eq!(write_ttl(&value, ttl::QUOTES, false), None);

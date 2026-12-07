@@ -5,6 +5,7 @@ use futures::future::try_join_all;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{FinanceError, Result};
+use crate::providers::Provider;
 
 use crate::adapters::fmp::build_client;
 
@@ -164,9 +165,10 @@ async fn latest_snapshot<T: serde::de::DeserializeOwned>(path: &str) -> Result<V
             return Ok(rows);
         }
     }
-    Err(FinanceError::UnexpectedResponse(format!(
-        "FMP {path} returned no data for the last {SNAPSHOT_LOOKBACK_DAYS} weekdays"
-    )))
+    Err(FinanceError::Provider {
+        provider: Provider::Fmp,
+        context: format!("{path} returned no data for the last {SNAPSHOT_LOOKBACK_DAYS} weekdays"),
+    })
 }
 
 /// Fetch top stock market gainers.

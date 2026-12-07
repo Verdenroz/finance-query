@@ -119,17 +119,9 @@ pub enum FinanceError {
         context: String,
     },
 
-    /// Unexpected API response
-    #[error("Unexpected response: {0}")]
-    UnexpectedResponse(String),
-
-    /// Internal error
+    /// A library invariant was violated; not tied to any provider
     #[error("Internal error: {0}")]
     Internal(String),
-
-    /// General API error
-    #[error("API error: {0}")]
-    Api(String),
 
     /// I/O error
     #[error("I/O error: {0}")]
@@ -201,13 +193,13 @@ pub enum FinanceError {
 
     /// No configured provider supports this operation or all providers failed.
     #[error(
-        "no provider available for {operation} (supported by: {}; route it via Providers::builder().route(...))",
+        "no provider available for {capability} (supported by: {}; route it via Providers::builder().route(...))",
         join_providers(candidates)
     )]
     NoProviderAvailable {
         /// The capability no configured provider declared
-        operation: Capability,
-        /// Providers whose `capabilities()` declare this operation
+        capability: Capability,
+        /// Providers whose `capabilities()` declare this capability
         /// (informational — may still need a feature flag enabled and/or routing).
         candidates: Vec<Provider>,
     },
@@ -263,7 +255,8 @@ impl std::fmt::Display for StreamErrorKind {
 }
 
 /// Error category for logging and metrics
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum ErrorCategory {
     /// Authentication errors
@@ -280,6 +273,8 @@ pub enum ErrorCategory {
     Validation,
     /// Parsing errors
     Parsing,
+    /// The provider reported or returned a failure
+    Provider,
     /// Other errors
     Other,
 }
@@ -343,10 +338,10 @@ impl FinanceError {
             Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
-            Self::Json(_)
-            | Self::ResponseStructure { .. }
-            | Self::Provider { .. }
-            | Self::FeedParse { .. } => ErrorCategory::Parsing,
+            Self::Json(_) | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
+                ErrorCategory::Parsing
+            }
+            Self::Provider { .. } => ErrorCategory::Provider,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
             | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
@@ -592,6 +587,14 @@ mod tests {
             }
             .category(),
             ErrorCategory::NotFound
+        );
+        assert_eq!(
+            FinanceError::Provider {
+                provider: Provider::Yahoo,
+                context: "test".to_string()
+            }
+            .category(),
+            ErrorCategory::Provider
         );
     }
 

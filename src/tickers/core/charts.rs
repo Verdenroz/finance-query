@@ -3,6 +3,7 @@ use crate::constants::{Interval, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::models::chart::Chart;
 use crate::providers::Capability;
+use crate::tickers::SymbolError;
 use futures::stream::{self, StreamExt};
 use std::sync::Arc;
 
@@ -101,7 +102,7 @@ impl Tickers {
                     parsed_charts.push((symbol, chart));
                 }
                 Err(e) => {
-                    response.errors.insert(symbol.to_string(), e.to_string());
+                    response.errors.insert(symbol.to_string(), (&e).into());
                 }
             }
         }
@@ -155,8 +156,7 @@ impl Tickers {
                 context: response
                     .errors
                     .get(symbol)
-                    .cloned()
-                    .unwrap_or_else(|| "Symbol not found".to_string()),
+                    .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
             })
     }
 
@@ -218,7 +218,7 @@ impl Tickers {
                     response.charts.push(symbol.to_string(), chart);
                 }
                 Err(e) => {
-                    response.errors.insert(symbol.to_string(), e.to_string());
+                    response.errors.insert(symbol.to_string(), (&e).into());
                 }
             }
         }
@@ -341,14 +341,14 @@ impl Tickers {
                     {
                         response.errors.insert(
                             symbol.to_string(),
-                            "Symbol not found in response".to_string(),
+                            SymbolError::not_found("Symbol not found in response"),
                         );
                     }
                 }
             }
             Err(e) => {
                 for symbol in &self.symbols {
-                    response.errors.insert(symbol.to_string(), e.to_string());
+                    response.errors.insert(symbol.to_string(), (&e).into());
                 }
             }
         }

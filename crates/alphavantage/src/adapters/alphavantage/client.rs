@@ -99,7 +99,10 @@ impl AlphaVantageClient {
             if is_auth_error(&info.to_ascii_lowercase()) {
                 return Err(FinanceError::AuthenticationFailed { context: info });
             }
-            return Err(FinanceError::Api(format!("AlphaVantage: {info}")));
+            return Err(FinanceError::Provider {
+                provider: Provider::AlphaVantage,
+                context: info,
+            });
         }
         Ok(())
     }

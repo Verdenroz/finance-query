@@ -23,9 +23,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `InvalidParameter` | Bad input: invalid symbols, unsupported interval/range combo | ✗ |
 | `Timeout` | Request timed out | ✓ |
 | `Server` | Provider returned 5xx status | ✓ |
-| `UnexpectedResponse` | Unexpected API response format | ✗ |
 | `Internal` | Internal library error | ✗ |
-| `Api` | Generic API-level error | ✗ |
 | `Io` | I/O error | ✗ |
 | `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
 | `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
@@ -34,7 +32,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Translation` | Translation backend failure (`translation` feature) | ✗ |
 | `Stream` | A streaming connection failed or ended. `kind` is `Connect`, `Protocol` or `Closed` | ✗ |
 | `NotSupported` | Provider doesn't support the requested operation | ✗ |
-| `NoProviderAvailable` | No configured provider supports this operation | ✗ |
+| `NoProviderAvailable` | No configured provider serves the requested capability | ✗ |
 | `NoProviderSupports` | Several routed providers were tried and each declined the operation. Lists the providers that declined | ✗ |
 | `ProviderNotRegistered` | A route names a provider id no adapter was registered for. Raised by `build()`, so a misconfigured route fails at startup rather than on the first request | ✗ |
 
@@ -121,9 +119,9 @@ The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`,
 ## Error Categorization
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
-Use `category()` for logging and metrics: every variant maps to one of eight
+Use `category()` for logging and metrics: every variant maps to one of nine
 `ErrorCategory` values — `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
-`Validation`, `Parsing`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
+`Validation`, `Parsing`, `Provider`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
 a `match` on it needs a wildcard arm.
 <!-- /soothfast:bind -->
 
@@ -187,7 +185,7 @@ context: from batch quote fetch
 
 ## Batch Response Errors
 
-When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`:
+When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`. Each entry is a `SymbolError` with the failure's `category` (an `ErrorCategory`) and its `message`; it implements `Display` as the message:
 
 ```rust no_run
 use finance_query::Tickers;
@@ -229,9 +227,9 @@ match &error {
         // e.g. AlphaVantage doesn't do options — expected
         eprintln!("{} does not support {}", provider, operation);
     }
-    FinanceError::NoProviderAvailable { operation, .. } => {
+    FinanceError::NoProviderAvailable { capability, .. } => {
         // No configured provider supports this operation
-        eprintln!("No provider available for {:?}", operation);
+        eprintln!("No provider available for {:?}", capability);
     }
     _ => {}
 }
