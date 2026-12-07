@@ -1,5 +1,5 @@
 //! Shared `macro_rules!` scaffolding for the process-global provider
-//! singletons (Alpha Vantage, FMP, Polygon, FRED).
+//! singletons (Alpha Vantage, FMP, Massive, FRED).
 //!
 //! Each of those adapters stores `{api_key, timeout, limiter}` in a
 //! `OnceLock` set exactly once (via `init`/`init_with_timeout`), and builds a
@@ -80,7 +80,7 @@ macro_rules! provider_singleton_state {
 ///
 /// `build_client()` resolves the key in order: a key scoped to the running
 /// dispatch (see [`crate::kit::keys`]), the singleton set by [`init`]/
-/// [`init_with_timeout`], then `$env_var`. It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
+/// [`init_with_timeout`], then `$env_var` (then the optional `$env_var_fallback`). It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
 /// invoked first in the same module (uses its `$struct_name`/`$static_name`).
 #[macro_export]
 #[doc(hidden)]
@@ -91,6 +91,7 @@ macro_rules! provider_build_client {
         rate_const = $rate_const:ident,
         provider_key = $provider_key:literal,
         env_var = $env_var:literal,
+        $(env_var_fallback = $env_var_fallback:literal,)?
         env_missing_reason = $env_missing_reason:literal,
         builder = $builder:path,
         client_ty = $client_ty:ty $(,)?
@@ -106,8 +107,14 @@ macro_rules! provider_build_client {
                     .build_with_limiter(limiter);
             }
             if $static_name.get().is_none()
-                && let Ok(key) = ::std::env::var($env_var)
-                && !key.trim().is_empty()
+                && let Some(key) = ::std::env::var($env_var)
+                    .ok()
+                    .filter(|key| !key.trim().is_empty())
+                    $(.or_else(|| {
+                        ::std::env::var($env_var_fallback)
+                            .ok()
+                            .filter(|key| !key.trim().is_empty())
+                    }))?
             {
                 let _ = $static_name.set($struct_name {
                     api_key: key,

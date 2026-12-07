@@ -416,7 +416,7 @@ jobs:
       matrix:
         include:
           - shard: 1
-            features: translation alphavantage polygon fmp fred crypto worldbank
+            features: translation alphavantage massive fmp fred crypto worldbank
           - shard: 2
             features: dataframe fiscaldata bls frankfurter binance kraken finra
           - shard: 3

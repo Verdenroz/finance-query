@@ -117,16 +117,16 @@ pub mod fmp {
     pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
 }
 
-#[cfg(feature = "polygon")]
-pub mod polygon {
-    //! Massive (formerly Polygon.io) configuration (requires the `polygon`
+#[cfg(feature = "massive")]
+pub mod massive {
+    //! Massive (formerly Polygon.io) configuration (requires the `massive`
     //! feature).
     //!
     //! REST operations route through [`Providers`](crate::Providers) and
-    //! Polygon's real-time channels through
+    //! Massive's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
+    pub use finance_query_massive::adapters::massive::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fred")]
@@ -307,7 +307,7 @@ pub use domains::Index;
 pub use domains::Snapshot;
 // `Market` is unconditional — its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
-// requiring fmp/polygon/alphavantage.
+// requiring fmp/massive/alphavantage.
 /// Created via [`Providers::market`].
 pub use domains::Market;
 /// Created via [`Providers::calendar`].
@@ -569,8 +569,8 @@ pub mod __bench {
         canonicalize_fmp_cashflow, parse_fmp_daily_chart, parse_fmp_income,
         parse_fmp_intraday_chart, parse_fmp_quote,
     };
-    #[cfg(feature = "polygon")]
-    pub use finance_query_polygon::adapters::polygon::bench::{
+    #[cfg(feature = "massive")]
+    pub use finance_query_massive::adapters::massive::bench::{
         parse_polygon_bars, parse_polygon_income, parse_polygon_quote,
     };
 }

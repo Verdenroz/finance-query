@@ -21,7 +21,7 @@ fn doc_block_line_12() {
 }
 
 // line 43: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_43() {
@@ -30,7 +30,7 @@ fn doc_block_line_43() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::INDICES, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::INDICES, [Provider::Massive, Provider::Yahoo])
             .build()
             .await?;
         let spx = providers.index("I:SPX");

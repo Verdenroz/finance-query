@@ -23,7 +23,7 @@ pub trait QuoteProvider: ProviderCore {
     /// request. Rows the provider could not resolve are returned with
     /// `error` set rather than dropped.
     ///
-    /// Among the built-in providers, only Polygon serves this.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_unified_snapshot(
         &self,
         _symbols: &[&str],
@@ -78,7 +78,7 @@ pub trait ChartProvider: ProviderCore {
     /// (`YYYY-MM-DD`) in a single request — market-wide rather than
     /// symbol-scoped. Returns `(symbol, candle)` pairs.
     ///
-    /// Among the built-in providers, only Polygon serves this.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_grouped_daily(
         &self,
         _date: &str,
@@ -89,7 +89,7 @@ pub trait ChartProvider: ProviderCore {
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
     /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
     ///
-    /// Among the built-in providers, only Polygon serves this.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_crypto_grouped_daily(
         &self,
         _date: &str,
@@ -100,7 +100,7 @@ pub trait ChartProvider: ProviderCore {
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
     /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
     ///
-    /// Among the built-in providers, only Polygon serves this.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_forex_grouped_daily(
         &self,
         _date: &str,

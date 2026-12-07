@@ -4,7 +4,7 @@
 //!
 //! Nothing in the library exposed positioning data (long/short/spread by
 //! trader category) before this adapter; `Capability::FUTURES` previously
-//! meant Polygon-only price quotes. The CFTC publishes its weekly
+//! meant Massive-only price quotes. The CFTC publishes its weekly
 //! Commitments of Traders reports itself, keylessly, through
 //! `publicreporting.cftc.gov`'s Socrata API — this adapter serves the
 //! disaggregated futures-only combined report, the one most commonly meant

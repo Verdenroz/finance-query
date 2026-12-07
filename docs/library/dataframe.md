@@ -1035,7 +1035,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 
 | Column | Frames | Values |
 |--------|--------|--------|
-| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
+| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `massive`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
 | `option_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
 | `quote_type` | `PriceUpdate`, `Quote`, `Price`, `QuoteTypeData`, `MarketSummaryQuote`, search, lookup and screener quotes | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry`, `unknown` |
 | `market_state` | `Quote`, `Price`, `MarketSummaryQuote`, `MarketSnapshot` | `pre_pre`, `pre`, `regular`, `post`, `post_post`, `closed`, `unknown` |

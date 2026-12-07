@@ -1147,7 +1147,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Polygon when configured."
+        description = "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
     )]
     async fn get_filing_sections(
         &self,
@@ -1164,7 +1164,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Polygon when configured."
+        description = "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
     )]
     async fn get_risk_factors(
         &self,

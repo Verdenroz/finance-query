@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["cftc"] }
     ```
 
-Nothing in the library exposed futures positioning data before this adapter: `Capability::FUTURES` previously meant Polygon-only price quotes. The [CFTC](https://www.cftc.gov/) publishes its weekly Commitments of Traders report itself, keylessly, through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the disaggregated futures-only combined report, the one most commonly meant by "COT data" for physical commodities.
+Nothing in the library exposed futures positioning data before this adapter: `Capability::FUTURES` previously meant Massive-only price quotes. The [CFTC](https://www.cftc.gov/) publishes its weekly Commitments of Traders report itself, keylessly, through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the disaggregated futures-only combined report, the one most commonly meant by "COT data" for physical commodities.
 
 ## Scope
 

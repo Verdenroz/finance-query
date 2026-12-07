@@ -42,7 +42,7 @@ struct ProviderFlags {
     fmp: bool,
     alphavantage: bool,
     fred: bool,
-    polygon: bool,
+    massive: bool,
 }
 
 /// The capability → provider fallback list for every routed capability.
@@ -178,10 +178,10 @@ fn route_table(
     filings.push(Provider::Yahoo);
     routes.push((Capability::FILINGS, filings));
 
-    if flags.polygon {
-        // Appended last so a Polygon key widens reach without reordering the
+    if flags.massive {
+        // Appended last so a Massive key widens reach without reordering the
         // providers already serving these capabilities.
-        const POLYGON_CAPS: [Capability; 13] = [
+        const MASSIVE_CAPS: [Capability; 13] = [
             Capability::QUOTE,
             Capability::CHART,
             Capability::OPTIONS,
@@ -197,8 +197,8 @@ fn route_table(
             Capability::FILINGS,
         ];
         for (cap, route) in &mut routes {
-            if POLYGON_CAPS.contains(cap) {
-                route.push(Provider::Polygon);
+            if MASSIVE_CAPS.contains(cap) {
+                route.push(Provider::Massive);
             }
         }
     }
@@ -257,12 +257,13 @@ pub async fn build_providers() -> Result<Arc<finance_query::Providers>, FinanceE
         fmp: keyed_flag("FMP", "FMP_API_KEY"),
         alphavantage: keyed_flag("Alpha Vantage", "ALPHAVANTAGE_API_KEY"),
         fred: keyed_flag("FRED", "FRED_API_KEY"),
-        polygon: keyed_flag("Polygon", "POLYGON_API_KEY"),
+        massive: keyed_flag("Massive", "MASSIVE_API_KEY")
+            || keyed_flag("Massive", "POLYGON_API_KEY"),
     };
     log_routing("Alpha Vantage", "ALPHAVANTAGE_API_KEY", flags.alphavantage);
     log_routing("FMP", "FMP_API_KEY", flags.fmp);
     log_routing("FRED", "FRED_API_KEY", flags.fred);
-    log_routing("Polygon", "POLYGON_API_KEY", flags.polygon);
+    log_routing("Massive", "MASSIVE_API_KEY", flags.massive);
 
     let routes = route_table(flags);
     let mut attempt = 1;
@@ -332,7 +333,7 @@ mod provider_routing_tests {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         assert_eq!(
             route(&routes, Capability::QUOTE),
@@ -396,7 +397,7 @@ mod provider_routing_tests {
             fmp: true,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         assert!(
             route(&routes, Capability::QUOTE)
@@ -431,7 +432,7 @@ mod provider_routing_tests {
             fmp: true,
             alphavantage: true,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let fundamentals = route(&routes, Capability::FUNDAMENTALS).unwrap();
         let position = |p| fundamentals.iter().position(|q| *q == p);
@@ -445,7 +446,7 @@ mod provider_routing_tests {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let serves = |cap, provider| route(&routes, cap).unwrap().contains(&provider);
         assert!(serves(Capability::FUNDAMENTALS, Provider::Finra));
@@ -456,18 +457,18 @@ mod provider_routing_tests {
     }
 
     #[test]
-    fn a_polygon_key_appends_without_reordering() {
+    fn a_massive_key_appends_without_reordering() {
         let keyless = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let keyed = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: true,
+            massive: true,
         });
         for (cap, before) in &keyless {
             let after = route(&keyed, *cap).unwrap();
@@ -475,34 +476,34 @@ mod provider_routing_tests {
                 true => assert_eq!(after, before.as_slice()),
                 false => {
                     assert_eq!(&after[..before.len()], before.as_slice());
-                    assert_eq!(after.last(), Some(&Provider::Polygon));
+                    assert_eq!(after.last(), Some(&Provider::Massive));
                 }
             }
         }
         assert!(
             route(&keyed, Capability::QUOTE)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
     }
 
     #[test]
-    fn polygon_stays_out_of_capabilities_it_does_not_serve() {
+    fn massive_stays_out_of_capabilities_it_does_not_serve() {
         let routes = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: true,
+            massive: true,
         });
         assert!(
             !route(&routes, Capability::MARKET)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
         assert!(
             !route(&routes, Capability::COMMODITIES)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
     }
 }

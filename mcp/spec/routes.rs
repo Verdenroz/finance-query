@@ -678,7 +678,7 @@ fn route_mcp_get_dividends() {}
 )]
 fn route_mcp_get_risk() {}
 
-/// Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.
+/// Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured.
 ///
 /// Implements `tools::FinanceTools::get_filing_sections`.
 #[allow(dead_code)]
@@ -691,7 +691,7 @@ fn route_mcp_get_risk() {}
 )]
 fn route_mcp_get_filing_sections() {}
 
-/// Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.
+/// Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured.
 ///
 /// Implements `tools::FinanceTools::get_risk_factors`.
 #[allow(dead_code)]

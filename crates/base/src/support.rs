@@ -35,7 +35,7 @@ pub mod rate_limiter {
     pub use crate::rate_limiter::*;
 }
 
-/// Streaming machinery shared by the Yahoo, Polygon and facade streams.
+/// Streaming machinery shared by the Yahoo, Massive and facade streams.
 pub mod streaming {
     /// Provider-neutral stream update types.
     pub mod update {
@@ -50,17 +50,17 @@ pub mod streaming {
         pub use crate::streaming::handle::*;
     }
     /// Order-book update types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod book {
         pub use crate::streaming::book::*;
     }
     /// Options-chain update types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod options {
         pub use crate::streaming::options::*;
     }
     /// Trade tick types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod trades {
         pub use crate::streaming::trades::*;
     }

@@ -54,7 +54,7 @@ pub async fn get_fails_to_deliver(
 }
 
 /// Sectioned text of one filing, via `Capability::FILINGS` (EDGAR,
-/// best-effort HTML extraction; Polygon when configured). Not cached — keyed
+/// best-effort HTML extraction; Massive when configured). Not cached — keyed
 /// by accession number, which is already effectively unique per call.
 pub async fn get_filing_sections(
     providers: &Arc<Providers>,
@@ -70,7 +70,7 @@ pub async fn get_filing_sections(
 }
 
 /// Risk factors extracted from a symbol's SEC filings, via
-/// `Capability::FILINGS` (EDGAR, best-effort HTML extraction; Polygon when
+/// `Capability::FILINGS` (EDGAR, best-effort HTML extraction; Massive when
 /// configured).
 pub async fn get_risk_factors(
     cache: &Cache,

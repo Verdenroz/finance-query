@@ -9,7 +9,7 @@
     finance-query = { version = "...", features = ["fred"] }
     ```
 
-The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Polygon fallbacks, and is keyed by a series ID string.
+The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Massive fallbacks, and is keyed by a series ID string.
 
 ## Getting a Handle
 

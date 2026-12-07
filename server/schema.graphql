@@ -3914,7 +3914,7 @@ type GqlTicker {
 	): GqlFailToDeliverConnection!
 	"""
 	Sectioned text of one filing by accession number. Routes through EDGAR
-	(best-effort HTML extraction) or Polygon when configured.
+	(best-effort HTML extraction) or Massive when configured.
 	"""
 	filingSections(
 		"""
@@ -3928,7 +3928,7 @@ type GqlTicker {
 	): [GqlFilingSection!]!
 	"""
 	Risk factors extracted from this symbol's SEC filings. Routes through
-	EDGAR (best-effort HTML extraction) or Polygon when configured.
+	EDGAR (best-effort HTML extraction) or Massive when configured.
 	"""
 	riskFactors: [GqlRiskFactor!]!
 	"""

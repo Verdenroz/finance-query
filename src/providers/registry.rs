@@ -7,10 +7,10 @@ use super::*;
 /// A provider appears at most once; `registry_has_no_duplicate_ids` enforces it.
 pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
     (Provider::Yahoo, yahoo_factory),
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     plain!(
-        Provider::Polygon,
-        finance_query_polygon::providers::polygon::PolygonProvider
+        Provider::Massive,
+        finance_query_massive::providers::massive::MassiveProvider
     ),
     #[cfg(feature = "fmp")]
     plain!(

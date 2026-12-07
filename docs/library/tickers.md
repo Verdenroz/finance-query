@@ -117,15 +117,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 quotes fetched: 2
 ```
 
-With multiple providers enabled (e.g. `polygon` feature), route capabilities to specific providers:
+With multiple providers enabled (e.g. `massive` feature), route capabilities to specific providers:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;

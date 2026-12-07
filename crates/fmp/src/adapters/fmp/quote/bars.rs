@@ -153,7 +153,7 @@ fn minute_bars(
         .collect()
 }
 
-/// Daily bars are stamped at midnight New York time, as Polygon stamps them.
+/// Daily bars are stamped at midnight New York time, as Massive stamps them.
 fn daily_bars(
     rows: Vec<HistoricalPriceDTO>,
     first: NaiveDate,

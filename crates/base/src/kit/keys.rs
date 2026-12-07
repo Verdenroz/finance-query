@@ -138,12 +138,12 @@ mod tests {
 
     #[tokio::test]
     async fn an_explicit_budget_sets_the_shared_rate_and_the_default_never_lowers_it() {
-        let paid = shared_limiter("polygon", "explicit-budget", 0.1, Some(100.0));
-        let unset = shared_limiter("polygon", "explicit-budget", 0.1, None);
+        let paid = shared_limiter("massive", "explicit-budget", 0.1, Some(100.0));
+        let unset = shared_limiter("massive", "explicit-budget", 0.1, None);
         assert!(Arc::ptr_eq(&paid, &unset));
         assert!(unset.available_estimate().unwrap() > 50.0);
 
-        let lowered = shared_limiter("polygon", "explicit-budget", 0.1, Some(1.0));
+        let lowered = shared_limiter("massive", "explicit-budget", 0.1, Some(1.0));
         assert!(Arc::ptr_eq(&paid, &lowered));
         assert!(paid.available_estimate().unwrap() <= 1.0);
         paid.acquire().await;
@@ -153,7 +153,7 @@ mod tests {
                 .is_err()
         );
 
-        shared_limiter("polygon", "explicit-budget", 0.1, Some(1000.0));
+        shared_limiter("massive", "explicit-budget", 0.1, Some(1000.0));
         tokio::time::timeout(Duration::from_millis(50), unset.acquire())
             .await
             .unwrap();
@@ -182,7 +182,7 @@ mod tests {
     async fn a_scope_publishes_its_own_keys() {
         scope(map(&[("fmp", "abc")]), async {
             assert_eq!(scoped_key("fmp").map(|k| k.api_key), Some("abc".into()));
-            assert!(scoped_key("polygon").is_none());
+            assert!(scoped_key("massive").is_none());
         })
         .await;
     }
@@ -222,8 +222,8 @@ mod tests {
         let first = ScopedKey::new("shared".into(), Duration::from_secs(30));
         let second = ScopedKey::new("shared".into(), Duration::from_secs(30));
         assert!(Arc::ptr_eq(
-            &first.limiter("polygon", 5.0),
-            &second.limiter("polygon", 5.0)
+            &first.limiter("massive", 5.0),
+            &second.limiter("massive", 5.0)
         ));
     }
 

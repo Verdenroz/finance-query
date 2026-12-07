@@ -1685,9 +1685,9 @@ dependencies = [
  "finance-query-fred",
  "finance-query-gdelt",
  "finance-query-kraken",
+ "finance-query-massive",
  "finance-query-nasdaq",
  "finance-query-openfigi",
- "finance-query-polygon",
  "finance-query-types",
  "finance-query-wikipedia",
  "finance-query-worldbank",
@@ -2011,6 +2011,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-massive"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+ "tracing",
+]
+
+[[package]]
 name = "finance-query-mcp"
 version = "3.4.0"
 dependencies = [
@@ -2061,24 +2079,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "tracing",
-]
-
-[[package]]
-name = "finance-query-polygon"
-version = "3.4.0"
-dependencies = [
- "async-trait",
- "chrono",
- "const_format",
- "finance-query-base",
- "futures",
- "mockito",
- "reqwest 0.13.5",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite 0.28.0",
  "tracing",
 ]
 

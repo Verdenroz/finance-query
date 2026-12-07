@@ -244,7 +244,7 @@ impl Providers {
     ///
     /// Routes cross-market snapshots through
     /// [`Capability::QUOTE`](crate::Capability::QUOTE). Needs a provider whose
-    /// snapshot endpoint spans asset classes, currently Polygon alone.
+    /// snapshot endpoint spans asset classes, currently Massive alone.
     ///
     /// Compiled in unconditionally. With no built-in provider for this
     /// capability, register one with [`ProvidersBuilder::with_adapter`] or
