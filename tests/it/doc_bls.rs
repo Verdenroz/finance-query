@@ -10,7 +10,7 @@
 
 #![cfg(feature = "bls")]
 
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, Provider, Providers, SeriesFrequency};
 
 #[test]
 fn bls_provider_id_round_trips() {
@@ -42,7 +42,7 @@ async fn cpi_series_is_monthly_and_chronological() {
     let series = providers.economic("CUUR0000SA0").series().await.unwrap();
 
     assert_eq!(series.series_id, "CUUR0000SA0");
-    assert_eq!(series.frequency.as_deref(), Some("Monthly"));
+    assert_eq!(series.frequency, Some(SeriesFrequency::Monthly));
     assert!(!series.observations.is_empty());
     assert!(
         series

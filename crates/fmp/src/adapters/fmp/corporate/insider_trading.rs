@@ -176,7 +176,7 @@ fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
             .transaction_type
             .as_deref()
             .and_then(|t| t.split('-').next())
-            .map(str::to_string),
+            .and_then(|c| c.parse().ok()),
         url: dto.link,
         transaction_date: dto.transaction_date,
         shares: dto.securities_transacted,
@@ -207,7 +207,7 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         last_name: dto.last_name,
         office: dto.office,
         district: dto.district,
-        trade_type: dto.trade_type,
+        trade_type: dto.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
         amount_high,
         amount: dto.amount,
@@ -250,6 +250,7 @@ pub async fn fetch_fails_to_deliver_response(symbol: &str) -> Result<Vec<FailToD
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::filings::{TradeType, TransactionCode};
 
     #[test]
     fn maps_insider_trade_fields() {
@@ -270,7 +271,7 @@ mod tests {
         let out = to_insider_trade(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.insider_name.as_deref(), Some("Cook Timothy D"));
-        assert_eq!(out.transaction_code.as_deref(), Some("S"));
+        assert_eq!(out.transaction_code, Some(TransactionCode::Sale));
         assert_eq!(out.shares, Some(50000.0));
         assert_eq!(out.shares_owned_after, Some(3200000.0));
         assert_eq!(out.officer_title.as_deref(), Some("officer"));
@@ -294,7 +295,7 @@ mod tests {
 
         let out = to_congressional_trade(dto);
         assert_eq!(out.last_name.as_deref(), Some("Doe"));
-        assert_eq!(out.trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(out.trade_type, Some(TradeType::Purchase));
         assert_eq!(out.amount.as_deref(), Some("$1,001 - $15,000"));
     }
 

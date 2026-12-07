@@ -390,10 +390,10 @@ type GqlCoinQuote {
 	id: String!
 	symbol: String!
 	name: String!
-	currentPrice: Float
+	price: Float
 	marketCap: Float
-	priceChangePercentage24H: Float
-	totalVolume: Float
+	changePercent24h: Float
+	volume24h: Float
 	circulatingSupply: Float
 	image: String
 	marketCapRank: Int
@@ -1532,7 +1532,7 @@ type GqlGlobalCryptoStats {
 	totalVolumeUsd: Float
 	btcDominance: Float
 	ethDominance: Float
-	marketCapChangePercentage24HUsd: Float
+	marketCapChangePercent24hUsd: Float
 }
 
 type GqlGradeChange {
@@ -4157,8 +4157,8 @@ type GqlTreasuryAuction {
 	maturityDate: String!
 	reopening: Boolean
 	auctionFormat: String
-	intRate: Float
-	offeringAmt: Float
+	interestRate: Float
+	offeringAmount: Float
 	totalTendered: Float
 	totalAccepted: Float
 	bidToCoverRatio: Float
@@ -4352,7 +4352,7 @@ type GqlUnknownEvent {
 }
 
 """
-A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms.
 """
 type GqlUpcomingAuction {
@@ -4361,7 +4361,7 @@ type GqlUpcomingAuction {
 	securityTerm: String!
 	cusip: String!
 	reopening: Boolean
-	offeringAmt: Float
+	offeringAmount: Float
 	announcementDate: String!
 	auctionDate: String!
 	issueDate: String!
@@ -4916,7 +4916,7 @@ type QueryRoot {
 	"""
 	treasuryAuctions(
 		"""
-		Security class filter (Bill, Note, Bond, ...)
+		Comma-separated security classes (Bill, Note, Bond, CMB)
 		"""
 		securityType: String,
 		"""

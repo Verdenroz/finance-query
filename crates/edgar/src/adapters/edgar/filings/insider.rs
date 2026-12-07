@@ -32,12 +32,16 @@ fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool
     init!(InsiderTrade {
         security_title: tx.text_at(&["securityTitle", "value"]),
         transaction_date: tx.text_at(&["transactionDate", "value"]),
-        transaction_code: tx.text_at(&["transactionCoding", "transactionCode"]),
-        acquired_disposed: tx.text_at(&[
-            "transactionAmounts",
-            "transactionAcquiredDisposedCode",
-            "value",
-        ]),
+        transaction_code: tx
+            .text_at(&["transactionCoding", "transactionCode"])
+            .and_then(|c| c.parse().ok()),
+        acquired_disposed: tx
+            .text_at(&[
+                "transactionAmounts",
+                "transactionAcquiredDisposedCode",
+                "value",
+            ])
+            .and_then(|a| a.parse().ok()),
         shares: tx
             .number_at(&["transactionAmounts", "transactionShares", "value"])
             .or_else(|| tx.number_at(&["transactionAmounts", "transactionTotalValue", "value"])),
@@ -180,6 +184,7 @@ async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::filings::{AcquiredDisposed, TransactionCode};
 
     const FORM4: &[u8] = br#"<?xml version="1.0"?>
     <ownershipDocument>
@@ -253,16 +258,16 @@ mod tests {
         assert!(!sale.is_derivative);
         assert_eq!(sale.security_title.as_deref(), Some("Common Stock"));
         assert_eq!(sale.transaction_date.as_deref(), Some("2024-04-01"));
-        assert_eq!(sale.transaction_code.as_deref(), Some("S"));
-        assert_eq!(sale.acquired_disposed.as_deref(), Some("D"));
+        assert_eq!(sale.transaction_code, Some(TransactionCode::Sale));
+        assert_eq!(sale.acquired_disposed, Some(AcquiredDisposed::Disposed));
         assert_eq!(sale.shares, Some(511_000.0));
         assert_eq!(sale.price_per_share, Some(170.1234));
         assert_eq!(sale.shares_owned_after, Some(3_280_000.0));
 
         let exercise = &trades[1];
         assert!(exercise.is_derivative);
-        assert_eq!(exercise.transaction_code.as_deref(), Some("M"));
-        assert_eq!(exercise.acquired_disposed.as_deref(), Some("A"));
+        assert_eq!(exercise.transaction_code, Some(TransactionCode::Exercise));
+        assert_eq!(exercise.acquired_disposed, Some(AcquiredDisposed::Acquired));
         assert_eq!(exercise.price_per_share, None);
     }
 

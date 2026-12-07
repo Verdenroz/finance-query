@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::adapters::polygon::build_client;
 use crate::error::{FinanceError, Result};
+use crate::models::quote::MarketState;
 use crate::models::quote::snapshot::{AssetClass, MarketSnapshot};
 
 /// Polygon caps `ticker.any_of` at 250 symbols per request.
@@ -132,13 +133,23 @@ fn parse_asset_class(raw: Option<&str>) -> Option<AssetClass> {
     }
 }
 
+fn parse_market_state(raw: Option<&str>) -> Option<MarketState> {
+    match raw? {
+        "open" => Some(MarketState::Regular),
+        "early_trading" => Some(MarketState::Pre),
+        "late_trading" => Some(MarketState::Post),
+        "closed" => Some(MarketState::Closed),
+        _ => None,
+    }
+}
+
 pub(crate) fn to_market_snapshot(dto: UnifiedSnapshotDTO) -> MarketSnapshot {
     let session = dto.session;
     init!(MarketSnapshot {
         symbol: dto.ticker,
         name: dto.name,
         asset_class: parse_asset_class(dto.asset_type.as_deref()),
-        market_status: dto.market_status,
+        market_state: parse_market_state(dto.market_status.as_deref()),
         last_price: dto.last_trade.and_then(|t| t.price),
         bid: dto.last_quote.as_ref().and_then(|q| q.bid),
         ask: dto.last_quote.and_then(|q| q.ask),
@@ -211,6 +222,7 @@ mod tests {
         let out = to_market_snapshot(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.asset_class, Some(AssetClass::Stocks));
+        assert_eq!(out.market_state, Some(MarketState::Closed));
         assert_eq!(out.last_price, Some(227.5));
         assert_eq!(out.bid, Some(227.4));
         assert_eq!(out.ask, Some(227.6));

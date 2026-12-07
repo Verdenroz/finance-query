@@ -246,7 +246,7 @@ assert = ["[].y10 exists"]
 name = "treasury-auctions"
 shape = false
 path = "/v2/treasury/auctions?from=2025-01-01&to=2025-01-31&count=50"
-sometimes = ["[].highYield", "[].intRate", "[].highDiscntRate", "[].highInvestmentRate"]
+sometimes = ["[].highYield", "[].interestRate", "[].highDiscntRate", "[].highInvestmentRate"]
 assert = [
   "#len >= 1",
   "[].cusip exists",
@@ -259,7 +259,7 @@ assert = [
 name = "treasury-auctions-upcoming"
 shape = false
 path = "/v2/treasury/auctions/upcoming"
-sometimes = ["[].offeringAmt"]
+sometimes = ["[].offeringAmount"]
 assert = [
   "#len >= 1",
   "[].cusip exists",

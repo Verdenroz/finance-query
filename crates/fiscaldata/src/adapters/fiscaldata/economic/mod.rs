@@ -5,7 +5,7 @@
 
 use crate::error::{FinanceError, Result};
 use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use crate::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
 
 use super::client::{DATE_FIELD, SeriesQuery};
 use super::models::{FiscalMeta, FiscalRow};
@@ -26,7 +26,7 @@ pub(super) struct CuratedSeries {
     /// only `CURRENCY`/`PERCENTAGE` and so cannot distinguish dollars from
     /// millions of dollars.
     pub units: &'static str,
-    pub frequency: &'static str,
+    pub frequency: SeriesFrequency,
 }
 
 /// The curated catalogue. Every entry is a single value per `record_date`.
@@ -37,7 +37,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "tot_pub_debt_out_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "DEBT_HELD_BY_PUBLIC",
@@ -45,7 +45,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "debt_held_public_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "INTRAGOVERNMENTAL_HOLDINGS",
@@ -53,7 +53,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "intragov_hold_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "AVG_INTEREST_RATE",
@@ -61,7 +61,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "avg_interest_rate_amt",
         filter: Some("security_desc:eq:Total Interest-bearing Debt"),
         units: "Percent",
-        frequency: "Monthly",
+        frequency: SeriesFrequency::Monthly,
     },
     CuratedSeries {
         id: "AVG_INTEREST_RATE_MARKETABLE",
@@ -69,7 +69,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "avg_interest_rate_amt",
         filter: Some("security_desc:eq:Total Marketable"),
         units: "Percent",
-        frequency: "Monthly",
+        frequency: SeriesFrequency::Monthly,
     },
     CuratedSeries {
         id: "OPERATING_CASH_BALANCE",
@@ -77,7 +77,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "open_today_bal",
         filter: Some("account_type:eq:Treasury General Account (TGA) Opening Balance"),
         units: "Millions of US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
 ];
 
@@ -159,7 +159,7 @@ pub(super) fn to_canonical(
 
     let title = meta.labels.get(&value_field).cloned();
     let (units, frequency) = match resolved {
-        Resolved::Curated(c) => (Some(c.units.to_string()), Some(c.frequency.to_string())),
+        Resolved::Curated(c) => (Some(c.units.to_string()), Some(c.frequency)),
         // Nothing better to go on for a passthrough than the column's type.
         Resolved::Passthrough { .. } => (
             meta.data_types.get(&value_field).map(|t| match t.as_str() {

@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::models::filings::CongressionalTrade;
+use crate::models::filings::{CongressionalTrade, TradeType};
 
 use super::super::models::PtrIndexEntry;
 use super::index::parse_us_date;
@@ -29,7 +29,7 @@ use super::index::parse_us_date;
 pub(crate) struct ParsedTransaction {
     pub symbol: Option<String>,
     pub asset_description: String,
-    pub trade_type: Option<String>,
+    pub trade_type: Option<TradeType>,
     pub transaction_date: Option<String>,
     pub amount: Option<String>,
 }
@@ -118,11 +118,11 @@ fn build(head: &str, caps: &regex::Captures<'_>, next: &str) -> ParsedTransactio
     }
 }
 
-fn map_trade_type(code: &str) -> Option<String> {
+fn map_trade_type(code: &str) -> Option<TradeType> {
     match code {
-        "P" => Some("Purchase".to_string()),
-        "S" => Some("Sale".to_string()),
-        "E" => Some("Exchange".to_string()),
+        "P" => Some(TradeType::Purchase),
+        "S" => Some(TradeType::Sale),
+        "E" => Some(TradeType::Exchange),
         _ => None,
     }
 }
@@ -182,7 +182,7 @@ mod tests {
         ]));
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].symbol.as_deref(), Some("AAPL"));
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Purchase));
         assert_eq!(rows[0].transaction_date.as_deref(), Some("2026-08-13"));
         assert_eq!(rows[0].amount.as_deref(), Some("$1,001 - $15,000"));
         assert_eq!(rows[0].asset_description, "Apple Inc. - Common Stock");
@@ -228,7 +228,7 @@ mod tests {
             "$100,000",
         ]));
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Sale"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Sale));
         assert_eq!(rows[0].amount.as_deref(), Some("$50,001 - $100,000"));
         assert_eq!(rows[0].asset_description, "MAI Managed");
     }
@@ -253,7 +253,7 @@ mod tests {
         let rows = parse_transactions(&lines(&[
             "Treasury Bill (3-month, matures P 08/18/2025 08/18/2025 $1,001 - $15,000",
         ]));
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Purchase));
     }
 
     #[test]

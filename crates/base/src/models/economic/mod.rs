@@ -7,8 +7,10 @@ use serde::{Deserialize, Serialize};
 
 mod auctions;
 mod catalog;
+mod enums;
 pub use auctions::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 pub use catalog::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
+pub use enums::{SeriesFrequency, TreasurySecurityType};
 
 /// A provider-agnostic economic data series with metadata.
 ///
@@ -24,8 +26,8 @@ pub struct EconomicSeries {
     pub title: Option<String>,
     /// Unit of measurement (e.g., `"Billions of Dollars"`, `"Percent"`)
     pub units: Option<String>,
-    /// Reporting frequency (e.g., `"Annual"`, `"Monthly"`)
-    pub frequency: Option<String>,
+    /// Reporting frequency
+    pub frequency: Option<SeriesFrequency>,
     /// Chronologically ordered observations
     pub observations: Vec<MacroObservation>,
 }

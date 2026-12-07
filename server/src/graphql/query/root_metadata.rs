@@ -346,9 +346,8 @@ impl RootMetadataQuery {
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Security class filter (Bill, Note, Bond, ...)")] security_type: Option<
-            String,
-        >,
+        #[graphql(desc = "Comma-separated security classes (Bill, Note, Bond, CMB)")]
+        security_type: Option<String>,
         #[graphql(desc = "Security term filter, e.g. 13-Week")] security_term: Option<String>,
         #[graphql(desc = "Earliest auction date to include (YYYY-MM-DD)")] from: Option<String>,
         #[graphql(desc = "Latest auction date to include (YYYY-MM-DD)")] to: Option<String>,
@@ -365,7 +364,11 @@ impl RootMetadataQuery {
         let mut query =
             finance_query::TreasuryAuctionQuery::new().dates(from.as_deref(), to.as_deref());
         if let Some(security_type) = security_type {
-            query = query.security_type(security_type);
+            query = query.security_types(
+                security_type
+                    .split(',')
+                    .map(|t| t.trim().parse().unwrap_or_default()),
+            );
         }
         if let Some(security_term) = security_term {
             query = query.security_term(security_term);
