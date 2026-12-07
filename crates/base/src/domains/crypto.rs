@@ -77,7 +77,7 @@ impl CryptoCoin {
     /// (`providers.crypto("BTC")`); coins identified by a CoinGecko id should
     /// route `Capability::CHART` to a crypto-aware provider.
     ///
-    /// With the `crypto` feature, `.route(Capability::CHART,
+    /// With the `coingecko` feature, `.route(Capability::CHART,
     /// [Provider::CoinGecko])` serves history keylessly by coin id. CoinGecko
     /// picks its own bar granularity from the requested range, so `interval` is
     /// advisory there, and its OHLC endpoint carries no volume — those candles

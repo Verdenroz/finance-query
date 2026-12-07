@@ -45,7 +45,7 @@ pub struct CryptoQuote {
 /// A cryptocurrency quote from CoinGecko.
 ///
 /// Obtain via `crypto::coins` or `crypto::coin`.
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

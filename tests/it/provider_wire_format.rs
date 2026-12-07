@@ -33,7 +33,7 @@ fn congress_trades_serializes_as_its_id() {
     assert_eq!(Provider::CongressTrades.as_str(), "congresstrades");
 }
 
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[test]
 fn defillama_serializes_as_its_id() {
     assert_eq!(json(Provider::DefiLlama), "\"defillama\"");

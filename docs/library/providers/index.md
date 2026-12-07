@@ -23,7 +23,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 | **Massive** | `massive` | 5 req/sec | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
 | **FMP** | `fmp` | 250 req/day | `FMP_API_KEY` |
 | **Alpha Vantage** | `alphavantage` | 25 req/day | `ALPHAVANTAGE_API_KEY` |
-| **CoinGecko** | `crypto` | 30 req/min | *(keyless)* |
+| **CoinGecko** | `coingecko` | 30 req/min | *(keyless)* |
 | **FRED** | `fred` | 120 req/min | `FRED_API_KEY` |
 | **World Bank** | `worldbank` | Keyless | *(keyless)* |
 | **US Treasury FiscalData** | `fiscaldata` | Keyless | *(keyless)* |
@@ -33,7 +33,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 | **Kraken** | `kraken` | Keyless | *(keyless)* |
 | **FINRA** | `finra` | Keyless (non-commercial) | *(keyless)* |
 | OpenFIGI *(not provider-routed)* | `openfigi` | Keyless 25 req/min | `OPENFIGI_API_KEY` *(optional)* |
-| **DefiLlama** | `defi` | Keyless | *(keyless)* |
+| **DefiLlama** | `defillama` | Keyless | *(keyless)* |
 | **GDELT DOC 2.0** | `gdelt` | Keyless (~1 req/5s) | *(keyless)* |
 | **CFTC** | `cftc` | Keyless | *(keyless)* |
 | **Congressional Trades (House/Senate)** | `housetrades` and/or `senatetrades` | Keyless | *(keyless)* |

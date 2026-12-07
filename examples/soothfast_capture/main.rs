@@ -15,9 +15,9 @@ mod block_docs_library_backtesting_1;
 mod block_docs_library_commodities_1;
 mod block_docs_library_configuration_1;
 mod block_docs_library_configuration_2;
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 mod block_docs_library_crypto_1;
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 mod block_docs_library_crypto_2;
 #[cfg(feature = "dataframe")]
 mod block_docs_library_dataframe_1;
@@ -173,13 +173,13 @@ fn main() -> ExitCode {
             "docs_library_commodities_1" => run(block_docs_library_commodities_1::main),
             "docs_library_configuration_1" => run(block_docs_library_configuration_1::main),
             "docs_library_configuration_2" => run(block_docs_library_configuration_2::main),
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             "docs_library_crypto_1" => run(block_docs_library_crypto_1::main),
-            #[cfg(not(feature = "crypto"))]
+            #[cfg(not(feature = "coingecko"))]
             "docs_library_crypto_1" => exit(CAPTURE_DISABLED, &id),
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             "docs_library_crypto_2" => run(block_docs_library_crypto_2::main),
-            #[cfg(not(feature = "crypto"))]
+            #[cfg(not(feature = "coingecko"))]
             "docs_library_crypto_2" => exit(CAPTURE_DISABLED, &id),
             #[cfg(feature = "dataframe")]
             "docs_library_dataframe_1" => run(block_docs_library_dataframe_1::main),

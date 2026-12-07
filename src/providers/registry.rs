@@ -22,7 +22,7 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::AlphaVantage,
         finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider
     ),
-    #[cfg(feature = "crypto")]
+    #[cfg(feature = "coingecko")]
     plain!(
         Provider::CoinGecko,
         finance_query_coingecko::providers::coingecko::CoinGeckoProvider
@@ -67,7 +67,7 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::Finra,
         finance_query_finra::providers::finra::FinraProvider
     ),
-    #[cfg(feature = "defi")]
+    #[cfg(feature = "defillama")]
     plain!(
         Provider::DefiLlama,
         finance_query_defillama::providers::defillama::DefiLlamaProvider

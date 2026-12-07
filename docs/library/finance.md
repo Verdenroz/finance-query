@@ -1093,7 +1093,7 @@ BRL: BRL
 - [Ticker API](ticker.md) - Symbol-specific operations
 - [Batch Tickers](tickers.md) - Efficient multi-symbol operations
 - [FRED & Treasury](providers/fred.md) - Macro-economic data (requires `fred` feature)
-- [Crypto](providers/coingecko.md) - CoinGecko cryptocurrency data (requires `crypto` feature)
+- [Crypto](providers/coingecko.md) - CoinGecko cryptocurrency data (requires `coingecko` feature)
 - [Feeds](feeds.md) - RSS/Atom news aggregation
 - [DataFrame Support](dataframe.md) - Convert responses to Polars DataFrames for analysis
 - [Configuration](configuration.md) - Regional settings and network options

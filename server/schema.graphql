@@ -1523,7 +1523,7 @@ type GqlFuturesQuote {
 }
 
 """
-Mirrors `finance_query::crypto::GlobalCryptoStats`.
+Mirrors `finance_query::coingecko::GlobalCryptoStats`.
 """
 type GqlGlobalCryptoStats {
 	activeCryptocurrencies: Int
@@ -3647,7 +3647,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
+Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
 discovery shape, here populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
@@ -4254,7 +4254,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
+Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
 same no-serde-rename rule as [`GqlCoinQuote`].
 """
 type GqlTrendingCoin {

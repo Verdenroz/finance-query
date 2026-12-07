@@ -591,7 +591,7 @@ fn id_for(provider: Provider) -> &'static str {
         Provider::Fmp => "fmp",
         #[cfg(feature = "alphavantage")]
         Provider::AlphaVantage => "alphavantage",
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Provider::CoinGecko => "coingecko",
         #[cfg(feature = "fred")]
         Provider::Fred => "fred",
@@ -609,7 +609,7 @@ fn id_for(provider: Provider) -> &'static str {
         Provider::Kraken => "kraken",
         #[cfg(feature = "finra")]
         Provider::Finra => "finra",
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Provider::DefiLlama => "defillama",
         #[cfg(feature = "gdelt")]
         Provider::Gdelt => "gdelt",
@@ -637,7 +637,7 @@ fn every_variant_has_its_serialized_form_pinned() {
         + cfg!(feature = "massive") as usize
         + cfg!(feature = "fmp") as usize
         + cfg!(feature = "alphavantage") as usize
-        + cfg!(feature = "crypto") as usize
+        + cfg!(feature = "coingecko") as usize
         + cfg!(feature = "fred") as usize
         + cfg!(feature = "worldbank") as usize
         + cfg!(feature = "fiscaldata") as usize
@@ -646,7 +646,7 @@ fn every_variant_has_its_serialized_form_pinned() {
         + cfg!(feature = "binance") as usize
         + cfg!(feature = "kraken") as usize
         + cfg!(feature = "finra") as usize
-        + cfg!(feature = "defi") as usize
+        + cfg!(feature = "defillama") as usize
         + cfg!(feature = "gdelt") as usize
         + cfg!(feature = "cftc") as usize
         + cfg!(feature = "nasdaq") as usize

@@ -3,15 +3,15 @@
 #![allow(unused)]
 
 // line 20: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_20() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let top = crypto::coins("usd", 10).await?;
+        let top = coingecko::coins("usd", 10).await?;
         assert!(!top.is_empty(), "should return coins");
         assert!(top.len() <= 10);
 
@@ -29,15 +29,15 @@ fn doc_block_line_20() {
 }
 
 // line 49: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_49() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let btc = crypto::coin("bitcoin", "usd").await?;
+        let btc = coingecko::coin("bitcoin", "usd").await?;
         assert_eq!(btc.id, "bitcoin");
         assert_eq!(btc.symbol.to_uppercase(), "BTC");
         let price = btc.price.unwrap_or(0.0);
@@ -48,7 +48,7 @@ fn doc_block_line_49() {
 }
 
 // line 139: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_139() {
@@ -68,7 +68,7 @@ fn doc_block_line_139() {
 }
 
 // line 161: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_161() {

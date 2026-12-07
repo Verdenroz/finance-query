@@ -23,8 +23,8 @@ pub enum Provider {
     /// Alpha Vantage (requires `alphavantage` feature).
     #[cfg(feature = "alphavantage")]
     AlphaVantage,
-    /// CoinGecko cryptocurrency data (requires `crypto` feature).
-    #[cfg(feature = "crypto")]
+    /// CoinGecko cryptocurrency data (requires `coingecko` feature).
+    #[cfg(feature = "coingecko")]
     CoinGecko,
     /// FRED economic data (requires `fred` feature).
     #[cfg(feature = "fred")]
@@ -51,8 +51,8 @@ pub enum Provider {
     /// FINRA daily short-sale volume (requires `finra` feature, keyless).
     #[cfg(feature = "finra")]
     Finra,
-    /// DefiLlama DeFi TVL data (requires `defi` feature, keyless).
-    #[cfg(feature = "defi")]
+    /// DefiLlama DeFi TVL data (requires `defillama` feature, keyless).
+    #[cfg(feature = "defillama")]
     DefiLlama,
     /// GDELT DOC 2.0 global news search (requires `gdelt` feature, keyless).
     #[cfg(feature = "gdelt")]
@@ -107,7 +107,7 @@ impl Provider {
             "fmp" => Some(Self::Fmp),
             #[cfg(feature = "alphavantage")]
             "alphavantage" => Some(Self::AlphaVantage),
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             "coingecko" => Some(Self::CoinGecko),
             #[cfg(feature = "fred")]
             "fred" => Some(Self::Fred),
@@ -125,7 +125,7 @@ impl Provider {
             "kraken" => Some(Self::Kraken),
             #[cfg(feature = "finra")]
             "finra" => Some(Self::Finra),
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             "defillama" => Some(Self::DefiLlama),
             #[cfg(feature = "gdelt")]
             "gdelt" => Some(Self::Gdelt),
@@ -162,7 +162,7 @@ impl Provider {
             Self::Fmp => "fmp",
             #[cfg(feature = "alphavantage")]
             Self::AlphaVantage => "alphavantage",
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => "coingecko",
             #[cfg(feature = "fred")]
             Self::Fred => "fred",
@@ -180,7 +180,7 @@ impl Provider {
             Self::Kraken => "kraken",
             #[cfg(feature = "finra")]
             Self::Finra => "finra",
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => "defillama",
             #[cfg(feature = "gdelt")]
             Self::Gdelt => "gdelt",
@@ -207,7 +207,7 @@ impl Provider {
         Self::Fmp,
         #[cfg(feature = "alphavantage")]
         Self::AlphaVantage,
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Self::CoinGecko,
         #[cfg(feature = "fred")]
         Self::Fred,
@@ -225,7 +225,7 @@ impl Provider {
         Self::Kraken,
         #[cfg(feature = "finra")]
         Self::Finra,
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Self::DefiLlama,
         #[cfg(feature = "gdelt")]
         Self::Gdelt,
@@ -319,7 +319,7 @@ impl Provider {
                     | Capability::COMMODITIES
                     | Capability::FILINGS
             }
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => Capability::CHART | Capability::DISCOVERY | Capability::CRYPTO,
             #[cfg(feature = "fred")]
             Self::Fred => Capability::ECONOMIC | Capability::CALENDAR,
@@ -337,7 +337,7 @@ impl Provider {
             Self::Kraken => Capability::CHART | Capability::CRYPTO,
             #[cfg(feature = "finra")]
             Self::Finra => Capability::FUNDAMENTALS,
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => Capability::CRYPTO,
             #[cfg(feature = "gdelt")]
             Self::Gdelt => Capability::CORPORATE | Capability::CRYPTO | Capability::FOREX,
