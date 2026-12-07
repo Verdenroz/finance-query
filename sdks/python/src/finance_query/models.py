@@ -398,10 +398,7 @@ any per-symbol fetch errors."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlCoinQuote:
-    """A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-which has no serde rename of its own (plain snake_case JSON keys) — must
-not rename for deserialization either, even though GraphQL field names
-are camelCase."""
+    """A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`."""
 
     id: str
     name: str
@@ -456,9 +453,7 @@ class GqlCommodityQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlCompanyProfile:
-    """Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::CompanyProfile`."""
 
     active: bool | None = None
     asset_type: str | None = None
@@ -493,9 +488,7 @@ camelCase."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlCongressionalTrade:
-    """Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-its own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::CongressionalTrade`."""
 
     amount: str | None = None
     amount_high: float | None = None
@@ -940,9 +933,7 @@ class GqlFactDataPoint:
 
 @dataclasses.dataclass(frozen=True)
 class GqlFailToDeliver:
-    """Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::FailToDeliver`."""
 
     date: str | None = None
     description: str | None = None
@@ -974,8 +965,7 @@ class GqlFeedEntry:
 
 @dataclasses.dataclass(frozen=True)
 class GqlFibonacciLevels:
-    """Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-rename of its own (plain snake_case keys)."""
+    """Mirrors `finance_query::indicators::FibonacciLevels`."""
 
     level236: float | None = None
     level382: float | None = None
@@ -2507,10 +2497,7 @@ class GqlRatingConsensus:
 @dataclasses.dataclass(frozen=True)
 class GqlRecommendation:
     """Similar-stock recommendations for one symbol, mirroring
-`finance_query::Recommendation`, which has no serde rename of its own
-(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps
-deserialization accepting those keys while `rename_all` documents the
-camelCase names GraphQL actually puts on the wire."""
+`finance_query::Recommendation`."""
 
     recommendations: list[GqlSimilarSymbol]
     symbol: str
@@ -3425,8 +3412,7 @@ rate on a given date are `null`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlTrendingCoin:
-    """Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
-same no-serde-rename rule as [`GqlCoinQuote`]."""
+    """Mirrors `finance_query::coingecko::TrendingCoin`."""
 
     id: str | None = None
     market_cap_rank: int | None = None
@@ -3515,8 +3501,7 @@ class GqlWord:
 
 @dataclasses.dataclass(frozen=True)
 class GqlZigZagPoint:
-    """Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-rename of its own (plain snake_case keys)."""
+    """Mirrors `finance_query::indicators::ZigZagPoint`."""
 
     index: int | None = None
     is_high: bool | None = None
