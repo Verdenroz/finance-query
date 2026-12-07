@@ -25,13 +25,14 @@ tool set and tool names are unchanged.
   `trailing_stop_pct` become `*_rate`, `position_size_pct` becomes
   `position_size_fraction`, and the sizing `risk_pct` and `target_vol_pct`
   become `risk_fraction` and `target_vol`. Values are unchanged (#914).
-- **`run_backtest` results are fractions.** `total_return_pct`,
-  `annualized_return_pct`, `avg_trade_return_pct`, `avg_win_pct`,
-  `avg_loss_pct` and `return_pct` are `total_return`, `annualized_return`,
-  `avg_trade_return`, `avg_win_return`, `avg_loss_return` and `net_return`,
-  with values 100 times smaller. `max_drawdown_pct`, `drawdown_pct` and
-  `time_in_market_pct` are `max_drawdown`, `drawdown` and `time_in_market`
-  with the same values (#741).
+- **`run_backtest` results are fractions with camelCase keys.**
+  `total_return_pct`, `annualized_return_pct`, `avg_trade_return_pct`,
+  `avg_win_pct`, `avg_loss_pct` and `return_pct` are `totalReturn`,
+  `annualizedReturn`, `avgTradeReturn`, `avgWinReturn`, `avgLossReturn` and
+  `netReturn`, with values 100 times smaller. `max_drawdown_pct`,
+  `drawdown_pct` and `time_in_market_pct` are `maxDrawdown`, `drawdown` and
+  `timeInMarket` with the same values. Every other key in the metrics,
+  trades and equity points is camelCase too (#741, #991).
 - **`get_quote`, `get_company_profile`, `search`, `lookup` and `screener`
   results drop Yahoo's casing**, with the same renames as the REST API:
   `averageDailyVolume10d`, `gmtOffsetMs`, `firstTradeDate`, `sectorDisplay`,
@@ -46,6 +47,23 @@ tool set and tool names are unchanged.
 - **Volume in candles and quotes is a float** (`1234.0`) (#808, #904).
 - **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
   `dividendYield`: `0.46` becomes `0.0046` (#949).
+- **The 52-week change fields are renamed.** `fiftyTwoWeekChange` and
+  `SandP52WeekChange` are `fiftyTwoWeekChangePercent` and
+  `sp500FiftyTwoWeekChangePercent`, in percent points (#904).
+- **`quoteType` is spelled one way.** `lookup` returns `EQUITY` where it
+  returned `equity`. A `quoteType` or `marketState` the server does not
+  know is `UNKNOWN` (#960).
+- **`get_crypto` keys follow the library.** `currentPrice`,
+  `priceChangePercentage24H` and `totalVolume` are `price`,
+  `changePercent24h` and `volume24h`, and the global
+  `marketCapChangePercentage24HUsd` is `marketCapChangePercent24hUsd`
+  (#988).
+- **`get_treasury_auctions` keys are spelled out.** `intRate` and
+  `offeringAmt` are `interestRate` and `offeringAmount` (#988).
+- **Polygon.io is named Massive.** A `provider` value in a result is
+  `massive`, and the server reads `MASSIVE_API_KEY`, then
+  `POLYGON_API_KEY` (#989).
+- **Error messages name providers by id** (`fred`, not `FRED`) (#926).
 
 ### Fixed
 

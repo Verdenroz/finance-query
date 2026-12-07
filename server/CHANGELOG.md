@@ -95,6 +95,21 @@ read the renamed fields must update; none are aliased.
   becomes `0.0046` (#949).
 - **Error messages name providers by id** (`fred`, not `FRED`). Status
   codes and GraphQL error codes are unchanged (#926).
+- **Crypto keys follow the library.** On `/v2/crypto/coins` and the
+  GraphQL coin types, `currentPrice`, `priceChangePercentage24H` and
+  `totalVolume` are `price`, `changePercent24h` and `volume24h`. On
+  `/v2/crypto/global`, `marketCapChangePercentage24HUsd` is
+  `marketCapChangePercent24hUsd` (#988).
+- **Treasury auction keys are spelled out.** `intRate` and `offeringAmt`
+  are `interestRate` and `offeringAmount`. `securityType` still takes a
+  comma-separated list, and a value that is not a security type is a 400
+  (#988).
+- **Polygon.io is named Massive.** The provider id in responses is
+  `massive`, and a `provider` parameter accepts `massive` or `polygon`.
+  The server reads `MASSIVE_API_KEY`, then `POLYGON_API_KEY`, so a
+  deployment that sets the old variable keeps working (#989).
+- **Cache keys carry a format segment** (`v2:f4:`), so entries written by a
+  3.x server are never read after a deploy (#991).
 
 ### Fixed
 
