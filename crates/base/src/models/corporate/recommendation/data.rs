@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Ticker::recommendations()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 pub struct Recommendation {
     /// Symbol that was queried
     pub symbol: String,

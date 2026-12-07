@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Response wrapper for recommendations endpoint
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct RecommendationResponse {
     /// Finance container
@@ -15,6 +16,7 @@ pub struct RecommendationResponse {
 
 /// Finance container for recommendations
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct RecommendationFinance {
     /// Recommendation results

@@ -23,6 +23,7 @@ use super::signal::SignalDirection;
 /// Point on the equity curve
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(finance_query_types::ToDataFrame),
@@ -43,6 +44,7 @@ pub struct EquityPoint {
 /// Record of a generated signal (for analysis)
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SignalRecord {
     /// Timestamp when signal was generated
     pub timestamp: i64,
@@ -67,6 +69,7 @@ pub struct SignalRecord {
 /// Complete backtest result
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BacktestResult {
     /// Symbol that was backtested
     pub symbol: String,

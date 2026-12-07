@@ -9,7 +9,7 @@ fn calendar_event_frame() {
         {"timestamp": 1700000000, "date": "2023-11-14", "symbol": "AAPL",
          "event": {"type": "ex_dividend", "amount": 0.24}},
         {"timestamp": 1700086400, "date": "2023-11-15", "symbol": null,
-         "event": {"type": "options_expiration", "contract_count": null}}
+         "event": {"type": "options_expiration", "contractCount": null}}
     ]))
     .unwrap();
     let df = CalendarEvent::vec_to_dataframe(&events).unwrap();
@@ -80,8 +80,8 @@ fn market_entry_frame() {
 fn market_entry_frame_expands_the_payload() {
     let entries: Vec<MarketCalendarEntry> = serde_json::from_value(json!([
         {"symbol": "AAPL", "date": "2026-07-30", "detail": {
-            "type": "earnings", "eps": 1.5, "time": "amc", "fiscal_date_ending": "2026-06-30",
-            "company": "Apple", "estimate_count": 30}},
+            "type": "earnings", "eps": 1.5, "time": "amc", "fiscalDateEnding": "2026-06-30",
+            "company": "Apple", "estimateCount": 30}},
         {"symbol": "XYZ", "date": "2026-08-01", "detail": {
             "type": "ipo", "company": "Xyz", "shares": 10.0}},
         {"symbol": null, "date": "2026-08-02", "detail": {"type": "split", "numerator": 2.0}}

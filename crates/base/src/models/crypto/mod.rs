@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 /// `.quote()`. Supported providers:
 /// Alpha Vantage, CoinGecko, FMP, Massive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -47,6 +48,7 @@ pub struct CryptoQuote {
 /// Obtain via `crypto::coins` or `crypto::coin`.
 #[cfg(feature = "coingecko")]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -77,6 +79,7 @@ pub struct CoinQuote {
 ///
 /// Obtain via `Market::crypto_trending`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -99,6 +102,7 @@ pub struct TrendingCoin {
 ///
 /// Obtain via `Market::crypto_global`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Ticker::chart()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 pub struct Chart {
     /// Stock symbol
     pub symbol: String,

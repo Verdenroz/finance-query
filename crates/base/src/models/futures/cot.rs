@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `FuturesContract::commitments_of_traders`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CommitmentsOfTraders {
     /// The symbol this was requested with (e.g. `"GC=F"`, or a raw CFTC
@@ -31,6 +32,7 @@ pub struct CommitmentsOfTraders {
 
 /// One weekly report row, broken down by trader category.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

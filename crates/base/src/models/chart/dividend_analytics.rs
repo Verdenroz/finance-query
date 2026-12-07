@@ -9,6 +9,7 @@ use super::events::Dividend;
 ///
 /// Obtain via `Ticker::dividend_analytics`.
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

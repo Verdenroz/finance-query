@@ -24,7 +24,6 @@ pub struct GqlSimilarSymbol {
 pub struct GqlRecommendation {
     pub symbol: String,
     pub recommendations: Vec<GqlSimilarSymbol>,
-    #[serde(alias = "provider_id")]
     pub provider_id: Option<String>,
 }
 

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Fibonacci retracement levels between a swing high and swing low.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),

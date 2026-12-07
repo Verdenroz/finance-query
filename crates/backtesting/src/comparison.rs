@@ -42,6 +42,7 @@ use super::result::BacktestResult;
 /// A single row in the comparison table — one strategy's key metrics.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(finance_query_types::ToDataFrame),
@@ -202,6 +203,7 @@ impl BacktestComparison {
 /// [`BacktestComparison::ranked_by`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ComparisonReport {
     /// Rows sorted best-first by the chosen metric.
     pub rows: Vec<ComparisonRow>,

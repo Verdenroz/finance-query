@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Ticker::filings`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ProviderFilings {
     /// Ticker symbol these filings belong to.
@@ -21,6 +22,7 @@ pub struct ProviderFilings {
 
 /// A single SEC filing entry from a provider.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

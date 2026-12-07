@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Pivot point support/resistance levels for a single bar.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),

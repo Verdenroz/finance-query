@@ -47,6 +47,7 @@ use crate::models::quote::{CalendarEvents, DefaultKeyStatistics};
 
 /// A single upcoming financial event.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CalendarEvent {
     /// Unix timestamp (seconds) when the event occurs.
@@ -61,6 +62,7 @@ pub struct CalendarEvent {
 
 /// The kind of financial event, with its event-specific payload.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all_fields = "camelCase")]
 #[non_exhaustive]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum EventKind {
@@ -588,7 +590,7 @@ mod tests {
         );
         let v = serde_json::to_value(&event).unwrap();
         assert_eq!(v["event"]["type"], "options_expiration");
-        assert_eq!(v["event"]["contract_count"], 312);
+        assert_eq!(v["event"]["contractCount"], 312);
         assert_eq!(v["date"], "2026-02-25");
     }
 }

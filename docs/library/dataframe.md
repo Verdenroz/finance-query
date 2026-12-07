@@ -706,7 +706,8 @@ resolved when the article is fetched, null when the text is not understood.
 
 **Quote column names.** Frame columns use plain English, and the struct
 fields carry the same names, so the JSON keys are their camelCase forms
-(`averageDailyVolume10d`, `gmtOffsetMs`).
+(`averageDailyVolume10d`, `gmtOffsetMs`). This holds for every model: JSON
+field names are camelCase, frame columns are snake_case.
 
 | Before | After |
 |---|---|

@@ -12,6 +12,7 @@ use crate::position::Trade;
 /// Performance metrics summary
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(finance_query_types::ToDataFrame),

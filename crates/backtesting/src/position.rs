@@ -37,6 +37,7 @@ finance_query_types::impl_frame_enum!(PositionSide {
 /// An open position
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Position {
     /// Position direction
     pub side: PositionSide,
@@ -490,6 +491,7 @@ impl Position {
 /// A completed trade (closed position)
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Trade {
     /// Trade direction
     pub side: PositionSide,

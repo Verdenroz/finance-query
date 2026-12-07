@@ -90,8 +90,8 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
         .unwrap();
     let rows = value.as_array().unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0]["short_volume"], 500.0);
-    assert_eq!(rows[0]["short_exempt_volume"], 5.0);
+    assert_eq!(rows[0]["shortVolume"], 500.0);
+    assert_eq!(rows[0]["shortExemptVolume"], 5.0);
     short_volume.assert_async().await;
 
     let err = filings::get_fails_to_deliver(&cache, &providers, "BAD")

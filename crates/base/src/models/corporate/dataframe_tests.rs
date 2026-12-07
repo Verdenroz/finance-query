@@ -418,14 +418,14 @@ fn record_frames() {
     );
 
     let pay: Vec<ExecutiveCompensation> =
-        parse(json!([{"name_and_position": "Cook", "year": 2024, "total": 1.0}]));
+        parse(json!([{"nameAndPosition": "Cook", "year": 2024, "total": 1.0}]));
     let cols = columns(&ExecutiveCompensation::vec_to_dataframe(&pay).unwrap());
     assert_eq!(cols.len(), 14);
     assert!(cols.contains(&"year:i32".to_string()));
     assert!(cols.contains(&"total:f64".to_string()));
     assert!(cols.contains(&"filing_date:date".to_string()));
 
-    let staff: Vec<EmployeeCount> = parse(json!([{"employee_count": 100}]));
+    let staff: Vec<EmployeeCount> = parse(json!([{"employeeCount": 100}]));
     let cols = columns(&EmployeeCount::vec_to_dataframe(&staff).unwrap());
     assert_eq!(cols.len(), 8);
     assert!(cols.contains(&"employee_count:i64".to_string()));

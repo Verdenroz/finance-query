@@ -9,7 +9,7 @@ use serde::Deserialize;
 /// and leave `highYield` unset; notes and bonds do the reverse.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTreasuryAuction {
     pub record_date: String,
     pub cusip: String,
@@ -41,7 +41,7 @@ pub struct GqlTreasuryAuction {
 /// `null` until Treasury formally announces the auction's terms.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlUpcomingAuction {
     pub record_date: String,
     pub security_type: String,

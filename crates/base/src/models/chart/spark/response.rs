@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Response wrapper for spark endpoint
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkResponse {
     /// Spark container
@@ -15,6 +16,7 @@ pub struct SparkResponse {
 
 /// Container for spark results
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkContainer {
     /// Spark results per symbol
@@ -25,6 +27,7 @@ pub struct SparkContainer {
 
 /// Spark result for a single symbol
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkSymbolResult {
     /// Symbol
@@ -35,6 +38,7 @@ pub struct SparkSymbolResult {
 
 /// Spark data (similar to chart result but with minimal indicators)
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkData {
     /// Metadata about the chart
@@ -47,6 +51,7 @@ pub struct SparkData {
 
 /// Spark indicators containing only close prices
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkIndicators {
     /// Quote data (close prices only)
@@ -55,6 +60,7 @@ pub struct SparkIndicators {
 
 /// Spark quote with only close prices
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct SparkQuote {
     /// Close prices

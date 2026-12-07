@@ -272,8 +272,18 @@ mod tests {
             .as_object()
             .unwrap()
             .keys()
+            .map(|k| {
+                k.chars()
+                    .flat_map(|c| {
+                        if c.is_ascii_uppercase() {
+                            vec!['_', c.to_ascii_lowercase()]
+                        } else {
+                            vec![c]
+                        }
+                    })
+                    .collect::<String>()
+            })
             .filter(|k| !skipped.contains(&k.as_str()))
-            .cloned()
             .collect();
         fields.sort();
         let mut columns = names(frame);

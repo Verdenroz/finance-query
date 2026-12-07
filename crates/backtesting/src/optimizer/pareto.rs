@@ -19,6 +19,7 @@ use super::{BayesianSearch, GridSearch, OptimizationResult, OptimizeMetric, Para
 /// One non-dominated parameter set and its score on each objective.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ParetoPoint {
     /// Parameter set that produced this result.
     pub params: HashMap<String, ParamValue>,
@@ -34,6 +35,7 @@ pub struct ParetoPoint {
 /// `total_evaluated == front.len() + dominated_count + non_finite_count`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ParetoReport {
     /// Name of the strategy under test.
     pub strategy_name: String,
