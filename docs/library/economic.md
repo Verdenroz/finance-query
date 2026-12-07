@@ -9,7 +9,7 @@
     finance-query = { version = "...", features = ["fred"] }
     ```
 
-The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Polygon fallbacks, and is keyed by a series ID string.
+The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Massive fallbacks, and is keyed by a series ID string.
 
 ## Getting a Handle
 
@@ -60,7 +60,7 @@ The returned [`EconomicSeries`](https://docs.rs/finance-query/latest/finance_que
 | `series_id` | `String` | Series identifier (e.g., `"GDP"`, `"FEDFUNDS"`) |
 | `title` | `Option<String>` | Human-readable series title |
 | `units` | `Option<String>` | Unit of measurement (e.g., `"Billions of Dollars"`, `"Percent"`) |
-| `frequency` | `Option<String>` | Reporting frequency (e.g., `"Annual"`, `"Monthly"`) |
+| `frequency` | `Option<SeriesFrequency>` | Reporting frequency (e.g., `Annual`, `Monthly`) |
 | `observations` | `Vec<MacroObservation>` | Chronologically ordered observations |
 
 <!-- /soothfast:bind -->
@@ -82,14 +82,14 @@ outside the crate with `init!`:
 
 ```rust capture-output feature=fred covers=finance_query::EconomicSeries
 use finance_query::fred::MacroObservation;
-use finance_query::{EconomicSeries, init};
+use finance_query::{EconomicSeries, SeriesFrequency, init};
 
 fn main() {
     let series = init!(EconomicSeries {
         series_id: "GDP".to_string(),
         title: Some("Gross Domestic Product".to_string()),
         units: Some("Billions of Dollars".to_string()),
-        frequency: Some("Quarterly".to_string()),
+        frequency: Some(SeriesFrequency::Quarterly),
         observations: vec![
             init!(MacroObservation {
                 date: "2024-01-01".to_string(),

@@ -28,6 +28,7 @@ use super::result::BacktestResult;
 /// Choose based on your strategy's autocorrelation characteristics.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all_fields = "camelCase")]
 pub enum MonteCarloMethod {
     /// Random IID shuffle (Fisher-Yates). Default.
     ///
@@ -77,6 +78,7 @@ pub enum MonteCarloMethod {
 /// Configuration for Monte Carlo simulation.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MonteCarloConfig {
     /// Number of reshuffled equity-curve simulations to run.
     ///
@@ -239,6 +241,7 @@ impl MonteCarloConfig {
 /// Percentile summary over the Monte Carlo simulations for a single metric.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PercentileStats {
     /// 5th percentile (worst-case tail)
     pub p5: f64,
@@ -283,6 +286,7 @@ impl PercentileStats {
 /// Each field gives the distribution of that metric across all simulations.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MonteCarloResult {
     /// Number of simulations that were run
     pub num_simulations: usize,

@@ -1,4 +1,6 @@
 use super::governance::{EmployeeCount, ExecutiveCompensation};
+#[cfg(feature = "fmp")]
+use super::insider_trade::InsiderTransaction;
 use super::press_release::PressRelease;
 use super::transcript::*;
 use super::*;
@@ -108,7 +110,7 @@ fn earnings_trend_flattens_estimates() {
     assert!(cols.contains(&"earnings_estimate_avg:f64".to_string()));
     assert!(cols.contains(&"revenue_estimate_number_of_analysts:i64".to_string()));
     assert!(cols.contains(&"eps_trend_seven_days_ago:f64".to_string()));
-    assert!(cols.contains(&"eps_revisions_up_last7days:i64".to_string()));
+    assert!(cols.contains(&"eps_revisions_up_last_7d:i64".to_string()));
     assert_eq!(df.height(), 1);
     assert_eq!(
         parse::<EarningsTrend>(json!({}))
@@ -218,7 +220,7 @@ fn sec_filings_wrapper_skips_exhibit_list() {
 #[test]
 fn captured_sec_filings_dates_match_epochs() {
     let body: Value = serde_json::from_str(include_str!(
-        "../../../../../tests/fixtures/yahoo/quote_summary_sec_filings.json"
+        "../../../tests/fixtures/yahoo/quote_summary_sec_filings.json"
     ))
     .unwrap();
     let filings: SecFilings = parse(body["quoteSummary"]["result"][0]["secFilings"].clone());
@@ -371,7 +373,7 @@ fn top_holdings_flattens_blocks_and_rows_have_frames() {
         "cashPosition": fv(0.01),
         "holdings": [{"symbol": "AAPL"}],
         "equityHoldings": {"priceToEarnings": fv(20.0)},
-        "sectorWeightings": [{"technology": fv(0.3)}]
+        "sectorWeightings": {"technology": fv(0.3)}
     }));
     let df = top.to_dataframe().unwrap();
     let cols = columns(&df);
@@ -416,14 +418,14 @@ fn record_frames() {
     );
 
     let pay: Vec<ExecutiveCompensation> =
-        parse(json!([{"name_and_position": "Cook", "year": 2024, "total": 1.0}]));
+        parse(json!([{"nameAndPosition": "Cook", "year": 2024, "total": 1.0}]));
     let cols = columns(&ExecutiveCompensation::vec_to_dataframe(&pay).unwrap());
     assert_eq!(cols.len(), 14);
     assert!(cols.contains(&"year:i32".to_string()));
     assert!(cols.contains(&"total:f64".to_string()));
     assert!(cols.contains(&"filing_date:date".to_string()));
 
-    let staff: Vec<EmployeeCount> = parse(json!([{"employee_count": 100}]));
+    let staff: Vec<EmployeeCount> = parse(json!([{"employeeCount": 100}]));
     let cols = columns(&EmployeeCount::vec_to_dataframe(&staff).unwrap());
     assert_eq!(cols.len(), 8);
     assert!(cols.contains(&"employee_count:i64".to_string()));
@@ -434,7 +436,7 @@ fn record_frames() {
 #[test]
 fn transcript_segment_frames() {
     let words: Vec<Word> = parse(json!([{
-        "word": "a", "punctuated_word": "A", "start": 0.0, "end": 1.0, "confidence": 0.9
+        "word": "a", "punctuatedWord": "A", "start": 0.0, "end": 1.0, "confidence": 0.9
     }]));
     assert_eq!(
         columns(&Word::vec_to_dataframe(&words).unwrap()),
@@ -467,7 +469,7 @@ fn transcript_segment_frames() {
 #[test]
 fn transcript_speaker_and_metadata_frames() {
     let speakers: Vec<SpeakerMapping> = parse(json!([{
-        "speaker": 1, "speaker_data": {"name": "Cook", "role": "CEO"}
+        "speaker": 1, "speakerData": {"name": "Cook", "role": "CEO"}
     }]));
     assert_eq!(
         columns(&SpeakerMapping::vec_to_dataframe(&speakers).unwrap()),
@@ -726,9 +728,9 @@ fn risk_overview_category_wrapper_exposes_its_rows() {
 fn transcript_wrappers_nest_speakers_and_paragraphs() {
     let transcript: Transcript = parse(json!({
         "transcriptContent": {
-            "company_id": 1,
-            "event_id": 2,
-            "speaker_mapping": [{"speaker": 1, "speaker_data": {"name": "Cook"}}],
+            "companyId": 1,
+            "eventId": 2,
+            "speakerMapping": [{"speaker": 1, "speakerData": {"name": "Cook"}}],
             "transcript": {"paragraphs": [{"speaker": 1, "text": "Hi."}, {"speaker": 2, "text": "Bye."}]}
         },
         "transcriptMetadata": {
@@ -905,4 +907,29 @@ fn missing_transcript_times_are_null() {
     let df = TranscriptMetadata::vec_to_dataframe(&metadata).unwrap();
     assert_eq!(df.column("date").unwrap().null_count(), 1);
     assert_eq!(df.column("updated").unwrap().null_count(), 1);
+}
+
+#[cfg(feature = "fmp")]
+#[test]
+fn insider_transaction_columns() {
+    let row: InsiderTransaction = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "filing_date:date",
+        "transaction_date:date",
+        "reporting_name:str",
+        "transaction_type:str",
+        "securities_transacted:f64",
+        "price:f64",
+        "securities_owned:f64",
+        "type_of_owner:str",
+        "link:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <InsiderTransaction>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
 }

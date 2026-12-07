@@ -7,7 +7,7 @@
 
 FINRA publishes daily aggregated short-sale volume for every reported security through its [Query API](https://developer.finra.org/), free and without credentials.
 
-`Ticker::short_volume()` previously needed Polygon. Routing `FUNDAMENTALS` to FINRA gives it a keyless provider reading from the primary source.
+`Ticker::short_volume()` previously needed Massive. Routing `FUNDAMENTALS` to FINRA gives it a keyless provider reading from the primary source.
 
 !!! warning "Free for non-commercial use"
     FINRA's Query API is free for **non-commercial** use; commercial use requires an agreement with FINRA. That is a licensing question this adapter does not change — check your use case before shipping.
@@ -58,7 +58,7 @@ A field no facility reported stays `None` rather than becoming `0.0`.
 <!-- /soothfast:bind -->
 
 !!! info "Short volume is not short interest"
-    Short *volume* is how many shares were sold short on a given day — much of it market-maker hedging that closes intraday. Short *interest* is the open short position at a settlement date. For the latter, use `Ticker::short_interest()`, which Yahoo and Polygon serve.
+    Short *volume* is how many shares were sold short on a given day — much of it market-maker hedging that closes intraday. Short *interest* is the open short position at a settlement date. For the latter, use `Ticker::short_interest()`, which Yahoo and Massive serve.
 
 ## History Depth and Ordering
 
@@ -74,5 +74,5 @@ FINRA's anonymous tier is metered per day rather than per second. The client pac
 
 ## Next Steps
 
-- [Polygon.io](polygon.md) — short interest history and short volume, keyed
+- [Massive](massive.md) — short interest history and short volume, keyed
 - [Providers Overview](index.md) — routing and fallback

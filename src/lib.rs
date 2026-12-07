@@ -58,82 +58,91 @@
 
 extern crate self as finance_query;
 
-#[allow(unused_macros)] // only provider modules use it
-macro_rules! log_target {
-    () => {
-        ::const_format::str_replace!(module_path!(), "finance_query_base", "finance_query")
-    };
-}
-
 // === Modules ===
 // Public modules
 /// Error types and result definitions.
 pub use finance_query_base::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
-pub mod finance {
-    pub use finance_query_base::finance::*;
-
-    #[cfg(feature = "alphavantage")]
-    pub use finance_query_alphavantage::adapters::alphavantage::api::{
-        earnings_calendar, ipo_calendar,
+pub mod finance;
+pub mod edgar {
+    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
+    //!
+    //!
+    //! Requires a one-time [`init`] call with a contact email address.
+    pub use finance_query_edgar::adapters::edgar::{
+        EdgarOptions, archive, company_facts, filing_index, init, init_with, resolve_cik, search,
+        submissions,
     };
-    #[cfg(feature = "fmp")]
-    pub use finance_query_fmp::adapters::fmp::api::{
-        analyst_estimates, analyst_recommendations, insider_trading,
-    };
-    #[cfg(feature = "polygon")]
-    pub use finance_query_polygon::adapters::polygon::api::symbol_sentiment;
 }
-pub use finance_query_base::edgar;
 
 // Internal modules
 #[doc(hidden)]
 pub use finance_query_base::__InitFields;
 pub use finance_query_base::init;
 pub(crate) use finance_query_base::models;
-#[allow(unused_imports)] // each is used only by a feature-gated provider adapter
-pub(crate) use finance_query_base::support::{rate_limiter, scrapers};
 use finance_query_types::constants;
+mod client_handle;
 mod providers;
+mod ticker;
+mod tickers;
 
 // Feature-gated external data source modules
 #[cfg(feature = "alphavantage")]
 pub mod alphavantage {
-    //! Alpha Vantage configuration (requires the `alphavantage` feature).
+    //! Alpha Vantage configuration and calls only it serves (requires the
+    //! `alphavantage` feature).
     //!
     //! Call [`init`] before constructing a provider when the API key should
     //! come from application configuration instead of the process environment.
+    pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
+    pub use finance_query_alphavantage::adapters::alphavantage::api::{
+        earnings_calendar, ipo_calendar,
+    };
     pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fmp")]
 pub mod fmp {
-    //! Financial Modeling Prep configuration (requires the `fmp` feature).
+    //! Financial Modeling Prep configuration and calls only it serves
+    //! (requires the `fmp` feature).
     //!
     //! Quotes, charts, fundamentals, corporate, and research data are served
-    //! through [`Providers`](crate::Providers). Only key configuration is
-    //! exposed here; the adapter's raw response types stay internal.
+    //! through [`Providers`](crate::Providers); the adapter's raw response
+    //! types stay internal.
+    pub use crate::models::corporate::insider_trade::InsiderTransaction;
+    pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
+    pub use finance_query_fmp::adapters::fmp::api::{
+        analyst_estimates, analyst_recommendations, insider_trading,
+    };
     pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
 }
 
-#[cfg(feature = "polygon")]
-pub mod polygon {
-    //! Massive (formerly Polygon.io) configuration (requires the `polygon`
+#[cfg(feature = "massive")]
+pub mod massive {
+    //! Massive (formerly Polygon.io) configuration (requires the `massive`
     //! feature).
     //!
     //! REST operations route through [`Providers`](crate::Providers) and
-    //! Polygon's real-time channels through
+    //! Massive's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
+    pub use finance_query_massive::adapters::massive::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fred")]
-pub use finance_query_base::fred;
+pub mod fred {
+    //! FRED economic data API (requires `fred` feature).
+    //!
+    //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
+    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
+    pub use finance_query_fred::adapters::fred::{
+        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
+    };
+}
 
-#[cfg(feature = "crypto")]
-pub mod crypto {
-    //! CoinGecko cryptocurrency data (requires `crypto` feature).
+#[cfg(feature = "coingecko")]
+pub mod coingecko {
+    //! CoinGecko cryptocurrency data (requires `coingecko` feature).
     //!
     //! Keyless shortcuts, the crypto counterpart to [`finance`](crate::finance).
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
@@ -204,9 +213,9 @@ pub mod openfigi {
     };
 }
 
-#[cfg(feature = "defi")]
-pub mod defi {
-    //! Market-wide DeFi data via DefiLlama (requires `defi` feature, keyless).
+#[cfg(feature = "defillama")]
+pub mod defillama {
+    //! Market-wide DeFi data via DefiLlama (requires `defillama` feature, keyless).
     //!
     //! Chain rankings and stablecoin supplies describe the market as a whole,
     //! not one asset, so there is no symbol handle to hang them off — they sit
@@ -218,9 +227,9 @@ pub mod defi {
     //!
     //! ```no_run
     //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    //! use finance_query::defi;
+    //! use finance_query::defillama;
     //!
-    //! for chain in defi::chains().await?.into_iter().take(5) {
+    //! for chain in defillama::chains().await?.into_iter().take(5) {
     //!     println!("{}: ${:?}", chain.name, chain.tvl);
     //! }
     //! # Ok(())
@@ -252,15 +261,14 @@ pub use providers::CryptoProvider;
 pub use providers::EconomicProvider;
 pub use providers::ForexProvider;
 pub use providers::config::{Providers, ProvidersBuilder};
-#[doc(hidden)]
 pub use providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, DiscoveryProvider,
     FilingsProvider, FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider,
     OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderPage,
-    RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 
@@ -271,7 +279,8 @@ pub use providers::{ProviderSet, Routes};
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
-pub use finance_query_base::{ClientHandle, Ticker, TickerBuilder};
+pub use client_handle::ClientHandle;
+pub use ticker::{Ticker, TickerBuilder};
 
 // Domain-specific query handles — constructable via Providers factory methods.
 /// Created via [`Providers::crypto`].
@@ -298,33 +307,21 @@ pub use domains::Index;
 pub use domains::Snapshot;
 // `Market` is unconditional — its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
-// requiring fmp/polygon/alphavantage.
+// requiring fmp/massive/alphavantage.
 /// Created via [`Providers::market`].
 pub use domains::Market;
 /// Created via [`Providers::calendar`].
 pub use domains::MarketCalendar;
 
-// Provider-specific financial data functions
-// (FMP, Polygon, Alpha Vantage — defined in the finance module)
-#[cfg(feature = "polygon")]
-pub use finance::symbol_sentiment;
-#[cfg(feature = "fmp")]
-pub use finance::{
-    AnalystEstimate, AnalystRecommendation, InsiderTransaction, Period, analyst_estimates,
-    analyst_recommendations, insider_trading,
-};
-#[cfg(feature = "alphavantage")]
-pub use finance::{EarningsCalendarEntry, IpoCalendarEntry, earnings_calendar, ipo_calendar};
-
-pub use finance_query_base::{
+pub use tickers::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
-    SymbolMap, Tickers, TickersBuilder,
+    SymbolError, SymbolMap, Tickers, TickersBuilder,
 };
 
 #[cfg(feature = "indicators")]
-pub use finance_query_base::BatchIndicatorsResponse;
+pub use tickers::BatchIndicatorsResponse;
 
 // ============================================================================
 // Error types and results
@@ -355,6 +352,7 @@ pub use constants::indices::Region as IndicesRegion;
 pub use constants::screeners::Screener;
 pub use constants::sectors::Sector;
 pub use constants::{Frequency, Interval, Region, StatementType, TimeRange, ValueFormat};
+pub use finance_query_types::ParseEnumError;
 
 // ============================================================================
 // Response types - Top-level types returned by API methods
@@ -375,9 +373,10 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions, FailToDeliver,
-        FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm, InsiderTrade,
-        InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor,
+        AcquiredDisposed, CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions,
+        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm,
+        InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor, ShareType,
+        TradeType, TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,
@@ -400,15 +399,15 @@ pub use models::{
 pub use models::sentiment::analyze as analyze_sentiment;
 // Multi-provider capability response types (feature-gated)
 pub use models::commodities::CommodityQuote;
-pub use models::crypto::CryptoQuote;
+pub use models::crypto::defi::{ProtocolTvl, TvlPoint};
+pub use models::crypto::{CryptoQuote, GlobalCryptoStats, TrendingCoin};
 pub use models::economic::{
-    EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch,
+    EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch, MacroObservation,
+    ReleaseDate, SeriesFrequency, TreasuryAuction, TreasuryAuctionQuery, TreasurySecurityType,
+    UpcomingAuction,
 };
-#[cfg(feature = "fiscaldata")]
-pub use models::economic::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 pub use models::forex::ForexQuote;
 pub use models::futures::FuturesQuote;
-#[cfg(feature = "cftc")]
 pub use models::futures::cot::{CommitmentsOfTraders, CotObservation};
 pub use models::indices::{IndexConstituent, IndexConstituentChange, IndexQuote, MajorIndex};
 pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
@@ -442,6 +441,7 @@ pub use models::{
     market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract, OptionsQuote},
     quote::FormattedValue,
+    quote::{MarketState, QuoteType, RecommendationKey},
 };
 
 // ============================================================================
@@ -451,8 +451,9 @@ pub use constants::exchange_codes::ExchangeCode;
 pub use constants::industries::Industry;
 pub use models::discovery::screeners::{
     ConditionValue, EquityField, EquityScreenerQuery, FundField, FundScreenerQuery,
-    LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand, QuoteType, ScreenerField,
-    ScreenerFieldExt, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, SortType,
+    LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand, ScreenerField,
+    ScreenerFieldExt, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, ScreenerQuoteType,
+    SortType,
 };
 
 // ============================================================================
@@ -551,7 +552,7 @@ pub use finance_query_congress::adapters::housetrades::fuzz::{
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub use finance_query_base::__fuzz_pricing;
+pub use finance_query_yahoo::fuzz::__fuzz_pricing;
 
 /// Wrappers over internal parsers for `benches/`.
 ///
@@ -559,7 +560,7 @@ pub use finance_query_base::__fuzz_pricing;
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod __bench {
-    pub use finance_query_base::__bench::*;
+    pub use finance_query_yahoo::bench::*;
 
     #[cfg(feature = "housetrades")]
     pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;
@@ -568,8 +569,8 @@ pub mod __bench {
         canonicalize_fmp_cashflow, parse_fmp_daily_chart, parse_fmp_income,
         parse_fmp_intraday_chart, parse_fmp_quote,
     };
-    #[cfg(feature = "polygon")]
-    pub use finance_query_polygon::adapters::polygon::bench::{
+    #[cfg(feature = "massive")]
+    pub use finance_query_massive::adapters::massive::bench::{
         parse_polygon_bars, parse_polygon_income, parse_polygon_quote,
     };
 }

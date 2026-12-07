@@ -49,13 +49,13 @@ async fn crypto_market_services_shape_coingecko_responses_and_map_errors() {
     let value = crypto::get_trending(&cache, &providers).await.unwrap();
     assert_eq!(value[0]["id"], "bitcoin");
     assert_eq!(value[0]["symbol"], "BTC");
-    assert_eq!(value[0]["market_cap_rank"], 1);
+    assert_eq!(value[0]["marketCapRank"], 1);
     trending.assert_async().await;
 
     let value = crypto::get_global(&cache, &providers).await.unwrap();
-    assert_eq!(value["active_cryptocurrencies"], 18137);
-    assert_eq!(value["total_market_cap_usd"], 3.0e12);
-    assert_eq!(value["btc_dominance"], 45.2);
+    assert_eq!(value["activeCryptocurrencies"], 18137);
+    assert_eq!(value["totalMarketCapUsd"], 3.0e12);
+    assert_eq!(value["btcDominance"], 45.2);
     global.assert_async().await;
 
     server.reset();

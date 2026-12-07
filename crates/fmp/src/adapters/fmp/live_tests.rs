@@ -16,14 +16,14 @@ use super::{
     Period, client::FmpClientBuilder, corporate, discovery, forex, fundamentals, indices, market,
     quote,
 };
-use crate::{
+use finance_query_base::{
     StatementType,
     error::{FinanceError, Result},
     models::{
         calendar::market::CalendarKind, discovery::reference::ScreenerFilters, indices::MajorIndex,
         market::performance::MoverDirection,
     },
-    rate_limiter::RateLimiter,
+    support::rate_limiter::RateLimiter,
 };
 
 type Check = std::result::Result<(), String>;
@@ -436,8 +436,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_share_float_response",
         fundamentals::float::fetch_share_float_response("AAPL"),
         |f| {
-            number(f.float_shares, "float_shares")?;
-            number(f.outstanding_shares, "outstanding_shares")?;
+            number(f.float_shares.map(|v| v as f64), "float_shares")?;
+            number(f.shares_outstanding.map(|v| v as f64), "shares_outstanding")?;
             number(f.float_percent, "float_percent")?;
             text(f.date.as_deref(), "date")
         },

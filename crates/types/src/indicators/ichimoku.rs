@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Ichimoku Cloud calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct IchimokuResult {
     /// Conversion Line (Tenkan-sen)
     pub conversion_line: Vec<Option<f64>>,

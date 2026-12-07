@@ -19,7 +19,7 @@ domain_handle! {
     /// Market-wide event calendars backed by configured data providers.
     ///
     /// Routes through [`Capability::CALENDAR`]. Unlike
-    /// [`Ticker::calendar`](crate::Ticker::calendar), which builds a per-symbol
+    /// `Ticker::calendar`, which builds a per-symbol
     /// timeline, these span the whole market over a date range.
     pub struct MarketCalendar
     caches: { cache: Vec<MarketCalendarEntry> }
@@ -28,13 +28,21 @@ domain_handle! {
 impl MarketCalendar {
     /// Fetch a calendar of `kind` over `[from, to]` (`YYYY-MM-DD` dates).
     ///
-    /// Cached per `(kind, from, to)`.
+    /// Cached per `(kind, from, to)`. Holiday and status kinds take no range, so
+    /// their dates are not validated.
     pub async fn fetch(
         &self,
         kind: CalendarKind,
         from: &str,
         to: &str,
     ) -> Result<Vec<MarketCalendarEntry>> {
+        if !matches!(
+            kind,
+            CalendarKind::MarketHoliday | CalendarKind::MarketStatus
+        ) {
+            crate::providers::stock_listing::date(from)?;
+            crate::providers::stock_listing::date(to)?;
+        }
         let key = format!("{kind:?}\u{1f}{from}\u{1f}{to}");
         let providers = Arc::clone(&self.providers);
         let (from, to) = (from.to_string(), to.to_string());
@@ -96,8 +104,8 @@ impl MarketCalendar {
 
 /// Market-wide performance statistics backed by configured data providers.
 ///
-/// Routes through [`crate::Capability::MARKET`]. Unlike [`crate::finance::sector`] and
-/// [`crate::finance::market_summary`] — Yahoo-only convenience shortcuts — these
+/// Routes through [`crate::Capability::MARKET`]. Unlike `finance::sector` and
+/// `finance::market_summary` — Yahoo-only convenience shortcuts — these
 /// honour the configured provider priority.
 pub struct Market {
     providers: Arc<ProviderSet>,
@@ -165,26 +173,12 @@ impl Market {
 
     /// Price/earnings ratios by sector.
     pub async fn sector_pe(&self) -> Result<Vec<SectorPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_sector_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, SectorPe, fetch_sector_pe, [])
     }
 
     /// Price/earnings ratios by industry.
     pub async fn industry_pe(&self) -> Result<Vec<IndustryPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_industry_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, IndustryPe, fetch_industry_pe, [])
     }
 
     /// Market movers for `direction`.
@@ -222,7 +216,7 @@ impl Market {
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
-    /// Currently Polygon only. Not cached — one date is one request either way.
+    /// Currently Massive only. Not cached — one date is one request either way.
     pub async fn grouped_daily(&self, date: &str) -> Result<GroupedBars> {
         let date = date.to_string();
         dispatch_via!(
@@ -273,7 +267,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
         dispatch_via!(
             self,
@@ -289,7 +282,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
         dispatch_via!(
             self,

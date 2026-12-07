@@ -1,7 +1,7 @@
 //! Public `defi` operations.
 
-use crate::error::Result;
-use crate::models::crypto::defi::{ChainTvl, StablecoinSupply};
+use finance_query_base::error::Result;
+use finance_query_base::models::crypto::defi::{ChainTvl, StablecoinSupply};
 
 /// Fetch aggregate total value locked for every chain, largest first.
 pub async fn chains() -> Result<Vec<ChainTvl>> {

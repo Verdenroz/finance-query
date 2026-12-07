@@ -30,23 +30,16 @@ pub struct GqlCapitalGain {
 
 /// Computed dividend analytics.
 ///
-/// Mirrors `finance_query::models::chart::DividendAnalytics`, which has no
-/// serde rename of its own (plain snake_case JSON keys) — must not rename
-/// for deserialization either, even though GraphQL field names are camelCase.
+/// Mirrors `finance_query::models::chart::DividendAnalytics`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlDividendAnalytics {
-    #[serde(alias = "total_paid")]
     pub total_paid: f64,
-    #[serde(alias = "payment_count")]
     pub payment_count: i64,
-    #[serde(alias = "average_payment")]
     pub average_payment: f64,
     pub cagr: Option<f64>,
-    #[serde(alias = "last_payment")]
     pub last_payment: Option<GqlDividend>,
-    #[serde(alias = "first_payment")]
     pub first_payment: Option<GqlDividend>,
 }
 

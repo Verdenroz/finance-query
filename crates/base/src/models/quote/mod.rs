@@ -3,6 +3,7 @@
 //! Contains all data structures and enums for Yahoo Finance's quoteSummary endpoint.
 
 // Internal modules that remain in quote/
+pub mod enums;
 pub mod price;
 pub mod quote_type;
 pub mod response;
@@ -11,11 +12,12 @@ pub mod response;
 pub mod data;
 /// Formatted value wrapper for Yahoo Finance numeric fields.
 pub mod formatted_value;
-/// Cross-market snapshot models (provider-routed; Polygon-only).
+/// Cross-market snapshot models (provider-routed; Massive-only).
 pub mod snapshot;
 
 // Re-export only the final flattened Quote struct and FormattedValue (used in Quote's public fields)
 pub use data::Quote;
+pub use enums::{MarketState, QuoteType, RecommendationKey};
 pub use formatted_value::FormattedValue;
 
 // ── Re-exports from new canonical locations (backward compat within crate) ───

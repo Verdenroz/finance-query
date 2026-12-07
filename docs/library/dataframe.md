@@ -704,8 +704,10 @@ everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
 resolved when the article is fetched, null when the text is not understood.
 
-**Quote column names.** Frame columns use plain English; the JSON field names
-are unchanged unless noted.
+**Quote column names.** Frame columns use plain English, and the struct
+fields carry the same names, so the JSON keys are their camelCase forms
+(`averageDailyVolume10d`, `gmtOffsetMs`). This holds for every model: JSON
+field names are camelCase, frame columns are snake_case.
 
 | Before | After |
 |---|---|
@@ -713,9 +715,10 @@ are unchanged unless noted.
 | `average_daily_volume3_month` | `average_daily_volume_3m` |
 | `average_volume10days` | `average_volume_10d` |
 | `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
-| `week_52_change` | `fifty_two_week_change_percent` (field renamed) |
-| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` (field renamed) |
+| `week_52_change` | `fifty_two_week_change_percent` |
+| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` |
 | `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
 | `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
 | `sector_disp`, `industry_disp` | `sector_display`, `industry_display` |
 | `volume24_hr` | `volume_24h` |
@@ -1017,7 +1020,7 @@ A `Vec<String>` field marked as a list becomes a `List(String)` column. EDGAR su
 use finance_query::EdgarSearchSource;
 
 let hit: EdgarSearchSource = serde_json::from_str(
-    r#"{"form": "10-K", "ciks": ["0000320193"], "display_names": ["Apple Inc. (AAPL)"]}"#,
+    r#"{"form": "10-K", "ciks": ["0000320193"], "displayNames": ["Apple Inc. (AAPL)"]}"#,
 )
 .unwrap();
 
@@ -1033,14 +1036,23 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 
 | Column | Frames | Values |
 |--------|--------|--------|
-| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
+| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `massive`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
 | `option_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
-| `quote_type` | `PriceUpdate` | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry` |
+| `quote_type` | `PriceUpdate`, `Quote`, `Price`, `QuoteTypeData`, `MarketSummaryQuote`, search, lookup and screener quotes | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry`, `unknown` |
+| `market_state` | `Quote`, `Price`, `MarketSummaryQuote`, `MarketSnapshot` | `pre_pre`, `pre`, `regular`, `post`, `post_post`, `closed`, `unknown` |
+| `recommendation_key` | `Quote`, `FinancialData` | `strong_buy`, `buy`, `hold`, `underperform`, `sell`, `none`, `unknown` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
-| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
+| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `forex`, `crypto`, `futures`, `indices` |
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
+| `frequency` | `EconomicSeries` | `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual`, `unknown` |
+| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `unknown` |
+| `transaction_code` | `InsiderTrade` | `purchase`, `sale`, `voluntary_report`, `award`, `disposition_to_issuer`, `tax_withholding`, `discretionary`, `exercise`, `conversion`, `short_expiration`, `long_expiration`, `out_of_money_exercise`, `in_money_exercise`, `gift`, `small_acquisition`, `inheritance`, `voting_trust`, `other`, `equity_swap`, `tender`, `unknown` |
+| `acquired_disposed` | `InsiderTrade` | `acquired`, `disposed`, `unknown` |
+| `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |
+| `put_call` | `InstitutionalHolding` | `call`, `put` |
+| `trade_type` | `CongressionalTrade` | `purchase`, `sale`, `sale_full`, `sale_partial`, `exchange`, `unknown` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
@@ -1064,16 +1076,13 @@ Portfolio frames list symbols in the order the symbols were passed to the engine
 Indicator results hold one series per field, so their frames have one row per bar. Series shorter than the longest are padded with trailing nulls. There is no timestamp column, so `hstack` the frame onto the candle frame it was computed from.
 
 ```rust feature=dataframe,indicators
-use finance_query::MacdResult;
+use finance_query::indicators::macd;
 
-let macd = MacdResult {
-    macd_line: vec![None, Some(1.0), Some(1.5)],
-    signal_line: vec![None, None, Some(1.2)],
-    histogram: vec![None, None, Some(0.3)],
-};
+let closes: Vec<f64> = (1..=40).map(f64::from).collect();
+let result = macd(&closes, 12, 26, 9).unwrap();
 
-let df = macd.to_dataframe().unwrap();
-assert_eq!(df.height(), 3);
+let df = result.to_dataframe().unwrap();
+assert_eq!(df.height(), 40);
 println!("{:?}", df.get_column_names());
 ```
 

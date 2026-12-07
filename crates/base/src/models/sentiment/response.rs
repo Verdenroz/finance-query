@@ -54,6 +54,7 @@ finance_query_types::impl_frame_enum!(FearGreedLabel {
 ///
 /// Scale: 0 (Extreme Fear) → 100 (Extreme Greed).
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

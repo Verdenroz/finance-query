@@ -49,26 +49,26 @@ fn roundtrip_commitments_of_traders_keeps_every_field() {
     let cot: GqlCommitmentsOfTraders =
         relay::<finance_query::cftc::CommitmentsOfTraders, _>(json!({
             "symbol": "GC=F",
-            "market_and_exchange_name": "GOLD - COMMODITY EXCHANGE INC.",
-            "cftc_contract_market_code": "088691",
+            "marketAndExchangeName": "GOLD - COMMODITY EXCHANGE INC.",
+            "cftcContractMarketCode": "088691",
             "observations": [{
-                "report_date": "2025-01-07",
-                "open_interest": 441_234,
-                "producer_merchant_long": 100_001,
-                "producer_merchant_short": 100_002,
-                "swap_dealer_long": 100_003,
-                "swap_dealer_short": 100_004,
-                "swap_dealer_spread": 100_005,
-                "managed_money_long": 100_006,
-                "managed_money_short": 100_007,
-                "managed_money_spread": 100_008,
-                "other_reportable_long": 100_009,
-                "other_reportable_short": 100_010,
-                "other_reportable_spread": 100_011,
-                "total_reportable_long": 100_012,
-                "total_reportable_short": 100_013,
-                "nonreportable_long": 100_014,
-                "nonreportable_short": 100_015,
+                "reportDate": "2025-01-07",
+                "openInterest": 441_234,
+                "producerMerchantLong": 100_001,
+                "producerMerchantShort": 100_002,
+                "swapDealerLong": 100_003,
+                "swapDealerShort": 100_004,
+                "swapDealerSpread": 100_005,
+                "managedMoneyLong": 100_006,
+                "managedMoneyShort": 100_007,
+                "managedMoneySpread": 100_008,
+                "otherReportableLong": 100_009,
+                "otherReportableShort": 100_010,
+                "otherReportableSpread": 100_011,
+                "totalReportableLong": 100_012,
+                "totalReportableShort": 100_013,
+                "nonreportableLong": 100_014,
+                "nonreportableShort": 100_015,
             }],
         }));
 
@@ -104,26 +104,26 @@ fn roundtrip_commitments_of_traders_keeps_every_field() {
 
 #[test]
 fn roundtrip_coin_quote_keeps_every_field() {
-    let quote: GqlCoinQuote = relay::<finance_query::crypto::CoinQuote, _>(json!({
+    let quote: GqlCoinQuote = relay::<finance_query::coingecko::CoinQuote, _>(json!({
         "id": "bitcoin",
         "symbol": "BTC",
         "name": "Bitcoin",
-        "current_price": 96_500.25,
-        "market_cap": 1_910_000_000_000.0_f64,
-        "price_change_percentage_24h": -1.75,
-        "total_volume": 42_000_000_000.0_f64,
-        "circulating_supply": 19_800_000.0_f64,
+        "price": 96_500.25,
+        "marketCap": 1_910_000_000_000.0_f64,
+        "changePercent24h": -1.75,
+        "volume24h": 42_000_000_000.0_f64,
+        "circulatingSupply": 19_800_000.0_f64,
         "image": "https://example.invalid/btc.png",
-        "market_cap_rank": 1,
+        "marketCapRank": 1,
     }));
 
     assert_eq!(quote.id, "bitcoin");
     assert_eq!(quote.symbol, "BTC");
     assert_eq!(quote.name, "Bitcoin");
-    assert_eq!(quote.current_price, Some(96_500.25));
+    assert_eq!(quote.price, Some(96_500.25));
     assert_eq!(quote.market_cap, Some(1_910_000_000_000.0));
-    assert_eq!(quote.price_change_percentage_24h, Some(-1.75));
-    assert_eq!(quote.total_volume, Some(42_000_000_000.0));
+    assert_eq!(quote.change_percent_24h, Some(-1.75));
+    assert_eq!(quote.volume_24h, Some(42_000_000_000.0));
     assert_eq!(quote.circulating_supply, Some(19_800_000.0));
     assert_eq!(
         quote.image.as_deref(),
@@ -134,15 +134,16 @@ fn roundtrip_coin_quote_keeps_every_field() {
 
 #[test]
 fn roundtrip_global_crypto_stats_keeps_every_field() {
-    let stats: GqlGlobalCryptoStats = relay::<finance_query::crypto::GlobalCryptoStats, _>(json!({
-        "active_cryptocurrencies": 17_432,
-        "markets": 1_180,
-        "total_market_cap_usd": 3_400_000_000_000.0_f64,
-        "total_volume_usd": 155_000_000_000.0_f64,
-        "btc_dominance": 56.25,
-        "eth_dominance": 12.5,
-        "market_cap_change_percentage_24h_usd": -0.85,
-    }));
+    let stats: GqlGlobalCryptoStats =
+        relay::<finance_query::coingecko::GlobalCryptoStats, _>(json!({
+            "activeCryptocurrencies": 17_432,
+            "markets": 1_180,
+            "totalMarketCapUsd": 3_400_000_000_000.0_f64,
+            "totalVolumeUsd": 155_000_000_000.0_f64,
+            "btcDominance": 56.25,
+            "ethDominance": 12.5,
+            "marketCapChangePercent24hUsd": -0.85,
+        }));
 
     assert_eq!(stats.active_cryptocurrencies, Some(17_432));
     assert_eq!(stats.markets, Some(1_180));
@@ -150,7 +151,7 @@ fn roundtrip_global_crypto_stats_keeps_every_field() {
     assert_eq!(stats.total_volume_usd, Some(155_000_000_000.0));
     assert_eq!(stats.btc_dominance, Some(56.25));
     assert_eq!(stats.eth_dominance, Some(12.5));
-    assert_eq!(stats.market_cap_change_percentage_24h_usd, Some(-0.85));
+    assert_eq!(stats.market_cap_change_percent_24h_usd, Some(-0.85));
 }
 
 #[test]
@@ -185,8 +186,6 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
     // Every name here is what a REST response actually contains, and differs
     // from what the type's serde attributes alone would suggest.
     for expected in [
-        // GqlCotObservation / GqlCommitmentsOfTraders: no serde rename at all,
-        // yet the wire is camelCase.
         "reportDate: String!",
         "openInterest: Float",
         "producerMerchantLong: Float",
@@ -194,8 +193,16 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "cftcContractMarketCode: String!",
         // async-graphql capitalises the digit-led segment; serde's camelCase
         // would leave it as `...24h` / `...24hUsd`.
-        "priceChangePercentage24H: Float",
-        "marketCapChangePercentage24HUsd: Float",
+        "changePercent24h: Float",
+        "marketCapChangePercent24hUsd: Float",
+        // Named explicitly so the wire matches the library's serde keys.
+        "averageDailyVolume3m: JSON",
+        "averageDailyVolume10d: JSON",
+        "upLast7d: JSON",
+        "upLast30d: JSON",
+        "downLast7d: JSON",
+        "downLast30d: JSON",
+        "downLast90d: JSON",
         // `%K`/`%D` on the serde side, plain `k`/`d` on the wire.
         "\tk: Float",
         "\td: Float",

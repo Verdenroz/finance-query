@@ -8,6 +8,8 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use super::TreasurySecurityType;
+
 /// One US Treasury securities auction.
 ///
 /// Rows exist from announcement onwards, so an auction whose date has not
@@ -20,6 +22,7 @@ use serde::{Deserialize, Serialize};
 /// [`high_yield`](Self::high_yield) unset, while notes and bonds do the
 /// reverse.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -29,8 +32,8 @@ pub struct TreasuryAuction {
     pub record_date: String,
     /// CUSIP of the security offered.
     pub cusip: String,
-    /// Security class (`"Bill"`, `"Note"`, `"Bond"`, …).
-    pub security_type: String,
+    /// Security class.
+    pub security_type: TreasurySecurityType,
     /// Term as Treasury states it (e.g. `"13-Week"`, `"29-Year 11-Month"`).
     pub security_term: String,
     /// Date the auction was held (`YYYY-MM-DD`).
@@ -48,9 +51,9 @@ pub struct TreasuryAuction {
     /// Auction pricing method (e.g. `"Single-Price"`).
     pub auction_format: Option<String>,
     /// Coupon rate (%), for coupon-bearing securities.
-    pub int_rate: Option<f64>,
+    pub interest_rate: Option<f64>,
     /// Par amount offered (US dollars).
-    pub offering_amt: Option<f64>,
+    pub offering_amount: Option<f64>,
     /// Par amount bid across all bidders (US dollars).
     pub total_tendered: Option<f64>,
     /// Par amount awarded across all bidders (US dollars).
@@ -82,9 +85,10 @@ pub struct TreasuryAuction {
 
 /// A US Treasury auction that has been scheduled but not yet held.
 ///
-/// Treasury announces terms in stages, so [`offering_amt`](Self::offering_amt)
+/// Treasury announces terms in stages, so [`offering_amount`](Self::offering_amount)
 /// is unset until the formal announcement lands.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -92,8 +96,8 @@ pub struct UpcomingAuction {
     /// Date the schedule was published (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub record_date: String,
-    /// Security class (`"Bill"`, `"Note"`, `"Bond"`, …).
-    pub security_type: String,
+    /// Security class.
+    pub security_type: TreasurySecurityType,
     /// Term as Treasury states it (e.g. `"13-Week"`).
     pub security_term: String,
     /// CUSIP of the security to be offered.
@@ -101,7 +105,7 @@ pub struct UpcomingAuction {
     /// Whether the auction reopens an existing security.
     pub reopening: Option<bool>,
     /// Par amount to be offered (US dollars), once announced.
-    pub offering_amt: Option<f64>,
+    pub offering_amount: Option<f64>,
     /// Date Treasury announces the auction's terms (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub announcement_date: String,
@@ -121,8 +125,8 @@ pub struct UpcomingAuction {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Init)]
 #[non_exhaustive]
 pub struct TreasuryAuctionQuery {
-    /// Restrict to one security class (`"Bill"`, `"Note"`, `"Bond"`, …).
-    pub security_type: Option<String>,
+    /// Restrict to these security classes; empty means every class.
+    pub security_types: Vec<TreasurySecurityType>,
     /// Restrict to one term, spelled as Treasury spells it (e.g. `"13-Week"`).
     pub security_term: Option<String>,
     /// Earliest auction date to include (`YYYY-MM-DD`).
@@ -139,9 +143,12 @@ impl TreasuryAuctionQuery {
         Self::default()
     }
 
-    /// Restrict to one security class.
-    pub fn security_type(mut self, security_type: impl Into<String>) -> Self {
-        self.security_type = Some(security_type.into());
+    /// Restrict to these security classes.
+    pub fn security_types(
+        mut self,
+        security_types: impl IntoIterator<Item = TreasurySecurityType>,
+    ) -> Self {
+        self.security_types = security_types.into_iter().collect();
         self
     }
 

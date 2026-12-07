@@ -1,0 +1,68 @@
+//! Per-symbol failure recorded in a batch response.
+
+use crate::error::{ErrorCategory, FinanceError};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// Why one symbol failed within a batch response.
+///
+/// [`FinanceError`] is neither `Clone` nor `Serialize`, so batch responses keep
+/// this snapshot: the error's [`ErrorCategory`] plus its rendered message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SymbolError {
+    /// Category of the underlying error
+    pub category: ErrorCategory,
+    /// The underlying error's message
+    pub message: String,
+}
+
+impl SymbolError {
+    pub(crate) fn new(category: ErrorCategory, message: impl Into<String>) -> Self {
+        Self {
+            category,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
+        Self::new(ErrorCategory::NotFound, message)
+    }
+}
+
+impl From<&FinanceError> for SymbolError {
+    fn from(error: &FinanceError) -> Self {
+        Self::new(error.category(), error.to_string())
+    }
+}
+
+impl fmt::Display for SymbolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_category_and_message_through_serde() {
+        let error = FinanceError::SymbolNotFound {
+            symbol: Some("BAD".into()),
+            context: String::new(),
+        };
+        let snapshot = SymbolError::from(&error);
+        let json = serde_json::to_value(&snapshot).unwrap();
+
+        assert_eq!(
+            json,
+            serde_json::json!({ "category": "not_found", "message": "Symbol not found: BAD" })
+        );
+        assert_eq!(
+            serde_json::from_value::<SymbolError>(json).unwrap(),
+            snapshot
+        );
+    }
+}

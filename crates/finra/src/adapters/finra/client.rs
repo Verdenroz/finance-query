@@ -12,10 +12,10 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CompareFilter, DataRequest, DateRangeFilter, FinraError, RegShoDailyRow};
-use crate::adapters::common::{keyless_http_client, status_error};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{keyless_http_client, status_error};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const FINRA_BASE: &str = "https://api.finra.org/data/group";
 
@@ -105,7 +105,10 @@ impl FinraClient {
         if let Ok(err) = serde_json::from_slice::<FinraError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("FINRA ({symbol}): {message}"));
+            return FinanceError::Provider {
+                provider: Provider::Finra,
+                context: format!("{symbol}: {message}"),
+            };
         }
         status_error(Provider::Finra, status)
     }

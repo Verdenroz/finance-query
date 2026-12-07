@@ -1,10 +1,10 @@
 //! `ECONOMIC` capability for the BLS Public Data API.
 
-use crate::adapters::common::numbers::parse_number;
-use crate::adapters::common::periods;
-use crate::error::Result;
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::numbers::parse_number;
+use finance_query_base::support::common::periods;
 
 use super::models::BlsSeries;
 
@@ -13,7 +13,7 @@ use super::models::BlsSeries;
 pub(super) struct Period {
     /// `YYYY-MM-DD` start of the period.
     pub date: String,
-    pub frequency: &'static str,
+    pub frequency: SeriesFrequency,
 }
 
 /// Resolve a `(year, period)` pair to the start date of that period.
@@ -27,19 +27,19 @@ pub(super) fn resolve_period(year: &str, period: &str) -> Option<Period> {
     match kind {
         "M" if (1..=12).contains(&n) => Some(Period {
             date: periods::month_start(year, n),
-            frequency: "Monthly",
+            frequency: SeriesFrequency::Monthly,
         }),
         "Q" if (1..=4).contains(&n) => Some(Period {
             date: periods::quarter_start(year, n),
-            frequency: "Quarterly",
+            frequency: SeriesFrequency::Quarterly,
         }),
         "S" if (1..=2).contains(&n) => Some(Period {
             date: half_start(year, n),
-            frequency: "Semiannual",
+            frequency: SeriesFrequency::Semiannual,
         }),
         "A" => Some(Period {
             date: periods::year_start(year),
-            frequency: "Annual",
+            frequency: SeriesFrequency::Annual,
         }),
         // M13 / Q05 / S03 are annual aggregates, and anything else is a period
         // code this adapter does not know how to date.
@@ -63,7 +63,7 @@ pub(super) fn parse_value(raw: &str) -> Option<f64> {
 pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries {
     let title = series.catalog.and_then(|c| c.series_title);
 
-    let mut frequency: Option<&'static str> = None;
+    let mut frequency: Option<SeriesFrequency> = None;
     let mut observations: Vec<MacroObservation> = series
         .data
         .into_iter()
@@ -86,13 +86,13 @@ pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries
         // BLS reports no unit field; the unit is implied by the series id and
         // stated in its title, so claiming one here would be a guess.
         units: None,
-        frequency: frequency.map(str::to_string),
+        frequency,
         observations,
     })
 }
 
 /// Fetch a BLS series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let series = super::client()?.series(series_id).await?;
     Ok(to_canonical(series_id, series))

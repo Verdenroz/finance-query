@@ -5,19 +5,20 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "fiscaldata")]
 mod auctions;
 mod catalog;
-#[cfg(feature = "fiscaldata")]
+mod enums;
 pub use auctions::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 pub use catalog::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
+pub use enums::{SeriesFrequency, TreasurySecurityType};
 
 /// A provider-agnostic economic data series with metadata.
 ///
 /// Obtain via `Providers::economic` then
 /// `.series()`. Supported providers:
-/// Alpha Vantage, Polygon, FRED.
+/// Alpha Vantage, Massive, FRED.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EconomicSeries {
     /// Series identifier (e.g., `"REAL_GDP"`, `"FEDFUNDS"`, `"inflation"`)
@@ -26,14 +27,15 @@ pub struct EconomicSeries {
     pub title: Option<String>,
     /// Unit of measurement (e.g., `"Billions of Dollars"`, `"Percent"`)
     pub units: Option<String>,
-    /// Reporting frequency (e.g., `"Annual"`, `"Monthly"`)
-    pub frequency: Option<String>,
+    /// Reporting frequency
+    pub frequency: Option<SeriesFrequency>,
     /// Chronologically ordered observations
     pub observations: Vec<MacroObservation>,
 }
 
 /// A single observation in a FRED data series.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -50,6 +52,7 @@ pub struct MacroObservation {
 /// Obtain via `fred::series`.
 #[cfg(feature = "fred")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct MacroSeries {
     /// FRED series ID (e.g., `"FEDFUNDS"`, `"CPIAUCSL"`, `"DGS10"`)
@@ -60,7 +63,6 @@ pub struct MacroSeries {
 
 /// A single scheduled economic-data release date from the FRED
 /// `releases/dates` endpoint.
-#[cfg(feature = "fred")]
 #[derive(Debug, Clone, Init)]
 #[non_exhaustive]
 pub struct ReleaseDate {
@@ -78,6 +80,7 @@ pub struct ReleaseDate {
 /// Obtain via `fred::treasury_yields`, which returns rows oldest first.
 #[cfg(feature = "fred")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -41,7 +41,7 @@ pages = [
 title = "Providers"
 pages = [
   "library/providers/index.md",
-  "library/providers/polygon.md",
+  "library/providers/massive.md",
   "library/providers/fmp.md",
   "library/providers/alphavantage.md",
   "library/providers/coingecko.md",
@@ -62,6 +62,7 @@ pages = [
   "library/providers/senatetrades.md",
   "library/providers/nasdaq.md",
   "library/providers/wikipedia.md",
+  "library/providers/custom.md",
 ]
 
 [[site.nav]]
@@ -151,14 +152,14 @@ capture_paths = [
   "docs/library/providers/alphavantage.md", "docs/library/providers/coingecko.md",
   "docs/library/providers/edgar.md", "docs/library/providers/fmp.md",
   "docs/library/providers/fred.md", "docs/library/providers/index.md",
-  "docs/library/providers/polygon.md", "docs/library/risk.md", "docs/library/screeners.md",
+  "docs/library/providers/massive.md", "docs/library/risk.md", "docs/library/screeners.md",
   "docs/library/streaming.md", "docs/library/translation.md", "README.md",
 ]
 
 [[proto]]
 proto = "proto/pricing.proto"
 message = "PricingData"
-source = "crates/base/src/streaming/pricing.rs"
+source = "crates/yahoo/src/streaming/yahoo/pricing.rs"
 struct = "PricingData"
 
 # `cargo soothfast test`: the root package owns every file outside the member
@@ -174,7 +175,7 @@ ignore = [
   "LICENSE", ".dockerignore",
 ]
 env = [
-  "FMP_API_KEY", "POLYGON_API_KEY", "ALPHAVANTAGE_API_KEY", "FRED_API_KEY", "BLS_API_KEY",
+  "FMP_API_KEY", "MASSIVE_API_KEY", "POLYGON_API_KEY", "ALPHAVANTAGE_API_KEY", "FRED_API_KEY", "BLS_API_KEY",
   "OPENFIGI_API_KEY", "EDGAR_EMAIL", "REDIS_URL", "DEFAULT_INTERVAL", "DEFAULT_RANGE",
   "SEARCH_HITS", "SCREENERS_COUNT", "RECOMMENDATIONS_LIMIT", "RATE_LIMIT_PER_MINUTE",
 ]

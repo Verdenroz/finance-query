@@ -4,12 +4,14 @@
 //! analyst panel, as opposed to the raw per-analyst grade actions served by
 //! [`estimates`](super::estimates).
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::{build_client, first_or_missing};
-use crate::error::Result;
-use crate::models::fundamentals::{PriceTargetConsensus, PriceTargetSummary, RatingConsensus};
+use finance_query_base::error::Result;
+use finance_query_base::models::fundamentals::{
+    PriceTargetConsensus, PriceTargetSummary, RatingConsensus,
+};
 
 // ============================================================================
 // Response types
@@ -184,7 +186,7 @@ pub async fn fetch_rating_consensus_response(symbol: &str) -> Result<RatingConse
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
+    use finance_query_base::error::FinanceError;
 
     #[test]
     fn price_target_consensus_maps_every_field() {

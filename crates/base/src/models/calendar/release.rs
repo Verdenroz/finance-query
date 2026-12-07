@@ -28,10 +28,7 @@ const MAJOR_ECONOMIC_RELEASE_IDS: &[u64] = &[
 /// FRED returns dates as `YYYY-MM-DD`; each is interpreted as midnight UTC.
 /// Only releases in [`MAJOR_ECONOMIC_RELEASE_IDS`] that fall within `window`
 /// are emitted.
-pub(crate) fn build_economic_events(
-    releases: Vec<ReleaseDate>,
-    window: (i64, i64),
-) -> Vec<CalendarEvent> {
+pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> Vec<CalendarEvent> {
     let (start, end) = window;
     let releases = drop_phantom_daily_fills(
         releases
@@ -66,7 +63,7 @@ pub(crate) fn build_economic_events(
 /// of 3+ consecutive calendar days for the same release is a phantom fill and
 /// is discarded. Isolated dates and 2-day adjacencies are kept, so the filter
 /// is independent of the calendar window size.
-pub(crate) fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
+pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
     use std::collections::{HashMap, HashSet};
 
     let day = |r: &ReleaseDate| parse_iso_date(&r.date).map(|ts| ts.div_euclid(86_400));

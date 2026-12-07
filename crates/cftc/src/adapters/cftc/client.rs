@@ -11,10 +11,10 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CftcError, CotRow};
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 /// The disaggregated futures-only combined report (Socrata dataset
 /// `72hh-3qpy`) — what "Commitments of Traders" means for the physical
@@ -86,7 +86,10 @@ impl CftcClient {
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("CFTC ({contract_code}): {message}"));
+            return FinanceError::Provider {
+                provider: Provider::Cftc,
+                context: format!("{contract_code}: {message}"),
+            };
         }
         FinanceError::ExternalApi {
             provider: Some(Provider::Cftc),

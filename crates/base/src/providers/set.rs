@@ -5,21 +5,18 @@ use std::sync::Arc;
 
 use futures::stream::StreamExt;
 
+use super::Extensions;
 use super::adapter::ProviderAdapter;
 use super::health::HealthTracker;
 use super::retry::RetryPolicy;
 use super::{Capability, Fetch, Provider, ProviderHealth, Routes};
-use crate::adapters::yahoo::client::YahooClient;
-use crate::adapters::yahoo::session::LazySession;
 use crate::error::{FinanceError, Result};
 
-/// Not part of the stable public API — exposed only so `benches/soothfast.rs`
-/// can inject a canned, network-free adapter for gating `Ticker`/`Tickers`
-/// hot paths. No semver guarantees; may change or move without notice.
+/// Not part of the stable API, no semver guarantees.
 #[doc(hidden)]
 pub struct ProviderSet {
     providers: Vec<Arc<dyn ProviderAdapter>>,
-    yahoo_session: Option<Arc<LazySession>>,
+    extensions: Extensions,
     routes: Routes,
     /// Opt-in retry policy. `None` (the default) preserves the prior
     /// behavior exactly: a `RateLimited` error is treated like any
@@ -27,7 +24,7 @@ pub struct ProviderSet {
     retry_policy: Option<RetryPolicy>,
     /// Keys scoped to this set, published for the duration of each dispatch
     /// so keyed adapters prefer them over the process-global singletons.
-    api_keys: Arc<crate::adapters::keys::KeyMap>,
+    api_keys: Arc<crate::kit::keys::KeyMap>,
     /// In-memory recent success/failure tracker, always active (cheap to
     /// maintain) and surfaced on request via [`ProviderSet::health`].
     health: HealthTracker,
@@ -40,7 +37,7 @@ impl std::fmt::Debug for ProviderSet {
                 "providers",
                 &self.providers.iter().map(|p| p.id()).collect::<Vec<_>>(),
             )
-            .field("has_yahoo_session", &self.yahoo_session.is_some())
+            .field("extensions", &self.extensions)
             .field("routes", &self.routes)
             .finish()
     }
@@ -50,28 +47,35 @@ impl ProviderSet {
     /// Assemble a set from adapters and a route table.
     ///
     /// Adapters are tried in the order the route for a capability names them.
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn new(providers: Vec<Arc<dyn ProviderAdapter>>, routes: Routes) -> Self {
         Self {
             providers,
-            yahoo_session: None,
+            extensions: Extensions::new(),
             routes,
             retry_policy: None,
-            api_keys: Arc::new(crate::adapters::keys::KeyMap::new()),
+            api_keys: Arc::new(crate::kit::keys::KeyMap::new()),
             health: HealthTracker::new(),
         }
     }
 
-    /// Attach the shared Yahoo session that `Ticker::client_handle` and logo
-    /// fetching reach for. `LazySession` is crate-private, so this cannot be
-    /// part of the public constructor.
-    pub(crate) fn with_yahoo_session(mut self, session: Option<Arc<LazySession>>) -> Self {
-        self.yahoo_session = session;
+    /// Attach the values provider factories shared with this set.
+    #[doc(hidden)]
+    pub fn with_extensions(mut self, extensions: Extensions) -> Self {
+        self.extensions = extensions;
         self
+    }
+
+    /// The shared value of type `T` attached with [`with_extensions`](Self::with_extensions).
+    #[doc(hidden)]
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<Arc<T>> {
+        self.extensions.get::<T>()
     }
 
     /// Scope API keys to this set rather than the process-global singletons.
     #[doc(hidden)]
-    pub fn with_api_keys(mut self, keys: crate::adapters::keys::KeyMap) -> Self {
+    pub fn with_api_keys(mut self, keys: crate::kit::keys::KeyMap) -> Self {
         self.api_keys = Arc::new(keys);
         self
     }
@@ -79,6 +83,9 @@ impl ProviderSet {
     /// Opt into [`RetryPolicy`]-driven retry of `RateLimited` errors.
     /// `None` (the default from [`new`](Self::new)) keeps a `RateLimited`
     /// error treated like any other failure.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn with_retry_policy(mut self, policy: Option<RetryPolicy>) -> Self {
         self.retry_policy = policy;
         self
@@ -86,6 +93,9 @@ impl ProviderSet {
 
     /// Snapshot recent health for every configured provider, in the order
     /// they were added (see `Providers::health`).
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn health(&self) -> Vec<ProviderHealth> {
         self.providers
             .iter()
@@ -127,7 +137,7 @@ impl ProviderSet {
 
     fn no_provider(cap: Capability) -> FinanceError {
         FinanceError::NoProviderAvailable {
-            operation: cap,
+            capability: cap,
             candidates: cap.candidate_providers(),
         }
     }
@@ -207,7 +217,7 @@ impl ProviderSet {
 
     #[doc(hidden)]
     pub async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
-        crate::adapters::keys::scope(Arc::clone(&self.api_keys), f).await
+        crate::kit::keys::scope(Arc::clone(&self.api_keys), f).await
     }
 
     #[doc(hidden)]
@@ -221,7 +231,7 @@ impl ProviderSet {
         }
         // Boxed so the scoped variant does not enlarge the future every
         // dispatch builds; only callers that configure a key pay for it.
-        Box::pin(crate::adapters::keys::scope(
+        Box::pin(crate::kit::keys::scope(
             Arc::clone(&self.api_keys),
             self.dispatch(cap, f),
         ))
@@ -358,8 +368,8 @@ impl ProviderSet {
         .await
     }
 
-    #[cfg(feature = "fred")]
-    pub(crate) async fn economic_release_dates(
+    #[doc(hidden)]
+    pub async fn economic_release_dates(
         &self,
     ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
         let call = |p: &Arc<dyn ProviderAdapter>| {
@@ -381,30 +391,38 @@ impl ProviderSet {
                 routed => return routed,
             }
         }
+        self.release_dates_fallback(call).await
+    }
+
+    #[cfg(feature = "fred")]
+    async fn release_dates_fallback<F, Fut>(
+        &self,
+        call: F,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>>
+    where
+        F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
+        Fut: std::future::Future<Output = Result<Vec<crate::models::economic::ReleaseDate>>>,
+    {
         match self.adapter(Provider::Fred) {
             Some(fred) => self.call_one(fred, &call).await,
-            None => {
-                let fred = super::solo_set(super::BUILTIN, Provider::Fred, Capability::ECONOMIC)?;
-                self.scope(fred.fetch(Capability::ECONOMIC, &call)).await
-            }
+            None => self.fetch(Capability::ECONOMIC, &call).await,
         }
+    }
+
+    #[cfg(not(feature = "fred"))]
+    async fn release_dates_fallback<F, Fut>(
+        &self,
+        call: F,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>>
+    where
+        F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
+        Fut: std::future::Future<Output = Result<Vec<crate::models::economic::ReleaseDate>>>,
+    {
+        self.fetch(Capability::ECONOMIC, &call).await
     }
 
     #[doc(hidden)]
     pub fn adapter(&self, id: super::Provider) -> Option<&Arc<dyn ProviderAdapter>> {
         self.providers.iter().find(|p| p.id() == id)
-    }
-
-    pub(crate) fn yahoo_session(&self) -> Result<Arc<LazySession>> {
-        self.yahoo_session.as_ref().map(Arc::clone).ok_or_else(|| {
-            FinanceError::NoProviderAvailable {
-                operation: Capability::QUOTE,
-                candidates: vec![Provider::Yahoo],
-            }
-        })
-    }
-
-    pub(crate) async fn first_yahoo(&self) -> Result<Arc<YahooClient>> {
-        self.yahoo_session()?.client().await
     }
 }

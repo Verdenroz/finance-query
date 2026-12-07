@@ -2,10 +2,10 @@
 // source: docs/library/getting-started.md
 #![allow(unused)]
 
-// line 59: compile-only (no_run)
+// line 61: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_59() {
+fn doc_block_line_61() {
     use finance_query::{Ticker, Interval, TimeRange, format::Raw};
 
     #[tokio::main]
@@ -26,18 +26,18 @@ fn doc_block_line_59() {
     }
 }
 
-// line 92: compile-only (no_run)
-#[cfg(feature = "polygon")]
+// line 94: compile-only (no_run)
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_92() {
+fn doc_block_line_94() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Route quote to Polygon, fall back to Yahoo (routing lives on Providers::builder)
+        // Route quote to Massive, fall back to Yahoo (routing lives on Providers::builder)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;
@@ -46,10 +46,10 @@ fn doc_block_line_92() {
     }
 }
 
-// line 114: compile-only (no_run)
+// line 116: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_114() {
+fn doc_block_line_116() {
     use finance_query::{Ticker, format::Raw};
 
     #[tokio::main]
@@ -63,10 +63,10 @@ fn doc_block_line_114() {
     }
 }
 
-// line 132: compile-only (no_run)
+// line 134: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_132() {
+fn doc_block_line_134() {
     use finance_query::{Interval, Tickers, TimeRange};
 
     #[tokio::main]
@@ -79,10 +79,10 @@ fn doc_block_line_132() {
     }
 }
 
-// line 149: compile-only (no_run)
+// line 151: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_149() {
+fn doc_block_line_151() {
     use finance_query::{finance, Screener, SearchOptions};
 
     #[tokio::main]
@@ -95,11 +95,11 @@ fn doc_block_line_149() {
     }
 }
 
-// line 168: compile-only (no_run)
+// line 170: compile-only (no_run)
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_168() {
+fn doc_block_line_170() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -113,11 +113,11 @@ fn doc_block_line_168() {
     }
 }
 
-// line 186: compile-only (no_run)
+// line 188: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_186() {
+fn doc_block_line_188() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -133,11 +133,11 @@ fn doc_block_line_186() {
     }
 }
 
-// line 206: compile-only (no_run)
+// line 208: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_206() {
+fn doc_block_line_208() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -157,10 +157,10 @@ fn doc_block_line_206() {
     }
 }
 
-// line 230: compile-only (no_run)
+// line 232: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_230() {
+fn doc_block_line_232() {
     use finance_query::streaming::PriceStream;
     use futures::StreamExt;
 
@@ -180,10 +180,10 @@ fn doc_block_line_230() {
     }
 }
 
-// line 254: compile-only (no_run)
+// line 256: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_254() {
+fn doc_block_line_256() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -206,11 +206,11 @@ fn doc_block_line_254() {
     }
 }
 
-// line 281: compile-only (no_run)
+// line 283: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_281() {
+fn doc_block_line_283() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]

@@ -5646,7 +5646,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+            description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
             type: string
         - name: to
           in: query
@@ -6236,7 +6236,7 @@ components:
           minimum: 0
         quoteType:
           description: "Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)"
-          $ref: "#/components/schemas/QuoteType"
+          $ref: "#/components/schemas/ScreenerQuoteType"
         size:
           description: "Number of results (default: 25, max: 250)"
           type: integer
@@ -6380,6 +6380,10 @@ components:
           type: integer
           format: int32
           minimum: 0
+    EpochMillis:
+      description: "Integer milliseconds since the Unix epoch. GraphQL's `Int` is 32-bit and\noverflows on epoch milliseconds, so these travel as a plain JSON number."
+      type: integer
+      format: int64
     ExchangesQuery:
       description: "Query parameters for `GET /v2/exchanges`."
       type: object
@@ -7064,10 +7068,10 @@ components:
       description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,\nwhich has no serde rename of its own (plain snake_case JSON keys) — must\nnot rename for deserialization either, even though GraphQL field names\nare camelCase."
       type: object
       properties:
-        circulatingSupply:
+        changePercent24h:
           type: number
           format: double
-        currentPrice:
+        circulatingSupply:
           type: number
           format: double
         id:
@@ -7083,12 +7087,12 @@ components:
           minimum: 0
         name:
           type: string
-        priceChangePercentage24H:
+        price:
           type: number
           format: double
         symbol:
           type: string
-        totalVolume:
+        volume24h:
           type: number
           format: double
       required:
@@ -8210,7 +8214,7 @@ components:
       required:
         - symbol
     GqlGlobalCryptoStats:
-      description: "Mirrors `finance_query::crypto::GlobalCryptoStats`."
+      description: "Mirrors `finance_query::coingecko::GlobalCryptoStats`."
       type: object
       properties:
         activeCryptocurrencies:
@@ -8223,7 +8227,7 @@ components:
         ethDominance:
           type: number
           format: double
-        marketCapChangePercentage24HUsd:
+        marketCapChangePercent24hUsd:
           type: number
           format: double
         markets:
@@ -8798,9 +8802,9 @@ components:
       properties:
         companyLogoUrl:
           type: string
-        exchDisp:
-          type: string
         exchange:
+          type: string
+        exchangeDisplay:
           type: string
         industry:
           type: string
@@ -8828,7 +8832,7 @@ components:
           type: string
         symbol:
           type: string
-        typeDisp:
+        typeDisplay:
           type: string
       required:
         - symbol
@@ -9553,7 +9557,7 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         financialCurrency:
           type: string
-        firstTradeDateEpochUtc:
+        firstTradeDate:
           type: integer
           format: int64
         fiveYearAvgDividendYield:
@@ -9576,7 +9580,7 @@ components:
         fundOwnership: {}
         fundPerformance: {}
         fundProfile: {}
-        gmtOffSetMilliseconds:
+        gmtOffsetMs:
           type: integer
           format: int64
         grossMargins:
@@ -9594,7 +9598,7 @@ components:
         indexTrend: {}
         industry:
           type: string
-        industryDisp:
+        industryDisplay:
           type: string
         industryKey:
           type: string
@@ -9714,7 +9718,7 @@ components:
         secFilings: {}
         sector:
           type: string
-        sectorDisp:
+        sectorDisplay:
           type: string
         sectorKey:
           type: string
@@ -9792,10 +9796,10 @@ components:
       properties:
         exchange:
           type: string
-        firstTradeDateEpochUtc:
+        firstTradeDate:
           type: integer
           format: int64
-        gmtOffSetMilliseconds:
+        gmtOffsetMs:
           type: integer
           format: int64
         longName:
@@ -9896,8 +9900,7 @@ components:
         provider:
           type: string
         reportDate:
-          type: integer
-          format: int64
+          $ref: "#/components/schemas/EpochMillis"
         reportHeadline:
           type: string
     GqlRiskFactor:
@@ -9988,9 +9991,9 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         averageAnalystRating:
           type: string
-        averageDailyVolume10Day:
+        averageDailyVolume10d:
           $ref: "#/components/schemas/GqlFormattedValue"
-        averageDailyVolume3Month:
+        averageDailyVolume3m:
           $ref: "#/components/schemas/GqlFormattedValue"
         bid:
           $ref: "#/components/schemas/GqlFormattedValue"
@@ -10161,13 +10164,13 @@ components:
       properties:
         dispSecIndFlag:
           type: boolean
-        exchDisp:
-          type: string
         exchange:
+          type: string
+        exchangeDisplay:
           type: string
         industry:
           type: string
-        industryDisp:
+        industryDisplay:
           type: string
         isYahooFinance:
           type: boolean
@@ -10182,13 +10185,13 @@ components:
           format: double
         sector:
           type: string
-        sectorDisp:
+        sectorDisplay:
           type: string
         shortName:
           type: string
         symbol:
           type: string
-        typeDisp:
+        typeDisplay:
           type: string
       required:
         - symbol
@@ -10690,7 +10693,7 @@ components:
         - symbol
         - indicators
     GqlSymbolMatch:
-      description: "Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
+      description: "Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
       type: object
       properties:
         active:
@@ -10994,7 +10997,7 @@ components:
         indirectBidderAccepted:
           type: number
           format: double
-        intRate:
+        interestRate:
           type: number
           format: double
         issueDate:
@@ -11004,7 +11007,7 @@ components:
         noncompAccepted:
           type: number
           format: double
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         primaryDealerAccepted:
@@ -11083,7 +11086,7 @@ components:
       required:
         - date
     GqlTrendingCoin:
-      description: "Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
+      description: "Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
       type: object
       properties:
         id:
@@ -11136,7 +11139,7 @@ components:
       required:
         - raw
     GqlUpcomingAuction:
-      description: "A US Treasury auction scheduled but not yet held. `offeringAmt` stays\n`null` until Treasury formally announces the auction's terms."
+      description: "A US Treasury auction scheduled but not yet held. `offeringAmount` stays\n`null` until Treasury formally announces the auction's terms."
       type: object
       properties:
         announcementDate:
@@ -11147,7 +11150,7 @@ components:
           type: string
         issueDate:
           type: string
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         recordDate:
@@ -12355,12 +12358,6 @@ components:
         logo:
           description: "Whether to include company logo URL (default: false)"
           type: boolean
-    QuoteType:
-      description: Quote type for custom screener queries.
-      type: string
-      enum:
-        - EQUITY
-        - MUTUALFUND
     QuoteTypeQuery:
       description: "Query parameters for `GET /v2/quote-type/{symbol}`."
       type: object
@@ -12516,6 +12513,12 @@ components:
         - solid-large-growth-funds
         - solid-midcap-growth-funds
         - top-mutual-funds
+    ScreenerQuoteType:
+      description: Quote type for custom screener queries.
+      type: string
+      enum:
+        - EQUITY
+        - MUTUALFUND
     ScreenersQuery:
       description: "Query parameters for `GET /v2/screeners/{screener}`."
       type: object
@@ -12694,7 +12697,7 @@ components:
           description: "Security term filter, spelled as Treasury spells it (e.g. `13-Week`)"
           type: string
         securityType:
-          description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+          description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
           type: string
         to:
           description: "Latest auction date to include (`YYYY-MM-DD`)"

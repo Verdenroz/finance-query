@@ -794,7 +794,7 @@ impl Industry {
 }
 
 impl std::str::FromStr for Industry {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     /// Parses the same kebab-case slug returned by [`Industry::as_slug`].
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -951,7 +951,7 @@ impl std::str::FromStr for Industry {
             "closed-end-fund-equity" => Ok(Industry::ClosedEndFundEquity),
             "closed-end-fund-foreign" => Ok(Industry::ClosedEndFundForeign),
             "exchange-traded-fund" => Ok(Industry::ExchangeTradedFund),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Industry", s)),
         }
     }
 }

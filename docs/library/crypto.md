@@ -1,34 +1,34 @@
 # Crypto
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — crypto](https://docs.rs/finance-query/latest/finance_query/crypto/index.html)
+    [docs.rs/finance-query — coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
 
 !!! note "Feature flag required"
-    The CoinGecko functions (`crypto::coins`, `crypto::coin`) require the `crypto` feature:
+    The CoinGecko functions (`coingecko::coins`, `coingecko::coin`) require the `coingecko` feature:
     ```toml
     [dependencies]
-    finance-query = { version = "*", features = ["crypto"] }
+    finance-query = { version = "*", features = ["coingecko"] }
     ```
-    The `CryptoCoin` handle (`providers.crypto(id)`) is also gated on the `crypto` feature when
+    The `CryptoCoin` handle (`providers.crypto(id)`) is also gated on the `coingecko` feature when
     using the CoinGecko provider, but the handle type itself is available with other provider
-    features (`alphavantage`, `fmp`, `polygon`).
+    features (`alphavantage`, `fmp`, `massive`).
 
 ## Top Coins
 
 Fetch the top N coins by market cap, priced in a given vs-currency:
 
-```rust no_run feature=crypto covers=finance_query::de_crypto_coins
-use finance_query::crypto;
+```rust no_run feature=coingecko covers=finance_query::de_crypto_coins
+use finance_query::coingecko;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let top = crypto::coins("usd", 10).await?;
+    let top = coingecko::coins("usd", 10).await?;
     assert!(!top.is_empty(), "should return coins");
     assert!(top.len() <= 10);
 
     for coin in &top {
-        let price = coin.current_price.unwrap_or(0.0);
-        let change = coin.price_change_percentage_24h.unwrap_or(0.0);
+        let price = coin.price.unwrap_or(0.0);
+        let change = coin.change_percent_24h.unwrap_or(0.0);
         let rank = coin.market_cap_rank.unwrap_or(0);
         println!(
             "#{} {} ({}): ${:.2} ({:+.2}%)",
@@ -46,15 +46,15 @@ Cheap enough to re-fetch and re-parse on every poll.
 
 Fetch a single coin's quote by its CoinGecko ID:
 
-```rust no_run feature=crypto
-use finance_query::crypto;
+```rust no_run feature=coingecko
+use finance_query::coingecko;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let btc = crypto::coin("bitcoin", "usd").await?;
+    let btc = coingecko::coin("bitcoin", "usd").await?;
     assert_eq!(btc.id, "bitcoin");
     assert_eq!(btc.symbol.to_uppercase(), "BTC");
-    let price = btc.current_price.unwrap_or(0.0);
+    let price = btc.price.unwrap_or(0.0);
     assert!(price > 0.0, "BTC price should be positive");
     println!("Bitcoin: ${:.2}", price);
     Ok(())
@@ -63,20 +63,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## CoinQuote Fields
 
-`CoinQuote` is returned by both `crypto::coins` and `crypto::coin`.
+`CoinQuote` is returned by both `coingecko::coins` and `coingecko::coin`.
 
-<!-- soothfast:bind finance_query::crypto::CoinQuote -->
+<!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
 | Field | Type | Description |
 |---|---|---|
 | `id` | `String` | CoinGecko coin ID (e.g., `"bitcoin"`) |
 | `symbol` | `String` | Ticker symbol in uppercase (e.g., `"BTC"`) |
 | `name` | `String` | Full coin name (e.g., `"Bitcoin"`) |
-| `current_price` | `Option<f64>` | Current price in the requested currency |
+| `price` | `Option<f64>` | Current price in the requested currency |
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = highest) |
-| `price_change_percentage_24h` | `Option<f64>` | 24-hour price change percentage |
-| `total_volume` | `Option<f64>` | 24-hour trading volume |
+| `change_percent_24h` | `Option<f64>` | 24-hour price change percentage |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
@@ -85,21 +85,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 This field-verification helper compiles as a real test, so the table above
 cannot drift from the type:
 
-```rust capture-output feature=crypto covers=finance_query::crypto::CoinQuote
-use finance_query::crypto::CoinQuote;
+```rust capture-output feature=coingecko covers=finance_query::coingecko::CoinQuote
+use finance_query::coingecko::CoinQuote;
 
 // `CoinQuote` is #[non_exhaustive] and has no `Default`, so construct via
-// serde. With live data: `crypto::coin("bitcoin", "usd").await?`.
+// serde. With live data: `coingecko::coin("bitcoin", "usd").await?`.
 let coin: CoinQuote = serde_json::from_value(serde_json::json!({
     "id": "bitcoin",
     "symbol": "BTC",
     "name": "Bitcoin",
-    "current_price": 67234.50,
-    "market_cap": 1_325_000_000_000.0,
-    "market_cap_rank": 1,
-    "price_change_percentage_24h": 2.35,
-    "total_volume": 28_400_000_000.0,
-    "circulating_supply": 19_700_000.0,
+    "price": 67234.50,
+    "marketCap": 1_325_000_000_000.0,
+    "marketCapRank": 1,
+    "changePercent24h": 2.35,
+    "volume24h": 28_400_000_000.0,
+    "circulatingSupply": 19_700_000.0,
     "image": "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
 }))
 .unwrap();
@@ -108,24 +108,24 @@ fn verify_coin_quote_fields(c: CoinQuote) {
     let _: String = c.id;
     let _: String = c.symbol;
     let _: String = c.name;
-    let _: Option<f64> = c.current_price;
+    let _: Option<f64> = c.price;
     let _: Option<f64> = c.market_cap;
     let _: Option<u32> = c.market_cap_rank;
-    let _: Option<f64> = c.price_change_percentage_24h;
-    let _: Option<f64> = c.total_volume;
+    let _: Option<f64> = c.change_percent_24h;
+    let _: Option<f64> = c.volume_24h;
     let _: Option<f64> = c.circulating_supply;
     let _: Option<String> = c.image;
 }
 verify_coin_quote_fields(coin.clone());
 
 println!("id = {}, symbol = {}", coin.id, coin.symbol);
-println!("current_price = {:?}", coin.current_price);
+println!("price = {:?}", coin.price);
 println!("market_cap_rank = {:?}", coin.market_cap_rank);
 ```
 
 ```text soothfast-output
 id = bitcoin, symbol = BTC
-current_price = Some(67234.5)
+price = Some(67234.5)
 market_cap_rank = Some(1)
 ```
 
@@ -136,7 +136,7 @@ queries backed by your configured providers. Construct it via `Providers::crypto
 
 `quote` is keyed by the **CoinGecko coin id** (e.g. `"bitcoin"`) and is keyless via CoinGecko:
 
-```rust no_run feature=crypto
+```rust no_run feature=coingecko
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
@@ -156,9 +156,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `chart`/`history` route through `Capability::CHART`, not `CRYPTO`. On the default
     Yahoo route the handle id must be the coin's **ticker** (e.g. `"BTC"`, which Yahoo
     resolves as `"BTC-USD"`) — *not* the CoinGecko id. To use the CoinGecko id for charts
-    too, route `Capability::CHART` to a crypto-aware provider (Polygon, FMP, or Alpha Vantage).
+    too, route `Capability::CHART` to a crypto-aware provider (Massive, FMP, or Alpha Vantage).
 
-```rust no_run feature=crypto
+```rust no_run feature=coingecko
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
 
 #[tokio::main]
@@ -177,11 +177,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:bind finance_query::CryptoQuote -->
-`quote` returns a [`CryptoQuote`](https://docs.rs/finance-query/latest/finance_query/struct.CryptoQuote.html)
-where the price field is `price` (not `current_price`):
+`quote` returns a [`CryptoQuote`](https://docs.rs/finance-query/latest/finance_query/struct.CryptoQuote.html):
 <!-- /soothfast:bind -->
 
-```rust capture-output feature=crypto covers=finance_query::CryptoQuote
+```rust capture-output feature=coingecko covers=finance_query::CryptoQuote
 use finance_query::{CryptoQuote, init};
 
 // `CryptoQuote` is #[non_exhaustive] outside the crate, so build it with `init!`.

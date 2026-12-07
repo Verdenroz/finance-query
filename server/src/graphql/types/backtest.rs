@@ -1,8 +1,8 @@
 //! GraphQL types for strategy backtesting.
 //!
 //! These mirror `finance_query::backtesting` and are deserialized from the
-//! service layer's cached JSON, so field names must stay identical to the
-//! library's own snake_case serialization.
+//! service layer's cached JSON, so their serde names must match the
+//! library's serialization.
 
 use async_graphql::{ComplexObject, Result, SimpleObject};
 use serde::Deserialize;
@@ -23,6 +23,7 @@ pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 /// (order type, bracket overrides, expiry) are inputs, not results.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTradeSignal {
     /// `SignalDirection` is `#[non_exhaustive]`, so a new library variant
     /// must not fail deserialization here.
@@ -38,6 +39,7 @@ pub struct GqlTradeSignal {
 /// Portfolio value at one bar.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlEquityPoint {
     pub timestamp: i64,
     pub equity: f64,
@@ -47,6 +49,7 @@ pub struct GqlEquityPoint {
 /// One completed round trip.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTrade {
     pub side: String,
     pub entry_timestamp: i64,
@@ -72,6 +75,7 @@ pub struct GqlTrade {
 /// Performance summary over the whole run.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlBacktestMetrics {
     pub total_return: f64,
     pub annualized_return: f64,
@@ -117,6 +121,7 @@ pub struct GqlBacktestMetrics {
 /// A completed backtest.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase", complex)]
+#[serde(rename_all = "camelCase")]
 pub struct GqlBacktestResult {
     pub symbol: String,
     pub strategy_name: String,

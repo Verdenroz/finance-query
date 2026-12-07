@@ -6,13 +6,13 @@
 //! therefore advisory, and candles come back with `volume: 0` rather than a
 //! number invented from a differently-bucketed series.
 
-use crate::init;
+use finance_query_base::init;
 use serde::Deserialize;
 
-use crate::error::{FinanceError, Result};
-use crate::models::chart::{Candle, Chart};
-use crate::providers::Provider;
-use crate::{Interval, TimeRange};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::providers::Provider;
+use finance_query_base::{Interval, TimeRange};
 
 /// `/coins/{id}/ohlc` rows are `[timestamp_ms, open, high, low, close]`.
 #[derive(Debug, Clone, Deserialize)]
@@ -29,7 +29,7 @@ pub(crate) fn range_to_days(range: TimeRange) -> &'static str {
         // The public tier's `days` is an enum, so a partial year rounds up to
         // the nearest accepted span rather than being rejected.
         TimeRange::OneYear | TimeRange::YearToDate => "365",
-        TimeRange::TwoYears | TimeRange::FiveYears | TimeRange::TenYears | TimeRange::Max => "max",
+        _ => "max",
     }
 }
 

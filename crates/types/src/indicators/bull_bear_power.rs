@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 /// Result of Bull Bear Power calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct BullBearPowerResult {
     /// Bull Power
     pub bull_power: Vec<Option<f64>>,

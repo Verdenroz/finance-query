@@ -2,7 +2,7 @@
 //!
 //! Requires the **`frankfurter`** feature flag.
 //!
-//! `FOREX` was the one capability with no keyless route at all: Polygon, FMP,
+//! `FOREX` was the one capability with no keyless route at all: Massive, FMP,
 //! and Alpha Vantage each need a key, so `providers.forex()` was unusable out
 //! of the box. Frankfurter closes that gap with the European Central Bank's
 //! published reference rates.
@@ -21,9 +21,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::FrankfurterClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Frankfurter is free and unmetered but community-run;
 /// stay polite.
@@ -44,8 +44,8 @@ pub(crate) use forex::fetch_forex_quote_response;
 mod tests {
     use super::forex::{date_to_timestamp, to_quote};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> FrankfurterClient {

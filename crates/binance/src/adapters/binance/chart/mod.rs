@@ -1,10 +1,10 @@
 //! `CHART` capability for Binance public market data.
 
-use crate::adapters::common::crypto_chart::{CryptoExchange, crypto_chart};
-use crate::error::Result;
-use crate::models::chart::{Candle, Chart};
-use crate::providers::{Operation, Provider};
-use crate::{Interval, TimeRange};
+use finance_query_base::error::Result;
+use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::providers::{Operation, Provider};
+use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart};
+use finance_query_base::{Interval, TimeRange};
 
 use super::client::MAX_KLINES;
 use super::models::Kline;
@@ -40,6 +40,7 @@ pub(super) fn interval_code(interval: Interval) -> Option<&'static str> {
         Interval::OneWeek => "1w",
         Interval::OneMonth => "1M",
         Interval::ThreeMonths => return None,
+        _ => return None,
     })
 }
 

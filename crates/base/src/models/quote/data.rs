@@ -3,6 +3,7 @@
 //! Contains the fully typed Quote struct for serialization and API responses.
 
 use crate::models::format::{Both, Format};
+use crate::models::quote::MarketState;
 use finance_query_derive::FormatConvert;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,6 @@ use super::{
 ///
 /// Quote instances can only be obtained through the Ticker API:
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// # use finance_query::Ticker;
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let ticker = Ticker::builder("AAPL").logo().build().await?;
@@ -89,7 +89,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Quote type (e.g., "EQUITY", "ETF", "MUTUALFUND")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
 
     /// Currency code (e.g., "USD")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,7 +151,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Current market state (e.g., "REGULAR", "POST", "PRE")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub market_state: Option<String>,
+    pub market_state: Option<crate::models::quote::MarketState>,
 
     // ===== ALTERNATIVE TRADING METRICS (from summaryDetail) =====
     /// Day's high price
@@ -221,13 +221,13 @@ pub struct Quote<F: Format = Both> {
     // ===== VOLUME DATA =====
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
-    pub average_daily_volume10_day: Option<F::Value<f64>>,
+    #[serde(alias = "averageDailyVolume10Day")]
+    pub average_daily_volume_10d: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
-    pub average_daily_volume3_month: Option<F::Value<f64>>,
+    #[serde(alias = "averageDailyVolume3Month")]
+    pub average_daily_volume_3m: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -235,8 +235,8 @@ pub struct Quote<F: Format = Both> {
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
-    pub average_volume10days: Option<F::Value<f64>>,
+    #[serde(alias = "averageVolume10days")]
+    pub average_volume_10d: Option<F::Value<f64>>,
 
     // ===== VALUATION METRICS =====
     /// Market capitalization
@@ -261,8 +261,8 @@ pub struct Quote<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
-    pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
+    #[serde(alias = "priceToSalesTrailing12Months")]
+    pub price_to_sales_ttm: Option<F::Value<f64>>,
 
     // ===== PE RATIOS =====
     /// Forward price-to-earnings ratio
@@ -432,7 +432,7 @@ pub struct Quote<F: Format = Both> {
 
     /// Recommendation key (e.g., "buy", "hold", "sell")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub recommendation_key: Option<String>,
+    pub recommendation_key: Option<crate::models::quote::RecommendationKey>,
 
     /// Number of analyst opinions
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -553,8 +553,8 @@ pub struct Quote<F: Format = Both> {
 
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
-    pub sector_disp: Option<String>,
+    #[serde(alias = "sectorDisp")]
+    pub sector_display: Option<String>,
 
     /// Industry
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -566,8 +566,8 @@ pub struct Quote<F: Format = Both> {
 
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
-    pub industry_disp: Option<String>,
+    #[serde(alias = "industryDisp")]
+    pub industry_display: Option<String>,
 
     /// Long business summary
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -583,8 +583,8 @@ pub struct Quote<F: Format = Both> {
 
     /// Street address line 1
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
-    pub address1: Option<String>,
+    #[serde(alias = "address1")]
+    pub address_line1: Option<String>,
 
     /// City
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -650,16 +650,14 @@ pub struct Quote<F: Format = Both> {
 
     /// GMT offset in milliseconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "gmt_offset_ms"))]
-    pub gmt_off_set_milliseconds: Option<i64>,
+    #[serde(alias = "gmtOffSetMilliseconds")]
+    pub gmt_offset_ms: Option<i64>,
 
     /// First trade date (Unix epoch UTC)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(datetime = "s", rename = "first_trade_date")
-    )]
-    pub first_trade_date_epoch_utc: Option<i64>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    #[serde(alias = "firstTradeDateEpochUtc")]
+    pub first_trade_date: Option<i64>,
 
     /// Message board ID
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -895,8 +893,8 @@ impl Quote<Both> {
             exchange_name: price.and_then(|p| p.exchange_name.clone()),
 
             quote_type: price
-                .and_then(|p| p.quote_type.clone())
-                .or_else(|| quote_type.and_then(|q| q.quote_type.clone())),
+                .and_then(|p| p.quote_type)
+                .or_else(|| quote_type.and_then(|q| q.quote_type)),
 
             currency: price.and_then(|p| p.currency.clone()).or_else(|| {
                 summary_detail
@@ -928,7 +926,7 @@ impl Quote<Both> {
             regular_market_previous_close: price
                 .and_then(|p| p.regular_market_previous_close.clone()),
             regular_market_volume: price.and_then(|p| p.regular_market_volume.clone()),
-            market_state: price.and_then(|p| p.market_state.clone()),
+            market_state: price.and_then(|p| p.market_state),
 
             // ===== ALTERNATIVE TRADING METRICS (from summaryDetail) =====
             day_high: summary_detail.and_then(|s| s.day_high.clone()),
@@ -953,12 +951,12 @@ impl Quote<Both> {
 
             // ===== VOLUME DATA =====
             // Price priority, fallback to SummaryDetail
-            average_daily_volume10_day: price
-                .and_then(|p| p.average_daily_volume10_day.clone())
-                .or_else(|| summary_detail.and_then(|s| s.average_daily_volume10_day.clone())),
-            average_daily_volume3_month: price.and_then(|p| p.average_daily_volume3_month.clone()),
+            average_daily_volume_10d: price
+                .and_then(|p| p.average_daily_volume_10d.clone())
+                .or_else(|| summary_detail.and_then(|s| s.average_daily_volume_10d.clone())),
+            average_daily_volume_3m: price.and_then(|p| p.average_daily_volume_3m.clone()),
             average_volume: summary_detail.and_then(|s| s.average_volume.clone()),
-            average_volume10days: summary_detail.and_then(|s| s.average_volume10days.clone()),
+            average_volume_10d: summary_detail.and_then(|s| s.average_volume_10d.clone()),
 
             // ===== VALUATION METRICS =====
             // Price priority for market_cap (real-time)
@@ -967,8 +965,7 @@ impl Quote<Both> {
             enterprise_to_revenue: key_stats.and_then(|k| k.enterprise_to_revenue.clone()),
             enterprise_to_ebitda: key_stats.and_then(|k| k.enterprise_to_ebitda.clone()),
             price_to_book: key_stats.and_then(|k| k.price_to_book.clone()),
-            price_to_sales_trailing12_months: summary_detail
-                .and_then(|s| s.price_to_sales_trailing12_months.clone()),
+            price_to_sales_ttm: summary_detail.and_then(|s| s.price_to_sales_ttm.clone()),
 
             // ===== PE RATIOS =====
             // SummaryDetail priority, fallback to KeyStats
@@ -1034,7 +1031,7 @@ impl Quote<Both> {
             target_mean_price: financial_data.and_then(|f| f.target_mean_price.clone()),
             target_median_price: financial_data.and_then(|f| f.target_median_price.clone()),
             recommendation_mean: financial_data.and_then(|f| f.recommendation_mean.clone()),
-            recommendation_key: financial_data.and_then(|f| f.recommendation_key.clone()),
+            recommendation_key: financial_data.and_then(|f| f.recommendation_key),
             number_of_analyst_opinions: financial_data
                 .and_then(|f| f.number_of_analyst_opinions.clone()),
             total_cash: financial_data.and_then(|f| f.total_cash.clone()),
@@ -1078,18 +1075,18 @@ impl Quote<Both> {
                 .and_then(|a| a.sector.clone())
                 .or_else(|| summary_profile.and_then(|s| s.sector.clone())),
             sector_key: asset_profile.and_then(|a| a.sector_key.clone()),
-            sector_disp: asset_profile.and_then(|a| a.sector_disp.clone()),
+            sector_display: asset_profile.and_then(|a| a.sector_display.clone()),
             industry: asset_profile
                 .and_then(|a| a.industry.clone())
                 .or_else(|| summary_profile.and_then(|s| s.industry.clone())),
             industry_key: asset_profile.and_then(|a| a.industry_key.clone()),
-            industry_disp: asset_profile.and_then(|a| a.industry_disp.clone()),
+            industry_display: asset_profile.and_then(|a| a.industry_display.clone()),
             long_business_summary: asset_profile
                 .and_then(|a| a.long_business_summary.clone())
                 .or_else(|| summary_profile.and_then(|s| s.long_business_summary.clone())),
-            address1: asset_profile
-                .and_then(|a| a.address1.clone())
-                .or_else(|| summary_profile.and_then(|s| s.address1.clone())),
+            address_line1: asset_profile
+                .and_then(|a| a.address_line1.clone())
+                .or_else(|| summary_profile.and_then(|s| s.address_line1.clone())),
             city: asset_profile
                 .and_then(|a| a.city.clone())
                 .or_else(|| summary_profile.and_then(|s| s.city.clone())),
@@ -1127,8 +1124,8 @@ impl Quote<Both> {
             // ===== TIMEZONE & EXCHANGE =====
             time_zone_full_name: quote_type.and_then(|q| q.time_zone_full_name.clone()),
             time_zone_short_name: quote_type.and_then(|q| q.time_zone_short_name.clone()),
-            gmt_off_set_milliseconds: quote_type.and_then(|q| q.gmt_off_set_milliseconds),
-            first_trade_date_epoch_utc: quote_type.and_then(|q| q.first_trade_date_epoch_utc),
+            gmt_offset_ms: quote_type.and_then(|q| q.gmt_offset_ms),
+            first_trade_date: quote_type.and_then(|q| q.first_trade_date),
             message_board_id: quote_type.and_then(|q| q.message_board_id.clone()),
             exchange_data_delayed_by: price.and_then(|p| p.exchange_data_delayed_by),
 
@@ -1188,12 +1185,12 @@ impl Quote<Both> {
     /// Returns post-market price if in post-market, pre-market price if in pre-market,
     /// otherwise regular market price.
     pub fn live_price(&self) -> Option<f64> {
-        if self.market_state.as_deref() == Some("POST") {
+        if self.market_state == Some(MarketState::Post) {
             self.post_market_price
                 .as_ref()
                 .and_then(|p| p.raw)
                 .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else if self.market_state.as_deref() == Some("PRE") {
+        } else if self.market_state == Some(MarketState::Pre) {
             self.pre_market_price
                 .as_ref()
                 .and_then(|p| p.raw)
@@ -1219,16 +1216,16 @@ impl Quote<Both> {
 
     /// Returns whether the market is currently open
     pub fn is_market_open(&self) -> bool {
-        self.market_state.as_deref() == Some("REGULAR")
+        self.market_state == Some(MarketState::Regular)
     }
 
     /// Returns whether this is in pre-market trading
     pub fn is_pre_market(&self) -> bool {
-        self.market_state.as_deref() == Some("PRE")
+        self.market_state == Some(MarketState::Pre)
     }
 
     /// Returns whether this is in post-market trading
     pub fn is_post_market(&self) -> bool {
-        self.market_state.as_deref() == Some("POST")
+        self.market_state == Some(MarketState::Post)
     }
 }

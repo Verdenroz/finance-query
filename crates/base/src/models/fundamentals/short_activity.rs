@@ -1,13 +1,14 @@
 //! Short interest, short volume, and share float models.
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
-//! route; Polygon is currently the only provider.
+//! route; Massive is currently the only provider.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// A short-interest data point (bi-monthly settlement report).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -25,6 +26,7 @@ pub struct ShortInterest {
 
 /// A daily short-volume data point.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -42,6 +44,7 @@ pub struct ShortVolume {
 
 /// Share float and shares outstanding.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -49,10 +52,10 @@ pub struct ShareFloat {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// Freely tradable shares.
-    pub float_shares: Option<f64>,
+    pub float_shares: Option<i64>,
     /// Total shares outstanding, as reported by the provider. `None` when the
     /// provider does not report it; it is never derived from `float_percent`.
-    pub outstanding_shares: Option<f64>,
+    pub shares_outstanding: Option<i64>,
     /// Freely tradable shares as a percentage of shares outstanding (0-100).
     pub float_percent: Option<f64>,
     /// As-of date (`YYYY-MM-DD`).
@@ -146,15 +149,12 @@ mod tests {
             [
                 "symbol",
                 "float_shares",
-                "outstanding_shares",
+                "shares_outstanding",
                 "float_percent",
                 "date"
             ]
         );
-        assert_eq!(
-            df.column("float_shares").unwrap().dtype(),
-            &DataType::Float64
-        );
+        assert_eq!(df.column("float_shares").unwrap().dtype(), &DataType::Int64);
         assert_eq!(df.column("date").unwrap().dtype(), &DataType::Date);
     }
 }

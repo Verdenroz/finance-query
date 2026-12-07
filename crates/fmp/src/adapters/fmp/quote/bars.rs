@@ -5,14 +5,16 @@
 //! asks for one window small enough to come back whole and the cursor carries
 //! the next window.
 
-use crate::init;
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, TimeZone, Weekday};
 use chrono_tz::America::New_York;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::models::{HistoricalPriceDTO, IntradayPriceDTO};
-use crate::error::FinanceError;
-use crate::{PageCursor, Provider, ProviderPage, Result, SortType, StockBar, StockBarsRequest};
+use finance_query_base::error::FinanceError;
+use finance_query_base::{
+    PageCursor, Provider, ProviderPage, Result, SortType, StockBar, StockBarsRequest,
+};
 
 const MINUTE_WINDOW_DAYS: i64 = 3;
 /// About 4,800 trading days, inside the 5,000-row cap on daily history.
@@ -153,7 +155,7 @@ fn minute_bars(
         .collect()
 }
 
-/// Daily bars are stamped at midnight New York time, as Polygon stamps them.
+/// Daily bars are stamped at midnight New York time, as Massive stamps them.
 fn daily_bars(
     rows: Vec<HistoricalPriceDTO>,
     first: NaiveDate,

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Ticker::recommendations()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct SimilarSymbol {

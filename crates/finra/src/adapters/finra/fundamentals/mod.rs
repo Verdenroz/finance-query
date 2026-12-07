@@ -1,10 +1,10 @@
 //! `FUNDAMENTALS` capability for FINRA — daily short-sale volume.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::BTreeMap;
 
-use crate::error::Result;
-use crate::models::fundamentals::ShortVolume;
+use finance_query_base::error::Result;
+use finance_query_base::models::fundamentals::ShortVolume;
 
 use super::models::RegShoDailyRow;
 

@@ -15,12 +15,12 @@ pub struct GqlSearchQuote {
     pub long_name: Option<String>,
     pub quote_type: Option<String>,
     pub exchange: Option<String>,
-    pub exch_disp: Option<String>,
-    pub type_disp: Option<String>,
+    pub exchange_display: Option<String>,
+    pub type_display: Option<String>,
     pub industry: Option<String>,
-    pub industry_disp: Option<String>,
+    pub industry_display: Option<String>,
     pub sector: Option<String>,
-    pub sector_disp: Option<String>,
+    pub sector_display: Option<String>,
     #[serde(rename = "isYahooFinance")]
     pub is_yahoo_finance: Option<bool>,
     pub disp_sec_ind_flag: Option<bool>,
@@ -95,8 +95,8 @@ pub struct GqlLookupQuote {
     pub long_name: Option<String>,
     pub quote_type: Option<String>,
     pub exchange: Option<String>,
-    pub exch_disp: Option<String>,
-    pub type_disp: Option<String>,
+    pub exchange_display: Option<String>,
+    pub type_display: Option<String>,
     pub industry: Option<String>,
     pub sector: Option<String>,
     pub regular_market_price: Option<f64>,
@@ -120,6 +120,7 @@ pub struct GqlLookupResults {
 /// Reference detail for one symbol, provider-routed (Capability::DISCOVERY).
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlSymbolDetails {
     pub symbol: String,
     pub name: Option<String>,

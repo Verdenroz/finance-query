@@ -73,7 +73,7 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md):
 | `series_id` | The BLS id you passed in |
 | `title` | The catalog series title — keyed v2 only, `None` on the keyless route |
 | `units` | Always `None`; BLS returns no unit field, and the unit is implied by the series id |
-| `frequency` | `"Monthly"`, `"Quarterly"`, `"Semiannual"`, or `"Annual"`, from the period codes |
+| `frequency` | `Monthly`, `Quarterly`, `Semiannual`, or `Annual`, from the period codes |
 | `observations` | Chronological (oldest first) |
 <!-- /soothfast:bind -->
 

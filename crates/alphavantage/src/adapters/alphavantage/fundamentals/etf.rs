@@ -4,9 +4,9 @@
 //! fund composition.
 
 use crate::adapters::alphavantage::models::{EtfHoldingDTO, EtfProfileDTO};
-use crate::error::Result;
-use crate::init;
-use crate::models::fundamentals::{EtfHolding, EtfProfile};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::fundamentals::{EtfHolding, EtfProfile};
 
 pub(crate) fn to_etf_holding(dto: EtfHoldingDTO) -> EtfHolding {
     init!(EtfHolding {

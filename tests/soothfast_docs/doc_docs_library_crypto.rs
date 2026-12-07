@@ -3,21 +3,21 @@
 #![allow(unused)]
 
 // line 20: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_20() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let top = crypto::coins("usd", 10).await?;
+        let top = coingecko::coins("usd", 10).await?;
         assert!(!top.is_empty(), "should return coins");
         assert!(top.len() <= 10);
 
         for coin in &top {
-            let price = coin.current_price.unwrap_or(0.0);
-            let change = coin.price_change_percentage_24h.unwrap_or(0.0);
+            let price = coin.price.unwrap_or(0.0);
+            let change = coin.change_percent_24h.unwrap_or(0.0);
             let rank = coin.market_cap_rank.unwrap_or(0);
             println!(
                 "#{} {} ({}): ${:.2} ({:+.2}%)",
@@ -29,18 +29,18 @@ fn doc_block_line_20() {
 }
 
 // line 49: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_49() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let btc = crypto::coin("bitcoin", "usd").await?;
+        let btc = coingecko::coin("bitcoin", "usd").await?;
         assert_eq!(btc.id, "bitcoin");
         assert_eq!(btc.symbol.to_uppercase(), "BTC");
-        let price = btc.current_price.unwrap_or(0.0);
+        let price = btc.price.unwrap_or(0.0);
         assert!(price > 0.0, "BTC price should be positive");
         println!("Bitcoin: ${:.2}", price);
         Ok(())
@@ -48,7 +48,7 @@ fn doc_block_line_49() {
 }
 
 // line 139: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_139() {
@@ -68,7 +68,7 @@ fn doc_block_line_139() {
 }
 
 // line 161: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_161() {
@@ -89,11 +89,11 @@ fn doc_block_line_161() {
     }
 }
 
-// line 224: compile-only (no_run)
+// line 223: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_224() {
+fn doc_block_line_223() {
     use finance_query::indicators::Indicator;
     use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
 

@@ -104,7 +104,7 @@ pub struct GqlElderRayData {
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlPivotPointsData {
     pub pivot: Option<f64>,
     pub r1: Option<f64>,
@@ -129,22 +129,20 @@ pub struct GqlHeikinAshiCandle {
     pub adj_close: Option<f64>,
 }
 
-/// Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-/// rename of its own (plain snake_case keys).
+/// Mirrors `finance_query::indicators::ZigZagPoint`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlZigZagPoint {
     pub index: Option<u64>,
     pub price: Option<f64>,
     pub is_high: Option<bool>,
 }
 
-/// Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-/// rename of its own (plain snake_case keys).
+/// Mirrors `finance_query::indicators::FibonacciLevels`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlFibonacciLevels {
     pub swing_high: Option<f64>,
     pub swing_low: Option<f64>,

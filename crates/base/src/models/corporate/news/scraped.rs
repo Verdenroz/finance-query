@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// A news article
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -29,10 +30,10 @@ pub struct News {
     )]
     pub time: String,
 
-    /// Publication instant resolved from `time`, `None` when `time` is not understood.
-    /// A time without a zone is read as UTC as sent.
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub published_at: Option<DateTime<Utc>>,
+    /// Publication instant in epoch seconds (UTC) resolved from `time`, `None` when `time`
+    /// is not understood. A time without a zone is read as UTC as sent.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub published_at: Option<i64>,
 
     /// Which provider supplied this article (None = Yahoo Finance default)
     pub provider_id: Option<finance_query_types::Provider>,
@@ -66,11 +67,14 @@ impl News {
         }
     }
 
-    /// Resolves a provider time string to an instant, measuring relative forms such as
+    /// Resolves a provider time string to epoch seconds, measuring relative forms such as
     /// `"3 hours ago"` against `now`. Returns `None` for anything unrecognised.
-    pub fn parse_published_at(time: &str, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    #[doc(hidden)]
+    pub fn parse_published_at(time: &str, now: DateTime<Utc>) -> Option<i64> {
         let time = time.trim();
-        relative_time(time, now).or_else(|| absolute_time(time))
+        relative_time(time, now)
+            .or_else(|| absolute_time(time))
+            .map(|instant| instant.timestamp())
     }
 }
 
@@ -137,16 +141,17 @@ mod tests {
     #[test]
     fn relative_times_resolve_against_the_given_clock() {
         let at = |text| News::parse_published_at(text, now()).unwrap();
-        assert_eq!(at("1 hour ago"), now() - Duration::hours(1));
-        assert_eq!(at("14 minutes ago"), now() - Duration::minutes(14));
-        assert_eq!(at("2 days ago"), now() - Duration::days(2));
-        assert_eq!(at("a week ago"), now() - Duration::weeks(1));
-        assert_eq!(at("3 months ago"), now() - Duration::days(90));
-        assert_eq!(at("just now"), now());
-        assert_eq!(at("2h ago"), now() - Duration::hours(2));
-        assert_eq!(at("3d ago"), now() - Duration::days(3));
-        assert_eq!(at("15m ago"), now() - Duration::minutes(15));
-        assert_eq!(at("Yesterday"), now() - Duration::days(1));
+        let ago = |span: Duration| (now() - span).timestamp();
+        assert_eq!(at("1 hour ago"), ago(Duration::hours(1)));
+        assert_eq!(at("14 minutes ago"), ago(Duration::minutes(14)));
+        assert_eq!(at("2 days ago"), ago(Duration::days(2)));
+        assert_eq!(at("a week ago"), ago(Duration::weeks(1)));
+        assert_eq!(at("3 months ago"), ago(Duration::days(90)));
+        assert_eq!(at("just now"), now().timestamp());
+        assert_eq!(at("2h ago"), ago(Duration::hours(2)));
+        assert_eq!(at("3d ago"), ago(Duration::days(3)));
+        assert_eq!(at("15m ago"), ago(Duration::minutes(15)));
+        assert_eq!(at("Yesterday"), ago(Duration::days(1)));
     }
 
     #[test]
@@ -154,15 +159,15 @@ mod tests {
         let at = |text| News::parse_published_at(text, now());
         let expected = DateTime::parse_from_rfc3339("2024-01-02T03:04:05Z")
             .unwrap()
-            .with_timezone(&Utc);
+            .timestamp();
         let day = DateTime::parse_from_rfc3339("2025-11-26T00:00:00Z")
             .unwrap()
-            .with_timezone(&Utc);
+            .timestamp();
         assert_eq!(at("2024-01-02T03:04:05Z"), Some(expected));
         assert_eq!(at("2024-01-02 03:04:05"), Some(expected));
         assert_eq!(at("20240102T030405"), Some(expected));
         assert_eq!(at("Nov 26, 2025"), Some(day));
-        assert_eq!(at("Nov 6, 2025"), Some(day - Duration::days(20)));
+        assert_eq!(at("Nov 6, 2025"), Some(day - 20 * 86_400));
         assert_eq!(at("soon"), None);
         assert_eq!(at("5 fortnights ago"), None);
         assert_eq!(at("2 hours ago today"), None);

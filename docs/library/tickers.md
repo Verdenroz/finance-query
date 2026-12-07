@@ -117,15 +117,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 quotes fetched: 2
 ```
 
-With multiple providers enabled (e.g. `polygon` feature), route capabilities to specific providers:
+With multiple providers enabled (e.g. `massive` feature), route capabilities to specific providers:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
@@ -733,8 +733,8 @@ MSFT Indicators:
 
 `calendar(range)` merges every symbol's upcoming events — earnings, dividends,
 and standard monthly options expirations — into one list sorted ascending by
-timestamp, fetched concurrently (bounded by `max_concurrency`). With the `fred`
-feature, market-wide economic releases are appended once. It is best-effort per
+timestamp, fetched concurrently (bounded by `max_concurrency`). When an `ECONOMIC`
+provider serves release dates, market-wide economic releases are appended once. It is best-effort per
 symbol: a symbol whose fetch fails contributes no events rather than failing the
 whole call. See the [Ticker Event Calendar](ticker.md#event-calendar) section
 for the `CalendarEvent` / `EventKind` shapes.

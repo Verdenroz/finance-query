@@ -381,19 +381,16 @@ type GqlChartsBatch {
 }
 
 """
-A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-which has no serde rename of its own (plain snake_case JSON keys) — must
-not rename for deserialization either, even though GraphQL field names
-are camelCase.
+A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 """
 type GqlCoinQuote {
 	id: String!
 	symbol: String!
 	name: String!
-	currentPrice: Float
+	price: Float
 	marketCap: Float
-	priceChangePercentage24H: Float
-	totalVolume: Float
+	changePercent24h: Float
+	volume24h: Float
 	circulatingSupply: Float
 	image: String
 	marketCapRank: Int
@@ -491,9 +488,7 @@ type GqlCommodityQuote {
 }
 
 """
-Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CompanyProfile`.
 """
 type GqlCompanyProfile {
 	symbol: String
@@ -518,9 +513,7 @@ type GqlCompanyProfile {
 }
 
 """
-Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-its own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CongressionalTrade`.
 """
 type GqlCongressionalTrade {
 	symbol: String
@@ -674,9 +667,7 @@ type GqlDividend {
 """
 Computed dividend analytics.
 
-Mirrors `finance_query::models::chart::DividendAnalytics`, which has no
-serde rename of its own (plain snake_case JSON keys) — must not rename
-for deserialization either, even though GraphQL field names are camelCase.
+Mirrors `finance_query::models::chart::DividendAnalytics`.
 """
 type GqlDividendAnalytics {
 	totalPaid: Float!
@@ -948,11 +939,11 @@ type GqlElderRayData {
 }
 
 type GqlEpsRevisions {
-	upLast7Days: JSON
-	upLast30Days: JSON
-	downLast7Days: JSON
-	downLast30Days: JSON
-	downLast90Days: JSON
+	upLast7d: JSON
+	upLast30d: JSON
+	downLast7d: JSON
+	downLast30d: JSON
+	downLast90d: JSON
 	epsRevisionsCurrency: String
 }
 
@@ -1182,9 +1173,7 @@ type GqlFactDataPointEdge {
 }
 
 """
-Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::FailToDeliver`.
 """
 type GqlFailToDeliver {
 	symbol: String
@@ -1274,8 +1263,7 @@ type GqlFeedEntryEdge {
 }
 
 """
-Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::FibonacciLevels`.
 """
 type GqlFibonacciLevels {
 	swingHigh: Float
@@ -1523,7 +1511,7 @@ type GqlFuturesQuote {
 }
 
 """
-Mirrors `finance_query::crypto::GlobalCryptoStats`.
+Mirrors `finance_query::coingecko::GlobalCryptoStats`.
 """
 type GqlGlobalCryptoStats {
 	activeCryptocurrencies: Int
@@ -1532,11 +1520,11 @@ type GqlGlobalCryptoStats {
 	totalVolumeUsd: Float
 	btcDominance: Float
 	ethDominance: Float
-	marketCapChangePercentage24HUsd: Float
+	marketCapChangePercent24hUsd: Float
 }
 
 type GqlGradeChange {
-	epochGradeDate: Int
+	gradeDate: Int
 	firm: String
 	fromGrade: String
 	toGrade: String
@@ -2073,8 +2061,8 @@ type GqlLookupQuote {
 	longName: String
 	quoteType: String
 	exchange: String
-	exchDisp: String
-	typeDisp: String
+	exchangeDisplay: String
+	typeDisplay: String
 	industry: String
 	sector: String
 	regularMarketPrice: Float
@@ -2782,10 +2770,10 @@ type GqlQuote {
 	bookValue: JSON
 	sector: String
 	sectorKey: String
-	sectorDisp: String
+	sectorDisplay: String
 	industry: String
 	industryKey: String
-	industryDisp: String
+	industryDisplay: String
 	longBusinessSummary: String
 	website: String
 	irWebsite: String
@@ -2807,8 +2795,8 @@ type GqlQuote {
 	overallRisk: Int
 	timeZoneFullName: String
 	timeZoneShortName: String
-	gmtOffSetMilliseconds: Int
-	firstTradeDateEpochUtc: Int
+	gmtOffsetMs: Int
+	firstTradeDate: Int
 	exchangeDataDelayedBy: Int
 	financialCurrency: String
 	tradeable: Boolean
@@ -2881,8 +2869,8 @@ Quote type metadata for a symbol (exchange, timezone, identifiers).
 """
 type GqlQuoteTypeData {
 	exchange: String
-	firstTradeDateEpochUtc: Int
-	gmtOffSetMilliseconds: Int
+	firstTradeDate: Int
+	gmtOffsetMs: Int
 	longName: String
 	maxAge: Int
 	messageBoardId: String
@@ -2931,10 +2919,7 @@ type GqlRatingConsensus {
 
 """
 Similar-stock recommendations for one symbol, mirroring
-`finance_query::Recommendation`, which has no serde rename of its own
-(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps
-deserialization accepting those keys while `rename_all` documents the
-camelCase names GraphQL actually puts on the wire.
+`finance_query::Recommendation`.
 """
 type GqlRecommendation {
 	symbol: String!
@@ -3039,10 +3024,7 @@ type GqlRiskFactor {
 """
 Risk/performance summary for a symbol.
 
-Mirrors `finance_query::risk::RiskSummary`, which has no serde rename of
-its own (its JSON keys are plain snake_case matching its Rust field
-names) — so this type must NOT rename for deserialization either, even
-though the GraphQL-facing field names are camelCase.
+Mirrors `finance_query::risk::RiskSummary`.
 """
 type GqlRiskSummary {
 	var95: Float!
@@ -3101,8 +3083,8 @@ type GqlScreenerQuote {
 	regularMarketPreviousClose: JSON
 	regularMarketTime: JSON
 	regularMarketVolume: JSON
-	averageDailyVolume3Month: JSON
-	averageDailyVolume10Day: JSON
+	averageDailyVolume3m: JSON
+	averageDailyVolume10d: JSON
 	marketCap: JSON
 	sharesOutstanding: JSON
 	fiftyTwoWeekHigh: JSON
@@ -3189,12 +3171,12 @@ type GqlSearchQuote {
 	longName: String
 	quoteType: String
 	exchange: String
-	exchDisp: String
-	typeDisp: String
+	exchangeDisplay: String
+	typeDisplay: String
 	industry: String
-	industryDisp: String
+	industryDisplay: String
 	sector: String
-	sectorDisp: String
+	sectorDisplay: String
 	isYahooFinance: Boolean
 	dispSecIndFlag: Boolean
 	logoUrl: String
@@ -3647,7 +3629,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
+Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
 discovery shape, here populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
@@ -3914,7 +3896,7 @@ type GqlTicker {
 	): GqlFailToDeliverConnection!
 	"""
 	Sectioned text of one filing by accession number. Routes through EDGAR
-	(best-effort HTML extraction) or Polygon when configured.
+	(best-effort HTML extraction) or Massive when configured.
 	"""
 	filingSections(
 		"""
@@ -3928,7 +3910,7 @@ type GqlTicker {
 	): [GqlFilingSection!]!
 	"""
 	Risk factors extracted from this symbol's SEC filings. Routes through
-	EDGAR (best-effort HTML extraction) or Polygon when configured.
+	EDGAR (best-effort HTML extraction) or Massive when configured.
 	"""
 	riskFactors: [GqlRiskFactor!]!
 	"""
@@ -4157,8 +4139,8 @@ type GqlTreasuryAuction {
 	maturityDate: String!
 	reopening: Boolean
 	auctionFormat: String
-	intRate: Float
-	offeringAmt: Float
+	interestRate: Float
+	offeringAmount: Float
 	totalTendered: Float
 	totalAccepted: Float
 	bidToCoverRatio: Float
@@ -4254,8 +4236,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
-same no-serde-rename rule as [`GqlCoinQuote`].
+Mirrors `finance_query::coingecko::TrendingCoin`.
 """
 type GqlTrendingCoin {
 	id: String
@@ -4352,7 +4333,7 @@ type GqlUnknownEvent {
 }
 
 """
-A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms.
 """
 type GqlUpcomingAuction {
@@ -4361,7 +4342,7 @@ type GqlUpcomingAuction {
 	securityTerm: String!
 	cusip: String!
 	reopening: Boolean
-	offeringAmt: Float
+	offeringAmount: Float
 	announcementDate: String!
 	auctionDate: String!
 	issueDate: String!
@@ -4423,8 +4404,7 @@ type GqlWord {
 }
 
 """
-Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::ZigZagPoint`.
 """
 type GqlZigZagPoint {
 	index: Int
@@ -4916,7 +4896,7 @@ type QueryRoot {
 	"""
 	treasuryAuctions(
 		"""
-		Security class filter (Bill, Note, Bond, ...)
+		Comma-separated security classes (Bill, Note, Bond, CMB)
 		"""
 		securityType: String,
 		"""

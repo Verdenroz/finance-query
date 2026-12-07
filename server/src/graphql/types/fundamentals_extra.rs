@@ -8,7 +8,7 @@ use serde::Deserialize;
 /// Mirrors `finance_query::RatingConsensus`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlRatingConsensus {
     pub symbol: Option<String>,
     pub strong_buy: Option<i64>,
@@ -22,7 +22,7 @@ pub struct GqlRatingConsensus {
 /// Mirrors `finance_query::PriceTargetConsensus`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlPriceTargetConsensus {
     pub symbol: Option<String>,
     pub target_high: Option<f64>,
@@ -34,7 +34,7 @@ pub struct GqlPriceTargetConsensus {
 /// Mirrors `finance_query::EtfProfile`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEtfProfile {
     pub symbol: Option<String>,
     pub name: Option<String>,
@@ -52,7 +52,7 @@ pub struct GqlEtfProfile {
 /// Mirrors `finance_query::EtfHolding`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEtfHolding {
     pub symbol: Option<String>,
     pub description: Option<String>,
@@ -62,7 +62,7 @@ pub struct GqlEtfHolding {
 /// Mirrors `finance_query::EtfSectorWeighting`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEtfSectorWeighting {
     pub sector: Option<String>,
     pub weight: Option<f64>,
@@ -71,7 +71,7 @@ pub struct GqlEtfSectorWeighting {
 /// Mirrors `finance_query::EtfCountryWeighting`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEtfCountryWeighting {
     pub country: Option<String>,
     pub weight: Option<f64>,

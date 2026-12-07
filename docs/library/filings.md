@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query — Filings](https://docs.rs/finance-query/latest/finance_query/struct.Filings.html)
 
-The `Filings` domain handle fetches SEC filings for a given symbol. It is backed by [EDGAR](providers/edgar.md) (keyless — no API key required) with an optional Polygon fallback, and is always available with no feature gate.
+The `Filings` domain handle fetches SEC filings for a given symbol. It is backed by [EDGAR](providers/edgar.md) (keyless — no API key required) with an optional Massive fallback, and is always available with no feature gate.
 
 ## Getting a Handle
 
@@ -83,7 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{} {}: {} {} on {}",
             trade.office.as_deref().unwrap_or("?"),
             trade.last_name.as_deref().unwrap_or("?"),
-            trade.trade_type.as_deref().unwrap_or("?"),
+            trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
             trade.transaction_date.as_deref().unwrap_or("?")
         );
@@ -103,7 +103,7 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 | `last_name` | `Option<String>` | Legislator's last name |
 | `office` | `Option<String>` | `"House"` or `"Senate"`, depending on which source the row came from |
 | `district` | `Option<String>` | District, for House members; always `None` for Senate rows |
-| `trade_type` | `Option<String>` | Transaction type (e.g. `"Purchase"`, `"Sale"`) |
+| `trade_type` | `Option<TradeType>` | Transaction type (e.g. `Purchase`, `Sale`) |
 | `amount` | `Option<String>` | Reported transaction amount range (e.g. `"$1,001 - $15,000"`) |
 | `amount_low` | `Option<f64>` | Lower bound of `amount` in dollars |
 | `amount_high` | `Option<f64>` | Upper bound of `amount` in dollars; `None` for an open range such as `"Over $50,000,000"` |
@@ -145,9 +145,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-This is served by keyless EDGAR (best-effort heading detection over the filing's own HTML — see the module's [recall caveat](#recall-caveat) below) or Polygon, whichever the `FILINGS` route resolves to first; the default route already puts EDGAR ahead of nothing else, so no explicit `.route()` call is required.
+This is served by keyless EDGAR (best-effort heading detection over the filing's own HTML — see the module's [recall caveat](#recall-caveat) below) or Massive, whichever the `FILINGS` route resolves to first; the default route already puts EDGAR ahead of nothing else, so no explicit `.route()` call is required.
 
-Polygon returns Massive's parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Polygon searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
+Massive returns Massive's parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
 <!-- soothfast:bind finance_query::FilingSection -->
 
@@ -188,7 +188,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-Polygon classifies each factor with Massive's risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
+Massive classifies each factor with Massive's risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
 
 !!! note "Recall caveat"
     EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML rather than using a structured index, so malformed or unusually formatted filings can yield partial or empty results. It returns best-effort output rather than erroring on those filings.

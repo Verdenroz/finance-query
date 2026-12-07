@@ -41,7 +41,7 @@ async fn fred_as_of_service_shapes_vintage_series_and_maps_errors() {
     let value = fred::get_series_as_of(&cache, &providers, "GDP", "2024-01-15")
         .await
         .unwrap();
-    assert_eq!(value["series_id"], "GDP");
+    assert_eq!(value["seriesId"], "GDP");
     let observations = value["observations"].as_array().unwrap();
     assert_eq!(observations[0]["date"], "2023-07-01");
     assert_eq!(observations[0]["value"], 27610.1);

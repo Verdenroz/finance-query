@@ -2,7 +2,7 @@
 //!
 //! Requires the **`finra`** feature flag.
 //!
-//! `Ticker::short_volume()` previously needed Polygon. FINRA publishes the
+//! `Ticker::short_volume()` previously needed Massive. FINRA publishes the
 //! same daily aggregated short volume itself, free and without credentials,
 //! through the `otcMarket/regShoDaily` dataset — so routing `FUNDAMENTALS`
 //! here gives the method a keyless provider.
@@ -19,9 +19,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::FinraClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. FINRA's anonymous tier is metered per day rather than
 /// per second; this only keeps a burst from looking abusive.
@@ -42,8 +42,8 @@ pub(crate) use fundamentals::fetch_short_volume_response;
 mod tests {
     use super::fundamentals::consolidate;
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> FinraClient {
@@ -175,10 +175,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(msg.contains("not available in this dataset"), "got {msg}");
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 

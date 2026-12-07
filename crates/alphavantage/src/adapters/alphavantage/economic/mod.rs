@@ -1,7 +1,7 @@
 //! Economic indicator endpoints: GDP, CPI, Treasury yield, unemployment, etc.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 
 use super::build_client;
 use super::models::*;
@@ -141,7 +141,7 @@ pub async fn nonfarm_payroll() -> Result<EconomicSeriesDTO> {
 /// Fetch canonical EconomicSeries by series_id.
 pub async fn fetch_economic_series_response(
     series_id: &str,
-) -> Result<crate::models::economic::EconomicSeries> {
+) -> Result<finance_query_base::models::economic::EconomicSeries> {
     let (dto, func_name) = match series_id.to_uppercase().as_str() {
         "REAL_GDP" => (real_gdp(None).await?, "REAL_GDP"),
         "REAL_GDP_PER_CAPITA" => (real_gdp_per_capita().await?, "REAL_GDP_PER_CAPITA"),
@@ -154,7 +154,7 @@ pub async fn fetch_economic_series_response(
         "UNEMPLOYMENT" => (unemployment().await?, "UNEMPLOYMENT"),
         "NONFARM_PAYROLL" => (nonfarm_payroll().await?, "NONFARM_PAYROLL"),
         _ => {
-            return Err(crate::error::FinanceError::InvalidParameter {
+            return Err(finance_query_base::error::FinanceError::InvalidParameter {
                 param: "series_id".to_string(),
                 reason: format!("Unknown Alpha Vantage economic series: {series_id}"),
             });
@@ -165,13 +165,13 @@ pub async fn fetch_economic_series_response(
 }
 
 /// Map an economic series DTO to the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries); empty
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries); empty
 /// unit/interval strings become `None`.
 fn dto_to_series(
     func_name: &str,
     dto: EconomicSeriesDTO,
-) -> crate::models::economic::EconomicSeries {
-    init!(crate::models::economic::EconomicSeries {
+) -> finance_query_base::models::economic::EconomicSeries {
+    init!(finance_query_base::models::economic::EconomicSeries {
         series_id: func_name.to_string(),
         title: Some(dto.name),
         units: if dto.unit.is_empty() {
@@ -179,18 +179,16 @@ fn dto_to_series(
         } else {
             Some(dto.unit)
         },
-        frequency: if dto.interval.is_empty() {
-            None
-        } else {
-            Some(dto.interval)
-        },
+        frequency: (!dto.interval.is_empty()).then(|| dto.interval.parse().unwrap_or_default()),
         observations: dto
             .data
             .into_iter()
-            .map(|dp| init!(crate::models::economic::MacroObservation {
-                date: dp.date,
-                value: dp.value,
-            }))
+            .map(
+                |dp| init!(finance_query_base::models::economic::MacroObservation {
+                    date: dp.date,
+                    value: dp.value,
+                })
+            )
             .collect(),
     })
 }
@@ -198,6 +196,7 @@ fn dto_to_series(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::models::economic::SeriesFrequency;
 
     #[test]
     fn dto_to_series_maps_fields_and_observations() {
@@ -216,7 +215,7 @@ mod tests {
         assert_eq!(series.series_id, "REAL_GDP");
         assert_eq!(series.title.as_deref(), Some("Real Gross Domestic Product"));
         assert_eq!(series.units.as_deref(), Some("billions of dollars"));
-        assert_eq!(series.frequency.as_deref(), Some("annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations.len(), 2);
         assert_eq!(series.observations[0].date, "2023-01-01");
         assert_eq!(series.observations[0].value, Some(22403.435));
@@ -245,7 +244,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             err,
-            crate::error::FinanceError::InvalidParameter { .. }
+            finance_query_base::error::FinanceError::InvalidParameter { .. }
         ));
     }
 
@@ -285,7 +284,7 @@ mod tests {
 
         let series = dto_to_series("REAL_GDP", dto);
         assert_eq!(series.series_id, "REAL_GDP");
-        assert_eq!(series.frequency.as_deref(), Some("annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations[0].value, Some(22403.435));
         assert_eq!(series.observations[1].value, None);
     }

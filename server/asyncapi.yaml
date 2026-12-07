@@ -215,101 +215,130 @@ components:
       type: object
       properties:
         ask:
+          description: Ask price.
           type: number
           format: double
         askSize:
+          description: Ask size.
           type: number
           format: double
         bid:
+          description: Bid price.
           type: number
           format: double
         bidSize:
+          description: Bid size.
           type: number
           format: double
         change:
+          description: Price change from the previous close.
           type: number
           format: double
         changePercent:
+          description: Percent change from the previous close.
           type: number
           format: double
         circulatingSupply:
+          description: "Circulating supply, meaningful on crypto ticks."
           type: number
           format: double
         currency:
+          description: "Currency code (e.g., \"USD\"), absent when not provided."
           type: string
         dayHigh:
+          description: "Day's high price."
           type: number
           format: double
         dayLow:
+          description: "Day's low price."
           type: number
           format: double
         dayVolume:
+          description: "Day's trading volume."
           type: number
           format: double
         exchange:
+          description: "Exchange code (e.g., \"NMS\", \"NYQ\"), absent when not provided."
           type: string
         expiration:
           description: "Expiry as Unix seconds, absent when not provided."
           type: integer
           format: int64
         fromCurrency:
+          description: "Base currency of a forex or crypto pair, absent when not provided."
           type: string
         lastMarket:
+          description: "Venue of the last crypto trade, absent when not provided."
           type: string
         lastSize:
+          description: Size of the last trade.
           type: number
           format: double
         marketCap:
+          description: "Market capitalization, meaningful on crypto ticks."
           type: number
           format: double
         marketHours:
+          description: Trading session the update belongs to.
           $ref: "#/components/schemas/MarketHoursType"
         miniOption:
+          description: Whether the option is a mini contract.
           type: boolean
         openInterest:
+          description: "Option open interest. A zero on the wire is `Some(0.0)` on an option tick and `None` on any other."
           type: number
           format: double
         openPrice:
+          description: Opening price.
           type: number
           format: double
         optionType:
+          description: "Call or put, meaningful on option ticks."
           $ref: "#/components/schemas/OptionType"
         previousClose:
+          description: Previous close price.
           type: number
           format: double
         price:
+          description: Current price.
           type: number
           format: double
         priceHint:
+          description: Decimal places Yahoo quotes the price to.
           type: integer
           format: int32
           minimum: 0
         quoteType:
-          $ref: "#/components/schemas/pricing_QuoteType"
+          description: Asset type of the instrument.
+          $ref: "#/components/schemas/QuoteType"
         shortName:
+          description: "Short name or description, absent when not provided."
           type: string
         strikePrice:
+          description: "Option strike price, absent when not provided."
           type: number
           format: double
         symbol:
+          description: "Ticker symbol (e.g., \"AAPL\", \"NVDA\")."
           type: string
         timestampMs:
           description: "Milliseconds since the Unix epoch, absent when not provided."
           type: integer
           format: int64
         underlyingSymbol:
+          description: "Underlying symbol of an option or derivative, absent when not provided."
           type: string
         vol24hr:
+          description: "24-hour volume, meaningful on crypto ticks."
           type: number
           format: double
         volAllCurrencies:
+          description: "Volume across all currencies, meaningful on crypto ticks."
           type: number
           format: double
       required:
         - symbol
         - price
-        - currency
-        - exchange
         - quoteType
         - marketHours
         - changePercent
@@ -317,10 +346,8 @@ components:
         - dayHigh
         - dayLow
         - change
-        - shortName
         - openPrice
         - previousClose
-        - openInterest
         - optionType
         - miniOption
         - lastSize
@@ -331,10 +358,31 @@ components:
         - priceHint
         - vol24hr
         - volAllCurrencies
-        - fromCurrency
-        - lastMarket
         - circulatingSupply
         - marketCap
+    QuoteType:
+      description: The kind of instrument a quote describes.
+      type: string
+      enum:
+        - None
+        - AltSymbol
+        - Heartbeat
+        - Equity
+        - Index
+        - MutualFund
+        - MoneyMarket
+        - Option
+        - Currency
+        - Warrant
+        - Bond
+        - Future
+        - Etf
+        - Commodity
+        - EcnQuote
+        - Cryptocurrency
+        - Indicator
+        - Industry
+        - Unknown
     StreamCommand:
       description: "Inbound control message for `/v2/stream`."
       type: object
@@ -375,25 +423,3 @@ components:
         - symbol
         - condition
         - value
-    pricing_QuoteType:
-      description: Quote type enumeration
-      type: string
-      enum:
-        - NONE
-        - ALT_SYMBOL
-        - HEARTBEAT
-        - EQUITY
-        - INDEX
-        - MUTUAL_FUND
-        - MONEY_MARKET
-        - OPTION
-        - CURRENCY
-        - WARRANT
-        - BOND
-        - FUTURE
-        - ETF
-        - COMMODITY
-        - ECN_QUOTE
-        - CRYPTOCURRENCY
-        - INDICATOR
-        - INDUSTRY

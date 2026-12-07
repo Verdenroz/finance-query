@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Ticker::chart()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 pub struct Chart {
     /// Stock symbol
     pub symbol: String,
@@ -35,7 +36,7 @@ pub struct Chart {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<TimeRange>,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }
@@ -61,13 +62,15 @@ impl Chart {
         self.frame(self.is_daily_or_longer())
     }
 
-    pub(crate) fn is_daily_or_longer(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_daily_or_longer(&self) -> bool {
         self.interval
             .is_some_and(|interval| interval.duration_secs() >= 86_400)
     }
 
     /// The frame with or without the `date` column, so a batch can give every chart one schema.
-    pub(crate) fn frame(
+    #[doc(hidden)]
+    pub fn frame(
         &self,
         with_date: bool,
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
@@ -131,7 +134,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -151,7 +153,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -174,7 +175,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -196,7 +196,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -231,7 +230,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -260,7 +258,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -290,7 +287,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     /// use finance_query::indicators::{CandlePattern, PatternSentiment};
     ///

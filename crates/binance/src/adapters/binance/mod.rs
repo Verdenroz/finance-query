@@ -25,9 +25,9 @@ pub(crate) mod symbols;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::BinanceClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Binance meters by request weight (6000/minute per IP);
 /// the endpoints used here are weight 1–2, so this stays far inside the quota.
@@ -51,9 +51,9 @@ mod tests {
     use super::crypto::to_quote;
     use super::models::Kline;
     use super::*;
-    use crate::Interval;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::Interval;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> BinanceClient {
@@ -125,7 +125,10 @@ mod tests {
         assert_eq!(candles[0].close, 63570.0);
         // Crypto has no corporate actions, so adj_close mirrors close.
         assert_eq!(candles[0].adj_close, Some(63570.0));
-        assert_eq!(candles[0].provider_id, Some(crate::Provider::Binance));
+        assert_eq!(
+            candles[0].provider_id,
+            Some(finance_query_base::Provider::Binance)
+        );
     }
 
     #[tokio::test]
@@ -203,13 +206,13 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(
                     msg.contains("Kraken"),
                     "the error should name a way out: {msg}"
                 );
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 

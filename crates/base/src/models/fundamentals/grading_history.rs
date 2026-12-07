@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// A single analyst upgrade/downgrade/initiation action.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

@@ -58,7 +58,8 @@ pub struct FundOwner {
 
 impl FundOwnership {
     /// Rescales the held and change percents from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             ownership_list: self
                 .ownership_list

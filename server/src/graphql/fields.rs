@@ -184,10 +184,10 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     // Company profile
     "sector",
     "sectorKey",
-    "sectorDisp",
+    "sectorDisplay",
     "industry",
     "industryKey",
-    "industryDisp",
+    "industryDisplay",
     "longBusinessSummary",
     "website",
     "irWebsite",
@@ -212,8 +212,8 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     // Exchange metadata
     "timeZoneFullName",
     "timeZoneShortName",
-    "gmtOffSetMilliseconds",
-    "firstTradeDateEpochUtc",
+    "gmtOffsetMs",
+    "firstTradeDate",
     "exchangeDataDelayedBy",
     "financialCurrency",
     "tradeable",
@@ -498,10 +498,10 @@ pub const GQL_COIN_VALID_FIELDS: &[&str] = &[
     "id",
     "symbol",
     "name",
-    "currentPrice",
+    "price",
     "marketCap",
-    "priceChangePercentage24H",
-    "totalVolume",
+    "changePercent24h",
+    "volume24h",
     "circulatingSupply",
     "image",
     "marketCapRank",
@@ -530,7 +530,7 @@ pub const GQL_GLOBAL_CRYPTO_STATS_VALID_FIELDS: &[&str] = &[
     "totalVolumeUsd",
     "btcDominance",
     "ethDominance",
-    "marketCapChangePercentage24HUsd",
+    "marketCapChangePercent24hUsd",
 ];
 
 // ── FRED (economic series + Treasury yields) ────────────────────────────────
@@ -554,8 +554,8 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
     "maturityDate",
     "reopening",
     "auctionFormat",
-    "intRate",
-    "offeringAmt",
+    "interestRate",
+    "offeringAmount",
     "totalTendered",
     "totalAccepted",
     "bidToCoverRatio",
@@ -577,7 +577,7 @@ pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
     "securityTerm",
     "cusip",
     "reopening",
-    "offeringAmt",
+    "offeringAmount",
     "announcementDate",
     "auctionDate",
     "issueDate",
@@ -593,8 +593,8 @@ pub const MARKET_HOURS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
 
 pub const GQL_QUOTE_TYPE_VALID_FIELDS: &[&str] = &[
     "exchange",
-    "firstTradeDateEpochUtc",
-    "gmtOffSetMilliseconds",
+    "firstTradeDate",
+    "gmtOffsetMs",
     "longName",
     "maxAge",
     "messageBoardId",
@@ -631,7 +631,7 @@ pub const GQL_SCREENER_QUOTE_FIELDS: &str = "{ \
     symbol shortName longName displayName quoteType exchange \
     regularMarketPrice regularMarketChange regularMarketChangePercent \
     regularMarketOpen regularMarketDayHigh regularMarketDayLow regularMarketPreviousClose regularMarketTime \
-    regularMarketVolume averageDailyVolume3Month averageDailyVolume10Day marketCap sharesOutstanding \
+    regularMarketVolume averageDailyVolume3m averageDailyVolume10d marketCap sharesOutstanding \
     fiftyTwoWeekHigh fiftyTwoWeekLow fiftyTwoWeekChange fiftyTwoWeekChangePercent \
     fiftyDayAverage fiftyDayAverageChange fiftyDayAverageChangePercent \
     twoHundredDayAverage twoHundredDayAverageChange twoHundredDayAverageChangePercent \
@@ -660,7 +660,7 @@ pub const GQL_SEARCH_RESULTS_VALID_FIELDS: &[&str] =
 pub const SEARCH_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "quotes",
-        "{ symbol shortName longName quoteType exchange exchDisp typeDisp industry industryDisp sector sectorDisp isYahooFinance dispSecIndFlag logoUrl score }",
+        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay isYahooFinance dispSecIndFlag logoUrl score }",
     ),
     (
         "news",
@@ -676,7 +676,7 @@ pub const GQL_LOOKUP_RESULTS_VALID_FIELDS: &[&str] = &["quotes", "start", "count
 
 pub const LOOKUP_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
     "quotes",
-    "{ symbol shortName longName quoteType exchange exchDisp typeDisp industry sector regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketPreviousClose logoUrl companyLogoUrl }",
+    "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry sector regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketPreviousClose logoUrl companyLogoUrl }",
 )];
 
 // ── Recommendations ──────────────────────────────────────────────────────────
@@ -753,13 +753,13 @@ pub const GQL_RECOMMENDATION_TREND_COMPOSITE: &str =
 /// `gradingHistory` (`GqlUpgradeDowngradeHistory`) — `history` is
 /// `[GqlGradeChange]` (composite).
 pub const GQL_GRADING_HISTORY_VALID_FIELDS: &[&str] = &["history", "maxAge"];
-pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ epochGradeDate firm fromGrade toGrade action priorPriceTarget currentPriceTarget priceTargetAction }";
+pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ gradeDate firm fromGrade toGrade action priorPriceTarget currentPriceTarget priceTargetAction }";
 
 /// `earningsEstimate` (`GqlEarningsTrend`) — `trend` is
 /// `[GqlEarningsTrendPeriod]` (composite, itself containing further nested
 /// composites: earningsEstimate/revenueEstimate/epsTrend/epsRevisions).
 pub const GQL_EARNINGS_ESTIMATE_VALID_FIELDS: &[&str] = &["defaultMethodology", "maxAge", "trend"];
-pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ endDate earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7Days upLast30Days downLast7Days downLast30Days downLast90Days epsRevisionsCurrency } }";
+pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ endDate earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
 
 /// `earningsHistory` (`GqlEarningsHistory`) — `history` is
 /// `[GqlEarningsHistoryEntry]` (composite).

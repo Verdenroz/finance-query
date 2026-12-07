@@ -1,10 +1,10 @@
 //! Calendar endpoints: earnings, IPO, stock split, dividend, and economic calendars.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::providers::Operation;
+use finance_query_base::error::Result;
+use finance_query_base::providers::Operation;
 
 use crate::adapters::fmp::build_client;
 
@@ -173,11 +173,13 @@ pub async fn economic_calendar(from: &str, to: &str) -> Result<Vec<EconomicCalen
 
 /// Fetch a market-wide calendar and map it to provider-neutral entries.
 pub async fn fetch_market_calendar_response(
-    kind: crate::models::calendar::market::CalendarKind,
+    kind: finance_query_base::models::calendar::market::CalendarKind,
     from: &str,
     to: &str,
-) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
-    use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
+) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+    use finance_query_base::models::calendar::market::{
+        CalendarDetail, CalendarKind, MarketCalendarEntry,
+    };
 
     let entry = |symbol: Option<String>, date: Option<String>, detail: CalendarDetail| {
         MarketCalendarEntry::new(symbol, date, detail)
@@ -274,11 +276,11 @@ pub async fn fetch_market_calendar_response(
             })
             .collect(),
         // FMP serves neither; dispatch falls through to a provider that does
-        // (Polygon for holidays, Alpha Vantage for live status).
+        // (Massive for holidays, Alpha Vantage for live status).
         _ => {
             let operation = Operation::from_calendar(kind);
-            return Err(crate::error::FinanceError::NotSupported {
-                provider: crate::Provider::Fmp,
+            return Err(finance_query_base::error::FinanceError::NotSupported {
+                provider: finance_query_base::Provider::Fmp,
                 operation,
                 candidates: operation.capability().candidate_providers(),
             });

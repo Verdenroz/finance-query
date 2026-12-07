@@ -1,11 +1,11 @@
 //! Core stock time series endpoints: intraday, daily, weekly, monthly, quotes, search, market status.
 
-use crate::adapters::common::percent::strip_percent;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
-use crate::models::chart::{Candle, Chart};
-use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
+use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+use finance_query_base::support::common::percent::strip_percent;
 
 use super::build_client;
 use super::models::*;
@@ -531,34 +531,34 @@ pub async fn fetch_quotes_batch_response(
 /// Fetch canonical Chart from a symbol with interval/range.
 pub async fn fetch_chart_response(
     symbol: &str,
-    interval: crate::Interval,
-    _range: crate::TimeRange,
+    interval: finance_query_base::Interval,
+    _range: finance_query_base::TimeRange,
 ) -> Result<Chart> {
     let ts = match interval {
-        crate::Interval::OneMinute => {
+        finance_query_base::Interval::OneMinute => {
             time_series_intraday(symbol, AvInterval::OneMin, None).await?
         }
-        crate::Interval::FiveMinutes => {
+        finance_query_base::Interval::FiveMinutes => {
             time_series_intraday(symbol, AvInterval::FiveMin, None).await?
         }
-        crate::Interval::FifteenMinutes => {
+        finance_query_base::Interval::FifteenMinutes => {
             time_series_intraday(symbol, AvInterval::FifteenMin, None).await?
         }
-        crate::Interval::ThirtyMinutes => {
+        finance_query_base::Interval::ThirtyMinutes => {
             time_series_intraday(symbol, AvInterval::ThirtyMin, None).await?
         }
-        crate::Interval::OneHour => {
+        finance_query_base::Interval::OneHour => {
             time_series_intraday(symbol, AvInterval::SixtyMin, None).await?
         }
         // Intraday has no adjusted variant upstream; the daily and longer bars
         // do, and `Candle::adj_close` has nowhere to come from without them.
-        crate::Interval::OneWeek => {
+        finance_query_base::Interval::OneWeek => {
             return Ok(adjusted_chart(
                 symbol,
                 time_series_weekly_adjusted(symbol).await?,
             ));
         }
-        crate::Interval::OneMonth => {
+        finance_query_base::Interval::OneMonth => {
             return Ok(adjusted_chart(
                 symbol,
                 time_series_monthly_adjusted(symbol).await?,
@@ -575,14 +575,14 @@ pub async fn fetch_chart_response(
         candles: entries_to_candles(ts.entries),
         interval: None,
         range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
+        provider_id: Some(finance_query_base::Provider::AlphaVantage),
     }))
 }
 
 /// Fetch canonical Chart from a symbol with explicit date range.
 pub async fn fetch_chart_range_response(
     symbol: &str,
-    _interval: crate::Interval,
+    _interval: finance_query_base::Interval,
     start: i64,
     end: i64,
 ) -> Result<Chart> {
@@ -603,7 +603,7 @@ pub async fn fetch_chart_range_response(
         candles: entries_to_candles(in_range),
         interval: None,
         range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
+        provider_id: Some(finance_query_base::Provider::AlphaVantage),
     }))
 }
 
@@ -614,7 +614,7 @@ fn adjusted_chart(symbol: &str, ts: AdjustedTimeSeriesDTO) -> Chart {
         candles: adjusted_entries_to_candles(ts.entries),
         interval: None,
         range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
+        provider_id: Some(finance_query_base::Provider::AlphaVantage),
     })
 }
 
@@ -630,7 +630,7 @@ fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<
                 bar.close,
                 bar.volume,
                 Some(bar.adjusted_close),
-                Some(crate::Provider::AlphaVantage),
+                Some(finance_query_base::Provider::AlphaVantage),
             )
         })
         .collect();
@@ -654,7 +654,7 @@ fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>) -> Vec<Candle> {
                 bar.close,
                 bar.volume,
                 None,
-                Some(crate::Provider::AlphaVantage),
+                Some(finance_query_base::Provider::AlphaVantage),
             )
         })
         .collect();
@@ -982,7 +982,7 @@ mod tests {
         let result = client.get("GLOBAL_QUOTE", &[("symbol", "AAPL")]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::RateLimited { .. })
+            Err(finance_query_base::error::FinanceError::RateLimited { .. })
         ));
     }
 
@@ -1006,7 +1006,7 @@ mod tests {
         let result = client.get("INVALID_FUNC", &[]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::InvalidParameter { .. })
+            Err(finance_query_base::error::FinanceError::InvalidParameter { .. })
         ));
     }
 
@@ -1023,7 +1023,7 @@ mod tests {
         let result = client.get("GLOBAL_QUOTE", &[("symbol", "AAPL")]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 

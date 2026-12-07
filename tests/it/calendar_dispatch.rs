@@ -94,9 +94,9 @@ async fn fmp_serves_economic() {
     assert!(matches!(entries[0].detail, CalendarDetail::Economic { .. }));
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[tokio::test]
-async fn polygon_serves_market_holidays() {
+async fn massive_serves_market_holidays() {
     let mut server = Server::new_async().await;
     let mock = server
         .mock("GET", "/v1/marketstatus/upcoming")
@@ -109,11 +109,11 @@ async fn polygon_serves_market_holidays() {
         .create_async()
         .await;
     let providers = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, "calendar-fixture")
-        .endpoint(Provider::Polygon, server.url())
-        .requests_per_minute(Provider::Polygon, 600_000)
-        .route(Capability::CALENDAR, [Provider::Polygon])
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, "calendar-fixture")
+        .endpoint(Provider::Massive, server.url())
+        .requests_per_minute(Provider::Massive, 600_000)
+        .route(Capability::CALENDAR, [Provider::Massive])
         .build()
         .await
         .unwrap();
@@ -193,6 +193,27 @@ async fn yahoo_serves_market_status() {
         CalendarDetail::MarketHoliday { .. }
     ));
     mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn calendar_rejects_a_malformed_range_date() {
+    let providers = Providers::builder()
+        .providers([Provider::LocalMarketCalendar])
+        .route(Capability::CALENDAR, [Provider::LocalMarketCalendar])
+        .build()
+        .await
+        .unwrap();
+    for (from, to) in [("2026-13-01", "2026-12-31"), ("2026-12-01", "tomorrow")] {
+        let result = providers
+            .calendar()
+            .fetch(CalendarKind::Earnings, from, to)
+            .await;
+        assert!(matches!(
+            result,
+            Err(finance_query::FinanceError::InvalidParameter { .. })
+        ));
+    }
+    assert!(providers.calendar().holidays().await.is_ok());
 }
 
 #[tokio::test]
@@ -401,7 +422,7 @@ async fn alphavantage_serves_the_earnings_calendar() {
         .await;
     let providers = alphavantage_providers(&server).await;
     let entries = providers
-        .scope(finance_query::finance::earnings_calendar())
+        .scope(finance_query::alphavantage::earnings_calendar())
         .await
         .unwrap();
     assert_eq!(entries[0].symbol, "IBM");
@@ -424,7 +445,7 @@ async fn alphavantage_serves_the_ipo_calendar() {
         .await;
     let providers = alphavantage_providers(&server).await;
     let entries = providers
-        .scope(finance_query::finance::ipo_calendar())
+        .scope(finance_query::alphavantage::ipo_calendar())
         .await
         .unwrap();
     assert_eq!(entries[0].symbol.as_deref(), Some("NEW"));

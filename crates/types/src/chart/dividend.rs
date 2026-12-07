@@ -3,10 +3,10 @@ use serde::{Deserialize, Serialize};
 
 /// Public dividend data
 ///
-/// Note: This struct has no `Default`, so construct via serde or `init!` with a `..base`.
-/// Obtain it via `Ticker::dividends()`.
+/// Build one with `init!`, or obtain it via `Ticker::dividends()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),
@@ -19,7 +19,7 @@ pub struct Dividend {
     /// Dividend amount per share
     pub amount: f64,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }

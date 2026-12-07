@@ -7,31 +7,29 @@ use crate::AppState;
 use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 
-/// A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-/// which has no serde rename of its own (plain snake_case JSON keys) — must
-/// not rename for deserialization either, even though GraphQL field names
-/// are camelCase.
+/// A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCoinQuote {
     pub id: String,
     pub symbol: String,
     pub name: String,
-    pub current_price: Option<f64>,
+    pub price: Option<f64>,
     pub market_cap: Option<f64>,
-    pub price_change_percentage_24h: Option<f64>,
-    pub total_volume: Option<f64>,
+    #[graphql(name = "changePercent24h")]
+    pub change_percent_24h: Option<f64>,
+    #[graphql(name = "volume24h")]
+    pub volume_24h: Option<f64>,
     pub circulating_supply: Option<f64>,
     pub image: Option<String>,
     pub market_cap_rank: Option<u32>,
 }
 
-/// Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
-/// same no-serde-rename rule as [`GqlCoinQuote`].
+/// Mirrors `finance_query::coingecko::TrendingCoin`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTrendingCoin {
     pub id: Option<String>,
     pub symbol: Option<String>,
@@ -41,11 +39,11 @@ pub struct GqlTrendingCoin {
     pub score: Option<u32>,
 }
 
-/// Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
+/// Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
 /// discovery shape, here populated from CoinGecko's coin universe.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlSymbolMatch {
     pub symbol: String,
     pub id: Option<String>,
@@ -61,10 +59,10 @@ pub struct GqlSymbolMatch {
     pub delisted_date: Option<String>,
 }
 
-/// Mirrors `finance_query::crypto::GlobalCryptoStats`.
+/// Mirrors `finance_query::coingecko::GlobalCryptoStats`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlGlobalCryptoStats {
     pub active_cryptocurrencies: Option<u32>,
     pub markets: Option<u32>,
@@ -72,12 +70,14 @@ pub struct GqlGlobalCryptoStats {
     pub total_volume_usd: Option<f64>,
     pub btc_dominance: Option<f64>,
     pub eth_dominance: Option<f64>,
-    pub market_cap_change_percentage_24h_usd: Option<f64>,
+    #[graphql(name = "marketCapChangePercent24hUsd")]
+    pub market_cap_change_percent_24h_usd: Option<f64>,
 }
 
 /// One chain's share of a protocol's TVL.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlChainAllocation {
     pub chain: String,
     pub tvl: f64,
@@ -86,6 +86,7 @@ pub struct GqlChainAllocation {
 /// A DeFi protocol's total value locked, provider-routed (DefiLlama, keyless).
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlProtocolTvl {
     pub slug: String,
     pub name: Option<String>,
@@ -102,6 +103,7 @@ pub struct GqlProtocolTvl {
 /// One point on a protocol's TVL history.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTvlPoint {
     pub timestamp: i64,
     pub tvl: f64,

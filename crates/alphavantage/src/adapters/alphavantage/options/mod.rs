@@ -1,7 +1,7 @@
 //! US options data endpoints: realtime and historical options chains.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 
 use super::build_client;
 use super::models::*;
@@ -97,7 +97,7 @@ pub async fn historical_options(symbol: &str, date: Option<&str>) -> Result<Opti
 pub async fn fetch_options_response(
     symbol: &str,
     date: Option<i64>,
-) -> Result<crate::models::options::Options> {
+) -> Result<finance_query_base::models::options::Options> {
     let date_str = date.map(timestamp_to_date_string);
     let chain = if let Some(ref d) = date_str {
         historical_options(symbol, Some(d)).await?
@@ -113,7 +113,7 @@ pub async fn fetch_options_response(
         let exp_ts = parse_av_date(&contract.expiration).unwrap_or(0);
         expiration_dates_set.insert(exp_ts);
 
-        let contract_data = init!(crate::models::options::OptionContract {
+        let contract_data = init!(finance_query_base::models::options::OptionContract {
             contract_symbol: contract.contractid,
             strike: contract.strike,
             currency: None,
@@ -141,9 +141,9 @@ pub async fn fetch_options_response(
     let mut expiration_dates: Vec<i64> = expiration_dates_set.into_iter().collect();
     expiration_dates.sort();
 
-    Ok(crate::providers::build_options(
+    Ok(finance_query_base::providers::build_options(
         chain.symbol,
-        crate::Provider::AlphaVantage,
+        finance_query_base::Provider::AlphaVantage,
         expiration_dates,
         calls,
         puts,

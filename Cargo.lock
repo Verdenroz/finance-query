@@ -1666,7 +1666,6 @@ version = "4.0.0"
 dependencies = [
  "async-trait",
  "chrono",
- "const_format",
  "criterion",
  "finance-query-alphavantage",
  "finance-query-backtesting",
@@ -1678,18 +1677,21 @@ dependencies = [
  "finance-query-congress",
  "finance-query-defillama",
  "finance-query-derive",
+ "finance-query-edgar",
  "finance-query-finra",
  "finance-query-fiscaldata",
  "finance-query-fmp",
  "finance-query-frankfurter",
+ "finance-query-fred",
  "finance-query-gdelt",
  "finance-query-kraken",
+ "finance-query-massive",
  "finance-query-nasdaq",
  "finance-query-openfigi",
- "finance-query-polygon",
  "finance-query-types",
  "finance-query-wikipedia",
  "finance-query-worldbank",
+ "finance-query-yahoo",
  "futures",
  "mockito",
  "polars",
@@ -1697,11 +1699,9 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "soothfast",
  "syn 2.0.119",
  "tokio",
- "tokio-test",
  "tracing",
 ]
 
@@ -1743,33 +1743,25 @@ name = "finance-query-base"
 version = "4.0.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "const_format",
- "csv",
  "ct2rs",
- "finance-query-backtesting",
+ "finance-query",
  "finance-query-derive",
  "finance-query-types",
  "futures",
- "mockito",
  "percent-encoding",
  "polars",
- "prost",
- "regex",
  "reqwest 0.13.5",
  "rustls",
  "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
- "serial_test",
  "syn 2.0.119",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
- "tokio-test",
  "tokio-tungstenite 0.28.0",
  "tracing",
  "vader_sentiment",
@@ -1784,6 +1776,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
@@ -1800,6 +1793,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
@@ -1815,6 +1809,7 @@ dependencies = [
  "async-trait",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "futures",
  "mockito",
  "reqwest 0.13.5",
@@ -1846,6 +1841,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "flate2",
  "futures",
  "mockito",
@@ -1863,6 +1859,7 @@ dependencies = [
  "async-trait",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
@@ -1883,6 +1880,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-edgar"
+version = "4.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "finance-query",
+ "finance-query-base",
+ "futures",
+ "mockito",
+ "regex",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zip",
+]
+
+[[package]]
 name = "finance-query-finra"
 version = "4.0.0"
 dependencies = [
@@ -1890,6 +1907,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
@@ -1905,6 +1923,7 @@ dependencies = [
  "async-trait",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "futures",
  "mockito",
  "reqwest 0.13.5",
@@ -1929,7 +1948,6 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "tokio",
  "tracing",
 ]
@@ -1941,6 +1959,24 @@ dependencies = [
  "async-trait",
  "chrono",
  "const_format",
+ "finance-query-base",
+ "finance-query-types",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "finance-query-fred"
+version = "4.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "csv",
  "finance-query-base",
  "mockito",
  "reqwest 0.13.5",
@@ -1958,6 +1994,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
@@ -1974,11 +2011,30 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "finance-query-massive"
+version = "4.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "futures",
+ "mockito",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
  "tracing",
 ]
 
@@ -2013,6 +2069,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "futures",
  "mockito",
  "reqwest 0.13.5",
@@ -2037,25 +2094,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "finance-query-polygon"
-version = "4.0.0"
-dependencies = [
- "async-trait",
- "chrono",
- "const_format",
- "finance-query-base",
- "futures",
- "mockito",
- "reqwest 0.13.5",
- "serde",
- "serde_json",
- "serial_test",
- "tokio",
- "tokio-tungstenite 0.28.0",
- "tracing",
-]
-
-[[package]]
 name = "finance-query-server"
 version = "4.0.0"
 dependencies = [
@@ -2074,11 +2112,9 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "serial_test",
  "soothfast",
  "tokio",
  "tokio-stream",
- "tokio-test",
  "tower",
  "tower-http",
  "tracing",
@@ -2105,7 +2141,7 @@ version = "4.0.0"
 dependencies = [
  "async-trait",
  "finance-query-base",
- "mockito",
+ "finance-query-types",
  "reqwest 0.13.5",
  "tokio",
 ]
@@ -2117,11 +2153,35 @@ dependencies = [
  "async-trait",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "mockito",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "finance-query-yahoo"
+version = "4.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "finance-query-types",
+ "futures",
+ "mockito",
+ "prost",
+ "regex",
+ "reqwest 0.13.5",
+ "ryu",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
  "tracing",
 ]
 
@@ -5115,31 +5175,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serial_test"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "699f4197115b8a7e7ff19c9a315a4bd6fffec26cc4626ef45ecaea389e081c6d"
-dependencies = [
- "futures-executor",
- "futures-util",
- "log",
- "once_cell",
- "parking_lot",
- "serial_test_derive",
-]
-
-[[package]]
-name = "serial_test_derive"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94e153fc76e1c6a068703d6d29c508a0b15c061c4b7e43da59cc097bc342673c"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5769,17 +5804,6 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tokio-util",
-]
-
-[[package]]
-name = "tokio-test"
-version = "0.4.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12bc5db7778a8e08ee255090861e0e7aac55e784300077e7ed293c7be36168b2"
-dependencies = [
- "futures-core",
- "tokio",
- "tokio-stream",
 ]
 
 [[package]]

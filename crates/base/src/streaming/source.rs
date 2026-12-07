@@ -13,8 +13,10 @@ use std::time::Duration;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot, watch};
 use tracing::{error, info};
 
-use super::client::StreamResult;
 use crate::error::FinanceError;
+
+/// Result type for streaming operations
+pub type StreamResult<T> = std::result::Result<T, FinanceError>;
 
 /// Tells the caller starting a stream that its first session connected.
 #[doc(hidden)]
@@ -47,6 +49,7 @@ impl Ready {
 
 /// Commands sent to a running streaming session.
 #[doc(hidden)]
+#[non_exhaustive]
 pub enum StreamCommand {
     /// Add symbols to the subscription.
     Subscribe(Vec<String>),
@@ -315,10 +318,28 @@ pub async fn apply_command(
 mod tests {
     use super::*;
     use crate::error::StreamErrorKind;
-    use crate::streaming::client::PriceStream;
-    use crate::streaming::pricing::{PriceUpdate, PricingData};
+    use crate::streaming::handle::SourceStream;
+    use crate::streaming::update::PriceUpdate;
     use futures::StreamExt;
     use std::sync::atomic::{AtomicU32, Ordering};
+
+    async fn subscribe<S, I>(
+        source: Arc<dyn StreamSource<PriceUpdate>>,
+        symbols: I,
+        reconnect: ReconnectConfig,
+    ) -> StreamResult<SourceStream<PriceUpdate>>
+    where
+        S: Into<String>,
+        I: IntoIterator<Item = S>,
+    {
+        SourceStream::start(
+            source,
+            symbols.into_iter().map(Into::into).collect(),
+            reconnect,
+            1024,
+        )
+        .await
+    }
 
     /// A network-free source that emits one synthetic update per subscribed
     /// symbol, then stays alive until a Close command.
@@ -340,12 +361,12 @@ mod tests {
             ready.signal();
             let subs: Vec<String> = subscriptions.read().await.iter().cloned().collect();
             for sym in subs {
-                let data = PricingData {
-                    id: sym,
+                let update = PriceUpdate {
+                    symbol: sym,
                     price: 42.0,
                     ..Default::default()
                 };
-                let _ = broadcast_tx.send(data.into());
+                let _ = broadcast_tx.send(update);
             }
             while let Some(cmd) = command_rx.recv().await {
                 if matches!(cmd, StreamCommand::Close) {
@@ -358,7 +379,7 @@ mod tests {
 
     #[tokio::test]
     async fn pluggable_source_delivers_updates() {
-        let mut stream = PriceStream::subscribe_with_source(
+        let mut stream = subscribe(
             Arc::new(MockSource),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(50)),
@@ -495,7 +516,7 @@ mod tests {
     #[tokio::test]
     async fn exhausted_first_connect_attempts_return_the_error() {
         let source = NeverConnectsSource::new(false, u32::MAX);
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).start_bound(2, Duration::from_secs(30)),
@@ -511,7 +532,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_reconnect_allows_a_second_start_session() {
-        let stream = PriceStream::subscribe_with_source(
+        let stream = subscribe(
             NeverConnectsSource::new(false, 2),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(1)),
@@ -523,7 +544,7 @@ mod tests {
 
     #[tokio::test]
     async fn zero_reconnect_cap_fails_the_first_connect() {
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             NeverConnectsSource::new(false, u32::MAX),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(0)),
@@ -536,7 +557,7 @@ mod tests {
     #[tokio::test]
     async fn cancelled_start_stops_retrying() {
         let source = NeverConnectsSource::new(false, u32::MAX);
-        let start = PriceStream::subscribe_with_source(
+        let start = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(5))
@@ -575,7 +596,7 @@ mod tests {
 
     #[tokio::test]
     async fn start_is_bounded_when_the_source_never_answers() {
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             Arc::new(HangingSource),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1))
@@ -595,7 +616,7 @@ mod tests {
     #[tokio::test]
     async fn first_connect_retries_until_a_session_connects() {
         let source = NeverConnectsSource::new(false, 2);
-        let stream = PriceStream::subscribe_with_source(
+        let stream = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(3)),
@@ -609,7 +630,7 @@ mod tests {
     #[tokio::test]
     async fn permanent_first_connect_failure_is_not_retried() {
         let source = NeverConnectsSource::new(true, u32::MAX);
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(5)),
@@ -627,7 +648,7 @@ mod tests {
         let reconnect = ReconnectConfig::new(Duration::from_millis(1))
             .max_attempts(Some(2))
             .healthy_after(Duration::from_secs(60));
-        let mut stream = PriceStream::subscribe_with_source(
+        let mut stream = subscribe(
             Arc::new(BrieflyUpThenFailSource),
             Vec::<String>::new(),
             reconnect,
@@ -645,13 +666,9 @@ mod tests {
     #[tokio::test]
     async fn reconnect_loop_gives_up_after_max_attempts() {
         let reconnect = ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(2));
-        let mut stream = PriceStream::subscribe_with_source(
-            Arc::new(AlwaysFailSource),
-            Vec::<String>::new(),
-            reconnect,
-        )
-        .await
-        .unwrap();
+        let mut stream = subscribe(Arc::new(AlwaysFailSource), Vec::<String>::new(), reconnect)
+            .await
+            .unwrap();
 
         // The loop must stop retrying and end the stream rather than
         // reconnecting forever.

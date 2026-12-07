@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query — domains::FuturesContract](https://docs.rs/finance-query/latest/finance_query/struct.FuturesContract.html)
 
-The `FuturesContract` handle provides quote, chart, and history data for futures contracts. Quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route, the same way Yahoo resolves equity quotes. Polygon.io remains available as an alternate quote source, and CFTC serves Commitments of Traders positioning data (see [Commitments of Traders](#commitments-of-traders) below).
+The `FuturesContract` handle provides quote, chart, and history data for futures contracts. Quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route, the same way Yahoo resolves equity quotes. Massive remains available as an alternate quote source, and CFTC serves Commitments of Traders positioning data (see [Commitments of Traders](#commitments-of-traders) below).
 
 ## Getting a Handle
 
@@ -24,17 +24,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Alternative: Polygon
+### Alternative: Massive
 
-Route `Capability::FUTURES` to `Provider::Polygon` for an alternate quote source, or as a fallback behind Yahoo. Polygon uses its own contract-ticker format (e.g. `"ES"` rather than `"ES=F"`) and set `POLYGON_API_KEY` in your environment before calling `build()`:
+Route `Capability::FUTURES` to `Provider::Massive` for an alternate quote source, or as a fallback behind Yahoo. Massive uses its own contract-ticker format (e.g. `"ES"` rather than `"ES=F"`) and set `MASSIVE_API_KEY` in your environment before calling `build()`:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::FUTURES, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::FUTURES, [Provider::Massive, Provider::Yahoo])
         .build()
         .await?;
     let contract = providers.futures("ES");
@@ -162,10 +162,10 @@ contracts have no natural benchmark to compare against.
 
 ## Commitments of Traders
 
-`commitments_of_traders()` (`cftc` feature) fetches weekly CFTC positioning data for this contract — see the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It's a separate operation from `quote()`: CFTC has no price data at all, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Polygon`) to get both quotes and positioning from one handle.
+`commitments_of_traders()` fetches weekly CFTC positioning data for this contract — see the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It's a separate operation from `quote()`: CFTC has no price data at all, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
 
 ## Provider Reference
 
 - [Yahoo Finance](getting-started.md) — default keyless quote source, no feature flag required.
-- [Polygon.io](providers/polygon.md) — alternate quote source (`polygon` feature).
+- [Massive](providers/massive.md) — alternate quote source (`massive` feature).
 - [CFTC](providers/cftc.md) — Commitments of Traders positioning only, not quotes (`cftc` feature).

@@ -19,9 +19,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::WorldBankClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. The World Bank documents no quota but does throttle
 /// abusive clients, so stay well under a burst.
@@ -42,9 +42,10 @@ pub(crate) use economic::fetch_economic_series_response;
 mod tests {
     use super::economic::{normalize_date, split_series_id, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> WorldBankClient {
@@ -148,7 +149,7 @@ mod tests {
             series.title.as_deref(),
             Some("GDP (current US$) — United States")
         );
-        assert_eq!(series.frequency.as_deref(), Some("Annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         // Empty `unit` strings must not become an empty-string unit.
         assert_eq!(series.units, None);
         assert_eq!(series.observations.len(), 3);

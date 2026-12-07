@@ -25,7 +25,6 @@
 //! # Example
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
 //! use finance_query::Ticker;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -33,7 +32,7 @@
 //! // text fields automatically.
 //! let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
 //! let quote = ticker.quote::<finance_query::format::Both>().await?;
-//! // quote.sector_disp / long_business_summary are now Japanese.
+//! // quote.sector_display / long_business_summary are now Japanese.
 //! # Ok(())
 //! # }
 //! ```
@@ -42,7 +41,6 @@
 //! explicitly:
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
 //! use finance_query::{SearchOptions, finance, translation};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {

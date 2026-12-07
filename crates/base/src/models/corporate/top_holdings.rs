@@ -1,44 +1,7 @@
 use finance_query_derive::Init;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::models::quote::FormattedValue;
-
-/// Flattens Yahoo's array of single-sector objects into one struct. Also accepts the
-/// flattened map form that `Serialize` writes, so serialized quotes read back.
-fn deserialize_sector_weightings<'de, D>(
-    deserializer: D,
-) -> Result<Option<SectorWeighting>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    struct Visitor;
-
-    impl<'de> serde::de::Visitor<'de> for Visitor {
-        type Value = Option<SectorWeighting>;
-
-        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("a sector weighting array or object")
-        }
-
-        fn visit_unit<E>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-            let weightings = Vec::<SectorWeighting>::deserialize(
-                serde::de::value::SeqAccessDeserializer::new(seq),
-            )?;
-            Ok(Some(SectorWeighting::flatten(&weightings)))
-        }
-
-        fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-            SectorWeighting::deserialize(serde::de::value::MapAccessDeserializer::new(map))
-                .map(Some)
-        }
-    }
-
-    deserializer.deserialize_any(Visitor)
-}
 
 /// Fund holdings including asset allocation, top holdings, and sector weightings
 #[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
@@ -94,16 +57,16 @@ pub struct TopHoldings {
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub bond_ratings: Option<Vec<BondRating>>,
 
-    /// Sector weightings distribution (flattened from Yahoo's array format)
-    #[serde(default, deserialize_with = "deserialize_sector_weightings")]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Sector weightings distribution
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub sector_weightings: Option<SectorWeighting>,
 }
 
 impl TopHoldings {
     /// Rescales each holding's percent from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             holdings: self.holdings.map(|holdings| {
                 holdings
@@ -167,6 +130,7 @@ pub struct EquityHoldings {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct BondRating {
     /// US Government bonds percentage
@@ -214,6 +178,7 @@ pub struct BondRating {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SectorWeighting {
     /// Real estate sector percentage

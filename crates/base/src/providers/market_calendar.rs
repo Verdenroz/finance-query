@@ -7,11 +7,12 @@
 use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
-use crate::adapters::common::date_range::parse_date_range;
 use crate::error::Result;
+use crate::kit::common::date_range::parse_date_range;
 use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
 use crate::providers::Operation;
 
+#[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
 impl ProviderCore for LocalMarketCalendarProvider {

@@ -15,11 +15,17 @@ pub enum Period {
     Quarter,
 }
 
-impl From<crate::finance::Period> for Period {
-    fn from(p: crate::finance::Period) -> Self {
-        match p {
-            crate::finance::Period::Annual => Self::Annual,
-            crate::finance::Period::Quarter => Self::Quarter,
+impl TryFrom<finance_query_base::Frequency> for Period {
+    type Error = finance_query_base::error::FinanceError;
+
+    fn try_from(f: finance_query_base::Frequency) -> Result<Self, Self::Error> {
+        match f {
+            finance_query_base::Frequency::Annual => Ok(Self::Annual),
+            finance_query_base::Frequency::Quarterly => Ok(Self::Quarter),
+            _ => Err(finance_query_base::error::FinanceError::InvalidParameter {
+                param: "frequency".to_string(),
+                reason: format!("{f:?} is not supported by FMP"),
+            }),
         }
     }
 }
@@ -157,4 +163,23 @@ pub struct IntradayPriceDTO {
     pub close: Option<f64>,
     /// Trading volume.
     pub volume: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Period;
+    use finance_query_base::Frequency;
+
+    #[test]
+    fn frequency_maps_to_the_wire_period() {
+        assert_eq!(Period::try_from(Frequency::Annual).unwrap(), Period::Annual);
+        assert_eq!(
+            Period::try_from(Frequency::Quarterly).unwrap(),
+            Period::Quarter
+        );
+        assert_eq!(
+            Period::try_from(Frequency::Quarterly).unwrap().as_str(),
+            "quarter"
+        );
+    }
 }

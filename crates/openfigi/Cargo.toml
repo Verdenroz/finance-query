@@ -1,12 +1,13 @@
 [package]
 name = "finance-query-openfigi"
 version.workspace = true
-description = "OpenFIGI provider for the finance-query library. Internal crate: depend on finance-query"
+description = "OpenFIGI provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 documentation = "https://docs.rs/finance-query"
 readme = "../../README.md"
 keywords = ["finance", "market-data"]
 categories = ["api-bindings", "finance"]
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true

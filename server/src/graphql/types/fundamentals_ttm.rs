@@ -6,6 +6,7 @@ use serde::Deserialize;
 /// One day of FINRA short-sale volume.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlShortVolume {
     pub date: Option<String>,
     pub short_volume: Option<f64>,
@@ -16,6 +17,7 @@ pub struct GqlShortVolume {
 /// One analyst upgrade or downgrade, provider-routed.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlGradingAction {
     pub symbol: Option<String>,
     pub date: Option<String>,
@@ -27,6 +29,7 @@ pub struct GqlGradingAction {
 /// Analyst price-target publication counts and averages by window.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlPriceTargetSummary {
     pub symbol: Option<String>,
     pub last_month_count: Option<i64>,
@@ -42,6 +45,7 @@ pub struct GqlPriceTargetSummary {
 /// One executive's disclosed compensation for a year.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlExecutiveCompensation {
     pub symbol: Option<String>,
     pub cik: Option<String>,
@@ -62,6 +66,7 @@ pub struct GqlExecutiveCompensation {
 /// Trailing-twelve-month key metrics.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlKeyMetricsTtm {
     pub symbol: Option<String>,
     pub market_cap: Option<f64>,
@@ -111,6 +116,7 @@ pub struct GqlKeyMetricsTtm {
 /// Trailing-twelve-month financial ratios.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlFinancialRatiosTtm {
     pub symbol: Option<String>,
     pub gross_profit_margin: Option<f64>,

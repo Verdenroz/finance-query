@@ -1,0 +1,176 @@
+//! Shared `macro_rules!` scaffolding for the process-global provider
+//! singletons (Alpha Vantage, FMP, Massive, FRED).
+//!
+//! Each of those adapters stores `{api_key, timeout, limiter}` in a
+//! `OnceLock` set exactly once (via `init`/`init_with_timeout`), and builds a
+//! fresh `reqwest`-backed client per call by reading that state back out
+//! (`reqwest::Client` is runtime-bound, so it can't itself be cached in the
+//! singleton — see the FRED/EDGAR module docs for the full rationale). These
+//! macros generate the identical boilerplate; the public `init`/
+//! `init_with_timeout` functions (and their doc comments) stay hand-written
+//! at each call site since their docs genuinely differ per provider.
+
+/// Generates the `{name}` singleton struct, its `OnceLock` static, and a
+/// private `set_singleton` helper that stores the API key/timeout/rate
+/// limiter exactly once, mapping a repeat call to the standard
+/// `FinanceError::InvalidParameter` "already initialized" error.
+///
+/// Call `set_singleton(api_key, timeout)` from the provider's own
+/// `init_with_timeout` to keep that function's public doc comment
+/// hand-written and provider-specific.
+#[macro_export]
+#[doc(hidden)]
+macro_rules! provider_singleton_state {
+    (
+        name = $struct_name:ident,
+        static_name = $static_name:ident,
+        rate_const = $rate_const:ident,
+        provider_key = $provider_key:literal,
+        already_init_reason = $already_init_reason:literal $(,)?
+    ) => {
+        struct $struct_name {
+            api_key: ::std::string::String,
+            timeout: ::std::time::Duration,
+            limiter: ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>,
+        }
+
+        static $static_name: ::std::sync::OnceLock<$struct_name> = ::std::sync::OnceLock::new();
+
+        /// Store the API key/timeout/rate-limiter exactly once; a second call
+        /// returns the standard "already initialized" error.
+        fn set_singleton(
+            api_key: impl Into<::std::string::String>,
+            timeout: ::std::time::Duration,
+        ) -> $crate::error::Result<()> {
+            let api_key = api_key.into();
+            if api_key.trim().is_empty() {
+                return Err($crate::error::FinanceError::InvalidParameter {
+                    param: $provider_key.to_string(),
+                    reason: "API key must not be empty".to_string(),
+                });
+            }
+            $static_name
+                .set($struct_name {
+                    api_key,
+                    timeout,
+                    limiter: ::std::sync::Arc::new(
+                        $crate::support::rate_limiter::RateLimiter::new($rate_const),
+                    ),
+                })
+                .map_err(|_| $crate::error::FinanceError::InvalidParameter {
+                    param: $provider_key.to_string(),
+                    reason: $already_init_reason.to_string(),
+                })
+        }
+
+        /// The shared rate limiter backing this provider's singleton, for
+        /// health/budget introspection. `None` before `init`/
+        /// `init_with_timeout` has been called.
+        pub(crate) fn rate_limiter()
+        -> ::std::option::Option<::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>> {
+            $static_name
+                .get()
+                .map(|s| ::std::sync::Arc::clone(&s.limiter))
+        }
+    };
+}
+
+/// Generates `build_client()` and `build_test_client()` for a provider whose
+/// client is constructed via `$builder::new(api_key).timeout(t).build_with_limiter(limiter)`.
+///
+/// `build_client()` resolves the key in order: a key scoped to the running
+/// dispatch (see [`crate::kit::keys`]), the singleton set by [`init`]/
+/// [`init_with_timeout`], then `$env_var` (then the optional `$env_var_fallback`). It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
+/// invoked first in the same module (uses its `$struct_name`/`$static_name`).
+#[macro_export]
+#[doc(hidden)]
+macro_rules! provider_build_client {
+    (
+        name = $struct_name:ident,
+        static_name = $static_name:ident,
+        rate_const = $rate_const:ident,
+        provider_key = $provider_key:literal,
+        env_var = $env_var:literal,
+        $(env_var_fallback = $env_var_fallback:literal,)?
+        env_missing_reason = $env_missing_reason:literal,
+        builder = $builder:path,
+        client_ty = $client_ty:ty $(,)?
+    ) => {
+        /// Build a fresh client from the singleton state.
+        ///
+        /// Used internally by all query functions.
+        pub(crate) fn build_client() -> $crate::error::Result<$client_ty> {
+            if let Some(scoped) = $crate::support::keys::scoped_key($provider_key) {
+                let limiter = scoped.limiter($provider_key, $rate_const);
+                return <$builder>::new(&scoped.api_key)
+                    .timeout(scoped.timeout)
+                    .build_with_limiter(limiter);
+            }
+            if $static_name.get().is_none()
+                && let Some(key) = ::std::env::var($env_var)
+                    .ok()
+                    .filter(|key| !key.trim().is_empty())
+                    $(.or_else(|| {
+                        ::std::env::var($env_var_fallback)
+                            .ok()
+                            .filter(|key| !key.trim().is_empty())
+                    }))?
+            {
+                let _ = $static_name.set($struct_name {
+                    api_key: key,
+                    timeout: ::std::time::Duration::from_secs(30),
+                    limiter: ::std::sync::Arc::new(
+                        $crate::support::rate_limiter::RateLimiter::new($rate_const),
+                    ),
+                });
+            }
+            let s = $static_name.get().ok_or_else(|| {
+                $crate::error::FinanceError::InvalidParameter {
+                    param: $provider_key.to_string(),
+                    reason: $env_missing_reason.to_string(),
+                }
+            })?;
+            <$builder>::new(&s.api_key)
+                .timeout(s.timeout)
+                .build_with_limiter(::std::sync::Arc::clone(&s.limiter))
+        }
+
+        /// Build a test client pointing at a mock server URL.
+        #[cfg(test)]
+        pub(crate) fn build_test_client(base_url: &str) -> $crate::error::Result<$client_ty> {
+            <$builder>::new("test-key")
+                .timeout(::std::time::Duration::from_secs(5))
+                .base_url(base_url)
+                .build_with_limiter(::std::sync::Arc::new(
+                    $crate::support::rate_limiter::RateLimiter::new(100.0),
+                ))
+        }
+    };
+}
+
+/// Generates the process-global shared rate limiter for a **keyless** adapter.
+///
+/// Keyless sources have no API key to store, so the only state that must
+/// outlive a single call is the token bucket. As with the keyed singletons the
+/// `reqwest::Client` is deliberately *not* cached: it is runtime-bound and a
+/// client built on a dropped runtime yields hyper `DispatchGone` errors.
+#[macro_export]
+#[doc(hidden)]
+macro_rules! keyless_limiter {
+    (rate = $rate_const:expr $(,)?) => {
+        static SHARED_LIMITER: ::std::sync::OnceLock<
+            ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>,
+        > = ::std::sync::OnceLock::new();
+
+        /// The process-global token bucket shared by every client this adapter
+        /// builds, so pacing is respected across calls.
+        pub(crate) fn shared_limiter()
+        -> ::std::sync::Arc<$crate::support::rate_limiter::RateLimiter> {
+            ::std::sync::Arc::clone(SHARED_LIMITER.get_or_init(|| {
+                ::std::sync::Arc::new($crate::support::rate_limiter::RateLimiter::new($rate_const))
+            }))
+        }
+    };
+}
+
+pub use crate::{keyless_limiter, provider_build_client, provider_singleton_state};

@@ -1,7 +1,7 @@
 use crate::adapters::fmp::blank_as_none;
 use crate::adapters::fmp::client::ResponseLimits;
-use crate::init;
-use crate::{FinanceError, Result, SymbolMatch};
+use finance_query_base::init;
+use finance_query_base::{FinanceError, Result, SymbolMatch};
 use serde::Deserialize;
 use std::time::Duration;
 

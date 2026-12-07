@@ -264,6 +264,7 @@ impl EdgarFilingRecent {
 /// Derived from the parallel arrays in [`EdgarFilingRecent`] via
 /// [`to_filings()`](EdgarFilingRecent::to_filings).
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -330,7 +331,6 @@ impl EdgarFiling {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::edgar;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {

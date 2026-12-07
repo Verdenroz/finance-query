@@ -36,8 +36,8 @@ pub struct GqlMarketHours {
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlQuoteTypeData {
     pub exchange: Option<String>,
-    pub first_trade_date_epoch_utc: Option<i64>,
-    pub gmt_off_set_milliseconds: Option<i64>,
+    pub first_trade_date: Option<i64>,
+    pub gmt_offset_ms: Option<i64>,
     pub long_name: Option<String>,
     pub max_age: Option<i64>,
     pub message_board_id: Option<String>,

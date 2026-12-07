@@ -34,7 +34,7 @@ export interface CustomScreenerRequest {
   /** Pagination offset (default: 0) */
   offset?: number;
   /** Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY) */
-  quoteType?: QuoteType;
+  quoteType?: ScreenerQuoteType;
   /** Number of results (default: 25, max: 250) */
   size?: number;
   /** Field to sort by (default: intradaymarketcap) */
@@ -252,16 +252,16 @@ export interface GqlChartsBatch {
 
 /** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`, which has no serde rename of its own (plain snake_case JSON keys) — must not rename for deserialization either, even though GraphQL field names are camelCase. */
 export interface GqlCoinQuote {
+  changePercent24h?: number;
   circulatingSupply?: number;
-  currentPrice?: number;
   id: string;
   image?: string;
   marketCap?: number;
   marketCapRank?: number;
   name: string;
-  priceChangePercentage24H?: number;
+  price?: number;
   symbol: string;
-  totalVolume?: number;
+  volume24h?: number;
 }
 
 /** Mirrors `finance_query::cftc::CommitmentsOfTraders`. */
@@ -753,12 +753,12 @@ export interface GqlFuturesQuote {
   volume?: number;
 }
 
-/** Mirrors `finance_query::crypto::GlobalCryptoStats`. */
+/** Mirrors `finance_query::coingecko::GlobalCryptoStats`. */
 export interface GqlGlobalCryptoStats {
   activeCryptocurrencies?: number;
   btcDominance?: number;
   ethDominance?: number;
-  marketCapChangePercentage24HUsd?: number;
+  marketCapChangePercent24hUsd?: number;
   markets?: number;
   totalMarketCapUsd?: number;
   totalVolumeUsd?: number;
@@ -1000,8 +1000,8 @@ export interface GqlKeyMetricsTtm {
 /** A quote/document result from `lookup`. */
 export interface GqlLookupQuote {
   companyLogoUrl?: string;
-  exchDisp?: string;
   exchange?: string;
+  exchangeDisplay?: string;
   industry?: string;
   logoUrl?: string;
   longName?: string;
@@ -1013,7 +1013,7 @@ export interface GqlLookupQuote {
   sector?: string;
   shortName?: string;
   symbol: string;
-  typeDisp?: string;
+  typeDisplay?: string;
 }
 
 /** Type-filtered symbol lookup results. */
@@ -1347,7 +1347,7 @@ export interface GqlQuote {
   fiftyTwoWeekHigh?: GqlFormattedValue;
   fiftyTwoWeekLow?: GqlFormattedValue;
   financialCurrency?: string;
-  firstTradeDateEpochUtc?: number;
+  firstTradeDate?: number;
   fiveYearAvgDividendYield?: GqlFormattedValue;
   floatShares?: GqlFormattedValue;
   forwardEps?: GqlFormattedValue;
@@ -1359,7 +1359,7 @@ export interface GqlQuote {
   fundOwnership?: unknown;
   fundPerformance?: unknown;
   fundProfile?: unknown;
-  gmtOffSetMilliseconds?: number;
+  gmtOffsetMs?: number;
   grossMargins?: GqlFormattedValue;
   grossProfits?: GqlFormattedValue;
   heldPercentInsiders?: GqlFormattedValue;
@@ -1369,7 +1369,7 @@ export interface GqlQuote {
   incomeStatementHistoryQuarterly?: unknown;
   indexTrend?: unknown;
   industry?: string;
-  industryDisp?: string;
+  industryDisplay?: string;
   industryKey?: string;
   industryTrend?: unknown;
   insiderHolders?: unknown;
@@ -1431,7 +1431,7 @@ export interface GqlQuote {
   revenuePerShare?: GqlFormattedValue;
   secFilings?: unknown;
   sector?: string;
-  sectorDisp?: string;
+  sectorDisplay?: string;
   sectorKey?: string;
   sectorTrend?: unknown;
   shareholderRightsRisk?: number;
@@ -1473,8 +1473,8 @@ export interface GqlQuote {
 /** Quote type metadata for a symbol (exchange, timezone, identifiers). */
 export interface GqlQuoteTypeData {
   exchange?: string;
-  firstTradeDateEpochUtc?: number;
-  gmtOffSetMilliseconds?: number;
+  firstTradeDate?: number;
+  gmtOffsetMs?: number;
   longName?: string;
   maxAge?: number;
   messageBoardId?: string;
@@ -1524,7 +1524,7 @@ export interface GqlResearchReport {
   author?: string;
   id?: string;
   provider?: string;
-  reportDate?: number;
+  reportDate?: EpochMillis;
   reportHeadline?: string;
 }
 
@@ -1562,8 +1562,8 @@ export interface GqlScreenerQuote {
   ask?: GqlFormattedValue;
   askSize?: GqlFormattedValue;
   averageAnalystRating?: string;
-  averageDailyVolume10Day?: GqlFormattedValue;
-  averageDailyVolume3Month?: GqlFormattedValue;
+  averageDailyVolume10d?: GqlFormattedValue;
+  averageDailyVolume3m?: GqlFormattedValue;
   bid?: GqlFormattedValue;
   bidSize?: GqlFormattedValue;
   bookValue?: GqlFormattedValue;
@@ -1647,20 +1647,20 @@ export interface GqlSearchNews {
 /** A quote/symbol result from `search`. */
 export interface GqlSearchQuote {
   dispSecIndFlag?: boolean;
-  exchDisp?: string;
   exchange?: string;
+  exchangeDisplay?: string;
   industry?: string;
-  industryDisp?: string;
+  industryDisplay?: string;
   isYahooFinance?: boolean;
   logoUrl?: string;
   longName?: string;
   quoteType?: string;
   score?: number;
   sector?: string;
-  sectorDisp?: string;
+  sectorDisplay?: string;
   shortName?: string;
   symbol: string;
-  typeDisp?: string;
+  typeDisplay?: string;
 }
 
 /** Combined search results: quotes, news, and research reports. */
@@ -1894,7 +1894,7 @@ export interface GqlSymbolIndicators {
   symbol: string;
 }
 
-/** Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
+/** Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
 export interface GqlSymbolMatch {
   active?: boolean;
   assetType?: string;
@@ -2012,11 +2012,11 @@ export interface GqlTreasuryAuction {
   highPrice?: number;
   highYield?: number;
   indirectBidderAccepted?: number;
-  intRate?: number;
+  interestRate?: number;
   issueDate: string;
   maturityDate: string;
   noncompAccepted?: number;
-  offeringAmt?: number;
+  offeringAmount?: number;
   primaryDealerAccepted?: number;
   recordDate: string;
   reopening?: boolean;
@@ -2045,7 +2045,7 @@ export interface GqlTreasuryYield {
   y7?: number;
 }
 
-/** Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
+/** Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
 export interface GqlTrendingCoin {
   id?: string;
   marketCapRank?: number;
@@ -2074,13 +2074,13 @@ export interface GqlUnknownEvent {
   raw: unknown;
 }
 
-/** A US Treasury auction scheduled but not yet held. `offeringAmt` stays `null` until Treasury formally announces the auction's terms. */
+/** A US Treasury auction scheduled but not yet held. `offeringAmount` stays `null` until Treasury formally announces the auction's terms. */
 export interface GqlUpcomingAuction {
   announcementDate: string;
   auctionDate: string;
   cusip: string;
   issueDate: string;
-  offeringAmt?: number;
+  offeringAmount?: number;
   recordDate: string;
   reopening?: boolean;
   securityTerm: string;
@@ -2226,6 +2226,8 @@ export type AnalysisResponse = unknown;
 
 export type AnalysisType = "recommendations" | "upgrades-downgrades" | "earnings-estimate" | "earnings-history";
 
+export type EpochMillis = number;
+
 export type FilingSectionFormParam = "ten-k" | "eight-k";
 
 export type Frequency = "annual" | "quarterly";
@@ -2252,11 +2254,11 @@ export type MetricsText = string;
 
 export type Quarter = "Q1" | "Q2" | "Q3" | "Q4";
 
-export type QuoteType = "EQUITY" | "MUTUALFUND";
-
 export type Region = "AR" | "AU" | "BR" | "CA" | "CN" | "DK" | "FI" | "FR" | "DE" | "GR" | "HK" | "IN" | "IL" | "IT" | "JP" | "KR" | "MY" | "MX" | "NZ" | "NO" | "PT" | "QA" | "RU" | "SG" | "ES" | "SE" | "TW" | "TH" | "TR" | "GB" | "US" | "VN";
 
 export type Screener = "aggressive-small-caps" | "day-gainers" | "day-losers" | "growth-technology-stocks" | "most-actives" | "most-shorted-stocks" | "small-cap-gainers" | "undervalued-growth-stocks" | "undervalued-large-caps" | "conservative-foreign-funds" | "high-yield-bond" | "portfolio-anchors" | "solid-large-growth-funds" | "solid-midcap-growth-funds" | "top-mutual-funds";
+
+export type ScreenerQuoteType = "EQUITY" | "MUTUALFUND";
 
 export type Sector = "technology" | "financial-services" | "consumer-cyclical" | "communication-services" | "healthcare" | "industrials" | "consumer-defensive" | "energy" | "basic-materials" | "real-estate" | "utilities";
 

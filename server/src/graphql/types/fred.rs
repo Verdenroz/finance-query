@@ -7,7 +7,7 @@ use serde::Deserialize;
 /// A single observation in a FRED data series.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlMacroObservation {
     pub date: String,
     pub value: Option<f64>,
@@ -16,7 +16,7 @@ pub struct GqlMacroObservation {
 /// A FRED macro-economic time series with all its observations.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlMacroSeries {
     pub id: String,
     #[graphql(skip)]
@@ -43,7 +43,7 @@ impl GqlMacroSeries {
 /// rate on a given date are `null`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTreasuryYield {
     pub date: String,
     pub y1m: Option<f64>,

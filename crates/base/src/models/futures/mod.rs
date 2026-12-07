@@ -1,19 +1,19 @@
 //! Futures market data models.
 //!
 //! Canonical public types for futures contracts and quotes,
-//! shared across Yahoo, Polygon, and other futures data providers.
+//! shared across Yahoo, Massive, and other futures data providers.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Commitments of Traders weekly positioning models (CFTC).
-#[cfg(feature = "cftc")]
 pub mod cot;
 
 /// A futures contract quote.
 ///
 /// Obtain via `Providers::futures``(symbol).quote()`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

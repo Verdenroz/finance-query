@@ -1,0 +1,40 @@
+[package]
+name = "finance-query-yahoo"
+version.workspace = true
+description = "Yahoo Finance provider for finance-query. Internal crate: depend on finance-query instead"
+documentation = "https://docs.rs/finance-query"
+readme = "../../README.md"
+keywords = ["finance", "market-data"]
+categories = ["api-bindings", "finance"]
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+finance-query-base.workspace = true
+finance-query-types.workspace = true
+reqwest = { workspace = true, features = ["json", "cookies", "gzip", "brotli", "query"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
+tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+regex = "1"
+ryu = "1"
+async-trait = "0.1"
+futures = "0.3"
+prost = "0.14.3"
+base64 = "0.22"
+const_format = "0.2"
+tracing.workspace = true
+
+[dev-dependencies]
+mockito.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
+
+[features]
+bench-internals = []
+fuzzing = []

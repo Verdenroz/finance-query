@@ -29,11 +29,11 @@ fn crypto_quote_columns() {
     assert_eq!(CryptoQuote::vec_to_dataframe(&[]).unwrap().height(), 0);
 }
 
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[test]
 fn coingecko_frames() {
     let coins: Vec<CoinQuote> = serde_json::from_value(json!([
-        {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin", "market_cap_rank": 1}
+        {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin", "marketCapRank": 1}
     ]))
     .unwrap();
     assert_eq!(
@@ -42,10 +42,10 @@ fn coingecko_frames() {
             "id:str",
             "symbol:str",
             "name:str",
-            "current_price:f64",
+            "price:f64",
             "market_cap:f64",
-            "price_change_percentage_24h:f64",
-            "total_volume:f64",
+            "change_percent_24h:f64",
+            "volume_24h:f64",
             "circulating_supply:f64",
             "image:str",
             "market_cap_rank:u32",
@@ -75,18 +75,17 @@ fn coingecko_frames() {
             "total_volume_usd:f64",
             "btc_dominance:f64",
             "eth_dominance:f64",
-            "market_cap_change_percentage_24h_usd:f64",
+            "market_cap_change_percent_24h_usd:f64",
         ]
     );
 }
 
-#[cfg(feature = "defi")]
 #[test]
 fn defi_frames() {
     use super::defi::*;
 
     let protocols: Vec<ProtocolTvl> = serde_json::from_value(json!([{
-        "slug": "aave", "chains": ["Ethereum"], "tvl_by_chain": [], "tvl": 1.0
+        "slug": "aave", "chains": ["Ethereum"], "tvlByChain": [], "tvl": 1.0
     }]))
     .unwrap();
     let df = ProtocolTvl::vec_to_dataframe(&protocols).unwrap();
@@ -149,13 +148,12 @@ fn defi_frames() {
     );
 }
 
-#[cfg(feature = "defi")]
 #[test]
 fn protocol_tvl_exposes_chain_rows() {
     use super::defi::ProtocolTvl;
 
     let protocol: ProtocolTvl = serde_json::from_value(json!({
-        "slug": "aave", "chains": [], "tvl_by_chain": [{"chain": "Ethereum", "tvl": 2.0}]
+        "slug": "aave", "chains": [], "tvlByChain": [{"chain": "Ethereum", "tvl": 2.0}]
     }))
     .unwrap();
     let df = protocol.tvl_by_chain_dataframe().unwrap();

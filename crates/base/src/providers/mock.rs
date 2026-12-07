@@ -15,7 +15,7 @@ use crate::models::quote::QuoteSummaryResponse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub(crate) struct CountingProvider {
+pub struct CountingProvider {
     quote_calls: AtomicUsize,
     chart_calls: AtomicUsize,
     news_calls: AtomicUsize,
@@ -26,17 +26,17 @@ pub(crate) struct CountingProvider {
 }
 
 impl CountingProvider {
-    pub(crate) fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Self::build(None)
     }
 
     /// A provider whose events fetch fails for `symbol` alone.
-    pub(crate) fn failing_events(symbol: &'static str) -> Arc<Self> {
+    pub fn failing_events(symbol: &'static str) -> Arc<Self> {
         Self::build(Some(symbol))
     }
 
     /// A provider whose chart fetch for `symbol` finishes after every other symbol's.
-    pub(crate) fn slow_chart(symbol: &'static str) -> Arc<Self> {
+    pub fn slow_chart(symbol: &'static str) -> Arc<Self> {
         Arc::new(Self {
             slow_chart: Some(symbol),
             ..Self::bare()
@@ -62,23 +62,23 @@ impl CountingProvider {
         }
     }
 
-    pub(crate) fn quotes(&self) -> usize {
+    pub fn quotes(&self) -> usize {
         self.quote_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn charts(&self) -> usize {
+    pub fn charts(&self) -> usize {
         self.chart_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn news(&self) -> usize {
+    pub fn news(&self) -> usize {
         self.news_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn events(&self) -> usize {
+    pub fn events(&self) -> usize {
         self.events_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn options(&self) -> usize {
+    pub fn options(&self) -> usize {
         self.options_calls.load(Ordering::SeqCst)
     }
 }
@@ -174,7 +174,7 @@ impl ProviderAdapter for CountingProvider {
     }
 }
 
-pub(crate) fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
+pub fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
     Arc::new(ProviderSet::new(
         vec![provider as Arc<dyn ProviderAdapter>],
         Routes::new(Fetch::Sequential),
@@ -183,7 +183,7 @@ pub(crate) fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> 
 
 /// A FRED stand-in that schedules one CPI release tomorrow.
 #[cfg(feature = "fred")]
-pub(crate) struct ScheduledFred;
+pub struct ScheduledFred;
 
 #[cfg(feature = "fred")]
 impl ProviderCore for ScheduledFred {

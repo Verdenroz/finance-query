@@ -1,14 +1,16 @@
 //! CoinGecko provider implementation.
 
-use super::{ChartProvider, CryptoProvider, DiscoveryProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{
+    ChartProvider, CryptoProvider, DiscoveryProvider, ProviderAdapter, ProviderCore,
+};
 
 #[doc(hidden)]
 pub struct CoinGeckoProvider;
 
 impl ProviderCore for CoinGeckoProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::CoinGecko
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::CoinGecko
     }
 }
 
@@ -18,15 +20,19 @@ impl CryptoProvider for CoinGeckoProvider {
         &self,
         id: &str,
         vs_currency: &str,
-    ) -> Result<crate::models::crypto::CryptoQuote> {
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
         crate::adapters::coingecko::fetch_crypto_quote_response(id, vs_currency).await
     }
 
-    async fn fetch_crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
+    async fn fetch_crypto_trending(
+        &self,
+    ) -> Result<Vec<finance_query_base::models::crypto::TrendingCoin>> {
         crate::adapters::coingecko::fetch_crypto_trending_response().await
     }
 
-    async fn fetch_crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
+    async fn fetch_crypto_global(
+        &self,
+    ) -> Result<finance_query_base::models::crypto::GlobalCryptoStats> {
         crate::adapters::coingecko::fetch_crypto_global_response().await
     }
 }
@@ -37,7 +43,7 @@ impl DiscoveryProvider for CoinGeckoProvider {
         &self,
         query: &str,
         limit: u32,
-    ) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
         crate::adapters::coingecko::fetch_symbol_search_response(query, limit).await
     }
 }
@@ -45,14 +51,14 @@ impl DiscoveryProvider for CoinGeckoProvider {
 #[async_trait::async_trait]
 impl ChartProvider for CoinGeckoProvider {
     /// Chart symbols arrive as `"{ID}-{VS}"` from
-    /// [`CryptoCoin::chart`](crate::CryptoCoin::chart); CoinGecko wants the
+    /// [`CryptoCoin::chart`](finance_query_base::CryptoCoin::chart); CoinGecko wants the
     /// coin id and quote currency separately, so the symbol is split back apart.
     async fn fetch_chart(
         &self,
         symbol: &str,
-        interval: crate::Interval,
-        range: crate::TimeRange,
-    ) -> Result<crate::models::chart::Chart> {
+        interval: finance_query_base::Interval,
+        range: finance_query_base::TimeRange,
+    ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::coingecko::chart::fetch_chart_response(symbol, interval, range).await
     }
 }

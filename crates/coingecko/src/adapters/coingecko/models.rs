@@ -1,12 +1,49 @@
 //! CoinGecko data models.
 //!
-//! Re-exports canonical type from `crate::models::crypto`.
+//! Re-exports canonical type from `finance_query_base::models::crypto`.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
-pub use crate::models::crypto::CoinQuote;
+use finance_query_base::init;
+use finance_query_base::models::crypto::CoinQuote;
+
+// ============================================================================
+// Markets (`/coins/markets`)
+// ============================================================================
+
+/// One coin from `/coins/markets`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct CoinQuoteDTO {
+    pub id: String,
+    pub symbol: String,
+    pub name: String,
+    pub current_price: Option<f64>,
+    pub market_cap: Option<f64>,
+    pub price_change_percentage_24h: Option<f64>,
+    pub total_volume: Option<f64>,
+    pub circulating_supply: Option<f64>,
+    pub image: Option<String>,
+    pub market_cap_rank: Option<u32>,
+}
+
+impl From<CoinQuoteDTO> for CoinQuote {
+    fn from(d: CoinQuoteDTO) -> Self {
+        init!(CoinQuote {
+            id: d.id,
+            symbol: d.symbol,
+            name: d.name,
+            price: d.current_price,
+            market_cap: d.market_cap,
+            change_percent_24h: d.price_change_percentage_24h,
+            volume_24h: d.total_volume,
+            circulating_supply: d.circulating_supply,
+            image: d.image,
+            market_cap_rank: d.market_cap_rank,
+        })
+    }
+}
 
 // ============================================================================
 // Search (`/search`)

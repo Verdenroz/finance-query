@@ -1,12 +1,13 @@
 [package]
 name = "finance-query-base"
 version.workspace = true
-description = "Models, provider traits and dispatch for the finance-query library. Internal crate: depend on finance-query"
+description = "Models, provider traits and dispatch for finance-query. Internal crate: depend on finance-query instead"
 documentation = "https://docs.rs/finance-query"
 readme = "../../README.md"
 keywords = ["finance", "market-data"]
 categories = ["api-bindings", "finance"]
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -18,7 +19,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # HTTP client (core dependency)
-reqwest = { workspace = true, features = ["json", "cookies", "gzip", "brotli", "query"] }
+reqwest = { workspace = true, features = ["json", "gzip", "brotli", "query"] }
 
 # Async runtime
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
@@ -26,7 +27,6 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time",
 # Serialization
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-ryu = "1"
 
 # Error handling
 thiserror = "2.0.18"
@@ -36,9 +36,6 @@ chrono = { workspace = true, features = ["serde"] }
 chrono-tz = { version = "0.10", optional = true }
 
 percent-encoding = "2"
-
-# Regex for parsing
-regex = "1"
 
 # Async utilities
 async-trait = "0.1"
@@ -55,17 +52,11 @@ tokio-tungstenite = { version = "0.28.0", default-features = false, features = [
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 rustls-native-certs = "0.8"
 tokio-stream = { version = "0.1", features = ["sync", "time"] }
-prost = "0.14.3"
-base64 = "0.22"
 
 # Optional: DataFrame support
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 finance-query-derive.workspace = true
 finance-query-types.workspace = true
-finance-query-backtesting = { workspace = true, optional = true }
-
-# Optional: CSV parsing for macro-economic data (Treasury yields)
-csv = { version = "1", optional = true }
 
 # Optional: offline VADER lexicon-based news/text sentiment scoring
 vader_sentiment = { version = "0.1", optional = true }
@@ -79,59 +70,23 @@ zip = { version = "9", optional = true, default-features = false, features = ["d
 [features]
 default = []
 # Enable DataFrame conversions with polars
-dataframe = ["dep:polars", "dep:chrono-tz", "finance-query-types/dataframe", "finance-query-backtesting?/dataframe"]
+dataframe = ["dep:polars", "dep:chrono-tz", "finance-query-types/dataframe"]
 # Enable technical analysis indicators
 indicators = ["finance-query-types/indicators"]
-# Enable backtesting engine for strategy simulation (requires indicators)
-backtesting = ["indicators", "dep:finance-query-backtesting"]
 # Enable FRED API and US Treasury yield curve
-fred = ["dep:csv", "finance-query-types/fred"]
+fred = ["finance-query-types/fred"]
 # Enable CoinGecko cryptocurrency data
-crypto = ["finance-query-types/crypto"]
-# Enable World Bank Open Data global macro indicators (keyless)
-worldbank = ["finance-query-types/worldbank"]
-# Enable US Treasury FiscalData federal debt/interest statistics (keyless)
-fiscaldata = ["finance-query-types/fiscaldata"]
-# Enable BLS labor/inflation statistics (keyless v1; BLS_API_KEY upgrades to v2)
-bls = ["finance-query-types/bls"]
-# Enable Frankfurter ECB reference exchange rates (keyless forex)
-frankfurter = ["finance-query-types/frankfurter"]
-# Enable Binance public market data (keyless crypto quotes + OHLCV)
-binance = ["finance-query-types/binance"]
-# Enable Kraken public market data (keyless crypto, US-accessible)
-kraken = ["finance-query-types/kraken"]
-# Enable FINRA daily short-sale volume (free, non-commercial use)
-finra = ["finance-query-types/finra"]
+coingecko = ["finance-query-types/coingecko"]
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
 openfigi = []
-# Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defi = ["finance-query-types/defi"]
-# Enable GDELT DOC 2.0 global news search (keyless)
-gdelt = ["finance-query-types/gdelt"]
-# Enable CFTC Commitments of Traders futures positioning data (keyless)
-cftc = ["finance-query-types/cftc"]
-# Enable Nasdaq market-wide earnings/IPO/dividend/split calendars (keyless)
-nasdaq = ["finance-query-types/nasdaq"]
-# Enable Wikipedia S&P 500 index-constituent table scraping (keyless)
-wikipedia = ["finance-query-types/wikipedia"]
-# Enable SEC fails-to-deliver flat-file data on the EDGAR adapter (keyless)
-secftd = ["dep:zip"]
-# Enable House of Representatives Periodic Transaction Report disclosures (keyless)
-housetrades = ["finance-query-types/housetrades"]
-# Enable Senate Periodic Transaction Report disclosures (keyless, headless-Chromium)
-senatetrades = ["finance-query-types/senatetrades"]
-# Expose internal parsers to `fuzz/` targets. Never enabled by `full` or a
-# normal build: it widens the public surface for fuzzing only.
-fuzzing = []
-# Expose thin wrappers over internal parsers to `benches/`. Enabled by
-# `bench-gate` only.
-bench-internals = []
+# Expose the offline mock providers to the facade's tests. Dev-dependency only.
+test-support = []
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["dep:vader_sentiment"]
 # Enable Alpha Vantage financial data API
 alphavantage = ["finance-query-types/alphavantage"]
-# Enable Polygon.io financial data API
-polygon = ["finance-query-types/polygon"]
+# Enable Massive financial data API
+massive = ["finance-query-types/massive"]
 # Enable Financial Modeling Prep (FMP) financial data API
 fmp = ["finance-query-types/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
@@ -146,8 +101,6 @@ translation = []
 translation-offline = ["translation", "dep:ct2rs", "dep:zip", "reqwest/blocking"]
 
 [dev-dependencies]
-tokio-test.workspace = true
-mockito.workspace = true
-serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
+finance-query = { path = "../..", features = ["full"] }
 syn = { version = "2", features = ["full", "visit"] }

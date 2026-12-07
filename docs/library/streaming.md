@@ -138,7 +138,7 @@ Each update yielded by the stream contains:
 | `short_name` | `Option<String>` | Short name/description |
 | `currency` | `Option<String>` | Currency code (e.g., `"USD"`) |
 | `exchange` | `Option<String>` | Exchange code (e.g., `"NMS"`) |
-| `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.) |
+| `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.), the same enum `Quote.quote_type` holds |
 | `market_hours` | `MarketHoursType` | Session (PreMarket, RegularMarket, PostMarket) |
 | `timestamp_ms` | `Option<i64>` | Unix timestamp in milliseconds, the `timestamp` (`Datetime(us, UTC)`) column in frames |
 
@@ -298,9 +298,9 @@ If you already own a stream, `AlertEvaluator` applies the same rules to one tick
 
 ## Order Book Streaming
 
-`DepthStream` pushes level-2 order-book depth: the full ladder of price levels on each side, where `PriceUpdate` carries only the top of book. It is backed by Polygon's crypto level-2 feed, so pairs are crypto pairs such as `"BTC-USD"`. It needs the `polygon` feature and `POLYGON_API_KEY` in the environment.
+`DepthStream` pushes level-2 order-book depth: the full ladder of price levels on each side, where `PriceUpdate` carries only the top of book. It is backed by Massive's crypto level-2 feed, so pairs are crypto pairs such as `"BTC-USD"`. It needs the `massive` feature and `MASSIVE_API_KEY` in the environment.
 
-```rust no_run feature=polygon covers=finance_query::streaming::OrderBookUpdate
+```rust no_run feature=massive covers=finance_query::streaming::OrderBookUpdate
 use finance_query::streaming::DepthStream;
 use futures::StreamExt;
 
@@ -333,9 +333,9 @@ Each `BookLevel` has a `price` and the total `size` resting at it. `best_bid`, `
 
 ## Trade Streaming
 
-`TradeStream` pushes every executed trade print for the symbols you subscribe to, where `PriceStream` coalesces activity into a last-price tick. Use it for execution-quality and microstructure work. It needs the `polygon` feature and `POLYGON_API_KEY`.
+`TradeStream` pushes every executed trade print for the symbols you subscribe to, where `PriceStream` coalesces activity into a last-price tick. Use it for execution-quality and microstructure work. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
-```rust no_run feature=polygon covers=finance_query::streaming::TradeTick
+```rust no_run feature=massive covers=finance_query::streaming::TradeTick
 use finance_query::streaming::TradeStream;
 use futures::StreamExt;
 
@@ -369,9 +369,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Options Chain Streaming
 
-`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. It needs the `polygon` feature and `POLYGON_API_KEY`.
+`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
-```rust no_run feature=polygon covers=finance_query::streaming::OptionContractUpdate
+```rust no_run feature=massive covers=finance_query::streaming::OptionContractUpdate
 use finance_query::streaming::OptionsChainStream;
 use futures::StreamExt;
 

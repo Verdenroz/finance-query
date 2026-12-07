@@ -8,8 +8,8 @@ use std::io::Read;
 use chrono::{Datelike, Utc};
 use futures::stream::{self, StreamExt};
 
-use crate::error::{FinanceError, Result};
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::filings::CongressionalTrade;
 
 use super::models::PtrIndexEntry;
 use index::{parse_index, parse_us_date};
@@ -117,14 +117,26 @@ pub(crate) async fn fetch_congressional_trades_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::models::filings::TradeType;
 
     /// Values in these assertions were read off the filings themselves, not
     /// captured from this extractor.
-    fn rows(fixture: &str) -> Vec<transactions::ParsedTransaction> {
-        let path = format!(
-            "{}/../../tests/fixtures/housetrades/{fixture}",
+    fn fixture(name: &str) -> String {
+        format!(
+            "{}/tests/fixtures/housetrades/{name}",
             env!("CARGO_MANIFEST_DIR")
-        );
+        )
+    }
+
+    /// Also read by the facade's benches.
+    fn shared_fixture() -> String {
+        format!(
+            "{}/../../tests/fixtures/housetrades/ptr_20023717.pdf",
+            env!("CARGO_MANIFEST_DIR")
+        )
+    }
+
+    fn rows(path: String) -> Vec<transactions::ParsedTransaction> {
         let bytes = std::fs::read(path).expect("fixture");
         let lines = super::super::pdf::extract_lines(bytes).expect("text layer");
         parse_transactions(&lines)
@@ -132,46 +144,42 @@ mod tests {
 
     #[test]
     fn reads_every_row_of_a_real_filing() {
-        let rows = rows("ptr_20023717.pdf");
+        let rows = rows(shared_fixture());
         assert_eq!(rows.len(), 6);
         let symbols: Vec<_> = rows.iter().filter_map(|r| r.symbol.as_deref()).collect();
         assert_eq!(symbols, ["CCK", "DHR", "FIS", "FIS", "GPN", "JPM"]);
 
         assert_eq!(rows[0].asset_description, "Crown Holdings, Inc.");
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Purchase));
         assert_eq!(rows[0].transaction_date.as_deref(), Some("2023-04-19"));
         assert_eq!(rows[0].amount.as_deref(), Some("$1,001 - $15,000"));
     }
 
     #[test]
     fn rejoins_a_description_that_wrapped_in_the_rendered_table() {
-        let rows = rows("ptr_20023717.pdf");
+        let rows = rows(shared_fixture());
         assert_eq!(
             rows[2].asset_description,
             "Fidelity National Information Services, Inc."
         );
-        assert_eq!(rows[2].trade_type.as_deref(), Some("Sale"));
+        assert_eq!(rows[2].trade_type, Some(TradeType::Sale));
         assert_eq!(rows[2].transaction_date.as_deref(), Some("2023-05-04"));
     }
 
     #[test]
     fn rejoins_an_amount_that_wrapped_in_the_rendered_table() {
-        let rows = rows("ptr_20026736.pdf");
+        let rows = rows(fixture("ptr_20026736.pdf"));
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].asset_description, "MAI Managed");
         assert_eq!(rows[0].symbol, None);
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Sale"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Sale));
         assert_eq!(rows[0].transaction_date.as_deref(), Some("2025-01-10"));
         assert_eq!(rows[0].amount.as_deref(), Some("$50,001 - $100,000"));
     }
 
     #[test]
     fn a_scanned_filing_reports_no_text_layer() {
-        let path = format!(
-            "{}/../../tests/fixtures/housetrades/ptr_scanned_8217876.pdf",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let bytes = std::fs::read(path).expect("fixture");
+        let bytes = std::fs::read(fixture("ptr_scanned_8217876.pdf")).expect("fixture");
         assert_eq!(
             super::super::pdf::extract_lines(bytes).unwrap_err(),
             super::super::pdf::PdfError::NoTextLayer

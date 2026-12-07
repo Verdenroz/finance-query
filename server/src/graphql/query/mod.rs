@@ -44,7 +44,7 @@ fn resolve_gql_lang(lang: Option<&str>) -> Option<String> {
     crate::lang::resolve_lang(lang, &axum::http::HeaderMap::new())
 }
 
-/// Pull the `errors: {symbol: message}` map every batch service response
+/// Pull the `errors: {symbol: {category, message}}` map every batch service response
 /// carries (see `define_batch_response!` in the library) into the shared
 /// `GqlBatchError` list every batch root field returns alongside its results.
 fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<GqlBatchError> {
@@ -57,7 +57,11 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .into_iter()
         .map(|(symbol, message)| GqlBatchError {
             symbol,
-            message: message.as_str().unwrap_or_default().to_string(),
+            message: message
+                .get("message")
+                .and_then(|m| m.as_str())
+                .unwrap_or_default()
+                .to_string(),
         })
         .collect()
 }

@@ -6,10 +6,10 @@
 //! produce no rows here rather than being specially detected, the same
 //! boundary the House adapter draws around non-text-layer PDFs.
 
-use crate::init;
 use chromiumoxide::element::Element;
+use finance_query_base::init;
 
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::models::filings::CongressionalTrade;
 
 use super::super::client::{SENATE_BASE, SenateTradesClient, wait_for_elements};
 use super::super::models::SenateFilingEntry;
@@ -107,7 +107,7 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
         last_name: Some(entry.last_name.clone()),
         office: Some("Senate".to_string()),
         district: None,
-        trade_type: tx.trade_type,
+        trade_type: tx.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
         amount_high,
         amount: tx.amount,

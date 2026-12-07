@@ -1,10 +1,9 @@
 //! Lossless stock-bar download requests.
 
 use crate::{FinanceError, Interval, PriceAdjustment, Result, SortType};
-use serde::Serialize;
 
 /// A bounded minute or daily bar request.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct StockBarsRequest {
     #[doc(hidden)]
     pub symbol: String,
@@ -116,7 +115,7 @@ impl StockBarsRequest {
         self.limit
     }
 
-    #[cfg(any(feature = "polygon", feature = "fmp"))]
+    #[cfg(any(feature = "massive", feature = "fmp"))]
     #[doc(hidden)]
     pub fn split_adjusted(&self) -> bool {
         self.adjustment == PriceAdjustment::SplitAdjusted

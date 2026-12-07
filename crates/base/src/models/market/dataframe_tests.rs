@@ -145,7 +145,7 @@ fn industry_data_nests_its_row_lists() {
 fn sector_performance_history_nests_the_day() {
     let day: SectorPerformanceHistory = serde_json::from_value(json!({
         "date": "2024-01-02",
-        "sectors": [{"sector": "Tech", "change_percent": 1.5}]
+        "sectors": [{"sector": "Tech", "changePercent": 1.5}]
     }))
     .unwrap();
     assert_eq!(columns(&day.to_dataframe().unwrap()), ["date:date"]);

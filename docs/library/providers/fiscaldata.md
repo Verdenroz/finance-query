@@ -82,7 +82,7 @@ Passing anything that is neither a curated id nor a `dataset:column` pair return
 Auction records and the forward schedule hang off the [`EconomicCatalog`](../economic.md) handle rather than a series id, since neither is a single value per date.
 
 ```rust no_run feature=fiscaldata
-use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery, TreasurySecurityType};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     let query = TreasuryAuctionQuery::new()
-        .security_type("Note")
+        .security_types([TreasurySecurityType::Note])
         .dates(Some("2025-01-01"), Some("2025-03-31"))
         .limit(50);
 
@@ -135,10 +135,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Auctions come back newest first; the schedule comes back soonest first.
 
-Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `security_type`, `security_term`, `from`, and `to` are rejected with `FinanceError::InvalidParameter` if they carry a `,` or `:`, which FiscalData's filter grammar reads as clause separators; `from` and `to` must be `YYYY-MM-DD`.
+Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `security_term`, `from`, and `to` are rejected with `FinanceError::InvalidParameter` if they carry a `,` or `:`, which FiscalData's filter grammar reads as clause separators; `from` and `to` must be `YYYY-MM-DD`. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way.
 
 !!! warning "Result fields are empty until an auction settles"
-    `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amt`, `maturity_date`) but no results yet. Bills price off `high_discnt_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
+    `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discnt_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
 
 `upcoming_auctions()` returns only the newest published schedule. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held.
 

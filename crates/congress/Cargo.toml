@@ -1,12 +1,13 @@
 [package]
 name = "finance-query-congress"
 version.workspace = true
-description = "Congressional trades provider for the finance-query library. Internal crate: depend on finance-query"
+description = "Congressional trades provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 documentation = "https://docs.rs/finance-query"
 readme = "../../README.md"
 keywords = ["finance", "market-data"]
 categories = ["api-bindings", "finance"]
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -14,6 +15,7 @@ homepage.workspace = true
 
 [dependencies]
 finance-query-base.workspace = true
+finance-query-types.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 chrono.workspace = true
@@ -31,7 +33,7 @@ mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 
 [features]
-house = ["finance-query-base/housetrades", "dep:zip", "dep:flate2"]
-senate = ["finance-query-base/senatetrades", "dep:chromiumoxide"]
+house = ["finance-query-types/housetrades", "dep:zip", "dep:flate2"]
+senate = ["finance-query-types/senatetrades", "dep:chromiumoxide"]
 fuzzing = []
 bench-internals = []

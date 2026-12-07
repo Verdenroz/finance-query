@@ -47,7 +47,7 @@ build: ## Build library and server in release mode
 	$(CARGO) build --release --workspace
 
 # CI always tests `full`. Locally, narrow it to what you touch
-# (`make test FEATURES=fmp,polygon`) and keep it the same between runs, or
+# (`make test FEATURES=fmp,massive`) and keep it the same between runs, or
 # every change of feature set rebuilds the dependencies it affects.
 FEATURES ?= full
 comma := ,
@@ -175,7 +175,7 @@ soothfast: soothfast-cli ## Run every soothfast check + refresh: gate, baseline,
 	$(SOOTHFAST) coverage docs -p finance-query --features full --min 100
 	@echo "$(GREEN)Reconciling pricing.proto against PricingData...$(NC)"
 	$(SOOTHFAST) spec check-proto -p finance-query --proto proto/pricing.proto \
-		--message PricingData --source crates/base/src/streaming/pricing.rs --struct PricingData
+		--message PricingData --source crates/yahoo/src/streaming/yahoo/pricing.rs --struct PricingData
 	@echo "$(GREEN)Regenerating derived doc pages...$(NC)"
 	@$(MAKE) docs-pages
 	@echo "$(GREEN)Appending performance trend point...$(NC)"

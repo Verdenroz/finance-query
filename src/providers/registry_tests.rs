@@ -20,7 +20,7 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
     }
     async fn bucket(
         providers: &crate::Providers,
-    ) -> std::sync::Arc<crate::rate_limiter::RateLimiter> {
+    ) -> std::sync::Arc<finance_query_base::support::rate_limiter::RateLimiter> {
         providers
             .set
             .fetch(Capability::CHART, |_| async {
@@ -46,10 +46,12 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
 
 fn adapter_capabilities(provider: Provider) -> Capability {
     match provider {
-        Provider::Yahoo => ProviderAdapter::capabilities(&yahoo::YahooProvider::unauthenticated()),
-        #[cfg(feature = "polygon")]
-        Provider::Polygon => ProviderAdapter::capabilities(
-            &finance_query_polygon::providers::polygon::PolygonProvider,
+        Provider::Yahoo => ProviderAdapter::capabilities(
+            &finance_query_yahoo::providers::yahoo::YahooProvider::unauthenticated(),
+        ),
+        #[cfg(feature = "massive")]
+        Provider::Massive => ProviderAdapter::capabilities(
+            &finance_query_massive::providers::massive::MassiveProvider,
         ),
         #[cfg(feature = "fmp")]
         Provider::Fmp => {
@@ -59,12 +61,14 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::AlphaVantage => ProviderAdapter::capabilities(
             &finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider,
         ),
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Provider::CoinGecko => ProviderAdapter::capabilities(
             &finance_query_coingecko::providers::coingecko::CoinGeckoProvider,
         ),
         #[cfg(feature = "fred")]
-        Provider::Fred => ProviderAdapter::capabilities(&fred::FredProvider),
+        Provider::Fred => {
+            ProviderAdapter::capabilities(&finance_query_fred::providers::fred::FredProvider)
+        }
         #[cfg(feature = "worldbank")]
         Provider::WorldBank => ProviderAdapter::capabilities(
             &finance_query_worldbank::providers::worldbank::WorldBankProvider,
@@ -93,7 +97,7 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::Finra => {
             ProviderAdapter::capabilities(&finance_query_finra::providers::finra::FinraProvider)
         }
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Provider::DefiLlama => ProviderAdapter::capabilities(
             &finance_query_defillama::providers::defillama::DefiLlamaProvider,
         ),
@@ -117,7 +121,9 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::CongressTrades => ProviderAdapter::capabilities(
             &finance_query_congress::providers::congresstrades::CongressTradesProvider,
         ),
-        Provider::Edgar => ProviderAdapter::capabilities(&edgar::EdgarProvider),
+        Provider::Edgar => {
+            ProviderAdapter::capabilities(&finance_query_edgar::providers::edgar::EdgarProvider)
+        }
         Provider::LocalMarketCalendar => {
             ProviderAdapter::capabilities(&market_calendar::LocalMarketCalendarProvider)
         }

@@ -1,4 +1,4 @@
-use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery, TreasurySecurityType};
 use finance_query_server::cache::Cache;
 use finance_query_server::services::treasury;
 use mockito::{Matcher, Server};
@@ -70,8 +70,8 @@ async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
     let rows = value.as_array().unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["cusip"], "912797UK1");
-    assert_eq!(rows[0]["high_yield"], 4.125);
-    assert!(rows[0]["int_rate"].is_null());
+    assert_eq!(rows[0]["highYield"], 4.125);
+    assert!(rows[0]["interestRate"].is_null());
     auctions.assert_async().await;
 
     let value = treasury::get_upcoming_auctions(&cache, &providers)
@@ -80,7 +80,7 @@ async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
     let rows = value.as_array().unwrap();
     assert_eq!(rows.len(), 2);
     assert_eq!(
-        rows[0]["security_term"], "4-Week",
+        rows[0]["securityTerm"], "4-Week",
         "soonest auction comes first"
     );
     upcoming.assert_async().await;
@@ -92,7 +92,7 @@ async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
         .with_status(500)
         .create_async()
         .await;
-    let query = TreasuryAuctionQuery::new().security_type("Note");
+    let query = TreasuryAuctionQuery::new().security_types([TreasurySecurityType::Note]);
     let err = treasury::get_treasury_auctions(&cache, &providers, query)
         .await
         .unwrap_err();

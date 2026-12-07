@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{} {}: {} {} on {}",
             trade.office.as_deref().unwrap_or("?"),
             trade.last_name.as_deref().unwrap_or("?"),
-            trade.trade_type.as_deref().unwrap_or("?"),
+            trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
             trade.transaction_date.as_deref().unwrap_or("?")
         );
@@ -67,7 +67,7 @@ Extracting the transaction lines from one encrypted filing PDF takes **under 13 
 | `first_name` / `last_name` | From the yearly filing index |
 | `office` | Always `"House"` for this adapter |
 | `district` | State plus district (e.g. `"AL-04"`), from the filing index |
-| `trade_type` | `"Purchase"`, `"Sale"`, or `"Exchange"`, decoded from the PTR's `P`/`S`/`E` code |
+| `trade_type` | `Purchase`, `Sale`, or `Exchange`, decoded from the PTR's `P`/`S`/`E` code |
 | `amount` | Reported range as filed (e.g. `"$1,001 - $15,000"`), unparsed |
 | `amount_low` / `amount_high` | Dollar bounds parsed from `amount`; `amount_high` is `None` for an `"Over ..."` range |
 | `transaction_date` / `disclosure_date` | `YYYY-MM-DD` |

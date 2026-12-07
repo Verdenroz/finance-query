@@ -37,7 +37,7 @@ fn cik_entry_columns() {
 fn provider_filings_frame() {
     let filings: ProviderFilings = serde_json::from_value(json!({
         "symbol": "AAPL",
-        "filings": [{"accession_number": "0001", "filing_type": "10-K"}]
+        "filings": [{"accessionNumber": "0001", "filingType": "10-K"}]
     }))
     .unwrap();
     let df = filings.to_dataframe().unwrap();
@@ -80,8 +80,8 @@ fn section_and_risk_factor_columns() {
 #[test]
 fn insider_trade_columns() {
     let rows: Vec<InsiderTrade> = serde_json::from_value(json!([{
-        "is_director": true, "is_officer": false, "is_ten_percent_owner": false,
-        "is_derivative": false, "shares": 5.0
+        "isDirector": true, "isOfficer": false, "isTenPercentOwner": false,
+        "isDerivative": false, "shares": 5.0
     }]))
     .unwrap();
     let cols = columns(&InsiderTrade::vec_to_dataframe(&rows).unwrap());
@@ -129,7 +129,7 @@ fn holding_trade_and_ftd_columns() {
 #[test]
 fn search_hit_and_file_columns() {
     let hits: Vec<FilingSearchHit> =
-        serde_json::from_value(json!([{"company_names": ["Apple"], "ciks": [], "score": 1.0}]))
+        serde_json::from_value(json!([{"companyNames": ["Apple"], "ciks": [], "score": 1.0}]))
             .unwrap();
     assert_eq!(
         columns(&FilingSearchHit::vec_to_dataframe(&hits).unwrap()),

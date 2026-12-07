@@ -1,0 +1,29 @@
+[package]
+name = "finance-query-fred"
+version.workspace = true
+description = "FRED provider for finance-query. Internal crate: enable the matching finance-query feature instead"
+documentation = "https://docs.rs/finance-query"
+readme = "../../README.md"
+keywords = ["finance", "market-data"]
+categories = ["api-bindings", "finance"]
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+finance-query-base = { workspace = true, features = ["fred"] }
+reqwest = { workspace = true, features = ["json"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+csv = "1"
+async-trait = "0.1"
+const_format = "0.2"
+tracing.workspace = true
+
+[dev-dependencies]
+mockito.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }

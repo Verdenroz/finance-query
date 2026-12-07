@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query — Index](https://docs.rs/finance-query/latest/finance_query/struct.Index.html)
 
-The `Index` handle provides access to stock market index data (quotes, charts, constituents) for major indices like the S&P 500, Nasdaq-100, and Dow Jones. Index quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route. Polygon and FMP remain available as alternate quote providers, and FMP/Wikipedia serve constituent data.
+The `Index` handle provides access to stock market index data (quotes, charts, constituents) for major indices like the S&P 500, Nasdaq-100, and Dow Jones. Index quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route. Massive and FMP remain available as alternate quote providers, and FMP/Wikipedia serve constituent data.
 
 ## Setup
 
@@ -36,17 +36,17 @@ Yahoo uses the caret-prefixed ticker form:
 | `^RUT` | Russell 2000 |
 | `^VIX` | CBOE Volatility Index |
 
-## Alternative: Polygon or FMP
+## Alternative: Massive or FMP
 
-Route `Capability::INDICES` to `Provider::Polygon` or `Provider::Fmp` for an alternate quote source, or as a fallback behind Yahoo:
+Route `Capability::INDICES` to `Provider::Massive` or `Provider::Fmp` for an alternate quote source, or as a fallback behind Yahoo:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::INDICES, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::INDICES, [Provider::Massive, Provider::Yahoo])
         .build()
         .await?;
     let spx = providers.index("I:SPX");
@@ -56,9 +56,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Set `POLYGON_API_KEY` in your environment before calling `build()`.
+Set `MASSIVE_API_KEY` in your environment before calling `build()`.
 
-Polygon indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
+Massive indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
 
 | Symbol | Index |
 |--------|-------|
@@ -71,9 +71,9 @@ Polygon indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
 !!! note "`chart`/`history` route through `Capability::CHART`, not `INDICES`"
     `quote()` follows the `INDICES` route, but `chart()`/`history()` always
     dispatch through `Capability::CHART` (Yahoo by default). If you route
-    `INDICES` to Polygon for its `I:SPX`-style quotes, either keep using a
+    `INDICES` to Massive for its `I:SPX`-style quotes, either keep using a
     Yahoo-style symbol (`^GSPC`) for `chart()`/`history()`, or also route
-    `CHART` to Polygon if you want candles in the same symbol space.
+    `CHART` to Massive if you want candles in the same symbol space.
 
 ## Methods
 
@@ -341,4 +341,4 @@ See [`Interval`](configuration.md) and [`TimeRange`](configuration.md) for avail
 - [Provider Configuration](providers/index.md) — Routing capabilities to providers
 - [Wikipedia Provider](providers/wikipedia.md) — keyless S&P 500 constituents
 - [FMP Provider](providers/fmp.md) — constituents for all three major indices, plus constituent-change history
-- [Polygon.io Provider](providers/polygon.md) — alternate index quote source
+- [Massive Provider](providers/massive.md) — alternate index quote source

@@ -2,10 +2,10 @@
 // source: docs/library/providers/edgar.md
 #![allow(unused)]
 
-// line 51: compile-only (no_run)
+// line 52: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_51() {
+fn doc_block_line_52() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -21,10 +21,10 @@ fn doc_block_line_51() {
     }
 }
 
-// line 71: compile-only (no_run)
+// line 72: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_71() {
+fn doc_block_line_72() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -44,10 +44,10 @@ fn doc_block_line_71() {
     }
 }
 
-// line 103: compile-only (no_run)
+// line 104: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_103() {
+fn doc_block_line_104() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -90,10 +90,10 @@ fn doc_block_line_103() {
     }
 }
 
-// line 176: compile-only (no_run)
+// line 177: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_176() {
+fn doc_block_line_177() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -142,10 +142,10 @@ fn doc_block_line_176() {
     }
 }
 
-// line 266: compile-only (no_run)
+// line 267: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_266() {
+fn doc_block_line_267() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -185,10 +185,10 @@ fn doc_block_line_266() {
     }
 }
 
-// line 308: compile-only (no_run)
+// line 309: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_308() {
+fn doc_block_line_309() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -206,10 +206,10 @@ fn doc_block_line_308() {
     }
 }
 
-// line 328: compile-only (no_run)
+// line 329: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_328() {
+fn doc_block_line_329() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -229,10 +229,10 @@ fn doc_block_line_328() {
     }
 }
 
-// line 421: compile-only (no_run)
+// line 422: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_421() {
+fn doc_block_line_422() {
     use finance_query::edgar;
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {

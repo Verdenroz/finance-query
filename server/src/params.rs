@@ -9,8 +9,8 @@
 
 use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
-    Frequency, IndicesRegion, Interval, LookupType, QuoteType, Region, SortType, StatementType,
-    TimeRange, ValueFormat,
+    Frequency, IndicesRegion, Interval, LookupType, Region, ScreenerQuoteType, SortType,
+    StatementType, TimeRange, ValueFormat,
 };
 use serde::{Deserialize, Deserializer};
 
@@ -772,7 +772,7 @@ pub struct TreasuryYieldsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreasuryAuctionsQuery {
-    /// Security class filter (`Bill`, `Note`, `Bond`, ...)
+    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)
     pub security_type: Option<String>,
     /// Security term filter, spelled as Treasury spells it (e.g. `13-Week`)
     pub security_term: Option<String>,
@@ -1152,7 +1152,7 @@ pub struct CustomScreenerRequest {
     /// Field to sort by (default: intradaymarketcap)
     pub sort_field: Option<String>,
     /// Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)
-    pub quote_type: Option<QuoteType>,
+    pub quote_type: Option<ScreenerQuoteType>,
     /// Filter conditions
     #[serde(default)]
     pub filters: Vec<FilterCondition>,

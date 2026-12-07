@@ -4,7 +4,7 @@
     [docs.rs/finance-query — backtesting](https://docs.rs/finance-query/latest/finance_query/backtesting/index.html)
 
 !!! tip "Data Source"
-    Backtesting fetches chart data through your configured [providers](providers/index.md). By default this is Yahoo Finance; build the ticker from a configured `Providers` (`providers.ticker(symbol)`) to use Polygon, FMP, or other data sources for backtesting.
+    Backtesting fetches chart data through your configured [providers](providers/index.md). By default this is Yahoo Finance; build the ticker from a configured `Providers` (`providers.ticker(symbol)`) to use Massive, FMP, or other data sources for backtesting.
 
 Test trading strategies against historical data. The backtesting engine provides pre-built strategies, a custom strategy builder, ensemble composition, parameter optimization, walk-forward validation, Monte Carlo simulation, and portfolio-level backtesting.
 
@@ -1222,10 +1222,10 @@ Strategy conditions can reference these indicator families (the full library of 
 
 **Position Management:**
 
-- `stop_loss(pct)` - Exit on loss percentage
-- `take_profit(pct)` - Exit on profit percentage
-- `trailing_stop(pct)` - Exit if price retraces by percentage
-- `trailing_take_profit(pct)` - Exit if profit retraces
+- `stop_loss(rate)` - Exit when the loss reaches `rate`, a fraction of the entry price (`0.05` is 5%)
+- `take_profit(rate)` - Exit when the profit reaches `rate`, a fraction (`0.10` is 10%)
+- `trailing_stop(rate)` - Exit if price retraces by `rate`, a fraction of its peak (`0.03` is 3%)
+- `trailing_take_profit(rate)` - Exit if profit retraces by `rate`, a fraction
 
 **Position State:**
 

@@ -4,7 +4,7 @@
 //! exchange information, and market state.
 
 use crate::models::format::{Both, Format};
-use crate::models::quote::FormattedValue;
+use crate::models::quote::{FormattedValue, MarketState};
 use finance_query_derive::FormatConvert;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -104,13 +104,13 @@ pub struct Price<F: Format = Both> {
 
     /// Average daily volume over 10 days
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
-    pub average_daily_volume10_day: Option<F::Value<f64>>,
+    #[serde(alias = "averageDailyVolume10Day")]
+    pub average_daily_volume_10d: Option<F::Value<f64>>,
 
     /// Average daily volume over 3 months
     #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
-    pub average_daily_volume3_month: Option<F::Value<f64>>,
+    #[serde(alias = "averageDailyVolume3Month")]
+    pub average_daily_volume_3m: Option<F::Value<f64>>,
 
     /// Regular market previous close
     #[serde(default)]
@@ -138,11 +138,11 @@ pub struct Price<F: Format = Both> {
 
     /// Current market state (e.g., "REGULAR", "POST", "PRE")
     #[serde(default)]
-    pub market_state: Option<String>,
+    pub market_state: Option<crate::models::quote::MarketState>,
 
     /// Quote type (e.g., "EQUITY", "ETF", "MUTUALFUND")
     #[serde(default)]
-    pub quote_type: Option<String>,
+    pub quote_type: Option<crate::models::quote::QuoteType>,
 
     /// Stock symbol
     #[serde(default)]
@@ -231,17 +231,17 @@ impl Price<Both> {
 
     /// Returns whether the market is currently open
     pub fn is_market_open(&self) -> bool {
-        self.market_state.as_deref() == Some("REGULAR")
+        self.market_state == Some(MarketState::Regular)
     }
 
     /// Returns whether this is in pre-market trading
     pub fn is_pre_market(&self) -> bool {
-        self.market_state.as_deref() == Some("PRE")
+        self.market_state == Some(MarketState::Pre)
     }
 
     /// Returns whether this is in post-market trading
     pub fn is_post_market(&self) -> bool {
-        self.market_state.as_deref() == Some("POST")
+        self.market_state == Some(MarketState::Post)
     }
 
     /// Returns the most relevant current price based on market state
@@ -308,7 +308,7 @@ mod tests {
             regular_market_price: Some(FormattedValue::new(100.0)),
             regular_market_day_low: Some(FormattedValue::new(98.0)),
             regular_market_day_high: Some(FormattedValue::new(102.0)),
-            market_state: Some("REGULAR".to_string()),
+            market_state: Some(MarketState::Regular),
             post_market_price: Some(FormattedValue::new(101.0)),
             pre_market_price: Some(FormattedValue::new(99.0)),
             ..Default::default()
@@ -326,7 +326,7 @@ mod tests {
         let price = Price {
             regular_market_price: Some(FormattedValue::new(100.0)),
             post_market_price: Some(FormattedValue::new(101.0)),
-            market_state: Some("POST".to_string()),
+            market_state: Some(MarketState::Post),
             ..Default::default()
         };
 
@@ -340,13 +340,13 @@ mod tests {
 
         let price = Price {
             regular_market_price: Some(FormattedValue::new(100.0)),
-            market_state: Some("REGULAR".to_string()),
+            market_state: Some(MarketState::Regular),
             ..Default::default()
         };
 
         let raw = price.into_raw();
         assert_eq!(raw.regular_market_price, Some(100.0));
-        assert_eq!(raw.market_state.as_deref(), Some("REGULAR"));
+        assert_eq!(raw.market_state, Some(MarketState::Regular));
     }
 
     #[test]

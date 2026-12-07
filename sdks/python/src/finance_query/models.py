@@ -38,7 +38,7 @@ class CustomScreenerRequest:
     filters: list[FilterCondition] | None = None
     format: ValueFormat | None = None
     offset: int | None = None
-    quote_type: QuoteType | None = None
+    quote_type: ScreenerQuoteType | None = None
     size: int | None = None
     sort_field: str | None = None
     sort_type: SortType | None = None
@@ -406,21 +406,19 @@ are camelCase."""
     id: str
     name: str
     symbol: str
+    change_percent24h: float | None = None
     circulating_supply: float | None = None
-    current_price: float | None = None
     image: str | None = None
     market_cap: float | None = None
     market_cap_rank: int | None = None
-    price_change_percentage24_h: float | None = None
-    total_volume: float | None = None
+    price: float | None = None
+    volume24h: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "change_percent24h": "changePercent24h",
         "circulating_supply": "circulatingSupply",
-        "current_price": "currentPrice",
         "market_cap": "marketCap",
         "market_cap_rank": "marketCapRank",
-        "price_change_percentage24_h": "priceChangePercentage24H",
-        "total_volume": "totalVolume",
     }
 
 
@@ -1217,12 +1215,12 @@ class GqlFuturesQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlGlobalCryptoStats:
-    """Mirrors `finance_query::crypto::GlobalCryptoStats`."""
+    """Mirrors `finance_query::coingecko::GlobalCryptoStats`."""
 
     active_cryptocurrencies: int | None = None
     btc_dominance: float | None = None
     eth_dominance: float | None = None
-    market_cap_change_percentage24_husd: float | None = None
+    market_cap_change_percent24h_usd: float | None = None
     markets: int | None = None
     total_market_cap_usd: float | None = None
     total_volume_usd: float | None = None
@@ -1231,7 +1229,7 @@ class GqlGlobalCryptoStats:
         "active_cryptocurrencies": "activeCryptocurrencies",
         "btc_dominance": "btcDominance",
         "eth_dominance": "ethDominance",
-        "market_cap_change_percentage24_husd": "marketCapChangePercentage24HUsd",
+        "market_cap_change_percent24h_usd": "marketCapChangePercent24hUsd",
         "total_market_cap_usd": "totalMarketCapUsd",
         "total_volume_usd": "totalVolumeUsd",
     }
@@ -1643,8 +1641,8 @@ class GqlLookupQuote:
 
     symbol: str
     company_logo_url: str | None = None
-    exch_disp: str | None = None
     exchange: str | None = None
+    exchange_display: str | None = None
     industry: str | None = None
     logo_url: str | None = None
     long_name: str | None = None
@@ -1655,11 +1653,11 @@ class GqlLookupQuote:
     regular_market_price: float | None = None
     sector: str | None = None
     short_name: str | None = None
-    type_disp: str | None = None
+    type_display: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "company_logo_url": "companyLogoUrl",
-        "exch_disp": "exchDisp",
+        "exchange_display": "exchangeDisplay",
         "logo_url": "logoUrl",
         "long_name": "longName",
         "quote_type": "quoteType",
@@ -1668,7 +1666,7 @@ class GqlLookupQuote:
         "regular_market_previous_close": "regularMarketPreviousClose",
         "regular_market_price": "regularMarketPrice",
         "short_name": "shortName",
-        "type_disp": "typeDisp",
+        "type_display": "typeDisplay",
     }
 
 
@@ -2168,7 +2166,7 @@ class GqlQuote:
     fifty_two_week_high: GqlFormattedValue | None = None
     fifty_two_week_low: GqlFormattedValue | None = None
     financial_currency: str | None = None
-    first_trade_date_epoch_utc: int | None = None
+    first_trade_date: int | None = None
     five_year_avg_dividend_yield: GqlFormattedValue | None = None
     float_shares: GqlFormattedValue | None = None
     forward_eps: GqlFormattedValue | None = None
@@ -2180,7 +2178,7 @@ class GqlQuote:
     fund_ownership: typing.Any | None = None
     fund_performance: typing.Any | None = None
     fund_profile: typing.Any | None = None
-    gmt_off_set_milliseconds: int | None = None
+    gmt_offset_ms: int | None = None
     gross_margins: GqlFormattedValue | None = None
     gross_profits: GqlFormattedValue | None = None
     held_percent_insiders: GqlFormattedValue | None = None
@@ -2190,7 +2188,7 @@ class GqlQuote:
     income_statement_history_quarterly: typing.Any | None = None
     index_trend: typing.Any | None = None
     industry: str | None = None
-    industry_disp: str | None = None
+    industry_display: str | None = None
     industry_key: str | None = None
     industry_trend: typing.Any | None = None
     insider_holders: typing.Any | None = None
@@ -2252,7 +2250,7 @@ class GqlQuote:
     revenue_per_share: GqlFormattedValue | None = None
     sec_filings: typing.Any | None = None
     sector: str | None = None
-    sector_disp: str | None = None
+    sector_display: str | None = None
     sector_key: str | None = None
     sector_trend: typing.Any | None = None
     shareholder_rights_risk: int | None = None
@@ -2333,7 +2331,7 @@ class GqlQuote:
         "fifty_two_week_high": "fiftyTwoWeekHigh",
         "fifty_two_week_low": "fiftyTwoWeekLow",
         "financial_currency": "financialCurrency",
-        "first_trade_date_epoch_utc": "firstTradeDateEpochUtc",
+        "first_trade_date": "firstTradeDate",
         "five_year_avg_dividend_yield": "fiveYearAvgDividendYield",
         "float_shares": "floatShares",
         "forward_eps": "forwardEps",
@@ -2345,7 +2343,7 @@ class GqlQuote:
         "fund_ownership": "fundOwnership",
         "fund_performance": "fundPerformance",
         "fund_profile": "fundProfile",
-        "gmt_off_set_milliseconds": "gmtOffSetMilliseconds",
+        "gmt_offset_ms": "gmtOffsetMs",
         "gross_margins": "grossMargins",
         "gross_profits": "grossProfits",
         "held_percent_insiders": "heldPercentInsiders",
@@ -2354,7 +2352,7 @@ class GqlQuote:
         "income_statement_history": "incomeStatementHistory",
         "income_statement_history_quarterly": "incomeStatementHistoryQuarterly",
         "index_trend": "indexTrend",
-        "industry_disp": "industryDisp",
+        "industry_display": "industryDisplay",
         "industry_key": "industryKey",
         "industry_trend": "industryTrend",
         "insider_holders": "insiderHolders",
@@ -2413,7 +2411,7 @@ class GqlQuote:
         "revenue_growth": "revenueGrowth",
         "revenue_per_share": "revenuePerShare",
         "sec_filings": "secFilings",
-        "sector_disp": "sectorDisp",
+        "sector_display": "sectorDisplay",
         "sector_key": "sectorKey",
         "sector_trend": "sectorTrend",
         "shareholder_rights_risk": "shareholderRightsRisk",
@@ -2452,8 +2450,8 @@ class GqlQuoteTypeData:
     """Quote type metadata for a symbol (exchange, timezone, identifiers)."""
 
     exchange: str | None = None
-    first_trade_date_epoch_utc: int | None = None
-    gmt_off_set_milliseconds: int | None = None
+    first_trade_date: int | None = None
+    gmt_offset_ms: int | None = None
     long_name: str | None = None
     max_age: int | None = None
     message_board_id: str | None = None
@@ -2466,8 +2464,8 @@ class GqlQuoteTypeData:
     uuid: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "first_trade_date_epoch_utc": "firstTradeDateEpochUtc",
-        "gmt_off_set_milliseconds": "gmtOffSetMilliseconds",
+        "first_trade_date": "firstTradeDate",
+        "gmt_offset_ms": "gmtOffsetMs",
         "long_name": "longName",
         "max_age": "maxAge",
         "message_board_id": "messageBoardId",
@@ -2539,7 +2537,7 @@ class GqlResearchReport:
     author: str | None = None
     id: str | None = None
     provider: str | None = None
-    report_date: int | None = None
+    report_date: EpochMillis | None = None
     report_headline: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -2609,8 +2607,8 @@ class GqlScreenerQuote:
     ask: GqlFormattedValue | None = None
     ask_size: GqlFormattedValue | None = None
     average_analyst_rating: str | None = None
-    average_daily_volume10_day: GqlFormattedValue | None = None
-    average_daily_volume3_month: GqlFormattedValue | None = None
+    average_daily_volume10d: GqlFormattedValue | None = None
+    average_daily_volume3m: GqlFormattedValue | None = None
     bid: GqlFormattedValue | None = None
     bid_size: GqlFormattedValue | None = None
     book_value: GqlFormattedValue | None = None
@@ -2662,8 +2660,8 @@ class GqlScreenerQuote:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "ask_size": "askSize",
         "average_analyst_rating": "averageAnalystRating",
-        "average_daily_volume10_day": "averageDailyVolume10Day",
-        "average_daily_volume3_month": "averageDailyVolume3Month",
+        "average_daily_volume10d": "averageDailyVolume10d",
+        "average_daily_volume3m": "averageDailyVolume3m",
         "bid_size": "bidSize",
         "book_value": "bookValue",
         "display_name": "displayName",
@@ -2759,31 +2757,31 @@ class GqlSearchQuote:
 
     symbol: str
     disp_sec_ind_flag: bool | None = None
-    exch_disp: str | None = None
     exchange: str | None = None
+    exchange_display: str | None = None
     industry: str | None = None
-    industry_disp: str | None = None
+    industry_display: str | None = None
     is_yahoo_finance: bool | None = None
     logo_url: str | None = None
     long_name: str | None = None
     quote_type: str | None = None
     score: float | None = None
     sector: str | None = None
-    sector_disp: str | None = None
+    sector_display: str | None = None
     short_name: str | None = None
-    type_disp: str | None = None
+    type_display: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "disp_sec_ind_flag": "dispSecIndFlag",
-        "exch_disp": "exchDisp",
-        "industry_disp": "industryDisp",
+        "exchange_display": "exchangeDisplay",
+        "industry_display": "industryDisplay",
         "is_yahoo_finance": "isYahooFinance",
         "logo_url": "logoUrl",
         "long_name": "longName",
         "quote_type": "quoteType",
-        "sector_disp": "sectorDisp",
+        "sector_display": "sectorDisplay",
         "short_name": "shortName",
-        "type_disp": "typeDisp",
+        "type_display": "typeDisplay",
     }
 
 
@@ -3166,7 +3164,7 @@ class GqlSymbolIndicators:
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolMatch:
-    """Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
+    """Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
 discovery shape, here populated from CoinGecko's coin universe."""
 
     symbol: str
@@ -3361,9 +3359,9 @@ and leave `highYield` unset; notes and bonds do the reverse."""
     high_price: float | None = None
     high_yield: float | None = None
     indirect_bidder_accepted: float | None = None
-    int_rate: float | None = None
+    interest_rate: float | None = None
     noncomp_accepted: float | None = None
-    offering_amt: float | None = None
+    offering_amount: float | None = None
     primary_dealer_accepted: float | None = None
     reopening: bool | None = None
     soma_accepted: float | None = None
@@ -3381,11 +3379,11 @@ and leave `highYield` unset; notes and bonds do the reverse."""
         "high_price": "highPrice",
         "high_yield": "highYield",
         "indirect_bidder_accepted": "indirectBidderAccepted",
-        "int_rate": "intRate",
+        "interest_rate": "interestRate",
         "issue_date": "issueDate",
         "maturity_date": "maturityDate",
         "noncomp_accepted": "noncompAccepted",
-        "offering_amt": "offeringAmt",
+        "offering_amount": "offeringAmount",
         "primary_dealer_accepted": "primaryDealerAccepted",
         "record_date": "recordDate",
         "security_term": "securityTerm",
@@ -3427,7 +3425,7 @@ rate on a given date are `null`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlTrendingCoin:
-    """Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
+    """Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
 same no-serde-rename rule as [`GqlCoinQuote`]."""
 
     id: str | None = None
@@ -3478,7 +3476,7 @@ conversion total instead of panicking on a future variant."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlUpcomingAuction:
-    """A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+    """A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms."""
 
     announcement_date: str
@@ -3488,14 +3486,14 @@ class GqlUpcomingAuction:
     record_date: str
     security_term: str
     security_type: str
-    offering_amt: float | None = None
+    offering_amount: float | None = None
     reopening: bool | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "announcement_date": "announcementDate",
         "auction_date": "auctionDate",
         "issue_date": "issueDate",
-        "offering_amt": "offeringAmt",
+        "offering_amount": "offeringAmount",
         "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",
@@ -3737,6 +3735,8 @@ AnalysisResponse = typing.Any
 
 AnalysisType = typing.Literal["recommendations", "upgrades-downgrades", "earnings-estimate", "earnings-history"]
 
+EpochMillis = int
+
 FilingSectionFormParam = typing.Literal["ten-k", "eight-k"]
 
 Frequency = typing.Literal["annual", "quarterly"]
@@ -3763,11 +3763,11 @@ MetricsText = str
 
 Quarter = typing.Literal["Q1", "Q2", "Q3", "Q4"]
 
-QuoteType = typing.Literal["EQUITY", "MUTUALFUND"]
-
 Region = typing.Literal["AR", "AU", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "GR", "HK", "IN", "IL", "IT", "JP", "KR", "MY", "MX", "NZ", "NO", "PT", "QA", "RU", "SG", "ES", "SE", "TW", "TH", "TR", "GB", "US", "VN"]
 
 Screener = typing.Literal["aggressive-small-caps", "day-gainers", "day-losers", "growth-technology-stocks", "most-actives", "most-shorted-stocks", "small-cap-gainers", "undervalued-growth-stocks", "undervalued-large-caps", "conservative-foreign-funds", "high-yield-bond", "portfolio-anchors", "solid-large-growth-funds", "solid-midcap-growth-funds", "top-mutual-funds"]
+
+ScreenerQuoteType = typing.Literal["EQUITY", "MUTUALFUND"]
 
 Sector = typing.Literal["technology", "financial-services", "consumer-cyclical", "communication-services", "healthcare", "industrials", "consumer-defensive", "energy", "basic-materials", "real-estate", "utilities"]
 

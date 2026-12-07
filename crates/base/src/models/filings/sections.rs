@@ -1,7 +1,7 @@
 //! Sectioned filing text and risk-factor models.
 //!
 //! Served through the [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
-//! route by EDGAR (best-effort HTML section extraction, keyless) or Polygon.
+//! route by EDGAR (best-effort HTML section extraction, keyless) or Massive.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,7 @@ pub enum FilingSectionForm {
 
 /// One section of an SEC filing's text.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -30,6 +31,7 @@ pub struct FilingSection {
 
 /// A risk factor extracted from SEC filings.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

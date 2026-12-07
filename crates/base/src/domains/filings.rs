@@ -1,7 +1,7 @@
 //! SEC filing query handle.
 //!
 //! Created via `Providers::filings`. Always
-//! available — backed by EDGAR (keyless) with optional Polygon fallback.
+//! available — backed by EDGAR (keyless) with optional Massive fallback.
 
 use crate::error::Result;
 
@@ -26,7 +26,7 @@ impl Filings {
     }
 
     /// Fetch the sectioned text of one filing by accession number via the
-    /// FILINGS route (currently Polygon only). Not cached.
+    /// FILINGS route (currently Massive only). Not cached.
     pub async fn sections(
         &self,
         accession_number: &str,
@@ -157,7 +157,7 @@ impl Filings {
     }
 
     /// Fetch risk factors extracted from this symbol's SEC filings via the
-    /// FILINGS route (currently Polygon only). Not cached.
+    /// FILINGS route (currently Massive only). Not cached.
     pub async fn risk_factors(&self) -> Result<Vec<crate::models::filings::RiskFactor>> {
         let symbol: String = self.symbol().to_string();
         self.providers

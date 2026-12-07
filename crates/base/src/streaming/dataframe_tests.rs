@@ -1,18 +1,16 @@
 use super::alerts::{AlertCondition, AlertEvent};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::book::{BookLevel, OrderBookUpdate};
-#[cfg(feature = "fred")]
-use super::economic::SeriesUpdate;
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::options::{Greeks, OptionContractUpdate};
-use super::pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::trades::TradeTick;
+use super::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 use crate::models::dataframe_test_util::{columns, micros};
 use polars::prelude::DataType;
 use serde_json::json;
 
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(feature = "massive")]
 fn assert_schema<T: crate::ToDataFrame>(row: &T, expected: &[&str]) {
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -173,7 +171,7 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
     assert_eq!(df.column("strike_price").unwrap().null_count(), 1);
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn book_level_and_greeks_columns() {
     assert_schema(&BookLevel::default(), &["price:f64", "size:f64"]);
@@ -183,7 +181,7 @@ fn book_level_and_greeks_columns() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn trade_tick_columns_leave_out_conditions() {
     assert_schema(
@@ -199,7 +197,7 @@ fn trade_tick_columns_leave_out_conditions() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn order_book_nests_both_sides() {
     let book = OrderBookUpdate {
@@ -226,7 +224,7 @@ fn order_book_nests_both_sides() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn option_contract_flattens_greeks() {
     let update = OptionContractUpdate {
@@ -274,29 +272,6 @@ fn option_contract_flattens_greeks() {
     );
 }
 
-#[cfg(feature = "fred")]
-#[test]
-fn series_update_columns() {
-    assert_schema(
-        &SeriesUpdate {
-            series_id: "FEDFUNDS".into(),
-            date: "2024-01-01".into(),
-            value: None,
-            previous_value: None,
-            revision: false,
-            observed_at: 0,
-        },
-        &[
-            "series_id:str",
-            "date:date",
-            "value:f64",
-            "previous_value:f64",
-            "revision:bool",
-            "observed_at:datetime[μs, UTC]",
-        ],
-    );
-}
-
 #[test]
 fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
     let event = AlertEvent {
@@ -328,7 +303,7 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
 
 #[test]
 fn zero_stream_times_are_null() {
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     {
         let trade = TradeTick::default().to_dataframe().unwrap();
         assert_eq!(trade.column("timestamp").unwrap().null_count(), 1);

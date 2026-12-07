@@ -47,7 +47,8 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// 3-year beta (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub beta3_year: Option<serde_json::Value>,
+    #[serde(alias = "beta3Year")]
+    pub beta_3y: Option<serde_json::Value>,
 
     /// Book value per share
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -211,7 +212,8 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub price_to_sales_trailing12_months: Option<serde_json::Value>,
+    #[serde(alias = "priceToSalesTrailing12Months")]
+    pub price_to_sales_ttm: Option<serde_json::Value>,
 
     /// Profit margins percentage
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -281,7 +283,8 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
 impl DefaultKeyStatistics<Both> {
     /// Rescales the percent fields from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             fifty_two_week_change_percent: self
                 .fifty_two_week_change_percent

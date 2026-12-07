@@ -12,14 +12,13 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use std::time::Duration;
 
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use super::client::StreamResult;
-use super::source::{ReconnectConfig, StreamCommand, StreamSource, run_stream_loop};
+use super::source::{ReconnectConfig, StreamCommand, StreamResult, StreamSource, run_stream_loop};
 use super::subscription::Subscription;
 use crate::error::{FinanceError, StreamErrorKind};
 
@@ -27,7 +26,7 @@ use crate::error::{FinanceError, StreamErrorKind};
 const COMMAND_CAPACITY: usize = 32;
 
 /// Delay between reconnection attempts, shared by every socket-backed handle.
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[doc(hidden)]
 pub const RECONNECT_BACKOFF: Duration = Duration::from_secs(3);
 
@@ -154,7 +153,7 @@ where
 /// The handles differ only in item type and in the noun their add/remove
 /// methods use, so everything else — the newtype, `resubscribe`, `close` and
 /// the `Stream` impl — is generated here instead of copied per file.
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(any(feature = "massive", feature = "fred"))]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! stream_handle {
@@ -221,7 +220,7 @@ macro_rules! stream_handle {
 /// Emit the symbol-accumulating setter, `retry`, `max_reconnect_attempts` and
 /// `Default` for a builder whose fields are `$field: Vec<String>`,
 /// `retry_delay: Duration` and `max_reconnect_attempts: Option<u32>`.
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! stream_builder {
@@ -263,7 +262,7 @@ macro_rules! stream_builder {
     };
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 pub use crate::stream_builder;
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(any(feature = "massive", feature = "fred"))]
 pub use crate::stream_handle;

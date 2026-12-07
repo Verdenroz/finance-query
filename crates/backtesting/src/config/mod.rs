@@ -33,6 +33,7 @@ pub use sizing::{PositionSizing, SizingContext};
 /// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BacktestConfig {
     /// Initial portfolio capital in base currency
     pub initial_capital: f64,
@@ -760,23 +761,23 @@ mod tests {
     #[test]
     fn test_config_without_margin_fields_deserializes_to_defaults() {
         let json = serde_json::json!({
-            "initial_capital": 10_000.0,
+            "initialCapital": 10_000.0,
             "commission": 0.0,
-            "commission_rate": 0.001,
-            "slippage_rate": 0.001,
-            "position_size_fraction": 1.0,
-            "max_positions": 1,
-            "allow_short": false,
-            "min_signal_strength": 0.0,
-            "stop_loss_rate": null,
-            "take_profit_rate": null,
-            "close_at_end": true,
-            "risk_free_rate": 0.0,
-            "trailing_stop_rate": null,
-            "reinvest_dividends": false,
-            "bars_per_year": 252.0,
-            "spread_rate": 0.0,
-            "transaction_tax_rate": 0.0,
+            "commissionRate": 0.001,
+            "slippageRate": 0.001,
+            "positionSizeFraction": 1.0,
+            "maxPositions": 1,
+            "allowShort": false,
+            "minSignalStrength": 0.0,
+            "stopLossRate": null,
+            "takeProfitRate": null,
+            "closeAtEnd": true,
+            "riskFreeRate": 0.0,
+            "trailingStopRate": null,
+            "reinvestDividends": false,
+            "barsPerYear": 252.0,
+            "spreadRate": 0.0,
+            "transactionTaxRate": 0.0,
         });
         let config: BacktestConfig = serde_json::from_value(json).unwrap();
         assert_eq!(config.max_leverage, 1.0);

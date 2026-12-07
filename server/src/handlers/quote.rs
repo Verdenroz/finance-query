@@ -36,6 +36,7 @@ pub(crate) async fn get_quote(
         ValueFormat::Raw => "RAW",
         ValueFormat::Pretty => "PRETTY",
         ValueFormat::Both => "BOTH",
+        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
     };
 
     let selection = build_rest_selection(params.fields.as_deref(), GQL_QUOTE_VALID_FIELDS);
@@ -88,6 +89,7 @@ pub(crate) async fn get_quotes(
         ValueFormat::Raw => "RAW",
         ValueFormat::Pretty => "PRETTY",
         ValueFormat::Both => "BOTH",
+        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
     };
     let lang_arg = match &lang {
         Some(l) => format!(", lang: \"{}\"", l),

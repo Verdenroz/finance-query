@@ -3,7 +3,7 @@
 #![allow(unused)]
 
 // line 122: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_122() {
@@ -12,7 +12,7 @@ fn doc_block_line_122() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;

@@ -1,11 +1,11 @@
 //! FMP company information endpoints.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use crate::error::{FinanceError, Result};
-use crate::models::discovery::reference::SymbolMatch;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::discovery::reference::SymbolMatch;
 
 // ============================================================================
 // Response types
@@ -63,17 +63,20 @@ pub struct DelistedCompanyDTO {
 fn stock_peers_to_canonical(
     peers: Vec<StockPeersDTO>,
     limit: usize,
-) -> Vec<crate::models::corporate::recommendation::SimilarSymbol> {
-    let mut symbols: Vec<crate::models::corporate::recommendation::SimilarSymbol> = peers
-        .into_iter()
-        .filter_map(|p| p.symbol)
-        .map(|s| {
-            init!(crate::models::corporate::recommendation::SimilarSymbol {
-                symbol: s,
-                score: 0.0,
+) -> Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol> {
+    let mut symbols: Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol> =
+        peers
+            .into_iter()
+            .filter_map(|p| p.symbol)
+            .map(|s| {
+                init!(
+                    finance_query_base::models::corporate::recommendation::SimilarSymbol {
+                        symbol: s,
+                        score: 0.0,
+                    }
+                )
             })
-        })
-        .collect();
+            .collect();
     symbols.truncate(limit);
     symbols
 }
@@ -82,7 +85,7 @@ fn stock_peers_to_canonical(
 pub async fn fetch_canonical_similar_symbols(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
     let peers = stock_peers(symbol).await?;
     Ok(stock_peers_to_canonical(peers, limit as usize))
 }
@@ -151,8 +154,11 @@ async fn delisted_rows(
 async fn delisted_page(
     client: &crate::adapters::fmp::client::FmpClient,
     limit: u32,
-    cursor: Option<&crate::PageCursor>,
-) -> Result<(Vec<DelistedCompanyDTO>, Option<crate::PageCursor>)> {
+    cursor: Option<&finance_query_base::PageCursor>,
+) -> Result<(
+    Vec<DelistedCompanyDTO>,
+    Option<finance_query_base::PageCursor>,
+)> {
     let invalid = || FinanceError::InvalidParameter {
         param: "cursor".into(),
         reason: "invalid FMP delisted continuation".into(),
@@ -197,8 +203,8 @@ async fn delisted_page(
     }
     Ok((
         rows,
-        Some(crate::PageCursor::continuation(
-            crate::Provider::Fmp,
+        Some(finance_query_base::PageCursor::continuation(
+            finance_query_base::Provider::Fmp,
             target,
         )),
     ))
@@ -206,15 +212,15 @@ async fn delisted_page(
 
 pub(crate) async fn fetch_delisted_stocks_page(
     limit: u32,
-    cursor: Option<&crate::PageCursor>,
-) -> Result<crate::ProviderPage<SymbolMatch>> {
+    cursor: Option<&finance_query_base::PageCursor>,
+) -> Result<finance_query_base::ProviderPage<SymbolMatch>> {
     let client = crate::adapters::fmp::build_client()?;
     let (rows, next) = delisted_page(&client, limit, cursor).await?;
     let count = rows.len();
     let items = delisted_symbols(rows)?;
-    Ok(init!(crate::ProviderPage {
+    Ok(init!(finance_query_base::ProviderPage {
         results_count: Some(count),
-        ..crate::ProviderPage::new(items, crate::Provider::Fmp, next)
+        ..finance_query_base::ProviderPage::new(items, finance_query_base::Provider::Fmp, next)
     }))
 }
 
@@ -333,7 +339,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::RateLimited { .. })
+            Err(finance_query_base::error::FinanceError::RateLimited { .. })
         ));
     }
 
@@ -352,7 +358,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -371,7 +377,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -390,7 +396,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::Server { .. })
+            Err(finance_query_base::error::FinanceError::Server { .. })
         ));
     }
 }

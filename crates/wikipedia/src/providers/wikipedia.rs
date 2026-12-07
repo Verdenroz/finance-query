@@ -1,37 +1,37 @@
 //! Wikipedia provider (keyless) — S&P 500 index constituents only.
 
-use super::{IndicesProvider, Operation, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{IndicesProvider, Operation, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct WikipediaProvider;
 
 impl ProviderCore for WikipediaProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Wikipedia
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Wikipedia
     }
 }
 
 #[async_trait::async_trait]
 impl IndicesProvider for WikipediaProvider {
-    async fn fetch_indices_quote(
+    async fn fetch_index_quote(
         &self,
         _symbol: &str,
-    ) -> Result<crate::models::indices::IndexQuote> {
-        Err(self.not_supported(Operation::IndicesQuote))
+    ) -> Result<finance_query_base::models::indices::IndexQuote> {
+        Err(self.not_supported(Operation::IndexQuote))
     }
 
     async fn fetch_index_constituents(
         &self,
-        index: crate::models::indices::MajorIndex,
-    ) -> Result<Vec<crate::models::indices::IndexConstituent>> {
+        index: finance_query_base::models::indices::MajorIndex,
+    ) -> Result<Vec<finance_query_base::models::indices::IndexConstituent>> {
         crate::adapters::wikipedia::fetch_index_constituents_response(index).await
     }
 
     async fn fetch_index_constituent_changes(
         &self,
-        index: crate::models::indices::MajorIndex,
-    ) -> Result<Vec<crate::models::indices::IndexConstituentChange>> {
+        index: finance_query_base::models::indices::MajorIndex,
+    ) -> Result<Vec<finance_query_base::models::indices::IndexConstituentChange>> {
         crate::adapters::wikipedia::fetch_index_constituent_changes_response(index).await
     }
 }

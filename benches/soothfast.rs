@@ -61,7 +61,7 @@ use finance_query::backtesting::{
     MonteCarloConfig, OptimizeMetric, ParamRange, PositionSizing, RsiReversal, SmaCrossover,
     StrategyBuilder, WalkForwardConfig,
 };
-use finance_query::crypto::CoinQuote;
+use finance_query::coingecko::CoinQuote;
 use finance_query::fred::{MacroSeries, TreasuryYield};
 use finance_query::indicators::{
     MacdResult, accumulation_distribution, adx, alma, aroon, atr, awesome_oscillator,
@@ -3366,11 +3366,11 @@ fn de_treasury_yields() {
     keep(serde_json::from_str::<Vec<TreasuryYield>>(keep(TREASURY_YIELDS_JSON)).unwrap());
 }
 
-// ── CoinGecko crypto market data (feature: crypto) ───────────────────────────
+// ── CoinGecko crypto market data (feature: coingecko) ───────────────────────────
 
 static CRYPTO_JSON: &str = include_str!("fixtures/crypto.json");
 
-#[soothfast::measured(group = "crypto_serde", covers = "finance_query::crypto::CoinQuote")]
+#[soothfast::measured(group = "crypto_serde", covers = "finance_query::coingecko::CoinQuote")]
 fn de_crypto_coins() {
     keep(serde_json::from_str::<Vec<CoinQuote>>(keep(CRYPTO_JSON)).unwrap());
 }

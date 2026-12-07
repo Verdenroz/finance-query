@@ -64,6 +64,7 @@ use super::strategy::Strategy;
 /// Backtest results for a single walk-forward window pair.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WindowResult {
     /// Zero-based window index
     pub window: usize,
@@ -78,6 +79,7 @@ pub struct WindowResult {
 /// Aggregate walk-forward report across all windows.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WalkForwardReport {
     /// Strategy name
     pub strategy_name: String,

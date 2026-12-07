@@ -1,0 +1,378 @@
+//! Massive (formerly Polygon.io) provider implementation.
+
+use crate::adapters::massive;
+use finance_query_base::error::Result;
+use finance_query_base::models::quote::QuoteSummaryResponse;
+use finance_query_base::providers::Operation;
+use finance_query_base::providers::{
+    CalendarProvider, ChartProvider, CorporateProvider, CryptoProvider, DiscoveryProvider,
+    EconomicProvider, FilingsProvider, ForexProvider, FundamentalsProvider, FuturesProvider,
+    IndicesProvider, OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
+};
+
+#[doc(hidden)]
+pub struct MassiveProvider;
+
+impl ProviderCore for MassiveProvider {
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Massive
+    }
+}
+
+#[async_trait::async_trait]
+impl QuoteProvider for MassiveProvider {
+    async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse> {
+        massive::fetch_quote_response(symbol).await
+    }
+
+    async fn fetch_quotes_batch(
+        &self,
+        symbols: &[&str],
+    ) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        massive::fetch_quotes_batch_response(symbols).await
+    }
+
+    async fn fetch_unified_snapshot(
+        &self,
+        symbols: &[&str],
+    ) -> Result<Vec<finance_query_base::models::quote::snapshot::MarketSnapshot>> {
+        massive::unified::fetch_unified_snapshot_response(symbols).await
+    }
+}
+
+#[async_trait::async_trait]
+impl ChartProvider for MassiveProvider {
+    async fn fetch_stock_bars_page(
+        &self,
+        request: &finance_query_base::StockBarsRequest,
+        cursor: Option<&finance_query_base::PageCursor>,
+    ) -> Result<finance_query_base::ProviderPage<finance_query_base::StockBar>> {
+        massive::fetch_stock_bars_page(request, cursor).await
+    }
+    async fn fetch_chart(
+        &self,
+        symbol: &str,
+        interval: finance_query_base::Interval,
+        range: finance_query_base::TimeRange,
+    ) -> Result<finance_query_base::models::chart::Chart> {
+        massive::fetch_chart_response(symbol, interval, range).await
+    }
+
+    async fn fetch_chart_range(
+        &self,
+        symbol: &str,
+        interval: finance_query_base::Interval,
+        start: i64,
+        end: i64,
+    ) -> Result<finance_query_base::models::chart::Chart> {
+        massive::fetch_chart_range_response(symbol, interval, start, end).await
+    }
+
+    async fn fetch_grouped_daily(
+        &self,
+        date: &str,
+    ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
+        massive::fetch_grouped_daily_response(date).await
+    }
+
+    async fn fetch_crypto_grouped_daily(
+        &self,
+        date: &str,
+    ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
+        massive::fetch_crypto_grouped_daily_response(date).await
+    }
+
+    async fn fetch_forex_grouped_daily(
+        &self,
+        date: &str,
+    ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
+        massive::fetch_forex_grouped_daily_response(date).await
+    }
+}
+
+#[async_trait::async_trait]
+impl FundamentalsProvider for MassiveProvider {
+    async fn fetch_financials(
+        &self,
+        symbol: &str,
+        stmt_type: finance_query_base::StatementType,
+        frequency: finance_query_base::Frequency,
+    ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
+        massive::fetch_financials_response(symbol, stmt_type, frequency).await
+    }
+
+    async fn fetch_short_interest(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
+        massive::fetch_short_interest_response(symbol).await
+    }
+
+    async fn fetch_short_volume(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
+        massive::fetch_short_volume_response(symbol).await
+    }
+
+    async fn fetch_share_float(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
+        massive::fetch_share_float_response(symbol).await
+    }
+}
+
+#[async_trait::async_trait]
+impl CorporateProvider for MassiveProvider {
+    async fn fetch_news(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
+        massive::fetch_news_response(symbol).await
+    }
+
+    async fn fetch_symbol_sentiment(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::sentiment::SymbolSentiment> {
+        massive::fetch_symbol_sentiment_response(symbol).await
+    }
+
+    async fn fetch_events(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::chart::events::ChartEvents> {
+        massive::fetch_events_response(symbol).await
+    }
+
+    async fn fetch_similar_symbols(
+        &self,
+        symbol: &str,
+        limit: u32,
+    ) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
+        massive::fetch_similar_symbols_response(symbol, limit).await
+    }
+}
+
+#[async_trait::async_trait]
+impl OptionsProvider for MassiveProvider {
+    async fn fetch_options(
+        &self,
+        symbol: &str,
+        date: Option<i64>,
+    ) -> Result<finance_query_base::models::options::Options> {
+        massive::fetch_options_response(symbol, date).await
+    }
+}
+
+#[async_trait::async_trait]
+impl DiscoveryProvider for MassiveProvider {
+    async fn fetch_stock_listings_page(
+        &self,
+        request: &finance_query_base::StockListingRequest,
+        cursor: Option<&finance_query_base::PageCursor>,
+    ) -> Result<finance_query_base::ProviderPage<finance_query_base::StockListing>> {
+        massive::fetch_stock_listings_page(request, cursor).await
+    }
+    async fn fetch_symbol_details_at(
+        &self,
+        symbol: &str,
+        date: &str,
+    ) -> Result<finance_query_base::SymbolDetails> {
+        massive::fetch_symbol_details_at(symbol, date).await
+    }
+    async fn fetch_ticker_changes(
+        &self,
+        id: &str,
+    ) -> Result<Vec<finance_query_base::TickerChange>> {
+        massive::fetch_ticker_changes(id).await
+    }
+    async fn fetch_stock_types(&self, locale: &str) -> Result<Vec<finance_query_base::StockType>> {
+        massive::fetch_stock_types(locale).await
+    }
+    async fn fetch_symbol_search(
+        &self,
+        query: &str,
+        limit: u32,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
+        massive::fetch_symbol_search_response(query, limit).await
+    }
+
+    async fn fetch_symbol_details(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::discovery::reference::SymbolDetails> {
+        massive::fetch_symbol_details_response(symbol).await
+    }
+
+    async fn fetch_exchanges(
+        &self,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::ExchangeInfo>> {
+        massive::fetch_exchanges_response().await
+    }
+}
+
+#[async_trait::async_trait]
+impl ForexProvider for MassiveProvider {
+    async fn fetch_forex_quote(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<finance_query_base::models::forex::ForexQuote> {
+        massive::fetch_forex_quote_response(from, to).await
+    }
+}
+
+#[async_trait::async_trait]
+impl FuturesProvider for MassiveProvider {
+    async fn fetch_futures_quote(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::futures::FuturesQuote> {
+        massive::fetch_futures_quote_response(symbol).await
+    }
+}
+
+#[async_trait::async_trait]
+impl IndicesProvider for MassiveProvider {
+    async fn fetch_index_quote(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::indices::IndexQuote> {
+        massive::fetch_indices_quote_response(symbol).await
+    }
+}
+
+#[async_trait::async_trait]
+impl FilingsProvider for MassiveProvider {
+    async fn fetch_filings(
+        &self,
+        symbol: &str,
+    ) -> Result<finance_query_base::models::filings::ProviderFilings> {
+        massive::fetch_filings_response(symbol).await
+    }
+
+    async fn fetch_filing_sections(
+        &self,
+        accession_number: &str,
+        form: finance_query_base::models::filings::FilingSectionForm,
+    ) -> Result<Vec<finance_query_base::models::filings::FilingSection>> {
+        massive::fetch_filing_sections_response(None, accession_number, form).await
+    }
+
+    async fn fetch_filing_sections_for(
+        &self,
+        symbol: &str,
+        accession_number: &str,
+        form: finance_query_base::models::filings::FilingSectionForm,
+    ) -> Result<Vec<finance_query_base::models::filings::FilingSection>> {
+        massive::fetch_filing_sections_response(Some(symbol), accession_number, form).await
+    }
+
+    async fn fetch_risk_factors(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<finance_query_base::models::filings::RiskFactor>> {
+        massive::fetch_risk_factors_response(symbol).await
+    }
+}
+
+#[async_trait::async_trait]
+impl CalendarProvider for MassiveProvider {
+    /// Massive serves the holiday calendar only; other kinds fall through to
+    /// the next routed provider. Holidays are date-bounded upstream (Massive
+    /// returns the upcoming set), so `from`/`to` are ignored.
+    async fn fetch_market_calendar(
+        &self,
+        kind: finance_query_base::models::calendar::market::CalendarKind,
+        _from: &str,
+        _to: &str,
+    ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+        if kind != finance_query_base::models::calendar::market::CalendarKind::MarketHoliday {
+            return Err(self.not_supported(Operation::from_calendar(kind)));
+        }
+        massive::fetch_market_holidays_response().await
+    }
+}
+
+#[async_trait::async_trait]
+impl CryptoProvider for MassiveProvider {
+    async fn fetch_crypto_quote(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
+        massive::fetch_crypto_quote_response(from, to).await
+    }
+}
+
+#[async_trait::async_trait]
+impl EconomicProvider for MassiveProvider {
+    async fn fetch_economic_series(
+        &self,
+        series_id: &str,
+    ) -> Result<finance_query_base::models::economic::EconomicSeries> {
+        massive::fetch_economic_series_response(series_id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl ProviderAdapter for MassiveProvider {
+    fn accepts_endpoint(&self) -> bool {
+        true
+    }
+
+    fn accepts_request_budget(&self) -> bool {
+        true
+    }
+
+    async fn initialize(&self) -> Result<()> {
+        let _ = massive::build_client()?;
+        Ok(())
+    }
+
+    fn rate_limit_remaining(&self) -> Option<f64> {
+        massive::rate_limiter().and_then(|l| l.available_estimate())
+    }
+
+    fn as_quote(&self) -> Option<&dyn QuoteProvider> {
+        Some(self)
+    }
+    fn as_chart(&self) -> Option<&dyn ChartProvider> {
+        Some(self)
+    }
+    fn as_fundamentals(&self) -> Option<&dyn FundamentalsProvider> {
+        Some(self)
+    }
+    fn as_corporate(&self) -> Option<&dyn CorporateProvider> {
+        Some(self)
+    }
+    fn as_options(&self) -> Option<&dyn OptionsProvider> {
+        Some(self)
+    }
+    fn as_discovery(&self) -> Option<&dyn DiscoveryProvider> {
+        Some(self)
+    }
+    fn as_crypto(&self) -> Option<&dyn CryptoProvider> {
+        Some(self)
+    }
+    fn as_economic(&self) -> Option<&dyn EconomicProvider> {
+        Some(self)
+    }
+    fn as_forex(&self) -> Option<&dyn ForexProvider> {
+        Some(self)
+    }
+    fn as_indices(&self) -> Option<&dyn IndicesProvider> {
+        Some(self)
+    }
+    fn as_futures(&self) -> Option<&dyn FuturesProvider> {
+        Some(self)
+    }
+    fn as_filings(&self) -> Option<&dyn FilingsProvider> {
+        Some(self)
+    }
+    fn as_calendar(&self) -> Option<&dyn CalendarProvider> {
+        Some(self)
+    }
+}

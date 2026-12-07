@@ -1,7 +1,7 @@
 //! Commodities endpoints for Financial Modeling Prep.
 
-use crate::error::Result;
-use crate::init;
+use finance_query_base::error::Result;
+use finance_query_base::init;
 
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::FmpQuoteDTO;
@@ -10,9 +10,9 @@ use crate::adapters::fmp::models::FmpQuoteDTO;
 fn commodity_quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
-) -> crate::models::commodities::CommodityQuote {
+) -> finance_query_base::models::commodities::CommodityQuote {
     let q = quotes.first();
-    init!(crate::models::commodities::CommodityQuote {
+    init!(finance_query_base::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
         name: q.and_then(|q| q.name.clone()),
         unit: None,
@@ -26,7 +26,7 @@ fn commodity_quote_to_canonical(
 /// Fetch a canonical commodity quote.
 pub async fn fetch_canonical_commodity_quote(
     symbol: &str,
-) -> Result<crate::models::commodities::CommodityQuote> {
+) -> Result<finance_query_base::models::commodities::CommodityQuote> {
     let quotes = commodity_quote(symbol).await?;
     Ok(commodity_quote_to_canonical(symbol, &quotes))
 }

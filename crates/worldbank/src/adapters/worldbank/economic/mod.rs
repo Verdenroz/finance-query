@@ -1,9 +1,9 @@
 //! `ECONOMIC` capability for World Bank Open Data.
 
-use crate::adapters::common::periods;
-use crate::error::Result;
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::periods;
 
 use super::models::WorldBankObservation;
 
@@ -52,14 +52,14 @@ pub(crate) fn normalize_date(period: &str) -> String {
 ///
 /// One label settles it — the World Bank never mixes base frequencies within
 /// a single country/indicator series.
-pub(crate) fn infer_frequency(period: Option<&str>) -> Option<String> {
+pub(crate) fn infer_frequency(period: Option<&str>) -> Option<SeriesFrequency> {
     let first = period?;
     if first.contains('Q') {
-        Some("Quarterly".to_string())
+        Some(SeriesFrequency::Quarterly)
     } else if first.contains('M') {
-        Some("Monthly".to_string())
+        Some(SeriesFrequency::Monthly)
     } else if first.len() == 4 {
-        Some("Annual".to_string())
+        Some(SeriesFrequency::Annual)
     } else {
         None
     }
@@ -111,7 +111,7 @@ pub(crate) fn to_canonical(series_id: &str, raw: Vec<WorldBankObservation>) -> E
 }
 
 /// Fetch a World Bank indicator series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let (country, indicator) = split_series_id(series_id);
     let raw = super::client()?.indicator(&country, &indicator).await?;

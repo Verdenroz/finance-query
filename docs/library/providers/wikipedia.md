@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["wikipedia"] }
     ```
 
-`Capability::INDICES`' `IndexConstituents` operation previously needed a keyed provider (FMP or Polygon). This adapter table-scrapes ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies), keylessly, for the S&P 500's member list.
+`Capability::INDICES`' `IndexConstituents` operation previously needed a keyed provider (FMP or Massive). This adapter table-scrapes ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies), keylessly, for the S&P 500's member list.
 
 ## Scope
 
@@ -13,7 +13,7 @@ Only `MajorIndex::Sp500` is served. The Nasdaq-100 and Dow Jones Wikipedia artic
 
 Wikipedia carries no constituent-*changes* history table for any index in this set either, so `IndexConstituentChanges` is unrouted here regardless of index — FMP is the only source for that operation.
 
-`fetch_indices_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
+`fetch_index_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
 
 ## Setup
 

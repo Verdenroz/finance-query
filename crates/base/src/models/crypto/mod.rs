@@ -3,7 +3,6 @@
 //! Canonical public types for cryptocurrency quotes from multiple providers.
 
 /// DeFi protocol and chain models — DefiLlama.
-#[cfg(feature = "defi")]
 pub mod defi;
 
 use finance_query_derive::Init;
@@ -13,8 +12,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Providers::crypto` then
 /// `.quote()`. Supported providers:
-/// Alpha Vantage, CoinGecko, FMP, Polygon.
+/// Alpha Vantage, CoinGecko, FMP, Massive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -46,8 +46,9 @@ pub struct CryptoQuote {
 /// A cryptocurrency quote from CoinGecko.
 ///
 /// Obtain via `crypto::coins` or `crypto::coin`.
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -59,13 +60,13 @@ pub struct CoinQuote {
     /// Full coin name (e.g., `"Bitcoin"`)
     pub name: String,
     /// Current price in the requested currency
-    pub current_price: Option<f64>,
+    pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
     /// 24-hour price change percentage
-    pub price_change_percentage_24h: Option<f64>,
+    pub change_percent_24h: Option<f64>,
     /// 24-hour trading volume
-    pub total_volume: Option<f64>,
+    pub volume_24h: Option<f64>,
     /// Circulating supply
     pub circulating_supply: Option<f64>,
     /// URL to the coin's logo image
@@ -77,8 +78,8 @@ pub struct CoinQuote {
 /// A coin trending in the last 24h, from CoinGecko's `/search/trending`.
 ///
 /// Obtain via `Market::crypto_trending`.
-#[cfg(feature = "crypto")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -100,8 +101,8 @@ pub struct TrendingCoin {
 /// Aggregate global cryptocurrency market statistics, from CoinGecko's `/global`.
 ///
 /// Obtain via `Market::crypto_global`.
-#[cfg(feature = "crypto")]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -119,7 +120,7 @@ pub struct GlobalCryptoStats {
     /// Ethereum's percentage of total market cap
     pub eth_dominance: Option<f64>,
     /// 24-hour percentage change in total market cap (USD)
-    pub market_cap_change_percentage_24h_usd: Option<f64>,
+    pub market_cap_change_percent_24h_usd: Option<f64>,
 }
 
 #[cfg(all(test, feature = "dataframe"))]

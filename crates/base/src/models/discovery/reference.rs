@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// A symbol matched by a search or listing query.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -49,6 +50,7 @@ pub struct SymbolMatch {
 
 /// Detailed reference data for a single symbol.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -79,7 +81,7 @@ pub struct SymbolDetails {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub list_date: Option<String>,
     /// Shares outstanding, weighted across share classes.
-    pub shares_outstanding: Option<f64>,
+    pub shares_outstanding: Option<i64>,
     /// Composite security identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub composite_figi: Option<String>,
@@ -99,6 +101,7 @@ pub struct SymbolDetails {
 
 /// A tradable exchange.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -123,6 +126,7 @@ pub struct ExchangeInfo {
 
 /// A symbol matched by a screener query.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

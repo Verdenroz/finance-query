@@ -16,8 +16,8 @@ use serde_json::Value;
 pub struct SummaryProfile {
     /// Street address line 1
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "address_line1"))]
-    pub address1: Option<String>,
+    #[serde(alias = "address1")]
+    pub address_line1: Option<String>,
 
     /// City
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -45,8 +45,8 @@ pub struct SummaryProfile {
 
     /// Industry display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "industry_display"))]
-    pub industry_disp: Option<String>,
+    #[serde(alias = "industryDisp")]
+    pub industry_display: Option<String>,
 
     /// Industry key/slug
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -74,8 +74,8 @@ pub struct SummaryProfile {
 
     /// Sector display name
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "sector_display"))]
-    pub sector_disp: Option<String>,
+    #[serde(alias = "sectorDisp")]
+    pub sector_display: Option<String>,
 
     /// Sector key/slug
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,7 +120,13 @@ mod tests {
 
         let profile: SummaryProfile = serde_json::from_str(json).unwrap();
         assert_eq!(profile.city.as_deref(), Some("Cupertino"));
-        assert_eq!(profile.sector_disp.as_deref(), Some("Technology"));
+        assert_eq!(profile.sector_display.as_deref(), Some("Technology"));
+        assert_eq!(profile.address_line1.as_deref(), Some("One Apple Park Way"));
+
+        let out = serde_json::to_value(&profile).unwrap();
+        assert_eq!(out["addressLine1"], "One Apple Park Way");
+        assert_eq!(out["sectorDisplay"], "Technology");
+        assert!(out.get("address1").is_none() && out.get("sectorDisp").is_none());
         assert_eq!(profile.full_time_employees, Some(166000));
     }
 }

@@ -2,6 +2,8 @@
 //!
 //! Provides time-based caching with market-hours awareness.
 //! Cache keys are prefixed with "v2:" to avoid conflicts with v1 Python server.
+//! The segment after it versions the cached JSON, so entries written with
+//! other key names are never read.
 
 use serde::{Serialize, de::DeserializeOwned};
 #[cfg(feature = "redis-cache")]
@@ -10,8 +12,9 @@ use std::sync::Arc;
 #[cfg(feature = "redis-cache")]
 use redis::aio::ConnectionManager;
 
-/// Cache key prefix to avoid conflicts with v1 Python server
-const CACHE_PREFIX: &str = "v2:";
+/// Cache key prefix. Bump the format segment when a cached model's
+/// serialized key names change.
+const CACHE_PREFIX: &str = "v2:f4:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
@@ -339,15 +342,15 @@ mod tests {
 
     #[test]
     fn test_cache_key_generation() {
-        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:quotes:AAPL");
+        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f4:quotes:AAPL");
         assert_eq!(
             Cache::key("quotes", &["AAPL", "NVDA"]),
-            "v2:quotes:AAPL:NVDA"
+            "v2:f4:quotes:AAPL:NVDA"
         );
-        assert_eq!(Cache::key("indices", &[]), "v2:indices");
+        assert_eq!(Cache::key("indices", &[]), "v2:f4:indices");
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
-            "v2:chart:AAPL:1d:1mo"
+            "v2:f4:chart:AAPL:1d:1mo"
         );
     }
 
@@ -362,7 +365,7 @@ mod tests {
     fn batch_with_errors_is_not_cached() {
         let value = serde_json::json!({
             "quotes": { "AAPL": {} },
-            "errors": { "BADSYM": "not found" },
+            "errors": { "BADSYM": { "category": "not_found", "message": "not found" } },
         });
         assert_eq!(write_ttl(&value, ttl::QUOTES, true), None);
         assert_eq!(write_ttl(&value, ttl::QUOTES, false), None);

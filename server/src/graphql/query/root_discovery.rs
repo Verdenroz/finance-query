@@ -154,7 +154,7 @@ impl RootDiscoveryQuery {
         let quote_type = input
             .quote_type
             .as_deref()
-            .and_then(|s| s.parse::<finance_query::QuoteType>().ok())
+            .and_then(|s| s.parse::<finance_query::ScreenerQuoteType>().ok())
             .unwrap_or_default();
         let filters: Vec<crate::services::screener::FilterInput> = input
             .filters
@@ -167,7 +167,7 @@ impl RootDiscoveryQuery {
             .collect();
 
         let results = match quote_type {
-            finance_query::QuoteType::MutualFund => {
+            finance_query::ScreenerQuoteType::MutualFund => {
                 crate::services::screener::run_custom_fund_screener(
                     input.size,
                     input.offset,

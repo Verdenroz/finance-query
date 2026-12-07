@@ -7,7 +7,7 @@
 //!
 //! A `StreamSource` trait abstracts the provider-specific transport and wire
 //! protocol. Yahoo (`YahooStreamSource`) is the reference implementation,
-//! with additional providers (e.g. Polygon) supported through the same
+//! with additional providers (e.g. Massive) supported through the same
 //! abstraction.
 //!
 //! This module handles:
@@ -40,14 +40,21 @@
 //! ```
 
 pub use finance_query_base::streaming::*;
-pub(crate) use finance_query_base::support::streaming::{client, pricing, source, yahoo};
+pub(crate) use finance_query_base::support::streaming::{handle, source, update};
+pub(crate) use finance_query_yahoo::streaming::yahoo;
 
-#[cfg(feature = "polygon")]
-use finance_query_polygon::streaming::polygon;
+#[cfg(feature = "massive")]
+use finance_query_massive::streaming::massive;
+mod client;
+#[cfg(feature = "fred")]
+mod economic;
 mod price_source;
 
-#[cfg(feature = "polygon")]
-pub use polygon::{
+pub use client::PriceStream;
+#[cfg(feature = "fred")]
+pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
+#[cfg(feature = "massive")]
+pub use massive::{
     AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
     TradeStream, TradeStreamBuilder,
 };

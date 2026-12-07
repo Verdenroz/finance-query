@@ -30,8 +30,10 @@ pub struct GqlScreenerQuote {
     pub regular_market_previous_close: Option<Json<GqlFormattedValue>>,
     pub regular_market_time: Option<Json<GqlFormattedValue>>,
     pub regular_market_volume: Option<Json<GqlFormattedValue>>,
-    pub average_daily_volume3_month: Option<Json<GqlFormattedValue>>,
-    pub average_daily_volume10_day: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume3m")]
+    pub average_daily_volume_3m: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume10d")]
+    pub average_daily_volume_10d: Option<Json<GqlFormattedValue>>,
     pub market_cap: Option<Json<GqlFormattedValue>>,
     pub shares_outstanding: Option<Json<GqlFormattedValue>>,
     pub fifty_two_week_high: Option<Json<GqlFormattedValue>>,

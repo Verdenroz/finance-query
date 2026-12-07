@@ -4,9 +4,9 @@
 //! [`fetch_commitments_of_traders_response`]; the provider bridge reports
 //! `NotSupported` for a plain futures quote.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::futures::cot::{CommitmentsOfTraders, CotObservation};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::futures::cot::{CommitmentsOfTraders, CotObservation};
 
 use super::models::CotRow;
 

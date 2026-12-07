@@ -1,6 +1,6 @@
 //! DefiLlama — keyless DeFi TVL, chain rankings, and stablecoin supplies.
 //!
-//! Requires the **`defi`** feature flag.
+//! Requires the **`defillama`** feature flag.
 //!
 //! The library covered CeFi crypto (exchange quotes, aggregated market caps)
 //! but nothing on-chain. DefiLlama is the FOSS standard here: keyless, no
@@ -8,8 +8,8 @@
 //!
 //! Two surfaces, split by what the data is *about*:
 //! - Protocol-shaped data routes through `Capability::CRYPTO` and appears on
-//!   [`CryptoCoin::tvl`](crate::CryptoCoin::tvl) and
-//!   [`tvl_history`](crate::CryptoCoin::tvl_history).
+//!   [`CryptoCoin::tvl`](finance_query_base::CryptoCoin::tvl) and
+//!   [`tvl_history`](finance_query_base::CryptoCoin::tvl_history).
 //! - Market-wide views have no symbol to hang off, so they are crate-level
 //!   functions in [`api`].
 
@@ -18,13 +18,13 @@ pub(crate) mod client;
 pub(crate) mod crypto;
 pub(crate) mod models;
 
-use crate::init;
+use finance_query_base::init;
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
-use crate::models::crypto::defi::{ChainTvl, StablecoinSupply};
 use client::DefiLlamaClient;
+use finance_query_base::error::Result;
+use finance_query_base::models::crypto::defi::{ChainTvl, StablecoinSupply};
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. DefiLlama publishes no quota for the free API but
 /// throttles abusive clients.
@@ -39,14 +39,15 @@ keyless_limiter!(rate = DEFILLAMA_RATE_PER_SEC);
 /// Build a client against the live API, reusing the shared token bucket. A
 /// scoped endpoint replaces both origins.
 fn client() -> Result<DefiLlamaClient> {
-    let (base, stablecoins) =
-        match crate::adapters::keys::scoped_key("defillama").and_then(|scoped| scoped.base_url) {
-            Some(origin) => (origin.clone(), origin),
-            None => (
-                client::LLAMA_BASE.to_string(),
-                client::STABLECOINS_BASE.to_string(),
-            ),
-        };
+    let (base, stablecoins) = match finance_query_base::support::keys::scoped_key("defillama")
+        .and_then(|scoped| scoped.base_url)
+    {
+        Some(origin) => (origin.clone(), origin),
+        None => (
+            client::LLAMA_BASE.to_string(),
+            client::STABLECOINS_BASE.to_string(),
+        ),
+    };
     DefiLlamaClient::new(DEFAULT_TIMEOUT, shared_limiter(), base, stablecoins)
 }
 
@@ -120,8 +121,8 @@ mod tests {
     use super::crypto::{chain_allocations, change_percent, slug, to_history, to_protocol_tvl};
     use super::models::{LiteChainTvl, LiteResponse};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::collections::HashMap;
     use std::sync::Arc;
 

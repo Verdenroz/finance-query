@@ -4,7 +4,7 @@ use serde_json::json;
 
 #[test]
 fn stock_bar_columns() {
-    let row: StockBar = serde_json::from_value(json!({"timestamp_ms": 1, "open": 1.5, "high": 1.5, "low": 1.5, "close": 1.5, "volume": 1.5})).unwrap();
+    let row: StockBar = serde_json::from_value(json!({"timestampMs": 1, "open": 1.5, "high": 1.5, "low": 1.5, "close": 1.5, "volume": 1.5})).unwrap();
     let expected = [
         "timestamp:datetime[μs, UTC]",
         "open:f64",

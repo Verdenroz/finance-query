@@ -3,7 +3,7 @@ use crate::providers::{
     Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, REGISTRY, RetryPolicy, Routes,
     build_providers,
 };
-use finance_query_base::support::yahoo::client::ClientConfig;
+use finance_query_base::support::config::ClientConfig;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -56,12 +56,18 @@ impl Providers {
     /// that has already built its own adapters and route table. Nothing is
     /// initialised: [`ProviderAdapter::initialize`](crate::ProviderAdapter::initialize)
     /// is the builder's job, so a hand-built set must be ready to use.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn from_set(set: Arc<ProviderSet>) -> Self {
         Self::from_set_with_lang(set, ClientConfig::default().lang)
     }
 
     /// [`from_set`](Self::from_set) with an explicit language for the handles
     /// this set creates.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn from_set_with_lang(set: Arc<ProviderSet>, lang: impl Into<String>) -> Self {
         Self {
             set,
@@ -70,6 +76,9 @@ impl Providers {
     }
 
     /// The underlying set, for `TickerBuilder::with_provider_set` and friends.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn provider_set(&self) -> &Arc<ProviderSet> {
         &self.set
     }
@@ -235,7 +244,7 @@ impl Providers {
     ///
     /// Routes cross-market snapshots through
     /// [`Capability::QUOTE`](crate::Capability::QUOTE). Needs a provider whose
-    /// snapshot endpoint spans asset classes, currently Polygon alone.
+    /// snapshot endpoint spans asset classes, currently Massive alone.
     ///
     /// Compiled in unconditionally. With no built-in provider for this
     /// capability, register one with [`ProvidersBuilder::with_adapter`] or
@@ -326,6 +335,17 @@ impl Default for ProvidersBuilder {
     }
 }
 
+/// The scoped entry for a provider whose options carry no API key.
+fn keyless_entry<'a>(
+    keys: &'a mut finance_query_base::support::keys::KeyMap,
+    provider_key: &'static str,
+    timeout: Duration,
+) -> &'a mut finance_query_base::support::keys::ScopedKey {
+    keys.entry(provider_key).or_insert_with(|| {
+        finance_query_base::support::keys::ScopedKey::new(String::new(), timeout)
+    })
+}
+
 /// Reject a builder option set for a provider that is not configured or would ignore it.
 fn check_scoped_options(
     set: &ProviderSet,
@@ -364,7 +384,8 @@ impl ProvidersBuilder {
     ///
     /// Instances using the same key share one bucket: the most recently built
     /// explicit budget sets its rate, and instances without one never change it.
-    /// Requires an explicit [`api_key`](Self::api_key) and a provider whose
+    /// Requires an explicit [`api_key`](Self::api_key), except for a custom
+    /// provider, and a provider whose
     /// adapter [accepts a budget](crate::ProviderAdapter::accepts_request_budget).
     pub fn requests_per_minute(mut self, provider: Provider, limit: u32) -> Self {
         self.request_limits.insert(provider.as_str(), limit);
@@ -375,8 +396,8 @@ impl ProvidersBuilder {
     ///
     /// Only HTTPS and loopback HTTP origins are accepted, and continuations cannot
     /// leave the origin. No global endpoint is modified. Requires an explicit
-    /// [`api_key`](Self::api_key), except for the keyless FiscalData,
-    /// DefiLlama, CoinGecko, Yahoo, EDGAR and Nasdaq, and a provider whose adapter
+    /// [`api_key`](Self::api_key), except for custom providers and the keyless
+    /// FiscalData, DefiLlama, CoinGecko, Yahoo, EDGAR and Nasdaq, and a provider whose adapter
     /// [accepts an endpoint](crate::ProviderAdapter::accepts_endpoint).
     pub fn endpoint(mut self, provider: Provider, base_url: impl Into<String>) -> Self {
         self.endpoints.insert(provider.as_str(), base_url.into());
@@ -554,11 +575,16 @@ impl ProvidersBuilder {
             "edgar",
             "nasdaq",
         ];
-        let needs_key = self.request_limits.keys().chain(
-            self.endpoints
-                .keys()
-                .filter(|provider| !keyless.contains(provider)),
-        );
+        let custom_ids: Vec<&str> = self.adapters.iter().map(|a| a.id().as_str()).collect();
+        let needs_key = self
+            .request_limits
+            .keys()
+            .chain(
+                self.endpoints
+                    .keys()
+                    .filter(|provider| !keyless.contains(provider)),
+            )
+            .filter(|provider| !custom_ids.contains(provider));
         for provider in needs_key {
             if !self.api_keys.contains_key(provider) {
                 return Err(crate::FinanceError::InvalidParameter {
@@ -635,20 +661,16 @@ impl ProvidersBuilder {
                     reason: "API key must not be empty".to_string(),
                 });
             }
-            let mut key =
+            let key =
                 finance_query_base::support::keys::ScopedKey::new(api_key, self.config.timeout);
-            key.rpm = self.request_limits.get(provider_key).copied();
             keys.insert(provider_key, key);
         }
         for (provider_key, endpoint) in &self.endpoints {
-            keys.entry(provider_key)
-                .or_insert_with(|| {
-                    finance_query_base::support::keys::ScopedKey::new(
-                        String::new(),
-                        self.config.timeout,
-                    )
-                })
-                .base_url = Some(endpoint.trim_end_matches('/').to_string());
+            keyless_entry(&mut keys, provider_key, self.config.timeout).base_url =
+                Some(endpoint.trim_end_matches('/').to_string());
+        }
+        for (provider_key, limit) in &self.request_limits {
+            keyless_entry(&mut keys, provider_key, self.config.timeout).rpm = Some(*limit);
         }
         // `initialize` builds each keyed client, so the scope has to cover
         // construction as well as dispatch.

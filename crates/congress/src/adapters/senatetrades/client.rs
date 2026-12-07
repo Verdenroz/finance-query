@@ -27,7 +27,8 @@ use chromiumoxide::element::Element;
 use chromiumoxide::page::Page;
 use futures::StreamExt;
 
-use crate::error::{FinanceError, Result};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
 
 pub(super) const SENATE_BASE: &str = "https://efdsearch.senate.gov";
 
@@ -51,7 +52,10 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
 }
 
 fn browser_error(e: impl std::fmt::Display) -> FinanceError {
-    FinanceError::Api(format!("Senate eFD: {e}"))
+    FinanceError::Provider {
+        provider: Provider::CongressTrades,
+        context: format!("Senate eFD: {e}"),
+    }
 }
 
 pub(super) struct SenateTradesClient {

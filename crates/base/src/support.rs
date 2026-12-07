@@ -1,30 +1,45 @@
 //! Internals the `finance-query` provider code reaches into. Not a public API.
 
-pub use crate::adapters::{common, keys, singleton, yahoo};
+pub use crate::config;
+pub use crate::kit::{common, keys, singleton};
+
+/// Byte-level scanning helpers of the feed parser.
+pub mod feeds {
+    pub use crate::feeds::parser::{find, find_byte, trim_ascii, unescape};
+}
 
 /// HTML table scraping helpers.
 pub mod scrapers {
     pub use crate::scrapers::html;
 }
 
+/// Per-handle response caching.
+pub mod cache {
+    pub use crate::utils::{
+        CacheEntry, CacheMode, EVICTION_THRESHOLD, FetchGuards, HasTimestamp, cache_insert,
+        eviction_threshold_for, filter_by_range,
+    };
+}
+
+/// Economic-release calendar events.
+pub mod calendar {
+    pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};
+}
+
+/// Offline mock providers for handle tests.
+#[cfg(any(test, feature = "test-support"))]
+pub use crate::providers::mock;
+
 /// Token-bucket rate limiting shared by every adapter.
 pub mod rate_limiter {
     pub use crate::rate_limiter::*;
 }
 
-/// Streaming machinery the Polygon streams build on.
+/// Streaming machinery shared by the Yahoo, Massive and facade streams.
 pub mod streaming {
-    /// Pricing wire types.
-    pub mod pricing {
-        pub use crate::streaming::pricing::*;
-    }
-    /// The Yahoo stream source.
-    pub mod yahoo {
-        pub use crate::streaming::yahoo::*;
-    }
-    /// Stream client types and errors.
-    pub mod client {
-        pub use crate::streaming::client::*;
+    /// Provider-neutral stream update types.
+    pub mod update {
+        pub use crate::streaming::update::*;
     }
     /// The `StreamSource` abstraction and reconnect configuration.
     pub mod source {
@@ -35,17 +50,17 @@ pub mod streaming {
         pub use crate::streaming::handle::*;
     }
     /// Order-book update types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod book {
         pub use crate::streaming::book::*;
     }
     /// Options-chain update types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod options {
         pub use crate::streaming::options::*;
     }
     /// Trade tick types.
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     pub mod trades {
         pub use crate::streaming::trades::*;
     }

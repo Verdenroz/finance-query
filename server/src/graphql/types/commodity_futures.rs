@@ -9,6 +9,7 @@ use serde::Deserialize;
 /// Mirrors `finance_query::CommodityQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlCommodityQuote {
     pub symbol: String,
     pub name: Option<String>,
@@ -22,6 +23,7 @@ pub struct GqlCommodityQuote {
 /// Mirrors `finance_query::FuturesQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlFuturesQuote {
     pub symbol: String,
     pub name: Option<String>,
@@ -39,6 +41,7 @@ pub struct GqlFuturesQuote {
 /// Mirrors `finance_query::IndexConstituent`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlIndexConstituent {
     pub symbol: String,
     pub name: Option<String>,
@@ -53,6 +56,7 @@ pub struct GqlIndexConstituent {
 /// One addition or removal from an index's constituent list.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlIndexConstituentChange {
     pub date: Option<String>,
     pub symbol: Option<String>,

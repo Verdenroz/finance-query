@@ -276,6 +276,7 @@ impl OptimizeMetric {
 /// Result of a single parameter set evaluation.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OptimizationResult {
     /// Parameter values used for this run
     pub params: HashMap<String, ParamValue>,
@@ -297,6 +298,7 @@ pub struct OptimizationResult {
 /// [`WalkForwardConfig`]: super::walk_forward::WalkForwardConfig
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OptimizationReport {
     /// Name of the strategy being optimised
     pub strategy_name: String,

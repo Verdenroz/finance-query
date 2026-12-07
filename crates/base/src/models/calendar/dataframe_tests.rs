@@ -9,7 +9,7 @@ fn calendar_event_frame() {
         {"timestamp": 1700000000, "date": "2023-11-14", "symbol": "AAPL",
          "event": {"type": "ex_dividend", "amount": 0.24}},
         {"timestamp": 1700086400, "date": "2023-11-15", "symbol": null,
-         "event": {"type": "options_expiration", "contract_count": null}}
+         "event": {"type": "options_expiration", "contractCount": null}}
     ]))
     .unwrap();
     let df = CalendarEvent::vec_to_dataframe(&events).unwrap();
@@ -80,8 +80,8 @@ fn market_entry_frame() {
 fn market_entry_frame_expands_the_payload() {
     let entries: Vec<MarketCalendarEntry> = serde_json::from_value(json!([
         {"symbol": "AAPL", "date": "2026-07-30", "detail": {
-            "type": "earnings", "eps": 1.5, "time": "amc", "fiscal_date_ending": "2026-06-30",
-            "company": "Apple", "estimate_count": 30}},
+            "type": "earnings", "eps": 1.5, "time": "amc", "fiscalDateEnding": "2026-06-30",
+            "company": "Apple", "estimateCount": 30}},
         {"symbol": "XYZ", "date": "2026-08-01", "detail": {
             "type": "ipo", "company": "Xyz", "shares": 10.0}},
         {"symbol": null, "date": "2026-08-02", "detail": {"type": "split", "numerator": 2.0}}
@@ -106,4 +106,45 @@ fn market_entry_frame_expands_the_payload() {
         [Some("Apple"), Some("Xyz"), None]
     );
     assert_eq!(df.column("time_of_day").unwrap().null_count(), 2);
+}
+
+#[cfg(feature = "alphavantage")]
+#[test]
+fn earnings_calendar_entry_columns() {
+    let row: EarningsCalendarEntry = serde_json::from_value(json!({"symbol": "x"})).unwrap();
+    let expected = [
+        "symbol:str",
+        "name:str",
+        "report_date:date",
+        "fiscal_date_ending:date",
+        "estimate:f64",
+        "currency:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <EarningsCalendarEntry>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
+}
+
+#[cfg(feature = "alphavantage")]
+#[test]
+fn ipo_calendar_entry_columns() {
+    let row: IpoCalendarEntry = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "name:str",
+        "ipo_date:date",
+        "price_range:str",
+        "exchange:str",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <IpoCalendarEntry>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
 }
