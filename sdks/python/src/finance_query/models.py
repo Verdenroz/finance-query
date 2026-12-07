@@ -406,21 +406,19 @@ are camelCase."""
     id: str
     name: str
     symbol: str
+    change_percent24h: float | None = None
     circulating_supply: float | None = None
-    current_price: float | None = None
     image: str | None = None
     market_cap: float | None = None
     market_cap_rank: int | None = None
-    price_change_percentage24_h: float | None = None
-    total_volume: float | None = None
+    price: float | None = None
+    volume24h: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "change_percent24h": "changePercent24h",
         "circulating_supply": "circulatingSupply",
-        "current_price": "currentPrice",
         "market_cap": "marketCap",
         "market_cap_rank": "marketCapRank",
-        "price_change_percentage24_h": "priceChangePercentage24H",
-        "total_volume": "totalVolume",
     }
 
 
@@ -1217,12 +1215,12 @@ class GqlFuturesQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlGlobalCryptoStats:
-    """Mirrors `finance_query::crypto::GlobalCryptoStats`."""
+    """Mirrors `finance_query::coingecko::GlobalCryptoStats`."""
 
     active_cryptocurrencies: int | None = None
     btc_dominance: float | None = None
     eth_dominance: float | None = None
-    market_cap_change_percentage24_husd: float | None = None
+    market_cap_change_percent24h_usd: float | None = None
     markets: int | None = None
     total_market_cap_usd: float | None = None
     total_volume_usd: float | None = None
@@ -1231,7 +1229,7 @@ class GqlGlobalCryptoStats:
         "active_cryptocurrencies": "activeCryptocurrencies",
         "btc_dominance": "btcDominance",
         "eth_dominance": "ethDominance",
-        "market_cap_change_percentage24_husd": "marketCapChangePercentage24HUsd",
+        "market_cap_change_percent24h_usd": "marketCapChangePercent24hUsd",
         "total_market_cap_usd": "totalMarketCapUsd",
         "total_volume_usd": "totalVolumeUsd",
     }
@@ -3166,7 +3164,7 @@ class GqlSymbolIndicators:
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolMatch:
-    """Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
+    """Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
 discovery shape, here populated from CoinGecko's coin universe."""
 
     symbol: str
@@ -3361,9 +3359,9 @@ and leave `highYield` unset; notes and bonds do the reverse."""
     high_price: float | None = None
     high_yield: float | None = None
     indirect_bidder_accepted: float | None = None
-    int_rate: float | None = None
+    interest_rate: float | None = None
     noncomp_accepted: float | None = None
-    offering_amt: float | None = None
+    offering_amount: float | None = None
     primary_dealer_accepted: float | None = None
     reopening: bool | None = None
     soma_accepted: float | None = None
@@ -3381,11 +3379,11 @@ and leave `highYield` unset; notes and bonds do the reverse."""
         "high_price": "highPrice",
         "high_yield": "highYield",
         "indirect_bidder_accepted": "indirectBidderAccepted",
-        "int_rate": "intRate",
+        "interest_rate": "interestRate",
         "issue_date": "issueDate",
         "maturity_date": "maturityDate",
         "noncomp_accepted": "noncompAccepted",
-        "offering_amt": "offeringAmt",
+        "offering_amount": "offeringAmount",
         "primary_dealer_accepted": "primaryDealerAccepted",
         "record_date": "recordDate",
         "security_term": "securityTerm",
@@ -3427,7 +3425,7 @@ rate on a given date are `null`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlTrendingCoin:
-    """Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
+    """Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,
 same no-serde-rename rule as [`GqlCoinQuote`]."""
 
     id: str | None = None
@@ -3478,7 +3476,7 @@ conversion total instead of panicking on a future variant."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlUpcomingAuction:
-    """A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+    """A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms."""
 
     announcement_date: str
@@ -3488,14 +3486,14 @@ class GqlUpcomingAuction:
     record_date: str
     security_term: str
     security_type: str
-    offering_amt: float | None = None
+    offering_amount: float | None = None
     reopening: bool | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "announcement_date": "announcementDate",
         "auction_date": "auctionDate",
         "issue_date": "issueDate",
-        "offering_amt": "offeringAmt",
+        "offering_amount": "offeringAmount",
         "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",

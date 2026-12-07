@@ -252,16 +252,16 @@ export interface GqlChartsBatch {
 
 /** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`, which has no serde rename of its own (plain snake_case JSON keys) — must not rename for deserialization either, even though GraphQL field names are camelCase. */
 export interface GqlCoinQuote {
+  changePercent24h?: number;
   circulatingSupply?: number;
-  currentPrice?: number;
   id: string;
   image?: string;
   marketCap?: number;
   marketCapRank?: number;
   name: string;
-  priceChangePercentage24H?: number;
+  price?: number;
   symbol: string;
-  totalVolume?: number;
+  volume24h?: number;
 }
 
 /** Mirrors `finance_query::cftc::CommitmentsOfTraders`. */
@@ -753,12 +753,12 @@ export interface GqlFuturesQuote {
   volume?: number;
 }
 
-/** Mirrors `finance_query::crypto::GlobalCryptoStats`. */
+/** Mirrors `finance_query::coingecko::GlobalCryptoStats`. */
 export interface GqlGlobalCryptoStats {
   activeCryptocurrencies?: number;
   btcDominance?: number;
   ethDominance?: number;
-  marketCapChangePercentage24HUsd?: number;
+  marketCapChangePercent24hUsd?: number;
   markets?: number;
   totalMarketCapUsd?: number;
   totalVolumeUsd?: number;
@@ -1894,7 +1894,7 @@ export interface GqlSymbolIndicators {
   symbol: string;
 }
 
-/** Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
+/** Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
 export interface GqlSymbolMatch {
   active?: boolean;
   assetType?: string;
@@ -2012,11 +2012,11 @@ export interface GqlTreasuryAuction {
   highPrice?: number;
   highYield?: number;
   indirectBidderAccepted?: number;
-  intRate?: number;
+  interestRate?: number;
   issueDate: string;
   maturityDate: string;
   noncompAccepted?: number;
-  offeringAmt?: number;
+  offeringAmount?: number;
   primaryDealerAccepted?: number;
   recordDate: string;
   reopening?: boolean;
@@ -2045,7 +2045,7 @@ export interface GqlTreasuryYield {
   y7?: number;
 }
 
-/** Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
+/** Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
 export interface GqlTrendingCoin {
   id?: string;
   marketCapRank?: number;
@@ -2074,13 +2074,13 @@ export interface GqlUnknownEvent {
   raw: unknown;
 }
 
-/** A US Treasury auction scheduled but not yet held. `offeringAmt` stays `null` until Treasury formally announces the auction's terms. */
+/** A US Treasury auction scheduled but not yet held. `offeringAmount` stays `null` until Treasury formally announces the auction's terms. */
 export interface GqlUpcomingAuction {
   announcementDate: string;
   auctionDate: string;
   cusip: string;
   issueDate: string;
-  offeringAmt?: number;
+  offeringAmount?: number;
   recordDate: string;
   reopening?: boolean;
   securityTerm: string;

@@ -93,9 +93,9 @@ class ServerEnv(typing.TypedDict, total=False):
     # Unset unless you set it.
     FRED_API_KEY: str
 
-    # Polygon.io - https://polygon.io/dashboard/api-keys
+    # Massive (formerly Polygon.io) - https://massive.com/dashboard/api-keys
     # Unset unless you set it.
-    POLYGON_API_KEY: str
+    MASSIVE_API_KEY: str
 
     # Financial Modeling Prep - https://site.financialmodelingprep.com/developer/docs
     # Unset unless you set it.

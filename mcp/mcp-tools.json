@@ -641,7 +641,7 @@
     },
     {
       "name": "get_filing_sections",
-      "description": "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.",
+      "description": "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1787,7 +1787,7 @@
     },
     {
       "name": "get_risk_factors",
-      "description": "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.",
+      "description": "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured.",
       "inputSchema": {
         "type": "object",
         "properties": {
