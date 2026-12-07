@@ -1,7 +1,6 @@
 //! Historical stock-directory requests.
 
 use crate::{FinanceError, Result};
-use serde::Serialize;
 
 pub fn date(value: &str) -> Result<()> {
     if chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
@@ -17,7 +16,7 @@ pub fn date(value: &str) -> Result<()> {
 }
 
 /// A stock directory snapshot; independent of free-text search.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct StockListingRequest {
     #[doc(hidden)]
     pub date: String,

@@ -1,10 +1,9 @@
 //! Lossless stock-bar download requests.
 
 use crate::{FinanceError, Interval, PriceAdjustment, Result, SortType};
-use serde::Serialize;
 
 /// A bounded minute or daily bar request.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct StockBarsRequest {
     #[doc(hidden)]
     pub symbol: String,

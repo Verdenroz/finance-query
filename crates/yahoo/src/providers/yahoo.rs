@@ -1660,10 +1660,10 @@ mod tests {
                     "holdingName": "Microsoft Corp",
                     "holdingPercent": {"raw": 8.1, "fmt": "8.10%"}
                 }],
-                "sectorWeightings": [
-                    {"technology": {"raw": 0.45, "fmt": "45.00%"}},
-                    {"healthcare": {"raw": 0.12, "fmt": "12.00%"}}
-                ]
+                "sectorWeightings": {
+                    "technology": {"raw": 0.45, "fmt": "45.00%"},
+                    "healthcare": {"raw": 0.12, "fmt": "12.00%"}
+                }
             }))
             .unwrap();
         let profile = fund_modules_to_etf_profile(

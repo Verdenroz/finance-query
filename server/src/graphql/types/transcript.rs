@@ -30,12 +30,9 @@ pub struct GqlTranscript {
     pub transcript_metadata: GqlTranscriptMetadata,
 }
 
-// `TranscriptContent`/`TranscriptData`/`Word` have no serde rename in the
-// library (raw Quartr payloads are snake_case), so these three deserialize
-// snake_case keys while their GraphQL names stay camelCase.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTranscriptContent {
     pub company_id: i64,
     pub event_id: i64,
@@ -49,7 +46,6 @@ pub struct GqlTranscriptContent {
 #[serde(rename_all = "camelCase")]
 pub struct GqlSpeakerMapping {
     pub speaker: i32,
-    #[serde(alias = "speaker_data")]
     pub speaker_data: GqlSpeakerData,
 }
 
@@ -63,7 +59,7 @@ pub struct GqlSpeakerData {
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlTranscriptData {
     pub number_of_speakers: i32,
     pub text: String,
@@ -108,7 +104,7 @@ pub struct GqlSentence {
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlWord {
     pub word: String,
     pub punctuated_word: String,

@@ -98,6 +98,7 @@ impl Transcript {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct TranscriptContent {
     /// Company ID (quartrId).
@@ -121,6 +122,7 @@ pub struct TranscriptContent {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SpeakerMapping {
     /// Speaker ID (referenced in paragraphs).
@@ -151,6 +153,7 @@ pub struct SpeakerData {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct TranscriptData {
     /// Number of speakers in the call.
@@ -225,6 +228,7 @@ pub struct Sentence {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Word {
     /// The word (lowercase).
@@ -319,13 +323,13 @@ mod tests {
     fn test_deserialize_transcript() {
         let json = r#"{
             "transcriptContent": {
-                "company_id": 4742,
-                "event_id": 369370,
+                "companyId": 4742,
+                "eventId": 369370,
                 "version": "1.0.0",
-                "speaker_mapping": [
+                "speakerMapping": [
                     {
                         "speaker": 0,
-                        "speaker_data": {
+                        "speakerData": {
                             "company": "Apple",
                             "name": "Tim Cook",
                             "role": "CEO"
@@ -333,7 +337,7 @@ mod tests {
                     }
                 ],
                 "transcript": {
-                    "number_of_speakers": 15,
+                    "numberOfSpeakers": 15,
                     "text": "Hello everyone...",
                     "paragraphs": []
                 }

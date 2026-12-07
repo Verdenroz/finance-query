@@ -373,7 +373,7 @@ fn top_holdings_flattens_blocks_and_rows_have_frames() {
         "cashPosition": fv(0.01),
         "holdings": [{"symbol": "AAPL"}],
         "equityHoldings": {"priceToEarnings": fv(20.0)},
-        "sectorWeightings": [{"technology": fv(0.3)}]
+        "sectorWeightings": {"technology": fv(0.3)}
     }));
     let df = top.to_dataframe().unwrap();
     let cols = columns(&df);
@@ -436,7 +436,7 @@ fn record_frames() {
 #[test]
 fn transcript_segment_frames() {
     let words: Vec<Word> = parse(json!([{
-        "word": "a", "punctuated_word": "A", "start": 0.0, "end": 1.0, "confidence": 0.9
+        "word": "a", "punctuatedWord": "A", "start": 0.0, "end": 1.0, "confidence": 0.9
     }]));
     assert_eq!(
         columns(&Word::vec_to_dataframe(&words).unwrap()),
@@ -469,7 +469,7 @@ fn transcript_segment_frames() {
 #[test]
 fn transcript_speaker_and_metadata_frames() {
     let speakers: Vec<SpeakerMapping> = parse(json!([{
-        "speaker": 1, "speaker_data": {"name": "Cook", "role": "CEO"}
+        "speaker": 1, "speakerData": {"name": "Cook", "role": "CEO"}
     }]));
     assert_eq!(
         columns(&SpeakerMapping::vec_to_dataframe(&speakers).unwrap()),
@@ -728,9 +728,9 @@ fn risk_overview_category_wrapper_exposes_its_rows() {
 fn transcript_wrappers_nest_speakers_and_paragraphs() {
     let transcript: Transcript = parse(json!({
         "transcriptContent": {
-            "company_id": 1,
-            "event_id": 2,
-            "speaker_mapping": [{"speaker": 1, "speaker_data": {"name": "Cook"}}],
+            "companyId": 1,
+            "eventId": 2,
+            "speakerMapping": [{"speaker": 1, "speakerData": {"name": "Cook"}}],
             "transcript": {"paragraphs": [{"speaker": 1, "text": "Hi."}, {"speaker": 2, "text": "Bye."}]}
         },
         "transcriptMetadata": {
