@@ -7065,7 +7065,7 @@ components:
         - charts
         - errors
     GqlCoinQuote:
-      description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,\nwhich has no serde rename of its own (plain snake_case JSON keys) — must\nnot rename for deserialization either, even though GraphQL field names\nare camelCase."
+      description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`."
       type: object
       properties:
         changePercent24h:
@@ -7145,7 +7145,7 @@ components:
       required:
         - symbol
     GqlCompanyProfile:
-      description: "Mirrors `finance_query::CompanyProfile`, which has no serde rename of its\nown — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::CompanyProfile`."
       type: object
       properties:
         active:
@@ -7188,7 +7188,7 @@ components:
         symbol:
           type: string
     GqlCongressionalTrade:
-      description: "Mirrors `finance_query::CongressionalTrade`, which has no serde rename of\nits own — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::CongressionalTrade`."
       type: object
       properties:
         amount:
@@ -7811,7 +7811,7 @@ components:
           type: number
           format: double
     GqlFailToDeliver:
-      description: "Mirrors `finance_query::FailToDeliver`, which has no serde rename of its\nown — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::FailToDeliver`."
       type: object
       properties:
         date:
@@ -7859,7 +7859,7 @@ components:
         - url
         - source
     GqlFibonacciLevels:
-      description: "Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde\nrename of its own (plain snake_case keys)."
+      description: "Mirrors `finance_query::indicators::FibonacciLevels`."
       type: object
       properties:
         level236:
@@ -9861,7 +9861,7 @@ components:
         symbol:
           type: string
     GqlRecommendation:
-      description: "Similar-stock recommendations for one symbol, mirroring\n`finance_query::Recommendation`, which has no serde rename of its own\n(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps\ndeserialization accepting those keys while `rename_all` documents the\ncamelCase names GraphQL actually puts on the wire."
+      description: "Similar-stock recommendations for one symbol, mirroring\n`finance_query::Recommendation`."
       type: object
       properties:
         providerId:
@@ -11086,7 +11086,7 @@ components:
       required:
         - date
     GqlTrendingCoin:
-      description: "Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
+      description: "Mirrors `finance_query::coingecko::TrendingCoin`."
       type: object
       properties:
         id:
@@ -11192,7 +11192,7 @@ components:
         - end
         - confidence
     GqlZigZagPoint:
-      description: "Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde\nrename of its own (plain snake_case keys)."
+      description: "Mirrors `finance_query::indicators::ZigZagPoint`."
       type: object
       properties:
         index:

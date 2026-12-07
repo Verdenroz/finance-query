@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- CamelCase JSON for remaining models (#993)
+- CamelCase JSON for every public model (#991)
 - Name coingecko and defillama features after the provider (#990)
 - Rename Polygon to Massive (#989)
 - Finish typing FinanceError for 4.0 (#984)
@@ -146,6 +148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Trim provider residue from base (#992)
 - Post-split hygiene, stale allows and unused deps (#987)
 - Decouple the Yahoo crate from EDGAR (#983)
 - Pre-tag CI wiring and doc text cleanup (#981)
@@ -1266,6 +1269,7 @@ CHANGED  finance_query::EconomicSeries (signature)
 CHANGED  finance_query::EconomicSeriesMatch (body)
 CHANGED  finance_query::EdgarFiling (body)
 CHANGED  finance_query::EdgarFilings (body)
+CHANGED  finance_query::EdgarSearchHit (body)
 CHANGED  finance_query::EdgarSearchSource (signature)
 CHANGED  finance_query::EdgarSubmissions (body)
 CHANGED  finance_query::EmployeeCount (body)
