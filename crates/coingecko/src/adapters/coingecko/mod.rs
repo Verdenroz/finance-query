@@ -14,12 +14,12 @@
 //! // Top 10 coins by market cap in USD
 //! let top = crypto::coins("usd", 10).await?;
 //! for coin in &top {
-//!     println!("{}: ${:.2}", coin.symbol, coin.current_price.unwrap_or(0.0));
+//!     println!("{}: ${:.2}", coin.symbol, coin.price.unwrap_or(0.0));
 //! }
 //!
 //! // Single coin by CoinGecko ID
 //! let btc = crypto::coin("bitcoin", "usd").await?;
-//! println!("BTC: ${:.2}", btc.current_price.unwrap_or(0.0));
+//! println!("BTC: ${:.2}", btc.price.unwrap_or(0.0));
 //! # Ok(())
 //! # }
 //! ```
@@ -104,11 +104,11 @@ pub async fn fetch_crypto_quote_response(
         id: quote.id,
         symbol: quote.symbol,
         name: quote.name,
-        price: quote.current_price,
+        price: quote.price,
         market_cap: quote.market_cap,
-        volume_24h: quote.total_volume,
+        volume_24h: quote.volume_24h,
         change_24h: None,
-        change_percent_24h: quote.price_change_percentage_24h,
+        change_percent_24h: quote.change_percent_24h,
         high_24h: None,
         low_24h: None,
         circulating_supply: quote.circulating_supply,
@@ -142,7 +142,7 @@ fn to_global_crypto_stats(data: models::GlobalDataDTO) -> crate::models::crypto:
         total_volume_usd: data.total_volume.get("usd").copied(),
         btc_dominance: data.market_cap_percentage.get("btc").copied(),
         eth_dominance: data.market_cap_percentage.get("eth").copied(),
-        market_cap_change_percentage_24h_usd: data.market_cap_change_percentage_24h_usd,
+        market_cap_change_percent_24h_usd: data.market_cap_change_percentage_24h_usd,
     })
 }
 
@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(stats.total_volume_usd, Some(100_000_000_000.0));
         assert_eq!(stats.btc_dominance, Some(45.2));
         assert_eq!(stats.eth_dominance, Some(18.1));
-        assert_eq!(stats.market_cap_change_percentage_24h_usd, Some(0.64));
+        assert_eq!(stats.market_cap_change_percent_24h_usd, Some(0.64));
     }
 
     #[test]

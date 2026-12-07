@@ -18,10 +18,12 @@ pub struct GqlCoinQuote {
     pub id: String,
     pub symbol: String,
     pub name: String,
-    pub current_price: Option<f64>,
+    pub price: Option<f64>,
     pub market_cap: Option<f64>,
-    pub price_change_percentage_24h: Option<f64>,
-    pub total_volume: Option<f64>,
+    #[graphql(name = "changePercent24h")]
+    pub change_percent_24h: Option<f64>,
+    #[graphql(name = "volume24h")]
+    pub volume_24h: Option<f64>,
     pub circulating_supply: Option<f64>,
     pub image: Option<String>,
     pub market_cap_rank: Option<u32>,
@@ -72,7 +74,8 @@ pub struct GqlGlobalCryptoStats {
     pub total_volume_usd: Option<f64>,
     pub btc_dominance: Option<f64>,
     pub eth_dominance: Option<f64>,
-    pub market_cap_change_percentage_24h_usd: Option<f64>,
+    #[graphql(name = "marketCapChangePercent24hUsd")]
+    pub market_cap_change_percent_24h_usd: Option<f64>,
 }
 
 /// One chain's share of a protocol's TVL.

@@ -5,6 +5,7 @@
 
 mod cik;
 mod company_facts;
+mod enums;
 pub mod filing_index;
 mod full_text;
 mod ownership;
@@ -15,6 +16,7 @@ mod submissions;
 
 pub use cik::CikEntry;
 pub use company_facts::{CompanyFacts, FactConcept, FactUnit, FactsByTaxonomy};
+pub use enums::{AcquiredDisposed, ShareType, TradeType, TransactionCode};
 pub use filing_index::EdgarFilingIndex;
 pub use full_text::{FilingSearchFilters, FilingSearchHit};
 pub use ownership::{CongressionalTrade, FailToDeliver, InsiderTrade, InstitutionalHolding};

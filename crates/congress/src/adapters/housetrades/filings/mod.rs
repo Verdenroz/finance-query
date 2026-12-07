@@ -117,6 +117,7 @@ pub(crate) async fn fetch_congressional_trades_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::filings::TradeType;
 
     /// Values in these assertions were read off the filings themselves, not
     /// captured from this extractor.
@@ -149,7 +150,7 @@ mod tests {
         assert_eq!(symbols, ["CCK", "DHR", "FIS", "FIS", "GPN", "JPM"]);
 
         assert_eq!(rows[0].asset_description, "Crown Holdings, Inc.");
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Purchase));
         assert_eq!(rows[0].transaction_date.as_deref(), Some("2023-04-19"));
         assert_eq!(rows[0].amount.as_deref(), Some("$1,001 - $15,000"));
     }
@@ -161,7 +162,7 @@ mod tests {
             rows[2].asset_description,
             "Fidelity National Information Services, Inc."
         );
-        assert_eq!(rows[2].trade_type.as_deref(), Some("Sale"));
+        assert_eq!(rows[2].trade_type, Some(TradeType::Sale));
         assert_eq!(rows[2].transaction_date.as_deref(), Some("2023-05-04"));
     }
 
@@ -171,7 +172,7 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].asset_description, "MAI Managed");
         assert_eq!(rows[0].symbol, None);
-        assert_eq!(rows[0].trade_type.as_deref(), Some("Sale"));
+        assert_eq!(rows[0].trade_type, Some(TradeType::Sale));
         assert_eq!(rows[0].transaction_date.as_deref(), Some("2025-01-10"));
         assert_eq!(rows[0].amount.as_deref(), Some("$50,001 - $100,000"));
     }

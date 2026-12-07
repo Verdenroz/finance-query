@@ -8,9 +8,10 @@ use std::time::Duration;
 use reqwest::{Client, StatusCode};
 use tracing::debug;
 
-use super::models::{CoinQuote, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
+use super::models::{CoinQuoteDTO, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
 use crate::adapters::common::keyless_http_client;
 use crate::error::{FinanceError, Result};
+use crate::models::crypto::CoinQuote;
 use crate::providers::Provider;
 use crate::rate_limiter::RateLimiter;
 
@@ -55,7 +56,8 @@ impl CoinGeckoClient {
         debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
-        Ok(resp.json().await?)
+        let list: Vec<CoinQuoteDTO> = resp.json().await?;
+        Ok(list.into_iter().map(CoinQuote::from).collect())
     }
 
     /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
@@ -70,12 +72,14 @@ impl CoinGeckoClient {
         debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
-        let mut list: Vec<CoinQuote> = resp.json().await?;
+        let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
-        list.pop().ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(id.to_string()),
-            context: format!("CoinGecko returned no coin for id '{id}'"),
-        })
+        list.pop()
+            .map(CoinQuote::from)
+            .ok_or_else(|| FinanceError::SymbolNotFound {
+                symbol: Some(id.to_string()),
+                context: format!("CoinGecko returned no coin for id '{id}'"),
+            })
     }
 
     /// Fetch OHLC candles for a coin.

@@ -107,7 +107,7 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
         last_name: Some(entry.last_name.clone()),
         office: Some("Senate".to_string()),
         district: None,
-        trade_type: tx.trade_type,
+        trade_type: tx.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
         amount_high,
         amount: tx.amount,

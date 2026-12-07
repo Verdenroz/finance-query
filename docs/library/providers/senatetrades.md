@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{} {}: {} {} on {}",
             trade.office.as_deref().unwrap_or("?"),
             trade.last_name.as_deref().unwrap_or("?"),
-            trade.trade_type.as_deref().unwrap_or("?"),
+            trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
             trade.transaction_date.as_deref().unwrap_or("?")
         );
@@ -66,7 +66,8 @@ The browser session is not pooled: each call to `congressional_trades()` launche
 | `first_name` / `last_name` | From the search results table |
 | `office` | Always `"Senate"` for this adapter |
 | `district` | Always `None`; senators represent a whole state |
-| `trade_type` / `amount` / `asset_description` | Read directly from the report's transaction table |
+| `trade_type` | `Purchase`, `Sale`, `SaleFull`, `SalePartial`, or `Exchange`, from the transaction table's type column |
+| `amount` / `asset_description` | Read directly from the report's transaction table |
 | `amount_low` / `amount_high` | Dollar bounds parsed from `amount`; `amount_high` is `None` for an `"Over ..."` range |
 | `transaction_date` / `disclosure_date` | `YYYY-MM-DD` |
 | `link` | Direct URL to the source report page |

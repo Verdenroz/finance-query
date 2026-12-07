@@ -5,6 +5,8 @@
 //! compile unconditionally; provider-specific capabilities are gated behind
 //! the corresponding feature flag.
 
+pub(crate) mod wire_enum;
+
 // ── Format type parameter ──────────────────────────────────────────────────
 pub mod format;
 

@@ -490,12 +490,12 @@ async fn all_routed_polygon_endpoints_return_populated_data() {
         "fetch_share_float_response",
         fundamentals::fetch_share_float_response("AAPL"),
         |f| {
-            number(f.float_shares, "float_shares")?;
+            number(f.float_shares.map(|v| v as f64), "float_shares")?;
             number(f.float_percent, "float_percent")?;
             // Massive reports no shares-outstanding figure, so this route must
             // leave it null rather than deriving one.
-            if f.outstanding_shares.is_some() {
-                return Err("outstanding_shares is populated but unreported upstream".to_string());
+            if f.shares_outstanding.is_some() {
+                return Err("shares_outstanding is populated but unreported upstream".to_string());
             }
             text(f.date.as_deref(), "date")
         },

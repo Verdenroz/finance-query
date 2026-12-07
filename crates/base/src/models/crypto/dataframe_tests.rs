@@ -42,10 +42,10 @@ fn coingecko_frames() {
             "id:str",
             "symbol:str",
             "name:str",
-            "current_price:f64",
+            "price:f64",
             "market_cap:f64",
-            "price_change_percentage_24h:f64",
-            "total_volume:f64",
+            "change_percent_24h:f64",
+            "volume_24h:f64",
             "circulating_supply:f64",
             "image:str",
             "market_cap_rank:u32",
@@ -75,7 +75,7 @@ fn coingecko_frames() {
             "total_volume_usd:f64",
             "btc_dominance:f64",
             "eth_dominance:f64",
-            "market_cap_change_percentage_24h_usd:f64",
+            "market_cap_change_percent_24h_usd:f64",
         ]
     );
 }

@@ -108,10 +108,10 @@ fn roundtrip_coin_quote_keeps_every_field() {
         "id": "bitcoin",
         "symbol": "BTC",
         "name": "Bitcoin",
-        "current_price": 96_500.25,
+        "price": 96_500.25,
         "market_cap": 1_910_000_000_000.0_f64,
-        "price_change_percentage_24h": -1.75,
-        "total_volume": 42_000_000_000.0_f64,
+        "change_percent_24h": -1.75,
+        "volume_24h": 42_000_000_000.0_f64,
         "circulating_supply": 19_800_000.0_f64,
         "image": "https://example.invalid/btc.png",
         "market_cap_rank": 1,
@@ -120,10 +120,10 @@ fn roundtrip_coin_quote_keeps_every_field() {
     assert_eq!(quote.id, "bitcoin");
     assert_eq!(quote.symbol, "BTC");
     assert_eq!(quote.name, "Bitcoin");
-    assert_eq!(quote.current_price, Some(96_500.25));
+    assert_eq!(quote.price, Some(96_500.25));
     assert_eq!(quote.market_cap, Some(1_910_000_000_000.0));
-    assert_eq!(quote.price_change_percentage_24h, Some(-1.75));
-    assert_eq!(quote.total_volume, Some(42_000_000_000.0));
+    assert_eq!(quote.change_percent_24h, Some(-1.75));
+    assert_eq!(quote.volume_24h, Some(42_000_000_000.0));
     assert_eq!(quote.circulating_supply, Some(19_800_000.0));
     assert_eq!(
         quote.image.as_deref(),
@@ -141,7 +141,7 @@ fn roundtrip_global_crypto_stats_keeps_every_field() {
         "total_volume_usd": 155_000_000_000.0_f64,
         "btc_dominance": 56.25,
         "eth_dominance": 12.5,
-        "market_cap_change_percentage_24h_usd": -0.85,
+        "market_cap_change_percent_24h_usd": -0.85,
     }));
 
     assert_eq!(stats.active_cryptocurrencies, Some(17_432));
@@ -150,7 +150,7 @@ fn roundtrip_global_crypto_stats_keeps_every_field() {
     assert_eq!(stats.total_volume_usd, Some(155_000_000_000.0));
     assert_eq!(stats.btc_dominance, Some(56.25));
     assert_eq!(stats.eth_dominance, Some(12.5));
-    assert_eq!(stats.market_cap_change_percentage_24h_usd, Some(-0.85));
+    assert_eq!(stats.market_cap_change_percent_24h_usd, Some(-0.85));
 }
 
 #[test]
@@ -194,8 +194,8 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "cftcContractMarketCode: String!",
         // async-graphql capitalises the digit-led segment; serde's camelCase
         // would leave it as `...24h` / `...24hUsd`.
-        "priceChangePercentage24H: Float",
-        "marketCapChangePercentage24HUsd: Float",
+        "changePercent24h: Float",
+        "marketCapChangePercent24hUsd: Float",
         // Named explicitly so the wire matches the library's serde keys.
         "averageDailyVolume3m: JSON",
         "averageDailyVolume10d: JSON",

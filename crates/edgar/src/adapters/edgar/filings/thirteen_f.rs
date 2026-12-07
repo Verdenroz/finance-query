@@ -8,6 +8,7 @@ use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
 use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::filings::InstitutionalHolding;
+use crate::streaming::OptionType;
 
 /// Forms carrying an information table. `13F-NT` (notice) never does.
 const HOLDINGS_FORMS: [&str; 2] = ["13F-HR", "13F-HR/A"];
@@ -23,8 +24,16 @@ fn info_table_to_holding(
         cusip: row.text_at(&["cusip"]),
         value: row.number_at(&["value"]),
         shares: row.number_at(&["shrsOrPrnAmt", "sshPrnamt"]),
-        share_type: row.text_at(&["shrsOrPrnAmt", "sshPrnamtType"]),
-        put_call: row.text_at(&["putCall"]),
+        share_type: row
+            .text_at(&["shrsOrPrnAmt", "sshPrnamtType"])
+            .and_then(|t| t.parse().ok()),
+        put_call: row.text_at(&["putCall"]).and_then(|p| {
+            match p.to_ascii_uppercase().as_str() {
+                "CALL" => Some(OptionType::Call),
+                "PUT" => Some(OptionType::Put),
+                _ => None,
+            }
+        }),
         investment_discretion: row.text_at(&["investmentDiscretion"]),
         voting_sole: row.number_at(&["votingAuthority", "Sole"]),
         voting_shared: row.number_at(&["votingAuthority", "Shared"]),
@@ -121,6 +130,7 @@ pub async fn fetch_institutional_holdings_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::filings::ShareType;
 
     const TABLE: &[u8] = br#"<?xml version="1.0"?>
     <informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
@@ -158,7 +168,7 @@ mod tests {
         assert_eq!(rows[0].cusip.as_deref(), Some("037833100"));
         assert_eq!(rows[0].value, Some(174_346_000.0));
         assert_eq!(rows[0].shares, Some(915_560_382.0));
-        assert_eq!(rows[0].share_type.as_deref(), Some("SH"));
+        assert_eq!(rows[0].share_type, Some(ShareType::Shares));
         assert_eq!(rows[0].investment_discretion.as_deref(), Some("DFND"));
         assert_eq!(rows[0].voting_sole, Some(915_560_382.0));
         assert_eq!(rows[0].report_date.as_deref(), Some("2024-03-31"));
@@ -171,7 +181,7 @@ mod tests {
     #[test]
     fn carries_option_and_shared_voting_details() {
         let rows = parse_information_table(TABLE, None, None).unwrap();
-        assert_eq!(rows[1].put_call.as_deref(), Some("CALL"));
+        assert_eq!(rows[1].put_call, Some(OptionType::Call));
         assert_eq!(rows[1].voting_shared, Some(400_000_000.0));
         assert_eq!(rows[1].voting_sole, Some(0.0));
         assert_eq!(rows[1].investment_discretion, None);
