@@ -72,7 +72,7 @@ fn doc_block_line_1019() {
     use finance_query::EdgarSearchSource;
 
     let hit: EdgarSearchSource = serde_json::from_str(
-        r#"{"form": "10-K", "ciks": ["0000320193"], "display_names": ["Apple Inc. (AAPL)"]}"#,
+        r#"{"form": "10-K", "ciks": ["0000320193"], "displayNames": ["Apple Inc. (AAPL)"]}"#,
     )
     .unwrap();
 
