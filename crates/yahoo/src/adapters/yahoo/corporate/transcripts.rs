@@ -3,6 +3,7 @@
 //! Fetches earnings call transcripts from Yahoo Finance.
 //! Supports fetching by symbol with optional quarter/year filters.
 
+use super::transcript_wire::TranscriptDTO;
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::wire::QuoteTypeResponse;
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
@@ -29,7 +30,7 @@ pub(crate) async fn fetch(
     ];
 
     let response = client.request_with_params(url, &params).await?;
-    Ok(response.json().await?)
+    Ok(response.json::<TranscriptDTO>().await?.into())
 }
 
 /// Get the quartr_id (company ID) for a symbol
