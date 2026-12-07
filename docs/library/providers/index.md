@@ -20,10 +20,10 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 | Provider | Feature flag | Free tier | Env var |
 |----------|-------------|-----------|---------|
 | **Yahoo Finance** | *(always available)* | Keyless | — |
-| **Polygon.io** | `polygon` | 5 req/sec | `POLYGON_API_KEY` |
+| **Massive** | `massive` | 5 req/sec | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
 | **FMP** | `fmp` | 250 req/day | `FMP_API_KEY` |
 | **Alpha Vantage** | `alphavantage` | 25 req/day | `ALPHAVANTAGE_API_KEY` |
-| **CoinGecko** | `crypto` | 30 req/min | *(keyless)* |
+| **CoinGecko** | `coingecko` | 30 req/min | *(keyless)* |
 | **FRED** | `fred` | 120 req/min | `FRED_API_KEY` |
 | **World Bank** | `worldbank` | Keyless | *(keyless)* |
 | **US Treasury FiscalData** | `fiscaldata` | Keyless | *(keyless)* |
@@ -33,7 +33,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 | **Kraken** | `kraken` | Keyless | *(keyless)* |
 | **FINRA** | `finra` | Keyless (non-commercial) | *(keyless)* |
 | OpenFIGI *(not provider-routed)* | `openfigi` | Keyless 25 req/min | `OPENFIGI_API_KEY` *(optional)* |
-| **DefiLlama** | `defi` | Keyless | *(keyless)* |
+| **DefiLlama** | `defillama` | Keyless | *(keyless)* |
 | **GDELT DOC 2.0** | `gdelt` | Keyless (~1 req/5s) | *(keyless)* |
 | **CFTC** | `cftc` | Keyless | *(keyless)* |
 | **Congressional Trades (House/Senate)** | `housetrades` and/or `senatetrades` | Keyless | *(keyless)* |
@@ -48,7 +48,7 @@ Yahoo Finance is always available with no configuration. All others are opt-in v
 
 ```toml
 [dependencies]
-finance-query = { version = "3", features = ["polygon", "fmp"] }
+finance-query = { version = "3", features = ["massive", "fmp"] }
 ```
 
 ## Provider Initialization
@@ -56,7 +56,7 @@ finance-query = { version = "3", features = ["polygon", "fmp"] }
 API keys are read from environment variables automatically during `build()`. No manual init calls are needed:
 
 ```bash
-export POLYGON_API_KEY="your-polygon-key"
+export MASSIVE_API_KEY="your-massive-key"
 export FMP_API_KEY="your-fmp-key"
 export ALPHAVANTAGE_API_KEY="your-av-key"
 export FRED_API_KEY="your-fred-key"
@@ -75,12 +75,12 @@ use finance_query::{Capability, Fetch, Provider, Providers};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        // Route quotes to Polygon first, Yahoo as fallback
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        // Route quotes to Massive first, Yahoo as fallback
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         // Route fundamentals to FMP first, Yahoo as fallback
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
-        // Route corporate (news, recommendations) to Polygon only
-        .route(Capability::CORPORATE, [Provider::Polygon])
+        // Route corporate (news, recommendations) to Massive only
+        .route(Capability::CORPORATE, [Provider::Massive])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
@@ -168,22 +168,22 @@ default provider = Yahoo
 Edgar.as_str()   = "edgar"
 ```
 
-```rust no_run feature=polygon covers=finance_query::Fetch
+```rust no_run feature=massive covers=finance_query::Fetch
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Sequential: try Polygon, then Yahoo if Polygon fails
+    // Sequential: try Massive, then Yahoo if Massive fails
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
     let ticker = providers.ticker("AAPL").build().await?;
 
-    // Parallel: race Polygon against Yahoo, use whichever responds first
+    // Parallel: race Massive against Yahoo, use whichever responds first
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Parallel)
         .build()
         .await?;
@@ -234,7 +234,7 @@ for provider in Provider::all() {
 | Provider | Capabilities |
 |----------|--------------|
 | `yahoo` | quote, chart, fundamentals, corporate, options, discovery, calendar, market, indices, futures, commodities |
-| `polygon` | quote, chart, fundamentals, corporate, options, discovery, crypto, economic, calendar, forex, indices, futures, filings |
+| `massive` | quote, chart, fundamentals, corporate, options, discovery, crypto, economic, calendar, forex, indices, futures, filings |
 | `fmp` | quote, chart, fundamentals, corporate, discovery, crypto, calendar, market, forex, indices, commodities, filings |
 | `alphavantage` | quote, chart, fundamentals, corporate, options, discovery, crypto, economic, calendar, market, forex, commodities, filings |
 | `coingecko` | chart, discovery, crypto |
@@ -290,14 +290,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Four handles are market-wide rather than symbol-scoped, so their factories take
 no argument. `market()` and `snapshot()` are always available (movers are served
 keylessly from Yahoo's screeners); `discovery()` and `calendar()` require at
-least one of the `fmp`, `polygon`, or `alphavantage` features:
+least one of the `fmp`, `massive`, or `alphavantage` features:
 
 ```rust,ignore
 let disco = providers.discovery();   // → Discovery: symbol search, reference data, screeners
 let cal   = providers.calendar();    // → MarketCalendar: earnings/IPO/dividend/split/economic calendars
 let mkt   = providers.market();      // → Market: sector performance, movers
 let snap  = providers.snapshot();    // → Snapshot: cross-market watchlist snapshots
-let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro series (needs fred/alphavantage/polygon)
+let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro series (needs fred/alphavantage/massive)
 ```
 
 ### Domain Handle Methods
@@ -321,7 +321,7 @@ let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro ser
 (`"AAPL"`, `"X:BTCUSD"`, `"I:SPX"`, `"C:EURUSD"`, `"O:NCLH221014C00005000"`) and
 answers them in a single request — one rate-limit unit instead of one per asset
 class. Symbols the provider cannot resolve come back as rows with `error` set,
-so the result stays aligned with the request. Polygon (max 250 symbols) is
+so the result stays aligned with the request. Massive (max 250 symbols) is
 currently the only provider whose snapshot endpoint spans markets.
 
 All chart-capable handles route through `Capability::CHART` (Yahoo by default) and cache per `(symbol, interval, range)` when `.cache(ttl)` is set. `history(range)` is sugar for `chart(range.default_interval(), range)`. The handle's identifier is passed to the chart route as-is, so it must be a chart-route symbol (e.g. `^GSPC`, `NQ=F`, `GC=F`); `CryptoCoin` builds `"{ID}-{VS}"` (e.g. `"BTC-USD"`), which resolves on Yahoo only for ticker-style ids.
@@ -344,13 +344,13 @@ With the `indicators` / `risk` features, every chart-capable handle also exposes
 
 [`Tickers`](../tickers.md) supports the same multi-provider configuration as `Ticker`. Routing is configured through `Providers::builder()` and passed to `Tickers` via `providers.tickers()`:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
@@ -366,7 +366,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Provider | Documentation |
 |----------|--------------|
-| Polygon.io | [Polygon.io](polygon.md) |
+| Massive | [Massive](massive.md) |
 | FMP | [Financial Modeling Prep](fmp.md) |
 | Alpha Vantage | [Alpha Vantage](alphavantage.md) |
 | CoinGecko | [Crypto (CoinGecko)](coingecko.md) |

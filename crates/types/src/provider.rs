@@ -14,17 +14,17 @@ pub enum Provider {
     #[default]
     /// Yahoo Finance (always available).
     Yahoo,
-    /// Polygon.io (requires `polygon` feature).
-    #[cfg(feature = "polygon")]
-    Polygon,
+    /// Massive, formerly Polygon.io (requires `massive` feature).
+    #[cfg(feature = "massive")]
+    Massive,
     /// Financial Modeling Prep (requires `fmp` feature).
     #[cfg(feature = "fmp")]
     Fmp,
     /// Alpha Vantage (requires `alphavantage` feature).
     #[cfg(feature = "alphavantage")]
     AlphaVantage,
-    /// CoinGecko cryptocurrency data (requires `crypto` feature).
-    #[cfg(feature = "crypto")]
+    /// CoinGecko cryptocurrency data (requires `coingecko` feature).
+    #[cfg(feature = "coingecko")]
     CoinGecko,
     /// FRED economic data (requires `fred` feature).
     #[cfg(feature = "fred")]
@@ -51,8 +51,8 @@ pub enum Provider {
     /// FINRA daily short-sale volume (requires `finra` feature, keyless).
     #[cfg(feature = "finra")]
     Finra,
-    /// DefiLlama DeFi TVL data (requires `defi` feature, keyless).
-    #[cfg(feature = "defi")]
+    /// DefiLlama DeFi TVL data (requires `defillama` feature, keyless).
+    #[cfg(feature = "defillama")]
     DefiLlama,
     /// GDELT DOC 2.0 global news search (requires `gdelt` feature, keyless).
     #[cfg(feature = "gdelt")]
@@ -101,13 +101,13 @@ impl Provider {
     pub fn from_id_str(s: &str) -> Option<Self> {
         match s {
             "yahoo" => Some(Self::Yahoo),
-            #[cfg(feature = "polygon")]
-            "polygon" => Some(Self::Polygon),
+            #[cfg(feature = "massive")]
+            "massive" | "polygon" => Some(Self::Massive),
             #[cfg(feature = "fmp")]
             "fmp" => Some(Self::Fmp),
             #[cfg(feature = "alphavantage")]
             "alphavantage" => Some(Self::AlphaVantage),
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             "coingecko" => Some(Self::CoinGecko),
             #[cfg(feature = "fred")]
             "fred" => Some(Self::Fred),
@@ -125,7 +125,7 @@ impl Provider {
             "kraken" => Some(Self::Kraken),
             #[cfg(feature = "finra")]
             "finra" => Some(Self::Finra),
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             "defillama" => Some(Self::DefiLlama),
             #[cfg(feature = "gdelt")]
             "gdelt" => Some(Self::Gdelt),
@@ -156,13 +156,13 @@ impl Provider {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Yahoo => "yahoo",
-            #[cfg(feature = "polygon")]
-            Self::Polygon => "polygon",
+            #[cfg(feature = "massive")]
+            Self::Massive => "massive",
             #[cfg(feature = "fmp")]
             Self::Fmp => "fmp",
             #[cfg(feature = "alphavantage")]
             Self::AlphaVantage => "alphavantage",
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => "coingecko",
             #[cfg(feature = "fred")]
             Self::Fred => "fred",
@@ -180,7 +180,7 @@ impl Provider {
             Self::Kraken => "kraken",
             #[cfg(feature = "finra")]
             Self::Finra => "finra",
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => "defillama",
             #[cfg(feature = "gdelt")]
             Self::Gdelt => "gdelt",
@@ -201,13 +201,13 @@ impl Provider {
 
     pub(crate) const BUILT_IN: &'static [Self] = &[
         Self::Yahoo,
-        #[cfg(feature = "polygon")]
-        Self::Polygon,
+        #[cfg(feature = "massive")]
+        Self::Massive,
         #[cfg(feature = "fmp")]
         Self::Fmp,
         #[cfg(feature = "alphavantage")]
         Self::AlphaVantage,
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Self::CoinGecko,
         #[cfg(feature = "fred")]
         Self::Fred,
@@ -225,7 +225,7 @@ impl Provider {
         Self::Kraken,
         #[cfg(feature = "finra")]
         Self::Finra,
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Self::DefiLlama,
         #[cfg(feature = "gdelt")]
         Self::Gdelt,
@@ -272,8 +272,8 @@ impl Provider {
                     | Capability::FUTURES
                     | Capability::COMMODITIES
             }
-            #[cfg(feature = "polygon")]
-            Self::Polygon => {
+            #[cfg(feature = "massive")]
+            Self::Massive => {
                 Capability::QUOTE
                     | Capability::CHART
                     | Capability::FUNDAMENTALS
@@ -319,7 +319,7 @@ impl Provider {
                     | Capability::COMMODITIES
                     | Capability::FILINGS
             }
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => Capability::CHART | Capability::DISCOVERY | Capability::CRYPTO,
             #[cfg(feature = "fred")]
             Self::Fred => Capability::ECONOMIC | Capability::CALENDAR,
@@ -337,7 +337,7 @@ impl Provider {
             Self::Kraken => Capability::CHART | Capability::CRYPTO,
             #[cfg(feature = "finra")]
             Self::Finra => Capability::FUNDAMENTALS,
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => Capability::CRYPTO,
             #[cfg(feature = "gdelt")]
             Self::Gdelt => Capability::CORPORATE | Capability::CRYPTO | Capability::FOREX,
@@ -455,7 +455,7 @@ impl crate::FrameEnum for Provider {
 
     const VARIANTS: &'static [&'static str] = &[
         "yahoo",
-        "polygon",
+        "massive",
         "fmp",
         "alphavantage",
         "coingecko",

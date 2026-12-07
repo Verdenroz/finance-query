@@ -1,7 +1,7 @@
 //! Sectioned filing text and risk-factor models.
 //!
 //! Served through the [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
-//! route by EDGAR (best-effort HTML section extraction, keyless) or Polygon.
+//! route by EDGAR (best-effort HTML section extraction, keyless) or Massive.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

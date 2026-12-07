@@ -3,24 +3,24 @@
 #![allow(unused)]
 
 // line 13
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[test]
 fn doc_block_line_13() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 }
 
 // line 19: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_19() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Top 10 coins in USD
-        let top = crypto::coins("usd", 10).await?;
+        let top = coingecko::coins("usd", 10).await?;
 
         for coin in &top {
             let price   = coin.price.unwrap_or(0.0);
@@ -33,19 +33,19 @@ fn doc_block_line_19() {
 }
 
 // line 45: compile-only (no_run)
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_45() {
-    use finance_query::crypto;
+    use finance_query::coingecko;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Look up by CoinGecko ID
-        let btc = crypto::coin("bitcoin", "usd").await?;
+        let btc = coingecko::coin("bitcoin", "usd").await?;
         println!("Bitcoin: ${:.2}", btc.price.unwrap_or(0.0));
 
-        let eth = crypto::coin("ethereum", "usd").await?;
+        let eth = coingecko::coin("ethereum", "usd").await?;
         let mktcap = eth.market_cap.unwrap_or(0.0);
         println!("Ethereum market cap: ${:.2}B", mktcap / 1e9);
         Ok(())

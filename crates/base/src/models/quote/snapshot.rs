@@ -1,7 +1,7 @@
 //! Cross-market snapshot model.
 //!
 //! Served through the [`Capability::QUOTE`](finance_query_types::Capability::QUOTE) route by
-//! providers whose snapshot endpoint spans asset classes; Polygon is currently
+//! providers whose snapshot endpoint spans asset classes; Massive is currently
 //! the only one. A single request can mix equities, options contracts, FX
 //! pairs, crypto pairs, and indices — see
 //! `Providers::snapshot`.

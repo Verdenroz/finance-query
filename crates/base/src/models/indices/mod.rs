@@ -1,7 +1,7 @@
 //! Stock market index data models.
 //!
 //! Canonical public types for index quotes and constituents,
-//! shared across Polygon and FMP providers.
+//! shared across Massive and FMP providers.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

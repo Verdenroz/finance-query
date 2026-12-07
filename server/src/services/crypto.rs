@@ -15,7 +15,7 @@ pub async fn get_coins(cache: &Cache, vs_currency: &str, count: usize) -> Servic
             cache::ttl::QUOTES,
             cache::is_market_open(),
             || async move {
-                let coins = finance_query::crypto::coins(&vs, count).await?;
+                let coins = finance_query::coingecko::coins(&vs, count).await?;
                 serde_json::to_value(&coins).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -58,7 +58,7 @@ pub async fn search(cache: &Cache, query: &str, limit: u32) -> ServiceResult {
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::QUOTES, false, || async move {
-            let matches = finance_query::crypto::search(&q, limit).await?;
+            let matches = finance_query::coingecko::search(&q, limit).await?;
             serde_json::to_value(&matches).map_err(|e| Box::new(e) as ServiceError)
         })
         .await
@@ -94,7 +94,7 @@ pub async fn get_coin(cache: &Cache, coin_id: &str, vs_currency: &str) -> Servic
             cache::ttl::QUOTES,
             cache::is_market_open(),
             || async move {
-                let coin = finance_query::crypto::coin(&id, &vs).await?;
+                let coin = finance_query::coingecko::coin(&id, &vs).await?;
                 serde_json::to_value(&coin).map_err(|e| Box::new(e) as ServiceError)
             },
         )

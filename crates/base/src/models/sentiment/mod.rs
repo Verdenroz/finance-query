@@ -1,7 +1,7 @@
 //! Market sentiment models.
 //!
 //! Contains the Fear & Greed Index data from Alternative.me (market-wide gauge)
-//! and per-symbol sentiment from provider news analysis (Polygon, etc.).
+//! and per-symbol sentiment from provider news analysis (Massive, etc.).
 
 pub mod response;
 
@@ -18,7 +18,7 @@ pub use analyze::{aggregate, aggregate_weighted, analyze};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-/// Per-symbol sentiment from provider news analysis (Polygon, etc.).
+/// Per-symbol sentiment from provider news analysis (Massive, etc.).
 ///
 /// Scores range from -1.0 (very negative) to 1.0 (very positive).
 /// Unlike [`FearAndGreed`] (a market-wide 0—100 gauge from Alternative.me),

@@ -1,7 +1,7 @@
 //! Futures market data models.
 //!
 //! Canonical public types for futures contracts and quotes,
-//! shared across Yahoo, Polygon, and other futures data providers.
+//! shared across Yahoo, Massive, and other futures data providers.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

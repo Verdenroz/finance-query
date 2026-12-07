@@ -7,7 +7,7 @@
 
 [Frankfurter](https://frankfurter.dev/) publishes the European Central Bank's daily reference exchange rates over a keyless JSON API — no registration, no API key.
 
-It is the **only keyless `FOREX` route** in the library. Polygon, FMP, and Alpha Vantage all require a key, which meant `providers.forex()` did nothing out of the box; Frankfurter closes the same gap for forex that Yahoo covers for quotes, CoinGecko for crypto, and EDGAR for filings.
+It is the **only keyless `FOREX` route** in the library. Massive, FMP, and Alpha Vantage all require a key, which meant `providers.forex()` did nothing out of the box; Frankfurter closes the same gap for forex that Yahoo covers for quotes, CoinGecko for crypto, and EDGAR for filings.
 
 ## Setup
 
@@ -53,7 +53,7 @@ use finance_query::{Capability, Provider, Providers};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::FOREX, [Provider::Polygon, Provider::Frankfurter])
+        .route(Capability::FOREX, [Provider::Massive, Provider::Frankfurter])
         .build()
         .await?;
     Ok(())

@@ -32,7 +32,7 @@ pub struct Candle {
     /// Adjusted close (if available)
     pub adj_close: Option<f64>,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }

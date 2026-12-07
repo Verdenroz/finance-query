@@ -19,7 +19,7 @@ path = "src/main.rs"
 finance-query = { workspace = true, features = [
     "indicators",
     "fred",
-    "crypto",
+    "coingecko",
     "risk",
     "translation",
     "sentiment",

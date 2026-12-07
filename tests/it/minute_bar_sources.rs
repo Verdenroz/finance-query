@@ -1,4 +1,4 @@
-#![cfg(all(feature = "polygon", feature = "fmp"))]
+#![cfg(all(feature = "massive", feature = "fmp"))]
 
 use finance_query::{
     Capability, FinanceError, Interval, PriceAdjustment, Provider, Providers, StockBarsRequest,
@@ -140,7 +140,7 @@ async fn fmp_refuses_unadjusted_bars_and_rows_outside_the_window() {
 }
 
 #[tokio::test]
-async fn polygon_ticker_changes_follow_a_figi_through_renames() {
+async fn massive_ticker_changes_follow_a_figi_through_renames() {
     let mut server = Server::new_async().await;
     let events = server
         .mock("GET", "/vX/reference/tickers/BBG000MM2P62/events")
@@ -153,7 +153,7 @@ async fn polygon_ticker_changes_follow_a_figi_through_renames() {
         .expect(1)
         .create_async()
         .await;
-    let changes = providers(&server, Provider::Polygon)
+    let changes = providers(&server, Provider::Massive)
         .await
         .discovery()
         .ticker_changes("BBG000MM2P62")
@@ -168,7 +168,7 @@ async fn polygon_ticker_changes_follow_a_figi_through_renames() {
 }
 
 #[tokio::test]
-async fn polygon_plan_window_refusals_are_not_bad_keys() {
+async fn massive_plan_window_refusals_are_not_bad_keys() {
     let mut server = Server::new_async().await;
     let _refused = server
         .mock("GET", Matcher::Regex("^/v2/aggs/".into()))
@@ -187,7 +187,7 @@ async fn polygon_plan_window_refusals_are_not_bad_keys() {
         PriceAdjustment::SplitAdjusted,
     )
     .unwrap();
-    let error = providers(&server, Provider::Polygon)
+    let error = providers(&server, Provider::Massive)
         .await
         .market()
         .stock_bars_page(&request, None)

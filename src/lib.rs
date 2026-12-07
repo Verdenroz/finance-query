@@ -117,16 +117,16 @@ pub mod fmp {
     pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
 }
 
-#[cfg(feature = "polygon")]
-pub mod polygon {
-    //! Massive (formerly Polygon.io) configuration (requires the `polygon`
+#[cfg(feature = "massive")]
+pub mod massive {
+    //! Massive (formerly Polygon.io) configuration (requires the `massive`
     //! feature).
     //!
     //! REST operations route through [`Providers`](crate::Providers) and
-    //! Polygon's real-time channels through
+    //! Massive's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use finance_query_polygon::adapters::polygon::{init, init_with_timeout};
+    pub use finance_query_massive::adapters::massive::{init, init_with_timeout};
 }
 
 #[cfg(feature = "fred")]
@@ -140,9 +140,9 @@ pub mod fred {
     };
 }
 
-#[cfg(feature = "crypto")]
-pub mod crypto {
-    //! CoinGecko cryptocurrency data (requires `crypto` feature).
+#[cfg(feature = "coingecko")]
+pub mod coingecko {
+    //! CoinGecko cryptocurrency data (requires `coingecko` feature).
     //!
     //! Keyless shortcuts, the crypto counterpart to [`finance`](crate::finance).
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
@@ -213,9 +213,9 @@ pub mod openfigi {
     };
 }
 
-#[cfg(feature = "defi")]
-pub mod defi {
-    //! Market-wide DeFi data via DefiLlama (requires `defi` feature, keyless).
+#[cfg(feature = "defillama")]
+pub mod defillama {
+    //! Market-wide DeFi data via DefiLlama (requires `defillama` feature, keyless).
     //!
     //! Chain rankings and stablecoin supplies describe the market as a whole,
     //! not one asset, so there is no symbol handle to hang them off — they sit
@@ -227,9 +227,9 @@ pub mod defi {
     //!
     //! ```no_run
     //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    //! use finance_query::defi;
+    //! use finance_query::defillama;
     //!
-    //! for chain in defi::chains().await?.into_iter().take(5) {
+    //! for chain in defillama::chains().await?.into_iter().take(5) {
     //!     println!("{}: ${:?}", chain.name, chain.tvl);
     //! }
     //! # Ok(())
@@ -307,7 +307,7 @@ pub use domains::Index;
 pub use domains::Snapshot;
 // `Market` is unconditional — its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
-// requiring fmp/polygon/alphavantage.
+// requiring fmp/massive/alphavantage.
 /// Created via [`Providers::market`].
 pub use domains::Market;
 /// Created via [`Providers::calendar`].
@@ -569,8 +569,8 @@ pub mod __bench {
         canonicalize_fmp_cashflow, parse_fmp_daily_chart, parse_fmp_income,
         parse_fmp_intraday_chart, parse_fmp_quote,
     };
-    #[cfg(feature = "polygon")]
-    pub use finance_query_polygon::adapters::polygon::bench::{
+    #[cfg(feature = "massive")]
+    pub use finance_query_massive::adapters::massive::bench::{
         parse_polygon_bars, parse_polygon_income, parse_polygon_quote,
     };
 }

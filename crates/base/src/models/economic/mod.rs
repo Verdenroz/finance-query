@@ -16,7 +16,7 @@ pub use enums::{SeriesFrequency, TreasurySecurityType};
 ///
 /// Obtain via `Providers::economic` then
 /// `.series()`. Supported providers:
-/// Alpha Vantage, Polygon, FRED.
+/// Alpha Vantage, Massive, FRED.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

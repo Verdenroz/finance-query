@@ -250,8 +250,8 @@ fn scanner_flags_provider_features() {
         ["fmp"]
     );
     assert_eq!(
-        provider_features_in("#[cfg(any(test, not(feature = \"crypto\")))]\nfn f() {}"),
-        ["crypto"]
+        provider_features_in("#[cfg(any(test, not(feature = \"coingecko\")))]\nfn f() {}"),
+        ["coingecko"]
     );
     assert_eq!(
         provider_features_in("#[cfg_attr(feature = \"fmp\", derive(Debug))]\nstruct S;"),

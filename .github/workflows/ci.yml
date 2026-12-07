@@ -416,11 +416,11 @@ jobs:
       matrix:
         include:
           - shard: 1
-            features: translation alphavantage polygon fmp fred crypto worldbank
+            features: translation alphavantage massive fmp fred coingecko worldbank
           - shard: 2
             features: dataframe fiscaldata bls frankfurter binance kraken finra
           - shard: 3
-            features: backtesting openfigi defi gdelt cftc nasdaq wikipedia
+            features: backtesting openfigi defillama gdelt cftc nasdaq wikipedia
           - shard: 4
             features: sentiment indicators risk secftd housetrades senatetrades
     steps:

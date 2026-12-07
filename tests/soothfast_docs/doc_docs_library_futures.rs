@@ -21,7 +21,7 @@ fn doc_block_line_12() {
 }
 
 // line 31: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_31() {
@@ -30,7 +30,7 @@ fn doc_block_line_31() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::FUTURES, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::FUTURES, [Provider::Massive, Provider::Yahoo])
             .build()
             .await?;
         let contract = providers.futures("ES");

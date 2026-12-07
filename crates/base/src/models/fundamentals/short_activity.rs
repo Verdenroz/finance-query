@@ -1,7 +1,7 @@
 //! Short interest, short volume, and share float models.
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
-//! route; Polygon is currently the only provider.
+//! route; Massive is currently the only provider.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

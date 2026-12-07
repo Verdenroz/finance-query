@@ -22,10 +22,10 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 
 | Feature | Description |
 |---------|-------------|
-| `polygon` | Polygon.io API (5 req/sec free) |
+| `massive` | Massive API (5 req/sec free) |
 | `fmp` | Financial Modeling Prep API (250 req/day free) |
 | `alphavantage` | Alpha Vantage API (25 req/day free) |
-| `crypto` (alias `coingecko`) | CoinGecko cryptocurrency data (keyless, 30 req/min) |
+| `coingecko` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
 | `fred` | FRED macro-economic data and US Treasury yield curve (120 req/min, free API key) |
 | `worldbank` | World Bank Open Data global macro indicators (keyless) |
 | `fiscaldata` | US Treasury FiscalData federal debt and interest statistics (keyless) |
@@ -33,7 +33,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `frankfurter` | ECB reference exchange rates via Frankfurter (keyless forex) |
 | `binance` | Binance public market data (keyless crypto quotes and OHLCV) |
 | `kraken` | Kraken public market data (keyless crypto, US-accessible) |
-| `defi` (alias `defillama`) | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
+| `defillama` | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
 | `finra` | FINRA daily short-sale volume (free, non-commercial use) |
 | `secftd` | SEC fails-to-deliver flat files on the EDGAR adapter (keyless) |
 | `openfigi` | OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless) |
@@ -87,18 +87,18 @@ The network round-trip dominates each call — deserialization is far from the b
 Finance Query supports multiple data providers through feature flags:
 
 ```bash
-export POLYGON_API_KEY="your-key"
+export MASSIVE_API_KEY="your-key"
 export FMP_API_KEY="your-key"
 ```
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Route quote to Polygon, fall back to Yahoo (routing lives on Providers::builder)
+    // Route quote to Massive, fall back to Yahoo (routing lives on Providers::builder)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;

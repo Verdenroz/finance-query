@@ -15,5 +15,5 @@ pub(crate) use registry::REGISTRY;
 
 #[cfg(test)]
 mod registry_tests;
-#[cfg(all(test, any(feature = "fmp", feature = "polygon")))]
+#[cfg(all(test, any(feature = "fmp", feature = "massive")))]
 mod statement_metrics_tests;

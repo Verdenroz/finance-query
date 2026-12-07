@@ -33,7 +33,7 @@ fn congress_trades_serializes_as_its_id() {
     assert_eq!(Provider::CongressTrades.as_str(), "congresstrades");
 }
 
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[test]
 fn defillama_serializes_as_its_id() {
     assert_eq!(json(Provider::DefiLlama), "\"defillama\"");
@@ -55,6 +55,17 @@ fn the_documented_id_deserializes() {
         serde_json::from_str::<Provider>("\"yahoo\"").unwrap(),
         Provider::Yahoo
     );
+}
+
+#[cfg(feature = "massive")]
+#[test]
+fn the_former_polygon_id_deserializes_to_massive() {
+    assert_eq!(Provider::from_id_str("polygon"), Some(Provider::Massive));
+    assert_eq!(
+        serde_json::from_str::<Provider>("\"polygon\"").unwrap(),
+        Provider::Massive
+    );
+    assert_eq!(json(Provider::Massive), "\"massive\"");
 }
 
 #[test]

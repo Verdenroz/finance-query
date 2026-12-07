@@ -98,7 +98,7 @@ pub struct Split {
     /// Split ratio as string (e.g., "2:1", "10:1")
     pub ratio: String,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }
@@ -119,7 +119,7 @@ pub struct CapitalGain {
     /// Capital gain amount per share
     pub amount: f64,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }

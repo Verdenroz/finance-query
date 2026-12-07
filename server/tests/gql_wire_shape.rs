@@ -104,7 +104,7 @@ fn roundtrip_commitments_of_traders_keeps_every_field() {
 
 #[test]
 fn roundtrip_coin_quote_keeps_every_field() {
-    let quote: GqlCoinQuote = relay::<finance_query::crypto::CoinQuote, _>(json!({
+    let quote: GqlCoinQuote = relay::<finance_query::coingecko::CoinQuote, _>(json!({
         "id": "bitcoin",
         "symbol": "BTC",
         "name": "Bitcoin",
@@ -134,15 +134,16 @@ fn roundtrip_coin_quote_keeps_every_field() {
 
 #[test]
 fn roundtrip_global_crypto_stats_keeps_every_field() {
-    let stats: GqlGlobalCryptoStats = relay::<finance_query::crypto::GlobalCryptoStats, _>(json!({
-        "activeCryptocurrencies": 17_432,
-        "markets": 1_180,
-        "totalMarketCapUsd": 3_400_000_000_000.0_f64,
-        "totalVolumeUsd": 155_000_000_000.0_f64,
-        "btcDominance": 56.25,
-        "ethDominance": 12.5,
-        "marketCapChangePercent24hUsd": -0.85,
-    }));
+    let stats: GqlGlobalCryptoStats =
+        relay::<finance_query::coingecko::GlobalCryptoStats, _>(json!({
+            "activeCryptocurrencies": 17_432,
+            "markets": 1_180,
+            "totalMarketCapUsd": 3_400_000_000_000.0_f64,
+            "totalVolumeUsd": 155_000_000_000.0_f64,
+            "btcDominance": 56.25,
+            "ethDominance": 12.5,
+            "marketCapChangePercent24hUsd": -0.85,
+        }));
 
     assert_eq!(stats.active_cryptocurrencies, Some(17_432));
     assert_eq!(stats.markets, Some(1_180));

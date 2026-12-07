@@ -72,7 +72,7 @@ indicators = ["finance-query-types/indicators"]
 # Enable FRED API and US Treasury yield curve
 fred = ["finance-query-types/fred"]
 # Enable CoinGecko cryptocurrency data
-crypto = ["finance-query-types/crypto"]
+coingecko = ["finance-query-types/coingecko"]
 # Enable World Bank Open Data global macro indicators (keyless)
 worldbank = ["finance-query-types/worldbank"]
 # Enable US Treasury FiscalData federal debt/interest statistics (keyless)
@@ -90,7 +90,7 @@ finra = ["finance-query-types/finra"]
 # Enable OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless)
 openfigi = []
 # Enable DefiLlama DeFi TVL, chain rankings, and stablecoin supplies (keyless)
-defi = ["finance-query-types/defi"]
+defillama = ["finance-query-types/defillama"]
 # Enable GDELT DOC 2.0 global news search (keyless)
 gdelt = ["finance-query-types/gdelt"]
 # Enable CFTC Commitments of Traders futures positioning data (keyless)
@@ -109,8 +109,8 @@ test-support = []
 sentiment = ["dep:vader_sentiment"]
 # Enable Alpha Vantage financial data API
 alphavantage = ["finance-query-types/alphavantage"]
-# Enable Polygon.io financial data API
-polygon = ["finance-query-types/polygon"]
+# Enable Massive financial data API
+massive = ["finance-query-types/massive"]
 # Enable Financial Modeling Prep (FMP) financial data API
 fmp = ["finance-query-types/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown

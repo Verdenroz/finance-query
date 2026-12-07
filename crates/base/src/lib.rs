@@ -153,7 +153,7 @@ pub use domains::Index;
 pub use domains::Snapshot;
 // `Market` is unconditional — its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
-// requiring fmp/polygon/alphavantage.
+// requiring fmp/massive/alphavantage.
 pub use domains::Market;
 pub use domains::MarketCalendar;
 

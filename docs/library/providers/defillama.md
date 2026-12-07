@@ -2,7 +2,7 @@
 
 !!! info "Feature flag required"
     ```toml
-    finance-query = { version = "...", features = ["defi"] }
+    finance-query = { version = "...", features = ["defillama"] }
     ```
 
 The library covered CeFi crypto — exchange quotes, aggregated market caps — but nothing on-chain. [DefiLlama](https://defillama.com/docs/api) is the FOSS standard for DeFi: keyless, no registration, stable endpoints.
@@ -14,11 +14,11 @@ DefiLlama data splits by what it is *about*:
 | Data | Where it lives | Why |
 |------|---------------|-----|
 | Protocol TVL and its history | `CryptoCoin::tvl()` / `.tvl_history()`, routed through `Capability::CRYPTO` | It is about one named thing, like a quote |
-| Chain rankings, stablecoin supplies | `finance_query::defi::chains()` / `stablecoins()` | Market-wide; there is no symbol to hang it off |
+| Chain rankings, stablecoin supplies | `finance_query::defillama::chains()` / `stablecoins()` | Market-wide; there is no symbol to hang it off |
 
 ## Protocol TVL
 
-```rust no_run feature=defi
+```rust no_run feature=defillama
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
@@ -49,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `fetch_crypto_quote` reports `NotSupported`, so a `CRYPTO` route that includes DefiLlama should also include an exchange or aggregator for `quote()` to resolve:
     `.route(Capability::CRYPTO, [Provider::DefiLlama, Provider::CoinGecko])`
 
-<!-- soothfast:bind finance_query::defi::ProtocolTvl -->
+<!-- soothfast:bind finance_query::defillama::ProtocolTvl -->
 ### Per-chain allocations
 
 DefiLlama's `currentChainTvls` mixes genuine chain keys (`"Ethereum"`) with breakdown keys of the *same* capital (`"Ethereum-borrowed"`, `"pool2"`, `"staking"`). Summing everything would double-count, so `tvl_by_chain` keeps only keys naming a chain the protocol actually reports, sorted largest first.
@@ -63,18 +63,18 @@ The headline `tvl` is the latest history snapshot, not a sum of those allocation
 
 ## Market-Wide Views
 
-```rust no_run feature=defi
-use finance_query::defi;
+```rust no_run feature=defillama
+use finance_query::defillama;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Chains ranked by total value locked
-    for chain in defi::chains().await?.into_iter().take(10) {
+    for chain in defillama::chains().await?.into_iter().take(10) {
         println!("{:<15} ${:?}", chain.name, chain.tvl);
     }
 
     // Stablecoins ranked by circulating supply
-    for coin in defi::stablecoins().await?.into_iter().take(10) {
+    for coin in defillama::stablecoins().await?.into_iter().take(10) {
         println!(
             "{:<10} {:?} ({:?})",
             coin.symbol.unwrap_or_default(),

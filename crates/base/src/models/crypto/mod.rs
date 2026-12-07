@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Providers::crypto` then
 /// `.quote()`. Supported providers:
-/// Alpha Vantage, CoinGecko, FMP, Polygon.
+/// Alpha Vantage, CoinGecko, FMP, Massive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -46,7 +46,7 @@ pub struct CryptoQuote {
 /// A cryptocurrency quote from CoinGecko.
 ///
 /// Obtain via `crypto::coins` or `crypto::coin`.
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

@@ -115,7 +115,7 @@ and caps daily history at 5,000 rows, so each page requests one window that come
 back whole: three calendar days for minutes, starting and ending on weekdays (two
 requests per week), and about 19 years for days. The `next` cursor carries the
 following window. FMP reports minutes in New York time; bars carry the matching
-UTC timestamp, and daily bars are stamped at midnight New York time, as Polygon's
+UTC timestamp, and daily bars are stamped at midnight New York time, as Massive's
 are. FMP has no bars for long-delisted tickers, and it files history under today's
 ticker (`META` returns 2012 bars, `FB` returns none).
 
@@ -125,7 +125,7 @@ ticker (`META` returns 2012 bars, `FB` returns none).
 including records whose trading status is unknown. `listing_status(true)` reads
 `/stable/actively-trading-list`. Both can include non-US instruments and funds,
 and they commonly provide only the symbol and name, so missing exchange, type and
-identity fields stay absent. Use profiles or Polygon reference data to classify
+identity fields stay absent. Use profiles or Massive reference data to classify
 the intended stock universe.
 
 `Discovery::company_profiles_bulk(part)` fetches exactly one numbered

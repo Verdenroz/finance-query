@@ -2,7 +2,7 @@
 //!
 //! Requires the **`frankfurter`** feature flag.
 //!
-//! `FOREX` was the one capability with no keyless route at all: Polygon, FMP,
+//! `FOREX` was the one capability with no keyless route at all: Massive, FMP,
 //! and Alpha Vantage each need a key, so `providers.forex()` was unusable out
 //! of the box. Frankfurter closes that gap with the European Central Bank's
 //! published reference rates.

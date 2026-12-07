@@ -1,28 +1,28 @@
 # Crypto (CoinGecko)
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — crypto](https://docs.rs/finance-query/latest/finance_query/crypto/index.html)
+    [docs.rs/finance-query — coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
 
 !!! info "Feature flag required"
     ```toml
-    finance-query = { version = "...", features = ["crypto"] }
+    finance-query = { version = "...", features = ["coingecko"] }
     ```
 
-The `crypto` module provides cryptocurrency market data via the CoinGecko public API. No API key is required. Rate limiting (30 req/min on the free tier) is handled automatically.
+The `coingecko` module provides cryptocurrency market data via the CoinGecko public API. No API key is required. Rate limiting (30 req/min on the free tier) is handled automatically.
 
-```rust feature=crypto
-use finance_query::crypto;
+```rust feature=coingecko
+use finance_query::coingecko;
 ```
 
 ## Top Coins by Market Cap
 
-```rust no_run feature=crypto covers=finance_query::de_crypto_coins
-use finance_query::crypto;
+```rust no_run feature=coingecko covers=finance_query::de_crypto_coins
+use finance_query::coingecko;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top 10 coins in USD
-    let top = crypto::coins("usd", 10).await?;
+    let top = coingecko::coins("usd", 10).await?;
 
     for coin in &top {
         let price   = coin.price.unwrap_or(0.0);
@@ -42,16 +42,16 @@ The network round-trip, not parsing, dominates every call.
 
 ## Single Coin Lookup
 
-```rust no_run feature=crypto covers=finance_query::crypto::CoinQuote
-use finance_query::crypto;
+```rust no_run feature=coingecko covers=finance_query::coingecko::CoinQuote
+use finance_query::coingecko;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Look up by CoinGecko ID
-    let btc = crypto::coin("bitcoin", "usd").await?;
+    let btc = coingecko::coin("bitcoin", "usd").await?;
     println!("Bitcoin: ${:.2}", btc.price.unwrap_or(0.0));
 
-    let eth = crypto::coin("ethereum", "usd").await?;
+    let eth = coingecko::coin("ethereum", "usd").await?;
     let mktcap = eth.market_cap.unwrap_or(0.0);
     println!("Ethereum market cap: ${:.2}B", mktcap / 1e9);
     Ok(())
@@ -74,7 +74,7 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 
 ## `CoinQuote` Fields
 
-<!-- soothfast:bind finance_query::crypto::CoinQuote -->
+<!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
 | Field | Type | Description |
 |-------|------|-------------|

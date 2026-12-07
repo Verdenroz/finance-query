@@ -1,4 +1,4 @@
-#![cfg(all(feature = "polygon", feature = "fmp"))]
+#![cfg(all(feature = "massive", feature = "fmp"))]
 
 use finance_query::{
     Capability, FinanceError, Interval, PageCursor, PriceAdjustment, Provider, Providers,
@@ -60,7 +60,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
     let request = StockListingRequest::new("2020-01-02", false)
         .unwrap()
         .with_stock_type("CS");
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
         .stock_listings_page(&request, None)
@@ -73,7 +73,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
     assert!(!saved.contains("do-not-persist"));
     drop(client);
     let cursor: PageCursor = serde_json::from_str(&saved).unwrap();
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
         .stock_listings_page(&request, Some(&cursor))
@@ -117,7 +117,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
         .with_body(body.to_string())
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let request = StockListingRequest::new("2020-01-02", true)
         .unwrap()
         .with_stock_type("CS");
@@ -140,7 +140,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
 async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() {
     let mut server = Server::new_async().await;
     let path = "/v2/aggs/ticker/AAPL/range/1/minute/2020-01-02/2020-01-02";
-    // Polygon's next_url moves `from` to the next bar's timestamp and keeps `to`.
+    // Massive's next_url moves `from` to the next bar's timestamp and keeps `to`.
     let next_path = "/v2/aggs/ticker/AAPL/range/1/minute/1577973720123/2020-01-02";
     let first_body = json!({
         "status": "OK",
@@ -182,7 +182,7 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .expect(1)
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "AAPL",
         "2020-01-02",
@@ -202,7 +202,7 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
     assert_eq!(page.items.len(), 2);
     assert_eq!(page.items[1].transactions, Some(17));
     assert_eq!(page.items[1].vwap, Some(2.125));
-    assert_eq!(page.provider_id, Provider::Polygon);
+    assert_eq!(page.provider_id, Provider::Massive);
     let cursor = page.next.unwrap();
     let saved = serde_json::to_string(&cursor).unwrap();
     let restored: PageCursor = serde_json::from_str(&saved).unwrap();
@@ -289,7 +289,7 @@ async fn stock_ingestion_details_and_types_use_real_public_routes() {
         )
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let row = client
         .discovery()
         .details_at("BRK.B", "2020-01-02")
@@ -400,7 +400,7 @@ async fn stock_ingestion_counted_empty_listings_are_an_empty_page() {
             .with_body(body)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         let request = StockListingRequest::new("2020-01-02", false).unwrap();
         let page = client.discovery().stock_listings_page(&request, None).await;
         if empty {
@@ -426,7 +426,7 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
             .with_body(body)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         let request = StockBarsRequest::new(
             "AAPL",
             "2020-01-02",
@@ -451,7 +451,7 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
         .with_header("retry-after", "7")
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     assert!(matches!(
         client.discovery().stock_types("us").await,
         Err(FinanceError::RateLimited { retry_after: Some(d) }) if d == std::time::Duration::from_secs(7)
@@ -471,7 +471,7 @@ async fn stock_ingestion_final_empty_page_and_optional_profile_fields() {
         .with_body(r#"{"status":"OK","ticker":"NEW","resultsCount":0}"#)
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "NEW",
         "2020-01-01",
@@ -517,7 +517,7 @@ async fn stock_ingestion_failures_never_become_empty_history() {
             .with_status(status)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         let error = client
             .discovery()
             .details_at("AAPL", "2020-01-01")
@@ -647,7 +647,7 @@ fn stock_ingestion_connection_cache_survives_runtime_replacement() {
         .create();
     let first = tokio::runtime::Runtime::new().unwrap();
     let client = first.block_on(async {
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         assert_eq!(
             client.discovery().stock_types("us").await.unwrap()[0].code,
             "CS"
@@ -734,7 +734,7 @@ async fn stock_ingestion_continuation_never_falls_back_even_with_parallel_routes
         PriceAdjustment::Unadjusted,
     )
     .unwrap();
-    let cursor = providers(&server, Provider::Polygon)
+    let cursor = providers(&server, Provider::Massive)
         .await
         .market()
         .stock_bars_page(&request, None)
@@ -744,13 +744,13 @@ async fn stock_ingestion_continuation_never_falls_back_even_with_parallel_routes
         .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let client = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, "fixture-continuation")
-        .endpoint(Provider::Polygon, server.url())
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, "fixture-continuation")
+        .endpoint(Provider::Massive, server.url())
         .with_adapter(Arc::new(Fallback(Arc::clone(&calls))))
         .route_with(
             Capability::CHART,
-            [Provider::Polygon, Provider::custom("stock-page-fallback")],
+            [Provider::Massive, Provider::custom("stock-page-fallback")],
             finance_query::Fetch::Parallel,
         )
         .build()
@@ -782,8 +782,8 @@ async fn stock_ingestion_builder_rejects_options_a_provider_would_ignore() {
     let unconfigured = Providers::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "fixture")
-        .api_key(Provider::Polygon, "fixture")
-        .endpoint(Provider::Polygon, "https://example.test")
+        .api_key(Provider::Massive, "fixture")
+        .endpoint(Provider::Massive, "https://example.test")
         .build()
         .await;
     let keyless = Providers::builder()

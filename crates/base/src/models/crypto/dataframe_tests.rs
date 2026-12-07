@@ -29,7 +29,7 @@ fn crypto_quote_columns() {
     assert_eq!(CryptoQuote::vec_to_dataframe(&[]).unwrap().height(), 0);
 }
 
-#[cfg(feature = "crypto")]
+#[cfg(feature = "coingecko")]
 #[test]
 fn coingecko_frames() {
     let coins: Vec<CoinQuote> = serde_json::from_value(json!([
@@ -80,7 +80,7 @@ fn coingecko_frames() {
     );
 }
 
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[test]
 fn defi_frames() {
     use super::defi::*;
@@ -149,7 +149,7 @@ fn defi_frames() {
     );
 }
 
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[test]
 fn protocol_tvl_exposes_chain_rows() {
     use super::defi::ProtocolTvl;

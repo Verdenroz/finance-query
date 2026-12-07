@@ -36,7 +36,7 @@ pub struct Chart {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<TimeRange>,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }
