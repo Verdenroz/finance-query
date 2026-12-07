@@ -5646,7 +5646,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+            description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
             type: string
         - name: to
           in: query
@@ -7068,10 +7068,10 @@ components:
       description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,\nwhich has no serde rename of its own (plain snake_case JSON keys) — must\nnot rename for deserialization either, even though GraphQL field names\nare camelCase."
       type: object
       properties:
-        circulatingSupply:
+        changePercent24h:
           type: number
           format: double
-        currentPrice:
+        circulatingSupply:
           type: number
           format: double
         id:
@@ -7087,12 +7087,12 @@ components:
           minimum: 0
         name:
           type: string
-        priceChangePercentage24H:
+        price:
           type: number
           format: double
         symbol:
           type: string
-        totalVolume:
+        volume24h:
           type: number
           format: double
       required:
@@ -8214,7 +8214,7 @@ components:
       required:
         - symbol
     GqlGlobalCryptoStats:
-      description: "Mirrors `finance_query::crypto::GlobalCryptoStats`."
+      description: "Mirrors `finance_query::coingecko::GlobalCryptoStats`."
       type: object
       properties:
         activeCryptocurrencies:
@@ -8227,7 +8227,7 @@ components:
         ethDominance:
           type: number
           format: double
-        marketCapChangePercentage24HUsd:
+        marketCapChangePercent24hUsd:
           type: number
           format: double
         markets:
@@ -10693,7 +10693,7 @@ components:
         - symbol
         - indicators
     GqlSymbolMatch:
-      description: "Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
+      description: "Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
       type: object
       properties:
         active:
@@ -10997,7 +10997,7 @@ components:
         indirectBidderAccepted:
           type: number
           format: double
-        intRate:
+        interestRate:
           type: number
           format: double
         issueDate:
@@ -11007,7 +11007,7 @@ components:
         noncompAccepted:
           type: number
           format: double
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         primaryDealerAccepted:
@@ -11086,7 +11086,7 @@ components:
       required:
         - date
     GqlTrendingCoin:
-      description: "Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
+      description: "Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
       type: object
       properties:
         id:
@@ -11139,7 +11139,7 @@ components:
       required:
         - raw
     GqlUpcomingAuction:
-      description: "A US Treasury auction scheduled but not yet held. `offeringAmt` stays\n`null` until Treasury formally announces the auction's terms."
+      description: "A US Treasury auction scheduled but not yet held. `offeringAmount` stays\n`null` until Treasury formally announces the auction's terms."
       type: object
       properties:
         announcementDate:
@@ -11150,7 +11150,7 @@ components:
           type: string
         issueDate:
           type: string
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         recordDate:
@@ -12697,7 +12697,7 @@ components:
           description: "Security term filter, spelled as Treasury spells it (e.g. `13-Week`)"
           type: string
         securityType:
-          description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+          description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
           type: string
         to:
           description: "Latest auction date to include (`YYYY-MM-DD`)"

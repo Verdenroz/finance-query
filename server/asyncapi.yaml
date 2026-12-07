@@ -361,27 +361,28 @@ components:
         - circulatingSupply
         - marketCap
     QuoteType:
-      description: Quote type enumeration
+      description: The kind of instrument a quote describes.
       type: string
       enum:
-        - NONE
-        - ALT_SYMBOL
-        - HEARTBEAT
-        - EQUITY
-        - INDEX
-        - MUTUAL_FUND
-        - MONEY_MARKET
-        - OPTION
-        - CURRENCY
-        - WARRANT
-        - BOND
-        - FUTURE
-        - ETF
-        - COMMODITY
-        - ECN_QUOTE
-        - CRYPTOCURRENCY
-        - INDICATOR
-        - INDUSTRY
+        - None
+        - AltSymbol
+        - Heartbeat
+        - Equity
+        - Index
+        - MutualFund
+        - MoneyMarket
+        - Option
+        - Currency
+        - Warrant
+        - Bond
+        - Future
+        - Etf
+        - Commodity
+        - EcnQuote
+        - Cryptocurrency
+        - Indicator
+        - Industry
+        - Unknown
     StreamCommand:
       description: "Inbound control message for `/v2/stream`."
       type: object

@@ -130,11 +130,11 @@ export interface ServerEnv {
    */
   FRED_API_KEY?: string;
   /**
-   * Polygon.io - https://polygon.io/dashboard/api-keys
+   * Massive (formerly Polygon.io) - https://massive.com/dashboard/api-keys
    *
    * Unset unless you set it.
    */
-  POLYGON_API_KEY?: string;
+  MASSIVE_API_KEY?: string;
   /**
    * Financial Modeling Prep - https://site.financialmodelingprep.com/developer/docs
    *
@@ -1033,7 +1033,7 @@ export interface GetTreasuryAuctionsOptions {
   limit?: number;
   /** Security term filter, spelled as Treasury spells it (e.g. `13-Week`) */
   securityTerm?: string;
-  /** Security class filter (`Bill`, `Note`, `Bond`, ...) */
+  /** Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`) */
   securityType?: string;
   /** Latest auction date to include (`YYYY-MM-DD`) */
   to?: string;
