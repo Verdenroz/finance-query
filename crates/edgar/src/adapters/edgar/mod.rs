@@ -39,6 +39,7 @@ mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
+mod search;
 
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};

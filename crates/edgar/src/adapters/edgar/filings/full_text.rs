@@ -110,6 +110,13 @@ pub async fn fetch_filing_search_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::edgar::search::EdgarSearchResultsDTO;
+
+    fn parse(json: serde_json::Value) -> EdgarSearchResults {
+        serde_json::from_value::<EdgarSearchResultsDTO>(json)
+            .unwrap()
+            .into()
+    }
 
     fn results_json() -> serde_json::Value {
         serde_json::json!({
@@ -149,7 +156,7 @@ mod tests {
 
     #[test]
     fn flattens_efts_hits_into_canonical_shape() {
-        let results: EdgarSearchResults = serde_json::from_value(results_json()).unwrap();
+        let results = parse(results_json());
         let hits = to_search_hits(results);
 
         assert_eq!(hits.len(), 2);
@@ -166,7 +173,7 @@ mod tests {
 
     #[test]
     fn derives_the_archive_url_from_the_hit_id() {
-        let results: EdgarSearchResults = serde_json::from_value(results_json()).unwrap();
+        let results = parse(results_json());
         let hits = to_search_hits(results);
 
         assert_eq!(
@@ -190,7 +197,7 @@ mod tests {
 
     #[test]
     fn empty_results_yield_no_hits() {
-        let results: EdgarSearchResults = serde_json::from_value(serde_json::json!({})).unwrap();
+        let results = parse(serde_json::json!({}));
         assert!(to_search_hits(results).is_empty());
     }
 }

@@ -4,6 +4,7 @@
 //! Handles the SEC-required User-Agent header and 10 req/sec rate limit internally.
 
 use super::endpoints as urls;
+use super::search::EdgarSearchResultsDTO;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
@@ -421,7 +422,7 @@ impl EdgarClient {
         let response = self
             .get_with_params(urls::FULL_TEXT_SEARCH, &params)
             .await?;
-        Ok(response.json().await?)
+        Ok(response.json::<EdgarSearchResultsDTO>().await?.into())
     }
 }
 

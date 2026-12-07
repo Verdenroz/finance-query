@@ -104,6 +104,7 @@ impl EdgarSearchHit {
 
 /// Container for search hits with metadata.
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarSearchHitsContainer {
     /// Total number of matching results
@@ -136,22 +137,23 @@ pub struct EdgarSearchTotal {
 
 /// A single search result hit from EDGAR full-text search (Elasticsearch format).
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarSearchHit {
     /// Elasticsearch index name
-    #[serde(default)]
+    #[serde(default, rename = "index")]
     pub _index: Option<String>,
 
     /// Hit ID
-    #[serde(default)]
+    #[serde(default, rename = "id")]
     pub _id: Option<String>,
 
     /// Relevance score
-    #[serde(default)]
+    #[serde(default, rename = "score")]
     pub _score: Option<f64>,
 
     /// The actual filing data
-    #[serde(default)]
+    #[serde(default, rename = "source")]
     pub _source: Option<EdgarSearchSource>,
 }
 
@@ -159,6 +161,7 @@ pub struct EdgarSearchHit {
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarSearchSource {
     /// Filing date (YYYY-MM-DD)
@@ -261,7 +264,7 @@ mod tests {
         let empty = EdgarSearchHit::vec_to_dataframe(&[]).unwrap();
         assert_eq!(empty.height(), 0);
         assert_eq!(empty.schema(), none.to_dataframe().unwrap().schema());
-        let sourceless: EdgarSearchHit = serde_json::from_str(r#"{"_id": "1"}"#).unwrap();
+        let sourceless: EdgarSearchHit = serde_json::from_str(r#"{"id": "1"}"#).unwrap();
         assert_eq!(sourceless.to_dataframe().unwrap().schema(), empty.schema());
         assert_eq!(empty.get_column_names()[0], "file_date");
     }
@@ -275,20 +278,20 @@ mod tests {
                     "value": 10000,
                     "relation": "gte"
                 },
-                "max_score": 1.5,
+                "maxScore": 1.5,
                 "hits": [
                     {
-                        "_index": "edgar-filings",
-                        "_id": "1",
-                        "_score": 1.5,
-                        "_source": {
+                        "index": "edgar-filings",
+                        "id": "1",
+                        "score": 1.5,
+                        "source": {
                             "ciks": ["320193"],
-                            "file_date": "2024-11-01",
+                            "fileDate": "2024-11-01",
                             "form": "10-K",
                             "adsh": "0000320193-24-000123",
-                            "display_names": ["Apple Inc. (AAPL)"],
-                            "period_ending": "2024-09-28",
-                            "root_forms": ["10-K"],
+                            "displayNames": ["Apple Inc. (AAPL)"],
+                            "periodEnding": "2024-09-28",
+                            "rootForms": ["10-K"],
                             "sics": ["3571"]
                         }
                     }
@@ -307,6 +310,32 @@ mod tests {
         assert_eq!(source.ciks, vec!["320193"]);
         assert_eq!(source.form.as_deref(), Some("10-K"));
         assert!(!source.display_names.is_empty());
+    }
+
+    #[test]
+    fn hits_serialize_without_underscore_keys() {
+        let hit: EdgarSearchHit = serde_json::from_str(
+            r#"{"id": "1", "score": 1.5, "source": {"fileDate": "2024-11-01"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(&hit).unwrap(),
+            serde_json::json!({
+                "index": null,
+                "id": "1",
+                "score": 1.5,
+                "source": {
+                    "fileDate": "2024-11-01",
+                    "form": null,
+                    "adsh": null,
+                    "periodEnding": null,
+                    "ciks": [],
+                    "displayNames": [],
+                    "rootForms": [],
+                    "sics": []
+                }
+            })
+        );
     }
 
     #[cfg(feature = "dataframe")]
