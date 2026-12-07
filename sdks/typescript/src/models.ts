@@ -250,7 +250,7 @@ export interface GqlChartsBatch {
   errors: GqlBatchError[];
 }
 
-/** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`, which has no serde rename of its own (plain snake_case JSON keys) — must not rename for deserialization either, even though GraphQL field names are camelCase. */
+/** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`. */
 export interface GqlCoinQuote {
   changePercent24h?: number;
   circulatingSupply?: number;
@@ -287,7 +287,7 @@ export interface GqlCommodityQuote {
   unit?: string;
 }
 
-/** Mirrors `finance_query::CompanyProfile`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::CompanyProfile`. */
 export interface GqlCompanyProfile {
   active?: boolean;
   assetType?: string;
@@ -310,7 +310,7 @@ export interface GqlCompanyProfile {
   symbol?: string;
 }
 
-/** Mirrors `finance_query::CongressionalTrade`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::CongressionalTrade`. */
 export interface GqlCongressionalTrade {
   amount?: string;
   amountHigh?: number;
@@ -584,7 +584,7 @@ export interface GqlFactDataPoint {
   val?: number;
 }
 
-/** Mirrors `finance_query::FailToDeliver`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::FailToDeliver`. */
 export interface GqlFailToDeliver {
   date?: string;
   description?: string;
@@ -610,7 +610,7 @@ export interface GqlFeedEntry {
   url: string;
 }
 
-/** Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde rename of its own (plain snake_case keys). */
+/** Mirrors `finance_query::indicators::FibonacciLevels`. */
 export interface GqlFibonacciLevels {
   level236?: number;
   level382?: number;
@@ -1505,7 +1505,7 @@ export interface GqlRatingConsensus {
   symbol?: string;
 }
 
-/** Similar-stock recommendations for one symbol, mirroring `finance_query::Recommendation`, which has no serde rename of its own (plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps deserialization accepting those keys while `rename_all` documents the camelCase names GraphQL actually puts on the wire. */
+/** Similar-stock recommendations for one symbol, mirroring `finance_query::Recommendation`. */
 export interface GqlRecommendation {
   providerId?: string;
   recommendations: GqlSimilarSymbol[];
@@ -2045,7 +2045,7 @@ export interface GqlTreasuryYield {
   y7?: number;
 }
 
-/** Mirrors `finance_query::coingecko::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
+/** Mirrors `finance_query::coingecko::TrendingCoin`. */
 export interface GqlTrendingCoin {
   id?: string;
   marketCapRank?: number;
@@ -2095,7 +2095,7 @@ export interface GqlWord {
   word: string;
 }
 
-/** Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde rename of its own (plain snake_case keys). */
+/** Mirrors `finance_query::indicators::ZigZagPoint`. */
 export interface GqlZigZagPoint {
   index?: number;
   isHigh?: boolean;
