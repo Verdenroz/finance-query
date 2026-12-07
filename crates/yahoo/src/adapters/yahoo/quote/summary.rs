@@ -1,3 +1,4 @@
+use super::top_holdings_wire::TopHoldingsDTO;
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::{FinanceError, Result};
@@ -120,6 +121,7 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     }
 
     let price: Option<Price> = deserialize_module!("price");
+    let top_holdings: Option<TopHoldingsDTO> = deserialize_module!("topHoldings");
 
     Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
@@ -161,7 +163,8 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
             .map(FundPerformance::with_percent_units)
             .map(Box::new),
         fund_profile: deserialize_module!("fundProfile"),
-        top_holdings: deserialize_module!("topHoldings")
+        top_holdings: top_holdings
+            .map(TopHoldings::from)
             .map(TopHoldings::with_percent_units)
             .map(Box::new),
         index_trend: deserialize_module!("indexTrend"),

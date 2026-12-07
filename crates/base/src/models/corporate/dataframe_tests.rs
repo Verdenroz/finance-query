@@ -373,7 +373,7 @@ fn top_holdings_flattens_blocks_and_rows_have_frames() {
         "cashPosition": fv(0.01),
         "holdings": [{"symbol": "AAPL"}],
         "equityHoldings": {"priceToEarnings": fv(20.0)},
-        "sectorWeightings": [{"technology": fv(0.3)}]
+        "sectorWeightings": {"technology": fv(0.3)}
     }));
     let df = top.to_dataframe().unwrap();
     let cols = columns(&df);
