@@ -273,7 +273,7 @@ assert = [
 name = "crypto-coins"
 skip_status = 429
 path = "/v2/crypto/coins?count=10"
-assert = ["[].currentPrice > 0"]
+assert = ["[].price > 0"]
 
 # Screener rows carry the same session-dependent quote fields as the `quote`
 # probe: pre-market and post-market populate only inside their own session,
@@ -470,7 +470,7 @@ path = "/v2/fred/series/FEDFUNDS"
 name = "crypto-coin"
 skip_status = 429
 path = "/v2/crypto/coins/bitcoin"
-assert = ["currentPrice > 0"]
+assert = ["price > 0"]
 
 [[probe]]
 name = "crypto-global"
