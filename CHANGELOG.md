@@ -132,6 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
+- Bump the all-dependencies group with 2 updates (#998)
+- Bump serde_json to 1.0.157 (#1001)
 - Bump filelock from 4.2.10 to 4.3.0 in /v1 in the uv group across 1 directory (#932)
 - Bump the all-dependencies group across 1 directory with 9 updates (#912)
 - Bump soothfast to 0.12.0 (#821)
@@ -148,6 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Accept the 4.0 renames into probes.lock (#996)
 - Trim provider residue from base (#992)
 - Post-split hygiene, stale allows and unused deps (#987)
 - Decouple the Yahoo crate from EDGAR (#983)
