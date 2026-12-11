@@ -454,23 +454,63 @@ mod tests {
     #[test]
     fn every_industry_peer_group_and_fund_category_is_a_value_yahoo_lists() {
         let industries = live_values("industry");
-        for industry in Industry::all() {
-            let wire = equity_wire(EquityIndustry.is(*industry));
-            assert!(industries.contains(&wire), "{industry:?}: {wire}");
+        let industry_wires: Vec<_> = Industry::all()
+            .iter()
+            .map(|i| equity_wire(EquityIndustry.is(*i)))
+            .collect();
+        for wire in &industry_wires {
+            assert!(industries.contains(wire), "{wire}");
         }
+        let missing: Vec<_> = industries
+            .iter()
+            .filter(|i| !industry_wires.contains(i))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "industries without a variant: {missing:?}"
+        );
+
         let peers = live_values("peerGroup");
-        for peer in ScreenerPeerGroup::all() {
-            let wire = equity_wire(EquityPeerGroup.is(*peer));
-            assert!(peers.contains(&wire), "{peer:?}: {wire}");
+        let peer_wires: Vec<_> = ScreenerPeerGroup::all()
+            .iter()
+            .map(|p| equity_wire(EquityPeerGroup.is(*p)))
+            .collect();
+        for wire in &peer_wires {
+            assert!(peers.contains(wire), "{wire}");
         }
+        let fund_like = live_values("peerGroupFundLike");
+        let missing: Vec<_> = peers
+            .iter()
+            .filter(|p| !peer_wires.contains(p) && !fund_like.contains(p))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "peer groups without a variant: {missing:?}"
+        );
+
         let categories = live_values("fundCategory");
-        for category in ScreenerFundCategory::all() {
-            let ScreenerFilter::Category(condition) = FundCategory.is(*category) else {
-                panic!("not a category filter")
-            };
-            let wire = FundField::category(&condition).unwrap().1.remove(0);
-            assert!(categories.contains(&wire), "{category:?}: {wire}");
+        let empty = live_values("fundCategoryEmpty");
+        let category_wires: Vec<_> = ScreenerFundCategory::all()
+            .iter()
+            .map(|c| {
+                let ScreenerFilter::Category(condition) = FundCategory.is(*c) else {
+                    panic!("not a category filter")
+                };
+                FundField::category(&condition).unwrap().1.remove(0)
+            })
+            .collect();
+        for wire in &category_wires {
+            assert!(categories.contains(wire), "{wire}");
+            assert!(!empty.contains(wire), "{wire} matches no rows");
         }
+        let missing: Vec<_> = categories
+            .iter()
+            .filter(|c| !category_wires.contains(c) && !empty.contains(c))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "fund categories without a variant: {missing:?}"
+        );
     }
 
     #[test]
