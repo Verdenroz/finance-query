@@ -5,6 +5,7 @@ mod fields;
 mod filter;
 mod info;
 mod query;
+mod results;
 
 pub use categories::{
     EquityCategoryCondition, EquityExchange, EquityIndustry, EquityPeerGroup, EquityRegion,
@@ -17,6 +18,7 @@ pub use info::{ScreenerFieldInfo, ScreenerFieldKind};
 pub use query::{
     EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortOrder,
 };
+pub use results::{CustomScreenerResults, ScreenerRow};
 
 #[cfg(test)]
 mod tests;

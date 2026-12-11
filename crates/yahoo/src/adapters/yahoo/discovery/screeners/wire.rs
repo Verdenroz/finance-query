@@ -1,0 +1,592 @@
+//! Yahoo's custom screener request body and the keys it names fields by.
+
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::discovery::screeners::next::{
+    EquityCategoryCondition, EquityField, FundCategoryCondition, FundField, ScreenerCategory,
+    ScreenerComparison, ScreenerField, ScreenerFilter, ScreenerQuery, ScreenerQuoteType, SortOrder,
+};
+use serde::Serialize;
+use serde_json::Value;
+
+/// A screener field with Yahoo request and response keys.
+#[doc(hidden)]
+pub trait WireField: ScreenerField {
+    /// Columns every query requests so rows can be mapped into quotes.
+    const BASE_COLUMNS: &'static [&'static str];
+
+    /// Response keys of the categorical values a row reports, named as on the wire.
+    const CATEGORY_KEYS: &'static [&'static str];
+
+    /// Request key and response key, or `None` for a field the table does not cover.
+    ///
+    /// A test over `all()` keeps every current field covered.
+    fn keys(self) -> Option<(&'static str, &'static str)>;
+
+    /// Yahoo request key and values of a categorical condition.
+    fn category(condition: &Self::Category) -> Result<(&'static str, Vec<String>)>;
+}
+
+macro_rules! wire_keys {
+    ($field:ty; $( $variant:ident => $request:literal, $response:literal; )*) => {
+        fn keys(self) -> Option<(&'static str, &'static str)> {
+            match self {
+                $( <$field>::$variant => Some(($request, $response)), )*
+                _ => None,
+            }
+        }
+    };
+}
+
+impl WireField for EquityField {
+    const BASE_COLUMNS: &'static [&'static str] = &[
+        "ticker",
+        "companyshortname",
+        "intradayprice",
+        "intradaypricechange",
+        "percentchange",
+        "intradaymarketcap",
+        "dayvolume",
+        "avgdailyvol3m",
+        "peratio.lasttwelvemonths",
+        "fiftytwowkpercentchange",
+        "exchange",
+        "sector",
+    ];
+
+    const CATEGORY_KEYS: &'static [&'static str] = &["sector"];
+
+    wire_keys! { EquityField;
+        ClosePrice => "eodprice", "eodPrice";
+        Price => "intradayprice", "regularMarketPrice";
+        Change => "intradaypricechange", "regularMarketChange";
+        ChangePercent => "percentchange", "regularMarketChangePercent";
+        FiftyTwoWeekHigh => "lastclose52weekhigh.lasttwelvemonths", "lastClose52WeekHighLtm";
+        FiftyTwoWeekChangePercent => "fiftytwowkpercentchange", "fiftyTwoWeekChangePercent";
+        FiftyTwoWeekLow => "lastclose52weeklow.lasttwelvemonths", "lastClose52WeekLowLtm";
+        MarketCap => "intradaymarketcap", "marketCap";
+        MarketCapAtClose => "lastclosemarketcap.lasttwelvemonths", "lastCloseMarketCapLtm";
+        Beta => "beta", "beta";
+        AvgVolume3M => "avgdailyvol3m", "avgDailyVol3m";
+        InsiderOwnershipPercent => "pctheldinsider", "percentOfSharesOutHeldByInsider";
+        InstitutionalOwnershipPercent => "pctheldinst", "percentOfSharesOutHeldByInstitutions";
+        Volume => "dayvolume", "regularMarketVolume";
+        CloseVolume => "eodvolume", "eodVolume";
+        ShortPercentOfSharesOutstanding => "short_percentage_of_shares_outstanding.value", "shortPercentageOfSharesOutstanding";
+        ShortInterest => "short_interest.value", "shortInterest";
+        ShortPercentOfFloat => "short_percentage_of_float.value", "shortPercentageOfFloat";
+        DaysToCover => "days_to_cover_short.value", "daysToCoverShort";
+        ShortInterestChangePercent => "short_interest_percentage_change.value", "shortInterestPercentageChange";
+        BookValuePerShare => "bookvalueshare.lasttwelvemonths", "bookValueShareLtm";
+        PriceToSales => "lastclosemarketcaptotalrevenue.lasttwelvemonths", "priceSalesRatioLtm";
+        EvToRevenue => "lastclosetevtotalrevenue.lasttwelvemonths", "lastCloseTevTotalRevenueLtm";
+        PriceToBook => "pricebookratio.quarterly", "priceBookRatioQuarterly";
+        PeRatio => "peratio.lasttwelvemonths", "peRatioLtm";
+        PriceToTangibleBook => "lastclosepricetangiblebookvalue.lasttwelvemonths", "lastClosePriceTangibleBookValueLtm";
+        PegRatio5Y => "pegratio_5y", "pegRatio5Yr";
+        ConsecutiveDividendGrowthYears => "consecutive_years_of_dividend_growth_count", "consecutiveYearsOfDividendGrowthCount";
+        ReturnOnAssets => "returnonassets.lasttwelvemonths", "returnOnAssetsPercentLtm";
+        ReturnOnEquity => "returnonequity.lasttwelvemonths", "returnOnEquityPercentLtm";
+        ForwardDividendPerShare => "forward_dividend_per_share", "forwardDividendPerShare";
+        ForwardDividendYield => "forward_dividend_yield", "forwardDividendYieldPercent";
+        ReturnOnTotalCapital => "returnontotalcapital.lasttwelvemonths", "returnOnTotalCapitalLtm";
+        EvToEbit => "lastclosetevebit.lasttwelvemonths", "lastCloseTevEbitLtm";
+        NetDebtToEbitda => "netdebtebitda.lasttwelvemonths", "netDebtEbitdaLtm";
+        TotalDebtToEquity => "totaldebtequity.lasttwelvemonths", "totalDebtEquityPercentLtm";
+        LongTermDebtToEquity => "ltdebtequity.lasttwelvemonths", "longTermDebtEquityPercentLtm";
+        EbitToInterestExpense => "ebitinterestexpense.lasttwelvemonths", "ebitInterestExpenseLtm";
+        EbitdaToInterestExpense => "ebitdainterestexpense.lasttwelvemonths", "ebitdaInterestExpenseLtm";
+        EvToEbitda => "lastclosetevebitda.lasttwelvemonths", "lastCloseTevEbitdaLtm";
+        TotalDebtToEbitda => "totaldebtebitda.lasttwelvemonths", "totalDebtEbitdaLtm";
+        QuickRatio => "quickratio.lasttwelvemonths", "quickRatioLtm";
+        AltmanZScore => "altmanzscoreusingtheaveragestockinformationforaperiod.lasttwelvemonths", "altmanZScoreLtm";
+        CurrentRatio => "currentratio.lasttwelvemonths", "currentRatioLtm";
+        OperatingCashFlowToCurrentLiabilities => "operatingcashflowtocurrentliabilities.lasttwelvemonths", "operatingCashFlowToCurrentLiabilitiesLtm";
+        TotalRevenue => "totalrevenues.lasttwelvemonths", "totalRevenueLtm";
+        NetIncomeMargin => "netincomemargin.lasttwelvemonths", "netIncomeMarginPercentLtm";
+        GrossProfit => "grossprofit.lasttwelvemonths", "grossProfitLtm";
+        EbitdaGrowth1Y => "ebitda1yrgrowth.lasttwelvemonths", "ebitda1YrGrowthPercentLtm";
+        EpsDilutedContinuingOps => "dilutedepscontinuingoperations.lasttwelvemonths", "dilutedEpsContinuingOperationsLtm";
+        QuarterlyRevenueGrowth => "quarterlyrevenuegrowth.quarterly", "revenueGrowthPercentYoYQuarterly";
+        EpsGrowth => "epsgrowth.lasttwelvemonths", "epsGrowthPercentLtm";
+        NetIncome => "netincomeis.lasttwelvemonths", "netIncomeIsLtm";
+        Ebitda => "ebitda.lasttwelvemonths", "ebitdaLtm";
+        EpsDilutedGrowth1Y => "dilutedeps1yrgrowth.lasttwelvemonths", "dilutedEps1YrGrowthPercentLtm";
+        RevenueGrowth1Y => "totalrevenues1yrgrowth.lasttwelvemonths", "totalRevenue1YrGrowthPercentLtm";
+        OperatingIncome => "operatingincome.lasttwelvemonths", "operatingIncomeLtm";
+        NetIncomeGrowth1Y => "netincome1yrgrowth.lasttwelvemonths", "netIncome1YrGrowthPercentLtm";
+        GrossProfitMargin => "grossprofitmargin.lasttwelvemonths", "grossProfitMarginPercentLtm";
+        EbitdaMargin => "ebitdamargin.lasttwelvemonths", "ebitdaMarginPercentLtm";
+        Ebit => "ebit.lasttwelvemonths", "ebitLtm";
+        EpsBasicContinuingOps => "basicepscontinuingoperations.lasttwelvemonths", "basicEpsContinuingOperationsLtm";
+        EpsBasic => "netepsbasic.lasttwelvemonths", "netEpsBasicLtm";
+        EpsDiluted => "netepsdiluted.lasttwelvemonths", "netEpsDilutedLtm";
+        TotalAssets => "totalassets.lasttwelvemonths", "totalAssetsLtm";
+        CommonSharesOutstanding => "totalcommonsharesoutstanding.lasttwelvemonths", "totalCommonSharesOutstandingLtm";
+        TotalDebt => "totaldebt.lasttwelvemonths", "totalDebtLtm";
+        TotalEquity => "totalequity.lasttwelvemonths", "totalEquityLtm";
+        TotalCurrentAssets => "totalcurrentassets.lasttwelvemonths", "totalCurrentAssetsLtm";
+        CashAndShortTermInvestments => "totalcashandshortterminvestments.lasttwelvemonths", "totalCashAndShortTermInvestmentsLtm";
+        CommonEquity => "totalcommonequity.lasttwelvemonths", "totalCommonEquityLtm";
+        TotalCurrentLiabilities => "totalcurrentliabilities.lasttwelvemonths", "totalCurrentLiabilitiesLtm";
+        SharesOutstanding => "totalsharesoutstanding", "totalSharesOutstanding";
+        LeveredFreeCashFlow => "leveredfreecashflow.lasttwelvemonths", "leveredFreeCashFlowLtm";
+        CapitalExpenditure => "capitalexpenditure.lasttwelvemonths", "capitalExpenditureLtm";
+        CashFromOperations => "cashfromoperations.lasttwelvemonths", "cashFromOperationsLtm";
+        LeveredFreeCashFlowGrowth1Y => "leveredfreecashflow1yrgrowth.lasttwelvemonths", "leveredFreeCashFlow1YrGrowthPercentLtm";
+        UnleveredFreeCashFlow => "unleveredfreecashflow.lasttwelvemonths", "unleveredFreeCashFlowLtm";
+        CashFromOperationsGrowth1Y => "cashfromoperations1yrgrowth.lasttwelvemonths", "cashFromOperations1YrGrowthPercentLtm";
+        EsgScore => "esg_score", "esgScore";
+        EnvironmentalScore => "environmental_score", "environmentalScore";
+        GovernanceScore => "governance_score", "governanceScore";
+        SocialScore => "social_score", "socialScore";
+        HighestControversy => "highest_controversy", "highestControversy";
+    }
+
+    fn category(condition: &EquityCategoryCondition) -> Result<(&'static str, Vec<String>)> {
+        match condition {
+            EquityCategoryCondition::Region(v) => Ok((
+                "region",
+                v.iter().map(|r| r.region().to_ascii_lowercase()).collect(),
+            )),
+            EquityCategoryCondition::Sector(v) => Ok((
+                "sector",
+                v.iter().map(|s| s.display_name().to_string()).collect(),
+            )),
+            EquityCategoryCondition::Industry(v) => Ok((
+                "industry",
+                v.iter().map(|i| i.screener_value().to_string()).collect(),
+            )),
+            EquityCategoryCondition::Exchange(v) => Ok((
+                "exchange",
+                v.iter().map(|e| e.as_str().to_string()).collect(),
+            )),
+            EquityCategoryCondition::PeerGroup(v) => Ok((
+                "peer_group",
+                v.iter().map(|p| p.as_str().to_string()).collect(),
+            )),
+            _ => Err(unsupported(condition.field_name())),
+        }
+    }
+}
+
+impl WireField for FundField {
+    const BASE_COLUMNS: &'static [&'static str] = &[
+        "ticker",
+        "companyshortname",
+        "intradayprice",
+        "intradaypricechange",
+        "exchange",
+    ];
+
+    const CATEGORY_KEYS: &'static [&'static str] = &[];
+
+    wire_keys! { FundField;
+        ClosePrice => "eodprice", "eodPrice";
+        Change => "intradaypricechange", "regularMarketChange";
+        Price => "intradayprice", "regularMarketPrice";
+        PerformanceRating => "performanceratingoverall", "performanceRatingOverall";
+        MinInitialInvestment => "initialinvestment", "initialInvestment";
+        AnnualReturnCategoryRank1Y => "annualreturnnavy1categoryrank", "annualReturnNavY1CategoryRank";
+        RiskRating => "riskratingoverall", "riskRatingOverall";
+    }
+
+    fn category(condition: &FundCategoryCondition) -> Result<(&'static str, Vec<String>)> {
+        match condition {
+            FundCategoryCondition::Category(v) => Ok((
+                "categoryname",
+                v.iter().map(|c| c.as_str().to_string()).collect(),
+            )),
+            FundCategoryCondition::Exchange(v) => Ok((
+                "exchange",
+                v.iter().map(|e| e.as_str().to_string()).collect(),
+            )),
+            _ => Err(unsupported(condition.field_name())),
+        }
+    }
+}
+
+fn unsupported(field: &str) -> FinanceError {
+    FinanceError::InvalidParameter {
+        param: field.to_string(),
+        reason: "the Yahoo screener does not support this field".to_string(),
+    }
+}
+
+fn request_key<F: WireField>(field: F) -> Result<&'static str> {
+    field
+        .keys()
+        .map(|(request, _)| request)
+        .ok_or_else(|| unsupported(field.name()))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum Operand {
+    Group(Group),
+    Condition(Condition),
+}
+
+#[derive(Debug, Serialize)]
+struct Group {
+    operator: &'static str,
+    operands: Vec<Operand>,
+}
+
+#[derive(Debug, Serialize)]
+struct Condition {
+    operator: &'static str,
+    operands: Vec<Value>,
+}
+
+fn condition(operator: &'static str, key: &str, values: Vec<Value>) -> Operand {
+    let operands = std::iter::once(Value::from(key)).chain(values).collect();
+    Operand::Condition(Condition { operator, operands })
+}
+
+fn equals(key: &str, value: String) -> Operand {
+    condition("eq", key, vec![value.into()])
+}
+
+/// The JSON body Yahoo's custom screener endpoint takes.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WireQuery {
+    size: u32,
+    offset: u32,
+    sort_type: &'static str,
+    sort_field: &'static str,
+    include_fields: Vec<&'static str>,
+    top_operator: &'static str,
+    query: Group,
+    quote_type: &'static str,
+}
+
+impl WireQuery {
+    fn new<F: WireField>(sort_field: &'static str, operands: Vec<Operand>) -> Self {
+        let operands = if operands.is_empty() {
+            // Yahoo rejects an empty condition group; every priced record satisfies this one.
+            vec![condition("gt", "intradayprice", vec![Value::from(-1e18)])]
+        } else {
+            operands
+        };
+        Self {
+            size: 25,
+            offset: 0,
+            sort_type: "DESC",
+            sort_field,
+            include_fields: F::BASE_COLUMNS.to_vec(),
+            top_operator: "and",
+            query: Group {
+                operator: "and",
+                operands,
+            },
+            quote_type: match F::QUOTE_TYPE {
+                ScreenerQuoteType::MutualFund => "MUTUALFUND",
+                _ => "EQUITY",
+            },
+        }
+    }
+
+    /// An equity query sorted by market cap with free-form string conditions.
+    ///
+    /// Sector, industry and exchange arrive as plain strings from the routed provider
+    /// filters, so they bypass the typed value enums.
+    pub(crate) fn equity(
+        strings: impl IntoIterator<Item = (&'static str, String)>,
+        ranges: impl IntoIterator<Item = (EquityField, Option<f64>, Option<f64>)>,
+        size: Option<u32>,
+    ) -> Result<Self> {
+        let mut operands: Vec<Operand> = strings
+            .into_iter()
+            .map(|(key, value)| equals(key, value))
+            .collect();
+        for (field, min, max) in ranges {
+            let key = request_key(field)?;
+            operands.extend(match (min, max) {
+                (Some(min), Some(max)) => {
+                    Some(condition("btwn", key, vec![min.into(), max.into()]))
+                }
+                (Some(min), None) => Some(condition("gte", key, vec![min.into()])),
+                (None, Some(max)) => Some(condition("lte", key, vec![max.into()])),
+                (None, None) => None,
+            });
+        }
+        let query = Self::new::<EquityField>("intradaymarketcap", operands);
+        Ok(Self {
+            size: size.map_or(query.size, |n| {
+                n.min(ScreenerQuery::<EquityField>::MAX_SIZE)
+            }),
+            ..query
+        })
+    }
+
+    /// Translates a typed query, or fails when a field has no Yahoo key.
+    pub(crate) fn from_query<F: WireField>(query: &ScreenerQuery<F>) -> Result<Self> {
+        let sort_field = request_key(query.sort_field)?;
+        let mut include_fields = F::BASE_COLUMNS.to_vec();
+        for column in &query.columns {
+            let key = request_key(*column)?;
+            if !include_fields.contains(&key) {
+                include_fields.push(key);
+            }
+        }
+        let operands = match &query.filter {
+            None => Vec::new(),
+            Some(ScreenerFilter::And(children)) => {
+                children.iter().map(operand).collect::<Result<_>>()?
+            }
+            Some(other) => vec![operand(other)?],
+        };
+        Ok(Self {
+            size: query.size,
+            offset: query.offset,
+            sort_type: match query.sort_order {
+                SortOrder::Ascending => "ASC",
+                _ => "DESC",
+            },
+            include_fields,
+            ..Self::new::<F>(sort_field, operands)
+        })
+    }
+}
+
+fn operand<F: WireField>(filter: &ScreenerFilter<F>) -> Result<Operand> {
+    match filter {
+        ScreenerFilter::And(children) => group("and", children),
+        ScreenerFilter::Or(children) => group("or", children),
+        ScreenerFilter::Compare { field, op, value } => {
+            let operator = match op {
+                ScreenerComparison::Gt => "gt",
+                ScreenerComparison::Gte => "gte",
+                ScreenerComparison::Lt => "lt",
+                ScreenerComparison::Lte => "lte",
+                _ => "eq",
+            };
+            Ok(condition(
+                operator,
+                request_key(*field)?,
+                vec![(*value).into()],
+            ))
+        }
+        ScreenerFilter::Between { field, low, high } => Ok(condition(
+            "btwn",
+            request_key(*field)?,
+            vec![(*low).into(), (*high).into()],
+        )),
+        ScreenerFilter::Category(category) => {
+            let (key, values) = F::category(category)?;
+            let mut matches: Vec<Operand> = values.into_iter().map(|v| equals(key, v)).collect();
+            match matches.len() {
+                0 => Err(FinanceError::InvalidParameter {
+                    param: key.to_string(),
+                    reason: "anyOf needs at least one value".to_string(),
+                }),
+                1 => Ok(matches.remove(0)),
+                _ => Ok(Operand::Group(Group {
+                    operator: "or",
+                    operands: matches,
+                })),
+            }
+        }
+        _ => Err(FinanceError::InvalidParameter {
+            param: "filter".to_string(),
+            reason: "unsupported filter node".to_string(),
+        }),
+    }
+}
+
+fn group<F: WireField>(operator: &'static str, children: &[ScreenerFilter<F>]) -> Result<Operand> {
+    Ok(Operand::Group(Group {
+        operator,
+        operands: children.iter().map(operand).collect::<Result<_>>()?,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use finance_query_base::models::discovery::screeners::next::{
+        EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector,
+        FundCategory, FundScreenerQuery, ScreenerFilter,
+    };
+    use finance_query_base::models::discovery::screeners::{
+        ScreenerFundCategory, ScreenerPeerGroup,
+    };
+    use finance_query_types::constants::sectors::Sector;
+    use finance_query_types::constants::{Region, industries::Industry};
+    use serde_json::json;
+
+    fn live_values(key: &str) -> Vec<String> {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../../../../tests/fixtures/yahoo/screener_category_values.json"
+        ))
+        .unwrap();
+        serde_json::from_value(fixture[key].clone()).unwrap()
+    }
+
+    fn equity_wire(filter: ScreenerFilter<EquityField>) -> String {
+        let ScreenerFilter::Category(condition) = filter else {
+            panic!("not a category filter")
+        };
+        EquityField::category(&condition).unwrap().1.remove(0)
+    }
+
+    #[test]
+    fn every_industry_peer_group_and_fund_category_is_a_value_yahoo_lists() {
+        let industries = live_values("industry");
+        for industry in Industry::all() {
+            let wire = equity_wire(EquityIndustry.is(*industry));
+            assert!(industries.contains(&wire), "{industry:?}: {wire}");
+        }
+        let peers = live_values("peerGroup");
+        for peer in ScreenerPeerGroup::all() {
+            let wire = equity_wire(EquityPeerGroup.is(*peer));
+            assert!(peers.contains(&wire), "{peer:?}: {wire}");
+        }
+        let categories = live_values("fundCategory");
+        for category in ScreenerFundCategory::all() {
+            let ScreenerFilter::Category(condition) = FundCategory.is(*category) else {
+                panic!("not a category filter")
+            };
+            let wire = FundField::category(&condition).unwrap().1.remove(0);
+            let wire = wire.trim_start_matches("US Fund ");
+            assert!(categories.iter().any(|c| c == wire), "{category:?}: {wire}");
+        }
+    }
+
+    #[test]
+    fn every_equity_field_has_request_and_response_keys() {
+        for field in EquityField::all() {
+            let (request, response) = field.keys().unwrap_or_else(|| panic!("{field}"));
+            assert!(!request.is_empty() && !response.is_empty(), "{field}");
+        }
+    }
+
+    #[test]
+    fn every_fund_field_has_request_and_response_keys() {
+        for field in FundField::all() {
+            let (request, response) = field.keys().unwrap_or_else(|| panic!("{field}"));
+            assert!(!request.is_empty() && !response.is_empty(), "{field}");
+        }
+    }
+
+    #[test]
+    fn request_keys_are_unique_per_screener() {
+        let mut equity: Vec<_> = EquityField::all()
+            .iter()
+            .filter_map(|f| f.keys())
+            .map(|k| k.0)
+            .collect();
+        equity.sort_unstable();
+        equity.dedup();
+        assert_eq!(equity.len(), EquityField::all().len());
+    }
+
+    fn body<F: WireField>(query: &ScreenerQuery<F>) -> Value {
+        serde_json::to_value(WireQuery::from_query(query).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn nested_query_serializes_to_yahoo_body() {
+        let query = EquityScreenerQuery::new()
+            .size(10)
+            .sort_by(EquityField::PeRatio, SortOrder::Ascending)
+            .filter(EquityRegion.is(Region::UnitedStates))
+            .filter(
+                EquityField::PeRatio
+                    .between(10.0, 25.0)
+                    .or(EquitySector.any_of([Sector::Technology, Sector::Healthcare])),
+            )
+            .columns([EquityField::ReturnOnEquity, EquityField::Price]);
+        let mut include = EquityField::BASE_COLUMNS.to_vec();
+        include.push("returnonequity.lasttwelvemonths");
+        assert_eq!(
+            body(&query),
+            json!({
+                "size": 10,
+                "offset": 0,
+                "sortType": "ASC",
+                "sortField": "peratio.lasttwelvemonths",
+                "includeFields": include,
+                "topOperator": "and",
+                "query": {"operator": "and", "operands": [
+                    {"operator": "eq", "operands": ["region", "us"]},
+                    {"operator": "or", "operands": [
+                        {"operator": "btwn", "operands": ["peratio.lasttwelvemonths", 10.0, 25.0]},
+                        {"operator": "or", "operands": [
+                            {"operator": "eq", "operands": ["sector", "Technology"]},
+                            {"operator": "eq", "operands": ["sector", "Healthcare"]}
+                        ]}
+                    ]}
+                ]},
+                "quoteType": "EQUITY"
+            })
+        );
+    }
+
+    #[test]
+    fn any_of_one_value_is_a_plain_eq() {
+        let query = EquityScreenerQuery::new().filter(EquitySector.any_of([Sector::Energy]));
+        assert_eq!(
+            body(&query)["query"]["operands"],
+            json!([{"operator": "eq", "operands": ["sector", "Energy"]}])
+        );
+    }
+
+    #[test]
+    fn empty_any_of_is_rejected() {
+        let query = EquityScreenerQuery::new().filter(EquitySector.any_of([]));
+        assert!(WireQuery::from_query(&query).is_err());
+    }
+
+    #[test]
+    fn a_query_without_a_filter_still_has_a_condition() {
+        let query = FundScreenerQuery::new();
+        let body = body(&query);
+        assert_eq!(body["quoteType"], "MUTUALFUND");
+        assert_eq!(body["query"]["operands"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn provider_filters_keep_free_form_strings() {
+        let query = WireQuery::equity(
+            [("sector", "Technology".to_string())],
+            [
+                (EquityField::MarketCap, Some(1e9), None),
+                (EquityField::Beta, None, None),
+            ],
+            Some(5),
+        )
+        .unwrap();
+        let body = serde_json::to_value(query).unwrap();
+        assert_eq!(body["size"], 5);
+        assert_eq!(
+            body["query"]["operands"],
+            json!([
+                {"operator": "eq", "operands": ["sector", "Technology"]},
+                {"operator": "gte", "operands": ["intradaymarketcap", 1e9]}
+            ])
+        );
+    }
+
+    #[test]
+    fn provider_page_size_is_capped_at_the_query_maximum() {
+        let query = WireQuery::equity([], [], Some(500)).unwrap();
+        assert_eq!(serde_json::to_value(query).unwrap()["size"], 250);
+    }
+
+    #[test]
+    fn an_unfiltered_query_matches_on_a_field_every_record_has() {
+        let query = WireQuery::from_query(
+            &ScreenerQuery::<EquityField>::new()
+                .sort_by(EquityField::EsgScore, SortOrder::Descending),
+        )
+        .unwrap();
+        let body = serde_json::to_value(query).unwrap();
+        assert_eq!(body["sortField"], "esg_score");
+        assert_eq!(
+            body["query"]["operands"],
+            json!([{"operator": "gt", "operands": ["intradayprice", -1e18]}])
+        );
+    }
+}

@@ -754,13 +754,7 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::builders::screener(screener_type, count);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        finance_query_base::models::discovery::screeners::ScreenerResults::from_response(json)
-            .map_err(
-                |e| finance_query_base::error::FinanceError::ResponseStructure {
-                    field: "screeners".to_string(),
-                    context: e,
-                },
-            )
+        crate::adapters::yahoo::discovery::screeners::decode_predefined(json)
     }
 
     /// Execute a custom screener query
@@ -776,9 +770,7 @@ impl YahooClient {
         &self,
         query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
     ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
-        let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
-        let response = self.request_post_with_crumb(&url, &query).await?;
-        let json: serde_json::Value = response.json().await?;
+        let json = self.custom_screener_raw(&query).await?;
         finance_query_base::models::discovery::screeners::ScreenerResults::from_custom_response(
             json,
         )
@@ -788,6 +780,16 @@ impl YahooClient {
                 context: e,
             },
         )
+    }
+
+    /// POST a custom screener request body and return Yahoo's JSON response
+    pub async fn custom_screener_raw<T: serde::Serialize + ?Sized>(
+        &self,
+        body: &T,
+    ) -> Result<serde_json::Value> {
+        let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
+        let response = self.request_post_with_crumb(&url, body).await?;
+        Ok(response.json().await?)
     }
 
     /// Fetch detailed sector data from Yahoo Finance

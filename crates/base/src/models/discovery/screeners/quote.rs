@@ -220,7 +220,8 @@ pub struct ScreenerQuote {
 
 impl ScreenerQuote {
     /// Rescales the moving-average change percents from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             fifty_day_average_change_percent: self
                 .fifty_day_average_change_percent
