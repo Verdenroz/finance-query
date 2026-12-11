@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use crate::engine::BacktestEngine;
+use crate::engine::{BacktestEngine, within_buying_power};
 use crate::position::{Position, PositionSide};
 use crate::result::SignalRecord;
 use crate::signal::{Signal, SignalDirection};
@@ -173,7 +173,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
 
         // A short consumes buying power by its notional just like a
         // long, even though it credits cash instead of debiting it.
-        if entry_cost > buying_power {
+        if !within_buying_power(entry_cost, buying_power) {
             states.get_mut(&sym).unwrap().signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,

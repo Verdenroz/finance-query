@@ -649,3 +649,26 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         pos.entry_price
     );
 }
+
+#[test]
+fn full_allocation_entry_is_not_rejected_by_rounding() {
+    for tax_rate in [0.0, 0.001] {
+        let config = BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .transaction_tax_rate(tax_rate)
+            .build()
+            .unwrap();
+        let engine = BacktestEngine::new(config);
+        for k in 0..5_000 {
+            let price = 20.0 + k as f64 * 0.0137;
+            let candles = make_candles(&[100.0, price, price, price]);
+            let result = engine.run("TEST", &candles, EnterLongHold).unwrap();
+            assert!(
+                result.signals.iter().any(|s| s.executed),
+                "price {price} tax {tax_rate}"
+            );
+        }
+    }
+}
