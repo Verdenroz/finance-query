@@ -60,6 +60,11 @@ class ServerEnv(typing.TypedDict, total=False):
     # Defaults to "false".
     RATE_LIMIT_TRUST_FORWARDED_FOR: str
 
+    # Backtesting
+    # Simulations run at once (default: half the CPU cores, minimum 1)
+    # Unset unless you set it.
+    BACKTEST_MAX_CONCURRENT: str
+
     # API Defaults
     # Options: 1m, 5m, 15m, 30m, 1h, 1d, 1wk, 1mo, 3mo
     # Defaults to "1d".
