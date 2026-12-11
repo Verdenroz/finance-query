@@ -5,6 +5,7 @@
 
 pub mod condition;
 pub mod fields;
+pub mod next;
 mod query;
 mod quote;
 mod response;
@@ -15,9 +16,8 @@ pub use condition::{
     ScreenerField, ScreenerFieldExt,
 };
 pub use fields::{EquityField, FundField};
-pub use query::{
-    EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortType,
-};
+pub use next::ScreenerQuoteType;
+pub use query::{EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, SortType};
 pub use quote::ScreenerQuote;
 pub use response::ScreenerResults;
 pub use values::{ScreenerFundCategory, ScreenerPeerGroup};

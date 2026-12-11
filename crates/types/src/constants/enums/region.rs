@@ -107,6 +107,44 @@ pub enum Region {
 }
 
 impl Region {
+    /// Every variant, in declaration order.
+    pub fn all() -> &'static [Region] {
+        &[
+            Region::Argentina,
+            Region::Australia,
+            Region::Brazil,
+            Region::Canada,
+            Region::China,
+            Region::Denmark,
+            Region::Finland,
+            Region::France,
+            Region::Germany,
+            Region::Greece,
+            Region::HongKong,
+            Region::India,
+            Region::Israel,
+            Region::Italy,
+            Region::Japan,
+            Region::Korea,
+            Region::Malaysia,
+            Region::Mexico,
+            Region::NewZealand,
+            Region::Norway,
+            Region::Portugal,
+            Region::Qatar,
+            Region::Russia,
+            Region::Singapore,
+            Region::Spain,
+            Region::Sweden,
+            Region::Taiwan,
+            Region::Thailand,
+            Region::Turkey,
+            Region::UnitedKingdom,
+            Region::UnitedStates,
+            Region::Vietnam,
+        ]
+    }
+
     /// Get the language code for this region
     ///
     /// # Example
