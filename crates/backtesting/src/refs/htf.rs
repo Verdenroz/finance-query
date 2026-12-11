@@ -23,7 +23,10 @@
 //! stores `[prev, current]`. The inner condition keeps the full base candle
 //! history and index, so price-action refs, candle-window refs, and position
 //! conditions all stay on the base timeframe; only indicator refs read HTF
-//! values.
+//! values. Custom series are computed on the resampled candles and stretched
+//! like built-in indicators. A windowed combinator such as
+//! `close().highest(4)` is materialized on the HTF bars, which makes it the one
+//! case where a price ref reads the higher timeframe.
 //!
 //! # Fallback (dynamic resampling)
 //!

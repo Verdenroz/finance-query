@@ -1,10 +1,10 @@
 //! Combinators over indicator references.
 //!
-//! Arithmetic ([`add`](IndicatorRefExt::add), [`sub`](IndicatorRefExt::sub),
-//! [`mul`](IndicatorRefExt::mul), [`div`](IndicatorRefExt::div),
-//! [`abs`](IndicatorRefExt::abs)) is evaluated per bar from the operands'
-//! values. Windowed forms ([`lag`](IndicatorRefExt::lag),
-//! [`highest`](IndicatorRefExt::highest), [`lowest`](IndicatorRefExt::lowest))
+//! Arithmetic ([`add`](super::IndicatorRefExt::add), [`sub`](super::IndicatorRefExt::sub),
+//! [`mul`](super::IndicatorRefExt::mul), [`div`](super::IndicatorRefExt::div),
+//! [`abs`](super::IndicatorRefExt::abs)) is evaluated per bar from the operands'
+//! values. Windowed forms ([`lag`](super::IndicatorRefExt::lag),
+//! [`highest`](super::IndicatorRefExt::highest), [`lowest`](super::IndicatorRefExt::lowest))
 //! are computed once per run as a derived series. A derived series is the only
 //! form that survives [`htf()`](crate::refs::htf), where inner refs read a
 //! two-slot window rather than the full history.
@@ -328,9 +328,9 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
 /// A windowed series derived from another reference ([`lag`], [`highest`],
 /// [`lowest`]), computed once per run.
 ///
-/// [`lag`]: IndicatorRefExt::lag
-/// [`highest`]: IndicatorRefExt::highest
-/// [`lowest`]: IndicatorRefExt::lowest
+/// [`lag`]: super::IndicatorRefExt::lag
+/// [`highest`]: super::IndicatorRefExt::highest
+/// [`lowest`]: super::IndicatorRefExt::lowest
 #[derive(Clone)]
 pub struct Derived<R> {
     operand: R,

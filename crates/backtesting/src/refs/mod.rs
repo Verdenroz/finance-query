@@ -66,33 +66,19 @@ use super::strategy::StrategyContext;
 /// - What indicators it requires
 /// - How to retrieve its value from the strategy context
 ///
-/// # Implementing Custom References
+/// # Adding Your Own Series
+///
+/// Use [`custom()`] or [`indicator()`] to add a series the built-in
+/// references do not cover. The engine computes it once per run. Implement
+/// this trait directly only to wrap a built-in indicator under your own key.
 ///
 /// ```ignore
-/// use finance_query::backtesting::refs::IndicatorRef;
+/// use finance_query::backtesting::refs::*;
 ///
-/// #[derive(Clone)]
-/// struct MyCustomRef {
-///     period: usize,
-/// }
-///
-/// impl IndicatorRef for MyCustomRef {
-///     fn key(&self) -> &str {
-///         "my_custom_14" // pre-computed at construction time
-///     }
-///
-///     fn required_indicators(&self) -> Vec<(String, Indicator)> {
-///         vec![(self.key().to_string(), Indicator::Sma(self.period))]
-///     }
-///
-///     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-///         ctx.indicator(self.key())
-///     }
-///
-///     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-///         ctx.indicator_prev(self.key())
-///     }
-/// }
+/// let spread = custom("spread", |candles| {
+///     candles.iter().map(|c| Some(c.high - c.low)).collect()
+/// });
+/// let wide = spread.above(2.0);
 /// ```
 pub trait IndicatorRef: Clone + Send + Sync + 'static {
     /// Unique key for storing computed values in the context.

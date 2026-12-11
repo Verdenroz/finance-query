@@ -747,7 +747,95 @@ let strategy = StrategyBuilder::new("HTF RSI Filter")
     .build();
 ```
 
-HTF scope applies to computed indicators (RSI, SMA, MACD, etc.). Price-action refs (`price()`, `volume()`, etc.) always stay on the base timeframe.
+HTF scope applies to computed indicators (RSI, SMA, MACD, etc.) and to [custom indicators](#custom-indicators). Price-action refs (`price()`, `volume()`, etc.) stay on the base timeframe, except under a windowed combinator such as `close().highest(4)`.
+
+## Custom Indicators
+
+A series the built-in indicators do not cover can be computed once per run instead of on every bar. `custom()` wraps a closure over the full candle history and returns one value per candle (`None` where the value is not defined yet):
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::condition::*;
+use finance_query::backtesting::refs::*;
+
+let spread = custom("spread", |candles| {
+    candles.iter().map(|c| Some(c.high - c.low)).collect()
+});
+
+let strategy = StrategyBuilder::new("Wide Bars")
+    .entry(price().above_ref(sma(20)).and(spread.clone().above(2.0)))
+    .exit(price().below_ref(sma(20)))
+    .build();
+```
+
+The name identifies the series: two refs with the same name are the same series, so the closure still runs once when entry and exit both build it. Reusing a name for a different closure is not detected and the first one built wins. Values that are NaN or infinite become `None`, and a series whose length differs from the candle count is an error with `BacktestError::InvalidParameter`.
+
+### Parameterized Indicators
+
+Implement `CustomIndicator` when the series has parameters. `key()` identifies the series, so it must include them, and a key shared with a built-in indicator that the same strategy requests, or with a `lag`/`highest`/`lowest` series, is rejected with `BacktestError::InvalidParameter`. `warmup_bars()` raises the warmup period of strategies built with `StrategyBuilder`; a hand-written `Strategy` keeps its own `warmup_period`, and a series used under `htf()` reports no warmup:
+
+```rust feature=backtesting
+use finance_query::Candle;
+use finance_query::backtesting::refs::*;
+use finance_query::backtesting::{CustomIndicator, Result, StrategyBuilder};
+
+struct Smoothed {
+    period: usize,
+}
+
+impl CustomIndicator for Smoothed {
+    fn key(&self) -> String {
+        format!("smoothed_{}", self.period)
+    }
+
+    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+        let alpha = 2.0 / (self.period as f64 + 1.0);
+        let mut prev: Option<f64> = None;
+        Ok(candles
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p| p + alpha * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect())
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.period
+    }
+}
+
+let strategy = StrategyBuilder::new("Smoothed Trend")
+    .entry(price().crosses_above_ref(indicator(Smoothed { period: 10 })))
+    .exit(price().crosses_below_ref(indicator(Smoothed { period: 10 })))
+    .build();
+```
+
+`indicator()` builds a fresh value per call, so a `GridSearch` factory can construct `indicator(Smoothed { period })` from each candidate's parameters.
+
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `SeriesSpec::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
+
+### Combining References
+
+Any reference can be combined with another reference or an `f64` using `add`, `sub`, `mul`, `div` and `abs`. These are evaluated per bar from the operands' values. A result that is not finite, including division by zero, is `None`. `lag(n)`, `highest(n)` and `lowest(n)` look back over the series and are computed once per run; `highest` and `lowest` are `None` until `n` values are available.
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::refs::*;
+
+let strategy = StrategyBuilder::new("Spread Breakout")
+    .entry(
+        sma(10)
+            .sub(sma(50))
+            .div(close())
+            .above_ref(constant(0.02)),
+    )
+    .exit(close().below_ref(close().lag(1).lowest(20)))
+    .build();
+```
+
+These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe rather than the base timeframe.
 
 ## Benchmark Comparison
 
@@ -1240,11 +1328,17 @@ Strategy conditions can reference these indicator families (the full library of 
 
 Access price and indicator values in conditions:
 
-- `price()` - Close price
+- `price()` / `close()` - Close price
 - `open()` - Open price
 - `high()` - High price
 - `low()` - Low price
 - `volume()` - Volume
+- `relative_volume(period)` - Volume relative to its trailing average
+- `typical_price()`, `median_price()` - Derived bar prices
+- `price_change_pct()`, `gap_pct()`, `candle_range()`, `candle_body()` - Bar shape
+- `is_bullish()`, `is_bearish()` - Bar direction
+- `custom(name, closure)`, `indicator(CustomIndicator)` - Your own series, see [Custom Indicators](#custom-indicators)
+- `constant(value)` - A fixed value
 
 ## Example: Complete Strategy
 
