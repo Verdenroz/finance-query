@@ -2,6 +2,7 @@
 
 use async_graphql::{Error, ErrorExtensions};
 use finance_query::FinanceError;
+use finance_query::backtesting::BacktestError;
 use serde::de::DeserializeOwned;
 use std::future::Future;
 
@@ -33,6 +34,9 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
     if let Some(fe) = err.downcast_ref::<FinanceError>() {
         return finance_error_to_gql(fe);
     }
+    if let Some(be) = err.downcast_ref::<BacktestError>() {
+        return backtest_error_to_gql(be);
+    }
     Error::new(err.to_string()).extend_with(|_, e| {
         e.set("code", "INTERNAL_ERROR");
         e.set("status", 500);
@@ -62,6 +66,21 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
     };
 
     Error::new(client_message(err)).extend_with(|_, e| {
+        e.set("code", code);
+        e.set("status", status);
+    })
+}
+
+fn backtest_error_to_gql(err: &BacktestError) -> Error {
+    let (code, status) = match err {
+        BacktestError::InvalidParameter { .. }
+        | BacktestError::InsufficientData { .. }
+        | BacktestError::IndicatorError(_) => ("BAD_REQUEST", 400),
+        BacktestError::ChartError(_) => ("BAD_GATEWAY", 502),
+        _ => ("INTERNAL_ERROR", 500),
+    };
+
+    Error::new(err.to_string()).extend_with(|_, e| {
         e.set("code", code);
         e.set("status", status);
     })
@@ -135,6 +154,50 @@ mod tests {
             .send()
             .await
             .unwrap_err()
+    }
+
+    fn backtest_status_of(err: &BacktestError) -> Option<async_graphql::Value> {
+        backtest_error_to_gql(err)
+            .extensions
+            .and_then(|ext| ext.get("status").cloned())
+    }
+
+    #[test]
+    fn backtest_input_errors_are_bad_requests() {
+        for err in [
+            BacktestError::invalid_param("initial_capital", "must be positive"),
+            BacktestError::insufficient_data(50, 10),
+        ] {
+            assert_eq!(
+                backtest_status_of(&err),
+                Some(async_graphql::Value::from(400))
+            );
+        }
+    }
+
+    #[test]
+    fn backtest_chart_failures_are_bad_gateways_and_the_rest_internal() {
+        let chart = BacktestError::chart("upstream down");
+        assert_eq!(
+            backtest_status_of(&chart),
+            Some(async_graphql::Value::from(502))
+        );
+        let position = BacktestError::position("bad fill");
+        assert_eq!(
+            backtest_status_of(&position),
+            Some(async_graphql::Value::from(500))
+        );
+    }
+
+    #[test]
+    fn boxed_backtest_errors_are_downcast() {
+        let boxed: Box<dyn std::error::Error + Send + Sync> = Box::new(
+            BacktestError::invalid_param("initial_capital", "must be positive"),
+        );
+        let status = to_gql_error(boxed)
+            .extensions
+            .and_then(|e| e.get("status").cloned());
+        assert_eq!(status, Some(async_graphql::Value::from(400)));
     }
 
     #[tokio::test]

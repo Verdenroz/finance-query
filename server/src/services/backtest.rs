@@ -121,13 +121,14 @@ pub async fn run_backtest(
             crate::cache::ttl::HISTORICAL,
             crate::cache::is_market_open(),
             || async move {
+                let config = build_config(&params, interval)?;
                 let ticker = Ticker::new(&symbol).await?;
                 let result = ticker
                     .backtest(
                         build_strategy(strategy, &params),
                         interval,
                         range,
-                        Some(build_config(&params, interval)?),
+                        Some(config),
                     )
                     .await?;
                 serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)
