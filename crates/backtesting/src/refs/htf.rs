@@ -68,7 +68,8 @@
 use std::collections::HashMap;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::engine::compute_for_candles;
+use crate::engine::compute_htf_map;
+use crate::indicator::SeriesSpec;
 use crate::resample::resample;
 use crate::strategy::StrategyContext;
 use finance_query_types::constants::{Interval, Region};
@@ -88,6 +89,11 @@ pub struct HtfCondition<C: Condition> {
     /// function of `self`, so `evaluate` never has to re-walk the condition tree
     /// or re-format lookup keys on a per-bar basis.
     specs: Vec<HtfIndicatorSpec>,
+    /// Custom series of `inner`, scoped to this interval.
+    customs: Vec<SeriesSpec>,
+    /// Series an inner `htf` already scoped. Only reported to the engine; the
+    /// inner condition reads them from the full context.
+    inherited: Vec<SeriesSpec>,
 }
 
 impl<C: Condition> Condition for HtfCondition<C> {
@@ -100,44 +106,44 @@ impl<C: Condition> Condition for HtfCondition<C> {
         // We build a tiny 2-element indicators map [prev, curr] so that the inner
         // condition's crossover helpers (indicator_prev / crossed_above etc.) work
         // correctly, then evaluate with indicator_index pinned to the curr slot.
-        if !self.specs.is_empty() {
-            let mut mini_indicators: HashMap<String, Vec<Option<f64>>> =
-                HashMap::with_capacity(self.specs.len());
-            let mut all_found = true;
-
-            for spec in &self.specs {
-                if let Some(stretched) = ctx.indicators.get(&spec.htf_key) {
-                    let curr = stretched.get(ctx.index).copied().flatten();
-                    let prev = ctx
-                        .index
-                        .checked_sub(1)
-                        .and_then(|pi| stretched.get(pi).copied().flatten());
-                    mini_indicators.insert(spec.base_key.clone(), vec![prev, curr]);
-                } else {
-                    all_found = false;
-                    break;
-                }
-            }
-
-            if all_found {
-                // Full base candle history with indicator_index pinned to the
-                // [prev, curr] map: price refs and position conditions keep
-                // base-bar indexing while indicator refs read the HTF pair.
-                let htf_ctx = StrategyContext {
-                    candles: ctx.candles,
-                    index: ctx.index,
-                    position: ctx.position,
-                    equity: ctx.equity,
-                    indicators: &mini_indicators,
-                    extremes: ctx.extremes,
-                    indicator_index: Some(1),
-                };
-                return self.inner.evaluate(&htf_ctx);
-            }
-        } else {
-            // Pure price condition — no HTF indicators needed.
+        if self.specs.is_empty() && self.customs.is_empty() {
+            // Pure price condition — no HTF series needed.
             // Evaluate directly so price() reads from the current base bar.
             return self.inner.evaluate(ctx);
+        }
+
+        let mut mini_indicators: HashMap<String, Vec<Option<f64>>> =
+            HashMap::with_capacity(self.specs.len() + self.customs.len());
+        let mut all_found = true;
+
+        for (base_key, htf_key) in self.lookups() {
+            if let Some(stretched) = ctx.indicators.get(htf_key) {
+                let curr = stretched.get(ctx.index).copied().flatten();
+                let prev = ctx
+                    .index
+                    .checked_sub(1)
+                    .and_then(|pi| stretched.get(pi).copied().flatten());
+                mini_indicators.insert(base_key.to_string(), vec![prev, curr]);
+            } else {
+                all_found = false;
+                break;
+            }
+        }
+
+        if all_found {
+            // Full base candle history with indicator_index pinned to the
+            // [prev, curr] map: price refs and position conditions keep
+            // base-bar indexing while indicator refs read the HTF pair.
+            let htf_ctx = StrategyContext {
+                candles: ctx.candles,
+                index: ctx.index,
+                position: ctx.position,
+                equity: ctx.equity,
+                indicators: &mini_indicators,
+                extremes: ctx.extremes,
+                indicator_index: Some(1),
+            };
+            return self.inner.evaluate(&htf_ctx);
         }
 
         // ── Fallback: dynamic resampling (O(n) per bar → O(n²) total) ────────
@@ -164,6 +170,14 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.specs.clone()
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.customs
+            .iter()
+            .chain(&self.inherited)
+            .cloned()
+            .collect()
+    }
+
     fn tracks_position_extremes(&self) -> bool {
         self.inner.tracks_position_extremes()
     }
@@ -187,12 +201,32 @@ impl<C: Condition> HtfCondition<C> {
                 utc_offset_secs,
             })
             .collect();
+        let (inherited, own): (Vec<_>, Vec<_>) = inner
+            .custom_indicators()
+            .into_iter()
+            .partition(|spec| spec.scope().is_some());
+        let customs = own
+            .into_iter()
+            .map(|spec| spec.scoped(interval, utc_offset_secs))
+            .collect();
         Self {
             interval,
             inner,
             utc_offset_secs,
             specs,
+            customs,
+            inherited,
         }
+    }
+
+    /// `(key the inner condition reads, key of the stretched array)` pairs.
+    fn lookups(&self) -> impl Iterator<Item = (&str, &str)> {
+        let built_in = self
+            .specs
+            .iter()
+            .map(|s| (s.base_key.as_str(), s.htf_key.as_str()));
+        let custom = self.customs.iter().map(|s| (s.map_key(), s.key()));
+        built_in.chain(custom)
     }
 
     /// Dynamic resampling fallback used when pre-computed data is unavailable.
@@ -206,12 +240,7 @@ impl<C: Condition> HtfCondition<C> {
     fn evaluate_dynamic(&self, ctx: &StrategyContext) -> bool {
         let htf_candles = resample(ctx.candles, self.interval, self.utc_offset_secs);
 
-        let required = self
-            .specs
-            .iter()
-            .map(|s| (s.base_key.clone(), s.indicator))
-            .collect();
-        let htf_indicators = match compute_for_candles(&htf_candles, required) {
+        let htf_indicators = match compute_htf_map(&htf_candles, &self.specs, &self.customs) {
             Ok(map) => map,
             Err(e) => {
                 tracing::warn!(target: log_target!(), "HTF indicator computation failed: {}", e);
@@ -227,13 +256,13 @@ impl<C: Condition> HtfCondition<C> {
             .and_then(|pi| last_completed(ctx.candles[pi].timestamp));
 
         let mut mini_indicators: HashMap<String, Vec<Option<f64>>> =
-            HashMap::with_capacity(self.specs.len());
-        for spec in &self.specs {
-            let series = htf_indicators.get(&spec.base_key);
+            HashMap::with_capacity(self.specs.len() + self.customs.len());
+        for (base_key, _) in self.lookups() {
+            let series = htf_indicators.get(base_key);
             let at = |idx: Option<usize>| {
                 idx.and_then(|i| series.and_then(|v| v.get(i)).copied().flatten())
             };
-            mini_indicators.insert(spec.base_key.clone(), vec![at(prev_idx), at(curr_idx)]);
+            mini_indicators.insert(base_key.to_string(), vec![at(prev_idx), at(curr_idx)]);
         }
 
         let htf_ctx = StrategyContext {

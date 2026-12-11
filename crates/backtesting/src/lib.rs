@@ -112,6 +112,8 @@ macro_rules! log_target {
 pub mod comparison;
 pub mod condition;
 mod config;
+#[cfg(test)]
+mod custom_indicator_tests;
 #[cfg(feature = "dataframe")]
 mod dataframe;
 mod engine;

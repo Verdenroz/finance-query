@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use finance_query_types::Candle;
+use finance_query_types::constants::Interval;
 
 use crate::error::Result;
 
@@ -88,6 +89,15 @@ impl<I: CustomIndicator> SeriesSource for UserSeries<I> {
 pub struct SeriesSpec {
     key: String,
     source: Arc<dyn SeriesSource>,
+    scope: Option<HtfScope>,
+}
+
+/// Where a series lives when it is computed on resampled candles.
+#[derive(Clone)]
+pub(crate) struct HtfScope {
+    pub(crate) interval: Interval,
+    pub(crate) utc_offset_secs: i64,
+    pub(crate) base_key: String,
 }
 
 impl SeriesSpec {
@@ -96,11 +106,47 @@ impl SeriesSpec {
         Self {
             key: indicator.key(),
             source: Arc::new(UserSeries(indicator)),
+            scope: None,
         }
     }
 
     pub(crate) fn from_source(key: String, source: Arc<dyn SeriesSource>) -> Self {
-        Self { key, source }
+        Self {
+            key,
+            source,
+            scope: None,
+        }
+    }
+
+    /// Move the series onto resampled candles.
+    ///
+    /// The result is computed against the HTF candles under the original key,
+    /// then stretched to the base timeframe under `htf_{interval}_{key}`, with
+    /// the UTC offset in the key when it is not zero so one series can live
+    /// under several calendars.
+    pub(crate) fn scoped(self, interval: Interval, utc_offset_secs: i64) -> Self {
+        let key = match utc_offset_secs {
+            0 => format!("htf_{}_{}", interval.as_str(), self.key),
+            offset => format!("htf_{}_utc{offset}_{}", interval.as_str(), self.key),
+        };
+        Self {
+            key,
+            scope: Some(HtfScope {
+                interval,
+                utc_offset_secs,
+                base_key: self.key,
+            }),
+            source: self.source,
+        }
+    }
+
+    pub(crate) fn scope(&self) -> Option<&HtfScope> {
+        self.scope.as_ref()
+    }
+
+    /// The key the series is stored under while it is being computed.
+    pub(crate) fn map_key(&self) -> &str {
+        self.scope.as_ref().map_or(&self.key, |s| &s.base_key)
     }
 
     /// The key the computed series is stored under.
@@ -120,8 +166,12 @@ impl SeriesSpec {
         self.source.compute(candles, computed)
     }
 
-    /// Bars the series needs before its first value.
+    /// Warmup in base bars. A scoped series warms up in HTF bars, which a
+    /// base-bar warmup period cannot express, so it reports none.
     pub fn warmup_bars(&self) -> usize {
-        self.source.warmup_bars()
+        match self.scope {
+            Some(_) => 0,
+            None => self.source.warmup_bars(),
+        }
     }
 }

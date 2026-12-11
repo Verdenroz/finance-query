@@ -4,7 +4,8 @@ use crate::error::{BacktestError, Result};
 use crate::indicator::SeriesSpec;
 use finance_query_types::Candle;
 
-/// Compute custom series in declared order and insert them into `computed`.
+/// Compute custom series in declared order and insert them into `computed`
+/// under their map keys.
 ///
 /// Specs list operands before the series derived from them, so declared order
 /// is dependency order. The first spec for a key wins, unless the repeat is a
@@ -16,7 +17,7 @@ pub(super) fn compute_custom(
 ) -> Result<()> {
     let mut seen: HashMap<&str, bool> = HashMap::with_capacity(specs.len());
     for spec in specs {
-        let key = spec.key();
+        let key = spec.map_key();
         if let Some(&derived) = seen.get(key) {
             if derived != spec.is_derived() {
                 return Err(BacktestError::invalid_param(
