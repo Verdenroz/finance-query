@@ -36,9 +36,11 @@ mod volatility;
 #[allow(missing_docs)]
 mod volume;
 
+mod custom;
 mod htf;
 mod price;
 
+pub use custom::*;
 pub use htf::*;
 pub use ichimoku::*;
 pub use moving_averages::*;
@@ -51,6 +53,7 @@ pub use volume::*;
 
 use finance_query_types::indicators::Indicator;
 
+use super::indicator::SeriesSpec;
 use super::strategy::StrategyContext;
 
 /// A reference to a value that can be compared in conditions.
@@ -101,6 +104,13 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
     /// Returns a list of (key, Indicator) pairs that must be
     /// pre-computed by the backtest engine before the strategy runs.
     fn required_indicators(&self) -> Vec<(String, Indicator)>;
+
+    /// Custom indicator series this reference reads.
+    ///
+    /// Defaults to none. List a series after any series it is derived from.
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        Vec::new()
+    }
 
     /// Get the value at current candle index from context.
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;

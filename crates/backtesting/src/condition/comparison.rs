@@ -3,6 +3,7 @@
 //! This module provides conditions that compare indicator values
 //! against thresholds or other indicators.
 
+use crate::indicator::SeriesSpec;
 use crate::refs::IndicatorRef;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
@@ -42,6 +43,10 @@ impl<R: IndicatorRef> Condition for Above<R> {
         self.indicator.required_indicators()
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
+    }
+
     fn description(&self) -> String {
         format!("{} > {:.2}", self.indicator.key(), self.threshold)
     }
@@ -74,6 +79,10 @@ impl<R: IndicatorRef> Condition for Below<R> {
 
     fn required_indicators(&self) -> Vec<(String, Indicator)> {
         self.indicator.required_indicators()
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
     }
 
     fn description(&self) -> String {
@@ -116,6 +125,10 @@ impl<R: IndicatorRef> Condition for CrossesAbove<R> {
 
     fn required_indicators(&self) -> Vec<(String, Indicator)> {
         self.indicator.required_indicators()
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
     }
 
     fn description(&self) -> String {
@@ -164,6 +177,10 @@ impl<R: IndicatorRef> Condition for CrossesBelow<R> {
         self.indicator.required_indicators()
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
+    }
+
     fn description(&self) -> String {
         format!(
             "{} crosses below {:.2}",
@@ -206,6 +223,10 @@ impl<R: IndicatorRef> Condition for Between<R> {
         self.indicator.required_indicators()
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
+    }
+
     fn description(&self) -> String {
         format!(
             "{:.2} < {} < {:.2}",
@@ -245,6 +266,10 @@ impl<R: IndicatorRef> Condition for Equals<R> {
 
     fn required_indicators(&self) -> Vec<(String, Indicator)> {
         self.indicator.required_indicators()
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.indicator.custom_indicators()
     }
 
     fn description(&self) -> String {
@@ -292,6 +317,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for AboveRef<R1, R2> {
         indicators
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
+    }
+
     fn description(&self) -> String {
         format!("{} > {}", self.indicator.key(), self.other.key())
     }
@@ -326,6 +357,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for BelowRef<R1, R2> {
         let mut indicators = self.indicator.required_indicators();
         indicators.extend(self.other.required_indicators());
         indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
     }
 
     fn description(&self) -> String {
@@ -377,6 +414,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAboveRef<R1, R2> {
         indicators
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.fast.custom_indicators();
+        specs.extend(self.slow.custom_indicators());
+        specs
+    }
+
     fn description(&self) -> String {
         format!("{} crosses above {}", self.fast.key(), self.slow.key())
     }
@@ -422,6 +465,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelowRef<R1, R2> {
         let mut indicators = self.fast.required_indicators();
         indicators.extend(self.slow.required_indicators());
         indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.fast.custom_indicators();
+        specs.extend(self.slow.custom_indicators());
+        specs
     }
 
     fn description(&self) -> String {

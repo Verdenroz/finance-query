@@ -2,6 +2,7 @@
 //!
 //! This module provides AND, OR, and NOT operations for combining conditions.
 
+use crate::indicator::SeriesSpec;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
 
@@ -33,6 +34,12 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         indicators.sort_by(|a, b| a.0.cmp(&b.0));
         indicators.dedup_by(|a, b| a.0 == b.0);
         indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.left.custom_indicators();
+        specs.extend(self.right.custom_indicators());
+        specs
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -84,6 +91,12 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         indicators
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.left.custom_indicators();
+        specs.extend(self.right.custom_indicators());
+        specs
+    }
+
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         let mut reqs = self.left.htf_requirements();
         reqs.extend(self.right.htf_requirements());
@@ -125,6 +138,10 @@ impl<C: Condition> Condition for Not<C> {
 
     fn required_indicators(&self) -> Vec<(String, Indicator)> {
         self.inner.required_indicators()
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.inner.custom_indicators()
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -208,6 +225,13 @@ impl<C: Condition> Condition for All<C> {
         indicators
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.custom_indicators())
+            .collect()
+    }
+
     fn description(&self) -> String {
         let descs: Vec<_> = self.conditions.iter().map(|c| c.description()).collect();
         format!("ALL({})", descs.join(" AND "))
@@ -234,6 +258,13 @@ impl<C: Condition> Condition for Any<C> {
         indicators.sort_by(|a, b| a.0.cmp(&b.0));
         indicators.dedup_by(|a, b| a.0 == b.0);
         indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.custom_indicators())
+            .collect()
     }
 
     fn description(&self) -> String {
