@@ -155,7 +155,7 @@ pub enum Industry {
     #[serde(rename = "oil-gas-drilling")]
     OilAndGasDrilling,
     /// Oil and gas exploration and production companies
-    #[serde(rename = "oil-gas-ep")]
+    #[serde(rename = "oil-gas-e-p", alias = "oil-gas-ep")]
     OilAndGasEAndP,
     /// Oil field equipment, services, and engineering
     #[serde(rename = "oil-gas-equipment-services")]
@@ -664,7 +664,7 @@ impl Industry {
             Industry::PackagingAndContainers => "packaging-containers",
             Industry::RecreationalVehicles => "recreational-vehicles",
             Industry::OilAndGasDrilling => "oil-gas-drilling",
-            Industry::OilAndGasEAndP => "oil-gas-ep",
+            Industry::OilAndGasEAndP => "oil-gas-e-p",
             Industry::OilAndGasEquipmentAndServices => "oil-gas-equipment-services",
             Industry::OilAndGasIntegrated => "oil-gas-integrated",
             Industry::OilAndGasMidstream => "oil-gas-midstream",
@@ -982,7 +982,7 @@ impl std::str::FromStr for Industry {
             "packaging-containers" => Ok(Industry::PackagingAndContainers),
             "recreational-vehicles" => Ok(Industry::RecreationalVehicles),
             "oil-gas-drilling" => Ok(Industry::OilAndGasDrilling),
-            "oil-gas-ep" => Ok(Industry::OilAndGasEAndP),
+            "oil-gas-e-p" | "oil-gas-ep" => Ok(Industry::OilAndGasEAndP),
             "oil-gas-equipment-services" => Ok(Industry::OilAndGasEquipmentAndServices),
             "oil-gas-integrated" => Ok(Industry::OilAndGasIntegrated),
             "oil-gas-midstream" => Ok(Industry::OilAndGasMidstream),
@@ -1098,5 +1098,23 @@ impl From<Industry> for String {
     /// Returns the screener display name, enabling `EquityField::Industry.eq_str(Industry::Semiconductors)`.
     fn from(v: Industry) -> Self {
         v.screener_value().to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Industry;
+
+    #[test]
+    fn oil_gas_e_p_accepts_the_legacy_slug() {
+        for slug in ["oil-gas-e-p", "oil-gas-ep"] {
+            assert_eq!(slug.parse::<Industry>().unwrap(), Industry::OilAndGasEAndP);
+            let json = format!("\"{slug}\"");
+            assert_eq!(
+                serde_json::from_str::<Industry>(&json).unwrap(),
+                Industry::OilAndGasEAndP
+            );
+        }
+        assert_eq!(Industry::OilAndGasEAndP.as_slug(), "oil-gas-e-p");
     }
 }

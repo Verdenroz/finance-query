@@ -404,19 +404,9 @@ async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_mark
 
 #[tokio::test]
 #[ignore = "requires network access"]
-async fn the_added_industry_slugs_resolve_on_the_industry_endpoint() {
-    let added = [
-        Industry::CokingCoal,
-        Industry::RecreationalVehicles,
-        Industry::PackagingAndContainers,
-        Industry::FinancialConglomerates,
-        Industry::EducationAndTrainingServices,
-        Industry::AdvertisingAgencies,
-        Industry::AirportsAndAirServices,
-        Industry::Airlines,
-    ];
+async fn every_industry_slug_resolves_on_the_industry_endpoint() {
     let mut failures = Vec::new();
-    for industry in added {
+    for industry in Industry::all() {
         if let Err(e) = finance::industry(industry.as_slug()).await {
             failures.push(format!("{}: {e}", industry.as_slug()));
         }

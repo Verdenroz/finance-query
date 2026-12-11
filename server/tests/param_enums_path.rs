@@ -221,7 +221,7 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "metal-fabrication",
     "mortgage-finance",
     "oil-gas-drilling",
-    "oil-gas-ep",
+    "oil-gas-e-p",
     "oil-gas-equipment-services",
     "oil-gas-integrated",
     "oil-gas-midstream",
