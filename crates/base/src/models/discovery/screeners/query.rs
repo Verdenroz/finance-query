@@ -2,52 +2,8 @@ use super::condition::{
     LogicalOperator, QueryCondition, QueryGroup, QueryOperand, ScreenerField, ScreenerFieldExt,
 };
 use super::fields::{EquityField, FundField};
+use super::next::ScreenerQuoteType;
 use serde::{Deserialize, Serialize};
-
-// ============================================================================
-// ScreenerQuoteType
-// ============================================================================
-
-/// Quote type for custom screener queries.
-///
-/// Yahoo Finance only supports `EQUITY` and `MUTUALFUND` for custom screener queries.
-///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-#[non_exhaustive]
-pub enum ScreenerQuoteType {
-    /// Equity (stocks) — use [`EquityScreenerQuery`] with [`EquityField`] conditions.
-    #[default]
-    #[serde(rename = "EQUITY", alias = "equity", alias = "stock", alias = "stocks")]
-    Equity,
-    /// Mutual funds — use [`FundScreenerQuery`] with [`FundField`] conditions.
-    #[serde(
-        rename = "MUTUALFUND",
-        alias = "mutualfund",
-        alias = "mutual-fund",
-        alias = "mutual_fund",
-        alias = "fund",
-        alias = "funds"
-    )]
-    MutualFund,
-}
-
-impl std::str::FromStr for ScreenerQuoteType {
-    type Err = finance_query_types::ParseEnumError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_lowercase().replace(['-', '_'], "").as_str() {
-            "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
-            "mutualfund" | "fund" | "funds" => Ok(ScreenerQuoteType::MutualFund),
-            _ => Err(finance_query_types::ParseEnumError::new(
-                "ScreenerQuoteType",
-                s,
-            )),
-        }
-    }
-}
 
 // ============================================================================
 // SortType

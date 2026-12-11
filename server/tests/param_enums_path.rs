@@ -164,12 +164,7 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "building-products-equipment",
     "business-equipment-supplies",
     "capital-markets",
-    "chemical-manufacturing",
     "chemicals",
-    "closed-end-fund-debt",
-    "closed-end-fund-equity",
-    "closed-end-fund-foreign",
-    "coal",
     "communication-equipment",
     "computer-hardware",
     "confectioners",
@@ -178,7 +173,6 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "consumer-electronics",
     "copper",
     "credit-services",
-    "data-analytics",
     "department-stores",
     "diagnostics-research",
     "discount-stores",
@@ -190,18 +184,15 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "electronics-computer-distribution",
     "engineering-construction",
     "entertainment",
-    "exchange-traded-fund",
     "farm-heavy-construction-machinery",
     "farm-products",
     "financial-data-stock-exchanges",
     "food-distribution",
     "footwear-accessories",
-    "forest-products",
     "furnishings-fixtures-appliances",
     "gambling",
     "gold",
     "grocery-stores",
-    "hardware-software-distribution",
     "health-information-services",
     "healthcare-plans",
     "home-improvement-retail",
@@ -222,8 +213,6 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "lodging",
     "lumber-wood-production",
     "luxury-goods",
-    "manufacturing-diversified",
-    "marine-ports-services",
     "marine-shipping",
     "medical-care-facilities",
     "medical-devices",
@@ -296,7 +285,7 @@ const INDUSTRY_SLUGS: &[&str] = &[
 
 #[tokio::test]
 async fn every_documented_industry_slug_round_trips() {
-    assert_eq!(INDUSTRY_SLUGS.len(), 148);
+    assert_eq!(INDUSTRY_SLUGS.len(), 137);
     let route = || {
         axum::Router::new().route(
             "/v2/industries/{industry}",

@@ -231,3 +231,66 @@ async fn scope_points_finance_functions_at_the_mock() {
     screener.assert_async().await;
     sector.assert_async().await;
 }
+
+async fn capture_screener<F: finance_query_base::models::discovery::screeners::ScreenerField>(
+    query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
+) -> String {
+    let client = finance_query_yahoo::adapters::yahoo::client::YahooClient::new(Default::default())
+        .await
+        .unwrap();
+    let url = "https://query1.finance.yahoo.com/v1/finance/screener?formatted=true&useRecordsResponse=true&lang=en-US&region=US";
+    client
+        .request_post_with_crumb(url, &query)
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn capture_custom_screener_equity() {
+    use finance_query_base::models::discovery::screeners::{
+        EquityField, EquityScreenerQuery, ScreenerFieldExt,
+    };
+    let mut query = EquityScreenerQuery::new()
+        .size(5)
+        .add_condition(EquityField::Region.eq_str("us"));
+    query.include_fields = EquityField::all().to_vec();
+    println!("{}", capture_screener(query).await);
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn capture_custom_screener_fund() {
+    use finance_query_base::models::discovery::screeners::{
+        FundField, FundScreenerQuery, ScreenerFieldExt,
+    };
+    let mut query = FundScreenerQuery::new()
+        .size(5)
+        .add_condition(FundField::Exchange.eq_str("NAS"))
+        .add_condition(FundField::PerformanceRating.gt(0.0));
+    query.include_fields = FundField::all().to_vec();
+    println!("{}", capture_screener(query).await);
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn probe_custom_screener_percent_filter_units() {
+    use finance_query_base::models::discovery::screeners::{
+        EquityField, EquityScreenerQuery, ScreenerFieldExt,
+    };
+    for threshold in [3.0, 0.03] {
+        let query = EquityScreenerQuery::new()
+            .size(1)
+            .add_condition(EquityField::Region.eq_str("us"))
+            .add_condition(EquityField::ForwardDivYield.gt(threshold));
+        let body = capture_screener(query).await;
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        println!(
+            "forward dividend yield gt {threshold}: total {}",
+            json["finance"]["result"][0]["total"]
+        );
+    }
+}

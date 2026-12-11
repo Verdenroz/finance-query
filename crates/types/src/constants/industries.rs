@@ -11,18 +11,12 @@ pub enum Industry {
     /// Aluminum production and processing companies
     #[serde(rename = "aluminum")]
     Aluminum,
-    /// Coal mining and processing companies
-    #[serde(rename = "coal")]
-    Coal,
     /// Copper mining and processing companies
     #[serde(rename = "copper")]
     Copper,
     /// Farm products including grains, livestock, and produce
     #[serde(rename = "farm-products")]
     FarmProducts,
-    /// Forest products including timber and paper pulp
-    #[serde(rename = "forest-products")]
-    ForestProducts,
     /// Gold mining and royalty companies
     #[serde(rename = "gold")]
     Gold,
@@ -256,9 +250,6 @@ pub enum Industry {
     /// Office supplies, commercial equipment, and printers
     #[serde(rename = "business-equipment-supplies")]
     BusinessEquipmentAndSupplies,
-    /// Specialty chemical manufacturing for industrial use
-    #[serde(rename = "chemical-manufacturing")]
-    ChemicalManufacturing,
     /// Diversified commodity chemicals producers
     #[serde(rename = "chemicals")]
     Chemicals,
@@ -286,12 +277,6 @@ pub enum Industry {
     /// Third-party logistics and supply chain management
     #[serde(rename = "integrated-freight-logistics")]
     IntegratedFreightAndLogistics,
-    /// Diversified manufacturers across multiple industrial segments
-    #[serde(rename = "manufacturing-diversified")]
-    ManufacturingDiversified,
-    /// Port operators and marine terminal services
-    #[serde(rename = "marine-ports-services")]
-    MarinePortsAndServices,
     /// Bulk cargo and tanker shipping companies
     #[serde(rename = "marine-shipping")]
     MarineShipping,
@@ -381,18 +366,12 @@ pub enum Industry {
     /// Smartphones, TVs, and consumer electronic devices
     #[serde(rename = "consumer-electronics")]
     ConsumerElectronics,
-    /// Data analytics, business intelligence, and AI platforms
-    #[serde(rename = "data-analytics")]
-    DataAnalytics,
     /// Passive electronic components and circuit boards
     #[serde(rename = "electronic-components")]
     ElectronicComponents,
     /// Distributors of electronics and computer products
     #[serde(rename = "electronics-computer-distribution")]
     ElectronicsAndComputerDistribution,
-    /// Value-added resellers and software/hardware distributors
-    #[serde(rename = "hardware-software-distribution")]
-    HardwareAndSoftwareDistribution,
     /// IT services, outsourcing, and technology consulting
     #[serde(rename = "information-technology-services")]
     InformationTechnologyServices,
@@ -447,21 +426,152 @@ pub enum Industry {
     #[serde(rename = "utilities-renewable")]
     UtilitiesRenewable,
     // ── Special ──────────────────────────────────────────────────────────
-    /// Closed-end funds investing in debt instruments
-    #[serde(rename = "closed-end-fund-debt")]
-    ClosedEndFundDebt,
-    /// Closed-end funds investing in equities
-    #[serde(rename = "closed-end-fund-equity")]
-    ClosedEndFundEquity,
-    /// Closed-end funds investing in foreign securities
-    #[serde(rename = "closed-end-fund-foreign")]
-    ClosedEndFundForeign,
-    /// Exchange-traded fund products
-    #[serde(rename = "exchange-traded-fund")]
-    ExchangeTradedFund,
 }
 
 impl Industry {
+    /// Every variant, in declaration order.
+    pub fn all() -> &'static [Industry] {
+        &[
+            Industry::AgriculturalInputs,
+            Industry::Aluminum,
+            Industry::Copper,
+            Industry::FarmProducts,
+            Industry::Gold,
+            Industry::LumberAndWoodProduction,
+            Industry::OtherIndustrialMetalsAndMining,
+            Industry::OtherPreciousMetalsAndMining,
+            Industry::Silver,
+            Industry::Steel,
+            Industry::ThermalCoal,
+            Industry::Uranium,
+            Industry::ApparelManufacturing,
+            Industry::ApparelRetail,
+            Industry::AutoAndTruckDealerships,
+            Industry::AutoManufacturers,
+            Industry::AutoParts,
+            Industry::BeveragesBrewers,
+            Industry::BeveragesNonAlcoholic,
+            Industry::BeveragesWineriesAndDistilleries,
+            Industry::Confectioners,
+            Industry::DepartmentStores,
+            Industry::DiscountStores,
+            Industry::ElectronicGamingAndMultimedia,
+            Industry::FoodDistribution,
+            Industry::FootwearAndAccessories,
+            Industry::FurnishingsFixturesAndAppliances,
+            Industry::Gambling,
+            Industry::GroceryStores,
+            Industry::HomeImprovementRetail,
+            Industry::HouseholdAndPersonalProducts,
+            Industry::InternetRetail,
+            Industry::Leisure,
+            Industry::Lodging,
+            Industry::LuxuryGoods,
+            Industry::PackagedFoods,
+            Industry::PersonalServices,
+            Industry::ResidentialConstruction,
+            Industry::ResortsAndCasinos,
+            Industry::Restaurants,
+            Industry::SpecialtyRetail,
+            Industry::TextileManufacturing,
+            Industry::Tobacco,
+            Industry::TravelServices,
+            Industry::OilAndGasDrilling,
+            Industry::OilAndGasEAndP,
+            Industry::OilAndGasEquipmentAndServices,
+            Industry::OilAndGasIntegrated,
+            Industry::OilAndGasMidstream,
+            Industry::OilAndGasRefiningAndMarketing,
+            Industry::Solar,
+            Industry::AssetManagement,
+            Industry::BanksDiversified,
+            Industry::BanksRegional,
+            Industry::CapitalMarkets,
+            Industry::CreditServices,
+            Industry::FinancialDataAndStockExchanges,
+            Industry::InsuranceBrokers,
+            Industry::InsuranceDiversified,
+            Industry::InsuranceLife,
+            Industry::InsurancePropertyAndCasualty,
+            Industry::InsuranceReinsurance,
+            Industry::InsuranceSpecialty,
+            Industry::MortgageFinance,
+            Industry::ShellCompanies,
+            Industry::Biotechnology,
+            Industry::DiagnosticsAndResearch,
+            Industry::DrugManufacturersGeneral,
+            Industry::DrugManufacturersSpecialtyAndGeneric,
+            Industry::HealthInformationServices,
+            Industry::HealthcarePlans,
+            Industry::MedicalCareFacilities,
+            Industry::MedicalDevices,
+            Industry::MedicalDistribution,
+            Industry::MedicalInstrumentsAndSupplies,
+            Industry::PharmaceuticalRetailers,
+            Industry::AerospaceAndDefense,
+            Industry::BuildingMaterials,
+            Industry::BuildingProductsAndEquipment,
+            Industry::BusinessEquipmentAndSupplies,
+            Industry::Chemicals,
+            Industry::Conglomerates,
+            Industry::ConsultingServices,
+            Industry::ElectricalEquipmentAndParts,
+            Industry::EngineeringAndConstruction,
+            Industry::FarmAndHeavyConstructionMachinery,
+            Industry::IndustrialDistribution,
+            Industry::InfrastructureOperations,
+            Industry::IntegratedFreightAndLogistics,
+            Industry::MarineShipping,
+            Industry::MetalFabrication,
+            Industry::PaperAndPaperProducts,
+            Industry::PollutionAndTreatmentControls,
+            Industry::Railroads,
+            Industry::RentalAndLeasingServices,
+            Industry::SecurityAndProtectionServices,
+            Industry::SpecialtyBusinessServices,
+            Industry::SpecialtyChemicals,
+            Industry::SpecialtyIndustrialMachinery,
+            Industry::StaffingAndEmploymentServices,
+            Industry::ToolsAndAccessories,
+            Industry::Trucking,
+            Industry::WasteManagement,
+            Industry::RealEstateDevelopment,
+            Industry::RealEstateDiversified,
+            Industry::RealEstateServices,
+            Industry::ReitDiversified,
+            Industry::ReitHealthcareFacilities,
+            Industry::ReitHotelAndMotel,
+            Industry::ReitIndustrial,
+            Industry::ReitMortgage,
+            Industry::ReitOffice,
+            Industry::ReitResidential,
+            Industry::ReitRetail,
+            Industry::ReitSpecialty,
+            Industry::CommunicationEquipment,
+            Industry::ComputerHardware,
+            Industry::ConsumerElectronics,
+            Industry::ElectronicComponents,
+            Industry::ElectronicsAndComputerDistribution,
+            Industry::InformationTechnologyServices,
+            Industry::InternetContentAndInformation,
+            Industry::ScientificAndTechnicalInstruments,
+            Industry::SemiconductorEquipmentAndMaterials,
+            Industry::Semiconductors,
+            Industry::SoftwareApplication,
+            Industry::SoftwareInfrastructure,
+            Industry::Broadcasting,
+            Industry::Entertainment,
+            Industry::Publishing,
+            Industry::TelecomServices,
+            Industry::UtilitiesDiversified,
+            Industry::UtilitiesIndependentPowerProducers,
+            Industry::UtilitiesRegulatedElectric,
+            Industry::UtilitiesRegulatedGas,
+            Industry::UtilitiesRegulatedWater,
+            Industry::UtilitiesRenewable,
+        ]
+    }
+
     /// Returns the lowercase hyphenated slug used by `finance::industry()`.
     ///
     /// # Example
@@ -475,10 +585,8 @@ impl Industry {
         match self {
             Industry::AgriculturalInputs => "agricultural-inputs",
             Industry::Aluminum => "aluminum",
-            Industry::Coal => "coal",
             Industry::Copper => "copper",
             Industry::FarmProducts => "farm-products",
-            Industry::ForestProducts => "forest-products",
             Industry::Gold => "gold",
             Industry::LumberAndWoodProduction => "lumber-wood-production",
             Industry::OtherIndustrialMetalsAndMining => "other-industrial-metals-mining",
@@ -557,7 +665,6 @@ impl Industry {
             Industry::BuildingMaterials => "building-materials",
             Industry::BuildingProductsAndEquipment => "building-products-equipment",
             Industry::BusinessEquipmentAndSupplies => "business-equipment-supplies",
-            Industry::ChemicalManufacturing => "chemical-manufacturing",
             Industry::Chemicals => "chemicals",
             Industry::Conglomerates => "conglomerates",
             Industry::ConsultingServices => "consulting-services",
@@ -567,8 +674,6 @@ impl Industry {
             Industry::IndustrialDistribution => "industrial-distribution",
             Industry::InfrastructureOperations => "infrastructure-operations",
             Industry::IntegratedFreightAndLogistics => "integrated-freight-logistics",
-            Industry::ManufacturingDiversified => "manufacturing-diversified",
-            Industry::MarinePortsAndServices => "marine-ports-services",
             Industry::MarineShipping => "marine-shipping",
             Industry::MetalFabrication => "metal-fabrication",
             Industry::PaperAndPaperProducts => "paper-paper-products",
@@ -598,10 +703,8 @@ impl Industry {
             Industry::CommunicationEquipment => "communication-equipment",
             Industry::ComputerHardware => "computer-hardware",
             Industry::ConsumerElectronics => "consumer-electronics",
-            Industry::DataAnalytics => "data-analytics",
             Industry::ElectronicComponents => "electronic-components",
             Industry::ElectronicsAndComputerDistribution => "electronics-computer-distribution",
-            Industry::HardwareAndSoftwareDistribution => "hardware-software-distribution",
             Industry::InformationTechnologyServices => "information-technology-services",
             Industry::InternetContentAndInformation => "internet-content-information",
             Industry::ScientificAndTechnicalInstruments => "scientific-technical-instruments",
@@ -619,10 +722,6 @@ impl Industry {
             Industry::UtilitiesRegulatedGas => "utilities-regulated-gas",
             Industry::UtilitiesRegulatedWater => "utilities-regulated-water",
             Industry::UtilitiesRenewable => "utilities-renewable",
-            Industry::ClosedEndFundDebt => "closed-end-fund-debt",
-            Industry::ClosedEndFundEquity => "closed-end-fund-equity",
-            Industry::ClosedEndFundForeign => "closed-end-fund-foreign",
-            Industry::ExchangeTradedFund => "exchange-traded-fund",
         }
     }
 
@@ -639,10 +738,8 @@ impl Industry {
         match self {
             Industry::AgriculturalInputs => "Agricultural Inputs",
             Industry::Aluminum => "Aluminum",
-            Industry::Coal => "Coal",
             Industry::Copper => "Copper",
             Industry::FarmProducts => "Farm Products",
-            Industry::ForestProducts => "Forest Products",
             Industry::Gold => "Gold",
             Industry::LumberAndWoodProduction => "Lumber & Wood Production",
             Industry::OtherIndustrialMetalsAndMining => "Other Industrial Metals & Mining",
@@ -656,9 +753,9 @@ impl Industry {
             Industry::AutoAndTruckDealerships => "Auto & Truck Dealerships",
             Industry::AutoManufacturers => "Auto Manufacturers",
             Industry::AutoParts => "Auto Parts",
-            Industry::BeveragesBrewers => "Beverages - Brewers",
-            Industry::BeveragesNonAlcoholic => "Beverages - Non-Alcoholic",
-            Industry::BeveragesWineriesAndDistilleries => "Beverages - Wineries & Distilleries",
+            Industry::BeveragesBrewers => "Beverages—Brewers",
+            Industry::BeveragesNonAlcoholic => "Beverages—Non-Alcoholic",
+            Industry::BeveragesWineriesAndDistilleries => "Beverages—Wineries & Distilleries",
             Industry::Confectioners => "Confectioners",
             Industry::DepartmentStores => "Department Stores",
             Industry::DiscountStores => "Discount Stores",
@@ -691,24 +788,24 @@ impl Industry {
             Industry::OilAndGasRefiningAndMarketing => "Oil & Gas Refining & Marketing",
             Industry::Solar => "Solar",
             Industry::AssetManagement => "Asset Management",
-            Industry::BanksDiversified => "Banks - Diversified",
-            Industry::BanksRegional => "Banks - Regional",
+            Industry::BanksDiversified => "Banks—Diversified",
+            Industry::BanksRegional => "Banks—Regional",
             Industry::CapitalMarkets => "Capital Markets",
             Industry::CreditServices => "Credit Services",
             Industry::FinancialDataAndStockExchanges => "Financial Data & Stock Exchanges",
             Industry::InsuranceBrokers => "Insurance Brokers",
-            Industry::InsuranceDiversified => "Insurance - Diversified",
-            Industry::InsuranceLife => "Insurance - Life",
-            Industry::InsurancePropertyAndCasualty => "Insurance - Property & Casualty",
-            Industry::InsuranceReinsurance => "Insurance - Reinsurance",
-            Industry::InsuranceSpecialty => "Insurance - Specialty",
+            Industry::InsuranceDiversified => "Insurance—Diversified",
+            Industry::InsuranceLife => "Insurance—Life",
+            Industry::InsurancePropertyAndCasualty => "Insurance—Property & Casualty",
+            Industry::InsuranceReinsurance => "Insurance—Reinsurance",
+            Industry::InsuranceSpecialty => "Insurance—Specialty",
             Industry::MortgageFinance => "Mortgage Finance",
             Industry::ShellCompanies => "Shell Companies",
             Industry::Biotechnology => "Biotechnology",
             Industry::DiagnosticsAndResearch => "Diagnostics & Research",
-            Industry::DrugManufacturersGeneral => "Drug Manufacturers - General",
+            Industry::DrugManufacturersGeneral => "Drug Manufacturers—General",
             Industry::DrugManufacturersSpecialtyAndGeneric => {
-                "Drug Manufacturers - Specialty & Generic"
+                "Drug Manufacturers—Specialty & Generic"
             }
             Industry::HealthInformationServices => "Health Information Services",
             Industry::HealthcarePlans => "Healthcare Plans",
@@ -721,7 +818,6 @@ impl Industry {
             Industry::BuildingMaterials => "Building Materials",
             Industry::BuildingProductsAndEquipment => "Building Products & Equipment",
             Industry::BusinessEquipmentAndSupplies => "Business Equipment & Supplies",
-            Industry::ChemicalManufacturing => "Chemical Manufacturing",
             Industry::Chemicals => "Chemicals",
             Industry::Conglomerates => "Conglomerates",
             Industry::ConsultingServices => "Consulting Services",
@@ -731,8 +827,6 @@ impl Industry {
             Industry::IndustrialDistribution => "Industrial Distribution",
             Industry::InfrastructureOperations => "Infrastructure Operations",
             Industry::IntegratedFreightAndLogistics => "Integrated Freight & Logistics",
-            Industry::ManufacturingDiversified => "Manufacturing - Diversified",
-            Industry::MarinePortsAndServices => "Marine Ports & Services",
             Industry::MarineShipping => "Marine Shipping",
             Industry::MetalFabrication => "Metal Fabrication",
             Industry::PaperAndPaperProducts => "Paper & Paper Products",
@@ -747,48 +841,40 @@ impl Industry {
             Industry::ToolsAndAccessories => "Tools & Accessories",
             Industry::Trucking => "Trucking",
             Industry::WasteManagement => "Waste Management",
-            Industry::RealEstateDevelopment => "Real Estate - Development",
-            Industry::RealEstateDiversified => "Real Estate - Diversified",
+            Industry::RealEstateDevelopment => "Real Estate—Development",
+            Industry::RealEstateDiversified => "Real Estate—Diversified",
             Industry::RealEstateServices => "Real Estate Services",
-            Industry::ReitDiversified => "REIT - Diversified",
-            Industry::ReitHealthcareFacilities => "REIT - Healthcare Facilities",
-            Industry::ReitHotelAndMotel => "REIT - Hotel & Motel",
-            Industry::ReitIndustrial => "REIT - Industrial",
-            Industry::ReitMortgage => "REIT - Mortgage",
-            Industry::ReitOffice => "REIT - Office",
-            Industry::ReitResidential => "REIT - Residential",
-            Industry::ReitRetail => "REIT - Retail",
-            Industry::ReitSpecialty => "REIT - Specialty",
+            Industry::ReitDiversified => "REIT—Diversified",
+            Industry::ReitHealthcareFacilities => "REIT—Healthcare Facilities",
+            Industry::ReitHotelAndMotel => "REIT—Hotel & Motel",
+            Industry::ReitIndustrial => "REIT—Industrial",
+            Industry::ReitMortgage => "REIT—Mortgage",
+            Industry::ReitOffice => "REIT—Office",
+            Industry::ReitResidential => "REIT—Residential",
+            Industry::ReitRetail => "REIT—Retail",
+            Industry::ReitSpecialty => "REIT—Specialty",
             Industry::CommunicationEquipment => "Communication Equipment",
             Industry::ComputerHardware => "Computer Hardware",
             Industry::ConsumerElectronics => "Consumer Electronics",
-            Industry::DataAnalytics => "Data Analytics",
             Industry::ElectronicComponents => "Electronic Components",
             Industry::ElectronicsAndComputerDistribution => "Electronics & Computer Distribution",
-            Industry::HardwareAndSoftwareDistribution => "Hardware & Software Distribution",
             Industry::InformationTechnologyServices => "Information Technology Services",
             Industry::InternetContentAndInformation => "Internet Content & Information",
             Industry::ScientificAndTechnicalInstruments => "Scientific & Technical Instruments",
             Industry::SemiconductorEquipmentAndMaterials => "Semiconductor Equipment & Materials",
             Industry::Semiconductors => "Semiconductors",
-            Industry::SoftwareApplication => "Software - Application",
-            Industry::SoftwareInfrastructure => "Software - Infrastructure",
+            Industry::SoftwareApplication => "Software—Application",
+            Industry::SoftwareInfrastructure => "Software—Infrastructure",
             Industry::Broadcasting => "Broadcasting",
             Industry::Entertainment => "Entertainment",
             Industry::Publishing => "Publishing",
             Industry::TelecomServices => "Telecom Services",
-            Industry::UtilitiesDiversified => "Utilities - Diversified",
-            Industry::UtilitiesIndependentPowerProducers => {
-                "Utilities - Independent Power Producers"
-            }
-            Industry::UtilitiesRegulatedElectric => "Utilities - Regulated Electric",
-            Industry::UtilitiesRegulatedGas => "Utilities - Regulated Gas",
-            Industry::UtilitiesRegulatedWater => "Utilities - Regulated Water",
-            Industry::UtilitiesRenewable => "Utilities - Renewable",
-            Industry::ClosedEndFundDebt => "Closed-End Fund - Debt",
-            Industry::ClosedEndFundEquity => "Closed-End Fund - Equity",
-            Industry::ClosedEndFundForeign => "Closed-End Fund - Foreign",
-            Industry::ExchangeTradedFund => "Exchange Traded Fund",
+            Industry::UtilitiesDiversified => "Utilities—Diversified",
+            Industry::UtilitiesIndependentPowerProducers => "Utilities—Independent Power Producers",
+            Industry::UtilitiesRegulatedElectric => "Utilities—Regulated Electric",
+            Industry::UtilitiesRegulatedGas => "Utilities—Regulated Gas",
+            Industry::UtilitiesRegulatedWater => "Utilities—Regulated Water",
+            Industry::UtilitiesRenewable => "Utilities—Renewable",
         }
     }
 }
@@ -801,10 +887,8 @@ impl std::str::FromStr for Industry {
         match s {
             "agricultural-inputs" => Ok(Industry::AgriculturalInputs),
             "aluminum" => Ok(Industry::Aluminum),
-            "coal" => Ok(Industry::Coal),
             "copper" => Ok(Industry::Copper),
             "farm-products" => Ok(Industry::FarmProducts),
-            "forest-products" => Ok(Industry::ForestProducts),
             "gold" => Ok(Industry::Gold),
             "lumber-wood-production" => Ok(Industry::LumberAndWoodProduction),
             "other-industrial-metals-mining" => Ok(Industry::OtherIndustrialMetalsAndMining),
@@ -883,7 +967,6 @@ impl std::str::FromStr for Industry {
             "building-materials" => Ok(Industry::BuildingMaterials),
             "building-products-equipment" => Ok(Industry::BuildingProductsAndEquipment),
             "business-equipment-supplies" => Ok(Industry::BusinessEquipmentAndSupplies),
-            "chemical-manufacturing" => Ok(Industry::ChemicalManufacturing),
             "chemicals" => Ok(Industry::Chemicals),
             "conglomerates" => Ok(Industry::Conglomerates),
             "consulting-services" => Ok(Industry::ConsultingServices),
@@ -893,8 +976,6 @@ impl std::str::FromStr for Industry {
             "industrial-distribution" => Ok(Industry::IndustrialDistribution),
             "infrastructure-operations" => Ok(Industry::InfrastructureOperations),
             "integrated-freight-logistics" => Ok(Industry::IntegratedFreightAndLogistics),
-            "manufacturing-diversified" => Ok(Industry::ManufacturingDiversified),
-            "marine-ports-services" => Ok(Industry::MarinePortsAndServices),
             "marine-shipping" => Ok(Industry::MarineShipping),
             "metal-fabrication" => Ok(Industry::MetalFabrication),
             "paper-paper-products" => Ok(Industry::PaperAndPaperProducts),
@@ -924,10 +1005,8 @@ impl std::str::FromStr for Industry {
             "communication-equipment" => Ok(Industry::CommunicationEquipment),
             "computer-hardware" => Ok(Industry::ComputerHardware),
             "consumer-electronics" => Ok(Industry::ConsumerElectronics),
-            "data-analytics" => Ok(Industry::DataAnalytics),
             "electronic-components" => Ok(Industry::ElectronicComponents),
             "electronics-computer-distribution" => Ok(Industry::ElectronicsAndComputerDistribution),
-            "hardware-software-distribution" => Ok(Industry::HardwareAndSoftwareDistribution),
             "information-technology-services" => Ok(Industry::InformationTechnologyServices),
             "internet-content-information" => Ok(Industry::InternetContentAndInformation),
             "scientific-technical-instruments" => Ok(Industry::ScientificAndTechnicalInstruments),
@@ -947,10 +1026,6 @@ impl std::str::FromStr for Industry {
             "utilities-regulated-gas" => Ok(Industry::UtilitiesRegulatedGas),
             "utilities-regulated-water" => Ok(Industry::UtilitiesRegulatedWater),
             "utilities-renewable" => Ok(Industry::UtilitiesRenewable),
-            "closed-end-fund-debt" => Ok(Industry::ClosedEndFundDebt),
-            "closed-end-fund-equity" => Ok(Industry::ClosedEndFundEquity),
-            "closed-end-fund-foreign" => Ok(Industry::ClosedEndFundForeign),
-            "exchange-traded-fund" => Ok(Industry::ExchangeTradedFund),
             _ => Err(crate::ParseEnumError::new("Industry", s)),
         }
     }

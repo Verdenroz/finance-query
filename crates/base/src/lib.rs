@@ -284,6 +284,7 @@ pub use models::{
 // ============================================================================
 pub use constants::exchange_codes::ExchangeCode;
 pub use constants::industries::Industry;
+pub use models::discovery::screeners::next;
 pub use models::discovery::screeners::{
     ConditionValue, EquityField, EquityScreenerQuery, FundField, FundScreenerQuery,
     LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand, ScreenerField,
