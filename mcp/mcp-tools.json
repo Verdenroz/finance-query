@@ -1,6 +1,48 @@
 {
   "tools": [
     {
+      "name": "custom_screener",
+      "description": "Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "description": "Extra field names to return per row in `values` (e.g. [\"returnOnEquity\"])",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "description": "Comma-separated result fields to include: rows, total, offset, size, skipped, pageInfo",
+            "type": "string"
+          },
+          "filter": {
+            "description": "Filter tree. A leaf is {\"field\": \"peRatio\", \"op\": \"between\", \"value\": [10, 25]}; combine leaves\nwith {\"and\": [...]} and {\"or\": [...]}. Numeric fields take op gt|gte|lt|lte|eq|between with\nnumbers (percent fields in percent points, so 3 means 3%). Categorical fields (region, sector,\nindustry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).\nCall screener_fields for every valid field, unit and value. Omitted = match all."
+          },
+          "offset": {
+            "description": "Pagination offset (default: 0)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "quote_type": {
+            "description": "Quote type: equity | mutualfund (default: equity)",
+            "type": "string"
+          },
+          "size": {
+            "description": "Number of results to return (default: 25, max: 250)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sort": {
+            "description": "Sort as {\"field\": \"marketCap\", \"order\": \"desc\"}; default is the quote type's default field, descending"
+          }
+        }
+      }
+    },
+    {
       "name": "get_analysis",
       "description": "Get analyst data for a stock: recommendation trends, upgrades/downgrades, earnings estimates, or earnings history.",
       "inputSchema": {
@@ -1102,10 +1144,8 @@
             "enum": [
               "agricultural-inputs",
               "aluminum",
-              "coal",
               "copper",
               "farm-products",
-              "forest-products",
               "gold",
               "lumber-wood-production",
               "other-industrial-metals-mining",
@@ -1114,6 +1154,7 @@
               "steel",
               "thermal-coal",
               "uranium",
+              "coking-coal",
               "apparel-manufacturing",
               "apparel-retail",
               "auto-truck-dealerships",
@@ -1146,8 +1187,11 @@
               "textile-manufacturing",
               "tobacco",
               "travel-services",
+              "education-training-services",
+              "packaging-containers",
+              "recreational-vehicles",
               "oil-gas-drilling",
-              "oil-gas-ep",
+              "oil-gas-e-p",
               "oil-gas-equipment-services",
               "oil-gas-integrated",
               "oil-gas-midstream",
@@ -1167,6 +1211,7 @@
               "insurance-specialty",
               "mortgage-finance",
               "shell-companies",
+              "financial-conglomerates",
               "biotechnology",
               "diagnostics-research",
               "drug-manufacturers-general",
@@ -1182,7 +1227,6 @@
               "building-materials",
               "building-products-equipment",
               "business-equipment-supplies",
-              "chemical-manufacturing",
               "chemicals",
               "conglomerates",
               "consulting-services",
@@ -1192,8 +1236,6 @@
               "industrial-distribution",
               "infrastructure-operations",
               "integrated-freight-logistics",
-              "manufacturing-diversified",
-              "marine-ports-services",
               "marine-shipping",
               "metal-fabrication",
               "paper-paper-products",
@@ -1208,6 +1250,8 @@
               "tools-accessories",
               "trucking",
               "waste-management",
+              "airlines",
+              "airports-air-services",
               "real-estate-development",
               "real-estate-diversified",
               "real-estate-services",
@@ -1223,10 +1267,8 @@
               "communication-equipment",
               "computer-hardware",
               "consumer-electronics",
-              "data-analytics",
               "electronic-components",
               "electronics-computer-distribution",
-              "hardware-software-distribution",
               "information-technology-services",
               "internet-content-information",
               "scientific-technical-instruments",
@@ -1238,16 +1280,13 @@
               "entertainment",
               "publishing",
               "telecom-services",
+              "advertising-agencies",
               "utilities-diversified",
               "utilities-independent-power-producers",
               "utilities-regulated-electric",
               "utilities-regulated-gas",
               "utilities-regulated-water",
-              "utilities-renewable",
-              "closed-end-fund-debt",
-              "closed-end-fund-equity",
-              "closed-end-fund-foreign",
-              "exchange-traded-fund"
+              "utilities-renewable"
             ]
           }
         }
@@ -2470,6 +2509,19 @@
               "solid-midcap-growth-funds",
               "top-mutual-funds"
             ]
+          }
+        }
+      }
+    },
+    {
+      "name": "screener_fields",
+      "description": "List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "quote_type": {
+            "description": "Quote type: equity | mutualfund (default: equity)",
+            "type": "string"
           }
         }
       }

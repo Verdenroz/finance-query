@@ -931,6 +931,12 @@ export interface GetRiskFactorsOptions {
   fields?: string;
 }
 
+/** Query parameters for {@link Client.getScreenerFields}. */
+export interface GetScreenerFieldsOptions {
+  /** Quote type: equity or mutualfund (default: equity) */
+  quoteType?: string;
+}
+
 /** Query parameters for {@link Client.getScreeners}. */
 export interface GetScreenersOptions {
   /** Number of results (default: 25, max: 250) */
@@ -1869,6 +1875,13 @@ export class Client {
     });
   }
 
+  /** List the fields a custom screener accepts */
+  getScreenerFields(options: GetScreenerFieldsOptions = {}): Promise<models.GqlScreenerFields> {
+    return this.transport.request<models.GqlScreenerFields>("GET", "/v2/screeners/fields", {
+      query: queryOf(options),
+    });
+  }
+
   /** Get screener results */
   getScreeners(screener: models.Screener, options: GetScreenersOptions = {}): Promise<models.GqlScreenerResults> {
     return this.transport.request<models.GqlScreenerResults>("GET", `/v2/screeners/${pathSeg(screener)}`, {
@@ -1992,8 +2005,8 @@ export class Client {
   }
 
   /** Custom screener query */
-  postCustomScreener(body: models.CustomScreenerRequest): Promise<models.GqlScreenerResults> {
-    return this.transport.request<models.GqlScreenerResults>("POST", "/v2/screeners/custom", {
+  postCustomScreener(body: models.CustomScreenerRequest): Promise<models.GqlCustomScreenerResults> {
+    return this.transport.request<models.GqlCustomScreenerResults>("POST", "/v2/screeners/custom", {
       body,
     });
   }

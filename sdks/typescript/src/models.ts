@@ -25,32 +25,22 @@ export interface BacktestRequest {
 
 /** Request body for `POST /v2/screeners/custom`. */
 export interface CustomScreenerRequest {
-  /** Comma-separated list of fields to include in response. Accepts result fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`) */
+  /** Extra fields to return per row in `values` */
+  columns?: string[];
+  /** Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`, `pageInfo`) */
   fields?: string;
-  /** Filter conditions */
-  filters?: FilterCondition[];
+  /** Filter tree (default: match all) */
+  filter?: unknown;
   /** Value format: raw, pretty, or both (default: raw) */
   format?: ValueFormat;
   /** Pagination offset (default: 0) */
   offset?: number;
-  /** Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY) */
-  quoteType?: ScreenerQuoteType;
+  /** Quote type: equity or mutualfund (default: equity) */
+  quoteType?: string;
   /** Number of results (default: 25, max: 250) */
   size?: number;
-  /** Field to sort by (default: intradaymarketcap) */
-  sortField?: string;
-  /** Sort direction: "ASC" or "DESC" (default: DESC) */
-  sortType?: SortType;
-}
-
-/** A single custom-screener filter condition. */
-export interface FilterCondition {
-  /** Field name (e.g., "region", "avgdailyvol3m", "intradaymarketcap") */
-  field: string;
-  /** Operator: eq, gt, gte, lt, lte, btwn */
-  operator: string;
-  /** Value(s) for the condition */
-  value: unknown;
+  /** Sort as `{"field": "marketCap", "order": "desc"}` (default: the quote type's default field, descending) */
+  sort?: unknown;
 }
 
 export interface GqlAroonData {
@@ -355,6 +345,19 @@ export interface GqlCurrency {
   longName?: string;
   shortName?: string;
   symbol?: string;
+}
+
+/** One page of custom screener results. */
+export interface GqlCustomScreenerResults {
+  offset: number;
+  pageInfo?: GqlPageInfo;
+  rows: GqlScreenerRow[];
+  /** Records on this page, including skipped ones. */
+  size: number;
+  /** Records dropped because they carried no symbol. */
+  skipped: number;
+  /** Matches across all pages. */
+  total: number;
 }
 
 /** A single dividend payment. */
@@ -1557,6 +1560,28 @@ export interface GqlRiskSummary {
   var99: number;
 }
 
+/** A field a custom screener accepts. */
+export interface GqlScreenerField {
+  description: string;
+  /** `numeric` or `categorical`. */
+  kind: string;
+  name: string;
+  /** Filter operators the field accepts. */
+  operators: string[];
+  /** Unit of a numeric field. */
+  unit?: string;
+  /** Allowed values of a categorical field. */
+  values: string[];
+}
+
+/** The fields a custom screener accepts for one quote type. */
+export interface GqlScreenerFields {
+  fields: GqlScreenerField[];
+  /** Largest accepted page size. */
+  maxSize: number;
+  quoteType: string;
+}
+
 /** A single quote result from a predefined or custom screener. */
 export interface GqlScreenerQuote {
   ask?: GqlFormattedValue;
@@ -1620,15 +1645,23 @@ export interface GqlScreenerQuote {
   twoHundredDayAverageChangePercent?: GqlFormattedValue;
 }
 
-/** Results from a predefined or custom screener. */
+/** Results from a predefined screener. */
 export interface GqlScreenerResults {
   description?: string;
   lastUpdated?: number;
-  /** Present only for `customScreener` (predefined `screener` has no underlying offset support upstream, so no pagination metadata to report). */
-  pageInfo?: GqlPageInfo;
   quotes: GqlScreenerQuote[];
   total?: number;
   type: string;
+}
+
+/** One row of a custom screener page. */
+export interface GqlScreenerRow {
+  /** Category values (sector, exchange) Yahoo returned with the row. */
+  categories?: unknown;
+  /** The row's quote. */
+  quote: GqlScreenerQuote;
+  /** Requested `columns`, keyed by field name, each a formatted number. */
+  values: unknown;
 }
 
 /** A news article result from `search`. */
@@ -2242,7 +2275,7 @@ export type HolderType = "major" | "institutional" | "mutualfund" | "insider-tra
 
 export type HoldersResponse = unknown;
 
-export type Industry = "agricultural-inputs" | "aluminum" | "coal" | "copper" | "farm-products" | "forest-products" | "gold" | "lumber-wood-production" | "other-industrial-metals-mining" | "other-precious-metals-mining" | "silver" | "steel" | "thermal-coal" | "uranium" | "apparel-manufacturing" | "apparel-retail" | "auto-truck-dealerships" | "auto-manufacturers" | "auto-parts" | "beverages-brewers" | "beverages-non-alcoholic" | "beverages-wineries-distilleries" | "confectioners" | "department-stores" | "discount-stores" | "electronic-gaming-multimedia" | "food-distribution" | "footwear-accessories" | "furnishings-fixtures-appliances" | "gambling" | "grocery-stores" | "home-improvement-retail" | "household-personal-products" | "internet-retail" | "leisure" | "lodging" | "luxury-goods" | "packaged-foods" | "personal-services" | "residential-construction" | "resorts-casinos" | "restaurants" | "specialty-retail" | "textile-manufacturing" | "tobacco" | "travel-services" | "oil-gas-drilling" | "oil-gas-ep" | "oil-gas-equipment-services" | "oil-gas-integrated" | "oil-gas-midstream" | "oil-gas-refining-marketing" | "solar" | "asset-management" | "banks-diversified" | "banks-regional" | "capital-markets" | "credit-services" | "financial-data-stock-exchanges" | "insurance-brokers" | "insurance-diversified" | "insurance-life" | "insurance-property-casualty" | "insurance-reinsurance" | "insurance-specialty" | "mortgage-finance" | "shell-companies" | "biotechnology" | "diagnostics-research" | "drug-manufacturers-general" | "drug-manufacturers-specialty-generic" | "health-information-services" | "healthcare-plans" | "medical-care-facilities" | "medical-devices" | "medical-distribution" | "medical-instruments-supplies" | "pharmaceutical-retailers" | "aerospace-defense" | "building-materials" | "building-products-equipment" | "business-equipment-supplies" | "chemical-manufacturing" | "chemicals" | "conglomerates" | "consulting-services" | "electrical-equipment-parts" | "engineering-construction" | "farm-heavy-construction-machinery" | "industrial-distribution" | "infrastructure-operations" | "integrated-freight-logistics" | "manufacturing-diversified" | "marine-ports-services" | "marine-shipping" | "metal-fabrication" | "paper-paper-products" | "pollution-treatment-controls" | "railroads" | "rental-leasing-services" | "security-protection-services" | "specialty-business-services" | "specialty-chemicals" | "specialty-industrial-machinery" | "staffing-employment-services" | "tools-accessories" | "trucking" | "waste-management" | "real-estate-development" | "real-estate-diversified" | "real-estate-services" | "reit-diversified" | "reit-healthcare-facilities" | "reit-hotel-motel" | "reit-industrial" | "reit-mortgage" | "reit-office" | "reit-residential" | "reit-retail" | "reit-specialty" | "communication-equipment" | "computer-hardware" | "consumer-electronics" | "data-analytics" | "electronic-components" | "electronics-computer-distribution" | "hardware-software-distribution" | "information-technology-services" | "internet-content-information" | "scientific-technical-instruments" | "semiconductor-equipment-materials" | "semiconductors" | "software-application" | "software-infrastructure" | "broadcasting" | "entertainment" | "publishing" | "telecom-services" | "utilities-diversified" | "utilities-independent-power-producers" | "utilities-regulated-electric" | "utilities-regulated-gas" | "utilities-regulated-water" | "utilities-renewable" | "closed-end-fund-debt" | "closed-end-fund-equity" | "closed-end-fund-foreign" | "exchange-traded-fund";
+export type Industry = "agricultural-inputs" | "aluminum" | "copper" | "farm-products" | "gold" | "lumber-wood-production" | "other-industrial-metals-mining" | "other-precious-metals-mining" | "silver" | "steel" | "thermal-coal" | "uranium" | "coking-coal" | "apparel-manufacturing" | "apparel-retail" | "auto-truck-dealerships" | "auto-manufacturers" | "auto-parts" | "beverages-brewers" | "beverages-non-alcoholic" | "beverages-wineries-distilleries" | "confectioners" | "department-stores" | "discount-stores" | "electronic-gaming-multimedia" | "food-distribution" | "footwear-accessories" | "furnishings-fixtures-appliances" | "gambling" | "grocery-stores" | "home-improvement-retail" | "household-personal-products" | "internet-retail" | "leisure" | "lodging" | "luxury-goods" | "packaged-foods" | "personal-services" | "residential-construction" | "resorts-casinos" | "restaurants" | "specialty-retail" | "textile-manufacturing" | "tobacco" | "travel-services" | "education-training-services" | "packaging-containers" | "recreational-vehicles" | "oil-gas-drilling" | "oil-gas-e-p" | "oil-gas-equipment-services" | "oil-gas-integrated" | "oil-gas-midstream" | "oil-gas-refining-marketing" | "solar" | "asset-management" | "banks-diversified" | "banks-regional" | "capital-markets" | "credit-services" | "financial-data-stock-exchanges" | "insurance-brokers" | "insurance-diversified" | "insurance-life" | "insurance-property-casualty" | "insurance-reinsurance" | "insurance-specialty" | "mortgage-finance" | "shell-companies" | "financial-conglomerates" | "biotechnology" | "diagnostics-research" | "drug-manufacturers-general" | "drug-manufacturers-specialty-generic" | "health-information-services" | "healthcare-plans" | "medical-care-facilities" | "medical-devices" | "medical-distribution" | "medical-instruments-supplies" | "pharmaceutical-retailers" | "aerospace-defense" | "building-materials" | "building-products-equipment" | "business-equipment-supplies" | "chemicals" | "conglomerates" | "consulting-services" | "electrical-equipment-parts" | "engineering-construction" | "farm-heavy-construction-machinery" | "industrial-distribution" | "infrastructure-operations" | "integrated-freight-logistics" | "marine-shipping" | "metal-fabrication" | "paper-paper-products" | "pollution-treatment-controls" | "railroads" | "rental-leasing-services" | "security-protection-services" | "specialty-business-services" | "specialty-chemicals" | "specialty-industrial-machinery" | "staffing-employment-services" | "tools-accessories" | "trucking" | "waste-management" | "airlines" | "airports-air-services" | "real-estate-development" | "real-estate-diversified" | "real-estate-services" | "reit-diversified" | "reit-healthcare-facilities" | "reit-hotel-motel" | "reit-industrial" | "reit-mortgage" | "reit-office" | "reit-residential" | "reit-retail" | "reit-specialty" | "communication-equipment" | "computer-hardware" | "consumer-electronics" | "electronic-components" | "electronics-computer-distribution" | "information-technology-services" | "internet-content-information" | "scientific-technical-instruments" | "semiconductor-equipment-materials" | "semiconductors" | "software-application" | "software-infrastructure" | "broadcasting" | "entertainment" | "publishing" | "telecom-services" | "advertising-agencies" | "utilities-diversified" | "utilities-independent-power-producers" | "utilities-regulated-electric" | "utilities-regulated-gas" | "utilities-regulated-water" | "utilities-renewable";
 
 export type Interval = "1m" | "2m" | "5m" | "15m" | "30m" | "1h" | "90m" | "1d" | "5d" | "1wk" | "1mo" | "3mo";
 
@@ -2258,11 +2291,7 @@ export type Region = "AR" | "AU" | "BR" | "CA" | "CN" | "DK" | "FI" | "FR" | "DE
 
 export type Screener = "aggressive-small-caps" | "day-gainers" | "day-losers" | "growth-technology-stocks" | "most-actives" | "most-shorted-stocks" | "small-cap-gainers" | "undervalued-growth-stocks" | "undervalued-large-caps" | "conservative-foreign-funds" | "high-yield-bond" | "portfolio-anchors" | "solid-large-growth-funds" | "solid-midcap-growth-funds" | "top-mutual-funds";
 
-export type ScreenerQuoteType = "EQUITY" | "MUTUALFUND";
-
 export type Sector = "technology" | "financial-services" | "consumer-cyclical" | "communication-services" | "healthcare" | "industrials" | "consumer-defensive" | "energy" | "basic-materials" | "real-estate" | "utilities";
-
-export type SortType = "ASC" | "DESC";
 
 export type StatementType = "income" | "balance" | "cashflow";
 
