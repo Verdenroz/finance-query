@@ -82,6 +82,7 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
 fn backtest_error_to_gql(err: &BacktestError) -> Error {
     let (code, status) = match err {
         BacktestError::InvalidParameter { .. }
+        | BacktestError::InvalidSpec { .. }
         | BacktestError::InsufficientData { .. }
         | BacktestError::IndicatorError(_) => ("BAD_REQUEST", 400),
         BacktestError::ChartError(_) => ("BAD_GATEWAY", 502),
