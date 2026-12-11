@@ -265,4 +265,4 @@ For stdio, point your client at the binary:
 ### Backtesting (requires `backtesting` build feature)
 | Tool | Description |
 |------|-------------|
-| `run_backtest` | Run a prebuilt strategy (SMA crossover, RSI reversal, MACD signal, Bollinger mean-reversion, SuperTrend follow, Donchian breakout) against a symbol's history — returns summary metrics, a paginated equity curve, and a paginated trade list. |
+| `run_backtest` | Run a prebuilt strategy (SMA crossover, RSI reversal, MACD signal, Bollinger mean-reversion, SuperTrend follow, Donchian breakout) or a custom JSON `spec` (see [Strategies from JSON](../docs/library/backtesting.md#strategies-from-json)) against a symbol's history — returns summary metrics, a paginated equity curve, and a paginated trade list. |

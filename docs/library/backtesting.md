@@ -914,6 +914,34 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 
 `to_value()` and `Serialize` produce the canonical form, in which `price` becomes `close`, whole numbers are integers, and defaulted parameters are written out. Two spellings of one strategy serialize identically.
 
+### Over REST, GraphQL and MCP
+
+The REST endpoint, GraphQL and the MCP `run_backtest` tool take a spec in place of a prebuilt strategy id. Give exactly one of `strategy` or `spec`; both or neither is a 400 (MCP: invalid params). An invalid spec is a 400 whose message carries the failing path and reason. The server always applies `SpecLimits::default()`, and a request body over 2 MiB is refused before parsing, on `POST /v2/backtest/{symbol}` and `POST /graphql` alike. Prebuilt-strategy parameters (`params.fastPeriod`, `params.period`, `params.exitAtMiddle` and the like; `fast_period` and so on in MCP) are rejected alongside a spec, and the error names them; the config knobs (`initialCapital`, `commissionRate`, `stopLossRate` and so on) apply as usual. A spec with a `short` leg turns `allowShort` on unless the request sets it. The response is the same shape as for a prebuilt strategy, with `strategyName` set to the spec's `name`.
+
+```bash
+curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
+  "interval": "1d",
+  "range": "1y",
+  "spec": {
+    "name": "Price vs SMA",
+    "entry": {"crossesAbove": ["close", {"sma": 20}]},
+    "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+  },
+  "params": {"initialCapital": 25000}
+}'
+```
+
+GraphQL takes the same document as the `spec: JSON` argument of `backtest`, with `strategy` left out:
+
+```graphql
+query($spec: JSON) {
+  backtest(symbol: "AAPL", spec: $spec, interval: ONE_DAY, range: ONE_YEAR) {
+    strategyName
+    metrics { totalReturn totalTrades }
+  }
+}
+```
+
 ## Benchmark Comparison
 
 Compare your strategy against a benchmark symbol:
