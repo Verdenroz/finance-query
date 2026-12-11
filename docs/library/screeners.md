@@ -239,10 +239,49 @@ let query = EquityScreenerQuery::new()
  "sort": {"field": "marketCap", "order": "desc"},
  "filter": {"and": [
    {"field": "region", "op": "is", "value": "us"},
-   {"field": "avgVolume3M", "op": "gt", "value": 500000}]}}
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
 ```
 
+Several categorical values changed with 4.0 because Yahoo matches industries, peer groups and fund categories by its own strings, and the old ones matched nothing. Industry values use the dash Yahoo reports, so `Industry::BanksDiversified` is now `"Banks—Diversified"` (an em dash, no spaces) instead of `"Banks - Diversified"`, in `screener_value()` and everywhere else a value is sent. These variants were removed because Yahoo has no such industry, and their slugs no longer resolve on the industry endpoints: `Coal`, `ForestProducts`, `ChemicalManufacturing`, `ManufacturingDiversified`, `MarinePortsAndServices`, `DataAnalytics`, `HardwareAndSoftwareDistribution`, `ClosedEndFundDebt`, `ClosedEndFundEquity`, `ClosedEndFundForeign` and `ExchangeTradedFund`.
+
+`ScreenerFundCategory` lost every `Eaa*` variant, `UsAllocation15To30Equity` to `UsAllocation85PlusEquity`, `UsTargetDate2060` and the variants Yahoo has no category for. `UsDiversifiedEmergingMarkets` now sends `"US Fund Diversified Emerging Mkts"`. `ScreenerPeerGroup` kept 17 variants and gained 25 (`Machinery`, `Healthcare`, `Utilities`, ...); the 69 it lost matched nothing.
+
 The response nests each match as `rows[].quote` with the requested `columns` under `rows[].values`. Yahoo key strings such as `intradaymarketcap` are rejected with a 400 that points at the field listing.
+
+## REST, GraphQL and MCP
+
+The server exposes the same query as JSON. Every transport validates it through the library, so a wrong field, operator or value is a 400 that names the offending part and points at the field listing.
+
+| Surface | Custom query | Field listing |
+|---|---|---|
+| REST | `POST /v2/screeners/custom` | `GET /v2/screeners/fields?quoteType=equity\|mutualfund` |
+| GraphQL | `customScreener(input: ...)` | `screenerFields(quoteType: ...)` |
+| MCP | `custom_screener` tool | `screener_fields` tool |
+
+```json
+{
+  "quoteType": "equity",
+  "size": 25,
+  "offset": 0,
+  "sort": {"field": "marketCap", "order": "desc"},
+  "columns": ["returnOnEquity"],
+  "filter": {"and": [
+    {"field": "region", "op": "is", "value": "US"},
+    {"or": [
+      {"field": "peRatio", "op": "between", "value": [10, 25]},
+      {"field": "forwardDividendYield", "op": "gt", "value": 3}
+    ]}
+  ]},
+  "format": "raw",
+  "fields": "rows,total"
+}
+```
+
+Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical leaves take `is` with one value or `anyOf` with an array. `filter` is optional and defaults to match-all. Results come back as `rows[].quote`, `rows[].values` and `rows[].categories`, with `total`, `offset`, `size`, `skipped` and `pageInfo`. Equal queries share one cache entry on the server.
+
+The GraphQL input takes the same pieces as strings (`quoteType`, `columns`), `sort` as `{field, order}`, plus the `filter` tree as JSON.
+
+`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap). Any other key, or a `sort` that is not an object, is a 400. Categorical values and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
 
 ## Field Reference
 

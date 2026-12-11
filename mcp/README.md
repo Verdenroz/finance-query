@@ -233,6 +233,8 @@ For stdio, point your client at the binary:
 | `search` | Search stocks, ETFs, and companies by name or ticker |
 | `lookup` | Type-filtered ticker discovery (equity, ETF, fund, index, etc.) |
 | `screener` | Predefined screeners (most-actives, day-gainers, undervalued-growth, etc.) |
+| `custom_screener` | Custom stock or fund screener with a boolean filter tree, sorting and extra columns |
+| `screener_fields` | Fields, units, operators and allowed values `custom_screener` accepts |
 | `get_news` | News for a symbol or general market news |
 | `get_feeds` | RSS/Atom feeds from Bloomberg, WSJ, FT, SEC, MarketWatch, and more |
 | `get_transcripts` | Earnings call transcripts |
