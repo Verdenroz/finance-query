@@ -1,4 +1,5 @@
 use super::auth::YahooAuth;
+use super::fundamentals::data_ids::code_type;
 use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -585,7 +586,11 @@ impl YahooClient {
         );
 
         let fields = statement_type.get_fields();
-        let types: Vec<String> = fields.iter().map(|&f| frequency.prefix(f)).collect();
+        let types: Vec<String> = fields
+            .iter()
+            .map(|&f| frequency.prefix(f))
+            .chain(fields.iter().filter_map(|&f| code_type(f, frequency)))
+            .collect();
         let types_str = types.join(",");
 
         let url = super::endpoints::api::financials(symbol);

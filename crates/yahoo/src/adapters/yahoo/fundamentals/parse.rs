@@ -72,8 +72,7 @@ pub(crate) fn parse_statement(
             continue;
         }
 
-        // Remove frequency prefix (annual/quarterly/trailing) for storage
-        let metric_name = strip_frequency_prefix(&metric_name_with_prefix);
+        let code_field = super::data_ids::field_for_code_type(&metric_name_with_prefix);
 
         // Get the data array using the full metric name as key
         let data_points = match result.data.get(&metric_name_with_prefix) {
@@ -98,15 +97,32 @@ pub(crate) fn parse_statement(
             }
 
             // Extract the raw value, handling Yahoo's nested structure
-            let value = extract_value(point.get("reportedValue"));
+            let mut value = extract_value(point.get("reportedValue"));
+            if code_field.is_some() {
+                value = value.or_else(|| extract_value(point.get("restatedValue")));
+            }
 
             if let Some(v) = value {
                 date_values.insert(as_of_date.to_string(), v);
             }
         }
 
-        if !date_values.is_empty() {
-            statement.insert(metric_name, date_values);
+        if date_values.is_empty() {
+            continue;
+        }
+        // Legacy values overwrite a date and code values only fill gaps, so legacy
+        // wins per date whichever series arrives first.
+        match code_field {
+            Some(field) => {
+                let series = statement.entry(field.to_string()).or_default();
+                for (date, value) in date_values {
+                    series.entry(date).or_insert(value);
+                }
+            }
+            None => statement
+                .entry(strip_frequency_prefix(&metric_name_with_prefix))
+                .or_default()
+                .extend(date_values),
         }
     }
 
@@ -271,6 +287,80 @@ mod tests {
         let revenue = statement.statement.get("TotalRevenue").unwrap();
         assert_eq!(revenue.get("2024-09-30"), Some(&391035000000.0));
         assert_eq!(revenue.get("2023-09-30"), Some(&383285000000.0));
+    }
+
+    fn point(date: &str, key: &str, raw: f64) -> serde_json::Value {
+        serde_json::json!({ "asOfDate": date, "periodType": "12M", key: { "raw": raw } })
+    }
+
+    #[test]
+    fn data_id_series_fills_an_empty_legacy_field() {
+        let json = serde_json::json!({
+            "timeseries": {
+                "result": [
+                    { "meta": { "type": ["annualTotalRevenue"] } },
+                    {
+                        "meta": { "type": ["EQT07_12M"] },
+                        "EQT07_12M": [point("2026-09-30", "restatedValue", 478834000000.0)]
+                    }
+                ],
+                "error": null
+            }
+        });
+
+        let statement =
+            parse_statement(json, "AAPL", StatementType::Income, Frequency::Annual).unwrap();
+
+        assert_eq!(statement.statement.len(), 1);
+        assert_eq!(
+            statement.statement["TotalRevenue"].get("2026-09-30"),
+            Some(&478834000000.0)
+        );
+    }
+
+    #[test]
+    fn data_id_fills_only_dates_the_legacy_series_lacks() {
+        let code = serde_json::json!({
+            "meta": { "type": ["EQYZU_12M"] },
+            "EQYZU_12M": [
+                point("2025-09-30", "restatedValue", 2.0),
+                point("2026-09-30", "restatedValue", 3.0)
+            ]
+        });
+        let legacy = serde_json::json!({
+            "meta": { "type": ["annualTotalAssets"] },
+            "annualTotalAssets": [point("2025-09-30", "reportedValue", 1.0)]
+        });
+
+        for result in [
+            vec![code.clone(), legacy.clone()],
+            vec![legacy.clone(), code.clone()],
+        ] {
+            let json = serde_json::json!({ "timeseries": { "result": result, "error": null } });
+            let statement =
+                parse_statement(json, "AAPL", StatementType::Balance, Frequency::Annual).unwrap();
+
+            let assets = &statement.statement["TotalAssets"];
+            assert_eq!(assets.len(), 2);
+            assert_eq!(assets.get("2025-09-30"), Some(&1.0));
+            assert_eq!(assets.get("2026-09-30"), Some(&3.0));
+            assert!(!statement.statement.contains_key("EQYZU_12M"));
+        }
+    }
+
+    #[test]
+    fn legacy_series_ignores_restated_values() {
+        let json = serde_json::json!({
+            "timeseries": {
+                "result": [{
+                    "meta": { "type": ["annualNetIncome"] },
+                    "annualNetIncome": [point("2026-09-30", "restatedValue", 1.0)]
+                }],
+                "error": null
+            }
+        });
+
+        assert!(parse_statement(json, "AAPL", StatementType::Income, Frequency::Annual).is_err());
     }
 
     #[test]
