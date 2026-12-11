@@ -143,6 +143,7 @@ pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetri
 pub use signal::{
     OrderType, PendingOrder, Signal, SignalDirection, SignalMetadata, SignalStrength,
 };
+pub use spec::{SpecLimits, StrategySpec};
 
 // Re-export strategy types
 pub use strategy::{PositionExtremes, Strategy, StrategyContext};
