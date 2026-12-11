@@ -80,6 +80,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Allow an unrecovered drawdown in the risk probe (#1006)
+- Fill Yahoo statement gaps from dataIdV2 codes (#1002)
+- Derive Yahoo TTM EBITDA from EBIT and depreciation (#1005)
 - server: Match GraphQL names of renamed fields to REST keys (#961)
 - Close provider contract gaps for outside crates (#958)
 - Read Treasury yields from the CSV archive (#925)
@@ -132,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
+- Bump debian from `734a72b` to `e67eeea` in /server (#1000)
+- Bump debian from `734a72b` to `e67eeea` in /mcp (#999)
+- Bump serde past yanked 1.0.229 (#1004)
 - Bump the all-dependencies group with 2 updates (#998)
 - Bump serde_json to 1.0.157 (#1001)
 - Bump filelock from 4.2.10 to 4.3.0 in /v1 in the uv group across 1 directory (#932)
