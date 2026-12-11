@@ -529,3 +529,65 @@ fn test_portfolio_marks_open_positions_on_sparse_timestamps() {
         snapshot_t1.total_equity()
     );
 }
+
+fn sine_candles(phase: f64) -> Vec<Candle> {
+    let prices: Vec<f64> = (0..120)
+        .map(|i| 100.0 + (i as f64 / 5.0 + phase).sin() * 10.0)
+        .collect();
+    make_candles(&prices)
+}
+
+fn above_sma_strategy() -> impl Strategy {
+    use crate::refs::*;
+    crate::StrategyBuilder::new("Above SMA")
+        .entry(price().above_ref(sma(3)))
+        .exit(price().below_ref(sma(3)))
+        .build()
+}
+
+fn first_executed_entry(result: &crate::BacktestResult) -> Option<i64> {
+    result
+        .signals
+        .iter()
+        .find(|s| s.executed && s.direction == SignalDirection::Long)
+        .map(|s| s.timestamp)
+}
+
+#[test]
+fn full_allocation_entry_fills_on_the_same_bar_as_the_single_symbol_engine() {
+    let config = BacktestConfig::builder().build().unwrap();
+    for phase in [0.0, 0.3, 0.7, 1.1, 1.9, 2.4, 3.1, 4.4, 5.3] {
+        let candles = sine_candles(phase);
+        let single = BacktestEngine::new(config.clone())
+            .run("X", &candles, above_sma_strategy())
+            .unwrap();
+        let portfolio = PortfolioEngine::new(PortfolioConfig::new(config.clone()))
+            .run(&[SymbolData::new("X", candles)], |_| above_sma_strategy())
+            .unwrap();
+
+        assert_eq!(
+            first_executed_entry(&portfolio.symbols["X"]),
+            first_executed_entry(&single),
+            "phase {phase}"
+        );
+    }
+}
+
+#[test]
+fn entry_costing_more_than_buying_power_is_rejected() {
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(100.0)
+            .commission(150.0)
+            .build()
+            .unwrap(),
+    );
+    let result = PortfolioEngine::new(config)
+        .run(&[SymbolData::new("X", make_candles(&[100.0; 6]))], |_| {
+            FirstBarLongElseHold { enabled: true }
+        })
+        .unwrap();
+
+    assert!(result.symbols["X"].signals.iter().all(|s| !s.executed));
+    assert!(result.symbols["X"].trades.is_empty());
+}
