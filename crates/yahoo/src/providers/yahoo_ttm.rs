@@ -93,7 +93,7 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
         gross_profit: latest(&income.statement, GROSS_PROFIT),
         operating_income: latest(&income.statement, OPERATING_INCOME),
         ebit: latest(&income.statement, EBIT),
-        ebitda: latest(&income.statement, EBITDA),
+        ebitda: ebitda(&income.statement),
         net_income: latest(&income.statement, NET_INCOME),
         interest_expense: latest(&income.statement, INTEREST_EXPENSE),
         diluted_eps: latest(&income.statement, DILUTED_EPS),
@@ -240,6 +240,18 @@ fn latest(stmt: &BTreeMap<String, BTreeMap<String, f64>>, metric: &str) -> Optio
     value_at(stmt, metric, date)
 }
 
+/// Reported EBITDA, or EBIT plus depreciation for the latest EBIT date when Yahoo omits it.
+fn ebitda(stmt: &BTreeMap<String, BTreeMap<String, f64>>) -> Option<f64> {
+    latest(stmt, EBITDA).or_else(|| {
+        let dates = sorted_dates(stmt, EBIT);
+        let date = dates.first()?;
+        add(
+            value_at(stmt, EBIT, date),
+            value_at(stmt, RECONCILED_DEPRECIATION, date),
+        )
+    })
+}
+
 fn add(a: Option<f64>, b: Option<f64>) -> Option<f64> {
     Some(a? + b?)
 }
@@ -358,6 +370,53 @@ mod tests {
         let ratios = ratios_from_facts("AAPL", &empty);
         assert_eq!(ratios.gross_profit_margin, None);
         assert_eq!(ratios.price_earnings_ratio, None);
+    }
+
+    fn statement(series: &[(&str, &[(&str, f64)])]) -> BTreeMap<String, BTreeMap<String, f64>> {
+        series
+            .iter()
+            .map(|(metric, points)| {
+                let points = points.iter().map(|(d, v)| (d.to_string(), *v)).collect();
+                (metric.to_string(), points)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn key_metrics_ev_to_ebitda_divides_enterprise_value_by_ebitda() {
+        let metrics = key_metrics_from_facts("AAPL", &fixture_facts());
+        approx(metrics.ev_to_ebitda, 230.0 / 35.0);
+    }
+
+    #[test]
+    fn ebitda_prefers_the_reported_series() {
+        let stmt = statement(&[
+            (EBITDA, &[("2025-09-30", 40.0)]),
+            (EBIT, &[("2025-09-30", 30.0)]),
+            (RECONCILED_DEPRECIATION, &[("2025-09-30", 5.0)]),
+        ]);
+        assert_eq!(ebitda(&stmt), Some(40.0));
+    }
+
+    #[test]
+    fn ebitda_is_ebit_plus_depreciation_when_unreported() {
+        let stmt = statement(&[
+            (EBIT, &[("2024-09-30", 20.0), ("2025-09-30", 30.0)]),
+            (
+                RECONCILED_DEPRECIATION,
+                &[("2024-09-30", 4.0), ("2025-09-30", 5.0)],
+            ),
+        ]);
+        assert_eq!(ebitda(&stmt), Some(35.0));
+    }
+
+    #[test]
+    fn ebitda_does_not_mix_periods() {
+        let stmt = statement(&[
+            (EBIT, &[("2025-09-30", 30.0)]),
+            (RECONCILED_DEPRECIATION, &[("2024-09-30", 4.0)]),
+        ]);
+        assert_eq!(ebitda(&stmt), None);
     }
 
     #[test]
