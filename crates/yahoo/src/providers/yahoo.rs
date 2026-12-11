@@ -830,7 +830,7 @@ impl MarketProvider for YahooProvider {
                 Err(err) => Err(err),
             };
             match fetched {
-                Ok(results) => median_trailing_pe(&results.quotes).map(|pe| {
+                Ok(quotes) => median_trailing_pe(&quotes).map(|pe| {
                     init!(finance_query_base::models::market::performance::SectorPe {
                         sector: sector.display_name().to_string(),
                         exchange: None,
@@ -1022,7 +1022,7 @@ impl DiscoveryProvider for YahooProvider {
         filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
         use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
-        use finance_query_base::models::discovery::screeners::next::EquityField;
+        use finance_query_base::models::discovery::screeners::EquityField;
 
         let strings = [
             ("sector", &filters.sector),
@@ -1042,8 +1042,8 @@ impl DiscoveryProvider for YahooProvider {
             (EquityField::Volume, filters.volume_min, None),
         ];
         let query = WireQuery::equity(strings, ranges, filters.limit)?;
-        let results = fetch_wire(&*self.client().await?, &query).await?;
-        Ok(screener_quotes_to_screener_matches(results.quotes))
+        let quotes = fetch_wire(&*self.client().await?, &query).await?;
+        Ok(screener_quotes_to_screener_matches(quotes))
     }
 }
 

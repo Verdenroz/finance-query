@@ -615,13 +615,22 @@ pub const GQL_EXCHANGE_VALID_FIELDS: &[&str] =
 
 // ── Screeners (predefined + custom) ─────────────────────────────────────────
 
-pub const GQL_SCREENER_RESULTS_VALID_FIELDS: &[&str] = &[
-    "quotes",
-    "type",
-    "description",
-    "lastUpdated",
-    "total",
-    "pageInfo",
+pub const GQL_SCREENER_RESULTS_VALID_FIELDS: &[&str] =
+    &["quotes", "type", "description", "lastUpdated", "total"];
+
+/// Result fields of a custom screener page.
+pub const GQL_CUSTOM_SCREENER_VALID_FIELDS: &[&str] =
+    &["rows", "total", "offset", "size", "skipped", "pageInfo"];
+
+pub const CUSTOM_SCREENER_COMPOSITE_FIELDS: &[(&str, &str)] = &[
+    (
+        "rows",
+        "{ quote { symbol shortName longName displayName quoteType exchange regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketVolume averageDailyVolume3m marketCap trailingPE fiftyTwoWeekChangePercent currency } values categories }",
+    ),
+    (
+        "pageInfo",
+        "{ hasNextPage hasPreviousPage startCursor endCursor }",
+    ),
 ];
 
 /// Full field set for a single `GqlScreenerQuote` — always expanded whole
@@ -644,13 +653,8 @@ pub const GQL_SCREENER_QUOTE_FIELDS: &str = "{ \
     earningsTimestamp earningsTimestampStart earningsTimestampEnd currency \
 }";
 
-pub const SCREENER_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
-    ("quotes", GQL_SCREENER_QUOTE_FIELDS),
-    (
-        "pageInfo",
-        "{ hasNextPage hasPreviousPage startCursor endCursor }",
-    ),
-];
+pub const SCREENER_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] =
+    &[("quotes", GQL_SCREENER_QUOTE_FIELDS)];
 
 // ── Search / Lookup ──────────────────────────────────────────────────────────
 

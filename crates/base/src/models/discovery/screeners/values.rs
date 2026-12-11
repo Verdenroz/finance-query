@@ -1,51 +1,35 @@
 //! Screener-specific typed value enums.
 //!
-//! For region, sector, industry, and exchange values — which are shared with other
-//! parts of the API — use the types from `constants`:
+//! Region, sector, industry and exchange values are shared with other parts of the API and
+//! come from `constants`. This module holds the value enums that have no counterpart elsewhere:
 //!
-//! | Field | Type | Module |
-//! |-------|------|--------|
-//! | [`EquityField::Region`] | [`Region`](finance_query_types::constants::Region) | `crate::Region` |
-//! | [`EquityField::Sector`] | [`Sector`](finance_query_types::constants::sectors::Sector) | `crate::Sector` |
-//! | [`EquityField::Industry`] / `finance::industry()` | [`Industry`](finance_query_types::constants::industries::Industry) | `crate::Industry` |
-//! | [`EquityField::Exchange`] / [`FundField::Exchange`] | [`ExchangeCode`](finance_query_types::constants::exchange_codes::ExchangeCode) | `crate::ExchangeCode` |
-//!
-//! This module contains only the screener-specific value enums that have no counterpart
-//! elsewhere in the library:
-//!
-//! | Field | Type |
-//! |-------|------|
-//! | [`EquityField::PeerGroup`] | [`ScreenerPeerGroup`] |
-//! | [`FundField::CategoryName`] | [`ScreenerFundCategory`] |
-//!
-//! [`EquityField::Region`]: super::fields::EquityField::Region
-//! [`EquityField::Sector`]: super::fields::EquityField::Sector
-//! [`EquityField::Industry`]: super::fields::EquityField::Industry
-//! [`EquityField::Exchange`]: super::fields::EquityField::Exchange
-//! [`EquityField::PeerGroup`]: super::fields::EquityField::PeerGroup
-//! [`FundField::Exchange`]: super::fields::FundField::Exchange
-//! [`FundField::CategoryName`]: super::fields::FundField::CategoryName
+//! | Field | Value type |
+//! |-------|------------|
+//! | [`EquityRegion`](super::categories::EquityRegion) | [`Region`](finance_query_types::constants::Region) |
+//! | [`EquitySector`](super::categories::EquitySector) | [`Sector`](finance_query_types::constants::sectors::Sector) |
+//! | [`EquityIndustry`](super::categories::EquityIndustry) | [`Industry`](finance_query_types::constants::industries::Industry) |
+//! | [`EquityExchange`](super::categories::EquityExchange) / [`FundExchange`](super::categories::FundExchange) | [`ExchangeCode`](finance_query_types::constants::exchange_codes::ExchangeCode) |
+//! | [`EquityPeerGroup`](super::categories::EquityPeerGroup) | [`ScreenerPeerGroup`] |
+//! | [`FundCategory`](super::categories::FundCategory) | [`ScreenerFundCategory`] |
 //!
 //! # Example
 //!
 //! ```
 //! # use finance_query_base as finance_query;
 //! use finance_query::{
-//!     EquityField, EquityScreenerQuery, FundField, FundScreenerQuery, ScreenerFieldExt,
-//!     Region, Sector, Industry, ExchangeCode,
-//!     ScreenerPeerGroup, ScreenerFundCategory,
+//!     EquityExchange, EquityIndustry, EquityPeerGroup, EquityRegion, EquitySector,
+//!     ExchangeCode, FundCategory, FundExchange, Industry, Region, ScreenerFundCategory,
+//!     ScreenerPeerGroup, Sector,
 //! };
 //!
-//! let equity_query = EquityScreenerQuery::new()
-//!     .add_condition(EquityField::Region.eq_str(Region::UnitedStates))
-//!     .add_condition(EquityField::Sector.eq_str(Sector::Technology))
-//!     .add_condition(EquityField::Exchange.eq_str(ExchangeCode::Nms))
-//!     .add_condition(EquityField::Industry.eq_str(Industry::Semiconductors))
-//!     .add_condition(EquityField::PeerGroup.eq_str(ScreenerPeerGroup::Semiconductors));
+//! let equity = EquityRegion.is(Region::UnitedStates)
+//!     .and(EquitySector.is(Sector::Technology))
+//!     .and(EquityExchange.is(ExchangeCode::Nms))
+//!     .and(EquityIndustry.is(Industry::Semiconductors))
+//!     .and(EquityPeerGroup.is(ScreenerPeerGroup::Semiconductors));
 //!
-//! let fund_query = FundScreenerQuery::new()
-//!     .add_condition(FundField::Exchange.eq_str(ExchangeCode::Nas))
-//!     .add_condition(FundField::CategoryName.eq_str(ScreenerFundCategory::UsLargeGrowth));
+//! let fund = FundExchange.is(ExchangeCode::Nas)
+//!     .and(FundCategory.is(ScreenerFundCategory::UsLargeGrowth));
 //! ```
 
 // ============================================================================
@@ -54,8 +38,7 @@
 
 /// Equity peer group for screener queries.
 ///
-/// Use with [`EquityField::PeerGroup`](super::fields::EquityField::PeerGroup) and
-/// [`ScreenerFieldExt::eq_str`](super::condition::ScreenerFieldExt::eq_str).
+/// Use with [`EquityPeerGroup`](super::categories::EquityPeerGroup).
 ///
 /// These are Yahoo Finance's proprietary peer group classifications used to group
 /// stocks for comparison purposes. Values are broader than [`Industry`](finance_query_types::constants::industries::Industry)
@@ -65,10 +48,10 @@
 ///
 /// ```
 /// # use finance_query_base as finance_query;
-/// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt, ScreenerPeerGroup};
+/// use finance_query::{EquityPeerGroup, EquityScreenerQuery, ScreenerPeerGroup};
 ///
 /// let query = EquityScreenerQuery::new()
-///     .add_condition(EquityField::PeerGroup.eq_str(ScreenerPeerGroup::Semiconductors));
+///     .filter(EquityPeerGroup.is(ScreenerPeerGroup::Semiconductors));
 /// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -284,17 +267,16 @@ impl From<ScreenerPeerGroup> for String {
 
 /// Morningstar fund category for mutual fund screener queries.
 ///
-/// Use with [`FundField::CategoryName`](super::fields::FundField::CategoryName) and
-/// [`ScreenerFieldExt::eq_str`](super::condition::ScreenerFieldExt::eq_str).
+/// Use with [`FundCategory`](super::categories::FundCategory).
 ///
 /// # Example
 ///
 /// ```
 /// # use finance_query_base as finance_query;
-/// use finance_query::{FundField, FundScreenerQuery, ScreenerFieldExt, ScreenerFundCategory};
+/// use finance_query::{FundCategory, FundScreenerQuery, ScreenerFundCategory};
 ///
 /// let query = FundScreenerQuery::new()
-///     .add_condition(FundField::CategoryName.eq_str(ScreenerFundCategory::UsLargeGrowth));
+///     .filter(FundCategory.is(ScreenerFundCategory::UsLargeGrowth));
 /// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

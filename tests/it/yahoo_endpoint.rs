@@ -1,5 +1,6 @@
 use finance_query::{
-    FinanceError, Interval, Provider, Providers, Screener, Sector, TimeRange, finance, format::Raw,
+    EquityField, EquityRegion, EquityScreenerQuery, FinanceError, FundField, Interval, Provider,
+    Providers, Region, Screener, Sector, TimeRange, finance, format::Raw,
 };
 use mockito::{Matcher, Mock, Server, ServerGuard};
 use serde_json::json;
@@ -232,65 +233,105 @@ async fn scope_points_finance_functions_at_the_mock() {
     sector.assert_async().await;
 }
 
-async fn capture_screener<F: finance_query_base::models::discovery::screeners::ScreenerField>(
-    query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
+const CUSTOM_SCREENER: &str = include_str!("../fixtures/yahoo/custom_screener_equity.json");
+
+#[tokio::test]
+async fn custom_screener_returns_requested_columns_from_a_mock() {
+    let mut server = Server::new_async().await;
+    let crumb = crumb(&mut server, 1).await;
+    let screener = server
+        .mock("POST", "/v1/finance/screener")
+        .match_query(Matcher::Any)
+        .match_body(Matcher::PartialJson(json!({
+            "quoteType": "EQUITY",
+            "query": {"operator": "and", "operands": [{"operator": "eq", "operands": ["region", "us"]}]}
+        })))
+        .with_body(CUSTOM_SCREENER)
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let query = EquityScreenerQuery::new()
+        .filter(EquityRegion.is(Region::UnitedStates))
+        .columns([EquityField::ReturnOnEquity]);
+    let page = providers
+        .scope(finance::custom_screener(query))
+        .await
+        .unwrap();
+    assert_eq!(page.rows[0].quote.symbol, "AAPL");
+    assert_eq!(
+        page.rows[0].get(EquityField::ReturnOnEquity),
+        Some(142.2567)
+    );
+    assert!(page.has_more());
+    crumb.assert_async().await;
+    screener.assert_async().await;
+}
+
+async fn capture_screener(
+    quote_type: &str,
+    keys: Vec<&str>,
+    condition: serde_json::Value,
 ) -> String {
     let client = finance_query_yahoo::adapters::yahoo::client::YahooClient::new(Default::default())
         .await
         .unwrap();
-    let url = "https://query1.finance.yahoo.com/v1/finance/screener?formatted=true&useRecordsResponse=true&lang=en-US&region=US";
-    client
-        .request_post_with_crumb(url, &query)
-        .await
-        .unwrap()
-        .text()
-        .await
-        .unwrap()
+    let body = json!({
+        "size": 5, "offset": 0, "sortType": "DESC", "sortField": keys[0],
+        "includeFields": keys, "topOperator": "and",
+        "query": {"operator": "and", "operands": [condition]}, "quoteType": quote_type
+    });
+    client.custom_screener_raw(&body).await.unwrap().to_string()
+}
+
+fn request_keys<F: finance_query_yahoo::adapters::yahoo::discovery::screeners::WireField>()
+-> Vec<&'static str> {
+    F::all()
+        .iter()
+        .filter_map(|f| f.keys())
+        .map(|(request, _)| request)
+        .collect()
 }
 
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn capture_custom_screener_equity() {
-    use finance_query_base::models::discovery::screeners::{
-        EquityField, EquityScreenerQuery, ScreenerFieldExt,
-    };
-    let mut query = EquityScreenerQuery::new()
-        .size(5)
-        .add_condition(EquityField::Region.eq_str("us"));
-    query.include_fields = EquityField::all().to_vec();
-    println!("{}", capture_screener(query).await);
+    let mut keys = request_keys::<EquityField>();
+    keys.extend([
+        "ticker",
+        "companyshortname",
+        "region",
+        "sector",
+        "industry",
+        "exchange",
+        "peer_group",
+    ]);
+    let region = json!({"operator": "eq", "operands": ["region", "us"]});
+    println!("{}", capture_screener("EQUITY", keys, region).await);
 }
 
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn capture_custom_screener_fund() {
-    use finance_query_base::models::discovery::screeners::{
-        FundField, FundScreenerQuery, ScreenerFieldExt,
-    };
-    let mut query = FundScreenerQuery::new()
-        .size(5)
-        .add_condition(FundField::Exchange.eq_str("NAS"))
-        .add_condition(FundField::PerformanceRating.gt(0.0));
-    query.include_fields = FundField::all().to_vec();
-    println!("{}", capture_screener(query).await);
+    let mut keys = request_keys::<FundField>();
+    keys.extend(["ticker", "companyshortname", "exchange", "categoryname"]);
+    let rated = json!({"operator": "gt", "operands": ["performanceratingoverall", 0]});
+    println!("{}", capture_screener("MUTUALFUND", keys, rated).await);
 }
 
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn probe_custom_screener_percent_filter_units() {
-    use finance_query_base::models::discovery::screeners::{
-        EquityField, EquityScreenerQuery, ScreenerFieldExt,
-    };
     for threshold in [3.0, 0.03] {
         let query = EquityScreenerQuery::new()
             .size(1)
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::ForwardDivYield.gt(threshold));
-        let body = capture_screener(query).await;
-        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+            .filter(EquityRegion.is(Region::UnitedStates))
+            .filter(EquityField::ForwardDividendYield.gt(threshold));
+        let page = finance::custom_screener(query).await.unwrap();
         println!(
             "forward dividend yield gt {threshold}: total {}",
-            json["finance"]["result"][0]["total"]
+            page.total
         );
     }
 }

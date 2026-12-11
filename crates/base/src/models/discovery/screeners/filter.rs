@@ -50,7 +50,7 @@ impl ScreenerComparison {
 ///
 /// ```
 /// # use finance_query_base as finance_query;
-/// use finance_query::next::{EquityField, EquitySector};
+/// use finance_query::{EquityField, EquitySector};
 /// use finance_query::Sector;
 ///
 /// let filter = EquityField::PeRatio
@@ -62,7 +62,7 @@ impl ScreenerComparison {
 ///
 /// ```compile_fail
 /// # use finance_query_base as finance_query;
-/// use finance_query::next::EquityRegion;
+/// use finance_query::EquityRegion;
 /// use finance_query::Sector;
 ///
 /// EquityRegion.is(Sector::Technology);
@@ -72,7 +72,7 @@ impl ScreenerComparison {
 ///
 /// ```compile_fail
 /// # use finance_query_base as finance_query;
-/// use finance_query::next::EquityRegion;
+/// use finance_query::EquityRegion;
 ///
 /// EquityRegion.gt(5.0);
 /// ```

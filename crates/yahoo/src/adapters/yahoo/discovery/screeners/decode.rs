@@ -3,7 +3,7 @@
 use super::wire::WireField;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::models::discovery::screeners::next::{
+use finance_query_base::models::discovery::screeners::{
     CustomScreenerResults, ScreenerQuoteType, ScreenerRow,
 };
 use finance_query_base::models::discovery::screeners::{ScreenerQuote, ScreenerResults};
@@ -144,7 +144,7 @@ fn decode_row<F: WireField>(record: Value, columns: &[F]) -> Result<Option<Scree
         .collect();
     let categories = F::CATEGORY_KEYS
         .iter()
-        .filter_map(|key| Some((key.to_string(), record.get(*key)?.as_str()?.to_string())))
+        .filter_map(|(name, key)| Some((name.to_string(), record.get(*key)?.as_str()?.to_string())))
         .collect();
 
     record.insert("symbol".to_string(), symbol);
@@ -212,7 +212,7 @@ fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<Scr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::models::discovery::screeners::next::{EquityField, FundField};
+    use finance_query_base::models::discovery::screeners::{EquityField, FundField};
     use serde_json::json;
 
     const EQUITY: &str =
@@ -267,7 +267,7 @@ mod tests {
                 .is_some()
         );
         assert_eq!(
-            apple.category(finance_query_base::models::discovery::screeners::next::EquitySector),
+            apple.category(finance_query_base::models::discovery::screeners::EquitySector),
             Some("Technology")
         );
     }

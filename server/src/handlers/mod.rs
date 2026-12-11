@@ -287,6 +287,8 @@ pub(crate) fn api_routes() -> Router {
         .route("/risk/{symbol}", get(risk::get_risk))
         // GET /v2/screeners/{screener}?count=<u32>
         .route("/screeners/{screener}", get(screener::get_screeners))
+        // GET /v2/screeners/fields?quoteType=equity|mutualfund
+        .route("/screeners/fields", get(screener::get_screener_fields))
         // POST /v2/screeners/custom
         .route("/screeners/custom", post(screener::post_custom_screener))
         // POST /v2/backtest/{symbol}

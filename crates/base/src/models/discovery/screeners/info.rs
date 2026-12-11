@@ -44,7 +44,7 @@ impl ScreenerFieldInfo {
     ///
     /// ```
     /// # use finance_query_base as finance_query;
-    /// use finance_query::next::{ScreenerFieldInfo, ScreenerQuoteType};
+    /// use finance_query::{ScreenerFieldInfo, ScreenerQuoteType};
     ///
     /// let fields = ScreenerFieldInfo::all(ScreenerQuoteType::Equity);
     /// assert!(fields.iter().any(|f| f.name == "returnOnEquity"));

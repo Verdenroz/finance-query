@@ -1,10 +1,7 @@
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
-use finance_query_base::models::discovery::screeners::next::{
-    CustomScreenerResults, ScreenerQuery as TypedQuery,
-};
 use finance_query_base::models::discovery::screeners::{
-    ScreenerField, ScreenerQuery, ScreenerResults,
+    CustomScreenerResults, EquityField, ScreenerQuery, ScreenerQuote, ScreenerResults,
 };
 use finance_query_types::constants::screeners::Screener;
 
@@ -26,20 +23,10 @@ pub async fn fetch(
     client.get_screener(screener_type, count).await
 }
 
-/// Fetch data using a custom screener query.
-///
-/// Delegates to [`YahooClient::custom_screener`] for the typed result.
-pub async fn fetch_custom<F: ScreenerField>(
+/// Runs a custom screener query and returns one page of rows.
+pub async fn fetch_custom<F: WireField>(
     client: &YahooClient,
-    query: ScreenerQuery<F>,
-) -> Result<ScreenerResults> {
-    client.custom_screener(query).await
-}
-
-/// Runs a typed custom screener query and returns one page of rows.
-pub async fn fetch_page<F: WireField>(
-    client: &YahooClient,
-    query: &TypedQuery<F>,
+    query: &ScreenerQuery<F>,
 ) -> Result<CustomScreenerResults<F>> {
     let body = client
         .custom_screener_raw(&WireQuery::from_query(query)?)
@@ -47,12 +34,11 @@ pub async fn fetch_page<F: WireField>(
     decode::decode_page(body, &query.columns)
 }
 
-pub(crate) async fn fetch_wire(client: &YahooClient, query: &WireQuery) -> Result<ScreenerResults> {
-    let json = client.custom_screener_raw(query).await?;
-    ScreenerResults::from_custom_response(json).map_err(|context| {
-        finance_query_base::error::FinanceError::ResponseStructure {
-            field: "custom_screener".to_string(),
-            context,
-        }
-    })
+pub(crate) async fn fetch_wire(
+    client: &YahooClient,
+    query: &WireQuery,
+) -> Result<Vec<ScreenerQuote>> {
+    let body = client.custom_screener_raw(query).await?;
+    let page = decode::decode_page::<EquityField>(body, &[])?;
+    Ok(page.rows.into_iter().map(|row| row.quote).collect())
 }

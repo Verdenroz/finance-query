@@ -1,9 +1,10 @@
 //! Yahoo's custom screener request body and the keys it names fields by.
 
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::models::discovery::screeners::next::{
+use finance_query_base::models::discovery::screeners::{
     EquityCategoryCondition, EquityField, FundCategoryCondition, FundField, ScreenerCategory,
-    ScreenerComparison, ScreenerField, ScreenerFilter, ScreenerQuery, ScreenerQuoteType, SortOrder,
+    ScreenerComparison, ScreenerField, ScreenerFilter, ScreenerFundCategory, ScreenerQuery,
+    ScreenerQuoteType, SortOrder,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -14,8 +15,8 @@ pub trait WireField: ScreenerField {
     /// Columns every query requests so rows can be mapped into quotes.
     const BASE_COLUMNS: &'static [&'static str];
 
-    /// Response keys of the categorical values a row reports, named as on the wire.
-    const CATEGORY_KEYS: &'static [&'static str];
+    /// Categorical values a row reports, as (wire name, response key).
+    const CATEGORY_KEYS: &'static [(&'static str, &'static str)];
 
     /// Request key and response key, or `None` for a field the table does not cover.
     ///
@@ -51,9 +52,18 @@ impl WireField for EquityField {
         "fiftytwowkpercentchange",
         "exchange",
         "sector",
+        "region",
+        "industry",
+        "peer_group",
     ];
 
-    const CATEGORY_KEYS: &'static [&'static str] = &["sector"];
+    const CATEGORY_KEYS: &'static [(&'static str, &'static str)] = &[
+        ("sector", "sector"),
+        ("region", "region"),
+        ("industry", "industry"),
+        ("exchange", "exchange"),
+        ("peerGroup", "peerGroup"),
+    ];
 
     wire_keys! { EquityField;
         ClosePrice => "eodprice", "eodPrice";
@@ -169,6 +179,15 @@ impl WireField for EquityField {
     }
 }
 
+/// The screener matches Morningstar's bare category name, without the region prefix of `as_str`.
+fn fund_category_value(category: ScreenerFundCategory) -> String {
+    let name = category.as_str();
+    name.strip_prefix("US Fund ")
+        .or_else(|| name.strip_prefix("EAA Fund "))
+        .unwrap_or(name)
+        .to_string()
+}
+
 impl WireField for FundField {
     const BASE_COLUMNS: &'static [&'static str] = &[
         "ticker",
@@ -176,9 +195,13 @@ impl WireField for FundField {
         "intradayprice",
         "intradaypricechange",
         "exchange",
+        "categoryname",
     ];
 
-    const CATEGORY_KEYS: &'static [&'static str] = &[];
+    const CATEGORY_KEYS: &'static [(&'static str, &'static str)] = &[
+        ("category", "morningstarCategoryName"),
+        ("exchange", "exchange"),
+    ];
 
     wire_keys! { FundField;
         ClosePrice => "eodprice", "eodPrice";
@@ -194,7 +217,7 @@ impl WireField for FundField {
         match condition {
             FundCategoryCondition::Category(v) => Ok((
                 "categoryname",
-                v.iter().map(|c| c.as_str().to_string()).collect(),
+                v.iter().map(|c| fund_category_value(*c)).collect(),
             )),
             FundCategoryCondition::Exchange(v) => Ok((
                 "exchange",
@@ -405,12 +428,9 @@ fn group<F: WireField>(operator: &'static str, children: &[ScreenerFilter<F>]) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::models::discovery::screeners::next::{
-        EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector,
-        FundCategory, FundScreenerQuery, ScreenerFilter,
-    };
     use finance_query_base::models::discovery::screeners::{
-        ScreenerFundCategory, ScreenerPeerGroup,
+        EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector,
+        FundCategory, FundScreenerQuery, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup,
     };
     use finance_query_types::constants::sectors::Sector;
     use finance_query_types::constants::{Region, industries::Industry};
@@ -449,8 +469,7 @@ mod tests {
                 panic!("not a category filter")
             };
             let wire = FundField::category(&condition).unwrap().1.remove(0);
-            let wire = wire.trim_start_matches("US Fund ");
-            assert!(categories.iter().any(|c| c == wire), "{category:?}: {wire}");
+            assert!(categories.contains(&wire), "{category:?}: {wire}");
         }
     }
 

@@ -21,7 +21,7 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
-use async_graphql::{ErrorExtensions, MergedObject};
+use async_graphql::MergedObject;
 
 use root_backtest::RootBacktestQuery;
 use root_batch::RootBatchQuery;
@@ -111,22 +111,6 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         strikes: opts.strikes(),
         calls,
         puts,
-    }
-}
-
-/// Map a custom-screener `ScreenerError` to a GraphQL error, matching the
-/// REST `/v2/screeners/custom` status-code taxonomy (400 for invalid
-/// field/operator, delegating to `to_gql_error` for upstream failures).
-fn screener_error_to_gql(err: crate::services::screener::ScreenerError) -> async_graphql::Error {
-    use crate::services::screener::ScreenerError;
-    match err {
-        ScreenerError::InvalidField(msg) | ScreenerError::InvalidOperator(msg) => {
-            async_graphql::Error::new(msg).extend_with(|_, e| {
-                e.set("code", "BAD_REQUEST");
-                e.set("status", 400);
-            })
-        }
-        ScreenerError::Finance(fe) => super::error::to_gql_error(Box::new(fe)),
     }
 }
 

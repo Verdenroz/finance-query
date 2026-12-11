@@ -388,21 +388,24 @@ See [Screeners](screeners.md) for all 15 `Screener` variants and the complete li
 Build type-safe screening queries using `EquityScreenerQuery` or `FundScreenerQuery`:
 
 ```rust capture-output
-use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt, finance};
+use finance_query::{
+    EquityField, EquityRegion, EquityScreenerQuery, EquitySector, Region, Sector, SortOrder,
+    finance,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Find US large-cap tech stocks
     let query = EquityScreenerQuery::new()
         .size(50)
-        .sort_by(EquityField::IntradayMarketCap, false)
-        .add_condition(EquityField::Region.eq_str("us"))
-        .add_condition(EquityField::Sector.eq_str("Technology"))
-        .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-        .add_condition(EquityField::AvgDailyVol3M.gt(1_000_000.0));
+        .sort_by(EquityField::MarketCap, SortOrder::Descending)
+        .filter(EquityRegion.is(Region::UnitedStates))
+        .filter(EquitySector.is(Sector::Technology))
+        .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+        .filter(EquityField::AvgVolume3M.gt(1_000_000.0));
 
     let results = finance::custom_screener(query).await?;
-    println!("Found {} stocks", results.quotes.len());
+    println!("Found {} stocks", results.rows.len());
     Ok(())
 }
 ```
@@ -412,7 +415,7 @@ Found 50 stocks
 ```
 
 !!! tip "Full Screener Reference"
-    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, preset constructors, and more.
+    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, field discovery, preset constructors, and more.
 
 ## Sector & Industry Data
 

@@ -8,11 +8,12 @@ use finance_query::{Screener, ValueFormat};
 use finance_query_server::graphql::{
     self,
     fields::{
+        CUSTOM_SCREENER_COMPOSITE_FIELDS, GQL_CUSTOM_SCREENER_VALID_FIELDS,
         GQL_SCREENER_QUOTE_FIELDS, GQL_SCREENER_RESULTS_VALID_FIELDS,
         SCREENER_RESULTS_COMPOSITE_FIELDS, unwrap_field,
     },
 };
-use finance_query_server::params::{CustomScreenerRequest, ScreenersQuery};
+use finance_query_server::params::{CustomScreenerRequest, ScreenerFieldsQuery, ScreenersQuery};
 use tracing::info;
 
 use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
@@ -65,15 +66,10 @@ fn build_screener_selection(fields: Option<&str>) -> String {
         .filter(|f| GQL_SCREENER_RESULTS_VALID_FIELDS.contains(f) && *f != "quotes")
         .collect();
     result_fields.insert(0, "quotes");
-    let page_info = SCREENER_RESULTS_COMPOSITE_FIELDS
-        .iter()
-        .find(|(name, _)| *name == "pageInfo")
-        .map_or("", |(_, nested)| *nested);
     let body: Vec<String> = result_fields
         .iter()
         .map(|f| match *f {
             "quotes" => format!("quotes {{ {} }}", quote_fields.join(" ")),
-            "pageInfo" => format!("pageInfo {page_info}"),
             other => other.to_string(),
         })
         .collect();
@@ -117,68 +113,73 @@ pub(crate) async fn get_screeners(
     (StatusCode::OK, Json(unwrap_field(data, "screener"))).into_response()
 }
 
+/// GET /v2/screeners/fields
+///
+/// Query: `quoteType` (equity|mutualfund, default equity)
+///
+/// Lists every field, operator and allowed value `POST /v2/screeners/custom` accepts.
+pub(crate) async fn get_screener_fields(
+    Extension(schema): Extension<graphql::FinanceSchema>,
+    Query(params): Query<ScreenerFieldsQuery>,
+) -> impl IntoResponse {
+    let variables = Variables::from_json(serde_json::json!({ "quoteType": params.quote_type }));
+    let query = "query($quoteType: String) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
+    let data = match execute_gql_rest(&schema, query, variables).await {
+        Ok(d) => d,
+        Err(resp) => return *resp,
+    };
+    (StatusCode::OK, Json(unwrap_field(data, "screenerFields"))).into_response()
+}
+
 /// POST /v2/screeners/custom
 ///
-/// Execute a custom screener query with flexible filtering.
+/// Execute a custom screener query with a boolean filter tree.
 ///
 /// Request body:
 /// ```json
 /// {
+///   "quoteType": "equity",
 ///   "size": 25,
 ///   "offset": 0,
-///   "sortType": "DESC",
-///   "sortField": "intradaymarketcap",
-///   "quoteType": "EQUITY",
-///   "filters": [
-///     {"field": "region", "operator": "eq", "value": "us"},
-///     {"field": "avgdailyvol3m", "operator": "gt", "value": 200000}
-///   ],
+///   "sort": {"field": "marketCap", "order": "desc"},
+///   "columns": ["returnOnEquity"],
+///   "filter": {"and": [
+///     {"field": "region", "op": "is", "value": "US"},
+///     {"or": [
+///       {"field": "peRatio", "op": "between", "value": [10, 25]},
+///       {"field": "forwardDividendYield", "op": "gt", "value": 3}
+///     ]}
+///   ]},
 ///   "format": "raw",
-///   "fields": "symbol,shortName,regularMarketPrice"
+///   "fields": "rows,total"
 /// }
 /// ```
 pub(crate) async fn post_custom_screener(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Json(body): Json<CustomScreenerRequest>,
 ) -> impl IntoResponse {
-    let sort_ascending = body.sort_type == Some(finance_query::SortType::Asc);
     let gql_format = format_to_gql(body.format);
-    let selection = build_screener_selection(body.fields.as_deref());
-
-    let filter_count = body.filters.len();
-    let filters_json: Vec<serde_json::Value> = body
-        .filters
-        .iter()
-        .map(|f| {
-            serde_json::json!({
-                "field": f.field,
-                "operator": f.operator,
-                "value": f.value,
-            })
-        })
-        .collect();
-
-    let vars_json = serde_json::json!({
+    let selection = build_rest_composite_selection(
+        body.fields.as_deref(),
+        GQL_CUSTOM_SCREENER_VALID_FIELDS,
+        CUSTOM_SCREENER_COMPOSITE_FIELDS,
+    );
+    let variables = Variables::from_json(serde_json::json!({
         "input": {
+            "quoteType": body.quote_type,
             "size": body.size,
             "offset": body.offset,
-            "sortAscending": sort_ascending,
-            "sortField": body.sort_field,
-            "quoteType": body.quote_type,
-            "filters": filters_json,
+            "sort": body.sort,
+            "columns": body.columns,
+            "filter": body.filter,
         }
-    });
-    let variables = Variables::from_json(vars_json);
-
+    }));
     let query = format!(
         "query($input: GqlCustomScreenerInput!) {{ customScreener(input: $input, format: {}) {} }}",
         gql_format, selection
     );
 
-    info!(
-        "Executing custom screener (size={}, filters={})",
-        body.size, filter_count
-    );
+    info!("Executing custom screener (size={:?})", body.size);
 
     let data = match execute_gql_rest(&schema, &query, variables).await {
         Ok(d) => d,
@@ -207,8 +208,8 @@ mod tests {
 
     #[test]
     fn result_fields_ride_along_with_per_quote_fields() {
-        let sel = build_screener_selection(Some("symbol,total,pageInfo"));
-        assert!(sel.starts_with("{ quotes { symbol } total pageInfo { hasNextPage"));
+        let sel = build_screener_selection(Some("symbol,total"));
+        assert_eq!(sel, "{ quotes { symbol } total }");
     }
 
     #[test]
@@ -216,7 +217,6 @@ mod tests {
         let sel = build_screener_selection(Some("quotes,total"));
         assert!(sel.contains("shortName"));
         assert!(sel.contains("total"));
-        assert!(!sel.contains("pageInfo"));
     }
 
     #[test]
