@@ -4,7 +4,6 @@ on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
   schedule:
     # Re-run weekly so newly disclosed advisories surface even without a push.
     - cron: "20 7 * * 1"
