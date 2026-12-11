@@ -41,6 +41,9 @@ pub enum Industry {
     /// Uranium mining companies
     #[serde(rename = "uranium")]
     Uranium,
+    /// Metallurgical coal mining for steelmaking
+    #[serde(rename = "coking-coal")]
+    CokingCoal,
     // ── Consumer ─────────────────────────────────────────────────────────
     /// Clothing and apparel manufacturing companies
     #[serde(rename = "apparel-manufacturing")]
@@ -138,6 +141,15 @@ pub enum Industry {
     /// Travel agencies, booking platforms, and tour operators
     #[serde(rename = "travel-services")]
     TravelServices,
+    /// Schools, training providers, and education services
+    #[serde(rename = "education-training-services")]
+    EducationAndTrainingServices,
+    /// Packaging and container manufacturers
+    #[serde(rename = "packaging-containers")]
+    PackagingAndContainers,
+    /// Recreational vehicle and RV maker companies
+    #[serde(rename = "recreational-vehicles")]
+    RecreationalVehicles,
     // ── Energy ───────────────────────────────────────────────────────────
     /// Oil and gas contract drilling services
     #[serde(rename = "oil-gas-drilling")]
@@ -203,6 +215,9 @@ pub enum Industry {
     /// Blank-check and shell holding companies
     #[serde(rename = "shell-companies")]
     ShellCompanies,
+    /// Diversified financial conglomerates
+    #[serde(rename = "financial-conglomerates")]
+    FinancialConglomerates,
     // ── Healthcare ───────────────────────────────────────────────────────
     /// Biotechnology drug development companies
     #[serde(rename = "biotechnology")]
@@ -319,6 +334,12 @@ pub enum Industry {
     /// Waste collection, recycling, and disposal services
     #[serde(rename = "waste-management")]
     WasteManagement,
+    /// Passenger and cargo airlines
+    #[serde(rename = "airlines")]
+    Airlines,
+    /// Airport operators and air services
+    #[serde(rename = "airports-air-services")]
+    AirportsAndAirServices,
     // ── Real Estate ──────────────────────────────────────────────────────
     /// Real estate developers and homebuilders
     #[serde(rename = "real-estate-development")]
@@ -406,6 +427,9 @@ pub enum Industry {
     /// Wireless carriers and wireline telephone companies
     #[serde(rename = "telecom-services")]
     TelecomServices,
+    /// Advertising and marketing agencies
+    #[serde(rename = "advertising-agencies")]
+    AdvertisingAgencies,
     // ── Utilities ────────────────────────────────────────────────────────
     /// Multi-utility companies serving electricity, gas, and water
     #[serde(rename = "utilities-diversified")]
@@ -444,6 +468,7 @@ impl Industry {
             Industry::Steel,
             Industry::ThermalCoal,
             Industry::Uranium,
+            Industry::CokingCoal,
             Industry::ApparelManufacturing,
             Industry::ApparelRetail,
             Industry::AutoAndTruckDealerships,
@@ -476,6 +501,9 @@ impl Industry {
             Industry::TextileManufacturing,
             Industry::Tobacco,
             Industry::TravelServices,
+            Industry::EducationAndTrainingServices,
+            Industry::PackagingAndContainers,
+            Industry::RecreationalVehicles,
             Industry::OilAndGasDrilling,
             Industry::OilAndGasEAndP,
             Industry::OilAndGasEquipmentAndServices,
@@ -497,6 +525,7 @@ impl Industry {
             Industry::InsuranceSpecialty,
             Industry::MortgageFinance,
             Industry::ShellCompanies,
+            Industry::FinancialConglomerates,
             Industry::Biotechnology,
             Industry::DiagnosticsAndResearch,
             Industry::DrugManufacturersGeneral,
@@ -535,6 +564,8 @@ impl Industry {
             Industry::ToolsAndAccessories,
             Industry::Trucking,
             Industry::WasteManagement,
+            Industry::Airlines,
+            Industry::AirportsAndAirServices,
             Industry::RealEstateDevelopment,
             Industry::RealEstateDiversified,
             Industry::RealEstateServices,
@@ -563,6 +594,7 @@ impl Industry {
             Industry::Entertainment,
             Industry::Publishing,
             Industry::TelecomServices,
+            Industry::AdvertisingAgencies,
             Industry::UtilitiesDiversified,
             Industry::UtilitiesIndependentPowerProducers,
             Industry::UtilitiesRegulatedElectric,
@@ -595,6 +627,7 @@ impl Industry {
             Industry::Steel => "steel",
             Industry::ThermalCoal => "thermal-coal",
             Industry::Uranium => "uranium",
+            Industry::CokingCoal => "coking-coal",
             Industry::ApparelManufacturing => "apparel-manufacturing",
             Industry::ApparelRetail => "apparel-retail",
             Industry::AutoAndTruckDealerships => "auto-truck-dealerships",
@@ -627,6 +660,9 @@ impl Industry {
             Industry::TextileManufacturing => "textile-manufacturing",
             Industry::Tobacco => "tobacco",
             Industry::TravelServices => "travel-services",
+            Industry::EducationAndTrainingServices => "education-training-services",
+            Industry::PackagingAndContainers => "packaging-containers",
+            Industry::RecreationalVehicles => "recreational-vehicles",
             Industry::OilAndGasDrilling => "oil-gas-drilling",
             Industry::OilAndGasEAndP => "oil-gas-ep",
             Industry::OilAndGasEquipmentAndServices => "oil-gas-equipment-services",
@@ -648,6 +684,7 @@ impl Industry {
             Industry::InsuranceSpecialty => "insurance-specialty",
             Industry::MortgageFinance => "mortgage-finance",
             Industry::ShellCompanies => "shell-companies",
+            Industry::FinancialConglomerates => "financial-conglomerates",
             Industry::Biotechnology => "biotechnology",
             Industry::DiagnosticsAndResearch => "diagnostics-research",
             Industry::DrugManufacturersGeneral => "drug-manufacturers-general",
@@ -688,6 +725,8 @@ impl Industry {
             Industry::ToolsAndAccessories => "tools-accessories",
             Industry::Trucking => "trucking",
             Industry::WasteManagement => "waste-management",
+            Industry::Airlines => "airlines",
+            Industry::AirportsAndAirServices => "airports-air-services",
             Industry::RealEstateDevelopment => "real-estate-development",
             Industry::RealEstateDiversified => "real-estate-diversified",
             Industry::RealEstateServices => "real-estate-services",
@@ -716,6 +755,7 @@ impl Industry {
             Industry::Entertainment => "entertainment",
             Industry::Publishing => "publishing",
             Industry::TelecomServices => "telecom-services",
+            Industry::AdvertisingAgencies => "advertising-agencies",
             Industry::UtilitiesDiversified => "utilities-diversified",
             Industry::UtilitiesIndependentPowerProducers => "utilities-independent-power-producers",
             Industry::UtilitiesRegulatedElectric => "utilities-regulated-electric",
@@ -748,6 +788,7 @@ impl Industry {
             Industry::Steel => "Steel",
             Industry::ThermalCoal => "Thermal Coal",
             Industry::Uranium => "Uranium",
+            Industry::CokingCoal => "Coking Coal",
             Industry::ApparelManufacturing => "Apparel Manufacturing",
             Industry::ApparelRetail => "Apparel Retail",
             Industry::AutoAndTruckDealerships => "Auto & Truck Dealerships",
@@ -780,6 +821,9 @@ impl Industry {
             Industry::TextileManufacturing => "Textile Manufacturing",
             Industry::Tobacco => "Tobacco",
             Industry::TravelServices => "Travel Services",
+            Industry::EducationAndTrainingServices => "Education & Training Services",
+            Industry::PackagingAndContainers => "Packaging & Containers",
+            Industry::RecreationalVehicles => "Recreational Vehicles",
             Industry::OilAndGasDrilling => "Oil & Gas Drilling",
             Industry::OilAndGasEAndP => "Oil & Gas E&P",
             Industry::OilAndGasEquipmentAndServices => "Oil & Gas Equipment & Services",
@@ -801,6 +845,7 @@ impl Industry {
             Industry::InsuranceSpecialty => "Insurance—Specialty",
             Industry::MortgageFinance => "Mortgage Finance",
             Industry::ShellCompanies => "Shell Companies",
+            Industry::FinancialConglomerates => "Financial Conglomerates",
             Industry::Biotechnology => "Biotechnology",
             Industry::DiagnosticsAndResearch => "Diagnostics & Research",
             Industry::DrugManufacturersGeneral => "Drug Manufacturers—General",
@@ -841,6 +886,8 @@ impl Industry {
             Industry::ToolsAndAccessories => "Tools & Accessories",
             Industry::Trucking => "Trucking",
             Industry::WasteManagement => "Waste Management",
+            Industry::Airlines => "Airlines",
+            Industry::AirportsAndAirServices => "Airports & Air Services",
             Industry::RealEstateDevelopment => "Real Estate—Development",
             Industry::RealEstateDiversified => "Real Estate—Diversified",
             Industry::RealEstateServices => "Real Estate Services",
@@ -869,6 +916,7 @@ impl Industry {
             Industry::Entertainment => "Entertainment",
             Industry::Publishing => "Publishing",
             Industry::TelecomServices => "Telecom Services",
+            Industry::AdvertisingAgencies => "Advertising Agencies",
             Industry::UtilitiesDiversified => "Utilities—Diversified",
             Industry::UtilitiesIndependentPowerProducers => "Utilities—Independent Power Producers",
             Industry::UtilitiesRegulatedElectric => "Utilities—Regulated Electric",
@@ -897,6 +945,7 @@ impl std::str::FromStr for Industry {
             "steel" => Ok(Industry::Steel),
             "thermal-coal" => Ok(Industry::ThermalCoal),
             "uranium" => Ok(Industry::Uranium),
+            "coking-coal" => Ok(Industry::CokingCoal),
             "apparel-manufacturing" => Ok(Industry::ApparelManufacturing),
             "apparel-retail" => Ok(Industry::ApparelRetail),
             "auto-truck-dealerships" => Ok(Industry::AutoAndTruckDealerships),
@@ -929,6 +978,9 @@ impl std::str::FromStr for Industry {
             "textile-manufacturing" => Ok(Industry::TextileManufacturing),
             "tobacco" => Ok(Industry::Tobacco),
             "travel-services" => Ok(Industry::TravelServices),
+            "education-training-services" => Ok(Industry::EducationAndTrainingServices),
+            "packaging-containers" => Ok(Industry::PackagingAndContainers),
+            "recreational-vehicles" => Ok(Industry::RecreationalVehicles),
             "oil-gas-drilling" => Ok(Industry::OilAndGasDrilling),
             "oil-gas-ep" => Ok(Industry::OilAndGasEAndP),
             "oil-gas-equipment-services" => Ok(Industry::OilAndGasEquipmentAndServices),
@@ -950,6 +1002,7 @@ impl std::str::FromStr for Industry {
             "insurance-specialty" => Ok(Industry::InsuranceSpecialty),
             "mortgage-finance" => Ok(Industry::MortgageFinance),
             "shell-companies" => Ok(Industry::ShellCompanies),
+            "financial-conglomerates" => Ok(Industry::FinancialConglomerates),
             "biotechnology" => Ok(Industry::Biotechnology),
             "diagnostics-research" => Ok(Industry::DiagnosticsAndResearch),
             "drug-manufacturers-general" => Ok(Industry::DrugManufacturersGeneral),
@@ -990,6 +1043,8 @@ impl std::str::FromStr for Industry {
             "tools-accessories" => Ok(Industry::ToolsAndAccessories),
             "trucking" => Ok(Industry::Trucking),
             "waste-management" => Ok(Industry::WasteManagement),
+            "airlines" => Ok(Industry::Airlines),
+            "airports-air-services" => Ok(Industry::AirportsAndAirServices),
             "real-estate-development" => Ok(Industry::RealEstateDevelopment),
             "real-estate-diversified" => Ok(Industry::RealEstateDiversified),
             "real-estate-services" => Ok(Industry::RealEstateServices),
@@ -1018,6 +1073,7 @@ impl std::str::FromStr for Industry {
             "entertainment" => Ok(Industry::Entertainment),
             "publishing" => Ok(Industry::Publishing),
             "telecom-services" => Ok(Industry::TelecomServices),
+            "advertising-agencies" => Ok(Industry::AdvertisingAgencies),
             "utilities-diversified" => Ok(Industry::UtilitiesDiversified),
             "utilities-independent-power-producers" => {
                 Ok(Industry::UtilitiesIndependentPowerProducers)

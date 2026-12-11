@@ -390,6 +390,78 @@ pub enum ScreenerFundCategory {
     UsPreferredStock,
     /// "US Fund Multialternative"
     UsMultialternative,
+
+    // ── Plain names ───────────────────────────────────────────────────────────
+    /// "Commodities Broad Basket"
+    CommoditiesBroadBasket,
+    /// "Emerging-Markets Local-Currency Bond"
+    EmergingMarketsLocalCurrencyBond,
+    /// "Equity Energy"
+    EquityEnergy,
+    /// "Equity Precious Metals"
+    EquityPreciousMetals,
+    /// "Europe Stock"
+    EuropeStock,
+    /// "Global Real Estate"
+    GlobalRealEstate,
+    /// "High Yield Muni"
+    HighYieldMuni,
+    /// "Intermediate-Term Bond"
+    IntermediateTermBond,
+    /// "Japan Stock"
+    JapanStock,
+    /// "Long-Short Equity"
+    LongShortEquity,
+    /// "Market Neutral"
+    MarketNeutral,
+    /// "Muni California Intermediate"
+    MuniCaliforniaIntermediate,
+    /// "Muni California Long"
+    MuniCaliforniaLong,
+    /// "Muni Massachusetts"
+    MuniMassachusetts,
+    /// "Muni Minnesota"
+    MuniMinnesota,
+    /// "Muni New Jersey"
+    MuniNewJersey,
+    /// "Muni New York Intermediate"
+    MuniNewYorkIntermediate,
+    /// "Muni New York Long"
+    MuniNewYorkLong,
+    /// "Muni Ohio"
+    MuniOhio,
+    /// "Muni Pennsylvania"
+    MuniPennsylvania,
+    /// "Muni Single State Interm"
+    MuniSingleStateIntermediate,
+    /// "Muni Single State Long"
+    MuniSingleStateLong,
+    /// "Muni Single State Short"
+    MuniSingleStateShort,
+    /// "Nontraditional Bond"
+    NontraditionalBond,
+    /// "Other"
+    Other,
+    /// "Other Allocation"
+    OtherAllocation,
+    /// "Pacific/Asia ex-Japan Stk"
+    PacificAsiaExJapanStock,
+    /// "Tactical Allocation"
+    TacticalAllocation,
+    /// "Target-Date 2000-2010"
+    TargetDate2000To2010,
+    /// "Target-Date 2015"
+    TargetDate2015,
+    /// "Target-Date 2020"
+    TargetDate2020,
+    /// "Trading - Leveraged/Inverse Equity"
+    TradingLeveragedInverseEquity,
+    /// "Trading--Inverse Equity"
+    TradingInverseEquity,
+    /// "Trading--Leveraged Equity"
+    TradingLeveragedEquity,
+    /// "World Stock"
+    WorldStock,
 }
 
 impl ScreenerFundCategory {
@@ -446,6 +518,41 @@ impl ScreenerFundCategory {
             ScreenerFundCategory::UsConvertibles,
             ScreenerFundCategory::UsPreferredStock,
             ScreenerFundCategory::UsMultialternative,
+            ScreenerFundCategory::CommoditiesBroadBasket,
+            ScreenerFundCategory::EmergingMarketsLocalCurrencyBond,
+            ScreenerFundCategory::EquityEnergy,
+            ScreenerFundCategory::EquityPreciousMetals,
+            ScreenerFundCategory::EuropeStock,
+            ScreenerFundCategory::GlobalRealEstate,
+            ScreenerFundCategory::HighYieldMuni,
+            ScreenerFundCategory::IntermediateTermBond,
+            ScreenerFundCategory::JapanStock,
+            ScreenerFundCategory::LongShortEquity,
+            ScreenerFundCategory::MarketNeutral,
+            ScreenerFundCategory::MuniCaliforniaIntermediate,
+            ScreenerFundCategory::MuniCaliforniaLong,
+            ScreenerFundCategory::MuniMassachusetts,
+            ScreenerFundCategory::MuniMinnesota,
+            ScreenerFundCategory::MuniNewJersey,
+            ScreenerFundCategory::MuniNewYorkIntermediate,
+            ScreenerFundCategory::MuniNewYorkLong,
+            ScreenerFundCategory::MuniOhio,
+            ScreenerFundCategory::MuniPennsylvania,
+            ScreenerFundCategory::MuniSingleStateIntermediate,
+            ScreenerFundCategory::MuniSingleStateLong,
+            ScreenerFundCategory::MuniSingleStateShort,
+            ScreenerFundCategory::NontraditionalBond,
+            ScreenerFundCategory::Other,
+            ScreenerFundCategory::OtherAllocation,
+            ScreenerFundCategory::PacificAsiaExJapanStock,
+            ScreenerFundCategory::TacticalAllocation,
+            ScreenerFundCategory::TargetDate2000To2010,
+            ScreenerFundCategory::TargetDate2015,
+            ScreenerFundCategory::TargetDate2020,
+            ScreenerFundCategory::TradingLeveragedInverseEquity,
+            ScreenerFundCategory::TradingInverseEquity,
+            ScreenerFundCategory::TradingLeveragedEquity,
+            ScreenerFundCategory::WorldStock,
         ]
     }
 
@@ -502,6 +609,45 @@ impl ScreenerFundCategory {
             ScreenerFundCategory::UsTargetDate2045 => "US Fund Target-Date 2045",
             ScreenerFundCategory::UsTargetDate2050 => "US Fund Target-Date 2050",
             ScreenerFundCategory::UsTargetDate2055 => "US Fund Target-Date 2055",
+            ScreenerFundCategory::CommoditiesBroadBasket => "Commodities Broad Basket",
+            ScreenerFundCategory::EmergingMarketsLocalCurrencyBond => {
+                "Emerging-Markets Local-Currency Bond"
+            }
+            ScreenerFundCategory::EquityEnergy => "Equity Energy",
+            ScreenerFundCategory::EquityPreciousMetals => "Equity Precious Metals",
+            ScreenerFundCategory::EuropeStock => "Europe Stock",
+            ScreenerFundCategory::GlobalRealEstate => "Global Real Estate",
+            ScreenerFundCategory::HighYieldMuni => "High Yield Muni",
+            ScreenerFundCategory::IntermediateTermBond => "Intermediate-Term Bond",
+            ScreenerFundCategory::JapanStock => "Japan Stock",
+            ScreenerFundCategory::LongShortEquity => "Long-Short Equity",
+            ScreenerFundCategory::MarketNeutral => "Market Neutral",
+            ScreenerFundCategory::MuniCaliforniaIntermediate => "Muni California Intermediate",
+            ScreenerFundCategory::MuniCaliforniaLong => "Muni California Long",
+            ScreenerFundCategory::MuniMassachusetts => "Muni Massachusetts",
+            ScreenerFundCategory::MuniMinnesota => "Muni Minnesota",
+            ScreenerFundCategory::MuniNewJersey => "Muni New Jersey",
+            ScreenerFundCategory::MuniNewYorkIntermediate => "Muni New York Intermediate",
+            ScreenerFundCategory::MuniNewYorkLong => "Muni New York Long",
+            ScreenerFundCategory::MuniOhio => "Muni Ohio",
+            ScreenerFundCategory::MuniPennsylvania => "Muni Pennsylvania",
+            ScreenerFundCategory::MuniSingleStateIntermediate => "Muni Single State Interm",
+            ScreenerFundCategory::MuniSingleStateLong => "Muni Single State Long",
+            ScreenerFundCategory::MuniSingleStateShort => "Muni Single State Short",
+            ScreenerFundCategory::NontraditionalBond => "Nontraditional Bond",
+            ScreenerFundCategory::Other => "Other",
+            ScreenerFundCategory::OtherAllocation => "Other Allocation",
+            ScreenerFundCategory::PacificAsiaExJapanStock => "Pacific/Asia ex-Japan Stk",
+            ScreenerFundCategory::TacticalAllocation => "Tactical Allocation",
+            ScreenerFundCategory::TargetDate2000To2010 => "Target-Date 2000-2010",
+            ScreenerFundCategory::TargetDate2015 => "Target-Date 2015",
+            ScreenerFundCategory::TargetDate2020 => "Target-Date 2020",
+            ScreenerFundCategory::TradingLeveragedInverseEquity => {
+                "Trading - Leveraged/Inverse Equity"
+            }
+            ScreenerFundCategory::TradingInverseEquity => "Trading--Inverse Equity",
+            ScreenerFundCategory::TradingLeveragedEquity => "Trading--Leveraged Equity",
+            ScreenerFundCategory::WorldStock => "World Stock",
             ScreenerFundCategory::UsTargetDateRetirement => "US Fund Target-Date Retirement",
             ScreenerFundCategory::UsConvertibles => "US Fund Convertibles",
             ScreenerFundCategory::UsPreferredStock => "US Fund Preferred Stock",

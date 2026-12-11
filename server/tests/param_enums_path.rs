@@ -142,7 +142,7 @@ async fn an_unknown_sector_is_still_a_400() {
 
 // -- industry --------------------------------------------------------------
 
-/// The 148 slugs the hand-written spec documented, verbatim.
+/// The slugs the hand-written spec documented, verbatim.
 const INDUSTRY_SLUGS: &[&str] = &[
     "aerospace-defense",
     "agricultural-inputs",
@@ -281,11 +281,19 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "utilities-regulated-water",
     "utilities-renewable",
     "waste-management",
+    "coking-coal",
+    "recreational-vehicles",
+    "packaging-containers",
+    "financial-conglomerates",
+    "education-training-services",
+    "advertising-agencies",
+    "airports-air-services",
+    "airlines",
 ];
 
 #[tokio::test]
 async fn every_documented_industry_slug_round_trips() {
-    assert_eq!(INDUSTRY_SLUGS.len(), 137);
+    assert_eq!(INDUSTRY_SLUGS.len(), 145);
     let route = || {
         axum::Router::new().route(
             "/v2/industries/{industry}",

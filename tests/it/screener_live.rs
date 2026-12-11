@@ -350,8 +350,8 @@ async fn every_categorical_value_matches_rows() {
     );
 }
 
-async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>) {
-    let rows = page(fresh().size(100)).await.rows;
+async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>, required: &[&str]) {
+    let rows = page(fresh().size(250)).await.rows;
     let mut seen = std::collections::BTreeMap::<String, usize>::new();
     let mut failures = Vec::new();
     for (name, value) in rows.iter().flat_map(|r| r.categories.iter()) {
@@ -365,20 +365,24 @@ async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>) {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(!seen.is_empty());
-    println!("round-tripped {seen:?}");
+    for name in required {
+        assert!(
+            seen.contains_key(*name),
+            "{name} never round-tripped: {seen:?}"
+        );
+    }
 }
 
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn an_equity_rows_categories_filter_back_to_rows() {
-    round_trip(EquityScreenerQuery::new).await;
+    round_trip(EquityScreenerQuery::new, &["region", "sector", "industry"]).await;
 }
 
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn a_fund_rows_categories_filter_back_to_rows() {
-    round_trip(FundScreenerQuery::new).await;
+    round_trip(FundScreenerQuery::new, &["category", "exchange"]).await;
 }
 
 #[tokio::test]
@@ -396,4 +400,26 @@ async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_mark
         by_esg.abs_diff(by_cap) < by_cap / 100,
         "{by_esg} vs {by_cap}"
     );
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn the_added_industry_slugs_resolve_on_the_industry_endpoint() {
+    let added = [
+        Industry::CokingCoal,
+        Industry::RecreationalVehicles,
+        Industry::PackagingAndContainers,
+        Industry::FinancialConglomerates,
+        Industry::EducationAndTrainingServices,
+        Industry::AdvertisingAgencies,
+        Industry::AirportsAndAirServices,
+        Industry::Airlines,
+    ];
+    let mut failures = Vec::new();
+    for industry in added {
+        if let Err(e) = finance::industry(industry.as_slug()).await {
+            failures.push(format!("{}: {e}", industry.as_slug()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
