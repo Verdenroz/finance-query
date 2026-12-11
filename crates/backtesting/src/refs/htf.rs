@@ -198,7 +198,10 @@ impl<C: Condition> HtfCondition<C> {
             .into_iter()
             .map(|(base_key, indicator)| HtfIndicatorSpec {
                 interval,
-                htf_key: format!("htf_{}_{}", interval_str, base_key),
+                htf_key: match utc_offset_secs {
+                    0 => format!("htf_{}_{}", interval_str, base_key),
+                    offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
+                },
                 base_key,
                 indicator,
                 utc_offset_secs,
@@ -339,7 +342,7 @@ mod tests {
     use crate::position::{Position, PositionSide};
     use crate::refs::{IndicatorRefExt, price, relative_volume, sma};
     use crate::signal::Signal;
-    use crate::strategy::StrategyBuilder;
+    use crate::strategy::{Strategy, StrategyBuilder};
     use finance_query_types::Candle;
 
     const DAY: i64 = 86_400;
@@ -425,6 +428,31 @@ mod tests {
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].base_key, "sma_20");
         assert_eq!(specs[0].htf_key, "htf_1wk_sma_20");
+    }
+
+    #[test]
+    fn test_regions_with_different_offsets_get_separate_series() {
+        let utc = htf(Interval::OneWeek, sma(5).above(0.0));
+        let tokyo = htf_region(Interval::OneWeek, Region::Japan, sma(5).above(0.0));
+        let hong_kong = htf_region(Interval::OneWeek, Region::HongKong, sma(5).above(0.0));
+        let strategy = StrategyBuilder::new("regions")
+            .entry(utc.and(tokyo).and(hong_kong))
+            .exit(price().below(0.0))
+            .build();
+
+        let keys: Vec<String> = strategy
+            .htf_requirements()
+            .into_iter()
+            .map(|s| s.htf_key)
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "htf_1wk_sma_5",
+                "htf_1wk_utc28800_sma_5",
+                "htf_1wk_utc32400_sma_5"
+            ]
+        );
     }
 
     #[test]
