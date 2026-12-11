@@ -1111,6 +1111,20 @@ fn route_risk_get_risk() {}
 )]
 fn route_filings_get_risk_factors() {}
 
+/// List the fields a custom screener accepts
+///
+/// Implements `handlers::screener::get_screener_fields`.
+#[allow(dead_code)]
+#[soothfast::route(
+    spec = "openapi.yaml",
+    operation = "getScreenerFields",
+    method = "GET",
+    path = "/v2/screeners/fields",
+    params = "ScreenerFieldsQuery",
+    response = "GqlScreenerFields"
+)]
+fn route_screener_get_screener_fields() {}
+
 /// Custom screener query
 ///
 /// Implements `handlers::screener::post_custom_screener`.
@@ -1121,7 +1135,7 @@ fn route_filings_get_risk_factors() {}
     method = "POST",
     path = "/v2/screeners/custom",
     request = "CustomScreenerRequest",
-    response = "GqlScreenerResults"
+    response = "GqlCustomScreenerResults"
 )]
 fn route_screener_post_custom_screener() {}
 
@@ -1572,6 +1586,16 @@ fn route_gql_root_discovery_screener() {}
     path = "customScreener"
 )]
 fn route_gql_root_discovery_custom_screener() {}
+
+/// Implements `graphql::query::root_discovery::screener_fields` (field `screenerFields`).
+#[allow(dead_code)]
+#[soothfast::route(
+    spec = "schema.graphql",
+    operation = "screenerFields",
+    method = "QUERY",
+    path = "screenerFields"
+)]
+fn route_gql_root_discovery_screener_fields() {}
 
 /// Implements `graphql::query::root_market::trending` (field `trending`).
 #[allow(dead_code)]

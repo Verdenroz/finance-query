@@ -757,31 +757,6 @@ impl YahooClient {
         crate::adapters::yahoo::discovery::screeners::decode_predefined(json)
     }
 
-    /// Execute a custom screener query
-    ///
-    /// Allows flexible filtering of stocks/funds/ETFs based on various criteria.
-    ///
-    /// # Arguments
-    ///
-    /// * `query` - The custom screener query to execute
-    pub async fn custom_screener<
-        F: finance_query_base::models::discovery::screeners::ScreenerField,
-    >(
-        &self,
-        query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
-    ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
-        let json = self.custom_screener_raw(&query).await?;
-        finance_query_base::models::discovery::screeners::ScreenerResults::from_custom_response(
-            json,
-        )
-        .map_err(
-            |e| finance_query_base::error::FinanceError::ResponseStructure {
-                field: "custom_screener".to_string(),
-                context: e,
-            },
-        )
-    }
-
     /// POST a custom screener request body and return Yahoo's JSON response
     pub async fn custom_screener_raw<T: serde::Serialize + ?Sized>(
         &self,

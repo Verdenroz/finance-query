@@ -1,9 +1,9 @@
 //! Categorical screener fields, each filtered by values of its own type.
 
-use super::super::values::{ScreenerFundCategory, ScreenerPeerGroup};
 use super::fields::{EquityField, FundField};
 use super::filter::ScreenerFilter;
 use super::info::ScreenerFieldInfo;
+use super::values::{ScreenerFundCategory, ScreenerPeerGroup};
 use finance_query_types::constants::Region;
 use finance_query_types::constants::exchange_codes::ExchangeCode;
 use finance_query_types::constants::industries::Industry;

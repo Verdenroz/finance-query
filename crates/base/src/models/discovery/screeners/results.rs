@@ -3,7 +3,7 @@
 use super::categories::EquitySector;
 use super::fields::{EquityField, ScreenerField};
 use super::query::ScreenerQuery;
-use crate::models::discovery::screeners::ScreenerQuote;
+use super::quote::ScreenerQuote;
 use crate::models::quote::FormattedValue;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

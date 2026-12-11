@@ -1,18 +1,15 @@
 /// Typed exchange codes for screener queries.
 ///
-/// Use with `EquityField::Exchange` or
-/// `FundField::Exchange` and
-/// `ScreenerFieldExt::eq_str`.
+/// Use with `EquityExchange` or `FundExchange`.
 ///
 /// For mutual fund queries use [`ExchangeCode::Nas`](exchange_codes::ExchangeCode::Nas).
 ///
 /// # Example
 ///
 /// ```
-/// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt, ExchangeCode};
+/// use finance_query::{EquityExchange, EquityScreenerQuery, ExchangeCode};
 ///
-/// let query = EquityScreenerQuery::new()
-///     .add_condition(EquityField::Exchange.eq_str(ExchangeCode::Nms));
+/// let query = EquityScreenerQuery::new().filter(EquityExchange.is(ExchangeCode::Nms));
 /// ```
 pub mod exchange_codes;
 
@@ -31,8 +28,7 @@ pub mod indices;
 /// Typed industry identifiers shared between the industry endpoint and screener queries.
 ///
 /// Use with `finance::industry()` for the data endpoint, and with
-/// `EquityField::Industry` +
-/// `ScreenerFieldExt::eq_str` for screener filtering.
+/// `EquityIndustry` for screener filtering.
 ///
 /// - `as_slug()` → lowercase hyphenated key for `finance::industry()` (e.g. `"semiconductors"`)
 /// - `From<Industry> for String` → screener display name (e.g. `"Semiconductors"`)
@@ -40,15 +36,14 @@ pub mod indices;
 /// # Example
 ///
 /// ```no_run
-/// use finance_query::{finance, Industry, EquityField, EquityScreenerQuery, ScreenerFieldExt};
+/// use finance_query::{finance, EquityIndustry, EquityScreenerQuery, Industry};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Industry endpoint
 /// let data = finance::industry(Industry::Semiconductors).await?;
 ///
 /// // Screener filter
-/// let query = EquityScreenerQuery::new()
-///     .add_condition(EquityField::Industry.eq_str(Industry::Semiconductors));
+/// let query = EquityScreenerQuery::new().filter(EquityIndustry.is(Industry::Semiconductors));
 /// # Ok(())
 /// # }
 /// ```
