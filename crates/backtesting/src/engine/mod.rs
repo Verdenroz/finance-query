@@ -12,6 +12,7 @@ mod sizing;
 
 pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
 pub(crate) use indicators::compute_for_candles;
+pub(crate) use margin::within_buying_power;
 pub(crate) use sizing::SizingSeries;
 
 use finance_query_types::{Candle, Dividend};

@@ -20,6 +20,13 @@ pub(super) fn entry_buying_power(cash: f64, config: &BacktestConfig) -> f64 {
     cash.max(0.0) * config.max_leverage
 }
 
+/// Whether `cost` fits `buying_power`, absorbing the few ulps of rounding a
+/// full-capital sizing can overshoot by.
+#[inline]
+pub(crate) fn within_buying_power(cost: f64, buying_power: f64) -> bool {
+    cost <= buying_power * (1.0 + 4.0 * f64::EPSILON)
+}
+
 /// Whether an entry or scale-in tranche fits the buying-power ceiling.
 ///
 /// A long commits its full value plus costs against the ceiling; a short
@@ -34,9 +41,9 @@ pub(super) fn fits_buying_power(
     buying_power: f64,
 ) -> bool {
     if is_long {
-        value + commission + tax <= buying_power
+        within_buying_power(value + commission + tax, buying_power)
     } else {
-        commission <= cash && value <= buying_power
+        commission <= cash && within_buying_power(value, buying_power)
     }
 }
 
