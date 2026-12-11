@@ -116,6 +116,7 @@ mod config;
 mod dataframe;
 mod engine;
 mod error;
+mod indicator;
 pub mod monte_carlo;
 pub mod optimizer;
 pub mod portfolio;
@@ -131,6 +132,7 @@ pub mod walk_forward;
 pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing, SizingContext};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
+pub use indicator::{CustomIndicator, SeriesSpec};
 pub use position::{Position, PositionSide, Trade};
 pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetrics, SignalRecord};
 pub use signal::{
