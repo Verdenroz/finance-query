@@ -165,6 +165,8 @@ path = "/v2/recommendations/AAPL"
 [[probe]]
 name = "risk"
 path = "/v2/risk/AAPL?benchmark=SPY"
+# Empty while the window's deepest drawdown has not yet recovered.
+sometimes = ["maxDrawdownRecoveryPeriods"]
 assert = ["var95 exists", "cvar95 exists", "maxDrawdown >= 0"]
 
 [[probe]]
