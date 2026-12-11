@@ -99,6 +99,10 @@ impl SeriesSpec {
         }
     }
 
+    pub(crate) fn from_source(key: String, source: Arc<dyn SeriesSource>) -> Self {
+        Self { key, source }
+    }
+
     /// The key the computed series is stored under.
     pub fn key(&self) -> &str {
         &self.key

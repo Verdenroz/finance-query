@@ -36,10 +36,12 @@ mod volatility;
 #[allow(missing_docs)]
 mod volume;
 
+mod combinators;
 mod custom;
 mod htf;
 mod price;
 
+pub use combinators::*;
 pub use custom::*;
 pub use htf::*;
 pub use ichimoku::*;
@@ -110,6 +112,27 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
     /// Defaults to none. List a series after any series it is derived from.
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
         Vec::new()
+    }
+
+    /// Bars needed before this reference first has a value.
+    ///
+    /// Defaults to the longest warmup among the built-in indicators and custom
+    /// series it requires. Override it for a reference that looks back over
+    /// candles on its own.
+    fn warmup_bars(&self) -> usize {
+        let built_in = self
+            .required_indicators()
+            .iter()
+            .map(|(_, indicator)| indicator.warmup_bars())
+            .max()
+            .unwrap_or(0);
+        let custom = self
+            .custom_indicators()
+            .iter()
+            .map(SeriesSpec::warmup_bars)
+            .max()
+            .unwrap_or(0);
+        built_in.max(custom)
     }
 
     /// Get the value at current candle index from context.
@@ -261,6 +284,96 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// ```
     fn equals(self, value: f64, tolerance: f64) -> super::condition::Equals<Self> {
         super::condition::Equals::new(self, value, tolerance)
+    }
+
+    /// Add another reference or an `f64` constant.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let band = sma(20).add(atr(14));
+    /// ```
+    fn add<O: IntoRef>(self, other: O) -> Arith<Self, O::Ref> {
+        Arith::new(self, other.into_ref(), ArithOp::Add)
+    }
+
+    /// Subtract another reference or an `f64` constant.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let macd_like = sma(10).sub(sma(50)).crosses_above(0.0);
+    /// ```
+    fn sub<O: IntoRef>(self, other: O) -> Arith<Self, O::Ref> {
+        Arith::new(self, other.into_ref(), ArithOp::Sub)
+    }
+
+    /// Multiply by another reference or an `f64` constant.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let envelope = sma(20).mul(1.02);
+    /// ```
+    fn mul<O: IntoRef>(self, other: O) -> Arith<Self, O::Ref> {
+        Arith::new(self, other.into_ref(), ArithOp::Mul)
+    }
+
+    /// Divide by another reference or an `f64` constant.
+    ///
+    /// The value is `None` where the divisor is zero.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let spread_pct = sma(10).sub(sma(50)).div(close());
+    /// ```
+    fn div<O: IntoRef>(self, other: O) -> Arith<Self, O::Ref> {
+        Arith::new(self, other.into_ref(), ArithOp::Div)
+    }
+
+    /// Absolute value.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let far_from_mean = close().sub(sma(20)).abs().above(5.0);
+    /// ```
+    fn abs(self) -> Abs<Self> {
+        Abs::new(self)
+    }
+
+    /// The value `n` bars earlier.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let rising = sma(20).above_ref(sma(20).lag(5));
+    /// ```
+    fn lag(self, n: usize) -> Derived<Self> {
+        Derived::new(self, WindowKind::Lag, n)
+    }
+
+    /// The highest value over the last `n` bars, `None` until `n` are available.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let breakout = close().above_ref(close().lag(1).highest(20));
+    /// ```
+    fn highest(self, n: usize) -> Derived<Self> {
+        Derived::new(self, WindowKind::Highest, n)
+    }
+
+    /// The lowest value over the last `n` bars, `None` until `n` are available.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let breakdown = close().below_ref(close().lag(1).lowest(20));
+    /// ```
+    fn lowest(self, n: usize) -> Derived<Self> {
+        Derived::new(self, WindowKind::Lowest, n)
     }
 }
 
