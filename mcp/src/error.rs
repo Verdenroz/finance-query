@@ -1,5 +1,7 @@
 #[cfg(feature = "backtesting")]
-use finance_query::backtesting::BacktestError;
+use finance_query::{FinanceError, backtesting::BacktestError};
+#[cfg(feature = "backtesting")]
+use finance_query_server::graphql::error::client_message;
 use rmcp::ErrorData as McpError;
 
 pub fn ser_err(e: serde_json::Error) -> McpError {
@@ -17,6 +19,15 @@ pub fn invalid_params(msg: impl Into<String>) -> McpError {
 #[cfg(feature = "backtesting")]
 pub fn lib_err(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> McpError {
     let e = e.into();
+    if let Some(fe) = e.downcast_ref::<FinanceError>() {
+        let msg = client_message(fe);
+        return match fe {
+            FinanceError::SymbolNotFound { .. } | FinanceError::InvalidParameter { .. } => {
+                invalid_params(msg)
+            }
+            _ => McpError::internal_error(msg, None),
+        };
+    }
     match e.downcast_ref::<BacktestError>() {
         Some(
             BacktestError::InvalidParameter { .. }
@@ -41,6 +52,38 @@ mod tests {
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
         let err = lib_err(BacktestError::insufficient_data(50, 10));
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn library_parameter_errors_are_invalid_params() {
+        let err = lib_err(FinanceError::InvalidParameter {
+            param: "range".into(),
+            reason: "too many bars".into(),
+        });
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn an_unknown_symbol_is_invalid_params() {
+        let err = lib_err(FinanceError::SymbolNotFound {
+            symbol: Some("ZZZZ".into()),
+            context: String::new(),
+        });
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn upstream_failures_are_internal_and_sanitized() {
+        let err = lib_err(FinanceError::Network {
+            provider: finance_query::Provider::Fmp,
+        });
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+        assert_eq!(
+            err.message,
+            client_message(&FinanceError::Network {
+                provider: finance_query::Provider::Fmp,
+            })
+        );
     }
 
     #[test]

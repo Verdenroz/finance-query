@@ -3,6 +3,8 @@
 use async_graphql::{Error, ErrorExtensions};
 use finance_query::FinanceError;
 use finance_query::backtesting::BacktestError;
+
+use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
 use std::future::Future;
 
@@ -33,6 +35,12 @@ where
 pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
     if let Some(fe) = err.downcast_ref::<FinanceError>() {
         return finance_error_to_gql(fe);
+    }
+    if err.is::<BacktestBusy>() {
+        return Error::new(err.to_string()).extend_with(|_, e| {
+            e.set("code", "SERVICE_UNAVAILABLE");
+            e.set("status", 503);
+        });
     }
     if let Some(be) = err.downcast_ref::<BacktestError>() {
         return backtest_error_to_gql(be);
@@ -98,7 +106,7 @@ const LIBRARY_ROUTING_HINT: &str = "; route it ";
 /// Error text safe to show API clients: transport failures name only the
 /// upstream host (a `reqwest::Error` renders the full request URL), and the
 /// library-only `Providers::builder()` routing advice is dropped.
-fn client_message(err: &FinanceError) -> String {
+pub fn client_message(err: &FinanceError) -> String {
     if matches!(err, FinanceError::Http(_)) {
         let e = transport_error(err);
         let host = e

@@ -23,6 +23,7 @@ PORT=8000
 RUST_LOG=info
 REDIS_URL=redis://localhost:6379  # Optional
 RATE_LIMIT_PER_MINUTE=60         # Optional, default 60
+BACKTEST_MAX_CONCURRENT=4        # Optional, default half the CPU cores (min 1)
 RATE_LIMIT_TRUST_FORWARDED_FOR=true  # Optional, default false; set behind a reverse proxy
 EDGAR_EMAIL=you@example.com      # Required for EDGAR endpoints
 ```

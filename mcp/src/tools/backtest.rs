@@ -1,15 +1,14 @@
 //! `run_backtest` tool: strategy simulation over prebuilt strategies.
 //!
 //! Unlike most tools in this crate, this one does not bridge through
-//! `FinanceSchema`/GraphQL — the backtesting engine isn't part of the
-//! GraphQL schema (it's a compute-heavy simulation, not a data fetch), so
-//! this calls `finance_query::backtesting` directly via `Ticker::backtest`.
+//! `FinanceSchema`/GraphQL: it calls the server's shared `simulate` service
+//! directly, so the result keeps its typed shape for the hand-rolled
+//! pagination below.
 //! Pagination for `equity_curve`/`trades` is therefore hand-rolled here
 //! rather than reusing the GraphQL `Connection` plumbing in `tools::gql`,
 //! but follows the same `{items, pageInfo: {hasNextPage, endCursor}}` shape.
 
 use finance_query::Interval;
-use finance_query::Ticker;
 use finance_query::backtesting::{
     BacktestConfig, BacktestResult, BollingerMeanReversion, DonchianBreakout, MacdSignal,
     RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
@@ -17,6 +16,7 @@ use finance_query::backtesting::{
 use finance_query_server::graphql::types::backtest::{
     BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE,
 };
+use finance_query_server::services::backtest::simulate;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde::Serialize;
 
@@ -167,9 +167,7 @@ pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpErr
     let strategy = build_strategy(&p)?;
     let config = build_config(&p, interval)?;
 
-    let ticker = Ticker::new(&p.symbol).await.map_err(lib_err)?;
-    let result = ticker
-        .backtest(strategy, interval, range, Some(config))
+    let result = simulate(&p.symbol, strategy, interval, range, config)
         .await
         .map_err(lib_err)?;
 

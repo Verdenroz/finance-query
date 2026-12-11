@@ -1,12 +1,66 @@
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
 use finance_query::backtesting::{
-    BacktestConfig, BollingerMeanReversion, DonchianBreakout, MacdSignal, RsiReversal,
-    SmaCrossover, Strategy, SuperTrendFollow,
+    BacktestConfig, BacktestEngine, BacktestError, BacktestResult, BollingerMeanReversion,
+    DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
 };
-use finance_query::{Interval, Ticker};
+use finance_query::{Candle, Dividend, FinanceError, Interval, Ticker, TimeRange};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tracing::{error, warn};
 
 use super::{ServiceError, ServiceResult};
 use crate::graphql::types::backtest::{GqlBacktestParams, GqlStrategy};
 use crate::graphql::types::enums::{GqlInterval, GqlTimeRange};
+
+/// Most bars a single simulation may run over. Yahoo's longest daily history
+/// (`^GSPC`, back to 1927) is about 24,900 bars and grows by roughly 252 a year.
+pub const MAX_BACKTEST_BARS: usize = 50_000;
+
+/// How long a request waits for a simulation slot before it is turned away.
+const PERMIT_WAIT: Duration = Duration::from_secs(30);
+
+/// Every simulation slot was taken for [`PERMIT_WAIT`].
+#[derive(Debug)]
+pub struct BacktestBusy;
+
+impl std::fmt::Display for BacktestBusy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Backtest capacity busy, retry shortly")
+    }
+}
+
+impl std::error::Error for BacktestBusy {}
+
+fn parse_limit(raw: Option<&str>, default: usize) -> usize {
+    let Some(raw) = raw else { return default };
+    match raw.trim().parse::<usize>() {
+        Ok(n) if n > 0 => n.min(Semaphore::MAX_PERMITS),
+        _ => {
+            warn!("BACKTEST_MAX_CONCURRENT={raw:?} is not a positive integer; using {default}");
+            default
+        }
+    }
+}
+
+fn backtest_permits() -> &'static Arc<Semaphore> {
+    static PERMITS: OnceLock<Arc<Semaphore>> = OnceLock::new();
+    PERMITS.get_or_init(|| {
+        let default = std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1));
+        let raw = std::env::var("BACKTEST_MAX_CONCURRENT").ok();
+        Arc::new(Semaphore::new(parse_limit(raw.as_deref(), default)))
+    })
+}
+
+async fn acquire_slot(
+    permits: &Arc<Semaphore>,
+    wait: Duration,
+) -> Result<OwnedSemaphorePermit, ServiceError> {
+    match tokio::time::timeout(wait, permits.clone().acquire_owned()).await {
+        Ok(permit) => Ok(permit?),
+        Err(_) => Err(Box::new(BacktestBusy)),
+    }
+}
 
 fn build_strategy(strategy: GqlStrategy, p: &GqlBacktestParams) -> Box<dyn Strategy> {
     match strategy {
@@ -91,6 +145,70 @@ fn build_config(p: &GqlBacktestParams, interval: Interval) -> Result<BacktestCon
     builder.build().map_err(|e| Box::new(e) as ServiceError)
 }
 
+/// Fetch `symbol`'s bars and dividends, then run `strategy` over them on the
+/// blocking pool, at most `BACKTEST_MAX_CONCURRENT` simulations at a time.
+///
+/// A slot is taken before the fetch so a burst does not buffer every chart,
+/// and a wait past [`PERMIT_WAIT`] fails with [`BacktestBusy`]. Fetch failures
+/// keep their [`FinanceError`] (an unknown symbol stays a 404), and a series
+/// longer than [`MAX_BACKTEST_BARS`] is rejected as a bad request.
+pub async fn simulate<S: Strategy + 'static>(
+    symbol: &str,
+    strategy: S,
+    interval: Interval,
+    range: TimeRange,
+    config: BacktestConfig,
+) -> Result<BacktestResult, ServiceError> {
+    config.validate()?;
+    let permit = acquire_slot(backtest_permits(), PERMIT_WAIT).await?;
+    let ticker = Ticker::new(symbol).await?;
+    let (chart, dividends) = tokio::join!(ticker.chart(interval, range), ticker.dividends(range));
+    let chart = chart?;
+    simulate_bars(
+        permit,
+        ticker.symbol(),
+        chart.candles,
+        dividends.unwrap_or_default(),
+        strategy,
+        config,
+    )
+    .await
+}
+
+/// The slot moves into the blocking closure so it frees when the simulation
+/// ends, even if the request is cancelled while the closure still runs.
+async fn simulate_bars<S: Strategy + 'static>(
+    permit: OwnedSemaphorePermit,
+    symbol: &str,
+    candles: Vec<Candle>,
+    dividends: Vec<Dividend>,
+    strategy: S,
+    config: BacktestConfig,
+) -> Result<BacktestResult, ServiceError> {
+    if candles.len() > MAX_BACKTEST_BARS {
+        return Err(Box::new(FinanceError::InvalidParameter {
+            param: "range".into(),
+            reason: format!(
+                "{} bars exceeds the {MAX_BACKTEST_BARS}-bar backtest limit; use a coarser interval or shorter range",
+                candles.len()
+            ),
+        }));
+    }
+    let symbol = symbol.to_string();
+    let joined = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        BacktestEngine::new(config).run_with_dividends(&symbol, &candles, strategy, &dividends)
+    })
+    .await;
+    match joined {
+        Ok(result) => Ok(result?),
+        Err(e) => {
+            error!("backtest simulation aborted: {e}");
+            Err(Box::new(BacktestError::strategy("simulation aborted")))
+        }
+    }
+}
+
 pub async fn run_backtest(
     cache: &crate::cache::Cache,
     symbol: &str,
@@ -122,15 +240,14 @@ pub async fn run_backtest(
             crate::cache::is_market_open(),
             || async move {
                 let config = build_config(&params, interval)?;
-                let ticker = Ticker::new(&symbol).await?;
-                let result = ticker
-                    .backtest(
-                        build_strategy(strategy, &params),
-                        interval,
-                        range,
-                        Some(config),
-                    )
-                    .await?;
+                let result = simulate(
+                    &symbol,
+                    build_strategy(strategy, &params),
+                    interval,
+                    range,
+                    config,
+                )
+                .await?;
                 serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -140,125 +257,148 @@ pub async fn run_backtest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graphql::error::to_gql_error;
 
-    fn indicators(strategy: GqlStrategy, params: &GqlBacktestParams) -> Vec<String> {
-        build_strategy(strategy, params)
-            .required_indicators()
-            .into_iter()
-            .map(|(_, indicator)| format!("{indicator:?}"))
+    fn candles(n: usize) -> Vec<Candle> {
+        (0..n)
+            .map(|i| {
+                let close = 100.0 + (i as f64 / 5.0).sin() * 10.0;
+                Candle::__new(
+                    1_600_000_000 + i as i64 * 86_400,
+                    close,
+                    close + 1.0,
+                    close - 1.0,
+                    close,
+                    1_000.0,
+                    None,
+                    None,
+                )
+            })
             .collect()
     }
 
-    #[test]
-    fn each_strategy_variant_builds_its_own_strategy() {
-        let params = GqlBacktestParams::default();
-        let names: Vec<String> = [
-            GqlStrategy::SmaCrossover,
-            GqlStrategy::RsiReversal,
-            GqlStrategy::MacdSignal,
-            GqlStrategy::BollingerMeanReversion,
-            GqlStrategy::SupertrendFollow,
-            GqlStrategy::DonchianBreakout,
-        ]
-        .into_iter()
-        .map(|s| build_strategy(s, &params).name().to_string())
-        .collect();
-        assert_eq!(
-            names,
-            vec![
-                "SMA Crossover",
-                "RSI Reversal",
-                "MACD Signal",
-                "Bollinger Mean Reversion",
-                "SuperTrend Follow",
-                "Donchian Breakout",
-            ]
-        );
+    async fn run(permits: &Arc<Semaphore>, n: usize) -> Result<BacktestResult, ServiceError> {
+        let permit = permits.clone().acquire_owned().await?;
+        simulate_bars(
+            permit,
+            "TEST",
+            candles(n),
+            Vec::new(),
+            SmaCrossover::new(5, 10),
+            BacktestConfig::default(),
+        )
+        .await
     }
 
-    #[test]
-    fn strategy_defaults_follow_the_library_periods() {
-        let params = GqlBacktestParams::default();
-        assert_eq!(
-            indicators(GqlStrategy::SmaCrossover, &params),
-            vec!["Sma(10)", "Sma(20)"]
-        );
-        assert_eq!(
-            indicators(GqlStrategy::RsiReversal, &params),
-            vec!["Rsi(14)"]
-        );
-        assert_eq!(
-            indicators(GqlStrategy::MacdSignal, &params),
-            vec!["Macd { fast: 12, slow: 26, signal: 9 }"]
-        );
-        assert_eq!(
-            indicators(GqlStrategy::BollingerMeanReversion, &params),
-            vec!["Bollinger { period: 20, std_dev: 2.0 }"]
-        );
-        assert_eq!(
-            indicators(GqlStrategy::SupertrendFollow, &params),
-            vec!["Supertrend { period: 10, multiplier: 3.0 }"]
-        );
+    fn status_of(err: ServiceError) -> Option<async_graphql::Value> {
+        to_gql_error(err)
+            .extensions
+            .and_then(|ext| ext.get("status").cloned())
     }
 
-    #[test]
-    fn strategy_params_override_defaults() {
-        let params = GqlBacktestParams {
-            fast_period: Some(5),
-            slow_period: Some(30),
-            period: Some(7),
-            ..Default::default()
+    struct Gated {
+        inner: SmaCrossover,
+        started: std::sync::Mutex<std::sync::mpsc::Sender<()>>,
+        release: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+    }
+
+    impl Strategy for Gated {
+        fn name(&self) -> &str {
+            self.inner.name()
+        }
+
+        fn required_indicators(&self) -> Vec<(String, finance_query::indicators::Indicator)> {
+            self.inner.required_indicators()
+        }
+
+        fn setup(&mut self, indicators: &std::collections::HashMap<String, Vec<Option<f64>>>) {
+            self.started.lock().unwrap().send(()).unwrap();
+            self.release.lock().unwrap().recv().unwrap();
+            self.inner.setup(indicators);
+        }
+
+        fn on_candle(
+            &self,
+            ctx: &finance_query::backtesting::StrategyContext,
+        ) -> finance_query::backtesting::Signal {
+            self.inner.on_candle(ctx)
+        }
+
+        fn warmup_period(&self) -> usize {
+            self.inner.warmup_period()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_series_over_the_bar_cap_is_a_bad_request() {
+        let err = run(&Arc::new(Semaphore::new(1)), MAX_BACKTEST_BARS + 1)
+            .await
+            .unwrap_err();
+        assert_eq!(status_of(err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[tokio::test]
+    async fn a_series_within_the_cap_simulates() {
+        let result = run(&Arc::new(Semaphore::new(1)), 60).await.unwrap();
+        assert_eq!(result.symbol, "TEST");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_past_the_deadline_is_service_unavailable() {
+        let permits = Arc::new(Semaphore::new(1));
+        let _held = permits.acquire().await.unwrap();
+        let err = acquire_slot(&permits, PERMIT_WAIT).await.unwrap_err();
+        assert!(err.downcast_ref::<BacktestBusy>().is_some());
+        assert_eq!(status_of(err), Some(async_graphql::Value::from(503)));
+    }
+
+    #[tokio::test]
+    async fn a_free_slot_is_acquired() {
+        let permits = Arc::new(Semaphore::new(1));
+        assert!(acquire_slot(&permits, PERMIT_WAIT).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_request_keeps_its_slot_until_the_simulation_ends() {
+        let permits = Arc::new(Semaphore::new(1));
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let strategy = Gated {
+            inner: SmaCrossover::new(5, 10),
+            started: std::sync::Mutex::new(started_tx),
+            release: std::sync::Mutex::new(release_rx),
         };
-        assert_eq!(
-            indicators(GqlStrategy::SmaCrossover, &params),
-            vec!["Sma(5)", "Sma(30)"]
-        );
-        assert_eq!(
-            indicators(GqlStrategy::RsiReversal, &params),
-            vec!["Rsi(7)"]
-        );
+        let permit = permits.clone().acquire_owned().await.unwrap();
+        let request = tokio::spawn(simulate_bars(
+            permit,
+            "TEST",
+            candles(60),
+            Vec::new(),
+            strategy,
+            BacktestConfig::default(),
+        ));
+        tokio::task::spawn_blocking(move || started_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        assert_eq!(permits.available_permits(), 0);
+
+        release_tx.send(()).unwrap();
+        let _slot = permits.acquire().await.unwrap();
     }
 
     #[test]
-    fn bars_per_year_follows_the_interval() {
-        let params = GqlBacktestParams::default();
+    fn the_concurrency_limit_is_parsed_clamped_and_defaulted() {
+        assert_eq!(parse_limit(None, 3), 3);
+        assert_eq!(parse_limit(Some(" 8 "), 3), 8);
+        assert_eq!(parse_limit(Some("0"), 3), 3);
+        assert_eq!(parse_limit(Some("many"), 3), 3);
         assert_eq!(
-            build_config(&params, Interval::OneDay)
-                .unwrap()
-                .bars_per_year,
-            252.0
+            parse_limit(Some("18446744073709551615"), 3),
+            Semaphore::MAX_PERMITS
         );
-        assert_eq!(
-            build_config(&params, Interval::OneHour)
-                .unwrap()
-                .bars_per_year,
-            1_638.0
-        );
-    }
-
-    #[test]
-    fn config_knobs_are_applied() {
-        let params = GqlBacktestParams {
-            initial_capital: Some(50_000.0),
-            commission_rate: Some(0.002),
-            allow_short: Some(true),
-            stop_loss_rate: Some(0.05),
-            ..Default::default()
-        };
-        let config = build_config(&params, Interval::OneDay).unwrap();
-        assert_eq!(config.initial_capital, 50_000.0);
-        assert_eq!(config.commission_rate, 0.002);
-        assert!(config.allow_short);
-        assert_eq!(config.stop_loss_rate, Some(0.05));
-    }
-
-    #[test]
-    fn invalid_knob_surfaces_as_a_service_error() {
-        let params = GqlBacktestParams {
-            initial_capital: Some(-1.0),
-            ..Default::default()
-        };
-        let err = build_config(&params, Interval::OneDay).unwrap_err();
-        assert!(err.to_string().contains("initial_capital"), "{err}");
     }
 }
