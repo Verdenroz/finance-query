@@ -1,13 +1,17 @@
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
-use finance_query_base::models::discovery::screeners::next::ScreenerQuery as TypedQuery;
+use finance_query_base::models::discovery::screeners::next::{
+    CustomScreenerResults, ScreenerQuery as TypedQuery,
+};
 use finance_query_base::models::discovery::screeners::{
     ScreenerField, ScreenerQuery, ScreenerResults,
 };
 use finance_query_types::constants::screeners::Screener;
 
+mod decode;
 mod wire;
 
+pub(crate) use decode::decode_predefined;
 pub use wire::WireField;
 pub(crate) use wire::WireQuery;
 
@@ -32,14 +36,15 @@ pub async fn fetch_custom<F: ScreenerField>(
     client.custom_screener(query).await
 }
 
-/// Runs a typed custom screener query and returns Yahoo's response body.
+/// Runs a typed custom screener query and returns one page of rows.
 pub async fn fetch_page<F: WireField>(
     client: &YahooClient,
     query: &TypedQuery<F>,
-) -> Result<serde_json::Value> {
-    client
+) -> Result<CustomScreenerResults<F>> {
+    let body = client
         .custom_screener_raw(&WireQuery::from_query(query)?)
-        .await
+        .await?;
+    decode::decode_page(body, &query.columns)
 }
 
 pub(crate) async fn fetch_wire(client: &YahooClient, query: &WireQuery) -> Result<ScreenerResults> {

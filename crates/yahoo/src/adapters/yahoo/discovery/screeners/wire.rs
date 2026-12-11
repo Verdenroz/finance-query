@@ -14,6 +14,9 @@ pub trait WireField: ScreenerField {
     /// Columns every query requests so rows can be mapped into quotes.
     const BASE_COLUMNS: &'static [&'static str];
 
+    /// Response keys of the categorical values a row reports, named as on the wire.
+    const CATEGORY_KEYS: &'static [&'static str];
+
     /// Request key and response key, or `None` for a field the table does not cover.
     ///
     /// A test over `all()` keeps every current field covered.
@@ -49,6 +52,8 @@ impl WireField for EquityField {
         "exchange",
         "sector",
     ];
+
+    const CATEGORY_KEYS: &'static [&'static str] = &["sector"];
 
     wire_keys! { EquityField;
         ClosePrice => "eodprice", "eodPrice";
@@ -172,6 +177,8 @@ impl WireField for FundField {
         "intradaypricechange",
         "exchange",
     ];
+
+    const CATEGORY_KEYS: &'static [&'static str] = &[];
 
     wire_keys! { FundField;
         ClosePrice => "eodprice", "eodPrice";

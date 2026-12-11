@@ -351,3 +351,69 @@ fn sort_takes_a_partial_object_and_rejects_everything_else() {
         assert!(sorted(bad.clone()).is_err(), "{bad}");
     }
 }
+
+fn page(offset: u32, size: u32, total: u64) -> CustomScreenerResults<EquityField> {
+    serde_json::from_value(
+        json!({"rows": [], "total": total, "offset": offset, "size": size, "skipped": 0}),
+    )
+    .unwrap()
+}
+
+#[test]
+fn pages_know_whether_more_follow() {
+    assert_eq!(page(0, 25, 60).next_offset(), Some(25));
+    assert!(page(25, 25, 60).has_more());
+    assert_eq!(page(50, 10, 60).next_offset(), None);
+    assert!(!page(0, 0, 60).has_more());
+}
+
+#[test]
+fn page_after_moves_the_offset_and_keeps_the_rest() {
+    let query = EquityScreenerQuery::most_shorted().size(25);
+    let next = query.page_after(&page(0, 25, 60)).unwrap();
+    assert_eq!(next.offset, 25);
+    assert_eq!(next.filter, query.filter);
+    assert!(query.page_after(&page(50, 10, 60)).is_none());
+}
+
+#[test]
+fn row_serializes_quote_and_values() {
+    let row: ScreenerRow<EquityField> = serde_json::from_value(json!({
+        "quote": {
+            "symbol": "AAPL", "shortName": "Apple", "quoteType": "EQUITY", "exchange": "NMS",
+            "regularMarketPrice": {"raw": 1.0}, "regularMarketChange": {"raw": 0.0},
+            "regularMarketChangePercent": {"raw": 0.0}
+        },
+        "values": {"returnOnEquity": {"raw": 142.5, "fmt": "142.50%"}}
+    }))
+    .unwrap();
+    assert_eq!(row.get(EquityField::ReturnOnEquity), Some(142.5));
+    assert_eq!(row.formatted(EquityField::ReturnOnEquity), Some("142.50%"));
+    assert_eq!(row.get(EquityField::Beta), None);
+    let json = serde_json::to_value(&row).unwrap();
+    assert_eq!(
+        json["values"]["returnOnEquity"],
+        json!({"fmt": "142.50%", "raw": 142.5})
+    );
+    assert!(json.get("categories").is_none());
+}
+
+#[cfg(feature = "dataframe")]
+#[test]
+fn dataframe_has_a_column_per_requested_field() {
+    let results: CustomScreenerResults<EquityField> = serde_json::from_value(json!({
+        "rows": [{
+            "quote": {
+                "symbol": "AAPL", "shortName": "Apple", "quoteType": "EQUITY", "exchange": "NMS",
+                "regularMarketPrice": {"raw": 1.0}, "regularMarketChange": {"raw": 0.0},
+                "regularMarketChangePercent": {"raw": 0.0}
+            },
+            "values": {"returnOnEquity": {"raw": 142.5}}
+        }],
+        "total": 1, "offset": 0, "size": 1, "skipped": 0
+    }))
+    .unwrap();
+    let df = results.to_dataframe().unwrap();
+    assert_eq!(df.height(), 1);
+    assert!(df.column("returnOnEquity").is_ok());
+}

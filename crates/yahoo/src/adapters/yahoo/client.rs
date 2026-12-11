@@ -754,13 +754,7 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::builders::screener(screener_type, count);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        finance_query_base::models::discovery::screeners::ScreenerResults::from_response(json)
-            .map_err(
-                |e| finance_query_base::error::FinanceError::ResponseStructure {
-                    field: "screeners".to_string(),
-                    context: e,
-                },
-            )
+        crate::adapters::yahoo::discovery::screeners::decode_predefined(json)
     }
 
     /// Execute a custom screener query
