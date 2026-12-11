@@ -129,6 +129,7 @@ pub mod refs;
 pub mod resample;
 mod result;
 mod signal;
+mod spec;
 pub mod strategy;
 pub mod walk_forward;
 
