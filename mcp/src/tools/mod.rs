@@ -223,6 +223,34 @@ pub struct SearchParams {
 }
 
 #[derive(Deserialize, JsonSchema)]
+pub struct CustomScreenerParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+    /// Number of results to return (default: 25, max: 250)
+    pub size: Option<u32>,
+    /// Pagination offset (default: 0)
+    pub offset: Option<u32>,
+    /// Sort as {"field": "marketCap", "order": "desc"}; default is the quote type's default field, descending
+    pub sort: Option<serde_json::Value>,
+    /// Extra field names to return per row in `values` (e.g. ["returnOnEquity"])
+    pub columns: Option<Vec<String>>,
+    /// Filter tree. A leaf is {"field": "peRatio", "op": "between", "value": [10, 25]}; combine leaves
+    /// with {"and": [...]} and {"or": [...]}. Numeric fields take op gt|gte|lt|lte|eq|between with
+    /// numbers (percent fields in percent points, so 3 means 3%). Categorical fields (region, sector,
+    /// industry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).
+    /// Call screener_fields for every valid field, unit and value. Omitted = match all.
+    pub filter: Option<serde_json::Value>,
+    /// Comma-separated result fields to include: rows, total, offset, size, skipped, pageInfo
+    pub fields: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct ScreenerFieldsParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 pub struct ScreenerParams {
     /// Screener type: most-actives | day-gainers | day-losers | growth-technology-stocks |
     /// undervalued-growth-stocks | undervalued-large-caps | aggressive-small-caps |
@@ -1079,6 +1107,26 @@ impl FinanceTools {
     }
 
     #[tool(
+        description = "Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values."
+    )]
+    async fn custom_screener(
+        &self,
+        p: Parameters<CustomScreenerParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::custom_screener(&self.schema, p.0).await
+    }
+
+    #[tool(
+        description = "List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type."
+    )]
+    async fn screener_fields(
+        &self,
+        p: Parameters<ScreenerFieldsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::screener_fields(&self.schema, p.0.quote_type).await
+    }
+
+    #[tool(
         description = "Get recent news. If a symbol is provided, returns news for that stock; otherwise returns general market news."
     )]
     async fn get_news(&self, p: Parameters<NewsParams>) -> Result<CallToolResult, McpError> {
@@ -1857,6 +1905,18 @@ mod param_tests {
         assert_eq!(p.range, None);
         assert_eq!(p.limit, None);
         assert_eq!(p.cursor, None);
+    }
+
+    #[test]
+    fn custom_screener_params_take_a_filter_tree_as_json() {
+        let p: CustomScreenerParams = serde_json::from_value(json!({
+            "filter": {"and": [{"field": "peRatio", "op": "lt", "value": 20}]},
+            "sort": {"field": "marketCap", "order": "desc"}
+        }))
+        .unwrap();
+        assert_eq!(p.filter.unwrap()["and"][0]["field"], "peRatio");
+        assert_eq!(p.quote_type, None);
+        assert_eq!(p.columns, None);
     }
 
     #[test]
