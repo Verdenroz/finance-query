@@ -7,6 +7,7 @@ use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::ToolAnnotations;
 
 const TITLES: &[(&str, &str)] = &[
+    ("custom_screener", "Custom Screener"),
     ("get_analysis", "Analyst Data"),
     ("get_calendar", "Upcoming Events for Symbols"),
     ("get_chart", "Price Chart (OHLCV)"),
@@ -74,6 +75,7 @@ const TITLES: &[(&str, &str)] = &[
     ("lookup", "Ticker Lookup by Type"),
     ("run_backtest", "Strategy Backtest"),
     ("screener", "Stock Screener"),
+    ("screener_fields", "Screener Fields"),
     ("search", "Symbol Search"),
 ];
 

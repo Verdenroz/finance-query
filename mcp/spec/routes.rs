@@ -158,6 +158,32 @@ fn route_mcp_lookup() {}
 )]
 fn route_mcp_screener() {}
 
+/// Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values.
+///
+/// Implements `tools::FinanceTools::custom_screener`.
+#[allow(dead_code)]
+#[soothfast::route(
+    spec = "mcp-tools.json",
+    operation = "custom_screener",
+    method = "TOOL",
+    path = "custom_screener",
+    params = "CustomScreenerParams"
+)]
+fn route_mcp_custom_screener() {}
+
+/// List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type.
+///
+/// Implements `tools::FinanceTools::screener_fields`.
+#[allow(dead_code)]
+#[soothfast::route(
+    spec = "mcp-tools.json",
+    operation = "screener_fields",
+    method = "TOOL",
+    path = "screener_fields",
+    params = "ScreenerFieldsParams"
+)]
+fn route_mcp_screener_fields() {}
+
 /// Get recent news. If a symbol is provided, returns news for that stock; otherwise returns general market news.
 ///
 /// Implements `tools::FinanceTools::get_news`.

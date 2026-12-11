@@ -74,7 +74,8 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/search` | Search stocks, news, and research reports |
 | `GET /v2/lookup` | Type-filtered ticker discovery |
 | `GET /v2/screeners/{screener_type}` | Pre-built screeners (gainers, losers, etc.) |
-| `POST /v2/screeners/custom` | Custom screener query |
+| `GET /v2/screeners/fields` | Fields, operators and values the custom screener accepts |
+| `POST /v2/screeners/custom` | Custom screener query with a boolean filter tree |
 | `GET /v2/trending` | Trending tickers |
 | `GET /v2/market-summary` | Market overview with sparklines |
 | `GET /v2/news` | General financial news |
