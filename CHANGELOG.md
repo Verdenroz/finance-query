@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Tolerate rounding in entry affordability (#1012)
 - Run server backtests on the blocking pool (#1009)
 - Allow an unrecovered drawdown in the risk probe (#1006)
 - Fill Yahoo statement gaps from dataIdV2 codes (#1002)
