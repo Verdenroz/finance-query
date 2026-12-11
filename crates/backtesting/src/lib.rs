@@ -4,6 +4,7 @@
 //!
 //! This crate provides a complete backtesting framework with:
 //! - Expression-based strategy builder for custom entry/exit conditions
+//! - JSON strategy specs ([`StrategySpec`]) that mirror the builder
 //! - Pre-built strategies (SMA, RSI, MACD, Bollinger, SuperTrend, Donchian)
 //! - Full technical indicator coverage (40+ indicators)
 //! - Position tracking with long/short support
