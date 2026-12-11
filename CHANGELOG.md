@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Run server backtests on the blocking pool (#1009)
 - Allow an unrecovered drawdown in the risk probe (#1006)
 - Fill Yahoo statement gaps from dataIdV2 codes (#1002)
 - Derive Yahoo TTM EBITDA from EBIT and depreciation (#1005)
@@ -156,6 +157,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Run checks on stacked pull requests (#1008)
 - Accept the 4.0 renames into probes.lock (#996)
 - Trim provider residue from base (#992)
 - Post-split hygiene, stale allows and unused deps (#987)
