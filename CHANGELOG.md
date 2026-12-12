@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ Features
 
+- Add fund peer groups to the equity screener (#1024)
+- Backtest JSON strategy specs over REST, GraphQL and MCP (#1019)
+- Serializable strategy specs for backtests (#1013)
+- Custom indicators and ref combinators for backtests (#1010)
 - Add Yahoo industries and fund categories (#1021)
 - Custom screener and field listing MCP tools (#1017)
 - Make the provider traits a public contract (#967)
@@ -525,11 +529,41 @@ ADDED    finance_query::alphavantage::IpoCalendarEntry
 ADDED    finance_query::alphavantage::IpoCalendarEntry::to_dataframe
 ADDED    finance_query::alphavantage::earnings_calendar
 ADDED    finance_query::alphavantage::ipo_calendar
+ADDED    finance_query::backtesting::CustomIndicator
+ADDED    finance_query::backtesting::SeriesSpec
+ADDED    finance_query::backtesting::SpecLimits
+ADDED    finance_query::backtesting::StrategySpec
 ADDED    finance_query::backtesting::comparison::ComparisonRow::to_dataframe
+ADDED    finance_query::backtesting::engine::BacktestEngine::run
+ADDED    finance_query::backtesting::indicator::CustomIndicator
+ADDED    finance_query::backtesting::indicator::SeriesSpec
+ADDED    finance_query::backtesting::indicator::SeriesSpec::key
+ADDED    finance_query::backtesting::indicator::SeriesSpec::new
 ADDED    finance_query::backtesting::optimizer::OptimizationReport::to_dataframe
 ADDED    finance_query::backtesting::optimizer::pareto::ParetoReport::to_dataframe
+ADDED    finance_query::backtesting::refs::Abs
+ADDED    finance_query::backtesting::refs::Arith
+ADDED    finance_query::backtesting::refs::Constant
+ADDED    finance_query::backtesting::refs::CustomRef
+ADDED    finance_query::backtesting::refs::Derived
+ADDED    finance_query::backtesting::refs::IntoRef
+ADDED    finance_query::backtesting::refs::combinators::Abs
+ADDED    finance_query::backtesting::refs::combinators::Arith
+ADDED    finance_query::backtesting::refs::combinators::Constant
+ADDED    finance_query::backtesting::refs::combinators::Derived
+ADDED    finance_query::backtesting::refs::combinators::IntoRef
+ADDED    finance_query::backtesting::refs::combinators::constant
+ADDED    finance_query::backtesting::refs::constant
+ADDED    finance_query::backtesting::refs::custom
+ADDED    finance_query::backtesting::refs::custom::CustomRef
+ADDED    finance_query::backtesting::refs::custom::custom
+ADDED    finance_query::backtesting::refs::custom::indicator
+ADDED    finance_query::backtesting::refs::indicator
 ADDED    finance_query::backtesting::result::EquityPoint::to_dataframe
 ADDED    finance_query::backtesting::result::metrics::PerformanceMetrics::to_dataframe
+ADDED    finance_query::backtesting::spec::SpecLimits
+ADDED    finance_query::backtesting::spec::StrategySpec
+ADDED    finance_query::backtesting::spec::StrategySpec::from_value_with
 ADDED    finance_query::cftc::CotObservation::to_dataframe
 ADDED    finance_query::client_handle::ClientHandle
 ADDED    finance_query::coingecko
@@ -1456,6 +1490,10 @@ CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (signatu
 CHANGED  finance_query::backtesting::position::Position (signature)
 CHANGED  finance_query::backtesting::position::Position::partial_close (body)
 CHANGED  finance_query::backtesting::position::Trade (signature)
+CHANGED  finance_query::backtesting::refs::HtfCondition (body)
+CHANGED  finance_query::backtesting::refs::IndicatorRef (body)
+CHANGED  finance_query::backtesting::refs::IndicatorRefExt (body)
+CHANGED  finance_query::backtesting::refs::htf::HtfCondition (body)
 CHANGED  finance_query::backtesting::result::BacktestResult::by_month (signature)
 CHANGED  finance_query::backtesting::result::BacktestResult::by_year (signature)
 CHANGED  finance_query::backtesting::result::EquityPoint (signature)
@@ -1524,6 +1562,8 @@ CHANGED  finance_query::indicators::cmo (body)
 CHANGED  finance_query::indicators::cmo::cmo (body)
 CHANGED  finance_query::indicators::heikin_ashi (body)
 CHANGED  finance_query::indicators::heikin_ashi::heikin_ashi (body)
+CHANGED  finance_query::indicators::hma (body)
+CHANGED  finance_query::indicators::hma::hma (body)
 CHANGED  finance_query::indicators::mfi (body)
 CHANGED  finance_query::indicators::mfi::mfi (body)
 CHANGED  finance_query::indicators::summary::IndicatorsSummary (body)

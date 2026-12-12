@@ -5910,8 +5910,10 @@ components:
         range:
           description: "History window (default: 1y)"
           $ref: "#/components/schemas/TimeRange"
+        spec:
+          description: "JSON strategy spec (entry/exit conditions over indicators); see the\nbacktesting guide. Give exactly one of `strategy` or `spec`"
         strategy:
-          description: "Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,\nbollinger_mean_reversion, supertrend_follow, donchian_breakout"
+          description: "Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,\nbollinger_mean_reversion, supertrend_follow, donchian_breakout.\nGive exactly one of `strategy` or `spec`"
           type: string
         tradesCursor:
           description: Trade-log cursor
@@ -5920,8 +5922,6 @@ components:
           description: Trade-log page size
           type: integer
           format: int32
-      required:
-        - strategy
     BatchCapitalGainsQuery:
       description: "Query parameters for `GET /v2/capital-gains`."
       type: object
