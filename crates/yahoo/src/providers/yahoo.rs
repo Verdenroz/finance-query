@@ -749,7 +749,7 @@ impl MarketProvider for YahooProvider {
         let results = crate::adapters::yahoo::discovery::screeners::fetch(
             &*self.client().await?,
             screener,
-            25,
+            &finance_query_base::models::discovery::screeners::ScreenerOptions::default(),
         )
         .await?;
         Ok(screener_quotes_to_movers(results))
@@ -1016,18 +1016,23 @@ impl DiscoveryProvider for YahooProvider {
     /// response carries none of them as a result column.
     async fn fetch_screener(
         &self,
-        filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
-    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
+        filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
         use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
         use finance_query_base::models::discovery::screeners::EquityField;
 
         let strings = [
-            ("sector", &filters.sector),
-            ("industry", &filters.industry),
-            ("exchange", &filters.exchange),
+            (
+                "sector",
+                filters
+                    .sector
+                    .map(|sector| sector.display_name().to_string()),
+            ),
+            ("industry", filters.industry.clone()),
+            ("exchange", filters.exchange.clone()),
         ]
         .into_iter()
-        .filter_map(|(key, value)| value.clone().map(|value| (key, value)));
+        .filter_map(|(key, value)| value.map(|value| (key, value)));
         let ranges = [
             (
                 EquityField::MarketCap,
@@ -1072,12 +1077,12 @@ fn search_quotes_to_symbol_matches(
 
 fn screener_quotes_to_screener_matches(
     quotes: Vec<finance_query_base::models::discovery::screeners::ScreenerQuote>,
-) -> Vec<finance_query_base::models::discovery::reference::ScreenerMatch> {
+) -> Vec<finance_query_base::models::discovery::reference::ScreenMatch> {
     quotes
         .into_iter()
         .map(|q| {
             init!(
-                finance_query_base::models::discovery::reference::ScreenerMatch {
+                finance_query_base::models::discovery::reference::ScreenMatch {
                     symbol: q.symbol,
                     name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
                     price: q.regular_market_price.raw,
@@ -1267,7 +1272,7 @@ mod tests {
                     "regularMarketChange": {"raw": 56.7, "fmt": "56.70"},
                     "regularMarketChangePercent": {"raw": 4.81, "fmt": "4.81%"}
                 }],
-                "type": "day_gainers",
+                "type": "day-gainers",
                 "description": "Day gainers"
             }))
             .unwrap();

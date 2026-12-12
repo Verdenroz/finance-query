@@ -329,7 +329,7 @@ pub use models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarE
 pub use models::chart::{PriceAdjustment, StockBar};
 pub use models::discovery::listings::{StockListing, StockType, TickerChange};
 pub use models::discovery::reference::{
-    ExchangeInfo, ScreenerFilters, ScreenerMatch, SymbolDetails, SymbolMatch,
+    ExchangeInfo, ScreenCriteria, ScreenMatch, SymbolDetails, SymbolMatch,
 };
 pub use models::market::performance::{
     IndustryPe, MoverDirection, MoverQuote, SectorPe, SectorPerformance, SectorPerformanceHistory,
@@ -341,6 +341,7 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // Options - Configure API requests
 // ============================================================================
 pub use finance::{LookupOptions, LookupType, SearchOptions};
+pub use models::discovery::screeners::ScreenerOptions;
 
 // ============================================================================
 // Parameter enums - Used with Ticker and finance methods
@@ -457,9 +458,9 @@ pub use models::discovery::screeners::{
     CustomScreenerResults, EquityCategoryCondition, EquityExchange, EquityField, EquityFilter,
     EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector, FundCategory,
     FundCategoryCondition, FundExchange, FundField, FundFilter, FundScreenerQuery,
-    ScreenerCategory, ScreenerComparison, ScreenerField, ScreenerFieldInfo, ScreenerFieldKind,
-    ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, ScreenerQuoteType,
-    ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
+    ScreenerCategory, ScreenerCategoryField, ScreenerComparison, ScreenerField, ScreenerFieldInfo,
+    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery,
+    ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
 };
 
 // ============================================================================
