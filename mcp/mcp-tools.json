@@ -2482,13 +2482,19 @@
             "description": "Comma-separated list of GraphQL field names to include; omitted = curated default set",
             "type": "string"
           },
-          "screener_type": {
+          "offset": {
+            "description": "Index of the first result (default: 0)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "screener": {
             "description": "Screener type: most-actives | day-gainers | day-losers | growth-technology-stocks |\nundervalued-growth-stocks | undervalued-large-caps | aggressive-small-caps |\nsmall-cap-gainers | most-shorted-stocks | high-yield-bond | top-mutual-funds |\nconservative-foreign-funds | portfolio-anchors | solid-large-growth-funds |\nsolid-midcap-growth-funds",
             "$ref": "#/$defs/Screener"
           }
         },
         "required": [
-          "screener_type"
+          "screener"
         ],
         "$defs": {
           "Screener": {

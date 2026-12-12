@@ -1632,12 +1632,13 @@ class Client:
         count: int | None = None,
         fields: str | None = None,
         format: models.ValueFormat | None = None,
+        offset: int | None = None,
     ) -> models.GqlScreenerResults:
         """Get screener results"""
         return self._transport.request(
             "GET",
             f"/v2/screeners/{path_seg(screener)}",
-            query=query_of({"count": count, "fields": fields, "format": format}),
+            query=query_of({"count": count, "fields": fields, "format": format, "offset": offset}),
             into=models.GqlScreenerResults,
         )
 
@@ -3465,12 +3466,13 @@ class AsyncClient:
         count: int | None = None,
         fields: str | None = None,
         format: models.ValueFormat | None = None,
+        offset: int | None = None,
     ) -> models.GqlScreenerResults:
         """Get screener results"""
         return await self._transport.request(
             "GET",
             f"/v2/screeners/{path_seg(screener)}",
-            query=query_of({"count": count, "fields": fields, "format": format}),
+            query=query_of({"count": count, "fields": fields, "format": format, "offset": offset}),
             into=models.GqlScreenerResults,
         )
 

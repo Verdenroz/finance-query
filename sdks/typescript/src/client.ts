@@ -945,6 +945,8 @@ export interface GetScreenersOptions {
   fields?: string;
   /** Value format: raw, pretty, or both (default: raw) */
   format?: models.ValueFormat;
+  /** Index of the first result (default: 0) */
+  offset?: number;
 }
 
 /** Query parameters for {@link Client.getSector}. */

@@ -4840,6 +4840,14 @@ paths:
           schema:
             description: "Value format: raw, pretty, or both (default: raw)"
             $ref: "#/components/schemas/ValueFormat"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            description: "Index of the first result (default: 0)"
+            type: integer
+            format: int32
+            minimum: 0
         - name: screener
           in: path
           required: true
@@ -6270,7 +6278,7 @@ components:
           items:
             type: string
         fields:
-          description: "Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`, `pageInfo`)"
+          description: "Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`)"
           type: string
         filter:
           description: "Filter tree (default: match all)"
@@ -7324,8 +7332,6 @@ components:
         offset:
           type: integer
           format: int64
-        pageInfo:
-          $ref: "#/components/schemas/GqlPageInfo"
         rows:
           type: array
           items:
@@ -10048,8 +10054,7 @@ components:
         description:
           type: string
         kind:
-          description: "`numeric` or `categorical`."
-          type: string
+          $ref: "#/components/schemas/GqlScreenerFieldKind"
         name:
           type: string
         operators:
@@ -10071,6 +10076,12 @@ components:
         - description
         - operators
         - values
+    GqlScreenerFieldKind:
+      description: Whether a custom screener field is numeric or categorical.
+      type: string
+      enum:
+        - numeric
+        - categorical
     GqlScreenerFields:
       description: The fields a custom screener accepts for one quote type.
       type: object
@@ -10084,7 +10095,7 @@ components:
           type: integer
           format: int64
         quoteType:
-          type: string
+          $ref: "#/components/schemas/GqlScreenerQuoteType"
       required:
         - quoteType
         - fields
@@ -10219,6 +10230,12 @@ components:
         - regularMarketPrice
         - regularMarketChange
         - regularMarketChangePercent
+    GqlScreenerQuoteType:
+      description: "Quote type of a custom screener. Values keep the lowercase spelling the REST body and\nMCP tools use."
+      type: string
+      enum:
+        - equity
+        - mutualfund
     GqlScreenerResults:
       description: Results from a predefined screener.
       type: object
@@ -12651,6 +12668,11 @@ components:
         format:
           description: "Value format: raw, pretty, or both (default: raw)"
           $ref: "#/components/schemas/ValueFormat"
+        offset:
+          description: "Index of the first result (default: 0)"
+          type: integer
+          format: int32
+          minimum: 0
     SearchQuery:
       description: "Query parameters for `GET /v2/search`."
       type: object
