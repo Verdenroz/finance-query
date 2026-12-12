@@ -79,10 +79,10 @@ pub(crate) async fn fetch_stock_listings_page(
     cursor: Option<&PageCursor>,
 ) -> Result<ProviderPage<StockListing>> {
     if request.locale.is_empty() || request.stock_type.as_ref().is_some_and(|s| s.is_empty()) {
-        return Err(FinanceError::InvalidParameter {
-            param: "stock_listings".into(),
-            reason: "locale and stock type must not be empty".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "stock_listings",
+            "locale and stock type must not be empty",
+        ));
     }
     let client = build_client()?;
     let active = request.active.to_string();
@@ -120,10 +120,10 @@ pub(crate) async fn fetch_stock_listings_page(
 pub(crate) async fn fetch_symbol_details_at(symbol: &str, as_of: &str) -> Result<SymbolDetails> {
     date(as_of)?;
     if symbol.is_empty() || symbol == "." || symbol == ".." {
-        return Err(FinanceError::InvalidParameter {
-            param: "symbol".into(),
-            reason: "stock symbol is required".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "symbol",
+            "stock symbol is required",
+        ));
     }
     let client = build_client()?;
     let path = format!(
@@ -172,10 +172,10 @@ struct TickerChangeDTO {
 
 pub(crate) async fn fetch_ticker_changes(id: &str) -> Result<Vec<TickerChange>> {
     if id.is_empty() || id == "." || id == ".." {
-        return Err(FinanceError::InvalidParameter {
-            param: "id".into(),
-            reason: "a ticker or composite FIGI is required".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "id",
+            "a ticker or composite FIGI is required",
+        ));
     }
     let client = build_client()?;
     let path = format!(

@@ -124,10 +124,10 @@ pub(crate) async fn resolve_many_with(
 
         for (result, id) in client.map(&jobs).await?.into_iter().zip(chunk) {
             if let Some(error) = result.error {
-                return Err(FinanceError::InvalidParameter {
-                    param: format!("{kind}"),
-                    reason: format!("OpenFIGI rejected '{id}': {error}"),
-                });
+                return Err(FinanceError::invalid_parameter(
+                    format!("{kind}"),
+                    format!("OpenFIGI rejected '{id}': {error}"),
+                ));
             }
             // A `warning` means the identifier was well-formed but matched
             // nothing — an empty result, not a failure.

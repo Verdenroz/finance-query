@@ -220,9 +220,8 @@ pub(super) fn to_history(response: &ProtocolResponse) -> Vec<TvlPoint> {
 
 /// Build the public [`ProtocolTvl`] summary for `slug` from the shared list.
 pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<ProtocolTvl> {
-    let resolved = resolve(list, slug).ok_or_else(|| FinanceError::SymbolNotFound {
-        symbol: Some(slug.to_string()),
-        context: "DefiLlama knows no protocol by this slug".to_string(),
+    let resolved = resolve(list, slug).ok_or_else(|| {
+        FinanceError::symbol_not_found(slug, "DefiLlama knows no protocol by this slug")
     })?;
     let tvl_by_chain = chain_allocations(resolved.chains, &resolved.chain_tvls());
     let chains = match resolved.chains.is_empty() {

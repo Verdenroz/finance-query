@@ -129,15 +129,15 @@ pub(super) fn resolve(series_id: &str) -> Result<Resolved<'_>> {
             value_field,
         });
     }
-    Err(FinanceError::InvalidParameter {
-        param: "series_id".to_string(),
-        reason: format!(
+    Err(FinanceError::invalid_parameter(
+        "series_id",
+        format!(
             "'{trimmed}' is not a FiscalData series. Use one of [{}], or the \
              passthrough form \"<dataset path>:<value column>\" \
              (e.g. \"v2/accounting/od/debt_to_penny:tot_pub_debt_out_amt\")",
             CURATED.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")
         ),
-    })
+    ))
 }
 
 /// Parse one of FiscalData's string-encoded numbers.

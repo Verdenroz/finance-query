@@ -54,10 +54,7 @@ use finance_query_base::support::singleton::{
 };
 
 fn invalid_page(field: &str) -> FinanceError {
-    FinanceError::ResponseStructure {
-        field: field.into(),
-        context: "invalid stock provider response".into(),
-    }
+    FinanceError::response_structure(field, "invalid stock provider response")
 }
 
 // Capability modules
@@ -131,9 +128,11 @@ pub(crate) fn api_key() -> Result<String> {
     PG_SINGLETON
         .get()
         .map(|s| s.api_key.clone())
-        .ok_or_else(|| FinanceError::InvalidParameter {
-            param: "massive".to_string(),
-            reason: "Massive not initialized. Call massive::init(api_key) first.".to_string(),
+        .ok_or_else(|| {
+            FinanceError::invalid_parameter(
+                "massive",
+                "Massive not initialized. Call massive::init(api_key) first.",
+            )
         })
 }
 

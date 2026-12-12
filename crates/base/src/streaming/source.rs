@@ -267,10 +267,10 @@ where
                         e,
                         max
                     );
-                    return Err(FinanceError::Stream {
-                        kind: StreamErrorKind::Connect,
-                        context: format!("gave up after {max} reconnect attempts: {e}"),
-                    });
+                    return Err(FinanceError::stream(
+                        StreamErrorKind::Connect,
+                        format!("gave up after {max} reconnect attempts: {e}"),
+                    ));
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
                 error!(target: log_target!(),
@@ -445,10 +445,7 @@ mod tests {
             ready: &mut Ready,
         ) -> Result<()> {
             ready.signal();
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "boom".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "boom"))
         }
     }
 
@@ -471,10 +468,7 @@ mod tests {
         ) -> Result<()> {
             ready.signal();
             tokio::time::sleep(Duration::from_millis(20)).await;
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "dropped".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "dropped"))
         }
     }
 
@@ -515,10 +509,7 @@ mod tests {
             if self.permanent {
                 ready.permanent();
             }
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "refused".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
         }
     }
 
@@ -714,10 +705,7 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
             let _ = broadcast_tx.send(PriceUpdate::default());
             ready.permanent();
-            Err(FinanceError::AuthenticationFailed {
-                provider: None,
-                context: "key revoked".to_string(),
-            })
+            Err(FinanceError::authentication_failed("key revoked"))
         }
     }
 

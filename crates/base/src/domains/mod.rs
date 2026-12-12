@@ -579,10 +579,7 @@ mod tests {
     use std::time::Duration;
 
     fn err() -> FinanceError {
-        FinanceError::NoProviderAvailable {
-            capability: crate::providers::Capability::QUOTE,
-            candidates: Vec::new(),
-        }
+        FinanceError::no_provider_available(crate::providers::Capability::QUOTE, Vec::new())
     }
 
     #[tokio::test]

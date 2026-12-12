@@ -177,10 +177,10 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
         }
     }
 
-    Err(FinanceError::SymbolNotFound {
-        symbol: Some(symbol.to_string()),
-        context: "Could not find news for symbol".to_string(),
-    })
+    Err(FinanceError::symbol_not_found(
+        symbol,
+        "Could not find news for symbol",
+    ))
 }
 
 /// Scrape general market news.
@@ -194,11 +194,10 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
     let response = client.get(url).send().await?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::Server {
-            provider: Some(finance_query_base::Provider::Yahoo),
-            status: response.status().as_u16(),
-            context: "Failed to fetch news".to_string(),
-        });
+        return Err(
+            FinanceError::server(response.status().as_u16(), "Failed to fetch news")
+                .with_provider(finance_query_base::Provider::Yahoo),
+        );
     }
 
     let html = response.text().await?;
@@ -206,10 +205,10 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
     let news = parse_news(&html)?;
 
     if news.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "news".to_string(),
-            context: "No news articles found".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "news",
+            "No news articles found",
+        ));
     }
 
     Ok(news)

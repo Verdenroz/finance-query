@@ -36,14 +36,14 @@ const MIN_PHRASE_LEN: usize = 5;
 pub(crate) fn build_query(symbol: &str) -> Result<String> {
     let symbol = symbol.trim();
     if symbol.len() < MIN_PHRASE_LEN {
-        return Err(finance_query_base::error::FinanceError::InvalidParameter {
-            param: "symbol".to_string(),
-            reason: format!(
+        return Err(finance_query_base::error::FinanceError::invalid_parameter(
+            "symbol",
+            format!(
                 "GDELT rejects phrase queries shorter than {MIN_PHRASE_LEN} characters, so it \
                  cannot serve news for {symbol:?}; route CORPORATE to another provider for \
                  short tickers"
             ),
-        });
+        ));
     }
     Ok(format!("\"{symbol}\""))
 }

@@ -33,11 +33,7 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
 
     let status = resp.status();
     if !status.is_success() {
-        return Err(FinanceError::ExternalApi {
-            provider: Some(Provider::Fred),
-            service: None,
-            status: status.as_u16(),
-        });
+        return Err(FinanceError::external_api(status.as_u16()).with_provider(Provider::Fred));
     }
 
     let text = resp.text().await?;
@@ -48,10 +44,7 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
 ///
 /// Columns are located by header name, so columns Treasury adds or reorders are ignored.
 fn parse_csv(text: &str, year: u32) -> Result<Vec<TreasuryYield>> {
-    let macro_error = |context: String| FinanceError::Provider {
-        provider: Provider::Fred,
-        context,
-    };
+    let macro_error = |context: String| FinanceError::provider_error(Provider::Fred, context);
 
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(true)

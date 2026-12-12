@@ -136,10 +136,7 @@ impl ProviderSet {
     }
 
     fn no_provider(cap: Capability) -> FinanceError {
-        FinanceError::NoProviderAvailable {
-            capability: cap,
-            candidates: cap.candidate_providers(),
-        }
+        FinanceError::no_provider_available(cap, cap.candidate_providers())
     }
 
     /// Real provider failures outrank `NotSupported` (which just means "next
@@ -170,7 +167,7 @@ impl ProviderSet {
                         _ => None,
                     })
                     .collect();
-                FinanceError::NoProviderSupports { operation, tried }
+                FinanceError::no_provider_supports(operation, tried)
             }
         }
     }
@@ -325,10 +322,10 @@ impl ProviderSet {
         };
         if let Some(next) = &mut page.next {
             if next.provider() != page.provider_id {
-                return Err(FinanceError::ResponseStructure {
-                    field: "next".into(),
-                    context: "continuation belongs to another provider".into(),
-                });
+                return Err(FinanceError::response_structure(
+                    "next",
+                    "continuation belongs to another provider",
+                ));
             }
             next.bind(operation, identity);
         }
@@ -349,9 +346,11 @@ impl ProviderSet {
             .candidates_for(cap)
             .into_iter()
             .find(|p| p.id() == provider)
-            .ok_or_else(|| FinanceError::InvalidParameter {
-                param: "cursor".into(),
-                reason: "cursor provider is not configured on this route".into(),
+            .ok_or_else(|| {
+                FinanceError::invalid_parameter(
+                    "cursor",
+                    "cursor provider is not configured on this route",
+                )
             })?;
         self.call_one(p, &f).await
     }

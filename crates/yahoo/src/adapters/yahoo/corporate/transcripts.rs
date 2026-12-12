@@ -47,10 +47,7 @@ pub(crate) async fn get_quartr_id(client: &YahooClient, symbol: &str) -> Result<
         .into_iter()
         .next()
         .and_then(|r| r.quartr_id)
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "no earnings-call coverage".to_string(),
-        })
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no earnings-call coverage"))
 }
 
 /// Fetch earnings transcript for a symbol
@@ -134,10 +131,10 @@ pub async fn fetch_all_for_symbol(
         .collect();
 
     if results.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "transcripts".to_string(),
-            context: format!("No transcripts could be fetched for {}", symbol),
-        });
+        return Err(FinanceError::response_structure(
+            "transcripts",
+            format!("No transcripts could be fetched for {}", symbol),
+        ));
     }
 
     Ok(results)
@@ -158,9 +155,11 @@ fn find_matching_call(
                     .is_some_and(|cq| cq.eq_ignore_ascii_case(q.as_str()))
                     && c.year == Some(y)
             })
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "earnings_call".to_string(),
-                context: format!("No earnings call found for {} {}", q, y),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "earnings_call",
+                    format!("No earnings call found for {} {}", q, y),
+                )
             }),
         (Some(q), None) => calls
             .iter()
@@ -169,22 +168,21 @@ fn find_matching_call(
                     .as_ref()
                     .is_some_and(|cq| cq.eq_ignore_ascii_case(q.as_str()))
             })
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "earnings_call".to_string(),
-                context: format!("No earnings call found for quarter {}", q),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "earnings_call",
+                    format!("No earnings call found for quarter {}", q),
+                )
             }),
         (None, Some(y)) => calls.iter().find(|c| c.year == Some(y)).ok_or_else(|| {
-            FinanceError::ResponseStructure {
-                field: "earnings_call".to_string(),
-                context: format!("No earnings call found for year {}", y),
-            }
+            FinanceError::response_structure(
+                "earnings_call",
+                format!("No earnings call found for year {}", y),
+            )
         }),
-        (None, None) => calls
-            .first()
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "earnings_call".to_string(),
-                context: "No earnings calls available".to_string(),
-            }),
+        (None, None) => calls.first().ok_or_else(|| {
+            FinanceError::response_structure("earnings_call", "No earnings calls available")
+        }),
     }
 }
 

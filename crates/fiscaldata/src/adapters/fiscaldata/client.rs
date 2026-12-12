@@ -108,11 +108,10 @@ impl FiscalDataClient {
         }
 
         if rows.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(format!("{}/{}", query.dataset, query.value_field)),
-                context: "FiscalData returned no rows for this dataset/filter combination"
-                    .to_string(),
-            });
+            return Err(FinanceError::symbol_not_found(
+                format!("{}/{}", query.dataset, query.value_field),
+                "FiscalData returned no rows for this dataset/filter combination",
+            ));
         }
         Ok((rows, meta))
     }
@@ -171,9 +170,11 @@ impl FiscalDataClient {
             return Err(Self::map_error(status, &bytes, query));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "fiscaldata.response".to_string(),
-            context: format!("unrecognised FiscalData envelope: {e}"),
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "fiscaldata.response",
+                format!("unrecognised FiscalData envelope: {e}"),
+            )
         })
     }
 
@@ -188,16 +189,13 @@ impl FiscalDataClient {
         if let Ok(err) = serde_json::from_slice::<FiscalError>(body)
             && let Some(detail) = err.describe()
         {
-            return FinanceError::Provider {
-                provider: Provider::FiscalData,
-                context: format!("{} [{}]: {detail}", query.dataset, query.fields),
-            };
+            return FinanceError::provider_error(
+                Provider::FiscalData,
+                format!("{} [{}]: {detail}", query.dataset, query.fields),
+            );
         }
         if status == StatusCode::NOT_FOUND {
-            return FinanceError::SymbolNotFound {
-                symbol: Some(query.dataset.to_string()),
-                context: "no such FiscalData dataset".to_string(),
-            };
+            return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");
         }
         status_error(Provider::FiscalData, status)
     }

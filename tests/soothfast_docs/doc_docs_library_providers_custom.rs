@@ -38,9 +38,8 @@ fn doc_block_line_24() {
                 .rates
                 .get(&(from.to_string(), to.to_string()))
                 .copied()
-                .ok_or_else(|| FinanceError::SymbolNotFound {
-                    symbol: Some(format!("{from}{to}")),
-                    context: "no rate in the table".to_string(),
+                .ok_or_else(|| {
+                    FinanceError::symbol_not_found(format!("{from}{to}"), "no rate in the table")
                 })?;
             Ok(init!(ForexQuote {
                 symbol: format!("{from}{to}"),
@@ -63,10 +62,10 @@ fn doc_block_line_24() {
     }
 }
 
-// line 101: compile-only (no_run)
+// line 100: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_101() {
+fn doc_block_line_100() {
     use finance_query::{
         FinanceError, ForexProvider, ForexQuote, Provider, ProviderCore, ProviderOptions, Result,
         async_trait, init,
@@ -85,10 +84,8 @@ fn doc_block_line_101() {
         async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
             let options = ProviderOptions::current(self.id());
             let Some(key) = options.api_key else {
-                return Err(FinanceError::AuthenticationFailed {
-                    provider: Some(self.id()),
-                    context: "the desk needs an API key".to_string(),
-                });
+                return Err(FinanceError::authentication_failed("the desk needs an API key")
+                    .with_provider(self.id()));
             };
             let origin = options.endpoint.as_deref().unwrap_or("https://rates.example");
             // call `{origin}/{from}{to}` with `key`, within `options.requests_per_minute`

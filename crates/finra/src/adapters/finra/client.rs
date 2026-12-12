@@ -89,9 +89,11 @@ impl FinraClient {
             return Err(Self::map_error(status, &bytes, symbol));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "finra.regShoDaily".to_string(),
-            context: format!("unrecognised FINRA payload: {e}"),
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "finra.regShoDaily",
+                format!("unrecognised FINRA payload: {e}"),
+            )
         })
     }
 
@@ -105,10 +107,7 @@ impl FinraClient {
         if let Ok(err) = serde_json::from_slice::<FinraError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Provider {
-                provider: Provider::Finra,
-                context: format!("{symbol}: {message}"),
-            };
+            return FinanceError::provider_error(Provider::Finra, format!("{symbol}: {message}"));
         }
         status_error(Provider::Finra, status)
     }

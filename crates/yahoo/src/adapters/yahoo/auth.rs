@@ -64,15 +64,17 @@ impl YahooAuth {
             .get(fc.as_ref())
             .send()
             .await
-            .map_err(|e| FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: format!("Failed to establish session: {}", e),
+            .map_err(|e| {
+                FinanceError::provider_error(
+                    Provider::Yahoo,
+                    format!("Failed to establish session: {}", e),
+                )
             })?;
         let crumb = get_crumb(&self.http_client, &crumb_url)
             .await
-            .map_err(|e| FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Yahoo),
-                context: format!("Failed to refresh crumb: {}", e),
+            .map_err(|e| {
+                FinanceError::authentication_failed(format!("Failed to refresh crumb: {}", e))
+                    .with_provider(Provider::Yahoo)
             })?;
 
         *self.crumb.write().unwrap_or_else(|e| e.into_inner()) = crumb.into();
@@ -100,9 +102,8 @@ impl YahooAuth {
         // Apply proxy if configured
         if let Some(proxy_url) = &config.proxy {
             debug!(target: log_target!(), "Configuring proxy: {}", proxy_url);
-            let proxy = Proxy::all(proxy_url).map_err(|e| FinanceError::InvalidParameter {
-                param: "proxy".to_string(),
-                reason: format!("Invalid proxy URL: {}", e),
+            let proxy = Proxy::all(proxy_url).map_err(|e| {
+                FinanceError::invalid_parameter("proxy", format!("Invalid proxy URL: {}", e))
             })?;
             builder = builder.proxy(proxy);
         }
@@ -114,23 +115,19 @@ impl YahooAuth {
         // Visit fc.yahoo.com to establish session
         let (fc, crumb_url) = urls(config.origin.as_deref())?;
         debug!(target: log_target!(), "Visiting {} to establish session", fc);
-        client
-            .get(fc.as_ref())
-            .send()
-            .await
-            .map_err(|e| FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: format!("Failed to establish session: {}", e),
-            })?;
+        client.get(fc.as_ref()).send().await.map_err(|e| {
+            FinanceError::provider_error(
+                Provider::Yahoo,
+                format!("Failed to establish session: {}", e),
+            )
+        })?;
 
         // Try to get crumb from query1
         debug!(target: log_target!(), "Attempting to fetch crumb from query1");
         let crumb = get_crumb(&client, &crumb_url).await.map_err(|e| {
             warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
-            FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Yahoo),
-                context: format!("Failed to fetch crumb: {}", e),
-            }
+            FinanceError::authentication_failed(format!("Failed to fetch crumb: {}", e))
+                .with_provider(Provider::Yahoo)
         })?;
 
         info!(target: log_target!(), "Successfully authenticated with Yahoo Finance");
@@ -145,33 +142,30 @@ impl YahooAuth {
 
 /// Fetch crumb token from Yahoo Finance
 async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> {
-    let response = client
-        .get(crumb_url)
-        .send()
-        .await
-        .map_err(|e| FinanceError::Provider {
-            provider: Provider::Yahoo,
-            context: format!("Crumb request failed: {}", e),
-        })?;
+    let response = client.get(crumb_url).send().await.map_err(|e| {
+        FinanceError::provider_error(Provider::Yahoo, format!("Crumb request failed: {}", e))
+    })?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::Provider {
-            provider: Provider::Yahoo,
-            context: format!("Crumb request returned status {}", response.status()),
-        });
+        return Err(FinanceError::provider_error(
+            Provider::Yahoo,
+            format!("Crumb request returned status {}", response.status()),
+        ));
     }
 
-    let crumb = response.text().await.map_err(|e| FinanceError::Provider {
-        provider: Provider::Yahoo,
-        context: format!("Failed to read crumb response: {}", e),
+    let crumb = response.text().await.map_err(|e| {
+        FinanceError::provider_error(
+            Provider::Yahoo,
+            format!("Failed to read crumb response: {}", e),
+        )
     })?;
 
     // Validate crumb (should not contain HTML)
     if crumb.contains("<html") || crumb.contains("<!DOCTYPE") {
-        return Err(FinanceError::Provider {
-            provider: Provider::Yahoo,
-            context: "Crumb response contains HTML instead of token".to_string(),
-        });
+        return Err(FinanceError::provider_error(
+            Provider::Yahoo,
+            "Crumb response contains HTML instead of token",
+        ));
     }
 
     debug!(target: log_target!(),
