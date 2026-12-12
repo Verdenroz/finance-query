@@ -4,16 +4,16 @@
 //! entries (deduplicated by URL) to every subscriber.
 
 use std::collections::{HashSet, VecDeque};
+use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc};
-use tracing::warn;
 
 use super::subscription::Subscription;
-use crate::error::Result;
+use crate::error::{FinanceError, Result, StreamErrorKind};
 use crate::feeds::{FeedEntry, FeedSource, fetch_all};
 
 /// Default interval between polls of all subscribed sources.
@@ -40,6 +40,10 @@ enum FeedCommand {
 /// on each subsequent poll. Backed by a broadcast channel, so
 /// [`resubscribe`](Self::resubscribe) supports multiple independent
 /// consumers of the same subscription.
+///
+/// A source that fails to load is skipped for that poll and tried again on
+/// the next one. When no HTTP client can be built for polling, the stream
+/// yields a [`FinanceError::Stream`] of kind `Connect` and ends.
 ///
 /// # Example
 ///
@@ -74,7 +78,7 @@ impl NewsStream {
 
     async fn start(sources: Vec<FeedSource>, poll_interval: Duration) -> Self {
         let inner = Subscription::start(CHANNEL_CAPACITY, 32, move |broadcast_tx, command_rx| {
-            run_feed_loop(sources, poll_interval, broadcast_tx, command_rx)
+            run_feed_loop(sources, poll_interval, fetch_all, broadcast_tx, command_rx)
         });
         NewsStream { inner }
     }
@@ -180,12 +184,17 @@ impl Default for NewsStreamBuilder {
     }
 }
 
-async fn run_feed_loop(
+async fn run_feed_loop<F, Fut>(
     initial_sources: Vec<FeedSource>,
     poll_interval: Duration,
+    fetch: F,
     broadcast_tx: broadcast::Sender<FeedEntry>,
     mut command_rx: mpsc::Receiver<FeedCommand>,
-) -> Result<()> {
+) -> Result<()>
+where
+    F: Fn(Vec<FeedSource>) -> Fut,
+    Fut: Future<Output = Result<Vec<FeedEntry>>>,
+{
     let mut sources: Vec<(String, FeedSource)> =
         initial_sources.into_iter().map(|s| (s.url(), s)).collect();
     let mut seen: HashSet<String> = HashSet::new();
@@ -200,8 +209,8 @@ async fn run_feed_loop(
                 if sources.is_empty() {
                     continue;
                 }
-                let batch = sources.iter().map(|(_, s)| s.clone());
-                match fetch_all(batch).await {
+                let batch = sources.iter().map(|(_, s)| s.clone()).collect();
+                match fetch(batch).await {
                     Ok(entries) => {
                         for entry in entries {
                             if seen.insert(entry.url.clone()) {
@@ -215,7 +224,12 @@ async fn run_feed_loop(
                             }
                         }
                     }
-                    Err(e) => warn!(target: log_target!(), "news stream poll failed: {e}"),
+                    Err(e) => {
+                        return Err(FinanceError::Stream {
+                            kind: StreamErrorKind::Connect,
+                            context: format!("news poll failed: {e}"),
+                        });
+                    }
                 }
             }
             cmd = command_rx.recv() => {
@@ -272,5 +286,36 @@ mod tests {
         stream.close().await;
         let timeout = tokio::time::timeout(Duration::from_secs(2), stream.next()).await;
         assert!(matches!(timeout, Ok(None)));
+    }
+
+    #[tokio::test]
+    async fn a_failed_poll_ends_the_stream_with_its_error() {
+        let inner = Subscription::start(CHANNEL_CAPACITY, 32, |broadcast_tx, command_rx| {
+            run_feed_loop(
+                vec![FeedSource::Bloomberg],
+                Duration::from_millis(10),
+                |_| async {
+                    Err(FinanceError::InvalidParameter {
+                        param: "client".into(),
+                        reason: "no TLS backend".into(),
+                    })
+                },
+                broadcast_tx,
+                command_rx,
+            )
+        });
+        let stream = NewsStream { inner };
+
+        let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+            .await
+            .expect("stream did not end");
+        assert_eq!(items.len(), 1);
+        assert!(matches!(
+            items[0],
+            Err(FinanceError::Stream {
+                kind: StreamErrorKind::Connect,
+                ..
+            })
+        ));
     }
 }
