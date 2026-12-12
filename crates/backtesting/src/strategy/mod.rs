@@ -108,8 +108,8 @@ impl<'a> IndicatorSeries<'a> {
 
     /// Series stored under `key`, as produced by `Indicator::keys()` or a
     /// custom series key.
-    pub fn get(&self, key: &str) -> Option<&'a Vec<Option<f64>>> {
-        self.0.get(key)
+    pub fn get(&self, key: &str) -> Option<&'a [Option<f64>]> {
+        self.0.get(key).map(Vec::as_slice)
     }
 }
 
