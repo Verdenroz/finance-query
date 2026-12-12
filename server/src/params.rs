@@ -9,7 +9,8 @@
 
 use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
-    Frequency, IndicesRegion, Interval, LookupType, Region, StatementType, TimeRange, ValueFormat,
+    FiscalQuarter, Frequency, IndicesRegion, Interval, LookupType, Region, StatementType,
+    TimeRange, ValueFormat,
 };
 use serde::{Deserialize, Deserializer, de::Error as _};
 
@@ -18,26 +19,6 @@ use serde::{Deserialize, Deserializer, de::Error as _};
 // These have no equivalent in the base `finance_query` library — they exist
 // purely to route a REST path segment to a GraphQL field, so they live here
 // rather than as a library concept.
-
-/// Fiscal quarter for `GET /v2/transcripts/{symbol}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-pub enum Quarter {
-    Q1,
-    Q2,
-    Q3,
-    Q4,
-}
-
-impl Quarter {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Quarter::Q1 => "Q1",
-            Quarter::Q2 => "Q2",
-            Quarter::Q3 => "Q3",
-            Quarter::Q4 => "Q4",
-        }
-    }
-}
 
 /// Analysis type for `GET /v2/analysis/{symbol}/{type}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -1322,7 +1303,7 @@ pub struct FeedStreamCommand {
 #[serde(rename_all = "camelCase")]
 pub struct EarningsTranscriptQuery {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest.
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. If not provided with quarter, returns latest.
     pub year: Option<i32>,
     /// Target language for translated text fields (BCP 47, e.g. "ja", "zh-Hant");
@@ -1337,7 +1318,7 @@ pub struct EarningsTranscriptV2Query {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for
     /// providers with no "latest" shortcut (Alpha Vantage); Yahoo defaults
     /// to latest when omitted.
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. See `quarter`.
     pub year: Option<i32>,
     /// Comma-separated list of fields to include in response

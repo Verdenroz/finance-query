@@ -292,4 +292,42 @@ impl Market {
             []
         )
     }
+
+    /// Fetch market-wide crypto news, up to `limit` articles.
+    ///
+    /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
+    /// Currently FMP only.
+    pub async fn crypto_news(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<crate::models::corporate::news::News>> {
+        dispatch_via!(
+            self,
+            CRYPTO,
+            as_crypto,
+            CryptoNews,
+            fetch_crypto_news,
+            [],
+            limit
+        )
+    }
+
+    /// Fetch market-wide forex news, up to `limit` articles.
+    ///
+    /// Routes through [`Capability::FOREX`](crate::providers::Capability::FOREX).
+    /// Currently FMP only.
+    pub async fn forex_news(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<crate::models::corporate::news::News>> {
+        dispatch_via!(
+            self,
+            FOREX,
+            as_forex,
+            ForexNews,
+            fetch_forex_news,
+            [],
+            limit
+        )
+    }
 }

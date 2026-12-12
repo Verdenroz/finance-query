@@ -986,7 +986,7 @@ impl Ticker {
     /// [`finance::yahoo_transcript`](crate::finance::yahoo_transcript).
     pub async fn earnings_transcript(
         &self,
-        quarter: Option<&str>,
+        quarter: Option<crate::FiscalQuarter>,
         year: Option<i32>,
     ) -> Result<crate::models::corporate::earnings_transcript::EarningsTranscript> {
         ticker_fetch!(

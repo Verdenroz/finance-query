@@ -252,3 +252,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `risk` takes no benchmark parameter. `beta` is always `None`, since crypto
 has no natural benchmark to compare against.
+
+## News
+
+Crypto news is market-wide, not tied to a coin, so it lives on the market handle:
+`providers.market().crypto_news(limit)` returns up to `limit` articles as `News`.
+It routes through `Capability::CRYPTO` and is served by FMP.

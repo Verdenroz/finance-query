@@ -330,13 +330,16 @@ impl FinanceError {
         matches!(self, FinanceError::SymbolNotFound { .. })
     }
 
-    /// Get retry delay in seconds (for exponential backoff)
-    pub fn retry_after_secs(&self) -> Option<u64> {
+    /// Suggested delay before retrying (for exponential backoff).
+    ///
+    /// A rate limit's own `retry_after` is passed through unrounded; other
+    /// retriable errors get a fixed default.
+    pub fn retry_after(&self) -> Option<Duration> {
         match self {
-            Self::RateLimited { retry_after, .. } => retry_after.map(|d| d.as_secs()),
-            Self::Timeout { .. } => Some(2),
-            Self::Server { status, .. } if *status >= 500 => Some(5),
-            Self::AuthenticationFailed { .. } => Some(1),
+            Self::RateLimited { retry_after, .. } => *retry_after,
+            Self::Timeout { .. } => Some(Duration::from_secs(2)),
+            Self::Server { status, .. } if *status >= 500 => Some(Duration::from_secs(5)),
+            Self::AuthenticationFailed { .. } => Some(Duration::from_secs(1)),
             _ => None,
         }
     }
@@ -633,22 +636,22 @@ mod tests {
     }
 
     #[test]
-    fn test_retry_after_secs() {
+    fn test_retry_after() {
         assert_eq!(
             FinanceError::RateLimited {
                 provider: None,
                 retry_after: Some(Duration::from_secs(10))
             }
-            .retry_after_secs(),
-            Some(10)
+            .retry_after(),
+            Some(Duration::from_secs(10))
         );
         assert_eq!(
             FinanceError::Timeout {
                 provider: None,
                 timeout: Duration::from_secs(5)
             }
-            .retry_after_secs(),
-            Some(2)
+            .retry_after(),
+            Some(Duration::from_secs(2))
         );
         assert_eq!(
             FinanceError::Server {
@@ -656,15 +659,15 @@ mod tests {
                 status: 503,
                 context: "test".to_string()
             }
-            .retry_after_secs(),
-            Some(5)
+            .retry_after(),
+            Some(Duration::from_secs(5))
         );
         assert_eq!(
             FinanceError::SymbolNotFound {
                 symbol: None,
                 context: "test".to_string()
             }
-            .retry_after_secs(),
+            .retry_after(),
             None
         );
     }

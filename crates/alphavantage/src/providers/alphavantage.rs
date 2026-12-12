@@ -135,7 +135,7 @@ impl CorporateProvider for AlphaVantageProvider {
     async fn fetch_earnings_transcript(
         &self,
         symbol: &str,
-        quarter: Option<&str>,
+        quarter: Option<finance_query_base::FiscalQuarter>,
         year: Option<i32>,
     ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript>
     {

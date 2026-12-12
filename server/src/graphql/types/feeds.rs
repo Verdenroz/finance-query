@@ -10,8 +10,8 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub struct GqlFeedEntry {
     pub title: String,
-    pub url: String,
-    pub published: Option<String>,
+    pub link: String,
+    pub published_at: Option<i64>,
     pub summary: Option<String>,
     pub source: String,
 }
@@ -20,8 +20,8 @@ impl From<FeedEntry> for GqlFeedEntry {
     fn from(e: FeedEntry) -> Self {
         Self {
             title: e.title,
-            url: e.url,
-            published: e.published,
+            link: e.link,
+            published_at: e.published_at,
             summary: e.summary,
             source: e.source,
         }

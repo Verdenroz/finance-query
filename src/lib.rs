@@ -340,8 +340,10 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // ============================================================================
 // Options - Configure API requests
 // ============================================================================
-pub use finance::{LookupOptions, LookupType, SearchOptions};
+pub use finance_query_base::support::singleton::InitOptions;
+pub use models::discovery::lookup::{LookupOptions, LookupType};
 pub use models::discovery::screeners::ScreenerOptions;
+pub use models::discovery::search::SearchOptions;
 
 // ============================================================================
 // Parameter enums - Used with Ticker and finance methods
@@ -350,7 +352,9 @@ pub use constants::fundamental_types;
 pub use constants::indices::Region as IndicesRegion;
 pub use constants::screeners::Screener;
 pub use constants::sectors::Sector;
-pub use constants::{Frequency, Interval, Region, StatementType, TimeRange, ValueFormat};
+pub use constants::{
+    FiscalQuarter, Frequency, Interval, Region, StatementType, TimeRange, ValueFormat,
+};
 pub use finance_query_types::ParseEnumError;
 
 // ============================================================================
@@ -420,6 +424,7 @@ pub use models::quote::snapshot::{AssetClass, MarketSnapshot};
 // ============================================================================
 // Nested types - Commonly accessed fields within response types
 // ============================================================================
+pub use finance_query_base::OptionType;
 pub use models::{
     chart::{
         Candle, CapitalGain, ChartEvents, ChartMeta, Dividend, DividendAnalytics, GroupedBars,

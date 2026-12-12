@@ -13,7 +13,7 @@
 //! // Fetch Federal Reserve press releases
 //! let fed_news = feeds::fetch(FeedSource::FederalReserve).await?;
 //! for entry in fed_news.iter().take(5) {
-//!     println!("{}: {}", entry.published.as_deref().unwrap_or("?"), entry.title);
+//!     println!("{:?}: {}", entry.published_at, entry.title);
 //! }
 //!
 //! // Aggregate multiple sources
@@ -251,10 +251,10 @@ pub struct FeedEntry {
     /// Article or item title
     pub title: String,
     /// Canonical link to the article
-    pub url: String,
-    /// Publication date/time as an RFC 3339 string (if available)
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub published: Option<String>,
+    pub link: String,
+    /// Publication time in epoch seconds (UTC), when the feed gives a parsable date
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub published_at: Option<i64>,
     /// Short summary or description
     pub summary: Option<String>,
     /// Name of the feed source
@@ -290,11 +290,11 @@ pub async fn fetch_all(sources: impl IntoIterator<Item = FeedSource>) -> Result<
     let mut entries: Vec<FeedEntry> = results
         .into_iter()
         .flat_map(|r| r.unwrap_or_default())
-        .filter(|e| seen_urls.insert(e.url.clone()))
+        .filter(|e| seen_urls.insert(e.link.clone()))
         .collect();
 
     // Sort newest-first where dates are present
-    entries.sort_by(|a, b| b.published.cmp(&a.published));
+    entries.sort_by_key(|e| std::cmp::Reverse(e.published_at));
 
     Ok(entries)
 }
@@ -387,7 +387,7 @@ mod tests {
         assert!(!entries.is_empty());
         for e in entries.iter().take(3) {
             assert!(!e.title.is_empty());
-            assert!(!e.url.is_empty());
+            assert!(!e.link.is_empty());
         }
     }
 
@@ -400,7 +400,7 @@ mod tests {
         assert!(!entries.is_empty());
         for e in entries.iter().take(3) {
             assert!(!e.title.is_empty());
-            assert!(!e.url.is_empty());
+            assert!(!e.link.is_empty());
             assert_eq!(e.source, "Bloomberg");
         }
     }

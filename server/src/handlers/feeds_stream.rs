@@ -22,8 +22,8 @@
 //! ```json
 //! {
 //!   "title": "...",
-//!   "url": "https://...",
-//!   "published": "2026-07-03T12:00:00Z",
+//!   "link": "https://...",
+//!   "publishedAt": 1783080000,
 //!   "summary": "...",
 //!   "source": "Bloomberg"
 //! }
@@ -105,7 +105,10 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
     info!("Starting feeds stream for sources: {:?}", initial_names);
 
-    state.feed_hub.subscribe_sources(&initial_sources).await;
+    if let Err(e) = state.feed_hub.subscribe_sources(&initial_sources).await {
+        let _ = socket.send(error_message(&e.to_string())).await;
+        return;
+    }
 
     let mut hub_stream = match state.feed_hub.resubscribe().await {
         Some(s) => s,
@@ -188,15 +191,19 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
                         if let Some(slugs) = cmd.subscribe {
                             match parse_slugs(&slugs, cmd.form_type.as_deref()) {
-                                Ok(sources) => {
-                                    feed_hub.subscribe_sources(&sources).await;
-                                    let mut names = names_for_recv.write().await;
-                                    let mut all = sources_for_recv.lock().await;
-                                    for source in sources {
-                                        names.insert(source.name());
-                                        all.push(source);
+                                Ok(sources) => match feed_hub.subscribe_sources(&sources).await {
+                                    Ok(()) => {
+                                        let mut names = names_for_recv.write().await;
+                                        let mut all = sources_for_recv.lock().await;
+                                        for source in sources {
+                                            names.insert(source.name());
+                                            all.push(source);
+                                        }
                                     }
-                                }
+                                    Err(e) => {
+                                        let _ = out_tx.send(error_message(&e.to_string())).await;
+                                    }
+                                },
                                 Err(msg) => {
                                     let _ = out_tx.send(error_message(&msg)).await;
                                 }

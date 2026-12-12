@@ -16,9 +16,9 @@ pub fn main() {
     let entries = feeds::parse_bytes(xml, "Example").unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].title, "Markets rally");
-    assert_eq!(entries[0].url, "https://example.com/a");
+    assert_eq!(entries[0].link, "https://example.com/a");
     assert_eq!(entries[0].source, "Example");
     println!("parsed {} entr(y/ies)", entries.len());
     println!("title  = {:?}", entries[0].title);
-    println!("url    = {:?}", entries[0].url);
+    println!("link   = {:?}", entries[0].link);
 }

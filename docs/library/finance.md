@@ -623,7 +623,7 @@ Dow Jones Forecast: Weak Jobs Report Supports Dow Near 55,000
 Fetch earnings call transcripts:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{FiscalQuarter, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -636,7 +636,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Get specific quarter
-    let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+    let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
     println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
 
     // Get all available transcripts

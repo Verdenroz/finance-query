@@ -52,7 +52,7 @@
     "finance_query::coingecko::CoinQuote": "c74d05a16e019846",
     "finance_query::error::ErrorCategory": "0210ce8f7a2375b1",
     "finance_query::error::FinanceError": "91d3f81976b809cb",
-    "finance_query::feeds::FeedEntry": "f60087138cf75ba4",
+    "finance_query::feeds::FeedEntry": "6f82e9b0f47f01d2",
     "finance_query::fred::MacroSeries": "92381598f79241e0",
     "finance_query::fred::TreasuryYield": "5a0f99d95dd74d8c",
     "finance_query::indicators::BollingerBandsResult": "7aadfdb9425e3518",

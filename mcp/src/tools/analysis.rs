@@ -1,5 +1,6 @@
+use finance_query::FiscalQuarter;
 use finance_query_server::graphql::FinanceSchema;
-use finance_query_server::params::{AnalysisType, HolderType, Quarter};
+use finance_query_server::params::{AnalysisType, HolderType};
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
 use crate::error::ser_err;
@@ -286,7 +287,7 @@ pub async fn get_etf_profile(
 pub async fn get_earnings_transcript(
     schema: &FinanceSchema,
     symbol: String,
-    quarter: Option<Quarter>,
+    quarter: Option<FiscalQuarter>,
     year: Option<i32>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {

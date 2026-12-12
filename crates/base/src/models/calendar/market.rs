@@ -93,6 +93,7 @@ pub enum CalendarDetail {
         market_cap: Option<f64>,
     },
     /// An initial public offering.
+    #[non_exhaustive]
     Ipo {
         /// Company name.
         company: Option<String>,
@@ -108,6 +109,7 @@ pub enum CalendarDetail {
         market_cap: Option<f64>,
     },
     /// A dividend payment.
+    #[non_exhaustive]
     Dividend {
         /// Dividend amount per share.
         dividend: Option<f64>,
@@ -121,6 +123,7 @@ pub enum CalendarDetail {
         declaration_date: Option<String>,
     },
     /// A stock split.
+    #[non_exhaustive]
     Split {
         /// Split ratio numerator (new shares).
         numerator: Option<f64>,
@@ -128,6 +131,7 @@ pub enum CalendarDetail {
         denominator: Option<f64>,
     },
     /// A market holiday or early close.
+    #[non_exhaustive]
     MarketHoliday {
         /// Holiday name (e.g. `"Thanksgiving"`).
         name: Option<String>,
@@ -141,6 +145,7 @@ pub enum CalendarDetail {
         close: Option<String>,
     },
     /// A macro-economic release.
+    #[non_exhaustive]
     Economic {
         /// Event name (e.g. `"CPI m/m"`).
         event: Option<String>,
@@ -155,7 +160,7 @@ pub enum CalendarDetail {
         /// Absolute change from the previous value.
         change: Option<f64>,
         /// Percentage change from the previous value.
-        change_percentage: Option<f64>,
+        change_percent: Option<f64>,
         /// Provider-assigned impact rating (e.g. `"High"`).
         impact: Option<String>,
     },
@@ -181,6 +186,72 @@ impl CalendarDetail {
             previous_eps: None,
             previous_report_date: None,
             market_cap: None,
+        }
+    }
+
+    /// An [`Ipo`](Self::Ipo) payload with every field `None`.
+    ///
+    /// Set fields with [`init!`](crate::init) on top of it, as with [`earnings`](Self::earnings).
+    pub fn ipo() -> Self {
+        Self::Ipo {
+            company: None,
+            exchange: None,
+            actions: None,
+            shares: None,
+            price_range: None,
+            market_cap: None,
+        }
+    }
+
+    /// A [`Dividend`](Self::Dividend) payload with every field `None`.
+    ///
+    /// Set fields with [`init!`](crate::init) on top of it, as with [`earnings`](Self::earnings).
+    pub fn dividend() -> Self {
+        Self::Dividend {
+            dividend: None,
+            adj_dividend: None,
+            record_date: None,
+            payment_date: None,
+            declaration_date: None,
+        }
+    }
+
+    /// A [`Split`](Self::Split) payload with every field `None`.
+    ///
+    /// Set fields with [`init!`](crate::init) on top of it, as with [`earnings`](Self::earnings).
+    pub fn split() -> Self {
+        Self::Split {
+            numerator: None,
+            denominator: None,
+        }
+    }
+
+    /// A [`MarketHoliday`](Self::MarketHoliday) payload with every field `None`.
+    ///
+    /// Set fields with [`init!`](crate::init) on top of it, as with [`earnings`](Self::earnings).
+    pub fn market_holiday() -> Self {
+        Self::MarketHoliday {
+            name: None,
+            exchange: None,
+            status: None,
+            open: None,
+            close: None,
+        }
+    }
+
+    /// An [`Economic`](Self::Economic) payload with every field `None`.
+    ///
+    /// Set fields with [`init!`](crate::init) on top of it, as with [`earnings`](Self::earnings).
+    pub fn economic() -> Self {
+        Self::Economic {
+            event: None,
+            country: None,
+            actual: None,
+            previous: None,
+            estimate: None,
+            change: None,
+            change_percent: None,
+            impact: None,
         }
     }
 }
@@ -311,7 +382,7 @@ impl MarketCalendarEntry {
                 payload_column!(entries, detail, CalendarDetail, previous: f64, Economic),
                 payload_column!(entries, detail, CalendarDetail, estimate: f64, Economic),
                 payload_column!(entries, detail, CalendarDetail, change: f64, Economic),
-                payload_column!(entries, detail, CalendarDetail, change_percentage: f64, Economic),
+                payload_column!(entries, detail, CalendarDetail, change_percent: f64, Economic),
                 payload_column!(entries, detail, CalendarDetail, impact: String, Economic),
             ],
         )

@@ -78,7 +78,7 @@ use finance_query::risk::{
     tracking_error, ulcer_index, win_loss_stats,
 };
 use finance_query::streaming::{
-    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, OptionType, PriceUpdate,
+    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, PriceUpdate,
 };
 use finance_query::translation::{
     Lang, TranslationBackend, set_backend, translate, translate_texts, translate_with,
@@ -87,9 +87,9 @@ use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
     Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinanceError,
     FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
-    MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
-    Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
-    ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
+    MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
+    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
+    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
     TrendingQuote, analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
