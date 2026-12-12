@@ -14,7 +14,7 @@
             }
           },
           "fields": {
-            "description": "Comma-separated result fields to include: rows, total, offset, size, skipped, pageInfo",
+            "description": "Comma-separated result fields to include: rows, total, offset, size, skipped",
             "type": "string"
           },
           "filter": {

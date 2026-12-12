@@ -800,6 +800,8 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 💥 Breaking changes
 
+- Yield Result items from every stream (#1040)
+- Align screener accessors and enforce limits (#1038)
 - Public surface leftovers before 4.0 (#1031)
 - Finish custom indicators and backtest types before 4.0 (#1030)
 - Finish the screener API before 4.0 (#1029)
@@ -921,6 +923,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 📝 Documentation
 
+- Sentence-case headings, drop dashes, refresh MCP tool list (#1036)
 - Rewrite prose plainly and correct stale facts (#1026)
 - Fix contributor docs drift after crate split (#920)
 - Bind public paths only (#858)
@@ -954,6 +957,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- Narrow facade package contents and fix stale docs (#1037)
 - Remove dead code and stale repo references (#1027)
 - Yahoo wire request and row decoder for screeners (#1015)
 - Typed screener fields, filters and categories (#1014)
@@ -1265,6 +1269,7 @@ ADDED    finance_query::ScreenerOptions
 ADDED    finance_query::ScreenerQuery::page_after
 ADDED    finance_query::ScreenerQuote::to_dataframe
 ADDED    finance_query::ScreenerQuoteType
+ADDED    finance_query::ScreenerQuoteType::as_str
 ADDED    finance_query::ScreenerRow
 ADDED    finance_query::ScreenerRow::category
 ADDED    finance_query::ScreenerRow::category_str
@@ -1307,6 +1312,7 @@ ADDED    finance_query::ShortInterest::to_dataframe
 ADDED    finance_query::ShortVolume::to_dataframe
 ADDED    finance_query::SimilarSymbol::to_dataframe
 ADDED    finance_query::SortOrder
+ADDED    finance_query::SortOrder::as_str
 ADDED    finance_query::Spark::to_dataframe
 ADDED    finance_query::SparkData::to_dataframe
 ADDED    finance_query::SpeakerData
@@ -2776,9 +2782,12 @@ CHANGED  finance_query::risk::max_drawdown (body)
 CHANGED  finance_query::streaming::AlertCondition (signature)
 CHANGED  finance_query::streaming::AlertEvaluator (body)
 CHANGED  finance_query::streaming::AlertEvent (signature)
+CHANGED  finance_query::streaming::AlertExt (signature)
 CHANGED  finance_query::streaming::AlertRule (body)
 CHANGED  finance_query::streaming::AssetClass (body)
+CHANGED  finance_query::streaming::Batched (body)
 CHANGED  finance_query::streaming::DepthStream (body)
+CHANGED  finance_query::streaming::EconomicStream (body)
 CHANGED  finance_query::streaming::MarketHoursType (body)
 CHANGED  finance_query::streaming::OptionContractUpdate (signature)
 CHANGED  finance_query::streaming::OptionType (body)
@@ -2787,13 +2796,18 @@ CHANGED  finance_query::streaming::OrderBookUpdate (signature)
 CHANGED  finance_query::streaming::PriceSource (signature)
 CHANGED  finance_query::streaming::PriceUpdate (signature)
 CHANGED  finance_query::streaming::SeriesUpdate (body)
+CHANGED  finance_query::streaming::StreamBatchExt (signature)
 CHANGED  finance_query::streaming::TradeStream (body)
 CHANGED  finance_query::streaming::TradeTick (signature)
 CHANGED  finance_query::streaming::alerts::AlertCondition (signature)
 CHANGED  finance_query::streaming::alerts::AlertEvaluator (body)
 CHANGED  finance_query::streaming::alerts::AlertEvent (signature)
+CHANGED  finance_query::streaming::alerts::AlertExt (signature)
 CHANGED  finance_query::streaming::alerts::AlertRule (body)
+CHANGED  finance_query::streaming::batch::Batched (body)
+CHANGED  finance_query::streaming::batch::StreamBatchExt (signature)
 CHANGED  finance_query::streaming::book::OrderBookUpdate (signature)
+CHANGED  finance_query::streaming::economic::EconomicStream (body)
 CHANGED  finance_query::streaming::economic::SeriesUpdate (body)
 CHANGED  finance_query::streaming::options::OptionContractUpdate (signature)
 CHANGED  finance_query::streaming::trades::TradeTick (signature)
