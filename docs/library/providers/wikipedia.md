@@ -40,18 +40,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## What the Fields Mean
+## What the fields mean
 
 <!-- soothfast:bind finance_query::IndexConstituent -->
 `IndexConstituent`'s eight columns come straight off the Wikipedia table's eight columns, in order: symbol, company name, GICS sector, GICS sub-industry, headquarters location, date added, CIK, and founding year. See [Indices](../indices.md#indexconstituent-fields) for the full field table.
 <!-- /soothfast:bind -->
 
-## Rate Limits
+## Rate limits
 
 Wikipedia documents no formal quota for article fetches. The pages are static and rarely change, and the client paces itself at 1 request/second.
 
-## Next Steps
+## Next steps
 
 - [Indices](../indices.md): the `Index` handle, `.constituents()`, and the full field reference
 - [FMP Provider](fmp.md): keyed alternative covering all three major indices plus constituent-change history
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

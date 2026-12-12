@@ -32,7 +32,7 @@ EDGAR_EMAIL=you@example.com      # Required for EDGAR endpoints
 
 All endpoints are prefixed with `/v2`.
 
-### Single Symbol
+### Single symbol
 
 | Route | Description |
 |-------|-------------|
@@ -52,7 +52,7 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/transcripts/{symbol}` | Latest earnings call transcript |
 | `GET /v2/transcripts/{symbol}/all` | All earnings call transcripts |
 
-### Batch (Multiple Symbols)
+### Batch (multiple symbols)
 
 | Route | Description |
 |-------|-------------|
@@ -67,7 +67,7 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/options` | Options chains for multiple symbols |
 | `GET /v2/indicators` | Technical indicators for multiple symbols |
 
-### Market-Wide
+### Market-wide
 
 | Route | Description |
 |-------|-------------|
@@ -86,7 +86,7 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/sectors/{sector_type}` | Sector data (11 GICS sectors) |
 | `GET /v2/industries/{industry_key}` | Industry data by slug |
 
-### EDGAR (SEC Filings)
+### EDGAR (SEC filings)
 
 Requires `EDGAR_EMAIL` environment variable.
 
@@ -121,11 +121,11 @@ Requires `EDGAR_EMAIL` environment variable.
 
 ## Features
 
-- **Redis caching** (enabled by default with market-hours-aware TTLs) - Disable with `--no-default-features`
-- **Rate limiting** - Global token-bucket rate limiting (60 requests/minute by default, configurable via `RATE_LIMIT_PER_MINUTE`; per client IP, using the rightmost `X-Forwarded-For` entry when `RATE_LIMIT_TRUST_FORWARDED_FOR=true`)
-- **Graceful shutdown** - Handles SIGTERM/SIGINT for clean WebSocket closure
-- **CORS** - Configured for cross-origin requests
-- **Compression** - gzip/brotli response compression
+- Redis caching, enabled by default with market-hours-aware TTLs. Disable it with `--no-default-features`.
+- Rate limiting with a global token bucket: 60 requests/minute by default, configurable via `RATE_LIMIT_PER_MINUTE`, per client IP (the rightmost `X-Forwarded-For` entry when `RATE_LIMIT_TRUST_FORWARDED_FOR=true`).
+- Graceful shutdown on SIGTERM/SIGINT, closing WebSockets cleanly.
+- CORS configured for cross-origin requests.
+- gzip/brotli response compression.
 
 ## Docker
 

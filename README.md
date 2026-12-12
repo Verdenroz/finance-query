@@ -24,22 +24,22 @@ curl "https://finance-query.com/v2/quote/AAPL"
 # Real-time streaming
 wscat -c "wss://finance-query.com/v2/stream"
 
-# GraphQL — interactive playground
+# GraphQL: interactive playground
 open "https://finance-query.com/graphql"
 
-# MCP — for AI agents (Claude, Cursor, Windsurf, etc.)
+# MCP: for AI agents (Claude, Cursor, Windsurf, etc.)
 # Add to your MCP client config:
 # { "url": "https://finance-query.com/mcp" }
 ```
 
-## What's in This Repository
+## What's in this repository
 
 - Library (`finance-query`): the core logic
 - Server (`finance-query-server`): HTTP REST API, WebSocket, and GraphQL server
 - MCP server (`finance-query-mcp`): 67 MCP tools for AI agents (Claude, Cursor, Windsurf, etc.)
 - Derive macros (`finance-query-derive`): procedural macros for Polars DataFrame integration
 
-## Quick Start
+## Quick start
 
 ### Library
 
@@ -196,7 +196,7 @@ API documentation:
 - [Rust Docs](https://docs.rs/finance-query): library API on docs.rs
 - [Crates.io](https://crates.io/crates/finance-query): published library
 
-## Legacy Python Version (v1)
+## Legacy Python version (v1)
 
 The original Python implementation is available in the [`v1/`](./v1/) directory. It is no longer actively maintained but remains available for reference.
 

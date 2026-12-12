@@ -30,14 +30,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "GDELT serves news only"
     GDELT has no concept of a corporate calendar (earnings/dividends/splits), so a `CORPORATE` route that includes GDELT should also include a provider that serves `fetch_events` if the calendar is needed.
 
-## Query Derivation
+## Query derivation
 
 GDELT has no ticker vocabulary of its own, so `Ticker::news()` searches GDELT for the ticker symbol itself, quoted for an exact phrase match (e.g. `"GOOGL"`). This favors precision over recall. It finds articles that print the ticker verbatim, which is common in financial press (e.g. `"(NASDAQ: GOOGL)"`), and misses articles that only name the company; matching those would need a symbol-to-company-name lookup this adapter doesn't perform.
 
 !!! warning "Short tickers are rejected"
     GDELT rejects phrase queries under 5 characters, so symbols shorter than that (`AAPL`, `TSLA`, `AMD`, `F`, and so on) fail with `InvalidParameter` and dispatch falls through to the next `CORPORATE` provider. GDELT serves longer tickers and non-US symbols well in practice; route a keyed or scraped provider ahead of it if you need coverage for short US tickers.
 
-## What the Fields Mean
+## What the fields mean
 
 <!-- soothfast:bind finance_query::News -->
 | `News` field | Source |
@@ -52,15 +52,15 @@ GDELT has no ticker vocabulary of its own, so `Ticker::news()` searches GDELT fo
 
 For older or thinly indexed sources GDELT sometimes omits a field entirely instead of sending an empty string. Every field but the URL then becomes an empty string, and the article is kept.
 
-## History Depth
+## History depth
 
 Each request searches the last two weeks (GDELT's `timespan` parameter) and returns up to 50 articles. That covers a busy news day without paging; the DOC API caps at 250 records per call.
 
-## Rate Limits
+## Rate limits
 
 GDELT documents no formal quota for the DOC API but asks callers to keep requests to roughly one every 5 seconds. The client paces itself to that rate. A throttled response still maps to `RateLimited` (GDELT states the retry interval in a plain-text body rather than a `Retry-After` header).
 
-## Next Steps
+## Next steps
 
 - [Alpha Vantage](alphavantage.md): keyed news alternative with sentiment scoring
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

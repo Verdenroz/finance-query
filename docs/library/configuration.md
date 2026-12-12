@@ -5,11 +5,11 @@
 
 This guide covers configuring `Ticker` and `Tickers`: regions, languages, network settings, intervals and providers.
 
-## Regional Settings
+## Regional settings
 
 Yahoo Finance returns different data depending on the language and region a request carries.
 
-### Using Regions (Recommended)
+### Using regions (recommended)
 
 The `Region` enum sets the language and region codes as a matching pair:
 
@@ -80,7 +80,7 @@ Supported regions:
 
 <!-- /soothfast:bind -->
 
-### Manual Language and Region
+### Manual language and region
 
 For custom configurations, set language and region separately:
 
@@ -100,7 +100,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Language and region should match. A mismatched pair (e.g., `de-DE` with `US` region) may produce inconsistent results.
 
-## Network Settings
+## Network settings
 
 ### Timeout
 
@@ -149,7 +149,7 @@ Supports:
 - HTTPS proxies: `https://proxy.example.com:8080`
 - SOCKS5 proxies: `socks5://proxy.example.com:1080`
 
-## Batch Operations (`Tickers`)
+## Batch operations (`Tickers`)
 
 Configure `Tickers` for batch operations:
 
@@ -176,9 +176,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `.timeout(Duration)`
 - `.proxy(String)`
 
-## Intervals and Time Ranges
+## Intervals and time ranges
 
-### Chart Intervals
+### Chart intervals
 
 <!-- soothfast:bind finance_query::Interval -->
 When fetching chart data, choose an interval. This block runs as a
@@ -210,7 +210,7 @@ OneMinute.as_str() = "1m"
 OneDay.as_str()    = "1d"
 ```
 
-### Time Ranges
+### Time ranges
 
 <!-- soothfast:bind finance_query::TimeRange -->
 Time ranges span from a single day to the full available history. This block
@@ -244,11 +244,11 @@ OneMonth.as_str() = "1mo"
 Max.as_str()      = "max"
 ```
 
-### Interval and Range Compatibility
+### Interval and range compatibility
 
 Not all interval/range combinations are valid. Yahoo Finance enforces these restrictions:
 
-| Interval | Valid Ranges |
+| Interval | Valid ranges |
 |----------|--------------|
 | 1m, 5m | 1d, 5d (max 7 days of intraday data) |
 | 15m, 30m | 1d, 5d, 1mo (max ~60 days) |
@@ -274,7 +274,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Financial Statement Frequencies
+## Financial statement frequencies
 
 Financial statements take a frequency:
 
@@ -300,11 +300,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Dates and Timestamps
+## Dates and timestamps
 
 Dates are `YYYY-MM-DD` strings, such as the `from` and `to` bounds of a stock bar request. Instants are epoch integers: seconds for Yahoo option expirations and chart timestamps, and milliseconds where the field name says so, as in `timestamp_ms`.
 
-## Value Formatting
+## Value formatting
 
 `quote()` is generic over the output format, so you can choose the representation you want at call sites.
 
@@ -325,11 +325,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 For quote sub-modules (like `financial_data()` or `key_stats()`), the return type is still the Both format, so use `.raw` to access the numeric values.
 
-## Provider Configuration
+## Provider configuration
 
 Configure which data providers to use and how they're initialized.
 
-### Provider API Keys
+### Provider API keys
 
 API keys for each provider are read from environment variables:
 
@@ -349,7 +349,7 @@ export MASSIVE_API_KEY="your-massive-key"
 export FMP_API_KEY="your-fmp-key"
 ```
 
-### Provider Selection
+### Provider selection
 
 ```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers, Ticker};
@@ -376,7 +376,7 @@ To skip the default Yahoo session, name the providers to initialize with `provid
 
 See [Multi-Provider Architecture](providers/index.md) for the complete provider reference.
 
-### Keyed Provider Options
+### Keyed provider options
 
 `api_key(provider, key)` scopes a key to one `Providers` instance. Two options apply to that key:
 
@@ -419,9 +419,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Match Symbols to Regions"
+!!! tip "Match symbols to regions"
     - Use the `Region` enum when possible. It pairs the lang and region codes correctly.
     - Match symbols to regions. Use the regional settings that fit each symbol:
         - US stocks (`AAPL`, `MSFT`): `Region::UnitedStates`
@@ -465,7 +465,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-!!! tip "Configure Timeouts and Proxies"
+!!! tip "Configure timeouts and proxies"
     - Set timeouts to fit the network. The default is 30s; increase it for slow connections.
     - Share configuration. Create one config and reuse it across tickers.
     - Choose an interval that fits the analysis:
@@ -489,8 +489,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-## Next Steps
+## Next steps
 
-- [Getting Started](getting-started.md) - Feature flags and initial setup
+- [Getting started](getting-started.md) - Feature flags and initial setup
 - [Ticker API](ticker.md) - Full single-symbol API reference
 - [Batch Tickers](tickers.md) - Batch operations with shared configuration

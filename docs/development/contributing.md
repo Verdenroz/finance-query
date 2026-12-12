@@ -2,19 +2,19 @@
 
 Contributions to FinanceQuery are welcome.
 
-!!! warning "V1 (Python) is Not Maintained"
+!!! warning "V1 (Python) is not maintained"
 
     The legacy Python implementation in `/v1` is no longer actively maintained. All development focuses on the Rust library and server. The v1 source code, workflow, and documentation remain available for reference.
 
-## Setup and Workflow
+## Setup and workflow
 
 Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
 The library is split across workspace crates. The `finance-query` facade in `src/` owns the handles (`Ticker`, `Tickers`), the `finance` functions, the stream handles and the default provider registry (`src/providers/registry.rs`). `crates/base/` owns the models, the capability traits, dispatch (`ProviderSet`, `Routes`, health, retry), the shared provider kit and the two offline local providers. Every data source is its own crate under `crates/`, including Yahoo (`crates/yahoo/`, which depends on `crates/edgar/`), EDGAR and FRED. The server is in `server/src/` and the MCP server in `mcp/`.
 
-## Code Standards
+## Code standards
 
-### Write Idiomatic Rust
+### Write idiomatic Rust
 
 Use standard patterns and avoid unnecessary complexity:
 
@@ -33,7 +33,7 @@ pub async fn quote(&self) -> Result<Quote, Box<dyn std::error::Error>> {
 }
 ```
 
-### Document Public APIs
+### Document public APIs
 
 Add doc comments to public items:
 
@@ -54,9 +54,9 @@ pub async fn quote(&self) -> Result<Quote> {
 }
 ```
 
-## Testing Guidelines
+## Testing guidelines
 
-### Unit Tests
+### Unit tests
 
 Keep tests focused and fast:
 
@@ -73,7 +73,7 @@ async fn test_ticker_builder() {
 }
 ```
 
-### Integration Tests
+### Integration tests
 
 Mark network tests with `#[ignore]`:
 
@@ -89,7 +89,7 @@ async fn test_real_quote() {
 }
 ```
 
-### Doc Tests
+### Doc tests
 
 Use `no_run` for examples that require network access:
 
@@ -106,9 +106,9 @@ Use `no_run` for examples that require network access:
 /// ```
 ```
 
-## Common Tasks
+## Common tasks
 
-### Adding a New Endpoint
+### Adding a new endpoint
 
 Library side:
 
@@ -159,7 +159,7 @@ async fn get_options(
 .route("/v2/options/{symbol}", get(get_options))
 ```
 
-### Adding a Provider
+### Adding a provider
 
 Each provider is its own crate under `crates/<name>/`, holding the HTTP adapter (`src/adapters/<name>/`) and the bridge that implements the capability traits (`src/providers/<name>.rs`). The root `finance-query` only wires it in.
 
@@ -176,7 +176,7 @@ Each provider is its own crate under `crates/<name>/`, holding the HTTP adapter 
 5. If the provider has public configuration (`init`, `init_with`) or free functions, expose them from a `pub mod <name>` in `src/lib.rs` as a re-export from `finance_query_<name>::adapters::<name>`.
 6. Add a page under `docs/library/providers/` and list it in the nav in `soothfast.toml`.
 
-### Updating Dependencies
+### Updating dependencies
 
 Check for outdated dependencies:
 
@@ -186,7 +186,7 @@ cargo update
 make test-all  # Ensure everything still works
 ```
 
-## Getting Help
+## Getting help
 
 - Questions: open a GitHub Discussion
 - Bugs: open a GitHub Issue with reproduction steps

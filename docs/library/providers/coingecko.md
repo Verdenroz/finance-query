@@ -14,7 +14,7 @@ The `coingecko` module provides cryptocurrency market data via the CoinGecko pub
 use finance_query::coingecko;
 ```
 
-## Top Coins by Market Cap
+## Top coins by market cap
 
 ```rust no_run feature=coingecko covers=finance_query::de_crypto_coins
 use finance_query::coingecko;
@@ -40,7 +40,7 @@ Each call spends most of its time on the network round trip and little on parsin
 - `vs_currency`: quote currency, such as `"usd"`, `"eur"`, `"btc"` or `"eth"`.
 - `count`: number of coins to return (max 250).
 
-## Single Coin Lookup
+## Single coin lookup
 
 ```rust no_run feature=coingecko covers=finance_query::coingecko::CoinQuote
 use finance_query::coingecko;
@@ -72,7 +72,7 @@ CoinGecko IDs are lowercase, hyphenated names. Common examples:
 
 To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 
-## `CoinQuote` Fields
+## `CoinQuote` fields
 
 <!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
@@ -91,7 +91,7 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 
 <!-- /soothfast:bind -->
 
-## Price History (keyless `CHART` route)
+## Price history (keyless `CHART` route)
 
 Route `Capability::CHART` to CoinGecko and `CryptoCoin` serves OHLC history by
 coin id, without any API key:
@@ -124,11 +124,11 @@ Two properties of CoinGecko's public `/ohlc` endpoint carry through:
 The handle's id and quote currency are recombined as `"{id}-{vs}"` and split on
 the last hyphen, so hyphenated CoinGecko ids (`usd-coin`, `staked-ether`) work.
 
-## Rate Limits
+## Rate limits
 
 The CoinGecko free tier allows 30 requests per minute. The client enforces this: calls that would exceed the limit wait until the window resets.
 
-## Next Steps
+## Next steps
 
-- [Finance Module](../finance.md): Market-wide financial data
-- [Getting Started](../getting-started.md): Feature flag setup
+- [Finance module](../finance.md): market-wide financial data
+- [Getting started](../getting-started.md): feature flag setup

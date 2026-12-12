@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Yahoo Index Symbols
+## Yahoo index symbols
 
 Yahoo uses the caret-prefixed ticker form:
 
@@ -228,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `risk` takes no benchmark parameter. `beta` is always `None`, since indices
 have no natural benchmark to compare against.
 
-## `IndexQuote` Fields
+## `IndexQuote` fields
 
 <!-- soothfast:bind finance_query::IndexQuote -->
 
@@ -243,7 +243,7 @@ have no natural benchmark to compare against.
 
 <!-- /soothfast:bind -->
 
-## `Chart` Fields
+## `Chart` fields
 
 <!-- soothfast:bind finance_query::Chart -->
 
@@ -302,7 +302,7 @@ candles: 1
 close: 5123.45
 ```
 
-## `IndexConstituent` Fields
+## `IndexConstituent` fields
 
 <!-- soothfast:bind finance_query::IndexConstituent -->
 
@@ -319,7 +319,7 @@ close: 5123.45
 
 <!-- /soothfast:bind -->
 
-## `IndexConstituentChange` Fields
+## `IndexConstituentChange` fields
 
 <!-- soothfast:bind finance_query::IndexConstituentChange -->
 
@@ -336,9 +336,9 @@ close: 5123.45
 
 See [`Interval`](configuration.md) and [`TimeRange`](configuration.md) for available values.
 
-## See Also
+## See also
 
-- [Provider Configuration](providers/index.md): Routing capabilities to providers
+- [Providers overview](providers/index.md): routing capabilities to providers
 - [Wikipedia Provider](providers/wikipedia.md): keyless S&P 500 constituents
 - [FMP Provider](providers/fmp.md): constituents for all three major indices, plus constituent-change history
 - [Massive Provider](providers/massive.md): alternate index quote source
