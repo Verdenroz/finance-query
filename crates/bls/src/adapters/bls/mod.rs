@@ -263,7 +263,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::Bls);
                 assert!(context.contains("daily threshold"), "got {context}");
             }

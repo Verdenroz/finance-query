@@ -71,9 +71,11 @@ impl CftcClient {
             return Err(Self::map_error(status, &bytes, contract_code));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "cftc.commitments_of_traders".to_string(),
-            context: format!("unrecognised CFTC payload: {e}"),
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "cftc.commitments_of_traders",
+                format!("unrecognised CFTC payload: {e}"),
+            )
         })
     }
 
@@ -81,24 +83,17 @@ impl CftcClient {
         // Checked before the body: a throttled response carries no useful
         // explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return FinanceError::RateLimited {
-                provider: Some(Provider::Cftc),
-                retry_after: None,
-            };
+            return FinanceError::rate_limited(None).with_provider(Provider::Cftc);
         }
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Provider {
-                provider: Provider::Cftc,
-                context: format!("{contract_code}: {message}"),
-            };
+            return FinanceError::provider_error(
+                Provider::Cftc,
+                format!("{contract_code}: {message}"),
+            );
         }
-        FinanceError::ExternalApi {
-            provider: Some(Provider::Cftc),
-            service: None,
-            status: status.as_u16(),
-        }
+        FinanceError::external_api(status.as_u16()).with_provider(Provider::Cftc)
     }
 }
 

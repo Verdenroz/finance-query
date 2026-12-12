@@ -195,13 +195,13 @@ async fn simulate_bars<S: Strategy + 'static>(
     config: BacktestConfig,
 ) -> Result<BacktestResult, ServiceError> {
     if candles.len() > MAX_BACKTEST_BARS {
-        return Err(Box::new(FinanceError::InvalidParameter {
-            param: "range".into(),
-            reason: format!(
+        return Err(Box::new(FinanceError::invalid_parameter(
+            "range",
+            format!(
                 "{} bars exceeds the {MAX_BACKTEST_BARS}-bar backtest limit; use a coarser interval or shorter range",
                 candles.len()
             ),
-        }));
+        )));
     }
     let symbol = symbol.to_string();
     let joined = tokio::task::spawn_blocking(move || {
@@ -220,10 +220,10 @@ async fn simulate_bars<S: Strategy + 'static>(
 
 /// The caller named both a prebuilt strategy and a spec, or neither.
 pub fn needs_one_strategy() -> ServiceError {
-    Box::new(FinanceError::InvalidParameter {
-        param: "strategy, spec".into(),
-        reason: "give exactly one of `strategy` or `spec`".into(),
-    })
+    Box::new(FinanceError::invalid_parameter(
+        "strategy, spec",
+        "give exactly one of `strategy` or `spec`",
+    ))
 }
 
 /// Validate a caller-supplied spec against the default limits.
@@ -235,10 +235,10 @@ pub fn parse_spec(value: Value) -> Result<StrategySpec, ServiceError> {
 pub fn reject_strategy_knobs(set: &[&str]) -> Result<(), ServiceError> {
     match set.is_empty() {
         true => Ok(()),
-        false => Err(Box::new(FinanceError::InvalidParameter {
-            param: set.join(", "),
-            reason: "strategy-specific parameters cannot be combined with `spec`".into(),
-        })),
+        false => Err(Box::new(FinanceError::invalid_parameter(
+            set.join(", "),
+            "strategy-specific parameters cannot be combined with `spec`",
+        ))),
     }
 }
 

@@ -38,9 +38,11 @@ impl Lang {
                 region = Some(part.to_ascii_uppercase());
             }
         }
-        let primary = primary.ok_or_else(|| FinanceError::InvalidParameter {
-            param: "lang".into(),
-            reason: format!("'{tag}' is not a valid BCP 47 language tag"),
+        let primary = primary.ok_or_else(|| {
+            FinanceError::invalid_parameter(
+                "lang",
+                format!("'{tag}' is not a valid BCP 47 language tag"),
+            )
         })?;
         Ok(Self {
             primary,

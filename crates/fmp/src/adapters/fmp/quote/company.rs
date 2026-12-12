@@ -129,10 +129,10 @@ const MAX_DELISTED_CURSOR_BYTES: usize = 16 * 1024 * 1024;
 
 fn check_delisted_page(page: u32, limit: u32) -> Result<()> {
     if page >= MAX_DELISTED_PAGES || !(1..=MAX_DELISTED_PAGE_SIZE).contains(&limit) {
-        return Err(FinanceError::InvalidParameter {
-            param: "page/limit".into(),
-            reason: "page must be below 10000 and limit 1..=100".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "page/limit",
+            "page must be below 10000 and limit 1..=100",
+        ));
     }
     Ok(())
 }
@@ -159,10 +159,7 @@ async fn delisted_page(
     Vec<DelistedCompanyDTO>,
     Option<finance_query_base::PageCursor>,
 )> {
-    let invalid = || FinanceError::InvalidParameter {
-        param: "cursor".into(),
-        reason: "invalid FMP delisted continuation".into(),
-    };
+    let invalid = || FinanceError::invalid_parameter("cursor", "invalid FMP delisted continuation");
     let mut state = match cursor {
         Some(cursor) if cursor.target().len() <= MAX_DELISTED_CURSOR_BYTES => {
             serde_json::from_str::<DelistedCursor>(cursor.target()).map_err(|_| invalid())?
@@ -190,10 +187,10 @@ async fn delisted_page(
         advanced |= state.records.insert(cursor_fingerprint(row.as_bytes()));
     }
     if state.seen.contains(&hash) || !advanced {
-        return Err(FinanceError::ResponseStructure {
-            field: "pagination".into(),
-            context: "FMP repeated a delisted page".into(),
-        });
+        return Err(FinanceError::response_structure(
+            "pagination",
+            "FMP repeated a delisted page",
+        ));
     }
     state.seen.push(hash);
     state.page += 1;
@@ -232,10 +229,10 @@ pub(crate) async fn fetch_delisted_stocks_page_at(
     let client = crate::adapters::fmp::build_client()?;
     let rows = delisted_rows(&client, page, limit).await?;
     if rows.len() > limit as usize {
-        return Err(FinanceError::ResponseStructure {
-            field: "pagination".into(),
-            context: "FMP delisted page exceeds its requested limit".into(),
-        });
+        return Err(FinanceError::response_structure(
+            "pagination",
+            "FMP delisted page exceeds its requested limit",
+        ));
     }
     delisted_symbols(rows)
 }

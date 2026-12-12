@@ -12,10 +12,7 @@ use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
 fn structure_error(field: &str, context: impl ToString) -> FinanceError {
-    FinanceError::ResponseStructure {
-        field: field.to_string(),
-        context: context.to_string(),
-    }
+    FinanceError::response_structure(field.to_string(), context.to_string())
 }
 
 #[derive(Deserialize)]
@@ -76,16 +73,13 @@ fn upstream_error(error: &Value) -> FinanceError {
         code.as_str(),
         "badrequest" | "invalidargument" | "invalidrequest"
     ) {
-        return FinanceError::InvalidParameter {
-            param: "query".to_string(),
-            reason: format!("Yahoo Finance rejected the query: {error}"),
-        };
+        return FinanceError::invalid_parameter(
+            "query",
+            format!("Yahoo Finance rejected the query: {error}"),
+        );
     }
-    FinanceError::Server {
-        provider: Some(finance_query_base::Provider::Yahoo),
-        status: 502,
-        context: format!("Yahoo Finance error: {error}"),
-    }
+    FinanceError::server(502, format!("Yahoo Finance error: {error}"))
+        .with_provider(finance_query_base::Provider::Yahoo)
 }
 
 #[derive(Deserialize)]

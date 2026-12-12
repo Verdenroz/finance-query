@@ -171,30 +171,14 @@ impl EdgarClient {
 
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
-            403 => FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Edgar),
-                context: format!(
+            403 => FinanceError::authentication_failed(format!(
                     "EDGAR returned 403 Forbidden for {}. Ensure User-Agent includes a valid contact email.",
                     url
-                ),
-            },
-            404 => FinanceError::SymbolNotFound {
-                symbol: None,
-                context: format!("EDGAR resource not found: {}", url),
-            },
-            429 => FinanceError::RateLimited {
-                provider: Some(Provider::Edgar),
-                retry_after: Some(Duration::from_secs(1)),
-            },
-            status @ 500.. => FinanceError::Server {
-                provider: Some(Provider::Edgar),
-                status,
-                context: format!("EDGAR server error for {}", url),
-            },
-            _ => FinanceError::Provider {
-                provider: Provider::Edgar,
-                context: format!("unexpected status {} for {}", status, url),
-            },
+                )).with_provider(Provider::Edgar),
+            404 => FinanceError::not_found(format!("EDGAR resource not found: {}", url)),
+            429 => FinanceError::rate_limited(Some(Duration::from_secs(1))).with_provider(Provider::Edgar),
+            status @ 500.. => FinanceError::server(status, format!("EDGAR server error for {}", url)).with_provider(Provider::Edgar),
+            _ => FinanceError::provider_error(Provider::Edgar, format!("unexpected status {} for {}", status, url)),
         }
     }
 
@@ -223,12 +207,9 @@ impl EdgarClient {
         self.ensure_cik_map_loaded().await?;
         let cache = self.cik_cache.read().await;
         let map = cache.as_ref().unwrap();
-        map.get(&symbol.to_uppercase())
-            .copied()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: "Symbol not found in SEC EDGAR CIK database".to_string(),
-            })
+        map.get(&symbol.to_uppercase()).copied().ok_or_else(|| {
+            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
+        })
     }
 
     /// Ensure the CIK map is loaded (double-checked locking).

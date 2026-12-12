@@ -82,10 +82,10 @@ macro_rules! provider_singleton_state {
         ) -> $crate::error::Result<()> {
             let api_key = api_key.into();
             if api_key.trim().is_empty() {
-                return Err($crate::error::FinanceError::InvalidParameter {
-                    param: $provider_key.to_string(),
-                    reason: "API key must not be empty".to_string(),
-                });
+                return Err($crate::error::FinanceError::invalid_parameter(
+                    $provider_key.to_string(),
+                    "API key must not be empty",
+                ));
             }
             $static_name
                 .set($struct_name {
@@ -95,9 +95,11 @@ macro_rules! provider_singleton_state {
                         $crate::support::rate_limiter::RateLimiter::new($rate_const),
                     ),
                 })
-                .map_err(|_| $crate::error::FinanceError::InvalidParameter {
-                    param: $provider_key.to_string(),
-                    reason: $already_init_reason.to_string(),
+                .map_err(|_| {
+                    $crate::error::FinanceError::invalid_parameter(
+                        $provider_key.to_string(),
+                        $already_init_reason.to_string(),
+                    )
                 })
         }
 
@@ -163,10 +165,7 @@ macro_rules! provider_build_client {
                 });
             }
             let s = $static_name.get().ok_or_else(|| {
-                $crate::error::FinanceError::InvalidParameter {
-                    param: $provider_key.to_string(),
-                    reason: $env_missing_reason.to_string(),
-                }
+                $crate::error::FinanceError::invalid_parameter($provider_key.to_string(), $env_missing_reason.to_string())
             })?;
             <$builder>::new(&s.api_key)
                 .timeout(s.timeout)

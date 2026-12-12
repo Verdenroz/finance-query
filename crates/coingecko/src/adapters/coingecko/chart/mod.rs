@@ -44,12 +44,9 @@ pub(crate) fn split_chart_symbol(symbol: &str) -> Result<(String, String)> {
         .rsplit_once('-')
         .filter(|(id, vs)| !id.is_empty() && !vs.is_empty())
         .map(|(id, vs)| (id.to_ascii_lowercase(), vs.to_ascii_lowercase()))
-        .ok_or_else(|| FinanceError::InvalidParameter {
-            param: "symbol".to_string(),
-            reason: format!(
+        .ok_or_else(|| FinanceError::invalid_parameter("symbol", format!(
                 "CoinGecko charts need a '{{id}}-{{vs_currency}}' symbol (e.g. 'bitcoin-usd'), got '{symbol}'"
-            ),
-        })
+            )))
 }
 
 pub(crate) fn rows_to_candles(rows: Vec<OhlcRowDTO>) -> Vec<Candle> {

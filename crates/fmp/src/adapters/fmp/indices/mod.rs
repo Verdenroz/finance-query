@@ -147,12 +147,12 @@ pub async fn fetch_index_constituent_changes_response(
     let dtos = match index {
         MajorIndex::Sp500 => historical_sp500().await?,
         other => {
-            return Err(finance_query_base::error::FinanceError::InvalidParameter {
-                param: "index".into(),
-                reason: format!(
+            return Err(finance_query_base::error::FinanceError::invalid_parameter(
+                "index",
+                format!(
                     "FMP provides historical constituent changes for the S&P 500 only, not {other}"
                 ),
-            });
+            ));
         }
     };
     Ok(dtos

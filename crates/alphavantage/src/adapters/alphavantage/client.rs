@@ -79,37 +79,29 @@ pub(crate) struct AlphaVantageClient {
 impl AlphaVantageClient {
     fn check_error_payload(json: &Value, api_key: &str) -> Result<()> {
         if let Some(error_msg) = json.get("Error Message").and_then(|v| v.as_str()) {
-            return Err(FinanceError::InvalidParameter {
-                param: "function".to_string(),
-                reason: redact_key(error_msg, api_key),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "function",
+                redact_key(error_msg, api_key),
+            ));
         }
         if let Some(note) = json.get("Note").and_then(|v| v.as_str())
             && note.contains("call frequency")
         {
-            return Err(FinanceError::RateLimited {
-                provider: Some(Provider::AlphaVantage),
-                retry_after: Some(Duration::from_secs(60)),
-            });
+            return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                .with_provider(Provider::AlphaVantage));
         }
         if let Some(info) = json.get("Information").and_then(|v| v.as_str()) {
             if info.contains("rate limit") || info.contains("API call frequency") {
-                return Err(FinanceError::RateLimited {
-                    provider: Some(Provider::AlphaVantage),
-                    retry_after: Some(Duration::from_secs(60)),
-                });
+                return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::AlphaVantage));
             }
             let info = redact_key(info, api_key);
             if is_auth_error(&info.to_ascii_lowercase()) {
-                return Err(FinanceError::AuthenticationFailed {
-                    provider: Some(Provider::AlphaVantage),
-                    context: info,
-                });
+                return Err(
+                    FinanceError::authentication_failed(info).with_provider(Provider::AlphaVantage)
+                );
             }
-            return Err(FinanceError::Provider {
-                provider: Provider::AlphaVantage,
-                context: info,
-            });
+            return Err(FinanceError::provider_error(Provider::AlphaVantage, info));
         }
         Ok(())
     }
@@ -122,18 +114,16 @@ impl AlphaVantageClient {
         match status {
             StatusCode::OK => Ok(()),
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                Err(FinanceError::AuthenticationFailed { provider: Some(Provider::AlphaVantage),
-                    context: "Alpha Vantage API key invalid or missing. Call alphavantage::init(key) first.".to_string(),
-                })
+                Err(FinanceError::authentication_failed(
+                    "Alpha Vantage API key invalid or missing. Call alphavantage::init(key) first.",
+                )
+                .with_provider(Provider::AlphaVantage))
             }
-            StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited { provider: Some(Provider::AlphaVantage),
-                retry_after: Some(Duration::from_secs(60)),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::AlphaVantage),
- service: None,
-                status: s.as_u16(),
-            }),
+            StatusCode::TOO_MANY_REQUESTS => {
+                Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::AlphaVantage))
+            }
+            s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::AlphaVantage)),
         }
     }
 
@@ -168,9 +158,8 @@ impl AlphaVantageClient {
             Self::check_error_payload(payload, &self.api_key)?;
         }
 
-        let json = payload.ok_or_else(|| FinanceError::ResponseStructure {
-            field: "response".to_string(),
-            context: "Alpha Vantage returned invalid JSON".to_string(),
+        let json = payload.ok_or_else(|| {
+            FinanceError::response_structure("response", "Alpha Vantage returned invalid JSON")
         })?;
         Ok(json)
     }

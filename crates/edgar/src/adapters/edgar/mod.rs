@@ -168,10 +168,10 @@ impl EdgarOptions {
 /// Returns an error if EDGAR has already been initialized or the request rate is zero.
 pub fn init_with(options: EdgarOptions) -> Result<()> {
     if options.requests_per_minute == 0 {
-        return Err(FinanceError::InvalidParameter {
-            param: "requests_per_minute".to_string(),
-            reason: "limit must be positive".to_string(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "requests_per_minute",
+            "limit must be positive",
+        ));
     }
     let rate_per_sec = f64::from(options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE)) / 60.0;
     EDGAR_SINGLETON
@@ -182,10 +182,7 @@ pub fn init_with(options: EdgarOptions) -> Result<()> {
             rate_limiter: Arc::new(RateLimiter::new(rate_per_sec)),
             cik_cache: Arc::new(RwLock::new(None)),
         })
-        .map_err(|_| FinanceError::InvalidParameter {
-            param: "edgar".to_string(),
-            reason: "EDGAR client already initialized".to_string(),
-        })
+        .map_err(|_| FinanceError::invalid_parameter("edgar", "EDGAR client already initialized"))
 }
 
 /// Build a fresh [`EdgarClient`](client::EdgarClient) from the singleton's
@@ -207,13 +204,12 @@ fn build_client() -> Result<client::EdgarClient> {
             cik_cache: Arc::new(RwLock::new(None)),
         });
     }
-    let s = EDGAR_SINGLETON
-        .get()
-        .ok_or_else(|| FinanceError::InvalidParameter {
-            param: "edgar".to_string(),
-            reason: "EDGAR_EMAIL not set. Call edgar::init(email) or set EDGAR_EMAIL env var."
-                .to_string(),
-        })?;
+    let s = EDGAR_SINGLETON.get().ok_or_else(|| {
+        FinanceError::invalid_parameter(
+            "edgar",
+            "EDGAR_EMAIL not set. Call edgar::init(email) or set EDGAR_EMAIL env var.",
+        )
+    })?;
     let origin = finance_query_base::support::keys::scoped_key("edgar")
         .and_then(|scoped| scoped.base_url)
         .map(Arc::from);
@@ -239,12 +235,12 @@ fn accession_parts(accession_number: &str) -> Result<(String, String)> {
     let cik_part = digits.get(..10).unwrap_or("").trim_start_matches('0');
 
     if !well_formed || cik_part.is_empty() {
-        return Err(FinanceError::InvalidParameter {
-            param: "accession_number".to_string(),
-            reason: format!(
+        return Err(FinanceError::invalid_parameter(
+            "accession_number",
+            format!(
                 "'{accession_number}' is not an SEC accession number (expected 0000320193-26-000026)"
             ),
-        });
+        ));
     }
 
     Ok((cik_part.to_string(), digits))
@@ -358,10 +354,10 @@ pub async fn archive(url: &str) -> Result<Vec<u8>> {
     let origin =
         finance_query_base::support::keys::scoped_key("edgar").and_then(|scoped| scoped.base_url);
     if !is_archive_url(url, origin.as_deref()) {
-        return Err(FinanceError::InvalidParameter {
-            param: "url".to_string(),
-            reason: "must be an EDGAR archive, data.sec.gov or standard taxonomy URL".to_string(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "url",
+            "must be an EDGAR archive, data.sec.gov or standard taxonomy URL",
+        ));
     }
     build_client()?.get_document(url).await
 }

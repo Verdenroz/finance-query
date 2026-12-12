@@ -100,12 +100,12 @@ where
 {
     let (start, end) = parse_date_range(from, to)?;
     if (end - start).num_days() + 1 > max_days {
-        return Err(FinanceError::InvalidParameter {
-            param: "to".to_string(),
-            reason: format!(
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            format!(
                 "Nasdaq calendars are queried one day at a time; a range over {max_days} days is too broad"
             ),
-        });
+        ));
     }
 
     let days: Vec<String> = start
@@ -139,12 +139,12 @@ fn months_between(start: NaiveDate, end: NaiveDate, max_months: i64) -> Result<V
         + (end.month() as i64 - start.month() as i64)
         + 1;
     if months > max_months {
-        return Err(FinanceError::InvalidParameter {
-            param: "to".to_string(),
-            reason: format!(
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            format!(
                 "Nasdaq's IPO calendar is queried one month at a time; a range over {max_months} months is too broad"
             ),
-        });
+        ));
     }
 
     let mut out = Vec::new();

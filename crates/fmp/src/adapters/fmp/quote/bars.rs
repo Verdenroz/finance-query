@@ -28,23 +28,16 @@ struct WindowCursor {
 }
 
 fn invalid_cursor() -> FinanceError {
-    FinanceError::InvalidParameter {
-        param: "cursor".into(),
-        reason: "invalid FMP stock-bar continuation".into(),
-    }
+    FinanceError::invalid_parameter("cursor", "invalid FMP stock-bar continuation")
 }
 
 fn invalid_row(context: &str) -> FinanceError {
-    FinanceError::ResponseStructure {
-        field: "bars".into(),
-        context: format!("FMP returned {context}"),
-    }
+    FinanceError::response_structure("bars", format!("FMP returned {context}"))
 }
 
 fn parse_day(value: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| FinanceError::InvalidParameter {
-        param: "date".into(),
-        reason: format!("expected YYYY-MM-DD, got {value}"),
+    NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
+        FinanceError::invalid_parameter("date", format!("expected YYYY-MM-DD, got {value}"))
     })
 }
 
@@ -188,10 +181,10 @@ pub(crate) async fn fetch_stock_bars_page(
     cursor: Option<&PageCursor>,
 ) -> Result<ProviderPage<StockBar>> {
     if !request.split_adjusted() {
-        return Err(FinanceError::InvalidParameter {
-            param: "adjustment".into(),
-            reason: "FMP serves only split-adjusted stock bars".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "adjustment",
+            "FMP serves only split-adjusted stock bars",
+        ));
     }
     let from = parse_day(&request.from)?;
     let to = parse_day(&request.to)?;

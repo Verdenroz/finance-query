@@ -28,10 +28,10 @@ fn parse_exchange_rate(
     to_currency: &str,
 ) -> Result<ExchangeRateDTO> {
     let rate = json.get("Realtime Currency Exchange Rate").ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "Realtime Currency Exchange Rate".to_string(),
-            context: "Missing exchange rate data in response".to_string(),
-        }
+        FinanceError::response_structure(
+            "Realtime Currency Exchange Rate",
+            "Missing exchange rate data in response",
+        )
     })?;
 
     Ok(ExchangeRateDTO {

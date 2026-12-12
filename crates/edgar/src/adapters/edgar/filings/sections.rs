@@ -152,17 +152,18 @@ pub async fn fetch_filing_sections_response(
         FilingSectionForm::TenK => ("10-K", &*TEN_K_ITEM),
         FilingSectionForm::EightK => ("8-K", &*EIGHT_K_ITEM),
         other => {
-            return Err(FinanceError::InvalidParameter {
-                param: "form".to_string(),
-                reason: format!("filing sections are not available for {other:?}"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "form",
+                format!("filing sections are not available for {other:?}"),
+            ));
         }
     };
-    let filename =
-        primary_document_name(&index).ok_or_else(|| FinanceError::ResponseStructure {
-            field: "directory.item".to_string(),
-            context: format!("no primary {form_str} document found for {accession_number}"),
-        })?;
+    let filename = primary_document_name(&index).ok_or_else(|| {
+        FinanceError::response_structure(
+            "directory.item",
+            format!("no primary {form_str} document found for {accession_number}"),
+        )
+    })?;
 
     let (cik, accession_no_dashes) = accession_parts(accession_number)?;
     let url =
