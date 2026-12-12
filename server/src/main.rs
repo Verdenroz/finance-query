@@ -9,7 +9,7 @@ use finance_query_server::{
     cache::Cache,
     graphql, metrics,
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
-    rejections::json_rejections,
+    rejections::{json_rejections, not_found},
 };
 use std::net::{IpAddr, SocketAddr};
 use tower_http::cors::CorsLayer;
@@ -122,6 +122,16 @@ fn announce(base_url: &str) {
     let _ = stdout.flush();
 }
 
+fn api_router() -> Router {
+    Router::new()
+        // Nest all API routes under /v2
+        .nest(
+            "/v2",
+            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
+        )
+        .fallback(not_found)
+}
+
 async fn create_app() -> Router {
     // Initialize Redis cache (optional - falls back gracefully if not configured)
     let redis_url = std::env::var("REDIS_URL").ok();
@@ -178,12 +188,7 @@ async fn create_app() -> Router {
         .allow_headers(tower_http::cors::Any);
 
     // Build router with routes
-    Router::new()
-        // Nest all API routes under /v2
-        .nest(
-            "/v2",
-            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
-        )
+    api_router()
         // GraphQL endpoints at root (not under /v2 — different versioning story)
         .merge(graphql::graphql_routes(schema.clone()))
         .layer(Extension(schema))
@@ -284,28 +289,42 @@ mod tests {
         assert_eq!(reachable_url(addr), "http://[::1]:54321");
     }
 
-    #[tokio::test]
-    async fn an_unknown_v2_route_is_a_json_404() {
+    async fn get(uri: &str, method: &str) -> axum::response::Response {
         use axum::{body::Body, http::Request};
         use tower::ServiceExt;
 
-        let app = Router::new().nest(
-            "/v2",
-            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
-        );
-        let res = app
+        api_router()
             .oneshot(
-                Request::get("/v2/nope")
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
                     .body(Body::empty())
                     .expect("request builds"),
             )
             .await
-            .expect("router responds");
-        assert_eq!(res.status(), 404);
+            .expect("router responds")
+    }
+
+    async fn assert_json_envelope(res: axum::response::Response, status: u16) {
+        assert_eq!(res.status(), status);
         let body = axum::body::to_bytes(res.into_body(), usize::MAX)
             .await
             .expect("body reads");
         let json: serde_json::Value = serde_json::from_slice(&body).expect("json body");
-        assert_eq!(json["status"], 404);
+        assert_eq!(json["status"], status);
+    }
+
+    #[tokio::test]
+    async fn unknown_v2_paths_are_a_json_404() {
+        for uri in ["/v2/nope", "/v2/", "/nope"] {
+            assert_json_envelope(get(uri, "GET").await, 404).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_wrong_method_is_a_json_405_keeping_allow() {
+        let res = get("/v2/screeners/custom", "GET").await;
+        assert_eq!(res.headers()["allow"], "POST");
+        assert_json_envelope(res, 405).await;
     }
 }

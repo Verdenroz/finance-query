@@ -328,5 +328,5 @@ pub(crate) fn api_routes() -> Router {
         // GET /v2/metrics - Prometheus metrics endpoint
         .route("/metrics", get(system::get_metrics))
         // A nested router without its own fallback bypasses its layers on a miss.
-        .fallback(|| async { axum::http::StatusCode::NOT_FOUND })
+        .fallback(finance_query_server::rejections::not_found)
 }

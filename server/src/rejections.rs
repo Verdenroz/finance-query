@@ -40,6 +40,16 @@ fn is_bodiless_routing_miss(response: &Response) -> bool {
     ) && !response.headers().contains_key(header::CONTENT_TYPE)
 }
 
+/// Fallback for a path no route matches.
+pub async fn not_found() -> Response {
+    let status = StatusCode::NOT_FOUND;
+    let error = ApiError {
+        error: "Not Found".to_string(),
+        status: status.as_u16(),
+    };
+    (status, Json(error)).into_response()
+}
+
 /// Converts plain-text 400/413/415/422 responses and bodiless 404/405
 /// responses into `{"error", "status"}` JSON, keeping the status and message.
 /// JSON responses and the WebSocket upgrade routes pass through untouched.
