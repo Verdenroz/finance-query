@@ -366,11 +366,11 @@ pub const GQL_OPTIONS_VALID_FIELDS: &[&str] = &["expirationDates", "strikes", "c
 pub const OPTIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "calls",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
     (
         "puts",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
 ];
 

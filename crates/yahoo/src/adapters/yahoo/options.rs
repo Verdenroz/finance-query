@@ -81,7 +81,7 @@ impl ContractDto {
             currency: c.currency,
             last_price: c.last_price,
             change: c.change,
-            percent_change: c.percent_change,
+            change_percent: c.percent_change,
             volume: c.volume,
             open_interest: c.open_interest,
             bid: c.bid,

@@ -2377,7 +2377,7 @@ type GqlOptionContract {
 	currency: String
 	lastPrice: Float
 	change: Float
-	percentChange: Float
+	changePercent: Float
 	volume: Float
 	openInterest: Float
 	bid: Float
