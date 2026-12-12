@@ -32,40 +32,16 @@ pub(crate) fn quote_to_canonical(
     use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
     let q = quotes.first();
     let price = init!(Price {
-        regular_market_price: q.and_then(|q| q.price).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change_percent: q.and_then(|q| q.changes_percentage).map(|v| {
-            FormattedValue {
-                raw: Some(v),
-                fmt: None,
-                long_fmt: None,
-            }
-        }),
-        regular_market_volume: q.and_then(|q| q.volume).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_high: q.and_then(|q| q.day_high).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_low: q.and_then(|q| q.day_low).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_price: q.and_then(|q| q.price).map(|v| FormattedValue::new(v)),
+        regular_market_change_percent: q
+            .and_then(|q| q.changes_percentage)
+            .map(|v| { FormattedValue::new(v) }),
+        regular_market_volume: q.and_then(|q| q.volume).map(|v| FormattedValue::new(v)),
+        regular_market_day_high: q.and_then(|q| q.day_high).map(|v| FormattedValue::new(v)),
+        regular_market_day_low: q.and_then(|q| q.day_low).map(|v| FormattedValue::new(v)),
         market_cap: q
             .and_then(|q| q.market_cap.map(|v| v as i64))
-            .map(|v| FormattedValue {
-                raw: Some(v),
-                fmt: None,
-                long_fmt: None,
-            }),
+            .map(|v| FormattedValue::new(v)),
         exchange: q.and_then(|q| q.exchange.clone()),
         ..Default::default()
     });

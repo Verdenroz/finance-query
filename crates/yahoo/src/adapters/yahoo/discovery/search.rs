@@ -31,23 +31,21 @@ pub(crate) async fn fetch_bytes(
 
     info!(target: log_target!(), "Searching for: {} (options: {:?})", query, options);
 
-    let quotes_count = options.quotes_count.to_string();
-    let news_count = options.news_count.to_string();
-    let fuzzy = options.enable_fuzzy_query.to_string();
-    let logo = options.enable_logo_url.to_string();
-    let research = options.enable_research_reports.to_string();
-    let cultural = options.enable_cultural_assets.to_string();
-    let recommend = options.recommend_count.to_string();
+    let quotes_count = options.get_quotes_count().to_string();
+    let news_count = options.get_news_count().to_string();
+    let fuzzy = options.get_enable_fuzzy_query().to_string();
+    let logo = options.get_enable_logo_url().to_string();
+    let research = options.get_enable_research_reports().to_string();
+    let cultural = options.get_enable_cultural_assets().to_string();
+    let recommend = options.get_recommend_count().to_string();
 
     // Use provided regions's lang/code or fall back to client config
     let lang = options
-        .region
-        .as_ref()
+        .get_region()
         .map(|c| c.lang().to_string())
         .unwrap_or_else(|| client.config().lang.clone());
     let region = options
-        .region
-        .as_ref()
+        .get_region()
         .map(|c| c.region().to_string())
         .unwrap_or_else(|| client.config().region.clone());
 
