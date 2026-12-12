@@ -4,6 +4,7 @@
 //! is the default implementation, with additional providers (e.g. Massive)
 //! supported through the same abstraction.
 
+use crate::error::Result;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -12,7 +13,7 @@ use std::time::Duration;
 use futures::stream::Stream;
 
 use super::handle::SourceStream;
-use super::source::{ReconnectConfig, StreamResult, StreamSource};
+use super::source::{ReconnectConfig, StreamSource};
 use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 
@@ -79,7 +80,7 @@ impl PriceStream {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn subscribe<S, I>(symbols: I) -> StreamResult<Self>
+    pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -101,7 +102,7 @@ impl PriceStream {
         source: Arc<dyn StreamSource<PriceUpdate>>,
         symbols: I,
         reconnect: ReconnectConfig,
-    ) -> StreamResult<Self>
+    ) -> Result<Self>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,

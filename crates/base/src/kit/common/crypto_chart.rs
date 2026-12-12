@@ -42,8 +42,8 @@ pub fn crypto_chart(
             first_trade_date: candles.first().map(|c| c.timestamp),
             regular_market_time: candles.last().map(|c| c.timestamp),
             regular_market_price: candles.last().map(|c| c.close),
-            data_granularity: interval.map(|i| i.as_str().to_string()),
-            range: range.map(|r| r.as_str().to_string()),
+            data_granularity: interval,
+            range: range,
             provider_id: Some(exchange.provider),
             ..Default::default()
         }),

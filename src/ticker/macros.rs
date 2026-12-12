@@ -1,5 +1,4 @@
 //! Macros for generating quote summary accessor methods.
-#![allow(missing_docs)]
 
 macro_rules! define_quote_accessors {
     (

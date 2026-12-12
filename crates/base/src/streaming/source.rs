@@ -13,15 +13,12 @@ use std::time::Duration;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot, watch};
 use tracing::{error, info};
 
-use crate::error::FinanceError;
-
-/// Result type for streaming operations
-pub type StreamResult<T> = std::result::Result<T, FinanceError>;
+use crate::error::{FinanceError, Result};
 
 /// Tells the caller starting a stream that its first session connected.
 #[doc(hidden)]
 pub struct Ready {
-    first: Option<oneshot::Sender<StreamResult<()>>>,
+    first: Option<oneshot::Sender<Result<()>>>,
     permanent: bool,
     last_error: watch::Sender<Option<String>>,
 }
@@ -89,7 +86,7 @@ where
         broadcast_tx: &broadcast::Sender<T>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()>;
+    ) -> Result<()>;
 }
 
 /// Exponential-backoff-with-jitter configuration for [`run_stream_loop`]'s
@@ -197,9 +194,9 @@ pub async fn run_stream_loop<T>(
     broadcast_tx: broadcast::Sender<T>,
     mut command_rx: mpsc::Receiver<StreamCommand>,
     reconnect: ReconnectConfig,
-    first_session: oneshot::Sender<StreamResult<()>>,
+    first_session: oneshot::Sender<Result<()>>,
     last_error: watch::Sender<Option<String>>,
-) -> StreamResult<()>
+) -> Result<()>
 where
     T: Clone + Send + 'static,
 {
@@ -327,7 +324,7 @@ mod tests {
         source: Arc<dyn StreamSource<PriceUpdate>>,
         symbols: I,
         reconnect: ReconnectConfig,
-    ) -> StreamResult<SourceStream<PriceUpdate>>
+    ) -> Result<SourceStream<PriceUpdate>>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -357,7 +354,7 @@ mod tests {
             broadcast_tx: &broadcast::Sender<PriceUpdate>,
             command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
             let subs: Vec<String> = subscriptions.read().await.iter().cloned().collect();
             for sym in subs {
@@ -434,7 +431,7 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
             Err(FinanceError::Stream {
                 kind: StreamErrorKind::Connect,
@@ -459,7 +456,7 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
             tokio::time::sleep(Duration::from_millis(20)).await;
             Err(FinanceError::Stream {
@@ -497,7 +494,7 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             if self.attempts.fetch_add(1, Ordering::SeqCst) + 1 >= self.connects_on {
                 ready.signal();
                 command_rx.recv().await;
@@ -589,7 +586,7 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             _ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             std::future::pending().await
         }
     }

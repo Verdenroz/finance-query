@@ -50,7 +50,8 @@ pub struct TopHoldings {
 
     /// Bond holdings metrics
     #[serde(default)]
-    pub bond_holdings: Option<serde_json::Value>,
+    #[cfg_attr(feature = "dataframe", dataframe(flatten))]
+    pub bond_holdings: Option<BondHoldings>,
 
     /// Bond credit ratings distribution
     #[serde(default)]
@@ -124,6 +125,38 @@ pub struct EquityHoldings {
     /// Price to cash flow ratio
     #[serde(default)]
     pub price_to_cashflow: Option<FormattedValue<f64>>,
+}
+
+/// Bond holdings metrics
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct BondHoldings {
+    /// Average credit quality
+    #[serde(default)]
+    pub credit_quality: Option<FormattedValue<f64>>,
+
+    /// Category average credit quality
+    #[serde(default)]
+    pub credit_quality_cat: Option<FormattedValue<f64>>,
+
+    /// Average duration in years
+    #[serde(default)]
+    pub duration: Option<FormattedValue<f64>>,
+
+    /// Category average duration in years
+    #[serde(default)]
+    pub duration_cat: Option<FormattedValue<f64>>,
+
+    /// Average maturity in years
+    #[serde(default)]
+    pub maturity: Option<FormattedValue<f64>>,
+
+    /// Category average maturity in years
+    #[serde(default)]
+    pub maturity_cat: Option<FormattedValue<f64>>,
 }
 
 /// Bond rating distribution

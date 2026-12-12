@@ -41,7 +41,7 @@ use client::FredClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
 use finance_query_base::support::rate_limiter::RateLimiter;
-use finance_query_base::support::singleton::provider_singleton_state;
+use finance_query_base::support::singleton::{InitOptions, provider_singleton_state};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -74,12 +74,16 @@ provider_singleton_state!(
 ///
 /// Returns [`FinanceError::InvalidParameter`] if already initialized.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
-    init_with_timeout(api_key, Duration::from_secs(30))
+    init_with(api_key, InitOptions::default())
 }
 
-/// Initialize the FRED client with a custom timeout.
-pub fn init_with_timeout(api_key: impl Into<String>, timeout: Duration) -> Result<()> {
-    set_singleton(api_key, timeout)
+/// Initialize the global client with an API key and custom settings.
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
+    set_singleton(api_key, options.request_timeout())
 }
 
 /// Fetch all observations for a FRED data series.

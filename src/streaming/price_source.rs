@@ -1,8 +1,9 @@
+use crate::error::Result;
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::client::{PriceStream, RECONNECT_BACKOFF_SECS};
-use super::source::{ReconnectConfig, StreamResult, StreamSource};
+use super::source::{ReconnectConfig, StreamSource};
 use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 
@@ -100,7 +101,7 @@ impl PriceStreamBuilder {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn build(self) -> StreamResult<PriceStream> {
+    pub async fn build(self) -> Result<PriceStream> {
         let source: Arc<dyn StreamSource<PriceUpdate>> = match self.source {
             PriceSource::Yahoo => Arc::new(YahooStreamSource),
             #[cfg(feature = "massive")]

@@ -63,7 +63,7 @@ SearchOptions methods:
 - `.enable_research_reports(bool)` - Include research reports (default: false)
 - `.enable_cultural_assets(bool)` - Include cultural assets (default: false)
 - `.recommend_count(u32)` - Number of recommendations (default: 5)
-- `.region(Region)` - Search region (default: US)
+- `.region(Region)` - Search region (default: the client's region)
 
 <!-- /soothfast:bind -->
 
@@ -503,11 +503,11 @@ Available `Sector` variants:
 Get detailed industry data:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{Industry, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let semiconductors = finance::industry("semiconductors").await?;
+    let semiconductors = finance::industry(Industry::Semiconductors).await?;
 
     println!("Industry: {}", semiconductors.name);
     if let Some(overview) = &semiconductors.overview {
@@ -628,7 +628,7 @@ use finance_query::finance;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get the latest transcript
-    let latest = finance::earnings_transcript("AAPL", None, None).await?;
+    let latest = finance::yahoo_transcript("AAPL", None, None).await?;
     println!("Quarter: {} {}", latest.quarter(), latest.year());
     println!(
         "Speakers: {}",
@@ -636,15 +636,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Get specific quarter
-    let q4_2024 = finance::earnings_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+    let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
     println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
 
     // Get all available transcripts
-    let all = finance::earnings_transcripts("MSFT", None).await?;
+    let all = finance::yahoo_transcripts("MSFT", None).await?;
     println!("Found {} transcripts", all.len());
 
     // Get only recent transcripts
-    let recent = finance::earnings_transcripts("NVDA", Some(5)).await?;
+    let recent = finance::yahoo_transcripts("NVDA", Some(5)).await?;
     for t in &recent {
         println!(
             "{}: {} {}",
@@ -695,7 +695,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Aggregate sentiment across a whole earnings call, length-weighted:
-    let transcript = finance::earnings_transcript("AAPL", None, None).await?;
+    let transcript = finance::yahoo_transcript("AAPL", None, None).await?;
     let overall = transcript.overall_sentiment();
     assert!(matches!(
         overall.label,

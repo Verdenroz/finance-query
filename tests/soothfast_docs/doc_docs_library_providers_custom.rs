@@ -2,10 +2,10 @@
 // source: docs/library/providers/custom.md
 #![allow(unused)]
 
-// line 22: compile-only (no_run)
+// line 24: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_22() {
+fn doc_block_line_24() {
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -63,10 +63,10 @@ fn doc_block_line_22() {
     }
 }
 
-// line 99: compile-only (no_run)
+// line 101: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_99() {
+fn doc_block_line_101() {
     use finance_query::{
         FinanceError, ForexProvider, ForexQuote, Provider, ProviderCore, ProviderOptions, Result,
         async_trait, init,
@@ -86,6 +86,7 @@ fn doc_block_line_99() {
             let options = ProviderOptions::current(self.id());
             let Some(key) = options.api_key else {
                 return Err(FinanceError::AuthenticationFailed {
+                    provider: Some(self.id()),
                     context: "the desk needs an API key".to_string(),
                 });
             };

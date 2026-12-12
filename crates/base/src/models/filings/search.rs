@@ -30,11 +30,11 @@ impl EdgarSearchResults {
     ///
     /// ```no_run
     /// # #[cfg(feature = "dataframe")]
-    /// # use finance_query::edgar;
+    /// # use finance_query::{FilingSearchFilters, edgar};
     /// # #[cfg(feature = "dataframe")]
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// # edgar::init("user@example.com")?;
-    /// let results = edgar::search("revenue", Some(&["10-K"]), None, None, None, Some(100)).await?;
+    /// let results = edgar::search("revenue", &FilingSearchFilters::default().forms(["10-K"]).limit(100)).await?;
     /// let df = results.to_dataframe()?;
     /// println!("Search results DataFrame: {:?}", df);
     /// # Ok(())

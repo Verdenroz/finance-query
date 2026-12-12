@@ -30,6 +30,7 @@ pub fn http_client(
 /// HTTP 429, honouring the provider's `Retry-After` and defaulting to a minute.
 pub fn rate_limited(headers: &reqwest::header::HeaderMap) -> crate::FinanceError {
     crate::FinanceError::RateLimited {
+        provider: None,
         retry_after: retry_after_at(headers, chrono::Utc::now()).or(Some(Duration::from_secs(60))),
     }
 }
@@ -87,7 +88,10 @@ pub fn transport_error(
     use crate::error::FinanceError;
 
     if error.is_timeout() {
-        return FinanceError::Timeout { timeout };
+        return FinanceError::Timeout {
+            provider: Some(provider),
+            timeout,
+        };
     }
     FinanceError::Network { provider }
 }
@@ -120,7 +124,7 @@ mod tests {
     #[test]
     fn rate_limited_reads_retry_after_seconds_and_http_dates() {
         let delay = |headers: &reqwest::header::HeaderMap| match rate_limited(headers) {
-            crate::FinanceError::RateLimited { retry_after } => retry_after,
+            crate::FinanceError::RateLimited { retry_after, .. } => retry_after,
             other => panic!("unexpected {other:?}"),
         };
         let mut headers = reqwest::header::HeaderMap::new();

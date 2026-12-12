@@ -98,7 +98,8 @@ pub mod alphavantage {
     pub use finance_query_alphavantage::adapters::alphavantage::api::{
         earnings_calendar, ipo_calendar,
     };
-    pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with_timeout};
+    pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with};
+    pub use finance_query_base::support::singleton::InitOptions;
 }
 
 #[cfg(feature = "fmp")]
@@ -109,12 +110,13 @@ pub mod fmp {
     //! Quotes, charts, fundamentals, corporate, and research data are served
     //! through [`Providers`](crate::Providers); the adapter's raw response
     //! types stay internal.
-    pub use crate::models::corporate::insider_trade::InsiderTransaction;
+    pub use crate::models::corporate::insider_trade::FmpInsiderTransaction;
     pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
+    pub use finance_query_base::support::singleton::InitOptions;
     pub use finance_query_fmp::adapters::fmp::api::{
         analyst_estimates, analyst_recommendations, insider_trading,
     };
-    pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
+    pub use finance_query_fmp::adapters::fmp::{init, init_with};
 }
 
 #[cfg(feature = "massive")]
@@ -126,7 +128,8 @@ pub mod massive {
     //! Massive's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use finance_query_massive::adapters::massive::{init, init_with_timeout};
+    pub use finance_query_base::support::singleton::InitOptions;
+    pub use finance_query_massive::adapters::massive::{init, init_with};
 }
 
 #[cfg(feature = "fred")]
@@ -134,9 +137,10 @@ pub mod fred {
     //! FRED economic data API (requires `fred` feature).
     //!
     //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
-    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
+    pub use crate::models::economic::{MacroSeries, TreasuryYield};
+    pub use finance_query_base::support::singleton::InitOptions;
     pub use finance_query_fred::adapters::fred::{
-        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
+        init, init_with, release_dates, series, treasury_yields,
     };
 }
 
@@ -148,8 +152,6 @@ pub mod coingecko {
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
     //! [`crypto_global`](crate::domains::Market::crypto_global) reach the same
     //! data through provider routing when other CRYPTO providers are configured.
-    pub use crate::models::crypto::{GlobalCryptoStats, TrendingCoin};
-    pub use crate::models::discovery::reference::SymbolMatch;
     pub use finance_query_coingecko::adapters::coingecko::{
         CoinQuote, coin, coins, fetch_crypto_global_response as global,
         fetch_crypto_trending_response as trending, fetch_symbol_search_response as search,
@@ -163,7 +165,6 @@ pub mod gdelt {
     //! Keyless shortcut for callers that want GDELT specifically;
     //! [`Ticker::news`](crate::Ticker::news) reaches the same data through
     //! `Capability::CORPORATE` when GDELT is routed.
-    pub use crate::models::corporate::news::News;
     pub use finance_query_gdelt::adapters::gdelt::fetch_news_response as news;
 }
 
@@ -174,7 +175,6 @@ pub mod cftc {
     //! Keyless shortcut;
     //! [`FuturesContract::commitments_of_traders`](crate::FuturesContract::commitments_of_traders)
     //! reaches the same data through `Capability::FUTURES` when CFTC is routed.
-    pub use crate::models::futures::cot::{CommitmentsOfTraders, CotObservation};
     pub use finance_query_cftc::adapters::cftc::fetch_commitments_of_traders_response as commitments_of_traders;
 }
 
@@ -236,9 +236,7 @@ pub mod defillama {
     //! # }
     //! ```
 
-    pub use crate::models::crypto::defi::{
-        ChainAllocation, ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint,
-    };
+    pub use crate::models::crypto::defi::{ChainAllocation, ChainTvl, StablecoinSupply};
     pub use finance_query_defillama::adapters::defillama::api::{chains, stablecoins};
 }
 
@@ -268,7 +266,7 @@ pub use providers::{
 };
 pub use providers::{
     Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, SortType, StockBarsRequest, StockListingRequest,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 
@@ -388,9 +386,15 @@ pub use models::{
     market::currencies::Currency,
     market::exchanges::Exchange,
     market::hours::MarketHours,
-    market::industries::IndustryData,
+    market::industries::{
+        BenchmarkPerformance, GrowthCompany, IndustryCompany, IndustryData, IndustryOverview,
+        IndustryPerformance, IndustryResearchReport, PerformingCompany,
+    },
     market::market_summary::MarketSummaryQuote,
-    market::sectors::SectorData,
+    market::sectors::{
+        SectorCompany, SectorData, SectorEtf, SectorIndustry, SectorMutualFund, SectorOverview,
+        SectorResearchReport, SectorReturns,
+    },
     options::Options,
     quote::Quote,
     sentiment::{FearAndGreed, FearGreedLabel, SymbolSentiment},
@@ -429,8 +433,8 @@ pub use models::{
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
-        ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
-        ThumbnailResolution,
+        NewsThumbnail, ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote,
+        SearchQuotes, ThumbnailResolution,
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
@@ -486,8 +490,9 @@ pub use finance_query_base::prelude;
 /// The polars version used in this crate's public signatures.
 ///
 /// Use it to name polars types in code that touches this crate's signatures.
-/// It enables only `lazy`, `polars-ops`, `fmt` and `dtype-struct`, so add
-/// `polars` with `default-features = false` and the features you need
+/// It enables `lazy`, `polars-ops`, `fmt`, `dtype-struct`, `dtype-datetime`,
+/// `dtype-date`, `dtype-categorical`, `dtype-u8`, `timezones` and `streaming`,
+/// so add `polars` with `default-features = false` and the features you need
 /// (for example `csv` or `parquet`) to your own dependencies. polars is
 /// bumped only in a semver-major release of finance-query.
 #[cfg(feature = "dataframe")]
@@ -552,6 +557,7 @@ const _: () = {
 };
 
 #[cfg(all(feature = "fuzzing", feature = "housetrades"))]
+#[doc(hidden)]
 pub use finance_query_congress::adapters::housetrades::fuzz::{
     __fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted,
 };

@@ -80,7 +80,10 @@ impl FredClient {
             .map(|message| redact_key(&message, api_key))
             .unwrap_or_else(|| format!("FRED returned HTTP {status}"));
         if is_auth_error(&message.to_ascii_lowercase()) {
-            return FinanceError::AuthenticationFailed { context: message };
+            return FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Fred),
+                context: message,
+            };
         }
         match status {
             StatusCode::BAD_REQUEST => FinanceError::InvalidParameter {
@@ -88,12 +91,17 @@ impl FredClient {
                 reason: message,
             },
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                FinanceError::AuthenticationFailed { context: message }
+                FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::Fred),
+                    context: message,
+                }
             }
             StatusCode::TOO_MANY_REQUESTS | StatusCode::LOCKED => FinanceError::RateLimited {
+                provider: Some(Provider::Fred),
                 retry_after: Some(Duration::from_secs(60)),
             },
             s if s.is_server_error() => FinanceError::Server {
+                provider: Some(Provider::Fred),
                 status: s.as_u16(),
                 context: message,
             },

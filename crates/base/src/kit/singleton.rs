@@ -2,13 +2,51 @@
 //! singletons (Alpha Vantage, FMP, Massive, FRED).
 //!
 //! Each of those adapters stores `{api_key, timeout, limiter}` in a
-//! `OnceLock` set exactly once (via `init`/`init_with_timeout`), and builds a
+//! `OnceLock` set exactly once (via `init`/`init_with`), and builds a
 //! fresh `reqwest`-backed client per call by reading that state back out
 //! (`reqwest::Client` is runtime-bound, so it can't itself be cached in the
 //! singleton — see the FRED/EDGAR module docs for the full rationale). These
 //! macros generate the identical boilerplate; the public `init`/
-//! `init_with_timeout` functions (and their doc comments) stay hand-written
+//! `init_with` functions (and their doc comments) stay hand-written
 //! at each call site since their docs genuinely differ per provider.
+
+use std::time::Duration;
+
+/// Settings for the keyed providers' `init_with` functions.
+///
+/// The default is a 30 second request timeout.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct InitOptions {
+    timeout: Duration,
+}
+
+impl InitOptions {
+    /// Options with every setting at its default.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// HTTP request timeout.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// The configured request timeout.
+    #[doc(hidden)]
+    pub fn request_timeout(&self) -> Duration {
+        self.timeout
+    }
+}
+
+impl Default for InitOptions {
+    fn default() -> Self {
+        Self {
+            timeout: Duration::from_secs(30),
+        }
+    }
+}
 
 /// Generates the `{name}` singleton struct, its `OnceLock` static, and a
 /// private `set_singleton` helper that stores the API key/timeout/rate
@@ -16,7 +54,7 @@
 /// `FinanceError::InvalidParameter` "already initialized" error.
 ///
 /// Call `set_singleton(api_key, timeout)` from the provider's own
-/// `init_with_timeout` to keep that function's public doc comment
+/// `init_with` to keep that function's public doc comment
 /// hand-written and provider-specific.
 #[macro_export]
 #[doc(hidden)]
@@ -65,7 +103,7 @@ macro_rules! provider_singleton_state {
 
         /// The shared rate limiter backing this provider's singleton, for
         /// health/budget introspection. `None` before `init`/
-        /// `init_with_timeout` has been called.
+        /// `init_with` has been called.
         pub(crate) fn rate_limiter()
         -> ::std::option::Option<::std::sync::Arc<$crate::support::rate_limiter::RateLimiter>> {
             $static_name
@@ -80,7 +118,7 @@ macro_rules! provider_singleton_state {
 ///
 /// `build_client()` resolves the key in order: a key scoped to the running
 /// dispatch (see [`crate::kit::keys`]), the singleton set by [`init`]/
-/// [`init_with_timeout`], then `$env_var` (then the optional `$env_var_fallback`). It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
+/// [`init_with`], then `$env_var` (then the optional `$env_var_fallback`). It then builds a fresh client. Requires [`provider_singleton_state!`] to have been
 /// invoked first in the same module (uses its `$struct_name`/`$static_name`).
 #[macro_export]
 #[doc(hidden)]

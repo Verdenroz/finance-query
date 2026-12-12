@@ -17,6 +17,8 @@ pub enum FinanceError {
     /// Authentication failed (Yahoo Finance, SEC EDGAR, etc.)
     #[error("Authentication failed: {context}")]
     AuthenticationFailed {
+        /// Provider that rejected the credential, when known
+        provider: Option<Provider>,
         /// Error context
         context: String,
     },
@@ -28,6 +30,8 @@ pub enum FinanceError {
     /// credential itself was rejected.
     #[error("Not entitled: {context}")]
     NotEntitled {
+        /// Provider whose plan lacks the data, when known
+        provider: Option<Provider>,
         /// The provider's explanation
         context: String,
     },
@@ -59,6 +63,8 @@ pub enum FinanceError {
         None => String::new(),
     })]
     RateLimited {
+        /// Provider that rate limited the request, when known
+        provider: Option<Provider>,
         /// Time until retry is allowed
         retry_after: Option<Duration>,
     },
@@ -106,6 +112,8 @@ pub enum FinanceError {
     /// Network timeout
     #[error("Request timeout after {}ms", timeout.as_millis())]
     Timeout {
+        /// Provider whose request timed out, when known
+        provider: Option<Provider>,
         /// Timeout duration
         timeout: Duration,
     },
@@ -113,6 +121,8 @@ pub enum FinanceError {
     /// Server error (5xx status codes)
     #[error("Server error {status}: {context}")]
     Server {
+        /// Provider that returned the error, when known
+        provider: Option<Provider>,
         /// HTTP status code
         status: u16,
         /// Error context
@@ -275,6 +285,8 @@ pub enum ErrorCategory {
     Parsing,
     /// The provider reported or returned a failure
     Provider,
+    /// Transport failures: HTTP, network, stream and I/O errors
+    Network,
     /// Other errors
     Other,
 }
@@ -321,7 +333,7 @@ impl FinanceError {
     /// Get retry delay in seconds (for exponential backoff)
     pub fn retry_after_secs(&self) -> Option<u64> {
         match self {
-            Self::RateLimited { retry_after } => retry_after.map(|d| d.as_secs()),
+            Self::RateLimited { retry_after, .. } => retry_after.map(|d| d.as_secs()),
             Self::Timeout { .. } => Some(2),
             Self::Server { status, .. } if *status >= 500 => Some(5),
             Self::AuthenticationFailed { .. } => Some(1),
@@ -341,6 +353,9 @@ impl FinanceError {
             Self::Json(_) | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
                 ErrorCategory::Parsing
             }
+            Self::Http(_) | Self::Network { .. } | Self::Stream { .. } | Self::Io(_) => {
+                ErrorCategory::Network
+            }
             Self::Provider { .. } => ErrorCategory::Provider,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
@@ -348,6 +363,42 @@ impl FinanceError {
             Self::ExternalApi { .. } => ErrorCategory::Server,
             _ => ErrorCategory::Other,
         }
+    }
+
+    /// The provider that raised this error, when the variant records one
+    pub fn provider(&self) -> Option<Provider> {
+        match self {
+            Self::AuthenticationFailed { provider, .. }
+            | Self::NotEntitled { provider, .. }
+            | Self::RateLimited { provider, .. }
+            | Self::Timeout { provider, .. }
+            | Self::Server { provider, .. }
+            | Self::ExternalApi { provider, .. } => *provider,
+            Self::Network { provider }
+            | Self::Provider { provider, .. }
+            | Self::NotSupported { provider, .. }
+            | Self::ProviderNotConfigured { provider, .. }
+            | Self::ProviderNotRegistered { provider } => Some(*provider),
+            _ => None,
+        }
+    }
+
+    /// Attribute the error to `provider` when its variant carries one and none is set yet
+    pub fn with_provider(mut self, provider: Provider) -> Self {
+        if let Self::AuthenticationFailed { provider: p, .. }
+        | Self::NotEntitled { provider: p, .. }
+        | Self::RateLimited { provider: p, .. }
+        | Self::Timeout { provider: p, .. }
+        | Self::Server { provider: p, .. }
+        | Self::ExternalApi {
+            provider: p,
+            service: None,
+            ..
+        } = &mut self
+        {
+            p.get_or_insert(provider);
+        }
+        self
     }
 
     /// Name the requested symbol on a [`FinanceError::SymbolNotFound`] that
@@ -407,22 +458,74 @@ mod tests {
     use super::*;
 
     #[test]
+    fn transport_variants_share_the_network_category() {
+        let io = FinanceError::Io(std::io::Error::other("boom"));
+        assert_eq!(io.category(), ErrorCategory::Network);
+        let network = FinanceError::Network {
+            provider: Provider::Yahoo,
+        };
+        assert_eq!(network.category(), ErrorCategory::Network);
+        assert_eq!(
+            serde_json::to_string(&ErrorCategory::Network).unwrap(),
+            "\"network\""
+        );
+    }
+
+    #[test]
+    fn with_provider_keeps_an_existing_attribution() {
+        let error = FinanceError::RateLimited {
+            provider: None,
+            retry_after: None,
+        }
+        .with_provider(Provider::Fmp)
+        .with_provider(Provider::Massive);
+        assert_eq!(error.provider(), Some(Provider::Fmp));
+    }
+
+    #[test]
+    fn with_provider_attributes_an_external_api_error_without_a_service() {
+        let unnamed = FinanceError::ExternalApi {
+            provider: None,
+            service: None,
+            status: 502,
+        }
+        .with_provider(Provider::Fmp);
+        assert_eq!(unnamed.provider(), Some(Provider::Fmp));
+        let named = FinanceError::ExternalApi {
+            provider: None,
+            service: Some("logo host".into()),
+            status: 502,
+        }
+        .with_provider(Provider::Fmp);
+        assert_eq!(named.provider(), None);
+    }
+
+    #[test]
     fn test_error_is_retriable() {
         assert!(
             FinanceError::Timeout {
+                provider: None,
                 timeout: Duration::from_secs(5)
             }
             .is_retriable()
         );
-        assert!(FinanceError::RateLimited { retry_after: None }.is_retriable());
+        assert!(
+            FinanceError::RateLimited {
+                provider: None,
+                retry_after: None
+            }
+            .is_retriable()
+        );
         assert!(
             FinanceError::AuthenticationFailed {
+                provider: None,
                 context: "test".to_string()
             }
             .is_retriable()
         );
         assert!(
             FinanceError::Server {
+                provider: None,
                 status: 500,
                 context: "test".to_string()
             }
@@ -497,12 +600,14 @@ mod tests {
     fn test_error_is_auth_error() {
         assert!(
             FinanceError::AuthenticationFailed {
+                provider: None,
                 context: "test".to_string()
             }
             .is_auth_error()
         );
         assert!(
             !FinanceError::Timeout {
+                provider: None,
                 timeout: Duration::from_secs(5)
             }
             .is_auth_error()
@@ -520,6 +625,7 @@ mod tests {
         );
         assert!(
             !FinanceError::Timeout {
+                provider: None,
                 timeout: Duration::from_secs(5)
             }
             .is_not_found()
@@ -530,6 +636,7 @@ mod tests {
     fn test_retry_after_secs() {
         assert_eq!(
             FinanceError::RateLimited {
+                provider: None,
                 retry_after: Some(Duration::from_secs(10))
             }
             .retry_after_secs(),
@@ -537,6 +644,7 @@ mod tests {
         );
         assert_eq!(
             FinanceError::Timeout {
+                provider: None,
                 timeout: Duration::from_secs(5)
             }
             .retry_after_secs(),
@@ -544,6 +652,7 @@ mod tests {
         );
         assert_eq!(
             FinanceError::Server {
+                provider: None,
                 status: 503,
                 context: "test".to_string()
             }
@@ -564,17 +673,23 @@ mod tests {
     fn test_error_category() {
         assert_eq!(
             FinanceError::AuthenticationFailed {
+                provider: None,
                 context: "test".to_string()
             }
             .category(),
             ErrorCategory::Auth
         );
         assert_eq!(
-            FinanceError::RateLimited { retry_after: None }.category(),
+            FinanceError::RateLimited {
+                provider: None,
+                retry_after: None
+            }
+            .category(),
             ErrorCategory::RateLimit
         );
         assert_eq!(
             FinanceError::Timeout {
+                provider: None,
                 timeout: Duration::from_secs(5)
             }
             .category(),
@@ -616,11 +731,12 @@ mod tests {
     #[test]
     fn test_with_context() {
         let error = FinanceError::AuthenticationFailed {
+            provider: None,
             context: "old".to_string(),
         }
         .with_context("new context");
 
-        if let FinanceError::AuthenticationFailed { context } = error {
+        if let FinanceError::AuthenticationFailed { context, .. } = error {
             assert_eq!(context, "new context");
         } else {
             panic!("Expected AuthenticationFailed");

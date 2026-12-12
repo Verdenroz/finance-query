@@ -35,11 +35,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Annual holdings turnover (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub annual_holdings_turnover: Option<serde_json::Value>,
+    pub annual_holdings_turnover: Option<F::Value<f64>>,
 
     /// Annual report expense ratio (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub annual_report_expense_ratio: Option<serde_json::Value>,
+    pub annual_report_expense_ratio: Option<F::Value<f64>>,
 
     /// Beta coefficient (volatility vs market)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -48,7 +48,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     /// 3-year beta (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(alias = "beta3Year")]
-    pub beta_3y: Option<serde_json::Value>,
+    pub beta_3y: Option<F::Value<f64>>,
 
     /// Book value per share
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,7 +81,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// 5-year average return (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub five_year_average_return: Option<serde_json::Value>,
+    pub five_year_average_return: Option<F::Value<f64>>,
 
     /// Number of floating shares
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -104,10 +104,6 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub fund_inception_date: Option<F::Value<i64>>,
 
-    /// Funding to date (for private companies)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub funding_to_date: Option<serde_json::Value>,
-
     /// Share of shares held by insiders, in percent
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held_percent_insiders: Option<F::Value<f64>>,
@@ -122,7 +118,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Last capital gain (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_cap_gain: Option<serde_json::Value>,
+    pub last_cap_gain: Option<F::Value<f64>>,
 
     /// Last dividend date
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -147,18 +143,10 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_split_factor: Option<String>,
 
-    /// Latest amount raised (for private companies)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub latest_amount_raised: Option<serde_json::Value>,
-
     /// Latest funding date (for private companies)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub latest_funding_date: Option<F::Value<i64>>,
-
-    /// Latest implied valuation (for private companies)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub latest_implied_valuation: Option<serde_json::Value>,
 
     /// Latest share class
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -178,11 +166,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Morningstar overall rating (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub morning_star_overall_rating: Option<serde_json::Value>,
+    pub morning_star_overall_rating: Option<F::Value<i64>>,
 
     /// Morningstar risk rating (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub morning_star_risk_rating: Option<serde_json::Value>,
+    pub morning_star_risk_rating: Option<F::Value<i64>>,
 
     /// Most recent quarter end date
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -200,7 +188,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// PEG ratio (Price/Earnings to Growth)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub peg_ratio: Option<serde_json::Value>,
+    pub peg_ratio: Option<F::Value<f64>>,
 
     /// Price hint (decimal places)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -213,7 +201,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(alias = "priceToSalesTrailing12Months")]
-    pub price_to_sales_ttm: Option<serde_json::Value>,
+    pub price_to_sales_ttm: Option<F::Value<f64>>,
 
     /// Profit margins percentage
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -221,11 +209,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Quarter-to-date return (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub qtd_return: Option<serde_json::Value>,
+    pub qtd_return: Option<F::Value<f64>>,
 
     /// Quarterly revenue growth rate
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub revenue_quarterly_growth: Option<serde_json::Value>,
+    pub revenue_quarterly_growth: Option<F::Value<f64>>,
 
     /// Total shares outstanding
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -258,15 +246,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// 3-year average return (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub three_year_average_return: Option<serde_json::Value>,
+    pub three_year_average_return: Option<F::Value<f64>>,
 
     /// Total assets (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub total_assets: Option<serde_json::Value>,
-
-    /// Total funding rounds (for private companies)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub total_funding_rounds: Option<serde_json::Value>,
+    pub total_assets: Option<F::Value<f64>>,
 
     /// Trailing earnings per share
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -274,11 +258,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Yield percentage (for bonds/funds)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
-    pub yield_value: Option<serde_json::Value>,
+    pub yield_value: Option<F::Value<f64>>,
 
     /// Year-to-date return (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ytd_return: Option<serde_json::Value>,
+    pub ytd_return: Option<F::Value<f64>>,
 }
 
 impl DefaultKeyStatistics<Both> {

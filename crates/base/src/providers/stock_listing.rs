@@ -17,6 +17,7 @@ pub fn date(value: &str) -> Result<()> {
 
 /// A stock directory snapshot; independent of free-text search.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StockListingRequest {
     #[doc(hidden)]
     pub date: String,
@@ -44,13 +45,13 @@ impl StockListingRequest {
     }
 
     /// Filter by a provider stock-type code, such as CS or ADRC.
-    pub fn with_stock_type(mut self, code: impl Into<String>) -> Self {
+    pub fn stock_type(mut self, code: impl Into<String>) -> Self {
         self.stock_type = Some(code.into());
         self
     }
 
     /// Select a market locale. Defaults to us.
-    pub fn with_locale(mut self, locale: impl Into<String>) -> Self {
+    pub fn locale(mut self, locale: impl Into<String>) -> Self {
         self.locale = locale.into();
         self
     }
@@ -66,17 +67,17 @@ impl StockListingRequest {
     }
 
     /// Stock-type filter, if any.
-    pub fn stock_type(&self) -> Option<&str> {
+    pub fn get_stock_type(&self) -> Option<&str> {
         self.stock_type.as_deref()
     }
 
     /// Requested market locale.
-    pub fn locale(&self) -> &str {
+    pub fn get_locale(&self) -> &str {
         &self.locale
     }
 
     /// Maximum entries per provider page.
-    pub fn page_size(&self) -> u32 {
+    pub fn get_page_size(&self) -> u32 {
         self.limit
     }
 
@@ -93,7 +94,7 @@ impl StockListingRequest {
     }
 
     /// Limit a page to 1–1000 directory entries.
-    pub fn with_page_size(mut self, limit: u32) -> Result<Self> {
+    pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=1000).contains(&limit) {
             return Err(FinanceError::InvalidParameter {
                 param: "page_size".into(),
@@ -113,8 +114,8 @@ mod tests {
     fn cursor_identity_is_pinned_to_the_query_fields() {
         let request = StockListingRequest::new("2020-01-02", false)
             .unwrap()
-            .with_stock_type("CS")
-            .with_page_size(2)
+            .stock_type("CS")
+            .page_size(2)
             .unwrap();
         assert_eq!(
             request.cursor_identity(),

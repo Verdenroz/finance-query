@@ -244,7 +244,7 @@ impl Tickers {
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let tickers = Tickers::new(["AAPL", "MSFT", "GOOGL"]).await?;
-    /// let sparks = tickers.spark(Interval::FiveMinutes, TimeRange::OneDay).await?;
+    /// let sparks = tickers.sparks(Interval::FiveMinutes, TimeRange::OneDay).await?;
     ///
     /// for (symbol, spark) in &sparks.sparks {
     ///     if let Some(change) = spark.percent_change() {
@@ -254,7 +254,11 @@ impl Tickers {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn spark(&self, interval: Interval, range: TimeRange) -> Result<BatchSparksResponse> {
+    pub async fn sparks(
+        &self,
+        interval: Interval,
+        range: TimeRange,
+    ) -> Result<BatchSparksResponse> {
         // Fast path: check if all symbols are cached
         {
             let cache = self.spark_cache.read().await;
@@ -378,7 +382,7 @@ mod tests {
     async fn test_tickers_spark() {
         let tickers = Tickers::new(["AAPL", "MSFT", "GOOGL"]).await.unwrap();
         let result = tickers
-            .spark(Interval::FiveMinutes, TimeRange::OneDay)
+            .sparks(Interval::FiveMinutes, TimeRange::OneDay)
             .await
             .unwrap();
 

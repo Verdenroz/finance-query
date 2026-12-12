@@ -266,7 +266,7 @@ impl TickerAnalysisQuery {
         exec_gql(crate::services::transcripts::get_transcripts(
             &state.cache,
             &self.symbol,
-            limit.map(|l| l as usize),
+            limit.map(|l| l as u32),
             lang.as_deref(),
         ))
         .await

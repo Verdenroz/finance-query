@@ -85,10 +85,6 @@ pub struct FeesExpenses {
     /// Total net assets in millions
     #[serde(default)]
     pub total_net_assets: Option<FormattedValue<f64>>,
-
-    /// Projection values (typically empty)
-    #[serde(default)]
-    pub projection_values: Option<serde_json::Value>,
 }
 
 /// Average fees and expenses for funds in the same category
@@ -109,8 +105,4 @@ pub struct FeesExpensesCat {
     /// Category average total net assets
     #[serde(default)]
     pub total_net_assets: Option<FormattedValue<f64>>,
-
-    /// Category projection values (typically empty)
-    #[serde(default)]
-    pub projection_values_cat: Option<serde_json::Value>,
 }
