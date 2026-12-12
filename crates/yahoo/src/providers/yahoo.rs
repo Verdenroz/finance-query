@@ -1270,7 +1270,7 @@ mod tests {
                     "regularMarketChange": {"raw": 56.7, "fmt": "56.70"},
                     "regularMarketChangePercent": {"raw": 4.81, "fmt": "4.81%"}
                 }],
-                "type": "day_gainers",
+                "type": "day-gainers",
                 "description": "Day gainers"
             }))
             .unwrap();

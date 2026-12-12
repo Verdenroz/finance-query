@@ -754,7 +754,7 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::builders::screener(screener_type, count);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::adapters::yahoo::discovery::screeners::decode_predefined(json)
+        crate::adapters::yahoo::discovery::screeners::decode_predefined(json, screener_type)
     }
 
     /// POST a custom screener request body and return Yahoo's JSON response

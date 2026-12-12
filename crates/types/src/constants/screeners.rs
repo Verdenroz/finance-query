@@ -51,7 +51,8 @@ pub enum Screener {
 }
 
 impl Screener {
-    /// Convert to Yahoo Finance scrId parameter value (SCREAMING_SNAKE_CASE)
+    /// The snake_case `scrIds` value Yahoo Finance names the screener by.
+    #[doc(hidden)]
     pub fn as_scr_id(&self) -> &'static str {
         match self {
             Screener::AggressiveSmallCaps => "aggressive_small_caps",
@@ -72,26 +73,25 @@ impl Screener {
         }
     }
 
-    /// Parse from string, returns None on invalid input
-    ///
-    /// # Example
-    /// ```
-    /// use finance_query::Screener;
-    ///
-    /// assert_eq!(Screener::parse("most-actives"), Some(Screener::MostActives));
-    /// assert_eq!(Screener::parse("day-gainers"), Some(Screener::DayGainers));
-    /// ```
-    pub fn parse(s: &str) -> Option<Self> {
-        s.parse().ok()
-    }
-
-    /// List all valid screener types for error messages
-    pub fn valid_types() -> &'static str {
-        "aggressive-small-caps, day-gainers, day-losers, growth-technology-stocks, \
-         most-actives, most-shorted-stocks, small-cap-gainers, undervalued-growth-stocks, \
-         undervalued-large-caps, conservative-foreign-funds, high-yield-bond, \
-         portfolio-anchors, solid-large-growth-funds, solid-midcap-growth-funds, \
-         top-mutual-funds"
+    /// The kebab-case name used on every surface, such as `most-actives`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Screener::AggressiveSmallCaps => "aggressive-small-caps",
+            Screener::DayGainers => "day-gainers",
+            Screener::DayLosers => "day-losers",
+            Screener::GrowthTechnologyStocks => "growth-technology-stocks",
+            Screener::MostActives => "most-actives",
+            Screener::MostShortedStocks => "most-shorted-stocks",
+            Screener::SmallCapGainers => "small-cap-gainers",
+            Screener::UndervaluedGrowthStocks => "undervalued-growth-stocks",
+            Screener::UndervaluedLargeCaps => "undervalued-large-caps",
+            Screener::ConservativeForeignFunds => "conservative-foreign-funds",
+            Screener::HighYieldBond => "high-yield-bond",
+            Screener::PortfolioAnchors => "portfolio-anchors",
+            Screener::SolidLargeGrowthFunds => "solid-large-growth-funds",
+            Screener::SolidMidcapGrowthFunds => "solid-midcap-growth-funds",
+            Screener::TopMutualFunds => "top-mutual-funds",
+        }
     }
 
     /// Get all screener types as an array
@@ -113,6 +113,12 @@ impl Screener {
             Screener::SolidMidcapGrowthFunds,
             Screener::TopMutualFunds,
         ]
+    }
+}
+
+impl std::fmt::Display for Screener {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 
@@ -139,6 +145,23 @@ impl std::str::FromStr for Screener {
             "solid-midcap-growth-funds" => Ok(Screener::SolidMidcapGrowthFunds),
             "top-mutual-funds" => Ok(Screener::TopMutualFunds),
             _ => Err(crate::ParseEnumError::new("Screener", s)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kebab_name_round_trips_through_every_surface() {
+        for screener in Screener::all() {
+            assert_eq!(screener.to_string(), screener.as_str());
+            assert_eq!(screener.as_str().parse::<Screener>().unwrap(), *screener);
+            assert_eq!(
+                serde_json::to_value(screener).unwrap(),
+                serde_json::json!(screener.as_str())
+            );
         }
     }
 }

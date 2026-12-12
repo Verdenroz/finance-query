@@ -6,6 +6,7 @@ use finance_query_base::init;
 use finance_query_base::models::discovery::screeners::{CustomScreenerResults, ScreenerRow};
 use finance_query_base::models::discovery::screeners::{ScreenerQuote, ScreenerResults};
 use finance_query_base::models::quote::FormattedValue;
+use finance_query_types::constants::screeners::Screener;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -30,16 +31,17 @@ struct PredefinedFinance {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PredefinedResult {
-    canonical_name: String,
     quotes: Vec<ScreenerQuote>,
     #[serde(default)]
     last_updated: Option<i64>,
     #[serde(default)]
     description: Option<String>,
+    #[serde(default)]
+    total: Option<u64>,
 }
 
 /// Flattens a predefined screener response into [`ScreenerResults`].
-pub(crate) fn decode_predefined(raw: Value) -> Result<ScreenerResults> {
+pub(crate) fn decode_predefined(raw: Value, screener: Screener) -> Result<ScreenerResults> {
     let response: PredefinedResponse =
         serde_json::from_value(raw).map_err(|e| structure_error("screeners", e))?;
     let result = response
@@ -54,10 +56,10 @@ pub(crate) fn decode_predefined(raw: Value) -> Result<ScreenerResults> {
             .into_iter()
             .map(ScreenerQuote::with_percent_units)
             .collect(),
-        screener_type: result.canonical_name,
+        screener,
         description: result.description,
         last_updated: result.last_updated,
-        total: None,
+        total: result.total,
     }))
 }
 
@@ -404,20 +406,25 @@ mod tests {
 
     #[test]
     fn moving_average_change_percents_are_percent_points() {
-        let response = decode_predefined(json!({
-            "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "quotes": [{
-                "symbol": "AAPL",
-                "quoteType": "EQUITY",
-                "exchange": "NMS",
-                "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
-                "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
-                "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
-                "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
-                "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
-                "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
-            }]}]}
-        }))
+        let response = decode_predefined(
+            json!({
+                "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "total": 429, "quotes": [{
+                    "symbol": "AAPL",
+                    "quoteType": "EQUITY",
+                    "exchange": "NMS",
+                    "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
+                    "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
+                    "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
+                    "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
+                    "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
+                    "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
+                }]}]}
+            }),
+            Screener::MostActives,
+        )
         .unwrap();
+        assert_eq!(response.screener, Screener::MostActives);
+        assert_eq!(response.total, Some(429));
         let quote = &response.quotes[0];
         let raw = |v: &Option<FormattedValue<f64>>| v.as_ref().and_then(|v| v.raw).unwrap();
         assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
