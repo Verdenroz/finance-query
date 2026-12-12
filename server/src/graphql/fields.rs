@@ -409,7 +409,7 @@ pub const MARKET_CALENDAR_DETAIL_UNION_SELECTION: &str = "{ \
     ... on GqlMarketDividendDetail { dividend adjDividend recordDate paymentDate declarationDate } \
     ... on GqlMarketSplitDetail { numerator denominator } \
     ... on GqlMarketHolidayDetail { name exchange status open close } \
-    ... on GqlMarketEconomicDetail { event country actual previous estimate change changePercentage impact } \
+    ... on GqlMarketEconomicDetail { event country actual previous estimate change changePercent impact } \
     ... on GqlMarketUnknownDetail { raw } \
 }";
 

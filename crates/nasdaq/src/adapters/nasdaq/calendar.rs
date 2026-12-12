@@ -255,13 +255,13 @@ fn dividend_entry(row: NasdaqDividendRow) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         row.symbol,
         row.ex_date.as_deref().and_then(parse_mdy),
-        CalendarDetail::Dividend {
+        init!(<CalendarDetail>::Dividend {
             dividend: row.dividend_rate,
             adj_dividend: None,
             record_date: row.record_date.as_deref().and_then(parse_mdy),
             payment_date: row.payment_date.as_deref().and_then(parse_mdy),
             declaration_date: row.announcement_date.as_deref().and_then(parse_mdy),
-        },
+        }),
     )
 }
 
@@ -284,10 +284,10 @@ fn split_entry(row: NasdaqSplitRow) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         row.symbol,
         row.execution_date.as_deref().and_then(parse_mdy),
-        CalendarDetail::Split {
+        init!(<CalendarDetail>::Split {
             numerator,
             denominator,
-        },
+        }),
     )
 }
 
@@ -302,14 +302,14 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         row.proposed_ticker_symbol,
         date,
-        CalendarDetail::Ipo {
+        init!(<CalendarDetail>::Ipo {
             company: row.company_name,
             exchange: row.proposed_exchange,
             actions: Some(action.to_string()),
             shares: row.shares_offered.as_deref().and_then(parse_currency),
             price_range: row.proposed_share_price,
             market_cap: None,
-        },
+        }),
     )
 }
 
@@ -557,6 +557,7 @@ mod tests {
             CalendarDetail::Split {
                 numerator,
                 denominator,
+                ..
             } => {
                 assert_eq!(numerator, Some(2.0));
                 assert_eq!(denominator, Some(1.0));

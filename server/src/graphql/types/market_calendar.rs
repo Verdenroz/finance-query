@@ -106,7 +106,7 @@ pub struct GqlMarketEconomicDetail {
     pub previous: Option<f64>,
     pub estimate: Option<f64>,
     pub change: Option<f64>,
-    pub change_percentage: Option<f64>,
+    pub change_percent: Option<f64>,
     pub impact: Option<String>,
 }
 
@@ -168,6 +168,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 shares,
                 price_range,
                 market_cap,
+                ..
             } => GqlMarketCalendarDetail::Ipo(GqlMarketIpoDetail {
                 company,
                 exchange,
@@ -182,6 +183,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 record_date,
                 payment_date,
                 declaration_date,
+                ..
             } => GqlMarketCalendarDetail::Dividend(GqlMarketDividendDetail {
                 dividend,
                 adj_dividend,
@@ -192,6 +194,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
             finance_query::CalendarDetail::Split {
                 numerator,
                 denominator,
+                ..
             } => GqlMarketCalendarDetail::Split(GqlMarketSplitDetail {
                 numerator,
                 denominator,
@@ -202,6 +205,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 status,
                 open,
                 close,
+                ..
             } => GqlMarketCalendarDetail::MarketHoliday(GqlMarketHolidayDetail {
                 name,
                 exchange,
@@ -216,8 +220,9 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 previous,
                 estimate,
                 change,
-                change_percentage,
+                change_percent,
                 impact,
+                ..
             } => GqlMarketCalendarDetail::Economic(GqlMarketEconomicDetail {
                 event,
                 country,
@@ -225,7 +230,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 previous,
                 estimate,
                 change,
-                change_percentage,
+                change_percent,
                 impact,
             }),
             other => GqlMarketCalendarDetail::Unknown(GqlMarketUnknownDetail {

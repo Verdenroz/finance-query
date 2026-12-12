@@ -1133,13 +1133,15 @@ fn market_times_to_calendar_entries(
             finance_query_base::models::calendar::market::MarketCalendarEntry::new(
                 None,
                 None,
-                finance_query_base::models::calendar::market::CalendarDetail::MarketHoliday {
-                    name: Some(m.name),
-                    exchange: None,
-                    status: Some(m.status.to_string()),
-                    open: m.open,
-                    close: m.close,
-                },
+                init!(
+                    <finance_query_base::models::calendar::market::CalendarDetail>::MarketHoliday {
+                        name: Some(m.name),
+                        exchange: None,
+                        status: Some(m.status.to_string()),
+                        open: m.open,
+                        close: m.close,
+                    }
+                ),
             )
         })
         .collect()
@@ -1389,6 +1391,7 @@ mod tests {
             status,
             open,
             close,
+            ..
         } = &entries[0].detail
         else {
             unreachable!()

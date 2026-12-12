@@ -2196,7 +2196,7 @@ type GqlMarketEconomicDetail {
 	previous: Float
 	estimate: Float
 	change: Float
-	changePercentage: Float
+	changePercent: Float
 	impact: String
 }
 
