@@ -12,7 +12,7 @@ pub use options::SearchOptions;
 pub use quote::{SearchQuote, SearchQuotes};
 pub use research::{ResearchReport, ResearchReports};
 pub use response::SearchResults;
-pub use thumbnail::ThumbnailResolution;
+pub use thumbnail::{NewsThumbnail, ThumbnailResolution};
 
 #[cfg(all(test, feature = "dataframe"))]
 mod dataframe_tests;

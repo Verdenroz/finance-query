@@ -387,9 +387,15 @@ pub use models::{
     market::currencies::Currency,
     market::exchanges::Exchange,
     market::hours::MarketHours,
-    market::industries::IndustryData,
+    market::industries::{
+        BenchmarkPerformance, GrowthCompany, IndustryCompany, IndustryData, IndustryOverview,
+        IndustryPerformance, IndustryResearchReport, PerformingCompany,
+    },
     market::market_summary::MarketSummaryQuote,
-    market::sectors::SectorData,
+    market::sectors::{
+        SectorCompany, SectorData, SectorEtf, SectorIndustry, SectorMutualFund, SectorOverview,
+        SectorResearchReport, SectorReturns,
+    },
     options::Options,
     quote::Quote,
     sentiment::{FearAndGreed, FearGreedLabel, SymbolSentiment},
@@ -428,8 +434,8 @@ pub use models::{
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
-        ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
-        ThumbnailResolution,
+        NewsThumbnail, ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote,
+        SearchQuotes, ThumbnailResolution,
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{

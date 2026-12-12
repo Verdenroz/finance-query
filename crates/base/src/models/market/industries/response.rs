@@ -164,7 +164,7 @@ pub struct IndustryData {
     /// Research reports
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub research_reports: Vec<ResearchReport>,
+    pub research_reports: Vec<IndustryResearchReport>,
 }
 
 /// Industry overview statistics
@@ -329,7 +329,7 @@ pub struct GrowthCompany {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ResearchReport {
+pub struct IndustryResearchReport {
     /// Report ID
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -461,7 +461,7 @@ impl IndustryData {
             research_reports: data
                 .research_reports
                 .into_iter()
-                .map(|r| ResearchReport {
+                .map(|r| IndustryResearchReport {
                     id: r.id,
                     title: r.title,
                     provider: r.provider,
