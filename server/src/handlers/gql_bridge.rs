@@ -157,6 +157,18 @@ pub(crate) async fn execute_gql_rest(
     Ok(response.data.into_json().unwrap_or(serde_json::Value::Null))
 }
 
+/// Deserialize a request body by hand so a bad field answers 400, not the 422
+/// the `Json` extractor gives a body that fails to deserialize.
+pub(crate) fn parse_body<T: serde::de::DeserializeOwned>(
+    body: serde_json::Value,
+) -> Result<T, Box<axum::response::Response>> {
+    serde_json::from_value(body).map_err(|e| {
+        let status = StatusCode::BAD_REQUEST;
+        let body = serde_json::json!({ "error": e.to_string(), "status": status.as_u16() });
+        Box::new((status, Json(body)).into_response())
+    })
+}
+
 /// Reshape a GraphQL Connection JSON value (`{edges:[{node,...}], pageInfo}`)
 /// into REST's legacy bare-array shape when the caller didn't opt into
 /// pagination (`paginated = false`), or the new `{items, pageInfo}` envelope

@@ -11,26 +11,8 @@ use tracing::info;
 use crate::graphql;
 use crate::graphql::fields::{BACKTEST_COMPOSITE_FIELDS, GQL_BACKTEST_VALID_FIELDS};
 use crate::graphql::pagination::unwrap_nested_connection;
-use crate::handlers::gql_bridge::{execute_gql_rest, gql_literal};
+use crate::handlers::gql_bridge::{execute_gql_rest, gql_literal, parse_body};
 use finance_query_server::params::BacktestRequest;
-use finance_query_server::responses::ApiError;
-
-/// Parse the body by hand so an unknown or misplaced field answers 400, not
-/// the 422 the `Json` extractor gives a body that fails to deserialize.
-fn parse_request(body: serde_json::Value) -> Result<BacktestRequest, Box<Response>> {
-    serde_json::from_value(body).map_err(|e| {
-        Box::new(
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ApiError {
-                    error: e.to_string(),
-                    status: StatusCode::BAD_REQUEST.as_u16(),
-                }),
-            )
-                .into_response(),
-        )
-    })
-}
 
 /// Map a REST strategy id onto its GraphQL enum variant.
 fn strategy_to_gql(strategy: &str) -> Option<&'static str> {
@@ -106,7 +88,7 @@ pub(crate) async fn run_backtest(
     Path(symbol): Path<String>,
     Json(body): Json<serde_json::Value>,
 ) -> Response {
-    let body = match parse_request(body) {
+    let body: BacktestRequest = match parse_body(body) {
         Ok(body) => body,
         Err(resp) => return *resp,
     };
@@ -205,7 +187,7 @@ mod tests {
     #[test]
     fn the_old_top_level_params_object_is_a_400_naming_the_field() {
         let body = serde_json::json!({"spec": {"entry": {"above": ["close", 10]}}, "params": {"initialCapital": 50000}});
-        let resp = parse_request(body).err().expect("rejected");
+        let resp = parse_body::<BacktestRequest>(body).err().expect("rejected");
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 

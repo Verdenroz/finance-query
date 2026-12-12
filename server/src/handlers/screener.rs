@@ -17,7 +17,9 @@ use finance_query_server::params::{CustomScreenerRequest, ScreenerFieldsQuery, S
 use finance_query_server::services;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest, gql_literal};
+use super::gql_bridge::{
+    build_rest_composite_selection, execute_gql_rest, gql_literal, parse_body,
+};
 use super::support::parse_format;
 
 /// Names usable in `fields` to narrow each quote, taken from the quote selection.
@@ -148,8 +150,12 @@ pub(crate) async fn get_screener_fields(
 /// ```
 pub(crate) async fn post_custom_screener(
     Extension(schema): Extension<graphql::FinanceSchema>,
-    Json(body): Json<CustomScreenerRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> impl IntoResponse {
+    let body: CustomScreenerRequest = match parse_body(body) {
+        Ok(body) => body,
+        Err(resp) => return *resp,
+    };
     let gql_format = gql_literal!(value_format, parse_format(body.format));
     let selection = build_rest_composite_selection(
         body.fields.as_deref(),
@@ -183,6 +189,14 @@ pub(crate) async fn post_custom_screener(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bad_body_format_is_a_400_naming_the_field() {
+        let resp = parse_body::<CustomScreenerRequest>(serde_json::json!({"format": "bogus"}))
+            .err()
+            .expect("rejected");
+        assert_eq!(resp.status(), axum::http::StatusCode::BAD_REQUEST);
+    }
 
     #[test]
     fn omitted_fields_select_the_whole_result() {
