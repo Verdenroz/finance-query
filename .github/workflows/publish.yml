@@ -77,20 +77,19 @@ jobs:
             exit 1
           fi
 
-      # finance-query-derive and finance-query already exist, so trusted
-      # publishing updates them. A crate's first publish cannot use trusted
-      # publishing, so the others go out with CARGO_REGISTRY_TOKEN, scoped to
-      # publish-new on finance-query-*. Without that secret, OIDC covers them too.
+      # Trusted publishing cannot do a crate's first publish. A new crate goes
+      # out either by hand before the tag (`make publish-crates`), which the
+      # script then skips, or with CARGO_REGISTRY_TOKEN scoped to publish-new
+      # on finance-query-*.
       - name: Publish finance-query-derive
-        run: cargo publish -p finance-query-derive
+        run: bash .github/scripts/publish_crates.sh finance-query-derive
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
       - name: Publish the library crates
         run: >-
-          cargo publish --workspace
-          --exclude finance-query --exclude finance-query-derive
-          --exclude finance-query-server --exclude finance-query-mcp --exclude docs-check
+          bash .github/scripts/publish_crates.sh
+          --except finance-query --except finance-query-derive
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
 
@@ -100,7 +99,7 @@ jobs:
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish finance-query
-        run: cargo publish -p finance-query
+        run: bash .github/scripts/publish_crates.sh finance-query
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth-facade.outputs.token }}
 
