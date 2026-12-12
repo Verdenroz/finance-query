@@ -19,7 +19,7 @@ reference rates without a key; for intraday quotes route a keyed provider such a
     export ALPHAVANTAGE_API_KEY="your-alphavantage-key"
     ```
 
-## Getting a Handle
+## Getting a handle
 
 Route `Capability::FOREX` to `Provider::AlphaVantage` and call
 `providers.forex(from, to)`:
@@ -197,7 +197,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `history(range)` is equivalent to `chart(range.default_interval(), range)`.
 
-## Indicators & Risk
+## Indicators & risk
 
 !!! info "Feature flags required"
     ```toml
@@ -268,14 +268,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .forex("EUR", "USD")
         .cache(Duration::from_secs(60));
 
-    // Or opt out entirely — every call fetches fresh.
+    // Or opt out entirely: every call fetches fresh.
     let pair = providers.forex("EUR", "USD").no_cache();
     let _fresh = pair.quote().await?;
     Ok(())
 }
 ```
 
-## See Also
+## See also
 
 - [Alpha Vantage](providers/alphavantage.md): provider setup and capabilities
 - [Ticker API](ticker.md): single-symbol equity data

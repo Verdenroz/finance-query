@@ -5,7 +5,7 @@
 
 Finance Query provides optional Polars DataFrame conversion for data analysis workflows.
 
-!!! warning "Feature Flag Required"
+!!! warning "Feature flag required"
     DataFrame support requires the `dataframe` feature flag. Add it to your `Cargo.toml`:
 
     ```toml
@@ -30,23 +30,23 @@ Supported types:
 
 - Charts: `Chart`, `Candle`
 - Quotes: `Quote`, market summary quotes, trending quotes
-- Corporate Events: `Dividend`, `Split`, `CapitalGain`
+- Corporate events: `Dividend`, `Split`, `CapitalGain`
 - Screeners: Screener results
-- Search & Lookup: Search results, lookup results
+- Search and lookup: Search results, lookup results
 - Options: Options contracts, options chains
 - Recommendations: Recommended symbols
-- Sector & Industry: Company lists, ETFs, performance data
+- Sector and industry: Company lists, ETFs, performance data
 - News: News articles
 - Indicators: Technical indicators summary
-- Market Data: Exchanges, currencies, market hours
+- Market data: Exchanges, currencies, market hours
 
 The Polars conversion path is deliberately outside the measured performance
 gate, because Polars itself accounts for most of the cost of building a
 DataFrame.
 
-## Basic Usage
+## Basic usage
 
-### Chart Data
+### Chart data
 
 Convert historical OHLCV data to DataFrame:
 
@@ -124,7 +124,7 @@ Chart DataFrame columns:
 
 `Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
 
-### Quote Data
+### Quote data
 
 Single quote to DataFrame:
 
@@ -164,7 +164,7 @@ A quote DataFrame has 30+ columns, including:
 - `fifty_two_week_high`, `fifty_two_week_low`
 - `pe_ratio`, `eps`, `dividend_yield`
 
-### Corporate Events
+### Corporate events
 
 Convert dividends, splits, or capital gains to DataFrame:
 
@@ -202,7 +202,7 @@ splits: (5, 5)
 capital gains: (0, 3)
 ```
 
-### Screener Results
+### Screener results
 
 Convert screener results to DataFrame for analysis:
 
@@ -275,7 +275,7 @@ shape: (50, 59)
 
 ### Indicators
 
-!!! note "Feature Flag Required"
+!!! note "Feature flag required"
     The `indicators()` method requires the `indicators` feature flag:
     ```toml
     finance-query = { version = "4", features = ["dataframe", "indicators"] }
@@ -323,7 +323,7 @@ The examples below use the Polars 0.55 lazy API (`finance-query`'s `dataframe`
 feature enables `polars/lazy`). For the full expression reference, see the
 [Polars Documentation](https://docs.pola.rs/).
 
-### Filtering Data
+### Filtering data
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -355,7 +355,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Total days: 127, high-volume days: 44
 ```
 
-### Computing Statistics
+### Computing statistics
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -391,7 +391,7 @@ Average close: $324.34
 Range: $273.75 - $360.83
 ```
 
-### Adding Calculated Columns
+### Adding calculated columns
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -436,7 +436,7 @@ Series: 'daily_return_pct' [f64]
 ], materialized_at: None })
 ```
 
-### Time-based Operations
+### Time-based operations
 
 Chart timestamps are `Datetime(us, UTC)` columns, so type the literal you
 compare against. The `dt()` namespace needs the Polars `temporal` feature.
@@ -472,7 +472,7 @@ Filtered to fewer rows: true
 Calendar operations such as `dt().date()`, `dt().year()` and `dt().month()`
 work on the column directly.
 
-### Sorting and Ranking
+### Sorting and ranking
 
 ```rust capture-output feature=dataframe
 use finance_query::{Screener, ScreenerOptions, finance};
@@ -601,7 +601,7 @@ shape: (13, 3)
 └──────┴───────┴────────────┘
 ```
 
-## Multiple Symbols
+## Multiple symbols
 
 The batch responses from `Tickers` convert directly. `to_dataframe()` stacks
 every symbol into one frame with a leading `symbol` column, in input order.
@@ -637,7 +637,7 @@ Combined data: 63 rows
 `BatchOptionsResponse`, `BatchRecommendationsResponse` and
 `BatchFinancialsResponse` have the same method.
 
-## Financial Statements
+## Financial statements
 
 `FinancialStatement::to_dataframe()` returns a long frame with one row per
 metric and date. `to_wide_dataframe()` returns one row per date and one
@@ -666,7 +666,7 @@ equivalent keeps the provider's own name in snake_case. Both frames use the
 `statement` keys verbatim: canonical for a fetched statement, while a
 hand-built or deserialized one keeps whatever keys it holds.
 
-## Units and Names
+## Units and names
 
 A field or column whose name contains `percent` or `pct`
 holds percent points: `6.34` is 6.34%. A fraction (`0.0634`) never carries
@@ -728,13 +728,13 @@ field names are camelCase, frame columns are snake_case.
 as `FinancialStatement`: `date`, `metric` and `value`, with canonical metric
 names such as `total_revenue` and `pretax_income`, sorted by metric then date.
 
-## Exporting Data
+## Exporting data
 
 File writers live behind Polars' own feature flags, so exporting requires the
 matching features (`csv`, `parquet`, `json`) on the `polars` line from the top
 of this page.
 
-### CSV Export
+### CSV export
 
 ```rust ignore
 use polars::prelude::*;
@@ -751,7 +751,7 @@ CsvWriter::new(&mut file)
 
 CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `EdgarSearchSource`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
 
-### Parquet Export
+### Parquet export
 
 ```rust ignore
 use polars::prelude::*;
@@ -765,7 +765,7 @@ ParquetWriter::new(file)
     .finish(&mut df)?;
 ```
 
-### JSON Export
+### JSON export
 
 ```rust ignore
 use polars::prelude::*;
@@ -779,9 +779,9 @@ JsonWriter::new(&mut file)
     .finish(&mut df)?;
 ```
 
-## Advanced Patterns
+## Advanced patterns
 
-### Rolling Windows
+### Rolling windows
 
 Rolling aggregations require the Polars `rolling_window` feature in addition
 to `lazy`:
@@ -832,7 +832,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 joined shape: (21, 10)
 ```
 
-### Custom Analysis
+### Custom analysis
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -887,7 +887,7 @@ shape: (10, 2)
 └─────────────────────────┴───────────┘
 ```
 
-## Type Conversions
+## Type conversions
 
 ### Vec to DataFrame
 
@@ -945,7 +945,7 @@ columns = ["timestamp", "amount", "provider_id"]
 ```
 <!-- /soothfast:bind -->
 
-### Vec and Slices
+### Vec and slices
 
 `Vec<T>` and `[T]` implement `ToDataFrame` for every `T` that does, so a list of rows converts with method syntax. Import the prelude to bring the trait into scope:
 
@@ -965,7 +965,7 @@ assert_eq!(dividends[..1].to_dataframe().unwrap().height(), 1);
 
 An empty list keeps the row type's schema for row types such as `Candle` or `Quote`; types that are already multi-row frames, such as `Chart` or `FinancialStatement`, give an empty frame with no columns. `Vec` and slice frames stack one row per item, so `candles.to_dataframe()` equals `Candle::vec_to_dataframe(&candles)`.
 
-### Single Item to DataFrame
+### Single item to DataFrame
 
 Individual structs create single-row DataFrames:
 
@@ -986,7 +986,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 154 columns
 ```
 
-### Nested Rows
+### Nested rows
 
 Types that hold a list of rows, such as the holdings of a fund, keep the parent frame flat so it stays CSV-safe. Each list has its own child frame through a `{field}_dataframe()` method. `to_nested_dataframe()` (and `vec_to_nested_dataframe()` for a slice) instead keeps the rows inside the parent as a `List(Struct)` column.
 
@@ -1012,7 +1012,7 @@ println!("{:?}", nested.column("holdings").unwrap().dtype());
 
 Nested and list columns cannot be written to CSV. Write the flat parent frame or a child frame instead.
 
-### List Columns
+### List columns
 
 A `Vec<String>` field marked as a list becomes a `List(String)` column. EDGAR submissions and full-text search hits use this for `tickers`, `exchanges`, `ciks` and similar fields.
 
@@ -1028,7 +1028,7 @@ let df = hit.to_dataframe().unwrap();
 println!("{:?}", df.column("ciks").unwrap().dtype());
 ```
 
-### Enum Columns
+### Enum columns
 
 A column that holds one of a small closed set is a Polars `Enum`, not a `String`. The values are lowercase snake_case, spelled the same in every frame, and the set of values is fixed in the schema, so filters and group-bys compare cheap category ids. An `Enum` column is `String`-compatible: `cast(&DataType::String)` gives the labels, and comparing with a string literal works in expressions.
 
@@ -1071,7 +1071,7 @@ Types that implement `finance_query::FrameEnum` get this treatment from `#[deriv
 
 Portfolio frames list symbols in the order the symbols were passed to the engine, like the other multi-symbol frames. `PortfolioResult::symbols` is an `IndexMap` in that order, and each `AllocationSnapshot` lists its positions in it too.
 
-## Series and Streaming Frames
+## Series and streaming frames
 
 Indicator results hold one series per field, so their frames have one row per bar. Series shorter than the longest are padded with trailing nulls. There is no timestamp column, so `hstack` the frame onto the candle frame it was computed from.
 
@@ -1110,7 +1110,7 @@ println!("{}", df.width());
 
 `FearAndGreed`, `QuoteSummaryResponse` and `DividendAnalytics` also have `to_dataframe()`, each as a single row.
 
-### Company Facts
+### Company facts
 
 `CompanyFacts::to_dataframe()` and `FactsByTaxonomy::to_dataframe()` return every data point in long format. Columns are `taxonomy` (company facts only), `concept` and `unit`, followed by the fact columns. Rows are sorted by taxonomy, concept and unit.
 
@@ -1132,7 +1132,7 @@ assert_eq!(df.height(), 2);
 println!("{:?}", &df.get_column_names()[..3]);
 ```
 
-## Error Handling
+## Error handling
 
 DataFrame conversion can fail due to Polars errors:
 
@@ -1160,9 +1160,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 DataFrame created: 21 rows
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Combine with Ticker Caching"
+!!! tip "Combine with Ticker caching"
     Ticker instances cache data automatically. Fetch once, convert to DataFrame multiple times without additional API calls:
 
     ```rust no_run feature=dataframe
@@ -1191,7 +1191,7 @@ DataFrame created: 21 rows
     }
     ```
 
-## Next Steps
+## Next steps
 
 - [Ticker API](ticker.md) - Methods that return DataFrame-compatible types
 - [Technical Indicators](indicators.md) - Convert indicator results to DataFrames for analysis

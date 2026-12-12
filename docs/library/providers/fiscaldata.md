@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Curated Series
+## Curated series
 
 FiscalData organises its data as ~50 datasets with dozens of columns each, so the adapter names the common single-value series directly:
 
@@ -51,7 +51,7 @@ The two `AVG_INTEREST_RATE*` entries read the same column with different row fil
 !!! warning "Units differ per dataset"
     FiscalData's own metadata reports only `CURRENCY` / `PERCENTAGE`, which cannot distinguish dollars from millions of dollars. The curated table above states the real unit; Daily Treasury Statement figures (`OPERATING_CASH_BALANCE`) are in millions.
 
-## Any Other Dataset
+## Any other dataset
 
 Anything outside the curated list is reachable with the passthrough form `"<dataset path>:<value column>"`:
 
@@ -77,7 +77,7 @@ Dataset paths and column names come from the [FiscalData dataset catalogue](http
 
 Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue.
 
-## Treasury Auctions
+## Treasury auctions
 
 Auction records and the forward schedule hang off the [`EconomicCatalog`](../economic.md) handle rather than a series id, since neither is a single value per date.
 
@@ -142,7 +142,7 @@ Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many au
 
 `upcoming_auctions()` returns only the newest published schedule. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held.
 
-## Response Shape
+## Response shape
 
 <!-- soothfast:bind finance_query::EconomicSeries -->
 Results come back as the provider-neutral [`EconomicSeries`](../economic.md):
@@ -164,12 +164,12 @@ Series are fetched at the API's maximum page size (10,000 rows) and pagination i
 
 Auction queries ask for a single page sized to `limit`, so `limit` bounds the request itself rather than trimming a larger response.
 
-## Rate Limits
+## Rate limits
 
 FiscalData publishes no documented quota. The client paces itself at 5 requests/second, and a `429` surfaces as [`FinanceError::RateLimited`](../error-handling.md).
 
-## Next Steps
+## Next steps
 
 - [FRED](fred.md): 800k+ US macro series, including Treasury yield curves
 - [World Bank](worldbank.md): keyless global macro indicators
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

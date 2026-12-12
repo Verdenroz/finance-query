@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Series Identifiers
+## Series identifiers
 
 Series are addressed by their native BLS id. Common ones:
 
@@ -63,7 +63,7 @@ Series are addressed by their native BLS id. Common ones:
 
 Full series-id structure is documented in the [BLS series-id guide](https://www.bls.gov/help/hlpforma.htm).
 
-## Response Shape
+## Response shape
 
 <!-- soothfast:bind finance_query::EconomicSeries -->
 Results come back as the provider-neutral [`EconomicSeries`](../economic.md):
@@ -86,12 +86,12 @@ Two BLS conventions are normalised:
 
 BLS answers an unknown series id with `REQUEST_SUCCEEDED`, an empty data array, and the complaint in a `message` field. That surfaces as `FinanceError::SymbolNotFound` carrying the BLS text, so an unknown id never looks like an empty series. A failure status (quota exhausted, malformed request) surfaces as `FinanceError::Provider`.
 
-## Rate Limits
+## Rate limits
 
 The BLS quota is daily, so the client cannot enforce it; it paces at 2 requests/second only to avoid looking abusive. Exhausting the daily quota returns a `REQUEST_NOT_PROCESSED` status, which surfaces as `Provider` with the BLS explanation.
 
-## Next Steps
+## Next steps
 
 - [FRED](fred.md): the same series mirrored, plus 800k others
 - [US Treasury FiscalData](fiscaldata.md): keyless federal fiscal data
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback
