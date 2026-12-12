@@ -19,7 +19,7 @@ The routed screen returns `ScreenMatch` values in a provider-neutral shape. `Scr
 
 ## Predefined Screeners
 
-Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a result count to `finance::screener`:
+Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, at most 250) and an `offset`, the index of the first result:
 
 ```rust no_run covers=finance_query::Screener
 use finance_query::{Screener, ScreenerOptions, finance};
@@ -41,6 +41,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+`ScreenerResults` carries the `screener` that was requested, serialized as `"type"` in its kebab-case name such as `most-actives`, and `total`, the number of matches across all pages. Yahoo ignores a region for these screeners, so `ScreenerOptions` has no region. The REST endpoint `GET /v2/screeners/{screener}` takes `count` and `offset`, and the GraphQL query `screener(screener: ..., count: ..., offset: ...)` and the MCP `screener` tool take the same.
 
 Screener responses are large but cheap to decode. CI checks this claim against real measurements:
 
@@ -75,7 +77,7 @@ Available `Screener` variants:
 
 ## Custom Screeners
 
-A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. The query validates at construction, so a field from the wrong set or a value of the wrong type is a compile error.
+A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. A field from the wrong set or a value of the wrong type is a compile error. An empty `all`, `any` or `any_of`, a non-finite operand and a `between` whose high bound is below its low bound are rejected with `InvalidParameter` when the query runs, as is a query Yahoo rejects.
 
 | Type | Role |
 |---|---|
@@ -117,7 +119,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Repeated `.filter` calls combine with AND. Each row carries the usual `quote` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
+Repeated `.filter` calls combine with AND. `.size` returns a `Result` because a size above 250 is invalid. Each row carries the usual `row.quote()` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
+
+Rows also carry the categorical values Yahoo reports. `row.category(EquitySector)` returns an `Option<Sector>`, and the same call works for `EquityRegion`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup`, `FundCategory` and `FundExchange`. `row.category_str(EquitySector)` returns the string Yahoo sent, for a value the library has no variant for. `row.categories()` lists them all by wire name.
 
 ### Conditions
 
@@ -149,6 +153,10 @@ println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 
 ```text soothfast-output
 ```
+
+### Quote types
+
+`ScreenerQuoteType` is `Equity` or `MutualFund`, spelled `equity` and `mutualfund` on the wire. The `Fund*` types, `FundScreenerQuery`, `FundField`, `FundCategory` and `FundExchange`, screen mutual funds.
 
 ### Pages
 
@@ -244,6 +252,16 @@ let query = EquityScreenerQuery::new()
     .filter(EquityField::AvgVolume3M.gt(500_000.0));
 ```
 
+The rest of the screener API changed with it:
+
+- `finance::screener(screener, count)` is `finance::screener(screener, &ScreenerOptions)`, and `ScreenerResults::screener_type` is `ScreenerResults::screener`, a `Screener`.
+- `ScreenerQuery` fields are private. Read them with `page_size`, `page_offset`, `sort_field`, `sort_order`, `requested_columns` and `conditions`. `size` returns a `Result`.
+- `ScreenerRow` fields are private. Use `quote()`, `values()`, `categories()` and the typed `category(EquitySector)`.
+- `Screener::parse` and `Screener::valid_types` are gone. Use `str::parse` and `Screener::all`.
+- `ScreenerFilters` and `ScreenerMatch`, the routed screen types, are `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a `Sector`.
+- The `fund` and `funds` spellings of `ScreenerQuoteType::MutualFund` are gone. Use `mutualfund`.
+- The MCP `screener` tool and the GraphQL `screener` query name the screener `screener`, not `screener_type` or `type`.
+
 `POST /v2/screeners/custom` takes the same tree:
 
 ```json
@@ -259,6 +277,10 @@ Several categorical values changed with 4.0 because Yahoo matches industries, pe
 `ScreenerFundCategory` lost every `Eaa*` variant, `UsAllocation15To30Equity` to `UsAllocation85PlusEquity`, `UsTargetDate2060` and the variants Yahoo has no category for. `UsDiversifiedEmergingMarkets` now sends `"US Fund Diversified Emerging Mkts"`. Yahoo's plain category names that match funds gained variants without the `Us` prefix (`WorldStock`, `JapanStock`, `MarketNeutral`, `MuniOhio`, ...); the ones that match no funds stay out. `ScreenerPeerGroup` kept 17 variants and gained 25 (`Machinery`, `Healthcare`, `Utilities`, ...); the 69 it lost matched nothing. It also gained the 37 fund peer groups that match equity-screen rows (`UsFundLargeBlend`, `EaaFundChinaEquity`, `GlobalEquityLargeCap`, ...).
 
 The response nests each match as `rows[].quote` with the requested `columns` under `rows[].values`. Yahoo key strings such as `intradaymarketcap` are rejected with a 400 that points at the field listing.
+
+### DataFrames
+
+With the `dataframe` feature, `CustomScreenerResults::to_dataframe` returns the quote columns, then one `f64` column per requested field and one string column per categorical field. Value and category columns are snake_case, so `returnOnEquity` becomes `return_on_equity` and `peerGroup` becomes `peer_group`. A column that shares a name with a quote column, such as `market_cap` or `exchange`, is left to the quote column.
 
 ## REST, GraphQL and MCP
 
@@ -291,9 +313,9 @@ The server exposes the same query as JSON. Every transport validates it through 
 
 Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical leaves take `is` with one value or `anyOf` with an array. `filter` is optional and defaults to match-all. Results come back as `rows[].quote`, `rows[].values` and `rows[].categories`, with `total`, `offset`, `size`, and `skipped`. Equal queries share one cache entry on the server.
 
-The GraphQL input takes the same pieces as strings (`quoteType`, `columns`), `sort` as `{field, order}`, plus the `filter` tree as JSON.
+The GraphQL input takes `quoteType` as the enum `GqlScreenerQuoteType` (`equity`, `mutualfund`), `columns` as strings, `sort` as `{field, order}` with `order` as the enum `GqlSortOrder` (`asc`, `desc`), and the `filter` tree as JSON. Paging is offset based: send `offset` and read `total`.
 
-`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap for equities, price for funds). Any other key, or a `sort` that is not an object, is a 400. Categorical values and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
+`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap for equities, price for funds). Any other key, or a `sort` that is not an object, is a 400. On REST and MCP, categorical values, `quoteType` and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
 
 ## Field Reference
 

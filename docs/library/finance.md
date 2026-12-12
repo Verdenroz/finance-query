@@ -323,7 +323,7 @@ Available regions:
 
 ### Predefined Screeners
 
-Use Yahoo Finance's predefined screeners:
+Use Yahoo Finance's predefined screeners. `ScreenerOptions` sets the page size and the offset of the first result:
 
 ```rust capture-output covers=finance_query::de_screener
 use finance_query::{Screener, ScreenerOptions, finance};
