@@ -10,11 +10,13 @@ mod common;
 use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
-use finance_query::{Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat};
+use finance_query::{
+    FiscalQuarter, Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat,
+};
 use finance_query_server::params::{
     BatchFinancialsQuery, ChartQuery, CryptoCoinQuery, CryptoCoinsQuery, CustomScreenerRequest,
-    EdgarSearchQuery, FeedsQuery, IndicesQuery, LookupQuery, MarketSummaryQuery, QuoteQuery,
-    QuotesQuery, ScreenersQuery, SearchQuery, SectorQuery,
+    EarningsTranscriptV2Query, EdgarSearchQuery, FeedsQuery, IndicesQuery, LookupQuery,
+    MarketSummaryQuery, QuoteQuery, QuotesQuery, ScreenersQuery, SearchQuery, SectorQuery,
 };
 use finance_query_server::rejections::json_rejections;
 
@@ -291,4 +293,24 @@ async fn query_is_an_alias_of_q_on_every_text_search() {
     assert_eq!(q.q, "apple");
     let q: SearchQuery = from_query("q=apple").await.expect("q still works");
     assert_eq!(q.q, "apple");
+}
+
+// -- quarter ---------------------------------------------------------------
+
+#[tokio::test]
+async fn quarter_accepts_prefixed_lowercase_and_bare_digits() {
+    for spelling in ["Q4", "q4", "4"] {
+        let q: EarningsTranscriptV2Query = from_query(&format!("quarter={spelling}"))
+            .await
+            .unwrap_or_else(|e| panic!("quarter={spelling}: {e}"));
+        assert_eq!(q.quarter, Some(FiscalQuarter::Q4), "quarter={spelling}");
+    }
+}
+
+#[tokio::test]
+async fn an_unrecognized_quarter_is_a_400() {
+    let app = query_route::<EarningsTranscriptV2Query>("/v2/earnings-transcript/{symbol}")
+        .layer(axum::middleware::from_fn(json_rejections));
+    let (status, _) = get_status(app, "/v2/earnings-transcript/AAPL?quarter=Q5").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

@@ -29,12 +29,12 @@ pub mod treasury;
 
 use crate::metrics::ToolCallTimer;
 use finance_query::{
-    Frequency, IndicesRegion, Industry, Interval, LookupType, Region, Screener, Sector,
-    StatementType, TimeRange,
+    FiscalQuarter, Frequency, IndicesRegion, Industry, Interval, LookupType, Region, Screener,
+    Sector, StatementType, TimeRange,
 };
 use finance_query_server::graphql::FinanceSchema;
 use finance_query_server::params::{
-    AnalysisType, FilingSectionFormParam, HolderType, MarketCalendarKindParam, Quarter,
+    AnalysisType, FilingSectionFormParam, HolderType, MarketCalendarKindParam,
 };
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
@@ -772,7 +772,7 @@ pub struct EarningsTranscriptParams {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers
     /// with no "latest" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted
     #[schemars(with = "String")]
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. See `quarter`
     pub year: Option<i32>,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields

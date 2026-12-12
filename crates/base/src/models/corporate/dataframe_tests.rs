@@ -410,7 +410,7 @@ fn record_frames() {
         columns(&EarningsTranscript::vec_to_dataframe(&transcripts).unwrap()),
         [
             "symbol:str",
-            "quarter:str",
+            "quarter:enum",
             "year:i32",
             "date:date",
             "text:str",

@@ -350,7 +350,9 @@ pub use constants::fundamental_types;
 pub use constants::indices::Region as IndicesRegion;
 pub use constants::screeners::Screener;
 pub use constants::sectors::Sector;
-pub use constants::{Frequency, Interval, Region, StatementType, TimeRange, ValueFormat};
+pub use constants::{
+    FiscalQuarter, Frequency, Interval, Region, StatementType, TimeRange, ValueFormat,
+};
 pub use finance_query_types::ParseEnumError;
 
 // ============================================================================

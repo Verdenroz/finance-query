@@ -702,7 +702,7 @@ impl CorporateProvider for YahooProvider {
     async fn fetch_earnings_transcript(
         &self,
         symbol: &str,
-        quarter: Option<&str>,
+        quarter: Option<finance_query_base::FiscalQuarter>,
         year: Option<i32>,
     ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript>
     {
@@ -716,7 +716,7 @@ impl CorporateProvider for YahooProvider {
         Ok(init!(
             finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
                 symbol: Some(symbol.to_string()),
-                quarter: Some(transcript.quarter().to_string()),
+                quarter: transcript.quarter().parse().ok(),
                 year: Some(transcript.year()),
                 date: None,
                 text: transcript.text().to_string(),
