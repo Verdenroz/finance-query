@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (change computation, chronological ordering, the
 //! same-currency short circuit, error mapping) is covered by the mock + unit
-//! tests in `src/adapters/frankfurter/mod.rs`.
+//! tests in `crates/frankfurter/src/adapters/frankfurter/mod.rs`.
 
 #![cfg(feature = "frankfurter")]
 

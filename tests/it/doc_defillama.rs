@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (slug normalisation, breakdown-key exclusion, change
 //! computation, peg-keyed supply maps, error mapping) is covered by the mock +
-//! unit tests in `src/adapters/defillama/mod.rs`.
+//! unit tests in `crates/defillama/src/adapters/defillama/mod.rs`.
 
 #![cfg(feature = "defillama")]
 

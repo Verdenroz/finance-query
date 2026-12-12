@@ -177,8 +177,8 @@ fn synthetic_returns_pair(n: usize) -> (Vec<f64>, Vec<f64>) {
 //
 // The gate spans the whole indicator suite (all 42), grouped by family so a
 // regression in any single indicator pushes its family's instruction count
-// past the gate threshold. Families mirror `src/indicators/` and the criterion
-// bench `benches/indicators.rs`. The per-family setup extracts O/H/L/C/V
+// past the gate threshold. Families mirror `crates/types/src/indicators/`.
+// The per-family setup extracts O/H/L/C/V
 // arrays once, outside the measured region.
 
 /// `(opens, highs, lows, closes, volumes)` — extracted from synthetic candles.
