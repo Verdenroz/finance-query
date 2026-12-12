@@ -1,9 +1,18 @@
-use crate::Provider;
+use crate::{Interval, Provider, TimeRange};
 use finance_query_derive::Init;
 /// Chart Metadata module
 ///
 /// Contains metadata about chart data including symbol, exchange, timezone, and price information.
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+
+fn known_or_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: FromStr,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.and_then(|s| s.parse().ok()))
+}
 
 /// Metadata for chart data
 ///
@@ -57,9 +66,11 @@ pub struct ChartMeta {
     /// Price hint (decimal places)
     pub price_hint: Option<i32>,
     /// Data granularity
-    pub data_granularity: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub data_granularity: Option<Interval>,
     /// Range
-    pub range: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub range: Option<TimeRange>,
 
     /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]

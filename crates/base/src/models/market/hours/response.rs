@@ -1,3 +1,4 @@
+use crate::models::quote::MarketState;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -72,8 +73,8 @@ pub struct MarketTime {
     /// Human-readable market name (e.g., "U.S. markets")
     pub name: String,
 
-    /// Market status (e.g., "open", "closed")
-    pub status: String,
+    /// Market status. Yahoo's `open` reads as [`MarketState::Regular`].
+    pub status: MarketState,
 
     /// Status message (e.g., "U.S. markets closed")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -204,7 +205,11 @@ impl MarketHours {
                 markets.push(MarketTime {
                     id: market_time.id.clone(),
                     name,
-                    status: market_time.status.clone(),
+                    status: if market_time.status.eq_ignore_ascii_case("open") {
+                        MarketState::Regular
+                    } else {
+                        market_time.status.parse().unwrap_or_default()
+                    },
                     message,
                     open: market_time.open.clone(),
                     close: market_time.close.clone(),

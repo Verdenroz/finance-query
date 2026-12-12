@@ -71,7 +71,13 @@ impl From<SeriesMatchDTO> for EconomicSeriesMatch {
         init!(EconomicSeriesMatch {
             id: d.id,
             title: d.title,
-            frequency: d.frequency,
+            frequency: d.frequency.map(|f| {
+                f.split(',')
+                    .next()
+                    .unwrap_or_default()
+                    .parse()
+                    .unwrap_or_default()
+            }),
             units: d.units,
             seasonal_adjustment: d.seasonal_adjustment,
             observation_start: d.observation_start,
