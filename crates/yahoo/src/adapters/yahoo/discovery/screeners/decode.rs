@@ -63,6 +63,30 @@ pub(crate) fn decode_predefined(raw: Value, screener: Screener) -> Result<Screen
     }))
 }
 
+/// A rejected query is the caller's fault; any other error body is an upstream failure.
+fn upstream_error(error: &Value) -> FinanceError {
+    let code: String = error["code"]
+        .as_str()
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if matches!(
+        code.as_str(),
+        "badrequest" | "invalidargument" | "invalidrequest"
+    ) {
+        return FinanceError::InvalidParameter {
+            param: "query".to_string(),
+            reason: format!("Yahoo Finance rejected the query: {error}"),
+        };
+    }
+    FinanceError::Server {
+        status: 502,
+        context: format!("Yahoo Finance error: {error}"),
+    }
+}
+
 #[derive(Deserialize)]
 struct CustomResponse {
     finance: CustomFinance,
@@ -92,10 +116,7 @@ pub(super) fn decode_page<F: WireField>(
     let response: CustomResponse =
         serde_json::from_value(raw).map_err(|e| structure_error("custom_screener", e))?;
     if let Some(error) = response.finance.error {
-        return Err(FinanceError::InvalidParameter {
-            param: "query".to_string(),
-            reason: format!("Yahoo Finance rejected the query: {error}"),
-        });
+        return Err(upstream_error(&error));
     }
     let result = response
         .finance
@@ -386,6 +407,14 @@ mod tests {
             matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "query"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn other_upstream_errors_are_retriable_server_errors() {
+        let body = json!({"finance": {"result": null, "error": {"code": "Internal Server Error"}}});
+        let err = decode_page::<EquityField>(body, &[]).unwrap_err();
+        assert!(matches!(err, FinanceError::Server { .. }), "{err}");
+        assert!(err.is_retriable());
     }
 
     #[test]
