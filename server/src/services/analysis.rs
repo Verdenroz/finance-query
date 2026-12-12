@@ -243,10 +243,10 @@ pub async fn get_earnings_transcript(
     cache: &Cache,
     providers: &Arc<Providers>,
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<finance_query::FiscalQuarter>,
     year: Option<i32>,
 ) -> ServiceResult {
-    let quarter_key = quarter.unwrap_or("latest").to_string();
+    let quarter_key = quarter.map_or("latest", |q| q.as_str());
     let year_key = year
         .map(|y| y.to_string())
         .unwrap_or_else(|| "latest".to_string());
@@ -255,13 +255,12 @@ pub async fn get_earnings_transcript(
         &[
             &symbol.to_uppercase(),
             "earnings-transcript",
-            &quarter_key,
+            quarter_key,
             &year_key,
         ],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
-    let quarter = quarter.map(str::to_string);
     cache
         .get_or_fetch(
             &cache_key,
@@ -269,7 +268,7 @@ pub async fn get_earnings_transcript(
             cache::is_market_open(),
             || async move {
                 let ticker = providers.ticker(&symbol).build().await?;
-                let data = ticker.earnings_transcript(quarter.as_deref(), year).await?;
+                let data = ticker.earnings_transcript(quarter, year).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )

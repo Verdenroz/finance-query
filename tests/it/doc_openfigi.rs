@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (positional pairing, the capitalised `compositeFIGI`
 //! keys, batch limits, error mapping) is covered by the mock + unit tests in
-//! `src/adapters/openfigi/mod.rs`.
+//! `crates/openfigi/src/adapters/openfigi/mod.rs`.
 
 #![cfg(feature = "openfigi")]
 

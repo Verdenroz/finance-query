@@ -263,7 +263,7 @@ pub trait CorporateProvider: ProviderCore {
     async fn fetch_earnings_transcript(
         &self,
         _symbol: &str,
-        _quarter: Option<&str>,
+        _quarter: Option<crate::FiscalQuarter>,
         _year: Option<i32>,
     ) -> Result<crate::models::corporate::earnings_transcript::EarningsTranscript> {
         Err(self.not_supported(Operation::EarningsTranscript))

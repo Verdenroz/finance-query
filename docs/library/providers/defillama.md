@@ -7,7 +7,7 @@
 
 The other crypto providers cover CeFi (exchange quotes, aggregated market caps) and nothing on-chain. [DefiLlama](https://defillama.com/docs/api) is the FOSS standard for DeFi data. It is keyless, needs no registration, and has stable endpoints.
 
-## Two Surfaces
+## Two surfaces
 
 DefiLlama data splits by what it is *about*:
 
@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let aave = providers.crypto("aave");
     let tvl = aave.tvl().await?;
 
-    println!("{} — ${:?}", tvl.name.unwrap_or_default(), tvl.tvl);
+    println!("{}: ${:?}", tvl.name.unwrap_or_default(), tvl.tvl);
     println!("1d {:?}%  7d {:?}%", tvl.change_percent_1d, tvl.change_percent_7d);
     for allocation in &tvl.tvl_by_chain {
         println!("  {}: ${:.0}", allocation.chain, allocation.tvl);
@@ -61,7 +61,7 @@ The headline `tvl` is the latest history snapshot, not a sum of those allocation
 `change_percent_1d` and `change_percent_7d` are computed from the history against the closest snapshot at or before that instant. They are `None` when the protocol has no snapshot old enough to compare against, so a new protocol reports no 7-day change.
 <!-- /soothfast:bind -->
 
-## Market-Wide Views
+## Market-wide views
 
 ```rust no_run feature=defillama
 use finance_query::defillama;
@@ -91,12 +91,12 @@ Both come back sorted largest first; DefiLlama returns them unordered.
 !!! warning "Stablecoin supplies are denominated in the pegged asset"
     `circulating` is expressed in whatever `peg_type` names (`peggedUSD`, `peggedEUR`, and so on). Read `peg_type` before summing across coins, or you will add euros to dollars. `circulating_prev_day` / `_week` / `_month` are provided for change calculations.
 
-## Rate Limits
+## Rate limits
 
 DefiLlama publishes no quota for the free API but throttles abusive clients. The adapter paces at 5 requests/second, with a 45-second timeout, longer than usual because the protocol and stablecoin payloads are large.
 
-## Next Steps
+## Next steps
 
 - [CoinGecko](coingecko.md): prices and market caps to pair with TVL
 - [Crypto Domain](../crypto.md): the `CryptoCoin` handle
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

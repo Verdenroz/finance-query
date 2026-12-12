@@ -79,7 +79,7 @@ use finance_query::risk::{
     tracking_error, ulcer_index, win_loss_stats,
 };
 use finance_query::streaming::{
-    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, OptionType, PriceUpdate,
+    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, PriceUpdate,
 };
 use finance_query::translation::{
     Lang, TranslationBackend, set_backend, translate, translate_texts, translate_with,
@@ -88,9 +88,9 @@ use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
     Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinanceError,
     FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
-    MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
-    Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
-    ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
+    MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
+    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
+    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
     TrendingQuote, analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
@@ -177,8 +177,8 @@ fn synthetic_returns_pair(n: usize) -> (Vec<f64>, Vec<f64>) {
 //
 // The gate spans the whole indicator suite (all 42), grouped by family so a
 // regression in any single indicator pushes its family's instruction count
-// past the gate threshold. Families mirror `src/indicators/` and the criterion
-// bench `benches/indicators.rs`. The per-family setup extracts O/H/L/C/V
+// past the gate threshold. Families mirror `crates/types/src/indicators/`.
+// The per-family setup extracts O/H/L/C/V
 // arrays once, outside the measured region.
 
 /// `(opens, highs, lows, closes, volumes)` — extracted from synthetic candles.

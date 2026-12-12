@@ -7,6 +7,7 @@ use super::transcript_wire::TranscriptDTO;
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::wire::QuoteTypeResponse;
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
+use finance_query_base::FiscalQuarter;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::transcript::{Transcript, TranscriptWithMeta};
@@ -65,7 +66,7 @@ pub(crate) async fn get_quartr_id(client: &YahooClient, symbol: &str) -> Result<
 pub async fn fetch_for_symbol(
     client: &YahooClient,
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<Transcript> {
     let quartr_id = get_quartr_id(client, symbol).await?;
@@ -140,18 +141,18 @@ pub async fn fetch_all_for_symbol(
 }
 
 /// Find a matching earnings call from the list
-fn find_matching_call<'a>(
-    calls: &'a [EarningsCall],
-    quarter: Option<&str>,
+fn find_matching_call(
+    calls: &[EarningsCall],
+    quarter: Option<FiscalQuarter>,
     year: Option<i32>,
-) -> Result<&'a EarningsCall> {
+) -> Result<&EarningsCall> {
     match (quarter, year) {
         (Some(q), Some(y)) => calls
             .iter()
             .find(|c| {
                 c.quarter
                     .as_ref()
-                    .is_some_and(|cq| cq.eq_ignore_ascii_case(q))
+                    .is_some_and(|cq| cq.eq_ignore_ascii_case(q.as_str()))
                     && c.year == Some(y)
             })
             .ok_or_else(|| {
@@ -165,7 +166,7 @@ fn find_matching_call<'a>(
             .find(|c| {
                 c.quarter
                     .as_ref()
-                    .is_some_and(|cq| cq.eq_ignore_ascii_case(q))
+                    .is_some_and(|cq| cq.eq_ignore_ascii_case(q.as_str()))
             })
             .ok_or_else(|| {
                 FinanceError::response_structure(
@@ -231,7 +232,7 @@ mod tests {
             },
         ];
 
-        let result = find_matching_call(&calls, Some("Q3"), Some(2024)).unwrap();
+        let result = find_matching_call(&calls, Some(FiscalQuarter::Q3), Some(2024)).unwrap();
         assert_eq!(result.event_id, "2");
     }
 

@@ -13,7 +13,7 @@
     using the CoinGecko provider, but the handle type itself is available with other provider
     features such as `alphavantage`, `fmp` and `massive`.
 
-## Top Coins
+## Top coins
 
 Fetch the top N coins by market cap, priced in a given vs-currency:
 
@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 <!-- soothfast:claim finance_query::de_crypto_coins.perfcnt.instructions < 480000 -->
 The response is cheap enough to re-fetch and re-parse on every poll.
 
-## Single Coin
+## Single coin
 
 Fetch a single coin's quote by its CoinGecko ID:
 
@@ -61,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## CoinQuote Fields
+## CoinQuote fields
 
 `CoinQuote` is returned by both `coingecko::coins` and `coingecko::coin`.
 
@@ -129,7 +129,7 @@ price = Some(67234.5)
 market_cap_rank = Some(1)
 ```
 
-## Coin Handle
+## Coin handle
 
 The `CryptoCoin` handle runs quote, chart, and history
 queries against your configured providers. Construct it via `Providers::crypto`.
@@ -213,7 +213,7 @@ symbol = BTC
 price = Some(67234.5)
 ```
 
-## Indicators & Risk
+## Indicators & risk
 
 `indicators`/`indicator` (requires the `indicators` feature) and `risk`
 (requires the `risk` feature) compute from the same `vs_currency`-priced
@@ -252,3 +252,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `risk` takes no benchmark parameter. `beta` is always `None`, since crypto
 has no natural benchmark to compare against.
+
+## News
+
+Crypto news is market-wide, not tied to a coin, so it lives on the market handle:
+`providers.market().crypto_news(limit)` returns up to `limit` articles as `News`.
+It routes through `Capability::CRYPTO` and is served by FMP.

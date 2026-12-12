@@ -1,4 +1,4 @@
-# RSS / Atom Feeds
+# RSS / Atom feeds
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: feeds](https://docs.rs/finance-query/latest/finance_query/feeds/index.html)
@@ -10,7 +10,7 @@ generated test (`cargo soothfast docs gen-tests`), the offline parsing example
 runs as a test, and the performance statements are `soothfast:claim` markers
 checked against measurements in CI.
 
-## Fetching a Single Feed
+## Fetching a single feed
 
 ```rust no_run
 use finance_query::feeds::{self, FeedSource};
@@ -21,14 +21,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fed_news = feeds::fetch(FeedSource::FederalReserve).await?;
 
     for entry in fed_news.iter().take(5) {
-        println!("{}: {}", entry.published.as_deref().unwrap_or("?"), entry.title);
-        println!("  {}", entry.url);
+        println!("{:?}: {}", entry.published_at, entry.title);
+        println!("  {}", entry.link);
     }
     Ok(())
 }
 ```
 
-## Fetching Multiple Feeds
+## Fetching multiple feeds
 
 ```rust no_run
 use finance_query::feeds::{self, FeedSource};
@@ -46,15 +46,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Total entries (deduplicated): {}", news.len());
     for entry in news.iter().take(10) {
-        println!("[{}] {}: {}", entry.source, entry.published.as_deref().unwrap_or("?"), entry.title);
+        println!("[{}] {:?}: {}", entry.source, entry.published_at, entry.title);
     }
     Ok(())
 }
 ```
 
-`fetch_all` fetches all sources concurrently, deduplicates by URL, and sorts newest-first where dates are available. Individual feed failures are silently skipped.
+`fetch_all` fetches all sources concurrently, deduplicates by link, and sorts newest-first where dates are available. Individual feed failures are silently skipped.
 
-## Custom Feed URLs
+## Custom feed URLs
 
 ```rust no_run
 use finance_query::feeds::{self, FeedSource};
@@ -69,7 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Offline Parsing
+## Offline parsing
 
 The extractor behind every fetch is `feeds::parse_bytes`, a hand-rolled,
 dependency-free RSS/Atom parser. It works on raw bytes, so you can use it on
@@ -91,39 +91,39 @@ let xml = br#"<?xml version="1.0"?>
 let entries = feeds::parse_bytes(xml, "Example").unwrap();
 assert_eq!(entries.len(), 1);
 assert_eq!(entries[0].title, "Markets rally");
-assert_eq!(entries[0].url, "https://example.com/a");
+assert_eq!(entries[0].link, "https://example.com/a");
 assert_eq!(entries[0].source, "Example");
 println!("parsed {} entr(y/ies)", entries.len());
 println!("title  = {:?}", entries[0].title);
-println!("url    = {:?}", entries[0].url);
+println!("link   = {:?}", entries[0].link);
 ```
 
 ```text soothfast-output
 parsed 1 entr(y/ies)
 title  = "Markets rally"
-url    = "https://example.com/a"
+link   = "https://example.com/a"
 ```
 
 <!-- soothfast:claim finance_query::rss_parse.perfcnt.instructions < 92000 -->
 A feed is cheap enough to re-parse on every poll.
 
-## `FeedEntry` Fields
+## `FeedEntry` fields
 
 <!-- soothfast:bind finance_query::feeds::FeedEntry -->
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `title` | `String` | Article or item title |
-| `url` | `String` | Canonical link to the article |
-| `published` | `Option<String>` | Publication date/time as RFC 3339 string |
+| `link` | `String` | Canonical link to the article |
+| `published_at` | `Option<i64>` | Publication time in epoch seconds (UTC) |
 | `summary` | `Option<String>` | Short summary or description |
 | `source` | `String` | Human-readable source name (e.g., `"Federal Reserve"`) |
 
 <!-- /soothfast:bind -->
 
-## Available `FeedSource` Variants
+## Available `FeedSource` variants
 
-### Regulatory & Government
+### Regulatory & government
 
 | Variant | Source |
 |---------|--------|
@@ -135,7 +135,7 @@ A feed is cheap enough to re-parse on every poll.
 | `Cfpb` | Consumer Financial Protection Bureau newsroom |
 | `BankOfEngland` | Bank of England monetary policy notices |
 
-### Financial News
+### Financial news
 
 | Variant | Source |
 |---------|--------|
@@ -155,7 +155,7 @@ A feed is cheap enough to re-parse on every poll.
 | `RitholtzBigPicture` | The Big Picture (Ritholtz): macro commentary |
 | `CalculatedRisk` | Calculated Risk: housing, mortgage, macro data |
 
-### Crypto & Tech
+### Crypto & tech
 
 | Variant | Source |
 |---------|--------|
@@ -180,7 +180,7 @@ A feed is cheap enough to re-parse on every poll.
 |---------|-------------|
 | `Custom(String)` | Any RSS/Atom feed URL |
 
-## Example: SEC EDGAR Filing Feed
+## Example: SEC EDGAR filing feed
 
 ```rust no_run
 use finance_query::feeds::{self, FeedSource};
@@ -191,15 +191,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let filings = feeds::fetch(FeedSource::SecFilings("10-K".to_string())).await?;
 
     for f in &filings {
-        println!("{}: {}", f.published.as_deref().unwrap_or("?"), f.title);
-        println!("  {}", f.url);
+        println!("{:?}: {}", f.published_at, f.title);
+        println!("  {}", f.link);
     }
     Ok(())
 }
 ```
 
-## Next Steps
+## Next steps
 
-- [Finance Module](finance.md): Financial news via Yahoo Finance
-- [EDGAR](providers/edgar.md): Structured SEC filing data with XBRL facts
-- [Getting Started](getting-started.md): Feature flag setup
+- [Finance module](finance.md): financial news via Yahoo Finance
+- [EDGAR](providers/edgar.md): structured SEC filing data with XBRL facts
+- [Getting started](getting-started.md): feature flag setup

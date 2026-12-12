@@ -663,7 +663,7 @@ type GqlCustomScreenerResults {
 	"""
 	size: Int!
 	"""
-	Records dropped because they carried no symbol.
+	Records dropped because they carried no symbol or failed to decode.
 	"""
 	skipped: Int!
 }
@@ -1239,8 +1239,8 @@ A single entry from an RSS/Atom feed.
 """
 type GqlFeedEntry {
 	title: String!
-	url: String!
-	published: String
+	link: String!
+	publishedAt: Int
 	summary: String
 	source: String!
 }
@@ -2196,7 +2196,7 @@ type GqlMarketEconomicDetail {
 	previous: Float
 	estimate: Float
 	change: Float
-	changePercentage: Float
+	changePercent: Float
 	impact: String
 }
 

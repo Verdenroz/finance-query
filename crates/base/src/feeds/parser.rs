@@ -25,7 +25,7 @@ use crate::error::{FinanceError, Result};
 #[derive(Default)]
 struct PartialEntry {
     title: Option<String>,
-    url: Option<String>,
+    link: Option<String>,
     published_raw: Option<String>,
     updated_raw: Option<String>,
     summary_raw: Option<String>,
@@ -38,11 +38,11 @@ impl PartialEntry {
         if title.is_empty() {
             return None;
         }
-        let url = self.url?.trim().to_string();
-        if url.is_empty() {
+        let link = self.link?.trim().to_string();
+        if link.is_empty() {
             return None;
         }
-        let published = self
+        let published_at = self
             .published_raw
             .or(self.updated_raw)
             .and_then(|raw| parse_date(&raw));
@@ -54,8 +54,8 @@ impl PartialEntry {
 
         Some(FeedEntry {
             title,
-            url,
-            published,
+            link,
+            published_at,
             summary,
             source: source.to_string(),
         })
@@ -87,7 +87,7 @@ fn field_for(tag: &[u8]) -> Option<Field> {
 fn append(entry: &mut PartialEntry, field: Field, text: String) {
     let slot = match field {
         Field::Title => &mut entry.title,
-        Field::Link => &mut entry.url,
+        Field::Link => &mut entry.link,
         Field::Published => &mut entry.published_raw,
         Field::Updated => &mut entry.updated_raw,
         Field::Summary => &mut entry.summary_raw,
@@ -102,7 +102,7 @@ fn append(entry: &mut PartialEntry, field: Field, text: String) {
 /// RSS 2.0 `pubDate` is RFC 2822; Atom `published`/`updated` is RFC 3339.
 /// Invalid or unrecognized dates are dropped rather than propagated, matching
 /// prior (feed-rs-based) behavior where an unparsable date left the field `None`.
-fn parse_date(raw: &str) -> Option<String> {
+fn parse_date(raw: &str) -> Option<i64> {
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
@@ -120,7 +120,7 @@ fn parse_date(raw: &str) -> Option<String> {
     DateTime::parse_from_rfc2822(without_weekday)
         .or_else(|_| DateTime::parse_from_rfc3339(raw))
         .ok()
-        .map(|dt| dt.to_rfc3339())
+        .map(|dt| dt.timestamp())
 }
 
 /// Index of the first `needle` at or after `from`.
@@ -346,8 +346,8 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
             } else if name == b"link" && current.is_some() {
                 if let Some(href) = find_attr(tag_bytes, b"href") {
                     let cur = current.as_mut().expect("checked is_some above");
-                    if cur.url.is_none() {
-                        cur.url = Some(href);
+                    if cur.link.is_none() {
+                        cur.link = Some(href);
                     }
                 } else if !self_closing {
                     capturing = Some((Field::Link, name));
@@ -401,13 +401,10 @@ mod tests {
         let entries = parse(xml, "Test").unwrap();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].title, "Fed holds rates steady");
-        assert_eq!(entries[0].url, "https://example.com/news/fed-holds-rates");
+        assert_eq!(entries[0].link, "https://example.com/news/fed-holds-rates");
         assert_eq!(entries[0].source, "Test");
         assert_eq!(entries[0].summary.as_deref(), Some("Some & summary <text>"));
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].published_at, Some(1781357400));
         assert_eq!(entries[1].summary.as_deref(), Some("<p>HTML body</p>"));
     }
 
@@ -434,19 +431,13 @@ mod tests {
 
         let entries = parse(xml, "AtomSource").unwrap();
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].url, "https://example.com/entry1");
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].link, "https://example.com/entry1");
+        assert_eq!(entries[0].published_at, Some(1781357400));
         assert_eq!(entries[0].summary.as_deref(), Some("An atom summary"));
 
-        assert_eq!(entries[1].url, "https://example.com/entry2");
+        assert_eq!(entries[1].link, "https://example.com/entry2");
         // No <published>, falls back to <updated>.
-        assert_eq!(
-            entries[1].published.as_deref(),
-            Some("2026-06-13T15:00:00+00:00")
-        );
+        assert_eq!(entries[1].published_at, Some(1781362800));
         // No <summary>, falls back to <content>.
         assert_eq!(entries[1].summary.as_deref(), Some("Body content"));
     }
@@ -507,7 +498,7 @@ mod tests {
 
         let entries = parse(xml, "Test").unwrap();
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].published, None);
+        assert_eq!(entries[0].published_at, None);
     }
 
     #[test]
@@ -524,10 +515,7 @@ mod tests {
         </channel></rss>"#;
 
         let entries = parse(xml, "Test").unwrap();
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].published_at, Some(1781357400));
     }
 
     #[test]

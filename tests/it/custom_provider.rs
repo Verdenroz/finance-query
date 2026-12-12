@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use finance_query::{
     Capability, Fetch, FinanceError, Provider, ProviderAdapter, ProviderCore, ProviderSet,
-    Providers, Routes,
+    Providers, Routes, SentimentLabel,
 };
 
 struct Canned;
@@ -239,7 +239,7 @@ impl finance_query::CorporateProvider for Scorer {
     ) -> finance_query::Result<finance_query::SymbolSentiment> {
         Ok(finance_query::init!(finance_query::SymbolSentiment {
             score: Some(0.25),
-            label: Some(symbol.to_string()),
+            label: (symbol == "AAPL").then_some(SentimentLabel::Bullish),
         }))
     }
 }
@@ -269,5 +269,5 @@ async fn a_custom_provider_answers_the_symbol_sentiment_handle() {
         .await
         .expect("the custom adapter serves CORPORATE");
     assert_eq!(sentiment.score, Some(0.25));
-    assert_eq!(sentiment.label.as_deref(), Some("AAPL"));
+    assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
 }

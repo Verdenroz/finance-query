@@ -213,7 +213,10 @@ where
             ) {
                 ready.permanent();
             }
-            FinanceError::stream(StreamErrorKind::Connect, e.to_string())
+            match e {
+                FinanceError::AuthenticationFailed { .. } => e,
+                e => FinanceError::stream(StreamErrorKind::Connect, e.to_string()),
+            }
         })?;
 
     let sender = stream.sender();

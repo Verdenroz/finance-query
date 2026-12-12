@@ -5,10 +5,10 @@
 
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
+use finance_query_base::OptionType;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::InstitutionalHolding;
-use finance_query_base::streaming::OptionType;
 
 /// Forms carrying an information table. `13F-NT` (notice) never does.
 const HOLDINGS_FORMS: [&str; 2] = ["13F-HR", "13F-HR/A"];

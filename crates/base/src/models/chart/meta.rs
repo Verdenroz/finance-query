@@ -1,3 +1,4 @@
+use crate::models::quote::QuoteType;
 use crate::{Interval, Provider, TimeRange};
 use finance_query_derive::Init;
 /// Chart Metadata module
@@ -58,7 +59,7 @@ pub struct ChartMeta {
     /// Full exchange name
     pub full_exchange_name: Option<String>,
     /// Instrument type
-    pub instrument_type: Option<String>,
+    pub instrument_type: Option<QuoteType>,
     /// First trade date (Unix timestamp)
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub first_trade_date: Option<i64>,

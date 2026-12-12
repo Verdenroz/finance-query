@@ -349,15 +349,15 @@ impl WireQuery {
 
     /// Translates a typed query, or fails when a field has no Yahoo key.
     pub(crate) fn from_query<F: WireField>(query: &ScreenerQuery<F>) -> Result<Self> {
-        let sort_field = request_key(query.sort_field())?;
+        let sort_field = request_key(query.get_sort_field())?;
         let mut include_fields = F::BASE_COLUMNS.to_vec();
-        for column in query.requested_columns() {
+        for column in query.get_columns() {
             let key = request_key(*column)?;
             if !include_fields.contains(&key) {
                 include_fields.push(key);
             }
         }
-        let operands = match query.conditions() {
+        let operands = match query.get_filter() {
             None => Vec::new(),
             Some(ScreenerFilter::And(children)) => nonempty("and", children)?
                 .iter()
@@ -366,9 +366,9 @@ impl WireQuery {
             Some(other) => vec![operand(other)?],
         };
         Ok(Self {
-            size: query.page_size(),
-            offset: query.page_offset(),
-            sort_type: match query.sort_order() {
+            size: query.get_size(),
+            offset: query.get_offset(),
+            sort_type: match query.get_sort_order() {
                 SortOrder::Ascending => "ASC",
                 _ => "DESC",
             },

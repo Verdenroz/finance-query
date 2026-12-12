@@ -219,6 +219,8 @@ endif
 	@sed -i 's/^\(finance-query[a-z-]* = { version = "=\)[^"]*/\1$(VERSION)/' Cargo.toml
 	@# Update the MCP Registry listing (publish.yml checks it against the tag)
 	@sed -i 's/^  "version": "[^"]*"/  "version": "$(VERSION)"/' server.json
+	@# The docs site version
+	@sed -i 's/^version = "[^"]*"/version = "$(VERSION)"/' soothfast.toml
 	@# The API specs version independently of the crates: the spec gate reads
 	@# info.version to acknowledge breaking changes. Bump it in
 	@# server/soothfast.toml instead.
@@ -229,9 +231,7 @@ endif
 	@echo "$(YELLOW)Updated files:$(NC)"
 	@echo "  - Cargo.toml"
 	@echo "  - server.json"
-	@echo "  - docs/server/api/openapi.md"
-	@echo "  - docs/server/api/asyncapi.md"
-	@echo "  - docs/server/api/mcp-tools.md"
+	@echo "  - soothfast.toml"
 	@echo "$(YELLOW)Remember to also hand-edit:$(NC)"
 	@echo "  - CHANGELOG.md (library)"
 	@echo "  - server/CHANGELOG.md"

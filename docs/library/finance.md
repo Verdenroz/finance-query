@@ -1,11 +1,11 @@
-# Finance Module
+# Finance module
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: finance](https://docs.rs/finance-query/latest/finance_query/finance/index.html)
 
 The `finance` module provides market-wide operations that don't require a specific stock symbol. Use these functions to search for symbols, get market data, fetch screeners, and more.
 
-## Search & Discovery
+## Search & discovery
 
 ### Search
 
@@ -135,9 +135,9 @@ Available LookupTypes:
 
 <!-- /soothfast:bind -->
 
-## Market Data
+## Market data
 
-### Market Summary
+### Market summary
 
 Get current market summary with major indices, currencies, and commodities:
 
@@ -225,7 +225,7 @@ S63.SI
 A17U.SI
 ```
 
-### Market Hours
+### Market hours
 
 Check market status and trading hours:
 
@@ -321,7 +321,7 @@ Available regions:
 
 ## Screeners
 
-### Predefined Screeners
+### Predefined screeners
 
 Use Yahoo Finance's predefined screeners. `ScreenerOptions` sets the page size and the offset of the first result:
 
@@ -383,7 +383,7 @@ CVSA: +13.46%
 <!-- soothfast:claim finance_query::de_screener.perfcnt.instructions < 5400000 -->
 See [Screeners](screeners.md) for all 15 `Screener` variants and the complete list.
 
-### Custom Screeners
+### Custom screeners
 
 Build type-safe screening queries using `EquityScreenerQuery` or `FundScreenerQuery`:
 
@@ -414,10 +414,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Found 50 stocks
 ```
 
-!!! tip "Full Screener Reference"
+!!! tip "Full screener reference"
     See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, field discovery and preset constructors.
 
-## Sector & Industry Data
+## Sector & industry data
 
 ### Sectors
 
@@ -550,9 +550,9 @@ Common industry keys:
 
 To discover more industry keys, use the `sector()` function and check the `industries` field.
 
-## News & Transcripts
+## News & transcripts
 
-### General News
+### General news
 
 Get general market news:
 
@@ -618,12 +618,12 @@ Dow Jones Forecast: Weak Jobs Report Supports Dow Near 55,000
 
 <!-- soothfast:claim finance_query::de_news.perfcnt.instructions < 54000 -->
 
-### Earnings Transcripts
+### Earnings transcripts
 
 Fetch earnings call transcripts:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{FiscalQuarter, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -636,7 +636,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Get specific quarter
-    let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+    let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
     println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
 
     // Get all available transcripts
@@ -669,7 +669,7 @@ Q2 2026 Earnings Call: Q2 2026
 Q1 2026 Earnings Call: Q1 2026
 ```
 
-### News & Transcript Sentiment
+### News & transcript sentiment
 
 !!! info "Feature flag required"
     ```toml
@@ -740,9 +740,9 @@ confidence = 0.791
 - `score: f64`: Compound score from -1.0 (most bearish) to +1.0 (most bullish)
 - `confidence: f64`: Magnitude of the score, 0.0 to 1.0
 
-## Market Sentiment
+## Market sentiment
 
-### Fear & Greed Index
+### Fear & Greed index
 
 Get the current CNN Fear & Greed Index reading from Alternative.me (no API key required):
 
@@ -775,7 +775,7 @@ Classification: Fear
 
 <!-- /soothfast:bind -->
 
-## Reference Data
+## Reference data
 
 ### Exchanges
 
@@ -1090,7 +1090,7 @@ CLF: CLF
 BRL: BRL
 ```
 
-## Next Steps
+## Next steps
 
 - [Screeners](screeners.md) - Full typed screener query builder with all 80+ `EquityField` variants
 - [Ticker API](ticker.md) - Symbol-specific operations

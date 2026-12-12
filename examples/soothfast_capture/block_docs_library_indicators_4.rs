@@ -27,7 +27,7 @@ pub fn main() {
         })
         .count();
 
-    // Doji is Neutral — counted in neither bucket
+    // Doji is Neutral: counted in neither bucket
     assert_eq!((bullish, bearish), (1, 1));
     println!("Bull/Bear ratio: {}/{}", bullish, bearish);
 }

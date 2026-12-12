@@ -613,14 +613,6 @@ mod tests {
         assert!(json.get("chart").is_some());
     }
 
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_symbol() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = fetch(&client, "", Interval::OneDay, TimeRange::OneMonth).await;
-        assert!(result.is_err());
-    }
-
     // --- intraday_limit routing tests (no network required) ---
 
     fn uses_native_range(interval: Interval, range: TimeRange) -> bool {

@@ -30,7 +30,8 @@ const COMMAND_CAPACITY: usize = 32;
 #[doc(hidden)]
 pub const RECONNECT_BACKOFF: Duration = Duration::from_secs(3);
 
-/// A `Stream<Item = T>` fed by a [`StreamSource`] with automatic reconnection.
+/// A `Stream<Item = Result<T>>` fed by a [`StreamSource`] with automatic
+/// reconnection.
 #[doc(hidden)]
 pub struct SourceStream<T>
 where
@@ -55,8 +56,8 @@ where
     ) -> Result<Self> {
         let (first_tx, first_rx) = oneshot::channel();
         let (last_error_tx, last_error) = watch::channel(None);
-        let stream = Self::spawn(capacity, move |broadcast_tx, command_rx| async move {
-            let _ = run_stream_loop(
+        let stream = Self::spawn(capacity, move |broadcast_tx, command_rx| {
+            run_stream_loop(
                 source,
                 symbols,
                 broadcast_tx,
@@ -65,7 +66,6 @@ where
                 first_tx,
                 last_error_tx,
             )
-            .await;
         });
         let timeout = reconnect.start_timeout();
         match tokio::time::timeout(timeout, first_rx).await {
@@ -93,11 +93,12 @@ where
     /// Spawn an arbitrary background loop behind the same handle API.
     ///
     /// For producers with no socket to reconnect (a poll loop, say) that still
-    /// want subscribe/unsubscribe/close and shared receivers.
+    /// want subscribe/unsubscribe/close and shared receivers. An `Err` the loop
+    /// returns is yielded once by every receiver before the stream ends.
     pub fn spawn<F, Fut>(capacity: usize, run: F) -> Self
     where
         F: FnOnce(broadcast::Sender<T>, mpsc::Receiver<StreamCommand>) -> Fut,
-        Fut: Future<Output = ()> + Send + 'static,
+        Fut: Future<Output = Result<()>> + Send + 'static,
     {
         SourceStream {
             inner: Subscription::start(capacity, COMMAND_CAPACITY, run),
@@ -141,7 +142,7 @@ impl<T> Stream for SourceStream<T>
 where
     T: Clone + Send + 'static,
 {
-    type Item = T;
+    type Item = Result<T>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Pin::new(&mut self.inner).poll_next(cx)
@@ -202,7 +203,7 @@ macro_rules! stream_handle {
         }
 
         impl ::futures::stream::Stream for $name {
-            type Item = $item;
+            type Item = $crate::error::Result<$item>;
 
             fn poll_next(
                 mut self: ::std::pin::Pin<&mut Self>,

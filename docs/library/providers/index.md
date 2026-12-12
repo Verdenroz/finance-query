@@ -1,17 +1,17 @@
-# Multi-Provider Architecture
+# Multi-provider architecture
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: providers](https://docs.rs/finance-query/latest/finance_query/providers/index.html)
 
 Finance Query has a provider abstraction layer that lets you route each data capability (quotes, charts, fundamentals, etc.) to a different provider through one builder API. When a provider fails, the next one in the list is tried.
 
-## Why Multiple Providers?
+## Why multiple providers?
 
 - If one provider fails or rate-limits you, the next one takes over.
 - Each data type can go to the provider that covers it best.
 - You can pick providers by rate limit, data quality and budget.
 
-## Available Providers
+## Available providers
 
 Yahoo Finance is always available with no configuration. Most other providers are opt-in via feature flags:
 
@@ -51,7 +51,7 @@ Yahoo Finance is always available with no configuration. Most other providers ar
 finance-query = { version = "3", features = ["massive", "fmp"] }
 ```
 
-## Provider Initialization
+## Provider initialization
 
 `build()` reads API keys from environment variables, so no init calls are needed:
 
@@ -65,7 +65,7 @@ export FRED_API_KEY="your-fred-key"
 !!! info "EDGAR requires a one-time init"
     The SEC EDGAR module requires `edgar::init("user@example.com")?` once per process (SEC policy requires contact info for rate limiting). See [EDGAR](edgar.md).
 
-## Capability Routing
+## Capability routing
 
 Use `.route(Capability, &[Provider])` on `Providers::builder()` to assign providers to specific data capabilities, then create handles via `providers.ticker()`. Providers are tried in order and the first success wins.
 
@@ -91,7 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGAR is auto-injected for `FILINGS` when no other provider is configured.
 
-### Available Capabilities
+### Available capabilities
 
 <!-- soothfast:bind finance_query::Capability -->
 
@@ -134,7 +134,7 @@ market_data = Capability(3)
 QUOTE.name() = "quote"
 ```
 
-## Fetch Strategies
+## Fetch strategies
 
 `Fetch` controls how the provider list is queried:
 
@@ -192,7 +192,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Provider Capabilities Matrix
+## Provider capabilities matrix
 
 Dispatch skips any provider that does not support the requested capability.
 
@@ -257,7 +257,7 @@ for provider in Provider::all() {
 | `local_exchange` | discovery |
 ```
 
-## Providers Factory (Shared Connections)
+## Providers factory (shared connections)
 
 For non-equity asset classes, use the `Providers` factory to create domain handles that share the same provider connections and configuration:
 
@@ -299,7 +299,7 @@ let snap  = providers.snapshot();    // → Snapshot: cross-market watchlist sna
 let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro series (needs fred/alphavantage/massive)
 ```
 
-### Domain Handle Methods
+### Domain handle methods
 
 | Handle | Method | Returns |
 |--------|--------|---------|
@@ -325,7 +325,7 @@ currently the only provider whose snapshot endpoint spans markets.
 
 All chart-capable handles route through `Capability::CHART` (Yahoo by default) and cache per `(symbol, interval, range)` when `.cache(ttl)` is set. `history(range)` is sugar for `chart(range.default_interval(), range)`. The handle's identifier is passed to the chart route as-is, so it must be a chart-route symbol (e.g. `^GSPC`, `NQ=F`, `GC=F`); `CryptoCoin` builds `"{ID}-{VS}"` (e.g. `"BTC-USD"`), which resolves on Yahoo only for ticker-style ids.
 
-### Technical Indicators & Risk on Domain Handles
+### Technical indicators & risk on domain handles
 
 With the `indicators` / `risk` features, every chart-capable handle also exposes the same analytics as `Ticker`, computed over its cached chart:
 
@@ -339,7 +339,7 @@ With the `indicators` / `risk` features, every chart-capable handle also exposes
 
 `risk()` annualizes with the handle's asset-class trading calendar: 252 days for exchange-traded (index/futures/commodity), ~260 for forex, 365 for crypto (24/7). Intraday intervals scale by session length, so Sharpe/Sortino/Calmar are correct across asset classes and intervals. `beta` is always `None` on domain handles (no benchmark is fetched).
 
-## Tickers and Providers
+## Tickers and providers
 
 [`Tickers`](../tickers.md) supports the same multi-provider configuration as `Ticker`. Routing is configured through `Providers::builder()` and passed to `Tickers` via `providers.tickers()`:
 
@@ -361,7 +361,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "Spark is Yahoo-only"
     `sparks()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It always uses the Yahoo client regardless of provider configuration.
 
-## Provider Pages
+## Provider pages
 
 | Provider | Documentation |
 |----------|--------------|

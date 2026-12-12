@@ -1,11 +1,11 @@
-# Filings API Reference
+# Filings API reference
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: Filings](https://docs.rs/finance-query/latest/finance_query/struct.Filings.html)
 
 The `Filings` domain handle fetches SEC filings for a given symbol. It is backed by [EDGAR](providers/edgar.md), which needs no API key, with an optional Massive fallback, and is always available with no feature gate.
 
-## Getting a Handle
+## Getting a handle
 
 Create a `Filings` handle from a [`Providers`](getting-started.md) instance and call `.get()` to fetch the filing data:
 
@@ -63,7 +63,7 @@ Each entry is a `ProviderFiling`:
 
 <!-- /soothfast:bind -->
 
-## Congressional Trades
+## Congressional trades
 
 Call `.congressional_trades()` to fetch legislator stock-trade disclosures naming this symbol, filed under the STOCK Act as Periodic Transaction Reports (PTRs):
 
@@ -114,7 +114,7 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 
 <!-- /soothfast:bind -->
 
-## Filing Sections
+## Filing sections
 
 Call `.sections(accession_number, form)` to fetch the sectioned text of one filing (10-K or 8-K), split into `FilingSection`s by item heading:
 
@@ -145,7 +145,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [Risk Factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required.
+Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [risk factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required.
 
 Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
@@ -158,7 +158,7 @@ Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and
 
 <!-- /soothfast:bind -->
 
-## Risk Factors
+## Risk factors
 
 Call `.risk_factors()` for this symbol's risk factors, extracted from its most recent 10-K:
 
@@ -193,7 +193,7 @@ Massive classifies each factor with its own risk taxonomy: `category` is the bro
 !!! note "Recall caveat"
     EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error.
 
-## Fails to Deliver
+## Fails to deliver
 
 Call `.fails_to_deliver()` for this symbol's SEC fails-to-deliver history, the settlement-date record of shares that a broker-dealer failed to deliver on time:
 
@@ -234,9 +234,9 @@ Keyless EDGAR (`secftd` feature) serves this, and the default `FILINGS` route al
 
 <!-- /soothfast:bind -->
 
-## See Also
+## See also
 
 - [EDGAR Provider Reference](providers/edgar.md): low-level EDGAR API (CIK resolution, submissions, XBRL company facts, full-text search)
 - [House PTR](providers/housetrades.md): House-side congressional trades source
 - [Senate PTR](providers/senatetrades.md): Senate-side congressional trades source
-- [Getting Started](getting-started.md): building a `Providers` instance
+- [Getting started](getting-started.md): building a `Providers` instance

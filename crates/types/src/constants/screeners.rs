@@ -1,7 +1,7 @@
 /// Predefined Yahoo Finance screener selector
 ///
-/// Passed to `finance::screener()` or `client.get_screener()` to select one of the
-/// 15 built-in Yahoo Finance screeners (equity or fund).
+/// Passed to `finance::screener()` to select one of the 15 built-in Yahoo Finance screeners
+/// (equity or fund).
 ///
 /// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum path extraction, JSON) takes the same spellings parsing does.

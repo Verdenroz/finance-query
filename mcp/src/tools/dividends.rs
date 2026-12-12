@@ -9,15 +9,7 @@ use crate::tools::gql::{
     gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
     wrap_nested_connection,
 };
-
-/// Split a comma-separated symbols param into a trimmed, non-empty list.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
-}
+use crate::tools::helpers::split_symbols;
 
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat shape with dividend `analytics` (CAGR, average payment, etc.) and
@@ -154,26 +146,6 @@ mod tests {
 
     fn fields(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn split_symbols_trims_and_filters_empty_entries() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-        assert_eq!(
-            split_symbols("AAPL, MSFT ,GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-        assert_eq!(split_symbols(","), Vec::<String>::new());
     }
 
     #[test]

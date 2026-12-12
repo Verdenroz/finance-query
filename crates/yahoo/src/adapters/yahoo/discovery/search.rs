@@ -124,13 +124,4 @@ mod tests {
         assert_eq!(parsed.quotes[1].short_name, None);
         assert!(parsed.news.is_empty());
     }
-
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_query() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let options = SearchOptions::new();
-        let result = fetch_bytes(&client, "", &options).await;
-        assert!(result.is_err());
-    }
 }

@@ -341,13 +341,13 @@ fn market_status_to_canonical(m: MarketStatusDTO) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         None,
         None,
-        CalendarDetail::MarketHoliday {
+        init!(<CalendarDetail>::MarketHoliday {
             name: Some(format!("{} ({})", m.region, m.market_type)),
             exchange: non_empty(m.primary_exchanges),
             status: non_empty(m.current_status),
             open: non_empty(m.local_open),
             close: non_empty(m.local_close),
-        },
+        }),
     )
 }
 
@@ -639,6 +639,7 @@ mod tests {
                 status,
                 open,
                 close,
+                ..
             } => {
                 assert_eq!(name.as_deref(), Some("United States (Equity)"));
                 assert_eq!(exchange.as_deref(), Some("NASDAQ, NYSE"));

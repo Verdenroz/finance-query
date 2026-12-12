@@ -20,7 +20,7 @@ pub enum PriceSource {
     /// Massive real-time cluster for one asset class. Requires the
     /// `massive` feature and the `MASSIVE_API_KEY` environment variable set.
     #[cfg(feature = "massive")]
-    Massive(crate::streaming::AssetClass),
+    Massive(crate::AssetClass),
 }
 
 /// Builder for creating price streams with custom configuration
@@ -49,7 +49,8 @@ impl PriceStreamBuilder {
     /// ```no_run
     /// # #[cfg(feature = "massive")]
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// use finance_query::streaming::{AssetClass, PriceSource, PriceStreamBuilder};
+    /// use finance_query::AssetClass;
+    /// use finance_query::streaming::{PriceSource, PriceStreamBuilder};
     ///
     /// let stream = PriceStreamBuilder::new()
     ///     .symbols(["BTC-USD"])
@@ -98,9 +99,11 @@ impl PriceStreamBuilder {
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
-    /// fix, such as an invalid certificate or rejected credentials, return at
-    /// once. Once started, drops reconnect in the background under the
-    /// configured policy.
+    /// fix, such as an invalid certificate or rejected credentials
+    /// ([`FinanceError::AuthenticationFailed`](crate::FinanceError::AuthenticationFailed)),
+    /// return at once. Once started, drops reconnect in the background under the
+    /// configured policy, and a failure the stream cannot recover from
+    /// arrives as its last item.
     pub async fn build(self) -> Result<PriceStream> {
         let source: Arc<dyn StreamSource<PriceUpdate>> = match self.source {
             PriceSource::Yahoo => Arc::new(YahooStreamSource),

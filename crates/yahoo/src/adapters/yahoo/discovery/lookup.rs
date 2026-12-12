@@ -239,13 +239,4 @@ mod tests {
         let results = result.unwrap();
         assert!(!results.quotes().is_empty());
     }
-
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_query() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let options = LookupOptions::new();
-        let result = fetch_results(&client, "", &options).await;
-        assert!(result.is_err());
-    }
 }

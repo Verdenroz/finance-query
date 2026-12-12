@@ -11,8 +11,8 @@ use crate::models::market::sectors::SectorData;
 use finance_query_yahoo::adapters::yahoo;
 
 // Re-export options for convenience
-pub use crate::models::discovery::lookup::{LookupOptions, LookupType};
-pub use crate::models::discovery::search::SearchOptions;
+use crate::models::discovery::lookup::LookupOptions;
+use crate::models::discovery::search::SearchOptions;
 
 /// Search for stock symbols and companies
 ///
@@ -245,13 +245,13 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 /// # Arguments
 ///
 /// * `symbol` - Stock symbol (e.g., "AAPL", "MSFT")
-/// * `quarter` - Optional fiscal quarter (Q1, Q2, Q3, Q4). If None, gets latest.
+/// * `quarter` - Optional fiscal quarter. If None, gets latest.
 /// * `year` - Optional fiscal year. If None, gets latest.
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use finance_query::finance;
+/// use finance_query::{FiscalQuarter, finance};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get the latest transcript
@@ -259,13 +259,13 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 /// println!("Quarter: {} {}", latest.quarter(), latest.year());
 ///
 /// // Get a specific quarter
-/// let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+/// let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
 /// # Ok(())
 /// # }
 /// ```
 pub async fn yahoo_transcript(
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<crate::FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<Transcript> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;

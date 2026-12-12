@@ -40,6 +40,7 @@ const CHANNEL_CAPACITY: usize = 1024;
 ///
 /// // Receive price updates
 /// while let Some(price) = stream.next().await {
+///     let price = price?;
 ///     println!("{}: ${:.2} ({:+.2}%)",
 ///         price.symbol,
 ///         price.price,
@@ -79,7 +80,8 @@ impl PriceStream {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
-    /// configured policy.
+    /// configured policy, and a failure the stream cannot recover from
+    /// arrives as its last item.
     pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,
@@ -173,7 +175,7 @@ impl PriceStream {
 }
 
 impl Stream for PriceStream {
-    type Item = PriceUpdate;
+    type Item = Result<PriceUpdate>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Pin::new(&mut self.inner).poll_next(cx)

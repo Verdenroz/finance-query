@@ -13,7 +13,7 @@ use std::time::Duration;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot, watch};
 use tracing::{error, info};
 
-use crate::error::{FinanceError, Result};
+use crate::error::{FinanceError, Result, StreamErrorKind};
 
 /// Tells the caller starting a stream that its first session connected.
 #[doc(hidden)]
@@ -32,7 +32,8 @@ impl Ready {
     }
 
     /// Mark the failure being returned as one a retry cannot fix (bad
-    /// certificate, rejected credentials), so a pending start fails at once.
+    /// certificate, rejected credentials, a server that closed the stream for
+    /// good). A pending start fails at once; a started stream ends with it.
     pub fn permanent(&mut self) {
         self.permanent = true;
     }
@@ -72,14 +73,14 @@ where
 
     /// Run one connected session until it ends.
     ///
-    /// Returns `Ok(())` for a graceful shutdown (a [`StreamCommand::Close`] or a
-    /// server close frame) — the loop stops. Returns `Err(..)` for a recoverable
-    /// disconnect, and the loop reconnects after a backoff. Until `ready` is
-    /// signalled the retries are the stream's start, bounded by
-    /// [`ReconnectConfig`]'s start limits, and the last `Err` goes to the
-    /// caller once they run out. The session should honor `command_rx` for
-    /// live (un)subscribe and reflect changes into the shared `subscriptions`
-    /// set.
+    /// Returns `Ok(())` for a graceful shutdown (a [`StreamCommand::Close`]) and
+    /// the loop stops. Returns `Err(..)` for a recoverable disconnect, and the
+    /// loop reconnects after a backoff, unless [`Ready::permanent`] was called:
+    /// then the error ends the stream. Until `ready` is signalled the retries
+    /// are the stream's start, bounded by [`ReconnectConfig`]'s start limits,
+    /// and the last `Err` goes to the caller once they run out. The session
+    /// should honor `command_rx` for live (un)subscribe and reflect changes
+    /// into the shared `subscriptions` set.
     async fn run_session(
         &self,
         subscriptions: &Arc<RwLock<HashSet<String>>>,
@@ -178,6 +179,11 @@ impl ReconnectConfig {
 
 /// Drive a [`StreamSource`] with automatic reconnection until it shuts down.
 ///
+/// Returns the error that ended a started stream: a permanent session failure
+/// as the source returned it, or a [`StreamErrorKind::Connect`] error once
+/// `max_attempts` reconnects have failed. A close, or every handle dropping,
+/// returns `Ok(())`.
+///
 /// `reconnect` is supplied by the caller rather than hard-coded so builders
 /// can tune the base delay and attempt cap without touching sources. A session
 /// that stays connected for `healthy_after` is treated as healthy — its
@@ -225,8 +231,11 @@ where
                     ready.last_error.send_replace(Some(e.to_string()));
                 }
                 let abandoned = ready.first.as_ref().is_some_and(|tx| tx.is_closed());
-                if starting && (ready.permanent || abandoned) {
+                if ready.permanent || abandoned {
                     error!(target: log_target!(), "{} stream error: {}, not retrying", source.id(), e);
+                    if ready.first.is_none() {
+                        return Err(e);
+                    }
                     ready.fail(e);
                     break;
                 }
@@ -258,7 +267,10 @@ where
                         e,
                         max
                     );
-                    break;
+                    return Err(FinanceError::Stream {
+                        kind: StreamErrorKind::Connect,
+                        context: format!("gave up after {max} reconnect attempts: {e}"),
+                    });
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
                 error!(target: log_target!(),
@@ -314,7 +326,6 @@ pub async fn apply_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::StreamErrorKind;
     use crate::streaming::handle::SourceStream;
     use crate::streaming::update::PriceUpdate;
     use futures::StreamExt;
@@ -387,7 +398,8 @@ mod tests {
         let update = tokio::time::timeout(Duration::from_secs(2), stream.next())
             .await
             .expect("timed out waiting for update")
-            .expect("stream ended without an update");
+            .expect("stream ended without an update")
+            .unwrap();
 
         assert_eq!(update.symbol, "AAPL");
         assert_eq!(update.price, 42.0);
@@ -646,9 +658,16 @@ mod tests {
 
         let ended = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
         assert!(
-            matches!(ended, Ok(None)),
+            matches!(
+                ended,
+                Ok(Some(Err(FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    ..
+                })))
+            ),
             "stream should have given up, not reconnected forever"
         );
+        assert!(stream.next().await.is_none());
     }
 
     #[tokio::test]
@@ -658,10 +677,80 @@ mod tests {
             .await
             .unwrap();
 
-        // The loop must stop retrying and end the stream rather than
-        // reconnecting forever.
         let ended = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
-        assert!(matches!(ended, Ok(None)), "stream should have ended");
+        assert!(
+            matches!(&ended, Ok(Some(Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context })))
+                if context == "gave up after 2 reconnect attempts: Stream connection failed: boom"),
+            "stream should have ended with the spent budget, got {ended:?}"
+        );
+        assert!(stream.next().await.is_none());
+    }
+
+    struct RevokedSource;
+
+    #[async_trait::async_trait]
+    impl StreamSource<PriceUpdate> for RevokedSource {
+        fn id(&self) -> &'static str {
+            "revoked"
+        }
+
+        async fn run_session(
+            &self,
+            _subscriptions: &Arc<RwLock<HashSet<String>>>,
+            broadcast_tx: &broadcast::Sender<PriceUpdate>,
+            _command_rx: &mut mpsc::Receiver<StreamCommand>,
+            ready: &mut Ready,
+        ) -> Result<()> {
+            ready.signal();
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let _ = broadcast_tx.send(PriceUpdate::default());
+            ready.permanent();
+            Err(FinanceError::AuthenticationFailed {
+                provider: None,
+                context: "key revoked".to_string(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_permanent_failure_after_start_ends_every_receiver_with_it() {
+        let mut stream = subscribe(
+            Arc::new(RevokedSource),
+            ["AAPL"],
+            ReconnectConfig::new(Duration::from_millis(1)),
+        )
+        .await
+        .unwrap();
+        let mut other = stream.resubscribe();
+
+        for receiver in [&mut stream, &mut other] {
+            let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), receiver.collect())
+                .await
+                .expect("stream did not end");
+            assert_eq!(items.len(), 2);
+            assert!(items[0].is_ok());
+            assert!(matches!(
+                &items[1],
+                Err(FinanceError::AuthenticationFailed { context, .. }) if context == "key revoked"
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn close_ends_the_stream_without_an_error() {
+        let stream = subscribe(
+            Arc::new(MockSource),
+            ["AAPL"],
+            ReconnectConfig::new(Duration::from_millis(1)),
+        )
+        .await
+        .unwrap();
+        stream.close().await;
+
+        let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+            .await
+            .expect("stream did not end");
+        assert!(items.iter().all(Result::is_ok), "{items:?}");
     }
 
     #[test]

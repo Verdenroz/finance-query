@@ -212,14 +212,14 @@ pub async fn fetch_market_calendar_response(
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Ipo {
+                    init!(<CalendarDetail>::Ipo {
                         company: e.company,
                         exchange: e.exchange,
                         actions: e.actions,
                         shares: e.shares,
                         price_range: e.price_range,
                         market_cap: e.market_cap,
-                    },
+                    }),
                 )
             })
             .collect(),
@@ -230,13 +230,13 @@ pub async fn fetch_market_calendar_response(
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Dividend {
+                    init!(<CalendarDetail>::Dividend {
                         dividend: e.dividend,
                         adj_dividend: e.adj_dividend,
                         record_date: e.record_date,
                         payment_date: e.payment_date,
                         declaration_date: e.declaration_date,
-                    },
+                    }),
                 )
             })
             .collect(),
@@ -247,10 +247,10 @@ pub async fn fetch_market_calendar_response(
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Split {
+                    init!(<CalendarDetail>::Split {
                         numerator: e.numerator,
                         denominator: e.denominator,
-                    },
+                    }),
                 )
             })
             .collect(),
@@ -262,16 +262,16 @@ pub async fn fetch_market_calendar_response(
                 entry(
                     None,
                     e.date,
-                    CalendarDetail::Economic {
+                    init!(<CalendarDetail>::Economic {
                         event: e.event,
                         country: e.country,
                         actual: e.actual,
                         previous: e.previous,
                         estimate: e.estimate,
                         change: e.change,
-                        change_percentage: e.change_percentage,
+                        change_percent: e.change_percentage,
                         impact: e.impact,
-                    },
+                    }),
                 )
             })
             .collect(),

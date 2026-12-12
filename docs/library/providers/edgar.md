@@ -1,16 +1,16 @@
-# EDGAR API Reference
+# EDGAR API reference
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: edgar](https://docs.rs/finance-query/latest/finance_query/edgar/index.html)
 
 The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public and require only a User-Agent header with a contact email. The module is always available and needs no feature flag.
 
-!!! info "Contact Email Required"
+!!! info "Contact email required"
     SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Call `edgar::init(email)` once per process.
 
 ## Initialization
 
-### Basic Initialization
+### Basic initialization
 
 ```rust capture-output
 use finance_query::edgar;
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-### Advanced Configuration
+### Advanced configuration
 
 ```rust capture-output
 use finance_query::edgar::{self, EdgarOptions};
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-## Rate Limiting
+## Rate limiting
 
 The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself.
 
@@ -65,7 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Ticker to CIK Resolution
+## Ticker to CIK resolution
 
 Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the lifetime of the client.
 
@@ -89,7 +89,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### CIK Structure
+### CIK structure
 
 A CIK is a unique identifier of up to 10 digits assigned by the SEC to companies and individuals who file with the commission. Examples:
 
@@ -97,7 +97,7 @@ A CIK is a unique identifier of up to 10 digits assigned by the SEC to companies
 - Microsoft Corp.: `789019`
 - Alphabet Inc.: `1652044`
 
-## Filing History (Submissions)
+## Filing history (submissions)
 
 Fetch filing history and company metadata from SEC EDGAR. The response holds the most recent ~1000 filings inline, with references to additional history files for older filings.
 
@@ -149,7 +149,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `EdgarSubmissions` costs under 7 million CPU
   instructions.
 
-### Submission Structure
+### Submission structure
 
 <!-- soothfast:bind finance_query::EdgarSubmissions -->
 
@@ -161,7 +161,7 @@ The `EdgarSubmissions` response contains:
 
 <!-- /soothfast:bind -->
 
-### Common Form Types
+### Common form types
 
 - 10-K: annual report with detailed company information
 - 10-Q: quarterly report
@@ -170,7 +170,7 @@ The `EdgarSubmissions` response contains:
 - S-1: registration statement for IPOs
 - 4: insider trading report
 
-## Company Facts (XBRL Data)
+## Company facts (XBRL data)
 
 Fetch structured XBRL financial data from SEC EDGAR. The response holds every extracted XBRL fact, organized by taxonomy (us-gaap, ifrs, dei), and can be several MB for major companies.
 
@@ -229,7 +229,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   instructions. The call spends most of its time on network transfer and
   little on parsing.
 
-### Available Taxonomies
+### Available taxonomies
 
 <!-- soothfast:bind finance_query::CompanyFacts -->
 
@@ -241,7 +241,7 @@ The `CompanyFacts` response maps taxonomy names to their extracted concepts:
 
 <!-- /soothfast:bind -->
 
-### Common XBRL Concepts
+### Common XBRL concepts
 
 Income statement:
 - `Revenues` / `RevenueFromContractWithCustomerExcludingAssessedTax`
@@ -260,7 +260,7 @@ Cash flow:
 - `NetCashProvidedByUsedInInvestingActivities`
 - `NetCashProvidedByUsedInFinancingActivities`
 
-## Full-Text Search
+## Full-text search
 
 Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit; pass `None` for the defaults).
 
@@ -300,7 +300,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Filtered Search
+### Filtered search
 
 ```rust no_run
 use finance_query::{FilingSearchFilters, edgar};
@@ -319,7 +319,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Common Form Filters
+### Common form filters
 
 ```rust no_run
 use finance_query::{FilingSearchFilters, edgar};
@@ -341,7 +341,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Routed Search (`Filings` handle)
+### Routed search (`Filings` handle)
 
 The same EFTS index is reachable through the `FILINGS` capability, which returns
 the flattened `FilingSearchHit` model instead of EDGAR's raw Elasticsearch
@@ -353,7 +353,7 @@ use finance_query::{FilingSearchFilters, Providers};
 let providers = Providers::builder().build().await?;
 let sec = providers.filings("AAPL");
 
-// Scoped to AAPL — the handle's symbol is resolved to a CIK filter.
+// Scoped to AAPL: the handle's symbol is resolved to a CIK filter.
 let hits = sec.search(
     "artificial intelligence",
     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
@@ -372,7 +372,7 @@ for hit in hits {
 
 EFTS caps a page at 100 hits, so `limit` above that is clamped.
 
-## Ownership (Forms 3/4/5 and 13F-HR)
+## Ownership (forms 3/4/5 and 13F-HR)
 
 Both are parsed from the filed XML, so the data is primary-source, keyless and
 typed, with no scraping involved.
@@ -410,7 +410,7 @@ Notes:
 - `value` on a holding is passed through unscaled: filings before 2023 report
   thousands of dollars, later ones report whole dollars.
 
-## Complete Example
+## Complete example
 
 This example resolves a CIK, reads filing history and XBRL facts, and runs a full-text search:
 
@@ -501,16 +501,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "EDGAR API Usage"
+!!! tip "EDGAR API usage"
     - The client handles the 10 req/sec limit, but avoid making thousands of requests in quick succession.
     - Company facts can be several MB. Consider streaming or processing incrementally for large datasets.
     - When searching, use form type filters to reduce result size and improve relevance.
     - Not all companies have complete XBRL data, so check for `None` values.
 
-## Next Steps
+## Next steps
 
 - [Ticker API](../ticker.md): Yahoo Finance data for real-time quotes and charts
-- [Finance Module](../finance.md): Market-wide data (screeners, trending, news)
-- [Configuration](../configuration.md): Network and timeout settings
+- [Finance module](../finance.md): market-wide data (screeners, trending, news)
+- [Configuration](../configuration.md): network and timeout settings

@@ -702,7 +702,7 @@ impl CorporateProvider for YahooProvider {
     async fn fetch_earnings_transcript(
         &self,
         symbol: &str,
-        quarter: Option<&str>,
+        quarter: Option<finance_query_base::FiscalQuarter>,
         year: Option<i32>,
     ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript>
     {
@@ -716,7 +716,7 @@ impl CorporateProvider for YahooProvider {
         Ok(init!(
             finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
                 symbol: Some(symbol.to_string()),
-                quarter: Some(transcript.quarter().to_string()),
+                quarter: transcript.quarter().parse().ok(),
                 year: Some(transcript.year()),
                 date: None,
                 text: transcript.text().to_string(),
@@ -1013,13 +1013,32 @@ impl DiscoveryProvider for YahooProvider {
 
     /// Derived from Yahoo's custom equity screener. Sector, industry, beta,
     /// country, and actively-trading status stay unset: Yahoo's screener
-    /// response carries none of them as a result column.
+    /// response carries none of them as a result column. A country must be a
+    /// supported region code; `actively_trading`, `is_etf` and `is_fund` have
+    /// no Yahoo filter, so setting one falls through to the next provider.
     async fn fetch_screener(
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
         use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
         use finance_query_base::models::discovery::screeners::EquityField;
+
+        let region = filters
+            .country
+            .as_deref()
+            .map(|country| {
+                country
+                    .parse::<finance_query_types::constants::Region>()
+                    .map(String::from)
+                    .map_err(|_| self.not_supported(Operation::Screener))
+            })
+            .transpose()?;
+        if filters.actively_trading.is_some()
+            || filters.is_etf.is_some()
+            || filters.is_fund.is_some()
+        {
+            return Err(self.not_supported(Operation::Screener));
+        }
 
         let strings = [
             (
@@ -1030,6 +1049,7 @@ impl DiscoveryProvider for YahooProvider {
             ),
             ("industry", filters.industry.clone()),
             ("exchange", filters.exchange.clone()),
+            ("region", region),
         ]
         .into_iter()
         .filter_map(|(key, value)| value.map(|value| (key, value)));
@@ -1133,13 +1153,15 @@ fn market_times_to_calendar_entries(
             finance_query_base::models::calendar::market::MarketCalendarEntry::new(
                 None,
                 None,
-                finance_query_base::models::calendar::market::CalendarDetail::MarketHoliday {
-                    name: Some(m.name),
-                    exchange: None,
-                    status: Some(m.status.to_string()),
-                    open: m.open,
-                    close: m.close,
-                },
+                init!(
+                    <finance_query_base::models::calendar::market::CalendarDetail>::MarketHoliday {
+                        name: Some(m.name),
+                        exchange: None,
+                        status: Some(m.status.to_string()),
+                        open: m.open,
+                        close: m.close,
+                    }
+                ),
             )
         })
         .collect()
@@ -1389,6 +1411,7 @@ mod tests {
             status,
             open,
             close,
+            ..
         } = &entries[0].detail
         else {
             unreachable!()
