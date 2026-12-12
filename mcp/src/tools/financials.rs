@@ -75,8 +75,8 @@ async fn get_one_financials(
     metrics: Option<String>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_st = statement_to_gql(statement);
-    let gql_freq = frequency_to_gql(frequency.unwrap_or(Frequency::Annual));
+    let gql_st = statement_to_gql(statement)?;
+    let gql_freq = frequency_to_gql(frequency.unwrap_or(Frequency::Annual))?;
     let metric_list = parse_fields(metrics);
     let metrics_arg = build_metrics_arg(metric_list.as_deref());
     let field_list = parse_fields(fields);
@@ -107,8 +107,8 @@ async fn get_many_financials(
     metrics: Option<String>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_st = statement_to_gql(statement);
-    let gql_freq = frequency_to_gql(frequency.unwrap_or(Frequency::Annual));
+    let gql_st = statement_to_gql(statement)?;
+    let gql_freq = frequency_to_gql(frequency.unwrap_or(Frequency::Annual))?;
     let metric_list = parse_fields(metrics);
     let metrics_arg = build_metrics_arg(metric_list.as_deref());
     let syms_literal = gql_string_list_literal(&syms);

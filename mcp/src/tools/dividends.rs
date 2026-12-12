@@ -88,7 +88,7 @@ async fn get_one_dividends(
         limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE),
         cursor.as_deref(),
     );
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::Max));
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::Max))?;
 
     let query = format!(
         "query GetDivs($symbol: String!) {{ ticker(symbol: $symbol) {{ dividends(range: {gql_range}) {selection} }} }}"
@@ -122,7 +122,7 @@ async fn get_many_dividends(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
 
     let field_list = parse_fields(fields);
     // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike

@@ -163,7 +163,7 @@ pub async fn get_splits(
     range: Option<finance_query::TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_range = range_to_gql(range.unwrap_or(finance_query::TimeRange::Max));
+    let gql_range = range_to_gql(range.unwrap_or(finance_query::TimeRange::Max))?;
 
     let field_list = parse_fields(fields);
     let selection = build_selection_or_default(

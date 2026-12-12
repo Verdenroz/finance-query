@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json},
 };
-use finance_query::{Frequency, StatementType};
+use finance_query::StatementType;
 use finance_query_server::graphql::{
     self,
     fields::{
@@ -15,24 +15,7 @@ use finance_query_server::graphql::{
 use finance_query_server::params::{BatchFinancialsQuery, FinancialsQuery};
 use tracing::info;
 
-use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
-
-fn statement_to_gql(statement: StatementType) -> &'static str {
-    match statement {
-        StatementType::Income => "INCOME",
-        StatementType::Balance => "BALANCE",
-        StatementType::CashFlow => "CASH_FLOW",
-        _ => unreachable!("StatementType variant missing a GraphQL mapping"),
-    }
-}
-
-fn frequency_to_gql(frequency: Frequency) -> &'static str {
-    match frequency {
-        Frequency::Annual => "ANNUAL",
-        Frequency::Quarterly => "QUARTERLY",
-        _ => unreachable!("Frequency variant missing a GraphQL mapping"),
-    }
-}
+use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest, gql_literal};
 
 // Build the `, metrics: [...]` argument fragment from a comma-separated list.
 fn metrics_arg(metrics: Option<&str>) -> String {
@@ -69,8 +52,8 @@ pub(crate) async fn get_financials(
     );
     let query = format!(
         "query GetFin($symbol: String!) {{ ticker(symbol: $symbol) {{ financials(statement: {}, frequency: {}{}) {} }} }}",
-        statement_to_gql(statement),
-        frequency_to_gql(params.frequency),
+        gql_literal!(statement_type, statement),
+        gql_literal!(frequency, params.frequency),
         metrics_arg(params.metrics.as_deref()),
         selection
     );
@@ -110,8 +93,8 @@ pub(crate) async fn get_batch_financials(
     let query = format!(
         "query {{ financialsBatch(symbols: [{}], statement: {}, frequency: {}{}) {{ financials {{ symbol statement {} }} errors {{ symbol message }} }} }}",
         syms_literal,
-        statement_to_gql(params.statement),
-        frequency_to_gql(params.frequency),
+        gql_literal!(statement_type, params.statement),
+        gql_literal!(frequency, params.frequency),
         metrics_arg(params.metrics.as_deref()),
         item_selection
     );

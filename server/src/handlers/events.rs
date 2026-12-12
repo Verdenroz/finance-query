@@ -19,7 +19,7 @@ use finance_query_server::params::{
 };
 use tracing::info;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest, range_to_gql};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 
 ///
 /// Query: `range` (str, default "max")
@@ -28,7 +28,7 @@ pub(crate) async fn get_dividends(
     Path(symbol): Path<String>,
     Query(params): Query<DividendsQuery>,
 ) -> impl IntoResponse {
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let dividends_item_selection = DIVIDENDS_COMPOSITE_FIELDS
         .iter()
         .find(|(name, _)| *name == "dividends")
@@ -73,7 +73,7 @@ pub(crate) async fn get_splits(
     Path(symbol): Path<String>,
     Query(params): Query<RangeQuery>,
 ) -> impl IntoResponse {
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let selection = build_rest_selection(params.fields.as_deref(), GQL_SPLIT_VALID_FIELDS);
     let query = format!(
         "query GetSplits($symbol: String!) {{ ticker(symbol: $symbol) {{ splits(range: {gql_range}) {selection} }} }}"
@@ -95,7 +95,7 @@ pub(crate) async fn get_capital_gains(
     Path(symbol): Path<String>,
     Query(params): Query<RangeQuery>,
 ) -> impl IntoResponse {
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let selection = build_rest_selection(params.fields.as_deref(), &["timestamp", "amount"]);
     let query = format!(
         "query GetCG($symbol: String!) {{ ticker(symbol: $symbol) {{ capitalGains(range: {gql_range}) {selection} }} }}"
@@ -124,7 +124,7 @@ pub(crate) async fn get_batch_dividends(
     Query(params): Query<BatchDividendsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     // Top-level wrapper fields are "symbol"/"dividends" (GqlSymbolDividends); "dividends" is a
     // plain Vec<GqlDividend> list (no per-symbol analytics, unlike single-symbol GqlDividends).
     let want_dividends = params
@@ -182,7 +182,7 @@ pub(crate) async fn get_batch_splits(
     Query(params): Query<BatchSplitsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_selection(params.fields.as_deref(), GQL_SPLIT_VALID_FIELDS);
 
@@ -210,7 +210,7 @@ pub(crate) async fn get_batch_capital_gains(
     Query(params): Query<BatchCapitalGainsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_selection(params.fields.as_deref(), &["timestamp", "amount"]);
 

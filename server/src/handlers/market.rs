@@ -4,7 +4,6 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Json},
 };
-use finance_query::{IndicesRegion, ValueFormat};
 use finance_query_server::graphql::{
     self,
     fields::{
@@ -21,30 +20,10 @@ use finance_query_server::params::{
 };
 use tracing::info;
 
-use super::gql_bridge::{build_rest_selection, build_rest_union_selection, execute_gql_rest};
+use super::gql_bridge::{
+    build_rest_selection, build_rest_union_selection, execute_gql_rest, gql_literal,
+};
 use super::support::parse_format;
-
-/// Map an `IndicesRegion` to a `GqlIndicesRegion` enum literal.
-fn indices_region_to_gql(region: IndicesRegion) -> &'static str {
-    match region {
-        IndicesRegion::Americas => "AMERICAS",
-        IndicesRegion::Europe => "EUROPE",
-        IndicesRegion::AsiaPacific => "ASIA_PACIFIC",
-        IndicesRegion::MiddleEastAfrica => "MIDDLE_EAST_AFRICA",
-        IndicesRegion::Currencies => "CURRENCIES",
-        _ => unreachable!("IndicesRegion variant missing a GqlIndicesRegion mapping"),
-    }
-}
-
-/// Map a REST `format` string to the `GqlValueFormat` enum literal.
-fn format_to_gql(format: ValueFormat) -> &'static str {
-    match format {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    }
-}
 
 /// GET /v2/indices
 ///
@@ -55,14 +34,14 @@ pub(crate) async fn get_indices(
 ) -> impl IntoResponse {
     let format = parse_format(params.format);
     let selection = build_rest_selection(params.fields.as_deref(), GQL_QUOTE_VALID_FIELDS);
-    let region_arg = params
-        .region
-        .map(|r| format!("region: {}, ", indices_region_to_gql(r)));
-    let args = region_arg.unwrap_or_default();
+    let args = match params.region {
+        Some(r) => format!("region: {}, ", gql_literal!(indices_region, r)),
+        None => String::new(),
+    };
     let query = format!(
         "query {{ indices({}format: {}) {} }}",
         args,
-        format_to_gql(format),
+        gql_literal!(value_format, format),
         selection
     );
 
@@ -102,7 +81,7 @@ pub(crate) async fn get_market_summary(
         "query {{ marketSummary({}{}format: {}) {} }}",
         region_arg.unwrap_or_default(),
         lang_arg,
-        format_to_gql(format),
+        gql_literal!(value_format, format),
         selection
     );
 
