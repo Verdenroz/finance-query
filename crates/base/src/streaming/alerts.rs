@@ -118,10 +118,10 @@ impl FromStr for AlertConditionKind {
             "percentChangeAbove" => Ok(Self::PercentChangeAbove),
             "percentChangeBelow" => Ok(Self::PercentChangeBelow),
             "volumeAbove" => Ok(Self::VolumeAbove),
-            other => Err(FinanceError::InvalidParameter {
-                param: "condition".to_string(),
-                reason: format!("unknown alert condition: {other}"),
-            }),
+            other => Err(FinanceError::invalid_parameter(
+                "condition",
+                format!("unknown alert condition: {other}"),
+            )),
         }
     }
 }

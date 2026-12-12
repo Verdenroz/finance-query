@@ -44,14 +44,14 @@ impl Index {
     /// symbol denotes, or an error for indices without constituent support.
     fn major_index(&self) -> Result<crate::models::indices::MajorIndex> {
         crate::models::indices::MajorIndex::from_symbol(self.symbol()).ok_or_else(|| {
-            crate::error::FinanceError::InvalidParameter {
-                param: "symbol".into(),
-                reason: format!(
+            crate::error::FinanceError::invalid_parameter(
+                "symbol",
+                format!(
                     "constituents are available for major indices only \
                      (S&P 500, Nasdaq 100, Dow Jones), not {}",
                     self.symbol()
                 ),
-            }
+            )
         })
     }
 

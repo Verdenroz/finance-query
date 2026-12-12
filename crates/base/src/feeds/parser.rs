@@ -253,12 +253,8 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
     let mut capturing: Option<(Field, &[u8])> = None;
     let mut stack: Vec<&[u8]> = Vec::new();
 
-    let err = |context: String| -> FinanceError {
-        FinanceError::FeedParse {
-            url: source.to_string(),
-            context,
-        }
-    };
+    let err =
+        |context: String| -> FinanceError { FinanceError::feed_parse(source.to_string(), context) };
 
     while i < len {
         if bytes[i] != b'<' {

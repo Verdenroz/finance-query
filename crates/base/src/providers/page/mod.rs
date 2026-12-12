@@ -108,10 +108,10 @@ impl PageCursor {
             || self.operation != operation.as_str()
             || self.request != request
         {
-            return Err(FinanceError::InvalidParameter {
-                param: "cursor".into(),
-                reason: "cursor version, operation or request does not match".into(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "cursor",
+                "cursor version, operation or request does not match",
+            ));
         }
         Ok(())
     }

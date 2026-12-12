@@ -29,10 +29,9 @@ pub fn http_client(
 
 /// HTTP 429, honouring the provider's `Retry-After` and defaulting to a minute.
 pub fn rate_limited(headers: &reqwest::header::HeaderMap) -> crate::FinanceError {
-    crate::FinanceError::RateLimited {
-        provider: None,
-        retry_after: retry_after_at(headers, chrono::Utc::now()).or(Some(Duration::from_secs(60))),
-    }
+    crate::FinanceError::rate_limited(
+        retry_after_at(headers, chrono::Utc::now()).or(Some(Duration::from_secs(60))),
+    )
 }
 
 fn retry_after_at(
@@ -65,10 +64,10 @@ pub async fn bounded_body(
         .map_err(|error| transport_error(provider, timeout, &error))?
     {
         if chunk.len() > limit.saturating_sub(bytes.len()) {
-            return Err(crate::FinanceError::ResponseStructure {
-                field: "response".into(),
-                context: "provider response exceeds byte limit".into(),
-            });
+            return Err(crate::FinanceError::response_structure(
+                "response",
+                "provider response exceeds byte limit",
+            ));
         }
         bytes.extend_from_slice(&chunk);
     }
@@ -88,12 +87,9 @@ pub fn transport_error(
     use crate::error::FinanceError;
 
     if error.is_timeout() {
-        return FinanceError::Timeout {
-            provider: Some(provider),
-            timeout,
-        };
+        return FinanceError::timeout(timeout).with_provider(provider);
     }
-    FinanceError::Network { provider }
+    FinanceError::network(provider)
 }
 
 /// Strip the configured API key out of a message the provider wrote.

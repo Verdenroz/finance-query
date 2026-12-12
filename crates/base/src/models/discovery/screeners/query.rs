@@ -155,10 +155,10 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_SIZE`](Self::MAX_SIZE).
     pub fn size(self, size: u32) -> crate::error::Result<Self> {
         if size > Self::MAX_SIZE {
-            return Err(FinanceError::InvalidParameter {
-                param: "size".to_string(),
-                reason: format!("must be at most {}", Self::MAX_SIZE),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "size",
+                format!("must be at most {}", Self::MAX_SIZE),
+            ));
         }
         Ok(Self { size, ..self })
     }

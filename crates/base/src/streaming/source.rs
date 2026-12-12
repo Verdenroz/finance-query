@@ -433,10 +433,7 @@ mod tests {
             ready: &mut Ready,
         ) -> Result<()> {
             ready.signal();
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "boom".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "boom"))
         }
     }
 
@@ -459,10 +456,7 @@ mod tests {
         ) -> Result<()> {
             ready.signal();
             tokio::time::sleep(Duration::from_millis(20)).await;
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "dropped".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "dropped"))
         }
     }
 
@@ -503,10 +497,7 @@ mod tests {
             if self.permanent {
                 ready.permanent();
             }
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "refused".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
         }
     }
 

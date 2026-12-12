@@ -16,6 +16,7 @@ fn join_providers(providers: &[Provider]) -> String {
 pub enum FinanceError {
     /// Authentication failed (Yahoo Finance, SEC EDGAR, etc.)
     #[error("Authentication failed: {context}")]
+    #[non_exhaustive]
     AuthenticationFailed {
         /// Provider that rejected the credential, when known
         provider: Option<Provider>,
@@ -29,6 +30,7 @@ pub enum FinanceError {
     /// Distinct from [`FinanceError::AuthenticationFailed`], which means the
     /// credential itself was rejected.
     #[error("Not entitled: {context}")]
+    #[non_exhaustive]
     NotEntitled {
         /// Provider whose plan lacks the data, when known
         provider: Option<Provider>,
@@ -41,6 +43,7 @@ pub enum FinanceError {
     /// Distinct from [`FinanceError::AuthenticationFailed`], which means a
     /// credential was supplied and rejected.
     #[error("{provider} is not configured; set {env_var}")]
+    #[non_exhaustive]
     ProviderNotConfigured {
         /// Provider that needs credentials
         provider: Provider,
@@ -50,11 +53,14 @@ pub enum FinanceError {
 
     /// The requested symbol was not found
     #[error("Symbol not found: {}", symbol.as_deref().unwrap_or("unknown"))]
+    #[non_exhaustive]
     SymbolNotFound {
         /// The symbol that was not found
         symbol: Option<String>,
         /// Additional context
         context: String,
+        /// Provider that reported the symbol missing, when known
+        provider: Option<Provider>,
     },
 
     /// Rate limit exceeded
@@ -62,6 +68,7 @@ pub enum FinanceError {
         Some(d) => format!(" (retry after {}s)", d.as_secs()),
         None => String::new(),
     })]
+    #[non_exhaustive]
     RateLimited {
         /// Provider that rate limited the request, when known
         provider: Option<Provider>,
@@ -71,8 +78,8 @@ pub enum FinanceError {
 
     /// HTTP request error
     ///
-    /// The source is the underlying transport error, boxed so the HTTP
-    /// client's types stay out of this crate's public API.
+    /// The source is the underlying transport error, boxed. `From<reqwest::Error>`
+    /// is implemented, so `?` on a `reqwest` call produces this variant.
     #[error("HTTP request failed: {0}")]
     Http(#[source] Box<dyn std::error::Error + Send + Sync>),
 
@@ -82,6 +89,7 @@ pub enum FinanceError {
     /// this instead of [`FinanceError::Http`], because a `reqwest::Error`
     /// renders the full URL and would leak the key into logs.
     #[error("Network request to {provider} failed")]
+    #[non_exhaustive]
     Network {
         /// Provider whose request failed
         provider: Provider,
@@ -93,15 +101,19 @@ pub enum FinanceError {
 
     /// Response structure error - missing or malformed fields
     #[error("Response structure error in '{field}': {context}")]
+    #[non_exhaustive]
     ResponseStructure {
         /// Field name that caused the error
         field: String,
         /// Error context
         context: String,
+        /// Provider whose response was malformed, when known
+        provider: Option<Provider>,
     },
 
     /// Invalid parameter provided
     #[error("Invalid parameter '{param}': {reason}")]
+    #[non_exhaustive]
     InvalidParameter {
         /// Parameter name
         param: String,
@@ -111,6 +123,7 @@ pub enum FinanceError {
 
     /// Network timeout
     #[error("Request timeout after {}ms", timeout.as_millis())]
+    #[non_exhaustive]
     Timeout {
         /// Provider whose request timed out, when known
         provider: Option<Provider>,
@@ -120,6 +133,7 @@ pub enum FinanceError {
 
     /// Server error (5xx status codes)
     #[error("Server error {status}: {context}")]
+    #[non_exhaustive]
     Server {
         /// Provider that returned the error, when known
         provider: Option<Provider>,
@@ -147,6 +161,7 @@ pub enum FinanceError {
         "External API error from '{}': HTTP {status}",
         provider.map(|p| p.as_str()).or(service.as_deref()).unwrap_or("unknown")
     )]
+    #[non_exhaustive]
     ExternalApi {
         /// Provider whose API returned the status; `None` for a service that
         /// is not a registered provider
@@ -159,6 +174,7 @@ pub enum FinanceError {
 
     /// A provider failed in a way no other variant describes
     #[error("Error from '{provider}': {context}")]
+    #[non_exhaustive]
     Provider {
         /// Provider that failed
         provider: Provider,
@@ -168,6 +184,7 @@ pub enum FinanceError {
 
     /// Error parsing an RSS/Atom feed
     #[error("Feed parse error for '{url}': {context}")]
+    #[non_exhaustive]
     FeedParse {
         /// Feed URL that failed
         url: String,
@@ -179,6 +196,7 @@ pub enum FinanceError {
     #[error(
         "{provider} does not support {operation}; route it to a provider that does via Providers::builder().route(...)"
     )]
+    #[non_exhaustive]
     NotSupported {
         /// Provider identifier
         provider: Provider,
@@ -194,6 +212,7 @@ pub enum FinanceError {
         "no routed provider supports {operation} (declined: {}); route it to a provider that does via Providers::builder().route(...)",
         join_providers(tried)
     )]
+    #[non_exhaustive]
     NoProviderSupports {
         /// The operation every routed provider declined
         operation: Operation,
@@ -206,6 +225,7 @@ pub enum FinanceError {
         "no provider available for {capability} (supported by: {}; route it via Providers::builder().route(...))",
         join_providers(candidates)
     )]
+    #[non_exhaustive]
     NoProviderAvailable {
         /// The capability no configured provider declared
         capability: Capability,
@@ -219,6 +239,7 @@ pub enum FinanceError {
         "no adapter registered for {provider}; register it with \
          ProvidersBuilder::with_adapter(..) before routing to it"
     )]
+    #[non_exhaustive]
     ProviderNotRegistered {
         /// The provider id named by a route but never registered.
         provider: Provider,
@@ -226,6 +247,7 @@ pub enum FinanceError {
 
     /// A streaming connection failed or ended
     #[error("Stream {kind}: {context}")]
+    #[non_exhaustive]
     Stream {
         /// What went wrong
         kind: StreamErrorKind,
@@ -236,6 +258,7 @@ pub enum FinanceError {
     /// Translation backend failure (model download, load, or inference)
     #[cfg(feature = "translation")]
     #[error("Translation error: {context}")]
+    #[non_exhaustive]
     Translation {
         /// Error context
         context: String,
@@ -307,6 +330,176 @@ impl From<serde_json::Error> for FinanceError {
 }
 
 impl FinanceError {
+    /// [`FinanceError::AuthenticationFailed`] with no provider attributed;
+    /// set one with [`with_provider`](Self::with_provider).
+    pub fn authentication_failed(context: impl Into<String>) -> Self {
+        Self::AuthenticationFailed {
+            provider: None,
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::NotEntitled`] with no provider attributed; set one
+    /// with [`with_provider`](Self::with_provider).
+    pub fn not_entitled(context: impl Into<String>) -> Self {
+        Self::NotEntitled {
+            provider: None,
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::ProviderNotConfigured`] for `provider`, naming the
+    /// environment variable that supplies its credentials.
+    pub fn provider_not_configured(provider: Provider, env_var: impl Into<String>) -> Self {
+        Self::ProviderNotConfigured {
+            provider,
+            env_var: env_var.into(),
+        }
+    }
+
+    /// [`FinanceError::SymbolNotFound`] with no provider attributed.
+    ///
+    /// Pass `None` for `symbol` when it is not known where the error is
+    /// raised, and name it later with [`with_symbol`](Self::with_symbol).
+    pub fn symbol_not_found(symbol: impl Into<Option<String>>, context: impl Into<String>) -> Self {
+        Self::SymbolNotFound {
+            symbol: symbol.into(),
+            context: context.into(),
+            provider: None,
+        }
+    }
+
+    /// [`FinanceError::RateLimited`] with no provider attributed; set one
+    /// with [`with_provider`](Self::with_provider).
+    pub fn rate_limited(retry_after: Option<Duration>) -> Self {
+        Self::RateLimited {
+            provider: None,
+            retry_after,
+        }
+    }
+
+    /// [`FinanceError::Network`] for a failed request to `provider`.
+    pub fn network(provider: Provider) -> Self {
+        Self::Network { provider }
+    }
+
+    /// [`FinanceError::ResponseStructure`] for a missing or malformed
+    /// `field`, with no provider attributed.
+    pub fn response_structure(field: impl Into<String>, context: impl Into<String>) -> Self {
+        Self::ResponseStructure {
+            field: field.into(),
+            context: context.into(),
+            provider: None,
+        }
+    }
+
+    /// [`FinanceError::InvalidParameter`] for `param`, rejected for `reason`.
+    pub fn invalid_parameter(param: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::InvalidParameter {
+            param: param.into(),
+            reason: reason.into(),
+        }
+    }
+
+    /// [`FinanceError::Timeout`] with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    pub fn timeout(timeout: Duration) -> Self {
+        Self::Timeout {
+            provider: None,
+            timeout,
+        }
+    }
+
+    /// [`FinanceError::Server`] with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    pub fn server(status: u16, context: impl Into<String>) -> Self {
+        Self::Server {
+            provider: None,
+            status,
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::ExternalApi`] with neither provider nor service set.
+    ///
+    /// Attribute it with [`with_provider`](Self::with_provider), or with
+    /// [`with_service`](Self::with_service) for a service that is not a
+    /// registered provider.
+    pub fn external_api(status: u16) -> Self {
+        Self::ExternalApi {
+            provider: None,
+            service: None,
+            status,
+        }
+    }
+
+    /// [`FinanceError::Provider`] for a failure of `provider` that no other
+    /// variant describes.
+    pub fn provider_error(provider: Provider, context: impl Into<String>) -> Self {
+        Self::Provider {
+            provider,
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::FeedParse`] for the feed at `url`.
+    pub fn feed_parse(url: impl Into<String>, context: impl Into<String>) -> Self {
+        Self::FeedParse {
+            url: url.into(),
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::NotSupported`]: `provider` does not implement
+    /// `operation`, which `candidates` declare.
+    pub fn not_supported(
+        provider: Provider,
+        operation: Operation,
+        candidates: Vec<Provider>,
+    ) -> Self {
+        Self::NotSupported {
+            provider,
+            operation,
+            candidates,
+        }
+    }
+
+    /// [`FinanceError::NoProviderSupports`]: every provider in `tried`
+    /// declined `operation`.
+    pub fn no_provider_supports(operation: Operation, tried: Vec<Provider>) -> Self {
+        Self::NoProviderSupports { operation, tried }
+    }
+
+    /// [`FinanceError::NoProviderAvailable`]: no configured provider declares
+    /// `capability`, which `candidates` do.
+    pub fn no_provider_available(capability: Capability, candidates: Vec<Provider>) -> Self {
+        Self::NoProviderAvailable {
+            capability,
+            candidates,
+        }
+    }
+
+    /// [`FinanceError::ProviderNotRegistered`] for a route naming `provider`.
+    pub fn provider_not_registered(provider: Provider) -> Self {
+        Self::ProviderNotRegistered { provider }
+    }
+
+    /// [`FinanceError::Stream`] of the given `kind`.
+    pub fn stream(kind: StreamErrorKind, context: impl Into<String>) -> Self {
+        Self::Stream {
+            kind,
+            context: context.into(),
+        }
+    }
+
+    /// [`FinanceError::Translation`] for a translation backend failure.
+    #[cfg(feature = "translation")]
+    pub fn translation(context: impl Into<String>) -> Self {
+        Self::Translation {
+            context: context.into(),
+        }
+    }
+
     /// Check if this error is retriable
     pub fn is_retriable(&self) -> bool {
         matches!(
@@ -373,6 +566,8 @@ impl FinanceError {
             | Self::RateLimited { provider, .. }
             | Self::Timeout { provider, .. }
             | Self::Server { provider, .. }
+            | Self::SymbolNotFound { provider, .. }
+            | Self::ResponseStructure { provider, .. }
             | Self::ExternalApi { provider, .. } => *provider,
             Self::Network { provider }
             | Self::Provider { provider, .. }
@@ -390,6 +585,8 @@ impl FinanceError {
         | Self::RateLimited { provider: p, .. }
         | Self::Timeout { provider: p, .. }
         | Self::Server { provider: p, .. }
+        | Self::SymbolNotFound { provider: p, .. }
+        | Self::ResponseStructure { provider: p, .. }
         | Self::ExternalApi {
             provider: p,
             service: None,
@@ -397,6 +594,20 @@ impl FinanceError {
         } = &mut self
         {
             p.get_or_insert(provider);
+        }
+        self
+    }
+
+    /// Name the service on a [`FinanceError::ExternalApi`] that has no
+    /// provider attributed, for a service that is not a registered provider
+    pub fn with_service(mut self, service: impl Into<String>) -> Self {
+        if let Self::ExternalApi {
+            provider: None,
+            service: s,
+            ..
+        } = &mut self
+        {
+            *s = Some(service.into());
         }
         self
     }
@@ -461,9 +672,7 @@ mod tests {
     fn transport_variants_share_the_network_category() {
         let io = FinanceError::Io(std::io::Error::other("boom"));
         assert_eq!(io.category(), ErrorCategory::Network);
-        let network = FinanceError::Network {
-            provider: Provider::Yahoo,
-        };
+        let network = FinanceError::network(Provider::Yahoo);
         assert_eq!(network.category(), ErrorCategory::Network);
         assert_eq!(
             serde_json::to_string(&ErrorCategory::Network).unwrap(),
@@ -473,86 +682,44 @@ mod tests {
 
     #[test]
     fn with_provider_keeps_an_existing_attribution() {
-        let error = FinanceError::RateLimited {
-            provider: None,
-            retry_after: None,
-        }
-        .with_provider(Provider::Fmp)
-        .with_provider(Provider::Massive);
+        let error = FinanceError::rate_limited(None)
+            .with_provider(Provider::Fmp)
+            .with_provider(Provider::Massive);
         assert_eq!(error.provider(), Some(Provider::Fmp));
     }
 
     #[test]
+    fn with_provider_attributes_not_found_and_structure_errors() {
+        let not_found = FinanceError::symbol_not_found(None, "").with_provider(Provider::Fmp);
+        assert_eq!(not_found.provider(), Some(Provider::Fmp));
+        let structure =
+            FinanceError::response_structure("data", "missing").with_provider(Provider::Fred);
+        assert_eq!(structure.provider(), Some(Provider::Fred));
+    }
+
+    #[test]
     fn with_provider_attributes_an_external_api_error_without_a_service() {
-        let unnamed = FinanceError::ExternalApi {
-            provider: None,
-            service: None,
-            status: 502,
-        }
-        .with_provider(Provider::Fmp);
+        let unnamed = FinanceError::external_api(502).with_provider(Provider::Fmp);
         assert_eq!(unnamed.provider(), Some(Provider::Fmp));
-        let named = FinanceError::ExternalApi {
-            provider: None,
-            service: Some("logo host".into()),
-            status: 502,
-        }
-        .with_provider(Provider::Fmp);
+        let named = FinanceError::external_api(502)
+            .with_service("logo host")
+            .with_provider(Provider::Fmp);
         assert_eq!(named.provider(), None);
     }
 
     #[test]
     fn test_error_is_retriable() {
-        assert!(
-            FinanceError::Timeout {
-                provider: None,
-                timeout: Duration::from_secs(5)
-            }
-            .is_retriable()
-        );
-        assert!(
-            FinanceError::RateLimited {
-                provider: None,
-                retry_after: None
-            }
-            .is_retriable()
-        );
-        assert!(
-            FinanceError::AuthenticationFailed {
-                provider: None,
-                context: "test".to_string()
-            }
-            .is_retriable()
-        );
-        assert!(
-            FinanceError::Server {
-                provider: None,
-                status: 500,
-                context: "test".to_string()
-            }
-            .is_retriable()
-        );
-        assert!(
-            !FinanceError::SymbolNotFound {
-                symbol: Some("AAPL".to_string()),
-                context: "test".to_string()
-            }
-            .is_retriable()
-        );
-        assert!(
-            !FinanceError::InvalidParameter {
-                param: "test".to_string(),
-                reason: "invalid".to_string()
-            }
-            .is_retriable()
-        );
+        assert!(FinanceError::timeout(Duration::from_secs(5)).is_retriable());
+        assert!(FinanceError::rate_limited(None).is_retriable());
+        assert!(FinanceError::authentication_failed("test").is_retriable());
+        assert!(FinanceError::server(500, "test").is_retriable());
+        assert!(!FinanceError::symbol_not_found("AAPL".to_string(), "test").is_retriable());
+        assert!(!FinanceError::invalid_parameter("test", "invalid").is_retriable());
     }
 
     #[test]
     fn with_symbol_names_the_symbol_in_the_message() {
-        let err = FinanceError::SymbolNotFound {
-            symbol: None,
-            context: "HTTP 404 Not Found".to_string(),
-        };
+        let err = FinanceError::symbol_not_found(None, "HTTP 404 Not Found");
         assert_eq!(err.to_string(), "Symbol not found: unknown");
         assert_eq!(
             err.with_symbol("ZZZZNOTREAL").to_string(),
@@ -562,10 +729,7 @@ mod tests {
 
     #[test]
     fn with_symbol_keeps_an_existing_symbol() {
-        let err = FinanceError::SymbolNotFound {
-            symbol: Some("AAPL".to_string()),
-            context: String::new(),
-        };
+        let err = FinanceError::symbol_not_found("AAPL".to_string(), "");
         assert_eq!(
             err.with_symbol("MSFT").to_string(),
             "Symbol not found: AAPL"
@@ -574,11 +738,11 @@ mod tests {
 
     #[test]
     fn not_supported_never_lists_supporters() {
-        let err = FinanceError::NotSupported {
-            provider: Provider::Edgar,
-            operation: Operation::PriceTargetSummary,
-            candidates: vec![Provider::Edgar, Provider::Yahoo],
-        };
+        let err = FinanceError::not_supported(
+            Provider::Edgar,
+            Operation::PriceTargetSummary,
+            vec![Provider::Edgar, Provider::Yahoo],
+        );
         assert_eq!(
             err.to_string(),
             "edgar does not support price_target_summary; route it to a provider that does via Providers::builder().route(...)"
@@ -587,10 +751,10 @@ mod tests {
 
     #[test]
     fn no_provider_supports_names_the_decliners() {
-        let err = FinanceError::NoProviderSupports {
-            operation: Operation::PriceTargetSummary,
-            tried: vec![Provider::Edgar, Provider::Yahoo],
-        };
+        let err = FinanceError::no_provider_supports(
+            Operation::PriceTargetSummary,
+            vec![Provider::Edgar, Provider::Yahoo],
+        );
         assert!(err.to_string().starts_with(
             "no routed provider supports price_target_summary (declined: edgar, yahoo)"
         ));
@@ -598,73 +762,32 @@ mod tests {
 
     #[test]
     fn test_error_is_auth_error() {
-        assert!(
-            FinanceError::AuthenticationFailed {
-                provider: None,
-                context: "test".to_string()
-            }
-            .is_auth_error()
-        );
-        assert!(
-            !FinanceError::Timeout {
-                provider: None,
-                timeout: Duration::from_secs(5)
-            }
-            .is_auth_error()
-        );
+        assert!(FinanceError::authentication_failed("test").is_auth_error());
+        assert!(!FinanceError::timeout(Duration::from_secs(5)).is_auth_error());
     }
 
     #[test]
     fn test_error_is_not_found() {
-        assert!(
-            FinanceError::SymbolNotFound {
-                symbol: Some("AAPL".to_string()),
-                context: "test".to_string()
-            }
-            .is_not_found()
-        );
-        assert!(
-            !FinanceError::Timeout {
-                provider: None,
-                timeout: Duration::from_secs(5)
-            }
-            .is_not_found()
-        );
+        assert!(FinanceError::symbol_not_found("AAPL".to_string(), "test").is_not_found());
+        assert!(!FinanceError::timeout(Duration::from_secs(5)).is_not_found());
     }
 
     #[test]
     fn test_retry_after_secs() {
         assert_eq!(
-            FinanceError::RateLimited {
-                provider: None,
-                retry_after: Some(Duration::from_secs(10))
-            }
-            .retry_after_secs(),
+            FinanceError::rate_limited(Some(Duration::from_secs(10))).retry_after_secs(),
             Some(10)
         );
         assert_eq!(
-            FinanceError::Timeout {
-                provider: None,
-                timeout: Duration::from_secs(5)
-            }
-            .retry_after_secs(),
+            FinanceError::timeout(Duration::from_secs(5)).retry_after_secs(),
             Some(2)
         );
         assert_eq!(
-            FinanceError::Server {
-                provider: None,
-                status: 503,
-                context: "test".to_string()
-            }
-            .retry_after_secs(),
+            FinanceError::server(503, "test").retry_after_secs(),
             Some(5)
         );
         assert_eq!(
-            FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "test".to_string()
-            }
-            .retry_after_secs(),
+            FinanceError::symbol_not_found(None, "test").retry_after_secs(),
             None
         );
     }
@@ -672,54 +795,30 @@ mod tests {
     #[test]
     fn test_error_category() {
         assert_eq!(
-            FinanceError::AuthenticationFailed {
-                provider: None,
-                context: "test".to_string()
-            }
-            .category(),
+            FinanceError::authentication_failed("test").category(),
             ErrorCategory::Auth
         );
         assert_eq!(
-            FinanceError::RateLimited {
-                provider: None,
-                retry_after: None
-            }
-            .category(),
+            FinanceError::rate_limited(None).category(),
             ErrorCategory::RateLimit
         );
         assert_eq!(
-            FinanceError::Timeout {
-                provider: None,
-                timeout: Duration::from_secs(5)
-            }
-            .category(),
+            FinanceError::timeout(Duration::from_secs(5)).category(),
             ErrorCategory::Timeout
         );
         assert_eq!(
-            FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "test".to_string()
-            }
-            .category(),
+            FinanceError::symbol_not_found(None, "test").category(),
             ErrorCategory::NotFound
         );
         assert_eq!(
-            FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: "test".to_string()
-            }
-            .category(),
+            FinanceError::provider_error(Provider::Yahoo, "test").category(),
             ErrorCategory::Provider
         );
     }
 
     #[test]
     fn test_with_symbol() {
-        let error = FinanceError::SymbolNotFound {
-            symbol: None,
-            context: "test".to_string(),
-        }
-        .with_symbol("AAPL");
+        let error = FinanceError::symbol_not_found(None, "test").with_symbol("AAPL");
 
         if let FinanceError::SymbolNotFound { symbol, .. } = error {
             assert_eq!(symbol, Some("AAPL".to_string()));
@@ -730,11 +829,7 @@ mod tests {
 
     #[test]
     fn test_with_context() {
-        let error = FinanceError::AuthenticationFailed {
-            provider: None,
-            context: "old".to_string(),
-        }
-        .with_context("new context");
+        let error = FinanceError::authentication_failed("old").with_context("new context");
 
         if let FinanceError::AuthenticationFailed { context, .. } = error {
             assert_eq!(context, "new context");
