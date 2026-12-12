@@ -1147,6 +1147,24 @@ Puts:
   Strike $360.00: last=$29.63, IV=0.7222
 ```
 
+`Options` serializes to the same flat shape for every provider. `chains` holds one entry per loaded expiration, and `expirationDates` lists every available one. The contract here is cut to two of its fields:
+
+```json
+{
+  "underlyingSymbol": "AAPL",
+  "expirationDates": [1784505600, 1784678400],
+  "strikes": [215.0, 220.0],
+  "chains": [
+    {
+      "expirationDate": 1784505600,
+      "calls": [{ "contractSymbol": "AAPL260721C00215000", "strike": 215.0 }],
+      "puts": []
+    }
+  ],
+  "providerId": "yahoo"
+}
+```
+
 ## Event Calendar
 
 `calendar(range)` aggregates this symbol's upcoming events into one list sorted

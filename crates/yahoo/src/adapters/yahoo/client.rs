@@ -632,9 +632,6 @@ impl YahooClient {
         symbol: &str,
         date: Option<i64>,
     ) -> Result<finance_query_base::models::options::Options> {
-        use finance_query_base::Provider;
-        use finance_query_base::models::options::OptionContract;
-
         super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
@@ -649,85 +646,8 @@ impl YahooClient {
                 .await
                 .map_err(|e| e.with_symbol(symbol))?
         };
-        let json: serde_json::Value = response.json().await?;
-
-        let chain = json
-            .get("optionChain")
-            .and_then(|oc| oc.get("result"))
-            .and_then(|r| r.as_array())
-            .and_then(|arr| arr.first());
-
-        let expiration_dates = chain
-            .and_then(|c| c.get("expirationDates"))
-            .and_then(|d| d.as_array())
-            .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
-            .unwrap_or_default();
-
-        fn map_contracts(arr: &serde_json::Value) -> Vec<OptionContract> {
-            arr.as_array()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|c| {
-                            init!(OptionContract {
-                                contract_symbol: c["contractSymbol"]
-                                    .as_str()
-                                    .unwrap_or("")
-                                    .to_string(),
-                                strike: c["strike"].as_f64().unwrap_or(0.0),
-                                currency: c["currency"].as_str().map(String::from),
-                                last_price: c["lastPrice"].as_f64(),
-                                change: c["change"].as_f64(),
-                                percent_change: c["percentChange"].as_f64(),
-                                volume: c["volume"].as_f64(),
-                                open_interest: c["openInterest"].as_f64(),
-                                bid: c["bid"].as_f64(),
-                                ask: c["ask"].as_f64(),
-                                contract_size: c["contractSize"].as_str().map(String::from),
-                                expiration: Some(c["expiration"].as_i64().unwrap_or(0)),
-                                last_trade_date: c["lastTradeDate"].as_i64(),
-                                implied_volatility: c["impliedVolatility"].as_f64(),
-                                in_the_money: c["inTheMoney"].as_bool(),
-                            })
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-
-        // Calls/puts are nested per-expiration under `options[]`, not directly
-        // on `result[0]` (only `expirationDates`/`strikes` live there).
-        let option_chains = chain
-            .and_then(|c| c.get("options"))
-            .and_then(|o| o.as_array());
-
-        let calls = option_chains
-            .map(|chains| {
-                chains
-                    .iter()
-                    .filter_map(|c| c.get("calls"))
-                    .flat_map(map_contracts)
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        let puts = option_chains
-            .map(|chains| {
-                chains
-                    .iter()
-                    .filter_map(|c| c.get("puts"))
-                    .flat_map(map_contracts)
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        Ok(finance_query_base::providers::build_options(
-            symbol.to_string(),
-            Provider::Yahoo,
-            expiration_dates,
-            calls,
-            puts,
-        ))
+        let envelope: super::options::OptionChainEnvelope = response.json().await?;
+        Ok(envelope.into_options(symbol))
     }
 
     /// Get data from a predefined Yahoo Finance screener
