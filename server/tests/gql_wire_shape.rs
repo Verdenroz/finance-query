@@ -155,12 +155,10 @@ fn roundtrip_global_crypto_stats_keeps_every_field() {
 }
 
 #[test]
-fn roundtrip_stochastic_keeps_percent_k_and_percent_d() {
-    // `StochasticData` renames its fields to the literal `"%K"`/`"%D"`, which
-    // are not legal GraphQL names — the two layers cannot share one spelling.
+fn roundtrip_stochastic_keeps_k_and_d() {
     let stoch: GqlStochasticData = relay::<finance_query::StochasticData, _>(json!({
-        "%K": 82.5,
-        "%D": 78.25,
+        "k": 82.5,
+        "d": 78.25,
     }));
 
     assert_eq!(stoch.k, Some(82.5));
@@ -203,7 +201,6 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "downLast7d: JSON",
         "downLast30d: JSON",
         "downLast90d: JSON",
-        // `%K`/`%D` on the serde side, plain `k`/`d` on the wire.
         "\tk: Float",
         "\td: Float",
         // `gmt_offset`, camelCased by async-graphql.

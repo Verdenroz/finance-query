@@ -184,7 +184,7 @@ pub(crate) static REFS: &[RefDef] = &[
         build: |a, _| DynRef::new(hma(a.n(0))),
     },
     single!("vwma", vwma),
-    single!("mcginley", mcginley),
+    single!("mcginleyDynamic", mcginley_dynamic),
     single!("rsi", rsi),
     single!("cci", cci),
     single!("williamsR", williams_r),
@@ -255,12 +255,12 @@ pub(crate) static REFS: &[RefDef] = &[
         },
     },
     RefDef {
-        name: "bollinger",
+        name: "bollingerBands",
         params: &[period("period"), positive("stdDev")],
         outputs: &["upper", "middle", "lower"],
         check: None,
         build: |a, o| {
-            let b = bollinger(a.n(0), a.x(1));
+            let b = bollinger_bands(a.n(0), a.x(1));
             match o {
                 0 => DynRef::new(b.upper()),
                 1 => DynRef::new(b.middle()),
@@ -269,7 +269,7 @@ pub(crate) static REFS: &[RefDef] = &[
         },
     },
     RefDef {
-        name: "keltner",
+        name: "keltnerChannels",
         params: &[
             period("period"),
             period("atrPeriod"),
@@ -278,7 +278,7 @@ pub(crate) static REFS: &[RefDef] = &[
         outputs: &["upper", "middle", "lower"],
         check: None,
         build: |a, o| {
-            let k = keltner(a.n(0), a.n(1), a.x(2));
+            let k = keltner_channels(a.n(0), a.n(1), a.x(2));
             match o {
                 0 => DynRef::new(k.upper()),
                 1 => DynRef::new(k.middle()),
@@ -287,12 +287,12 @@ pub(crate) static REFS: &[RefDef] = &[
         },
     },
     RefDef {
-        name: "donchian",
+        name: "donchianChannels",
         params: PERIOD,
         outputs: &["upper", "middle", "lower"],
         check: None,
         build: |a, o| {
-            let d = donchian(a.n(0));
+            let d = donchian_channels(a.n(0));
             match o {
                 0 => DynRef::new(d.upper()),
                 1 => DynRef::new(d.middle()),
@@ -334,13 +334,13 @@ pub(crate) static REFS: &[RefDef] = &[
     RefDef {
         name: "supertrend",
         params: &[period("period"), positive("multiplier")],
-        outputs: &["value", "uptrend"],
+        outputs: &["value", "isUptrend"],
         check: None,
         build: |a, o| {
             let s = supertrend(a.n(0), a.x(1));
             match o {
                 0 => DynRef::new(s.value()),
-                _ => DynRef::new(s.uptrend()),
+                _ => DynRef::new(s.is_uptrend()),
             }
         },
     },

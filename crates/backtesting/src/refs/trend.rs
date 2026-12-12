@@ -96,8 +96,8 @@ impl SupertrendConfig {
     }
 
     /// Get the SuperTrend uptrend indicator (1.0 = uptrend, 0.0 = downtrend).
-    pub fn uptrend(&self) -> SupertrendUptrendRef {
-        SupertrendUptrendRef::new(self.period, self.multiplier)
+    pub fn is_uptrend(&self) -> SupertrendIsUptrendRef {
+        SupertrendIsUptrendRef::new(self.period, self.multiplier)
     }
 }
 
@@ -115,7 +115,7 @@ indicator_ref! {
 indicator_ref! {
     /// SuperTrend uptrend indicator reference.
     /// Returns 1.0 for uptrend, 0.0 for downtrend.
-    SupertrendUptrendRef(period: usize, multiplier: f64) = supertrend[1];
+    SupertrendIsUptrendRef(period: usize, multiplier: f64) = supertrend[1];
 }
 
 /// Aroon indicator configuration.
@@ -198,7 +198,7 @@ mod tests {
     fn test_supertrend_keys() {
         let st = supertrend(10, 3.0);
         assert_eq!(st.value().key(), "supertrend_value_10_3");
-        assert_eq!(st.uptrend().key(), "supertrend_is_uptrend_10_3");
+        assert_eq!(st.is_uptrend().key(), "supertrend_is_uptrend_10_3");
     }
 
     #[test]

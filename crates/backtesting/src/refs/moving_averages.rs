@@ -96,7 +96,7 @@ indicator_ref! {
 
 /// Create a McGinley Dynamic indicator reference.
 #[inline]
-pub fn mcginley(period: usize) -> McginleyDynamicRef {
+pub fn mcginley_dynamic(period: usize) -> McginleyDynamicRef {
     McginleyDynamicRef::new(period)
 }
 
@@ -132,7 +132,7 @@ mod tests {
         assert_eq!(tema(21).key(), "tema_21");
         assert_eq!(hma(9).key(), "hma_9");
         assert_eq!(vwma(20).key(), "vwma_20");
-        assert_eq!(mcginley(14).key(), "mcginley_14");
+        assert_eq!(mcginley_dynamic(14).key(), "mcginley_14");
         assert_eq!(alma(9, 0.85, 6.0).key(), "alma_9_0.85_6");
     }
 

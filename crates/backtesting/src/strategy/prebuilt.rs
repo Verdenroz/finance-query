@@ -14,7 +14,7 @@
 //! | [`RsiReversal`] | RSI mean reversion |
 //! | [`MacdSignal`] | MACD line crossover |
 //! | [`BollingerMeanReversion`] | Bollinger Bands mean reversion |
-//! | [`SuperTrendFollow`] | SuperTrend trend following |
+//! | [`SupertrendFollow`] | SuperTrend trend following |
 //! | [`DonchianBreakout`] | Donchian channel breakout |
 //!
 //! # Example
@@ -623,7 +623,7 @@ impl Strategy for BollingerMeanReversion {
 /// Emits short signals when SuperTrend turns bearish (execution gated by
 /// [`BacktestConfig::allow_short`](crate::BacktestConfig)).
 #[derive(Debug, Clone)]
-pub struct SuperTrendFollow {
+pub struct SupertrendFollow {
     /// ATR period
     pub period: usize,
     /// ATR multiplier
@@ -632,7 +632,7 @@ pub struct SuperTrendFollow {
     uptrend_slot: IndicatorSlot,
 }
 
-impl SuperTrendFollow {
+impl SupertrendFollow {
     /// Create a new SuperTrend following strategy
     pub fn new(period: usize, multiplier: f64) -> Self {
         Self {
@@ -646,13 +646,13 @@ impl SuperTrendFollow {
     }
 }
 
-impl Default for SuperTrendFollow {
+impl Default for SupertrendFollow {
     fn default() -> Self {
         Self::new(10, 3.0)
     }
 }
 
-impl Strategy for SuperTrendFollow {
+impl Strategy for SupertrendFollow {
     fn name(&self) -> &str {
         "SuperTrend Follow"
     }
@@ -925,7 +925,7 @@ mod tests {
 
     #[test]
     fn test_supertrend_default() {
-        let s = SuperTrendFollow::default();
+        let s = SupertrendFollow::default();
         assert_eq!(s.period, 10);
         assert!((s.multiplier - 3.0).abs() < 0.01);
     }
@@ -946,7 +946,7 @@ mod tests {
             BollingerMeanReversion::default().name(),
             "Bollinger Mean Reversion"
         );
-        assert_eq!(SuperTrendFollow::default().name(), "SuperTrend Follow");
+        assert_eq!(SupertrendFollow::default().name(), "SuperTrend Follow");
         assert_eq!(DonchianBreakout::default().name(), "Donchian Breakout");
     }
 

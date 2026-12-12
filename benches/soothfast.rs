@@ -41,19 +41,20 @@ use finance_query::backtesting::refs::{
     IndicatorRefExt, accumulation_distribution as ref_accumulation_distribution, adx as ref_adx,
     alma as ref_alma, aroon as ref_aroon, atr as ref_atr,
     awesome_oscillator as ref_awesome_oscillator, balance_of_power as ref_balance_of_power,
-    bear_power as ref_bear_power, bollinger as ref_bollinger, bull_power as ref_bull_power,
+    bear_power as ref_bear_power, bollinger_bands as ref_bollinger, bull_power as ref_bull_power,
     candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
     choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, custom, dema as ref_dema, donchian as ref_donchian,
-    elder_bear_power as ref_elder_bear_power, elder_bull_power as ref_elder_bull_power,
-    ema as ref_ema, gap_pct, high, hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku,
-    ichimoku_custom as ref_ichimoku_custom, is_bearish, is_bullish, keltner as ref_keltner, low,
-    macd as ref_macd, mcginley as ref_mcginley, median_price, mfi as ref_mfi,
-    momentum as ref_momentum, obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price,
-    price_change_pct, relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma,
-    stochastic as ref_stochastic, stochastic_rsi as ref_stochastic_rsi,
-    supertrend as ref_supertrend, tema as ref_tema, true_range as ref_true_range, typical_price,
-    volume, vwap as ref_vwap, vwma as ref_vwma, williams_r as ref_williams_r, wma as ref_wma,
+    coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
+    donchian_channels as ref_donchian, elder_bear_power as ref_elder_bear_power,
+    elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_pct, high, hma as ref_hma, htf,
+    htf_region, ichimoku as ref_ichimoku, ichimoku_custom as ref_ichimoku_custom, is_bearish,
+    is_bullish, keltner_channels as ref_keltner, low, macd as ref_macd,
+    mcginley_dynamic as ref_mcginley, median_price, mfi as ref_mfi, momentum as ref_momentum,
+    obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price, price_change_pct,
+    relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
+    stochastic_rsi as ref_stochastic_rsi, supertrend as ref_supertrend, tema as ref_tema,
+    true_range as ref_true_range, typical_price, volume, vwap as ref_vwap, vwma as ref_vwma,
+    williams_r as ref_williams_r, wma as ref_wma,
 };
 use finance_query::backtesting::resample::{base_to_htf_index, resample};
 use finance_query::backtesting::{
@@ -1403,7 +1404,7 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bollinger,
-    "finance_query::backtesting::refs::bollinger",
+    "finance_query::backtesting::refs::bollinger_bands",
     ref_bollinger(20, 2.0).middle().above(0.0)
 );
 ref_bench!(
@@ -1448,7 +1449,7 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_donchian,
-    "finance_query::backtesting::refs::donchian",
+    "finance_query::backtesting::refs::donchian_channels",
     ref_donchian(20).middle().above(0.0)
 );
 ref_bench!(
@@ -1486,7 +1487,7 @@ ref_bench!(
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::keltner"
+    covers = "finance_query::backtesting::refs::keltner_channels"
 )]
 fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
@@ -1505,7 +1506,7 @@ fn ref_bench_macd(input: &(BacktestConfig, Vec<Candle>)) {
 }
 ref_bench!(
     ref_bench_mcginley,
-    "finance_query::backtesting::refs::mcginley",
+    "finance_query::backtesting::refs::mcginley_dynamic",
     ref_mcginley(20).above(0.0)
 );
 ref_bench!(

@@ -133,7 +133,7 @@ fn doc_block_line_481() {
 
         // MACD (compound - MacdData struct)
         if let Some(macd) = indicators.macd {
-            if let Some(line) = macd.macd {
+            if let Some(line) = macd.line {
                 println!("MACD Line: {:.4}", line);
             }
             if let Some(signal) = macd.signal {
@@ -169,10 +169,10 @@ fn doc_block_line_481() {
 
         // Aroon (AroonData struct)
         if let Some(aroon) = indicators.aroon {
-            if let Some(up) = aroon.aroon_up {
+            if let Some(up) = aroon.up {
                 println!("Aroon Up: {:.2}", up);
             }
-            if let Some(down) = aroon.aroon_down {
+            if let Some(down) = aroon.down {
                 println!("Aroon Down: {:.2}", down);
             }
         }
@@ -293,7 +293,7 @@ fn doc_block_line_653() {
         let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
         if let Some(macd) = indicators.macd
-            && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+            && let (Some(line), Some(signal)) = (macd.line, macd.signal)
         {
             if line > signal {
                 println!("Bullish MACD crossover");
@@ -323,7 +323,7 @@ fn doc_block_line_689() {
             {
                 // Oversold - check other indicators from same result
                 if let Some(macd) = &indicators.macd
-                    && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+                    && let (Some(line), Some(signal)) = (macd.line, macd.signal)
                     && line > signal
                 {
                     println!("Potential buy: RSI oversold + MACD bullish");

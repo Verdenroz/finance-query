@@ -22,7 +22,7 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
         } => IndicatorResult::Macd(chart.macd(fast, slow, signal)?),
         Indicator::BollingerBands {
             period, std_dev, ..
-        } => IndicatorResult::Bollinger(chart.bollinger_bands(period, std_dev)?),
+        } => IndicatorResult::BollingerBands(chart.bollinger_bands(period, std_dev)?),
         Indicator::Atr { period: p, .. } => IndicatorResult::Series(chart.atr(p)?),
         Indicator::Vwap { .. } => IndicatorResult::Series(indicators::vwap(&h, &l, &c, &v)?),
         Indicator::Wma { period: p, .. } => IndicatorResult::Series(indicators::wma(&c, p)?),
@@ -89,7 +89,7 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
         Indicator::Aroon { period: p, .. } => IndicatorResult::Aroon(indicators::aroon(&h, &l, p)?),
         Indicator::Supertrend {
             period, multiplier, ..
-        } => IndicatorResult::SuperTrend(indicators::supertrend(&h, &l, &c, period, multiplier)?),
+        } => IndicatorResult::Supertrend(indicators::supertrend(&h, &l, &c, period, multiplier)?),
         Indicator::Ichimoku {
             conversion,
             base,
@@ -121,11 +121,11 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
             atr_period,
             multiplier,
             ..
-        } => IndicatorResult::Keltner(indicators::keltner_channels(
+        } => IndicatorResult::KeltnerChannels(indicators::keltner_channels(
             &h, &l, &c, period, atr_period, multiplier,
         )?),
         Indicator::DonchianChannels { period: p, .. } => {
-            IndicatorResult::Donchian(indicators::donchian_channels(&h, &l, p)?)
+            IndicatorResult::DonchianChannels(indicators::donchian_channels(&h, &l, p)?)
         }
         Indicator::TrueRange { .. } => IndicatorResult::Series(indicators::true_range(&h, &l, &c)?),
         Indicator::ChoppinessIndex { period: p, .. } => {

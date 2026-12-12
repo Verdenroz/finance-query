@@ -86,8 +86,8 @@ input GqlAlertRuleInput {
 }
 
 type GqlAroonData {
-	aroonUp: Float
-	aroonDown: Float
+	up: Float
+	down: Float
 }
 
 """
@@ -1723,7 +1723,7 @@ type GqlIndicatorsSummary {
 	macd: GqlMacdData
 	adx14: Float
 	aroon: GqlAroonData
-	supertrend: GqlSuperTrendData
+	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
 	bullBearPower: GqlBullBearPowerData
@@ -2095,7 +2095,7 @@ enum GqlLookupType {
 }
 
 type GqlMacdData {
-	macd: Float
+	line: Float
 	signal: Float
 	histogram: Float
 }
@@ -3510,11 +3510,6 @@ enum GqlStatementType {
 	CASH_FLOW
 }
 
-"""
-Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-camelCase) — must match exactly for deserialization to find them.
-"""
 type GqlStochasticData {
 	k: Float
 	d: Float
@@ -3532,9 +3527,9 @@ enum GqlStrategy {
 	DONCHIAN_BREAKOUT
 }
 
-type GqlSuperTrendData {
+type GqlSupertrendData {
 	value: Float
-	trend: String
+	isUptrend: Boolean
 }
 
 """

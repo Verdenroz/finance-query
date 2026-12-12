@@ -78,17 +78,17 @@
 //! | [`RsiReversal`] | period, oversold, overbought | Mean reversion on RSI |
 //! | [`MacdSignal`] | fast, slow, signal periods | MACD line crossover |
 //! | [`BollingerMeanReversion`] | period, std_dev | Buy at lower band |
-//! | [`SuperTrendFollow`] | period, multiplier | Trend following |
+//! | [`SupertrendFollow`] | period, multiplier | Trend following |
 //! | [`DonchianBreakout`] | period | Channel breakout |
 //!
 //! # Available Indicators
 //!
 //! The strategy builder supports all indicators via [`refs`]:
 //!
-//! - **Moving Averages**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley`
+//! - **Moving Averages**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
 //! - **Oscillators**: `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
 //! - **Trend**: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
-//! - **Volatility**: `atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
+//! - **Volatility**: `atr`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
 //! - **Volume**: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
 //! - **Price**: `price`, `close`, `open`, `high`, `low`, `volume`, `relative_volume`, `typical_price`, `median_price`, `price_change_pct`, `gap_pct`, `candle_range`, `candle_body`, `is_bullish`, `is_bearish`
 //! - **Custom**: `custom`, `indicator` (see [`CustomIndicator`]), `constant`, and the `add`, `sub`, `mul`, `div`, `abs`, `lag`, `highest`, `lowest` combinators
@@ -156,7 +156,7 @@ pub use strategy::StrategyBuilder;
 // Re-export pre-built strategies
 pub use strategy::{
     BollingerMeanReversion, DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover,
-    SuperTrendFollow,
+    SupertrendFollow,
 };
 
 // Re-export ensemble types

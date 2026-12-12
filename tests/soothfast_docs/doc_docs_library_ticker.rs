@@ -87,7 +87,7 @@ fn doc_block_line_663() {
         if let Some(&latest_rsi) = rsi_21.last().and_then(|v| v.as_ref()) {
             println!("RSI(21): {:.2}", latest_rsi);
         }
-        if let Some(&latest_macd) = macd.macd_line.last().and_then(|v| v.as_ref()) {
+        if let Some(&latest_macd) = macd.line.last().and_then(|v| v.as_ref()) {
             println!("MACD: {:.4}", latest_macd);
         }
         Ok(())

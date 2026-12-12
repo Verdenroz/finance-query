@@ -103,7 +103,7 @@ pub use aroon::{AroonResult, aroon};
 pub use atr::atr;
 pub use awesome_oscillator::awesome_oscillator;
 pub use balance_of_power::balance_of_power;
-pub use bollinger::{BollingerBands, bollinger_bands};
+pub use bollinger::{BollingerBandsResult, bollinger_bands};
 pub use bull_bear_power::{BullBearPowerResult, bull_bear_power};
 pub use cci::cci;
 pub use chaikin_oscillator::chaikin_oscillator;
@@ -136,7 +136,7 @@ pub use rsi::rsi;
 pub use sma::sma;
 pub use stochastic::{StochasticResult, stochastic};
 pub use stochastic_rsi::stochastic_rsi;
-pub use supertrend::{SuperTrendResult, supertrend};
+pub use supertrend::{SupertrendResult, supertrend};
 pub use tema::tema;
 pub use true_range::true_range;
 pub use vwap::vwap;
@@ -148,7 +148,7 @@ pub use zigzag::{ZigZagPoint, zigzag};
 // Re-export summary types
 pub use summary::{
     AroonData, BollingerBandsData, BullBearPowerData, DonchianChannelsData, ElderRayData,
-    IchimokuData, IndicatorsSummary, KeltnerChannelsData, MacdData, StochasticData, SuperTrendData,
+    IchimokuData, IndicatorsSummary, KeltnerChannelsData, MacdData, StochasticData, SupertrendData,
 };
 
 /// Error type for indicator calculations
@@ -185,13 +185,13 @@ pub enum IndicatorResult {
     /// MACD result with three series
     Macd(MacdResult),
     /// Bollinger Bands with upper, middle, lower bands
-    Bollinger(BollingerBands),
+    BollingerBands(BollingerBandsResult),
     /// Stochastic Oscillator result
     Stochastic(StochasticResult),
     /// Aroon result
     Aroon(AroonResult),
     /// SuperTrend result
-    SuperTrend(SuperTrendResult),
+    Supertrend(SupertrendResult),
     /// Ichimoku Cloud result
     Ichimoku(IchimokuResult),
     /// Bull/Bear Power result
@@ -199,9 +199,9 @@ pub enum IndicatorResult {
     /// Elder Ray Index result
     ElderRay(ElderRayResult),
     /// Keltner Channels result
-    Keltner(KeltnerChannelsResult),
+    KeltnerChannels(KeltnerChannelsResult),
     /// Donchian Channels result
-    Donchian(DonchianChannelsResult),
+    DonchianChannels(DonchianChannelsResult),
     /// Pivot Points result (standard or Fibonacci variant)
     PivotPoints(Vec<Option<PivotPoints>>),
     /// Heikin-Ashi transformed candles

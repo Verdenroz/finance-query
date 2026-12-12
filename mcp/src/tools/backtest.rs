@@ -11,7 +11,7 @@
 use finance_query::Interval;
 use finance_query::backtesting::{
     BacktestConfig, BacktestResult, BollingerMeanReversion, DonchianBreakout, MacdSignal,
-    RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
+    RsiReversal, SmaCrossover, Strategy, SupertrendFollow,
 };
 use finance_query_server::graphql::types::backtest::{
     BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE,
@@ -59,7 +59,7 @@ fn build_prebuilt(name: &str, p: &RunBacktestParams) -> Result<Box<dyn Strategy>
             }
             Box::new(s)
         }
-        "supertrend_follow" => Box::new(SuperTrendFollow::new(
+        "supertrend_follow" => Box::new(SupertrendFollow::new(
             p.period.unwrap_or(10) as usize,
             p.multiplier.unwrap_or(3.0),
         )),

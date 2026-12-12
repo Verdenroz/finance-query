@@ -947,9 +947,9 @@ pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
 pub const INDICATOR_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     ("stochastic", "{ k d }"),
     ("stochasticRsi", "{ k d }"),
-    ("macd", "{ macd signal histogram }"),
-    ("aroon", "{ aroonUp aroonDown }"),
-    ("supertrend", "{ value trend }"),
+    ("macd", "{ line signal histogram }"),
+    ("aroon", "{ up down }"),
+    ("supertrend", "{ value isUptrend }"),
     (
         "ichimoku",
         "{ conversionLine baseLine leadingSpanA leadingSpanB laggingSpan }",

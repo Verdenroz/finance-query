@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
@@ -80,7 +80,7 @@ fn compute_one(
             fast, slow, signal, ..
         } => {
             let m = indicators::macd(closes, fast, slow, signal)?;
-            vec![m.macd_line, m.signal_line, m.histogram]
+            vec![m.line, m.signal, m.histogram]
         }
         Indicator::BollingerBands {
             period, std_dev, ..
@@ -166,7 +166,7 @@ fn compute_one(
         )?],
         Indicator::Aroon { period, .. } => {
             let a = indicators::aroon(highs, lows, period)?;
-            vec![a.aroon_up, a.aroon_down]
+            vec![a.up, a.down]
         }
         Indicator::Ichimoku {
             conversion,

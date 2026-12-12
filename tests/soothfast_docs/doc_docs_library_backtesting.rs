@@ -104,14 +104,14 @@ fn doc_block_line_104() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_125() {
-    use finance_query::backtesting::SuperTrendFollow;
+    use finance_query::backtesting::SupertrendFollow;
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ticker = Ticker::new("AAPL").await?;
         let result = ticker.backtest(
-            SuperTrendFollow::new(10, 3.0),  // period, multiplier
+            SupertrendFollow::new(10, 3.0),  // period, multiplier
             Interval::OneDay,
             TimeRange::OneYear,
             None,

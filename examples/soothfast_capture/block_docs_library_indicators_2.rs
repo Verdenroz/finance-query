@@ -10,7 +10,7 @@ pub fn main() {
     let highs: Vec<f64> = closes.iter().map(|c| c + 1.0).collect();
     let lows: Vec<f64> = closes.iter().map(|c| c - 1.0).collect();
 
-    // Bollinger Bands - returns BollingerBands struct
+    // Bollinger Bands - returns BollingerBandsResult struct
     let bb = bollinger_bands(&closes, 20, 2.0).unwrap();
     assert_eq!(bb.upper.len(), closes.len());
     if let (Some(upper), Some(middle), Some(lower)) = (
@@ -37,8 +37,8 @@ pub fn main() {
     // MACD - returns MacdResult struct
     let macd_data = macd(&closes, 12, 26, 9).unwrap();
     if let (Some(line), Some(signal), Some(hist)) = (
-        macd_data.macd_line.last().copied().flatten(),
-        macd_data.signal_line.last().copied().flatten(),
+        macd_data.line.last().copied().flatten(),
+        macd_data.signal.last().copied().flatten(),
         macd_data.histogram.last().copied().flatten(),
     ) {
         println!(

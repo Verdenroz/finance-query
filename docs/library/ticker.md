@@ -631,7 +631,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Compound indicators (Option<Struct>)
     if let Some(macd) = &indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         println!("MACD: {:.4} | Signal: {:.4}", line, signal);
         if line > signal {
@@ -682,7 +682,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(&latest_rsi) = rsi_21.last().and_then(|v| v.as_ref()) {
         println!("RSI(21): {:.2}", latest_rsi);
     }
-    if let Some(&latest_macd) = macd.macd_line.last().and_then(|v| v.as_ref()) {
+    if let Some(&latest_macd) = macd.line.last().and_then(|v| v.as_ref()) {
         println!("MACD: {:.4}", latest_macd);
     }
     Ok(())

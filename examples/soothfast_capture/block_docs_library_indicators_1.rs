@@ -23,7 +23,7 @@ pub fn main() {
     }
 
     // MACD returns a struct with three series
-    if let Some(&last_macd) = macd_result.macd_line.last().and_then(|v| v.as_ref()) {
+    if let Some(&last_macd) = macd_result.line.last().and_then(|v| v.as_ref()) {
         println!("MACD Line: {:.4}", last_macd);
     }
 }

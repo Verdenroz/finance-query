@@ -368,9 +368,9 @@ pub use finance_query_types::indicators;
 pub use indicators::{
     // Summary types
     AroonData,
-    // Individual indicator types
-    BollingerBands,
     BollingerBandsData,
+    // Individual indicator types
+    BollingerBandsResult,
     BullBearPowerData,
     // Candlestick pattern types
     CandlePattern,
@@ -389,7 +389,7 @@ pub use indicators::{
     MacdResult,
     PatternSentiment,
     StochasticData,
-    SuperTrendData,
+    SupertrendData,
     atr,
     patterns,
 };

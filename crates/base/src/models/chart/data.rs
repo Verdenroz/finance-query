@@ -244,8 +244,8 @@ impl Chart {
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
     /// let macd_result = chart.macd(12, 26, 9)?;
-    /// println!("MACD Line: {:?}", macd_result.macd_line);
-    /// println!("Signal Line: {:?}", macd_result.signal_line);
+    /// println!("MACD Line: {:?}", macd_result.line);
+    /// println!("Signal Line: {:?}", macd_result.signal);
     /// println!("Histogram: {:?}", macd_result.histogram);
     /// # Ok(())
     /// # }
@@ -288,7 +288,7 @@ impl Chart {
         &self,
         period: usize,
         std_dev_multiplier: f64,
-    ) -> crate::indicators::Result<crate::indicators::BollingerBands> {
+    ) -> crate::indicators::Result<crate::indicators::BollingerBandsResult> {
         crate::indicators::bollinger_bands(&self.close_prices(), period, std_dev_multiplier)
     }
 

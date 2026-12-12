@@ -27,14 +27,14 @@ pub fn true_range() -> TrueRangeRef {
 
 /// Bollinger Bands configuration.
 #[derive(Debug, Clone, Copy)]
-pub struct BollingerConfig {
+pub struct BollingerBandsConfig {
     /// SMA period
     pub period: usize,
     /// Standard deviation multiplier
     pub std_dev: f64,
 }
 
-impl BollingerConfig {
+impl BollingerBandsConfig {
     /// Get the upper band reference.
     pub fn upper(&self) -> BollingerUpperRef {
         BollingerUpperRef::new(self.period, self.std_dev)
@@ -58,13 +58,13 @@ impl BollingerConfig {
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
 ///
-/// let bb = bollinger(20, 2.0);
+/// let bb = bollinger_bands(20, 2.0);
 /// let at_lower_band = price().below(bb.lower());
 /// let at_upper_band = price().above(bb.upper());
 /// ```
 #[inline]
-pub fn bollinger(period: usize, std_dev: f64) -> BollingerConfig {
-    BollingerConfig { period, std_dev }
+pub fn bollinger_bands(period: usize, std_dev: f64) -> BollingerBandsConfig {
+    BollingerBandsConfig { period, std_dev }
 }
 
 indicator_ref! {
@@ -84,11 +84,11 @@ indicator_ref! {
 
 /// Donchian Channels configuration.
 #[derive(Debug, Clone, Copy)]
-pub struct DonchianConfig {
+pub struct DonchianChannelsConfig {
     pub period: usize,
 }
 
-impl DonchianConfig {
+impl DonchianChannelsConfig {
     /// Get the upper channel reference.
     pub fn upper(&self) -> DonchianUpperRef {
         DonchianUpperRef::new(self.period)
@@ -107,8 +107,8 @@ impl DonchianConfig {
 
 /// Create a Donchian Channels configuration.
 #[inline]
-pub fn donchian(period: usize) -> DonchianConfig {
-    DonchianConfig { period }
+pub fn donchian_channels(period: usize) -> DonchianChannelsConfig {
+    DonchianChannelsConfig { period }
 }
 
 indicator_ref! {
@@ -128,13 +128,13 @@ indicator_ref! {
 
 /// Keltner Channels configuration.
 #[derive(Debug, Clone, Copy)]
-pub struct KeltnerConfig {
+pub struct KeltnerChannelsConfig {
     pub period: usize,
     pub atr_period: usize,
     pub multiplier: f64,
 }
 
-impl KeltnerConfig {
+impl KeltnerChannelsConfig {
     /// Get the upper channel reference.
     pub fn upper(&self) -> KeltnerUpperRef {
         KeltnerUpperRef::new(self.period, self.atr_period, self.multiplier)
@@ -153,8 +153,12 @@ impl KeltnerConfig {
 
 /// Create a Keltner Channels configuration.
 #[inline]
-pub fn keltner(period: usize, atr_period: usize, multiplier: f64) -> KeltnerConfig {
-    KeltnerConfig {
+pub fn keltner_channels(
+    period: usize,
+    atr_period: usize,
+    multiplier: f64,
+) -> KeltnerChannelsConfig {
+    KeltnerChannelsConfig {
         period,
         atr_period,
         multiplier,
@@ -182,7 +186,7 @@ mod tests {
 
     #[test]
     fn test_bollinger_keys() {
-        let bb = bollinger(20, 2.0);
+        let bb = bollinger_bands(20, 2.0);
         assert_eq!(bb.upper().key(), "bollinger_upper_20_2");
         assert_eq!(bb.middle().key(), "bollinger_middle_20_2");
         assert_eq!(bb.lower().key(), "bollinger_lower_20_2");
@@ -190,7 +194,7 @@ mod tests {
 
     #[test]
     fn test_donchian_keys() {
-        let dc = donchian(20);
+        let dc = donchian_channels(20);
         assert_eq!(dc.upper().key(), "donchian_upper_20");
         assert_eq!(dc.middle().key(), "donchian_middle_20");
         assert_eq!(dc.lower().key(), "donchian_lower_20");
@@ -198,7 +202,7 @@ mod tests {
 
     #[test]
     fn test_keltner_keys() {
-        let kc = keltner(20, 10, 2.0);
+        let kc = keltner_channels(20, 10, 2.0);
         assert_eq!(kc.upper().key(), "keltner_upper_20_10_2");
         assert_eq!(kc.middle().key(), "keltner_middle_20_10_2");
         assert_eq!(kc.lower().key(), "keltner_lower_20_10_2");

@@ -128,7 +128,7 @@ if let Some(&last_rsi) = rsi_10.last().and_then(|v| v.as_ref()) {
 }
 
 // MACD returns a struct with three series
-if let Some(&last_macd) = macd_result.macd_line.last().and_then(|v| v.as_ref()) {
+if let Some(&last_macd) = macd_result.line.last().and_then(|v| v.as_ref()) {
     println!("MACD Line: {:.4}", last_macd);
 }
 ```
@@ -142,7 +142,7 @@ MACD Line: -2.1479
 
 Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::BollingerBands
+```rust capture-output feature=indicators covers=finance_query::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
 // Synthetic OHLC series — with live data: chart.close_prices() etc.
@@ -152,7 +152,7 @@ let closes: Vec<f64> = (0..300)
 let highs: Vec<f64> = closes.iter().map(|c| c + 1.0).collect();
 let lows: Vec<f64> = closes.iter().map(|c| c - 1.0).collect();
 
-// Bollinger Bands - returns BollingerBands struct
+// Bollinger Bands - returns BollingerBandsResult struct
 let bb = bollinger_bands(&closes, 20, 2.0).unwrap();
 assert_eq!(bb.upper.len(), closes.len());
 if let (Some(upper), Some(middle), Some(lower)) = (
@@ -179,8 +179,8 @@ if let (Some(k), Some(d)) = (
 // MACD - returns MacdResult struct
 let macd_data = macd(&closes, 12, 26, 9).unwrap();
 if let (Some(line), Some(signal), Some(hist)) = (
-    macd_data.macd_line.last().copied().flatten(),
-    macd_data.signal_line.last().copied().flatten(),
+    macd_data.line.last().copied().flatten(),
+    macd_data.signal.last().copied().flatten(),
     macd_data.histogram.last().copied().flatten(),
 ) {
     println!(
@@ -201,14 +201,14 @@ MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 Direct indicator functions return these result types:
 
 <!-- soothfast:bind finance_query::MacdResult -->
-<!-- soothfast:bind finance_query::BollingerBands -->
+<!-- soothfast:bind finance_query::BollingerBandsResult -->
 
 - Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
-- MACD: `MacdResult { macd_line, signal_line, histogram }`
-- Bollinger Bands: `BollingerBands { upper, middle, lower }`
+- MACD: `MacdResult { line, signal, histogram }`
+- Bollinger Bands: `BollingerBandsResult { upper, middle, lower }`
 - Stochastic: `StochasticResult { k, d }`
-- Aroon: `AroonResult { aroon_up, aroon_down }`
-- SuperTrend: `SuperTrendResult { value, is_uptrend }`
+- Aroon: `AroonResult { up, down }`
+- SuperTrend: `SupertrendResult { value, is_uptrend }`
 - Ichimoku: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
 - Keltner Channels: `KeltnerChannelsResult { upper, middle, lower }`
 - Donchian Channels: `DonchianChannelsResult { upper, middle, lower }`
@@ -503,7 +503,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // MACD (compound - MacdData struct)
     if let Some(macd) = indicators.macd {
-        if let Some(line) = macd.macd {
+        if let Some(line) = macd.line {
             println!("MACD Line: {:.4}", line);
         }
         if let Some(signal) = macd.signal {
@@ -539,10 +539,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Aroon (AroonData struct)
     if let Some(aroon) = indicators.aroon {
-        if let Some(up) = aroon.aroon_up {
+        if let Some(up) = aroon.up {
             println!("Aroon Up: {:.2}", up);
         }
-        if let Some(down) = aroon.aroon_down {
+        if let Some(down) = aroon.down {
             println!("Aroon Down: {:.2}", down);
         }
     }
@@ -659,7 +659,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     if let Some(macd) = indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         if line > signal {
             println!("Bullish MACD crossover");
@@ -700,7 +700,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
             // Oversold - check other indicators from same result
             if let Some(macd) = &indicators.macd
-                && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+                && let (Some(line), Some(signal)) = (macd.line, macd.signal)
                 && line > signal
             {
                 println!("Potential buy: RSI oversold + MACD bullish");

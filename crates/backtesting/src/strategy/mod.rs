@@ -42,7 +42,7 @@ pub use ensemble::{EnsembleMode, EnsembleStrategy};
 // Re-export prebuilt strategies
 pub use prebuilt::{
     BollingerMeanReversion, DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover,
-    SuperTrendFollow,
+    SupertrendFollow,
 };
 
 /// Price extremes reached since the open position was entered.

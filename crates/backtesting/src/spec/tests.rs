@@ -82,7 +82,7 @@ fn period_rows() -> Vec<(&'static str, String)> {
         ("tema", tema(20).key().into()),
         ("hma", hma(20).key().into()),
         ("vwma", vwma(20).key().into()),
-        ("mcginley", mcginley(20).key().into()),
+        ("mcginleyDynamic", mcginley_dynamic(20).key().into()),
         ("rsi", rsi(20).key().into()),
         ("cci", cci(20).key().into()),
         ("williamsR", williams_r(20).key().into()),
@@ -105,9 +105,9 @@ fn period_rows() -> Vec<(&'static str, String)> {
 
 fn object_rows() -> Vec<(Value, String)> {
     let m = macd(12, 26, 9);
-    let b = bollinger(20, 2.0);
-    let k = keltner(20, 10, 1.5);
-    let d = donchian(20);
+    let b = bollinger_bands(20, 2.0);
+    let k = keltner_channels(20, 10, 1.5);
+    let d = donchian_channels(20);
     let s = stochastic(14, 3, 3);
     let sr = stochastic_rsi(14, 14, 3, 3);
     let st = supertrend(10, 3.0);
@@ -153,25 +153,40 @@ fn object_rows() -> Vec<(Value, String)> {
             with("macd", &macd_p, "histogram"),
             m.histogram().key().into(),
         ),
-        (with("bollinger", &boll_p, "upper"), b.upper().key().into()),
         (
-            with("bollinger", &boll_p, "middle"),
+            with("bollingerBands", &boll_p, "upper"),
+            b.upper().key().into(),
+        ),
+        (
+            with("bollingerBands", &boll_p, "middle"),
             b.middle().key().into(),
         ),
-        (with("bollinger", &boll_p, "lower"), b.lower().key().into()),
-        (with("keltner", &kelt_p, "upper"), k.upper().key().into()),
-        (with("keltner", &kelt_p, "middle"), k.middle().key().into()),
-        (with("keltner", &kelt_p, "lower"), k.lower().key().into()),
         (
-            with("donchian", &json!({"period": 20}), "upper"),
+            with("bollingerBands", &boll_p, "lower"),
+            b.lower().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "upper"),
+            k.upper().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "middle"),
+            k.middle().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "lower"),
+            k.lower().key().into(),
+        ),
+        (
+            with("donchianChannels", &json!({"period": 20}), "upper"),
             d.upper().key().into(),
         ),
         (
-            with("donchian", &json!({"period": 20}), "middle"),
+            with("donchianChannels", &json!({"period": 20}), "middle"),
             d.middle().key().into(),
         ),
         (
-            with("donchian", &json!({"period": 20}), "lower"),
+            with("donchianChannels", &json!({"period": 20}), "lower"),
             d.lower().key().into(),
         ),
         (with("stochastic", &stoch_p, "k"), s.k().key().into()),
@@ -190,9 +205,9 @@ fn object_rows() -> Vec<(Value, String)> {
             with(
                 "supertrend",
                 &json!({"period": 10, "multiplier": 3}),
-                "uptrend",
+                "isUptrend",
             ),
-            st.uptrend().key().into(),
+            st.is_uptrend().key().into(),
         ),
         (
             with("aroon", &json!({"period": 25}), "up"),
