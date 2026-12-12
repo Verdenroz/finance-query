@@ -16,7 +16,7 @@ impl Strategy for EnterLongHold {
         "Enter Long Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

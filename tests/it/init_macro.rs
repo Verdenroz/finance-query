@@ -310,10 +310,10 @@ fn builds_a_base_model_marked_non_exhaustive() {
 #[test]
 fn builds_a_types_model_marked_non_exhaustive() {
     let macd = init!(finance_query::indicators::MacdData {
-        macd: Some(1.0),
+        line: Some(1.0),
         ..Default::default()
     });
-    assert_eq!(macd.macd, Some(1.0));
+    assert_eq!(macd.line, Some(1.0));
     assert_eq!(macd.signal, None);
 }
 

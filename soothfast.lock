@@ -1,7 +1,7 @@
 {
   "binds": {
     "finance_query::BatchQuotesResponse": "85dfe98a7915a93c",
-    "finance_query::BollingerBands": "4551d0602a01f279",
+    "finance_query::BollingerBandsResult": "7aadfdb9425e3518",
     "finance_query::Candle": "0e64622a4ea1aedc",
     "finance_query::CandlePattern": "d537c8c08f1fe740",
     "finance_query::Capability": "2f58b918177f54e7",
@@ -29,7 +29,7 @@
     "finance_query::IndexQuote": "f7ffe8a5b946ac2a",
     "finance_query::Interval": "d18a25746f10f1c2",
     "finance_query::LookupType": "bd43904ed5eb7ca3",
-    "finance_query::MacdResult": "910bbe221282af50",
+    "finance_query::MacdResult": "4fa84b3def6a5457",
     "finance_query::MarketCalendarEntry": "e09175a2d58e36ec",
     "finance_query::News": "cabbdb5715d0d662",
     "finance_query::Provider": "8fe3f30197524b29",

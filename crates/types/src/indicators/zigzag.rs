@@ -1,4 +1,4 @@
-//! ZigZag indicator: filters out price moves smaller than a percentage
+//! ZigZag indicator: filters out price moves smaller than a relative
 //! threshold, connecting only the significant swing highs and lows.
 
 use super::{IndicatorError, Result};
@@ -22,10 +22,10 @@ pub struct ZigZagPoint {
     pub is_high: bool,
 }
 
-/// Calculate ZigZag swing points from high/low series using a percentage
+/// Calculate ZigZag swing points from high/low series using a fractional
 /// reversal threshold.
 ///
-/// Starting from the first bar, price must move by at least `deviation_pct`
+/// Starting from the first bar, price must move by at least `deviation_rate`
 /// (e.g. `5.0` for 5%) away from the running extreme before a reversal is
 /// confirmed and a pivot recorded. Consecutive pivots always alternate
 /// between highs and lows. The final unconfirmed extreme (the most recent
@@ -35,7 +35,7 @@ pub struct ZigZagPoint {
 ///
 /// * `highs` - High prices
 /// * `lows` - Low prices
-/// * `deviation_pct` - Minimum reversal size as a percentage (e.g. `5.0` = 5%)
+/// * `deviation_rate` - Minimum reversal size as a fraction (e.g. `0.05` = 5%)
 ///
 /// # Example
 ///
@@ -44,16 +44,16 @@ pub struct ZigZagPoint {
 ///
 /// let highs = vec![100.0, 110.0, 90.0, 120.0, 80.0];
 /// let lows = vec![100.0, 110.0, 90.0, 120.0, 80.0];
-/// let pivots = zigzag(&highs, &lows, 5.0).unwrap();
+/// let pivots = zigzag(&highs, &lows, 0.05).unwrap();
 ///
 /// assert_eq!(pivots.len(), 4);
 /// assert!(pivots[0].is_high);
 /// assert!(!pivots[1].is_high);
 /// ```
-pub fn zigzag(highs: &[f64], lows: &[f64], deviation_pct: f64) -> Result<Vec<ZigZagPoint>> {
-    if deviation_pct <= 0.0 {
+pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
+    if deviation_rate <= 0.0 {
         return Err(IndicatorError::InvalidPeriod(
-            "deviation_pct must be greater than 0".to_string(),
+            "deviation_rate must be greater than 0".to_string(),
         ));
     }
     if highs.len() != lows.len() {
@@ -68,7 +68,7 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_pct: f64) -> Result<Vec<Zig
         });
     }
 
-    let threshold = deviation_pct / 100.0;
+    let threshold = deviation_rate;
     let mut pivots = Vec::new();
 
     let start_price = (highs[0] + lows[0]) / 2.0;
@@ -141,7 +141,7 @@ mod tests {
     fn test_zigzag_basic() {
         let highs = vec![100.0, 110.0, 90.0, 120.0, 80.0];
         let lows = vec![100.0, 110.0, 90.0, 120.0, 80.0];
-        let pivots = zigzag(&highs, &lows, 5.0).unwrap();
+        let pivots = zigzag(&highs, &lows, 0.05).unwrap();
 
         assert_eq!(pivots.len(), 4);
         assert_eq!(
@@ -182,7 +182,7 @@ mod tests {
     fn test_zigzag_alternates() {
         let highs = vec![100.0, 110.0, 90.0, 120.0, 80.0];
         let lows = vec![100.0, 110.0, 90.0, 120.0, 80.0];
-        let pivots = zigzag(&highs, &lows, 5.0).unwrap();
+        let pivots = zigzag(&highs, &lows, 0.05).unwrap();
         for w in pivots.windows(2) {
             assert_ne!(w[0].is_high, w[1].is_high, "pivots must alternate");
         }
@@ -193,7 +193,7 @@ mod tests {
         // Moves within the threshold shouldn't produce intermediate pivots.
         let highs = vec![100.0, 101.0, 100.5, 101.5, 130.0];
         let lows = vec![100.0, 100.5, 100.0, 101.0, 129.0];
-        let pivots = zigzag(&highs, &lows, 10.0).unwrap();
+        let pivots = zigzag(&highs, &lows, 0.10).unwrap();
         // Only the final large move to 130 should register (plus possibly the trend start).
         assert!(pivots.len() <= 2);
     }
@@ -206,11 +206,11 @@ mod tests {
 
     #[test]
     fn test_zigzag_mismatched_lengths() {
-        assert!(zigzag(&[1.0, 2.0], &[1.0], 5.0).is_err());
+        assert!(zigzag(&[1.0, 2.0], &[1.0], 0.05).is_err());
     }
 
     #[test]
     fn test_zigzag_empty() {
-        assert!(zigzag(&[], &[], 5.0).is_err());
+        assert!(zigzag(&[], &[], 0.05).is_err());
     }
 }

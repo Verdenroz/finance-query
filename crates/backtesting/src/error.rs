@@ -26,19 +26,19 @@ pub enum BacktestError {
 
     /// Strategy error during execution
     #[error("Strategy error: {0}")]
-    StrategyError(String),
+    Strategy(String),
 
     /// Indicator calculation failed
     #[error("Indicator calculation failed: {0}")]
-    IndicatorError(#[from] finance_query_types::indicators::IndicatorError),
+    Indicator(#[from] finance_query_types::indicators::IndicatorError),
 
     /// Chart data fetch failed
     #[error("Failed to fetch chart data: {0}")]
-    ChartError(String),
+    Chart(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     /// Position management error
     #[error("Position error: {0}")]
-    PositionError(String),
+    Position(String),
 
     /// A strategy specification failed validation
     #[error("Invalid strategy spec at '{path}': {reason}")]
@@ -69,17 +69,17 @@ impl BacktestError {
 
     /// Create a strategy error
     pub fn strategy(msg: impl Into<String>) -> Self {
-        Self::StrategyError(msg.into())
+        Self::Strategy(msg.into())
     }
 
-    /// Create a chart error
-    pub fn chart(msg: impl Into<String>) -> Self {
-        Self::ChartError(msg.into())
+    /// Create a chart error from the upstream failure
+    pub fn chart(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Chart(source.into())
     }
 
     /// Create a position error
     pub fn position(msg: impl Into<String>) -> Self {
-        Self::PositionError(msg.into())
+        Self::Position(msg.into())
     }
 
     /// Create an invalid strategy spec error

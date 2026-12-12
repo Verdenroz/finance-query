@@ -516,7 +516,7 @@ macro_rules! impl_chartable_analytics {
             ) -> crate::error::Result<crate::indicators::IndicatorResult> {
                 let chart = self.chart(interval, range).await?;
                 Ok(crate::models::chart::compute::compute_indicator(
-                    indicator, &chart,
+                    &indicator, &chart,
                 )?)
             }
 

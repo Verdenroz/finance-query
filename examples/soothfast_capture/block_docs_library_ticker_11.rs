@@ -25,7 +25,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Compound indicators (Option<Struct>)
     if let Some(macd) = &indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         println!("MACD: {:.4} | Signal: {:.4}", line, signal);
         if line > signal {

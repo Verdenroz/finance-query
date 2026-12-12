@@ -505,17 +505,20 @@ pub use finance_query_types::indicators;
 pub use indicators::{
     // Summary types
     AroonData,
-    // Individual indicator types
-    BollingerBands,
     BollingerBandsData,
+    // Individual indicator types
+    BollingerBandsResult,
     BullBearPowerData,
     // Candlestick pattern types
     CandlePattern,
+    CustomIndicator,
     DonchianChannelsData,
     ElderRayData,
     IchimokuData,
     Indicator,
     IndicatorError,
+    IndicatorInput,
+    IndicatorOutput,
     IndicatorResult,
     IndicatorsSummary,
     KeltnerChannelsData,
@@ -523,7 +526,7 @@ pub use indicators::{
     MacdResult,
     PatternSentiment,
     StochasticData,
-    SuperTrendData,
+    SupertrendData,
     atr,
     patterns,
 };

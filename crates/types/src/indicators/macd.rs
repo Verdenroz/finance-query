@@ -9,10 +9,10 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct MacdResult {
     /// MACD line (fast EMA - slow EMA)
-    pub macd_line: Vec<Option<f64>>,
+    pub line: Vec<Option<f64>>,
 
     /// Signal line (EMA of MACD line)
-    pub signal_line: Vec<Option<f64>>,
+    pub signal: Vec<Option<f64>>,
 
     /// Histogram (MACD line - signal line)
     pub histogram: Vec<Option<f64>>,
@@ -44,8 +44,8 @@ pub struct MacdResult {
 /// let prices: Vec<f64> = (1..=50).map(|x| x as f64).collect();
 /// let result = macd(&prices, 12, 26, 9).unwrap();
 ///
-/// assert_eq!(result.macd_line.len(), prices.len());
-/// assert_eq!(result.signal_line.len(), prices.len());
+/// assert_eq!(result.line.len(), prices.len());
+/// assert_eq!(result.signal.len(), prices.len());
 /// assert_eq!(result.histogram.len(), prices.len());
 /// ```
 pub fn macd(
@@ -112,8 +112,8 @@ pub fn macd(
     }
 
     Ok(MacdResult {
-        macd_line,
-        signal_line,
+        line: macd_line,
+        signal: signal_line,
         histogram,
     })
 }
@@ -127,17 +127,17 @@ mod tests {
         let data: Vec<f64> = (1..=50).map(|x| x as f64).collect();
         let result = macd(&data, 12, 26, 9).unwrap();
 
-        assert_eq!(result.macd_line.len(), 50);
-        assert_eq!(result.signal_line.len(), 50);
+        assert_eq!(result.line.len(), 50);
+        assert_eq!(result.signal.len(), 50);
         assert_eq!(result.histogram.len(), 50);
 
         // Early values should be None
-        assert!(result.macd_line[0].is_none());
-        assert!(result.signal_line[0].is_none());
+        assert!(result.line[0].is_none());
+        assert!(result.signal[0].is_none());
         assert!(result.histogram[0].is_none());
 
         // Later values should have data
-        assert!(result.macd_line[40].is_some());
+        assert!(result.line[40].is_some());
     }
 
     #[test]

@@ -1354,14 +1354,24 @@ fn default_backtest_range() -> TimeRange {
     crate::graphql::types::backtest::BACKTEST_DEFAULT_RANGE.into()
 }
 
+/// A prebuilt strategy named in a backtest request.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BacktestStrategy {
+    /// sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion,
+    /// supertrend_follow or donchian_breakout
+    pub id: String,
+    /// Strategy knobs; each falls back to the strategy's default
+    #[serde(default)]
+    pub params: crate::graphql::types::backtest::GqlStrategyParams,
+}
+
 /// Request body for `POST /v2/backtest/{symbol}`.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BacktestRequest {
-    /// Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,
-    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout.
-    /// Give exactly one of `strategy` or `spec`
-    pub strategy: Option<String>,
+    /// Prebuilt strategy and its params. Give exactly one of `strategy` or `spec`
+    pub strategy: Option<BacktestStrategy>,
     /// JSON strategy spec (entry/exit conditions over indicators); see the
     /// backtesting guide. Give exactly one of `strategy` or `spec`
     pub spec: Option<serde_json::Value>,
@@ -1371,9 +1381,9 @@ pub struct BacktestRequest {
     /// History window (default: 1y)
     #[serde(default = "default_backtest_range")]
     pub range: TimeRange,
-    /// Strategy and execution knobs; each falls back to the library default
+    /// Execution settings; each falls back to the library default
     #[serde(default)]
-    pub params: crate::graphql::types::backtest::GqlBacktestParams,
+    pub config: crate::graphql::types::backtest::GqlBacktestConfig,
     /// Equity-curve page size
     pub equity_limit: Option<i32>,
     /// Equity-curve cursor

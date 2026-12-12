@@ -55,8 +55,8 @@ fn bare_rows() -> Vec<(&'static str, String)> {
         ("volume", volume().key().into()),
         ("typicalPrice", typical_price().key().into()),
         ("medianPrice", median_price().key().into()),
-        ("priceChangePct", price_change_pct().key().into()),
-        ("gapPct", gap_pct().key().into()),
+        ("priceChangeRate", price_change_rate().key().into()),
+        ("gapRate", gap_rate().key().into()),
         ("candleRange", candle_range().key().into()),
         ("candleBody", candle_body().key().into()),
         ("isBullish", is_bullish().key().into()),
@@ -82,7 +82,7 @@ fn period_rows() -> Vec<(&'static str, String)> {
         ("tema", tema(20).key().into()),
         ("hma", hma(20).key().into()),
         ("vwma", vwma(20).key().into()),
-        ("mcginley", mcginley(20).key().into()),
+        ("mcginleyDynamic", mcginley_dynamic(20).key().into()),
         ("rsi", rsi(20).key().into()),
         ("cci", cci(20).key().into()),
         ("williamsR", williams_r(20).key().into()),
@@ -105,9 +105,9 @@ fn period_rows() -> Vec<(&'static str, String)> {
 
 fn object_rows() -> Vec<(Value, String)> {
     let m = macd(12, 26, 9);
-    let b = bollinger(20, 2.0);
-    let k = keltner(20, 1.5, 10);
-    let d = donchian(20);
+    let b = bollinger_bands(20, 2.0);
+    let k = keltner_channels(20, 10, 1.5);
+    let d = donchian_channels(20);
     let s = stochastic(14, 3, 3);
     let sr = stochastic_rsi(14, 14, 3, 3);
     let st = supertrend(10, 3.0);
@@ -134,7 +134,7 @@ fn object_rows() -> Vec<(Value, String)> {
         ),
         (
             json!({"coppockCurve": {"wmaPeriod": 10, "longRoc": 14, "shortRoc": 11}}),
-            coppock_curve(10, 14, 11).key().into(),
+            coppock_curve(14, 11, 10).key().into(),
         ),
         (
             json!({"parabolicSar": {"step": 0.02, "max": 0.2}}),
@@ -153,25 +153,40 @@ fn object_rows() -> Vec<(Value, String)> {
             with("macd", &macd_p, "histogram"),
             m.histogram().key().into(),
         ),
-        (with("bollinger", &boll_p, "upper"), b.upper().key().into()),
         (
-            with("bollinger", &boll_p, "middle"),
+            with("bollingerBands", &boll_p, "upper"),
+            b.upper().key().into(),
+        ),
+        (
+            with("bollingerBands", &boll_p, "middle"),
             b.middle().key().into(),
         ),
-        (with("bollinger", &boll_p, "lower"), b.lower().key().into()),
-        (with("keltner", &kelt_p, "upper"), k.upper().key().into()),
-        (with("keltner", &kelt_p, "middle"), k.middle().key().into()),
-        (with("keltner", &kelt_p, "lower"), k.lower().key().into()),
         (
-            with("donchian", &json!({"period": 20}), "upper"),
+            with("bollingerBands", &boll_p, "lower"),
+            b.lower().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "upper"),
+            k.upper().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "middle"),
+            k.middle().key().into(),
+        ),
+        (
+            with("keltnerChannels", &kelt_p, "lower"),
+            k.lower().key().into(),
+        ),
+        (
+            with("donchianChannels", &json!({"period": 20}), "upper"),
             d.upper().key().into(),
         ),
         (
-            with("donchian", &json!({"period": 20}), "middle"),
+            with("donchianChannels", &json!({"period": 20}), "middle"),
             d.middle().key().into(),
         ),
         (
-            with("donchian", &json!({"period": 20}), "lower"),
+            with("donchianChannels", &json!({"period": 20}), "lower"),
             d.lower().key().into(),
         ),
         (with("stochastic", &stoch_p, "k"), s.k().key().into()),
@@ -190,9 +205,9 @@ fn object_rows() -> Vec<(Value, String)> {
             with(
                 "supertrend",
                 &json!({"period": 10, "multiplier": 3}),
-                "uptrend",
+                "isUptrend",
             ),
-            st.uptrend().key().into(),
+            st.is_uptrend().key().into(),
         ),
         (
             with("aroon", &json!({"period": 25}), "up"),
@@ -479,7 +494,7 @@ fn rsi_example_trades_like_its_builder_twin() {
     )
     .unwrap();
     let twin = StrategyBuilder::new("RSI mean reversion")
-        .entry(rsi(14).crosses_below(30.0).and(close().above_ref(sma(200))))
+        .entry(rsi(14).crosses_below(30.0).and(close().above(sma(200))))
         .exit(rsi(14).crosses_above(70.0).or(stop_loss(0.05)))
         .build();
 
@@ -505,12 +520,12 @@ fn channel_breakout_example_trades_like_its_builder_twin() {
     let twin = StrategyBuilder::new("Channel breakout, weekly trend")
         .entry(
             close()
-                .above_ref(close().lag(1).highest(20))
-                .and(htf(Interval::OneWeek, ema(10).above_ref(ema(30)))),
+                .above(close().lag(1).highest(20))
+                .and(htf(Interval::OneWeek, ema(10).above(ema(30)))),
         )
         .exit(
             close()
-                .below_ref(sma(20).sub(atr(14).mul(2.0)))
+                .below(sma(20).sub(atr(14).mul(2.0)))
                 .or(trailing_stop(0.08)),
         )
         .warmup(60)
@@ -533,7 +548,7 @@ fn built_strategy_reports_the_twin_requirements() {
     .unwrap();
     let strategy = spec.build().unwrap();
     let twin = StrategyBuilder::new("Custom Strategy")
-        .entry(held_for_bars(3).and(htf(Interval::OneWeek, sma(5).above_ref(sma(5).lag(2)))))
+        .entry(held_for_bars(3).and(htf(Interval::OneWeek, sma(5).above(sma(5).lag(2)))))
         .exit(trailing_stop(0.1))
         .build();
 
@@ -670,4 +685,21 @@ fn relaxed_limits_do_not_survive_default_deserialization() {
 
     assert!(serde_json::from_str::<StrategySpec>(&text).is_err());
     assert!(StrategySpec::from_value_with(serde_json::from_str(&text).unwrap(), &relaxed).is_ok());
+}
+
+#[test]
+fn version_one_is_accepted_and_optional() {
+    let mut versioned = doc(json!({"above": ["close", 0]}));
+    versioned["version"] = json!(1);
+    assert!(StrategySpec::from_value(versioned).is_ok());
+    assert!(StrategySpec::from_value(doc(json!({"above": ["close", 0]}))).is_ok());
+}
+
+#[test]
+fn any_other_version_is_invalid() {
+    for version in [json!(2), json!(0), json!("1")] {
+        let mut v = doc(json!({"above": ["close", 0]}));
+        v["version"] = version;
+        assert_invalid(v, "version", "unsupported version");
+    }
 }

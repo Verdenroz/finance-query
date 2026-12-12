@@ -3,122 +3,48 @@ use finance_query_types::indicators::Indicator;
 
 use super::IndicatorRef;
 
-/// On-Balance Volume reference.
-#[derive(Debug, Clone, Copy)]
-pub struct ObvRef;
-
-impl IndicatorRef for ObvRef {
-    fn key(&self) -> &str {
-        "obv"
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![("obv".to_string(), Indicator::Obv)]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// On-Balance Volume reference.
+    ObvRef() = obv[0];
 }
 
 /// Create an On-Balance Volume reference.
 #[inline]
 pub fn obv() -> ObvRef {
-    ObvRef
+    ObvRef::new()
 }
 
-/// Volume Weighted Average Price reference.
-#[derive(Debug, Clone, Copy)]
-pub struct VwapRef;
-
-impl IndicatorRef for VwapRef {
-    fn key(&self) -> &str {
-        "vwap"
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![("vwap".to_string(), Indicator::Vwap)]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Volume Weighted Average Price reference.
+    VwapRef() = vwap[0];
 }
 
 /// Create a Volume Weighted Average Price reference.
 #[inline]
 pub fn vwap() -> VwapRef {
-    VwapRef
+    VwapRef::new()
 }
 
-/// Chaikin Money Flow reference.
-#[derive(Debug, Clone)]
-pub struct CmfRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for CmfRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Cmf(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Chaikin Money Flow reference.
+    CmfRef(period: usize) = cmf[0];
 }
 
 /// Create a Chaikin Money Flow reference.
 #[inline]
 pub fn cmf(period: usize) -> CmfRef {
-    CmfRef {
-        period,
-        key: format!("cmf_{period}"),
-    }
+    CmfRef::new(period)
 }
 
-/// Accumulation/Distribution reference.
-#[derive(Debug, Clone, Copy)]
-pub struct AccumulationDistributionRef;
+indicator_ref! {
+    /// Accumulation/Distribution reference.
+    AccumulationDistributionRef() = accumulation_distribution[0];
+}
 
 /// Create an Accumulation/Distribution reference.
 #[inline]
 pub fn accumulation_distribution() -> AccumulationDistributionRef {
-    AccumulationDistributionRef
-}
-
-impl IndicatorRef for AccumulationDistributionRef {
-    fn key(&self) -> &str {
-        "ad"
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![("ad".to_string(), Indicator::AccumulationDistribution)]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+    AccumulationDistributionRef::new()
 }
 
 #[cfg(test)]
