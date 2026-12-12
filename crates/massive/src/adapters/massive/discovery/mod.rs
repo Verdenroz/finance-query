@@ -351,7 +351,8 @@ fn holiday_to_canonical(
         init!(<CalendarDetail>::MarketHoliday {
             name: h.name,
             exchange: h.exchange,
-            status: h.status,
+            status: h.status.and_then(|s| s.parse().ok()),
+            market_state: None,
             open: h.open,
             close: h.close,
         }),
@@ -364,7 +365,7 @@ mod tests {
 
     #[test]
     fn holiday_maps_to_calendar_entry() {
-        use finance_query_base::models::calendar::market::CalendarDetail;
+        use finance_query_base::models::calendar::market::{CalendarDetail, HolidayStatus};
         let entry = holiday_to_canonical(
             serde_json::from_value(serde_json::json!({
                 "name": "Thanksgiving",
@@ -387,7 +388,7 @@ mod tests {
             } => {
                 assert_eq!(name.as_deref(), Some("Thanksgiving"));
                 assert_eq!(exchange.as_deref(), Some("NYSE"));
-                assert_eq!(status.as_deref(), Some("closed"));
+                assert_eq!(status, Some(HolidayStatus::Closed));
                 assert!(open.is_none() && close.is_none());
             }
             other => panic!("wrong detail: {other:?}"),
