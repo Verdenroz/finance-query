@@ -26,7 +26,7 @@ pub mod prebuilt;
 use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
 
@@ -42,7 +42,7 @@ pub use ensemble::{EnsembleMode, EnsembleStrategy};
 // Re-export prebuilt strategies
 pub use prebuilt::{
     BollingerMeanReversion, DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover,
-    SuperTrendFollow,
+    SupertrendFollow,
 };
 
 /// Price extremes reached since the open position was entered.
@@ -51,6 +51,7 @@ pub use prebuilt::{
 /// the engine tracks it once per bar and every trailing condition reads the same
 /// value instead of each keeping its own running scan.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PositionExtremes {
     /// Highest bar high since entry.
     pub high: f64,
@@ -95,6 +96,23 @@ impl PositionExtremes {
     }
 }
 
+/// Read-only view of the engine's pre-computed indicator series, handed to
+/// [`Strategy::setup`].
+#[derive(Clone, Copy)]
+pub struct IndicatorSeries<'a>(&'a HashMap<String, Vec<Option<f64>>>);
+
+impl<'a> IndicatorSeries<'a> {
+    pub(crate) fn new(series: &'a HashMap<String, Vec<Option<f64>>>) -> Self {
+        Self(series)
+    }
+
+    /// Series stored under `key`, as produced by `Indicator::keys()` or a
+    /// custom series key.
+    pub fn get(&self, key: &str) -> Option<&'a Vec<Option<f64>>> {
+        self.0.get(key)
+    }
+}
+
 /// Context passed to strategy on each candle.
 ///
 /// Provides access to historical data, current position, and pre-computed indicators.
@@ -112,8 +130,7 @@ pub struct StrategyContext<'a> {
     /// Current portfolio equity
     pub equity: f64,
 
-    /// Pre-computed indicator values (keyed by indicator name)
-    pub indicators: &'a HashMap<String, Vec<Option<f64>>>,
+    pub(crate) indicators: &'a HashMap<String, Vec<Option<f64>>>,
 
     /// Price extremes since the open position was entered.
     ///
@@ -122,13 +139,10 @@ pub struct StrategyContext<'a> {
     /// conditions that need it fall back to scanning from the entry bar.
     pub extremes: Option<&'a PositionExtremes>,
 
-    /// Index override for [`indicator`](Self::indicator) /
-    /// [`indicator_prev`](Self::indicator_prev) lookups; `None` means `index`.
-    ///
-    /// [`htf()`](crate::refs::htf) keeps candles in base-bar index
-    /// space while its indicator map holds a per-bar `[prev, curr]` pair, so
-    /// indicator lookups address slot 1 while candle lookups keep `index`.
-    pub indicator_index: Option<usize>,
+    // Index override for indicator lookups; `None` means `index`. `htf()`
+    // keeps candles in base-bar index space while its indicator map holds a
+    // per-bar `[prev, curr]` pair, so lookups address slot 1.
+    pub(crate) indicator_index: Option<usize>,
 }
 
 impl<'a> StrategyContext<'a> {
@@ -317,10 +331,8 @@ impl<'a> StrategyContext<'a> {
 ///         "My Custom Strategy"
 ///     }
 ///
-///     fn required_indicators(&self) -> Vec<(String, Indicator)> {
-///         vec![
-///             (format!("sma_{}", self.sma_period), Indicator::Sma(self.sma_period)),
-///         ]
+///     fn required_indicators(&self) -> Vec<Indicator> {
+///         vec![Indicator::sma(self.sma_period)]
 ///     }
 ///
 ///     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -345,9 +357,19 @@ pub trait Strategy: Send + Sync {
 
     /// Required indicators this strategy needs.
     ///
-    /// Returns list of (indicator_name, Indicator) pairs.
-    /// The engine will pre-compute these and make them available via `StrategyContext::indicator()`.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    /// The engine pre-computes these and stores each series under its
+    /// [`Indicator::keys`], readable through `StrategyContext::indicator()`.
+    /// A key not produced by a required indicator or custom series reads
+    /// `None`.
+    fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Calls `visit` with each key this strategy reads from the engine's
+    /// series map.
+    ///
+    /// The engine checks each one exists before the run and fails with the
+    /// available keys when one does not. Defaults to none, which skips the
+    /// check; `StrategyBuilder` fills it in from its conditions.
+    fn series_keys(&self, _visit: &mut dyn FnMut(&str)) {}
 
     /// Higher-timeframe indicators required by this strategy.
     ///
@@ -366,12 +388,12 @@ pub trait Strategy: Send + Sync {
     /// Custom indicator series this strategy needs.
     ///
     /// The engine computes each series once before the simulation loop and
-    /// stores it under [`SeriesSpec::key`], readable through
+    /// stores it under [`CustomSeries::key`], readable through
     /// `StrategyContext::indicator()`. Strategies built with
     /// [`StrategyBuilder`] collect these from their conditions automatically.
     ///
     /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 
@@ -379,7 +401,7 @@ pub trait Strategy: Send + Sync {
     /// simulation loop.  Strategies may cache references into the indicator
     /// map here to avoid per-bar HashMap lookups.  The default implementation
     /// does nothing; pre-built strategies override this for performance.
-    fn setup(&mut self, _indicators: &HashMap<String, Vec<Option<f64>>>) {}
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) {}
 
     /// Called on each candle to generate a signal.
     ///
@@ -414,16 +436,19 @@ impl Strategy for Box<dyn Strategy> {
     fn name(&self) -> &str {
         (**self).name()
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         (**self).required_indicators()
     }
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         (**self).htf_requirements()
     }
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         (**self).custom_indicators()
     }
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        (**self).series_keys(visit);
+    }
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         (**self).setup(indicators)
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -448,8 +473,8 @@ mod tests {
             "Test Strategy"
         }
 
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
-            vec![("sma_10".to_string(), Indicator::Sma(10))]
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(10)]
         }
 
         fn on_candle(&self, ctx: &StrategyContext) -> Signal {

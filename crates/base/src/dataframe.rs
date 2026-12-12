@@ -70,7 +70,7 @@ mod tests {
     fn indicators_summary_frame_flattens_composite_indicators() {
         let summary = crate::init!(crate::indicators::IndicatorsSummary {
             macd: Some(crate::init!(crate::indicators::MacdData {
-                macd: Some(1.0),
+                line: Some(1.0),
                 signal: Some(0.5),
                 histogram: Some(0.5),
                 ..Default::default()
@@ -83,10 +83,10 @@ mod tests {
             ("sma_10", DataType::Float64),
             ("stochastic_k", DataType::Float64),
             ("stochastic_rsi_d", DataType::Float64),
-            ("macd_macd", DataType::Float64),
+            ("macd_line", DataType::Float64),
             ("macd_histogram", DataType::Float64),
             ("aroon_up", DataType::Float64),
-            ("supertrend_trend", DataType::String),
+            ("supertrend_is_uptrend", DataType::Boolean),
             ("ichimoku_lagging_span", DataType::Float64),
             ("bear_power", DataType::Float64),
             ("elder_ray_index_bull_power", DataType::Float64),

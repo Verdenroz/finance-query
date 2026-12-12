@@ -21,7 +21,7 @@ async fn a_bad_knob_is_a_400_before_any_fetch() {
     let response = graphql::execute(
         &schema().await,
         async_graphql::Request::new(
-            r#"{ backtest(symbol: "AAPL", strategy: SMA_CROSSOVER, params: {initialCapital: -1}) { symbol } }"#,
+            r#"{ backtest(symbol: "AAPL", strategy: {id: SMA_CROSSOVER}, config: {initialCapital: -1}) { symbol } }"#,
         ),
     )
     .await;

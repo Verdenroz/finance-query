@@ -93,7 +93,7 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         currency: c.currency.clone(),
         last_price: c.last_price,
         change: c.change,
-        percent_change: c.percent_change,
+        change_percent: c.change_percent,
         volume: c.volume,
         open_interest: c.open_interest,
         bid: c.bid,

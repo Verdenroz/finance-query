@@ -11,7 +11,7 @@
 //! Initialize once at application startup, then use anywhere:
 //!
 //! ```no_run
-//! use finance_query::edgar;
+//! use finance_query::{edgar, FilingSearchFilters};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // Initialize once (required)
@@ -25,11 +25,7 @@
 //! // Search filings
 //! let results = edgar::search(
 //!     "artificial intelligence",
-//!     Some(&["10-K"]),
-//!     Some("2024-01-01"),
-//!     None,
-//!     None,
-//!     None,
+//!     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
 //! ).await?;
 //! # Ok(())
 //! # }
@@ -45,7 +41,7 @@ use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
+    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
 };
 use finance_query_base::support::rate_limiter::RateLimiter;
 use std::collections::HashMap;
@@ -413,29 +409,19 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 
 /// Search SEC EDGAR filings by text content.
 ///
-/// # Arguments
-///
-/// * `query` - Search term or phrase
-/// * `forms` - Optional form type filter (e.g., `&["10-K", "10-Q"]`)
-/// * `start_date` - Optional start date (YYYY-MM-DD)
-/// * `end_date` - Optional end date (YYYY-MM-DD)
-/// * `from` - Optional pagination offset (default: 0)
-/// * `size` - Optional page size (default: 100, max: 100)
+/// `filters` carries the form types, date range, `cik`, page `limit`
+/// (default and maximum 100) and `offset`.
 ///
 /// # Example
 ///
 /// ```no_run
-/// use finance_query::edgar;
+/// use finance_query::{edgar, FilingSearchFilters};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// edgar::init("user@example.com")?;
 /// let results = edgar::search(
 ///     "artificial intelligence",
-///     Some(&["10-K"]),
-///     Some("2024-01-01"),
-///     None,
-///     Some(0),
-///     Some(100),
+///     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01").limit(100),
 /// ).await?;
 /// if let Some(hits_container) = &results.hits {
 ///     println!("Found {} results", hits_container.total.as_ref().and_then(|t| t.value).unwrap_or(0));
@@ -443,17 +429,8 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 /// # Ok(())
 /// # }
 /// ```
-pub async fn search(
-    query: &str,
-    forms: Option<&[&str]>,
-    start_date: Option<&str>,
-    end_date: Option<&str>,
-    from: Option<usize>,
-    size: Option<usize>,
-) -> Result<EdgarSearchResults> {
-    build_client()?
-        .search(query, forms, start_date, end_date, from, size)
-        .await
+pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<EdgarSearchResults> {
+    build_client()?.search(query, filters).await
 }
 
 // ============================================================================

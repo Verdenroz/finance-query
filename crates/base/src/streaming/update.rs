@@ -10,10 +10,11 @@ pub use crate::models::quote::QuoteType;
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
 )]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[allow(missing_docs)]
 pub enum OptionType {
+    /// The right to buy the underlying.
     #[default]
     Call,
+    /// The right to sell the underlying.
     Put,
 }
 
@@ -36,13 +37,16 @@ finance_query_types::impl_frame_enum!(OptionType {
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
 )]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[allow(missing_docs)]
 #[non_exhaustive]
 pub enum MarketHoursType {
+    /// Before the regular session opens.
     #[default]
     PreMarket,
+    /// The regular trading session.
     RegularMarket,
+    /// After the regular session closes.
     PostMarket,
+    /// Extended-hours trading outside the regular session.
     ExtendedHoursMarket,
 }
 

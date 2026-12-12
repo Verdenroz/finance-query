@@ -80,29 +80,14 @@ pub async fn fetch_filing_search_response(
     query: &str,
     filters: &FilingSearchFilters,
 ) -> Result<Vec<FilingSearchHit>> {
-    let forms: Option<Vec<&str>> = filters
-        .forms
-        .as_ref()
-        .map(|f| f.iter().map(String::as_str).collect());
-    let size = filters.limit.map(|l| l.min(MAX_SIZE) as usize);
-
     let client = build_client()?;
-    let resolved_cik = match (&filters.cik, symbol) {
-        (None, Some(sym)) => Some(format!("{:010}", client.resolve_cik(sym).await?)),
-        _ => None,
-    };
+    let mut filters = filters.clone();
+    filters.limit = filters.limit.map(|l| l.min(MAX_SIZE));
+    if let (None, Some(sym)) = (&filters.cik, symbol) {
+        filters.cik = Some(format!("{:010}", client.resolve_cik(sym).await?));
+    }
 
-    let results = client
-        .search_filtered(
-            query,
-            forms.as_deref(),
-            filters.start_date.as_deref(),
-            filters.end_date.as_deref(),
-            None,
-            size,
-            resolved_cik.as_deref().or(filters.cik.as_deref()),
-        )
-        .await?;
+    let results = client.search(query, &filters).await?;
 
     Ok(to_search_hits(results))
 }

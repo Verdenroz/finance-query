@@ -1,8 +1,7 @@
 use crate::condition::{Condition, ConditionBuilder, always_false};
 use crate::config::BacktestConfig;
 use crate::engine::{BacktestEngine, precompute};
-use crate::error::Result;
-use crate::indicator::{CustomIndicator, SeriesSpec};
+use crate::indicator::CustomSeries;
 use crate::optimizer::{GridSearch, ParamRange};
 use crate::portfolio::{PortfolioConfig, PortfolioEngine, SymbolData};
 use crate::refs::*;
@@ -12,7 +11,9 @@ use crate::strategy::{EnsembleStrategy, Strategy, StrategyBuilder, StrategyConte
 use crate::walk_forward::WalkForwardConfig;
 use finance_query_types::Candle;
 use finance_query_types::constants::{Interval, Region};
-use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::{
+    self, CustomIndicator, Indicator, IndicatorInput, IndicatorOutput,
+};
 
 const DAY: i64 = 86_400;
 
@@ -45,7 +46,8 @@ impl CustomIndicator for Smooth {
         format!("smooth_{}", self.period)
     }
 
-    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let candles = input.candles();
         let alpha = 2.0 / (self.period as f64 + 1.0);
         let mut prev: Option<f64> = None;
         Ok(candles
@@ -55,7 +57,8 @@ impl CustomIndicator for Smooth {
                 prev = Some(next);
                 Some(next)
             })
-            .collect())
+            .collect::<Vec<_>>()
+            .into())
     }
 
     fn warmup_bars(&self) -> usize {
@@ -73,18 +76,18 @@ impl Strategy for SmoothStrategy {
         "smooth"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        vec![SeriesSpec::new(Smooth {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        vec![CustomSeries::new(Smooth {
             period: self.period,
         })]
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        let Some(smooth) = ctx.indicator(&format!("smooth_{}", self.period)) else {
+        let Some(smooth) = ctx.indicator(&format!("custom:smooth_{}", self.period)) else {
             return Signal::hold();
         };
         match (ctx.close() > smooth, ctx.has_position()) {
@@ -128,19 +131,25 @@ fn htf_custom_series_equals_manual_resample_compute_stretch() {
     let map = precompute(&candles, &strategy).unwrap();
 
     let weekly = resample(&candles, Interval::OneWeek, 0);
-    let smooth = Smooth { period: 3 }.compute(&weekly).unwrap();
+    let no_series = Default::default();
+    let smooth = Smooth { period: 3 }
+        .compute(&IndicatorInput::new(&weekly, &no_series))
+        .unwrap()
+        .primary()
+        .unwrap()
+        .to_vec();
     let lagged: Vec<Option<f64>> = (0..smooth.len())
         .map(|i| i.checked_sub(1).and_then(|j| smooth[j]))
         .collect();
     assert_eq!(
-        map["htf_1wk_smooth_3"],
+        map["htf_1wk_custom:smooth_3"],
         stretched(&candles, &weekly, &smooth)
     );
     assert_eq!(
-        map["htf_1wk_lag(smooth_3,1)"],
+        map["htf_1wk_lag(custom:smooth_3,1)"],
         stretched(&candles, &weekly, &lagged)
     );
-    assert!(!map.contains_key("smooth_3"));
+    assert!(!map.contains_key("custom:smooth_3"));
 }
 
 #[test]
@@ -204,7 +213,7 @@ fn ensemble_forwards_htf_requirements_and_custom_series() {
         .collect();
 
     assert_eq!(htf_keys, ["htf_1wk_sma_3"]);
-    assert_eq!(custom_keys, ["smooth_4"]);
+    assert_eq!(custom_keys, ["custom:smooth_4"]);
 }
 
 #[test]
@@ -241,10 +250,10 @@ fn grid_search_builds_a_custom_indicator_per_candidate() {
         .param("p", ParamRange::int_range(3, 9, 3))
         .run("TEST", &candles, &BacktestConfig::default(), |p| {
             StrategyBuilder::new("grid")
-                .entry(price().above_ref(indicator(Smooth {
+                .entry(price().above(indicator(Smooth {
                     period: p["p"].as_int() as usize,
                 })))
-                .exit(price().below_ref(indicator(Smooth {
+                .exit(price().below(indicator(Smooth {
                     period: p["p"].as_int() as usize,
                 })))
                 .build()
@@ -279,7 +288,7 @@ impl<C: Condition> Strategy for UnforwardedHtf<C> {
         "unforwarded"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -334,12 +343,15 @@ fn one_series_under_two_calendars_stays_distinct_and_stable() {
         Region::Japan,
         indicator(Smooth { period: 3 }).above(0.0),
     );
-    let tokyo_key = format!("htf_1wk_utc{}_smooth_3", Region::Japan.utc_offset_secs());
+    let tokyo_key = format!(
+        "htf_1wk_utc{}_custom:smooth_3",
+        Region::Japan.utc_offset_secs()
+    );
     let build = || hold_strategy(weekly.clone().and(tokyo.clone()));
 
     let first = precompute(&candles, &build()).unwrap();
 
-    assert_ne!(first["htf_1wk_smooth_3"], first[&tokyo_key]);
+    assert_ne!(first["htf_1wk_custom:smooth_3"], first[&tokyo_key]);
     for _ in 0..10 {
         assert_eq!(precompute(&candles, &build()).unwrap(), first);
     }

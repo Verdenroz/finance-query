@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
-pub struct InsiderTransaction {
+pub struct FmpInsiderTransaction {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// Filing date (YYYY-MM-DD).

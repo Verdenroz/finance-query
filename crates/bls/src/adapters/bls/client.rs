@@ -130,7 +130,10 @@ impl BlsClient {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
             if normalized.contains("registration key") || normalized.contains("registrationkey") {
-                return Err(FinanceError::AuthenticationFailed { context });
+                return Err(FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::Bls),
+                    context,
+                });
             }
             return Err(FinanceError::Provider {
                 provider: Provider::Bls,

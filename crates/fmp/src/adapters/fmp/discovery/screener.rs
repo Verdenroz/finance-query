@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use finance_query_base::error::Result;
 
 use crate::adapters::fmp::build_client;
-use finance_query_base::models::discovery::reference::ScreenerFilters;
+use finance_query_base::models::discovery::reference::ScreenCriteria;
 
 /// A result from the stock screener endpoint.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -127,7 +127,7 @@ pub async fn fetch_symbol_search_response(
         .collect())
 }
 
-fn screener_query(filters: &ScreenerFilters) -> Vec<(&'static str, String)> {
+fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
     let mut q: Vec<(&'static str, String)> = Vec::new();
     let mut num = |k: &'static str, v: Option<f64>| {
         if let Some(v) = v {
@@ -141,8 +141,10 @@ fn screener_query(filters: &ScreenerFilters) -> Vec<(&'static str, String)> {
     num("volumeMoreThan", filters.volume_min);
     num("betaMoreThan", filters.beta_min);
     num("betaLowerThan", filters.beta_max);
+    if let Some(sector) = filters.sector {
+        q.push(("sector", sector.display_name().to_string()));
+    }
     for (k, v) in [
-        ("sector", &filters.sector),
         ("industry", &filters.industry),
         ("exchange", &filters.exchange),
         ("country", &filters.country),
@@ -168,16 +170,16 @@ fn screener_query(filters: &ScreenerFilters) -> Vec<(&'static str, String)> {
 
 /// Run a screener query and return provider-neutral matches.
 pub async fn fetch_screener_response(
-    filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
-) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
-    use finance_query_base::models::discovery::reference::ScreenerMatch;
+    filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
+) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
+    use finance_query_base::models::discovery::reference::ScreenMatch;
     let owned = screener_query(filters);
     let params: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let results = stock_screener(&params).await?;
     Ok(results
         .into_iter()
         .filter_map(|r| {
-            Some(init!(ScreenerMatch {
+            Some(init!(ScreenMatch {
                 symbol: r.symbol?,
                 name: r.company_name,
                 price: r.price,
@@ -199,6 +201,7 @@ pub async fn fetch_screener_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::Sector;
 
     #[tokio::test]
     async fn test_symbol_search_mock() {
@@ -278,16 +281,16 @@ mod tests {
 
     #[test]
     fn empty_filters_render_no_query_params() {
-        assert!(screener_query(&ScreenerFilters::new()).is_empty());
+        assert!(screener_query(&ScreenCriteria::new()).is_empty());
     }
 
     #[test]
     fn set_filters_render_with_provider_parameter_names() {
         let q = screener_query(
-            &ScreenerFilters::new()
+            &ScreenCriteria::new()
                 .market_cap(Some(1e9), None)
                 .price(None, Some(50.0))
-                .sector("Technology")
+                .sector(Sector::Technology)
                 .actively_trading(true)
                 .limit(25),
         );

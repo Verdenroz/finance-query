@@ -84,8 +84,8 @@ fn backtest_error_to_gql(err: &BacktestError) -> Error {
         BacktestError::InvalidParameter { .. }
         | BacktestError::InvalidSpec { .. }
         | BacktestError::InsufficientData { .. }
-        | BacktestError::IndicatorError(_) => ("BAD_REQUEST", 400),
-        BacktestError::ChartError(_) => ("BAD_GATEWAY", 502),
+        | BacktestError::Indicator(_) => ("BAD_REQUEST", 400),
+        BacktestError::Chart(_) => ("BAD_GATEWAY", 502),
         _ => ("INTERNAL_ERROR", 500),
     };
 
@@ -224,6 +224,7 @@ mod tests {
     #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
         let timeout = FinanceError::Timeout {
+            provider: None,
             timeout: std::time::Duration::from_millis(5),
         };
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));

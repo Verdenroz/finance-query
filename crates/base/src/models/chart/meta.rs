@@ -1,9 +1,44 @@
-use crate::Provider;
+use crate::{Interval, Provider, TimeRange};
 use finance_query_derive::Init;
 /// Chart Metadata module
 ///
 /// Contains metadata about chart data including symbol, exchange, timezone, and price information.
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+
+fn known_or_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: FromStr,
+{
+    struct Known<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: FromStr> serde::de::Visitor<'de> for Known<T> {
+        type Value = Option<T>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a string or null")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(value.parse().ok())
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D: serde::Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+            d.deserialize_str(self)
+        }
+    }
+
+    deserializer.deserialize_option(Known(std::marker::PhantomData))
+}
 
 /// Metadata for chart data
 ///
@@ -57,9 +92,11 @@ pub struct ChartMeta {
     /// Price hint (decimal places)
     pub price_hint: Option<i32>,
     /// Data granularity
-    pub data_granularity: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub data_granularity: Option<Interval>,
     /// Range
-    pub range: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub range: Option<TimeRange>,
 
     /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]

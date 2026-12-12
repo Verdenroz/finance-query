@@ -10,16 +10,11 @@ use serde::Deserialize;
 
 // ── Nested sub-types ───────────────────────────────────────────────────────
 
-/// Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-/// fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-/// camelCase) — must match exactly for deserialization to find them.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(default)]
 pub struct GqlStochasticData {
-    #[serde(rename = "%K")]
     pub k: Option<f64>,
-    #[serde(rename = "%D")]
     pub d: Option<f64>,
 }
 
@@ -27,7 +22,7 @@ pub struct GqlStochasticData {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlMacdData {
-    pub macd: Option<f64>,
+    pub line: Option<f64>,
     pub signal: Option<f64>,
     pub histogram: Option<f64>,
 }
@@ -36,8 +31,8 @@ pub struct GqlMacdData {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlAroonData {
-    pub aroon_up: Option<f64>,
-    pub aroon_down: Option<f64>,
+    pub up: Option<f64>,
+    pub down: Option<f64>,
 }
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
@@ -52,9 +47,9 @@ pub struct GqlBollingerBandsData {
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
-pub struct GqlSuperTrendData {
+pub struct GqlSupertrendData {
     pub value: Option<f64>,
-    pub trend: Option<String>,
+    pub is_uptrend: Option<bool>,
 }
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
@@ -205,7 +200,7 @@ pub struct GqlIndicatorsSummary {
     pub macd: Option<GqlMacdData>,
     pub adx_14: Option<f64>,
     pub aroon: Option<GqlAroonData>,
-    pub supertrend: Option<GqlSuperTrendData>,
+    pub supertrend: Option<GqlSupertrendData>,
     pub ichimoku: Option<GqlIchimokuData>,
     pub parabolic_sar: Option<f64>,
     pub bull_bear_power: Option<GqlBullBearPowerData>,

@@ -47,16 +47,16 @@ impl fmt::Display for LookupType {
 #[derive(Debug, Clone)]
 pub struct LookupOptions {
     /// Asset type to search for (default: All)
-    pub lookup_type: LookupType,
+    lookup_type: LookupType,
     /// Maximum number of results (default: 25)
-    pub count: u32,
+    count: u32,
     /// Include logo URLs by fetching from quotes endpoint (default: false)
     /// Note: This requires an additional API call for symbols returned
-    pub include_logo: bool,
+    include_logo: bool,
     /// Include pricing data (default: true)
-    pub fetch_pricing_data: bool,
+    fetch_pricing_data: bool,
     /// Region for language/region settings. If None, uses client default.
-    pub region: Option<Region>,
+    region: Option<Region>,
 }
 
 impl Default for LookupOptions {
@@ -106,5 +106,30 @@ impl LookupOptions {
     pub fn region(mut self, region: Region) -> Self {
         self.region = Some(region);
         self
+    }
+
+    /// Returns the configured `lookup_type`.
+    pub fn get_lookup_type(&self) -> LookupType {
+        self.lookup_type
+    }
+
+    /// Returns the configured `count`.
+    pub fn get_count(&self) -> u32 {
+        self.count
+    }
+
+    /// Returns the configured `include_logo`.
+    pub fn get_include_logo(&self) -> bool {
+        self.include_logo
+    }
+
+    /// Returns the configured `fetch_pricing_data`.
+    pub fn get_fetch_pricing_data(&self) -> bool {
+        self.fetch_pricing_data
+    }
+
+    /// Returns the configured `region`.
+    pub fn get_region(&self) -> Option<Region> {
+        self.region
     }
 }

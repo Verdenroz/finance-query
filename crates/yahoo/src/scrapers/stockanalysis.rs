@@ -195,6 +195,7 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
 
     if !response.status().is_success() {
         return Err(FinanceError::Server {
+            provider: Some(finance_query_base::Provider::Yahoo),
             status: response.status().as_u16(),
             context: "Failed to fetch news".to_string(),
         });

@@ -6,14 +6,15 @@ use std::sync::Arc;
 use finance_query_types::indicators::Indicator;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::refs::IndicatorRef;
 use crate::strategy::StrategyContext;
 
 pub(crate) trait ErasedRef: Send + Sync {
     fn key(&self) -> &str;
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
-    fn custom_indicators(&self) -> Vec<SeriesSpec>;
+    fn required_indicators(&self) -> Vec<Indicator>;
+    fn custom_indicators(&self) -> Vec<CustomSeries>;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn warmup_bars(&self) -> usize;
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64>;
@@ -24,12 +25,16 @@ impl<R: IndicatorRef> ErasedRef for R {
         IndicatorRef::key(self)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         IndicatorRef::required_indicators(self)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         IndicatorRef::custom_indicators(self)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        IndicatorRef::series_keys(self, visit);
     }
 
     fn warmup_bars(&self) -> usize {
@@ -59,12 +64,16 @@ impl IndicatorRef for DynRef {
         self.0.key()
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.0.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.0.custom_indicators()
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.0.series_keys(visit);
     }
 
     fn warmup_bars(&self) -> usize {
@@ -82,9 +91,10 @@ impl IndicatorRef for DynRef {
 
 pub(crate) trait ErasedCondition: Send + Sync {
     fn evaluate(&self, ctx: &StrategyContext) -> bool;
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec>;
-    fn custom_indicators(&self) -> Vec<SeriesSpec>;
+    fn custom_indicators(&self) -> Vec<CustomSeries>;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn tracks_position_extremes(&self) -> bool;
     fn description(&self) -> String;
 }
@@ -94,7 +104,7 @@ impl<C: Condition> ErasedCondition for C {
         Condition::evaluate(self, ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         Condition::required_indicators(self)
     }
 
@@ -102,8 +112,12 @@ impl<C: Condition> ErasedCondition for C {
         Condition::htf_requirements(self)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Condition::custom_indicators(self)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        Condition::series_keys(self, visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -129,7 +143,7 @@ impl Condition for DynCondition {
         self.0.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.0.required_indicators()
     }
 
@@ -137,8 +151,12 @@ impl Condition for DynCondition {
         self.0.htf_requirements()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.0.custom_indicators()
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.0.series_keys(visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -156,13 +174,12 @@ mod tests {
     use crate::condition::{ConditionBuilder, trailing_stop};
     use crate::config::BacktestConfig;
     use crate::engine::BacktestEngine;
-    use crate::indicator::CustomIndicator;
     use crate::refs::*;
     use crate::spec::fixtures::{assert_same_trades, daily_candles};
     use crate::strategy::StrategyBuilder;
-    use finance_query_types::Candle;
     use finance_query_types::constants::Interval;
     use finance_query_types::indicators::Indicator;
+    use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
 
     #[derive(Clone)]
     struct Probe;
@@ -171,11 +188,11 @@ mod tests {
         fn key(&self) -> &str {
             "probe"
         }
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
-            vec![("probe".into(), Indicator::Sma(3))]
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(3)]
         }
-        fn custom_indicators(&self) -> Vec<SeriesSpec> {
-            vec![SeriesSpec::new(ProbeSeries)]
+        fn custom_indicators(&self) -> Vec<CustomSeries> {
+            vec![CustomSeries::new(ProbeSeries)]
         }
         fn warmup_bars(&self) -> usize {
             777
@@ -194,8 +211,11 @@ mod tests {
         fn key(&self) -> String {
             "probe_series".into()
         }
-        fn compute(&self, candles: &[Candle]) -> crate::error::Result<Vec<Option<f64>>> {
-            Ok(vec![None; candles.len()])
+        fn compute(
+            &self,
+            input: &IndicatorInput<'_>,
+        ) -> finance_query_types::indicators::Result<IndicatorOutput> {
+            Ok(vec![None; input.candles().len()].into())
         }
     }
 
@@ -206,7 +226,7 @@ mod tests {
         assert_eq!(IndicatorRef::required_indicators(&dynamic).len(), 1);
         assert_eq!(
             IndicatorRef::custom_indicators(&dynamic)[0].key(),
-            "probe_series"
+            "custom:probe_series"
         );
         assert_eq!(IndicatorRef::warmup_bars(&dynamic), 777);
     }
@@ -239,18 +259,18 @@ mod tests {
         let engine = BacktestEngine::new(BacktestConfig::default());
 
         let twin = StrategyBuilder::new("twin")
-            .entry(close().above_ref(close().lag(1).highest(10)))
-            .exit(close().below_ref(sma(20).sub(atr(14).mul(1.5))))
+            .entry(close().above(close().lag(1).highest(10)))
+            .exit(close().below(sma(20).sub(atr(14).mul(1.5))))
             .build();
 
         let breakout = DynRef::new(DynRef::new(close()).lag(1)).highest(10);
         let floor = DynRef::new(sma(20)).sub(DynRef::new(atr(14)).mul(1.5));
         let dynamic = StrategyBuilder::new("dyn")
             .entry(DynCondition::new(
-                DynRef::new(close()).above_ref(DynRef::new(breakout)),
+                DynRef::new(close()).above(DynRef::new(breakout)),
             ))
             .exit(DynCondition::new(
-                DynRef::new(close()).below_ref(DynRef::new(floor)),
+                DynRef::new(close()).below(DynRef::new(floor)),
             ))
             .build();
 
@@ -268,17 +288,17 @@ mod tests {
         let twin = StrategyBuilder::new("twin")
             .entry(
                 close()
-                    .above_ref(sma(10))
-                    .and(htf(Interval::OneWeek, ema(3).above_ref(ema(8)))),
+                    .above(sma(10))
+                    .and(htf(Interval::OneWeek, ema(3).above(ema(8)))),
             )
             .exit(trailing_stop(0.05))
             .build();
 
         let weekly = DynCondition::new(htf(
             Interval::OneWeek,
-            DynRef::new(ema(3)).above_ref(DynRef::new(ema(8))),
+            DynRef::new(ema(3)).above(DynRef::new(ema(8))),
         ));
-        let trend = DynCondition::new(DynRef::new(close()).above_ref(DynRef::new(sma(10))));
+        let trend = DynCondition::new(DynRef::new(close()).above(DynRef::new(sma(10))));
         let dynamic = StrategyBuilder::new("dyn")
             .entry(all(vec![trend, weekly]))
             .exit(DynCondition::new(trailing_stop(0.05)))

@@ -4,11 +4,11 @@ use crate::adapters::fmp::corporate::insider_trading as raw_insider;
 use crate::adapters::fmp::fundamentals::estimates as raw_estimates;
 use finance_query_base::Frequency;
 use finance_query_base::error::Result;
-use finance_query_base::models::corporate::insider_trade::InsiderTransaction;
+use finance_query_base::models::corporate::insider_trade::FmpInsiderTransaction;
 use finance_query_base::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
 
 /// Fetch insider trading transactions for a symbol.
-pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<InsiderTransaction>> {
+pub async fn insider_trading(symbol: &str, limit: u32) -> Result<Vec<FmpInsiderTransaction>> {
     let trades = raw_insider::insider_trading(symbol, limit).await?;
     Ok(trades.into_iter().map(Into::into).collect())
 }

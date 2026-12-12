@@ -7,7 +7,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     // Get latest transcript
-    let transcript = finance::earnings_transcript(ticker.symbol(), None, None).await?;
+    let transcript = finance::yahoo_transcript(ticker.symbol(), None, None).await?;
 
     println!(
         "Transcript for {} - Q{} {}",
@@ -24,10 +24,10 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get a specific quarter transcript
-    let _q1 = finance::earnings_transcript(ticker.symbol(), Some("Q1"), Some(2024)).await?;
+    let _q1 = finance::yahoo_transcript(ticker.symbol(), Some("Q1"), Some(2024)).await?;
 
     // Get all available transcripts (metadata only)
-    let all_transcripts = finance::earnings_transcripts(ticker.symbol(), None).await?;
+    let all_transcripts = finance::yahoo_transcripts(ticker.symbol(), None).await?;
 
     for meta in &all_transcripts {
         println!(

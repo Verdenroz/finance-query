@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(summary.tvl_by_chain[0].chain, "Ethereum");
         assert_eq!(summary.tvl_by_chain[0].tvl, 5.0e9);
         // Net of the excluded share: 6 -> 6.
-        assert_eq!(summary.change_1d_percent, Some(0.0));
+        assert_eq!(summary.change_percent_1d, Some(0.0));
 
         let standalone = to_protocol_tvl("aave-v3", &list).unwrap();
         assert_eq!(standalone.tvl, Some(10.0e9));
@@ -380,9 +380,9 @@ mod tests {
 
         assert_eq!(summary.tvl, Some(11.0e9));
         // V3 alone: 9 -> 10.
-        assert!((summary.change_1d_percent.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((summary.change_percent_1d.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
         // Both children report a prior week: 9 -> 11.
-        assert!((summary.change_7d_percent.unwrap() - (11.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((summary.change_percent_7d.unwrap() - (11.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
     }
 
     #[test]
@@ -391,7 +391,7 @@ mod tests {
         list.protocols[0].tvl_prev_day = None;
         let summary = to_protocol_tvl("aave", &list).unwrap();
 
-        assert_eq!(summary.change_1d_percent, None);
+        assert_eq!(summary.change_percent_1d, None);
     }
 
     #[test]
@@ -430,12 +430,12 @@ mod tests {
         let list = lite_list();
 
         let aave = to_protocol_tvl("aave", &list).unwrap();
-        assert!((aave.change_1d_percent.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
-        assert!((aave.change_7d_percent.unwrap() - 25.0).abs() < 1e-9);
+        assert!((aave.change_percent_1d.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((aave.change_percent_7d.unwrap() - 25.0).abs() < 1e-9);
 
         let curve = to_protocol_tvl("curve-dex", &list).unwrap();
-        assert!((curve.change_1d_percent.unwrap() - -20.0).abs() < 1e-9);
-        assert_eq!(curve.change_7d_percent, Some(0.0));
+        assert!((curve.change_percent_1d.unwrap() - -20.0).abs() < 1e-9);
+        assert_eq!(curve.change_percent_7d, Some(0.0));
     }
 
     #[test]

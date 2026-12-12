@@ -1,8 +1,8 @@
 use polars::prelude::{Column, DataFrame, NamedFrom, PolarsResult, Series};
 
 use super::{
-    AroonResult, BollingerBands, BullBearPowerResult, DonchianChannelsResult, IchimokuResult,
-    KeltnerChannelsResult, MacdResult, StochasticResult, SuperTrendResult,
+    AroonResult, BollingerBandsResult, BullBearPowerResult, DonchianChannelsResult, IchimokuResult,
+    KeltnerChannelsResult, MacdResult, StochasticResult, SupertrendResult,
 };
 use crate::ToDataFrame;
 
@@ -45,13 +45,13 @@ macro_rules! series_frames {
 }
 
 series_frames! {
-    MacdResult { macd_line: f64, signal_line: f64, histogram: f64 }
-    AroonResult { aroon_up: f64, aroon_down: f64 }
+    MacdResult { line: f64, signal: f64, histogram: f64 }
+    AroonResult { up: f64, down: f64 }
     DonchianChannelsResult { upper: f64, middle: f64, lower: f64 }
-    BollingerBands { upper: f64, middle: f64, lower: f64 }
+    BollingerBandsResult { upper: f64, middle: f64, lower: f64 }
     StochasticResult { k: f64, d: f64 }
     BullBearPowerResult { bull_power: f64, bear_power: f64 }
-    SuperTrendResult { value: f64, is_uptrend: bool }
+    SupertrendResult { value: f64, is_uptrend: bool }
     IchimokuResult {
         conversion_line: f64,
         base_line: f64,
@@ -78,8 +78,8 @@ mod tests {
     #[test]
     fn macd_frame_has_one_row_per_bar() {
         let result = MacdResult {
-            macd_line: vec![None, Some(1.0)],
-            signal_line: vec![None, None],
+            line: vec![None, Some(1.0)],
+            signal: vec![None, None],
             histogram: vec![None, Some(0.5)],
         };
         let df = result.to_dataframe().unwrap();
@@ -87,13 +87,13 @@ mod tests {
         assert_eq!(
             dtypes(&df),
             [
-                ("macd_line".to_string(), DataType::Float64),
-                ("signal_line".to_string(), DataType::Float64),
+                ("line".to_string(), DataType::Float64),
+                ("signal".to_string(), DataType::Float64),
                 ("histogram".to_string(), DataType::Float64),
             ]
         );
-        assert_eq!(df.column("macd_line").unwrap().null_count(), 1);
-        assert_eq!(df.column("signal_line").unwrap().null_count(), 2);
+        assert_eq!(df.column("line").unwrap().null_count(), 1);
+        assert_eq!(df.column("signal").unwrap().null_count(), 2);
     }
 
     #[test]
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn supertrend_trend_column_is_boolean() {
-        let result = SuperTrendResult {
+        let result = SupertrendResult {
             value: vec![Some(10.0)],
             is_uptrend: vec![Some(true)],
         };
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn equal_length_series_are_not_padded() {
-        let result = BollingerBands {
+        let result = BollingerBandsResult {
             upper: vec![Some(3.0), Some(4.0)],
             middle: vec![Some(2.0), Some(3.0)],
             lower: vec![Some(1.0), Some(2.0)],

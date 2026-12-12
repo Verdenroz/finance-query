@@ -33,7 +33,7 @@ mod var;
 
 pub use self::beta::beta;
 pub use self::cvar::{historical_cvar, parametric_cvar};
-pub use self::drawdown::{DrawdownSpan, max_drawdown, max_drawdown_span};
+pub use self::drawdown::{DrawdownResult, DrawdownSpan, max_drawdown, max_drawdown_span};
 pub use self::ratios::{
     calmar_ratio, information_ratio, kelly_criterion, omega_ratio, sharpe_ratio, sortino_ratio,
     tracking_error, ulcer_index, win_loss_stats,

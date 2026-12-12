@@ -148,6 +148,7 @@ impl CoinGeckoClient {
         match resp.status() {
             StatusCode::OK => Ok(()),
             StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
+                provider: Some(Provider::CoinGecko),
                 retry_after: Some(Duration::from_secs(60)),
             }),
             s => Err(FinanceError::ExternalApi {

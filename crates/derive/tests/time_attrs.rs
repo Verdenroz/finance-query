@@ -6,11 +6,7 @@ fn utc() -> DataType {
 }
 
 fn formatted(raw: Option<i64>) -> FormattedValue<i64> {
-    FormattedValue {
-        fmt: None,
-        long_fmt: None,
-        raw,
-    }
+    raw.map_or_else(FormattedValue::default, FormattedValue::new)
 }
 
 fn micros(df: &finance_query::polars::prelude::DataFrame, name: &str) -> Vec<Option<i64>> {

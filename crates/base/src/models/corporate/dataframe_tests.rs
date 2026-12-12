@@ -1,6 +1,6 @@
 use super::governance::{EmployeeCount, ExecutiveCompensation};
 #[cfg(feature = "fmp")]
-use super::insider_trade::InsiderTransaction;
+use super::insider_trade::FmpInsiderTransaction;
 use super::press_release::PressRelease;
 use super::transcript::*;
 use super::*;
@@ -79,7 +79,7 @@ fn earnings_row_frames() {
             "actual:f64",
             "estimate:f64",
             "difference:f64",
-            "surprise_pct:f64",
+            "surprise_percent:f64",
             "calendar_quarter:str",
             "fiscal_quarter:str",
         ]
@@ -127,10 +127,10 @@ fn ownership_wrapper_frames() {
     let expected = [
         "max_age:i64",
         "organization:str",
-        "pct_held:f64",
+        "held_percent:f64",
         "position:i64",
         "value:i64",
-        "pct_change:f64",
+        "change_percent:f64",
         "report_date:date",
     ];
     let funds: FundOwnership = parse(owners.clone());
@@ -331,7 +331,7 @@ fn fund_performance_flattens_return_blocks() {
     let cols = columns(&df);
 
     assert!(cols.contains(&"fund_category_name:str".to_string()));
-    assert!(cols.contains(&"performance_overview_ytd_return_pct:f64".to_string()));
+    assert!(cols.contains(&"performance_overview_ytd_return_percent:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_ytd:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_nav_ytd:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_cat_last_bull_mkt:f64".to_string()));
@@ -565,6 +565,12 @@ fn flat_frames_of_nested_types_keep_their_exact_columns() {
             "equity_holdings_price_to_book:f64",
             "equity_holdings_price_to_sales:f64",
             "equity_holdings_price_to_cashflow:f64",
+            "bond_holdings_credit_quality:f64",
+            "bond_holdings_credit_quality_cat:f64",
+            "bond_holdings_duration:f64",
+            "bond_holdings_duration_cat:f64",
+            "bond_holdings_maturity:f64",
+            "bond_holdings_maturity_cat:f64",
             "sector_weightings_realestate:f64",
             "sector_weightings_consumer_cyclical:f64",
             "sector_weightings_basic_materials:f64",
@@ -912,7 +918,7 @@ fn missing_transcript_times_are_null() {
 #[cfg(feature = "fmp")]
 #[test]
 fn insider_transaction_columns() {
-    let row: InsiderTransaction = serde_json::from_value(json!({})).unwrap();
+    let row: FmpInsiderTransaction = serde_json::from_value(json!({})).unwrap();
     let expected = [
         "symbol:str",
         "filing_date:date",
@@ -929,7 +935,7 @@ fn insider_transaction_columns() {
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
 
-    let empty = <InsiderTransaction>::vec_to_dataframe(&[]).unwrap();
+    let empty = <FmpInsiderTransaction>::vec_to_dataframe(&[]).unwrap();
     assert_eq!(columns(&empty), expected);
     assert_eq!(empty.height(), 0);
 }

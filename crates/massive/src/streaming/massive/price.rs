@@ -4,6 +4,7 @@
 //! the last snapshot per symbol so subscribers always see a complete tick
 //! rather than a partial one.
 
+use finance_query_base::error::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -11,9 +12,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
-use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, StreamSource,
-};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{MarketHoursType, PriceUpdate, QuoteType};
 
 use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
@@ -41,7 +40,7 @@ impl StreamSource<PriceUpdate> for MassivePriceSource {
         broadcast_tx: &broadcast::Sender<PriceUpdate>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()> {
+    ) -> Result<()> {
         run_massive_session(
             self.class,
             self.class.price_channels(),

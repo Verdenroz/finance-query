@@ -135,7 +135,7 @@ fn doc_block_line_209() {
         }
 
         let rsi_21 = pair
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = pair.risk(Interval::OneDay, TimeRange::OneYear).await?;

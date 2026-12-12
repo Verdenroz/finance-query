@@ -61,7 +61,7 @@ fn doc_block_line_133() {
         }
 
         let rsi_21 = contract
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = contract.risk(Interval::OneDay, TimeRange::OneYear).await?;

@@ -8,7 +8,7 @@ use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::crypto::GqlSymbolMatch as GqlListedSymbol;
 use crate::graphql::types::search::GqlSymbolDetails;
 use crate::graphql::types::{
-    enums::{GqlLookupType, GqlScreener, GqlValueFormat},
+    enums::{GqlLookupType, GqlScreener, GqlScreenerQuoteType, GqlValueFormat},
     screener::{
         GqlCustomScreenerInput, GqlCustomScreenerResults, GqlScreenerFields, GqlScreenerResults,
     },
@@ -92,7 +92,6 @@ impl RootDiscoveryQuery {
         .await
     }
 
-    /// Predefined stock screener results.
     /// Reference detail for one symbol, provider-routed
     /// (Capability::DISCOVERY).
     async fn symbol_details(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlSymbolDetails> {
@@ -125,20 +124,22 @@ impl RootDiscoveryQuery {
         crate::graphql::pagination::paginate(&symbols, first, after).await
     }
 
+    /// Predefined stock screener results.
     async fn screener(
         &self,
         ctx: &Context<'_>,
-        #[graphql(name = "type")] r#type: GqlScreener,
+        screener: GqlScreener,
         #[graphql(default = 25)] count: u32,
+        #[graphql(default = 0)] offset: u32,
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<GqlScreenerResults> {
         let state = ctx.data::<AppState>()?;
-        let lib_screener: finance_query::Screener = r#type.into();
         let json = crate::services::market::get_screener(
             &state.cache,
-            lib_screener,
-            r#type.as_scr_id(),
-            count,
+            screener.into(),
+            finance_query::ScreenerOptions::new()
+                .count(count)
+                .offset(offset),
         )
         .await
         .map_err(to_gql_error)?;
@@ -154,12 +155,18 @@ impl RootDiscoveryQuery {
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<GqlCustomScreenerResults> {
         let state = ctx.data::<AppState>()?;
-        let offset = input.offset.unwrap_or(0);
-        let sort = input
-            .sort
-            .map(|sort| serde_json::json!({ "field": sort.field, "order": sort.order }));
+        let sort = input.sort.map(|sort| {
+            serde_json::json!({
+                "field": sort.field,
+                "order": sort.order.map(|order| finance_query::SortOrder::from(order).as_str()),
+            })
+        });
         let spec = crate::services::screener::CustomScreenerSpec {
-            quote_type: input.quote_type,
+            quote_type: input.quote_type.map(|kind| {
+                finance_query::ScreenerQuoteType::from(kind)
+                    .as_str()
+                    .to_string()
+            }),
             size: input.size,
             offset: input.offset,
             sort,
@@ -170,20 +177,15 @@ impl RootDiscoveryQuery {
             .await
             .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);
-        let mut results: GqlCustomScreenerResults = from_gql_json(json)?;
-        results.page_info = Some(crate::graphql::pagination::offset_page_info(
-            offset as usize,
-            results.size as usize,
-            Some(results.total),
-        ));
-        Ok(results)
+        from_gql_json(json)
     }
 
     /// Fields, operators and allowed values a custom screener accepts.
     async fn screener_fields(
         &self,
-        #[graphql(desc = "equity or mutualfund (default: equity)")] quote_type: Option<String>,
+        #[graphql(desc = "Default: equity")] quote_type: Option<GqlScreenerQuoteType>,
     ) -> Result<GqlScreenerFields> {
-        exec_gql(async { crate::services::screener::screener_fields(quote_type.as_deref()) }).await
+        let kind = quote_type.map(|kind| finance_query::ScreenerQuoteType::from(kind).as_str());
+        exec_gql(async { crate::services::screener::screener_fields(kind) }).await
     }
 }

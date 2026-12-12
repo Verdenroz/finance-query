@@ -22,11 +22,9 @@ use tracing::{debug, info, warn};
 
 use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
 
-use finance_query_base::error::{FinanceError, StreamErrorKind};
+use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 
-use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, apply_command,
-};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, apply_command};
 
 pub use book_stream::{DepthStream, DepthStreamBuilder};
 pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
@@ -40,7 +38,7 @@ pub(crate) use trades::MassiveTradeSource;
 
 /// Massive's per-class wire vocabulary for the shared [`AssetClass`].
 pub(crate) trait AssetClassExt: Copy {
-    fn cluster(self) -> StreamResult<ClusterDTO>;
+    fn cluster(self) -> Result<ClusterDTO>;
     /// Channels carrying price-forming events for this class.
     fn price_channels(self) -> &'static [&'static str];
     /// Channel carrying individual trade prints, where the class has one.
@@ -54,7 +52,7 @@ pub(crate) trait AssetClassExt: Copy {
 }
 
 impl AssetClassExt for AssetClass {
-    fn cluster(self) -> StreamResult<ClusterDTO> {
+    fn cluster(self) -> Result<ClusterDTO> {
         match self {
             Self::Stocks => Ok(ClusterDTO::Stocks),
             Self::Options => Ok(ClusterDTO::Options),
@@ -189,7 +187,7 @@ pub(crate) async fn run_massive_session<T, H>(
     command_rx: &mut mpsc::Receiver<StreamCommand>,
     ready: &mut Ready,
     mut handler: H,
-) -> StreamResult<()>
+) -> Result<()>
 where
     T: Clone + Send + 'static,
     H: SessionHandler<T>,

@@ -8,6 +8,8 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use super::SeriesFrequency;
+
 /// A series matching a catalog search.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
@@ -19,8 +21,8 @@ pub struct EconomicSeriesMatch {
     pub id: String,
     /// Human-readable title.
     pub title: Option<String>,
-    /// Reporting frequency (e.g. `"Quarterly"`).
-    pub frequency: Option<String>,
+    /// Reporting frequency.
+    pub frequency: Option<SeriesFrequency>,
     /// Unit of measurement (e.g. `"Billions of Chained 2017 Dollars"`).
     pub units: Option<String>,
     /// Seasonal adjustment description.

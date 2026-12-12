@@ -7,6 +7,7 @@
 mod dataframe_tests;
 
 use super::ChartMeta;
+use crate::{Interval, TimeRange};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// Contains lightweight chart data optimized for sparkline rendering,
 /// with only timestamps and close prices.
 ///
-/// Build one with `init!`, or obtain it via `Tickers::spark()`.
+/// Build one with `init!`, or obtain it via `Tickers::sparks()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
@@ -36,10 +37,10 @@ pub struct Spark {
     /// Close prices for each data point
     #[cfg_attr(feature = "dataframe", dataframe(rename = "close"))]
     pub closes: Vec<f64>,
-    /// Time interval (e.g., "5m", "1d")
-    pub interval: Option<String>,
-    /// Time range (e.g., "1d", "1mo")
-    pub range: Option<String>,
+    /// Time interval
+    pub interval: Option<Interval>,
+    /// Time range
+    pub range: Option<TimeRange>,
 }
 
 impl Spark {

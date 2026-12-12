@@ -19,7 +19,7 @@ The `fred` module provides two macro-economic data sources:
 Get a free API key at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html), then call `fred::init` once at application startup:
 
 ```rust no_run feature=fred
-use finance_query::fred;
+use finance_query::fred::{self, InitOptions};
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -27,7 +27,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fred::init("your-fred-api-key")?;
 
     // Or, instead: initialize with a custom timeout (pick exactly one)
-    fred::init_with_timeout("your-fred-api-key", Duration::from_secs(60))?;
+    fred::init_with(
+        "your-fred-api-key",
+        InitOptions::new().timeout(Duration::from_secs(60)),
+    )?;
     Ok(())
 }
 ```
@@ -108,7 +111,7 @@ Common FRED series IDs:
 
 <!-- /soothfast:bind -->
 
-<!-- soothfast:bind finance_query::fred::MacroObservation -->
+<!-- soothfast:bind finance_query::MacroObservation -->
 
 `MacroObservation` fields:
 

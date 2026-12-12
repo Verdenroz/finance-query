@@ -6,47 +6,77 @@ use super::IndicatorRef;
 /// Ichimoku Cloud configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct IchimokuConfig {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
+    conversion: usize,
+    base: usize,
+    span_b: usize,
+    lagging: usize,
+    displacement: usize,
 }
 
 impl IchimokuConfig {
     /// Get the Tenkan-sen (Conversion Line) reference.
     pub fn conversion_line(&self) -> IchimokuConversionRef {
-        IchimokuConversionRef::new(self.conversion, self.base, self.lagging, self.displacement)
+        IchimokuConversionRef::new(
+            self.conversion,
+            self.base,
+            self.span_b,
+            self.lagging,
+            self.displacement,
+        )
     }
 
     /// Get the Kijun-sen (Base Line) reference.
     pub fn base_line(&self) -> IchimokuBaseRef {
-        IchimokuBaseRef::new(self.conversion, self.base, self.lagging, self.displacement)
+        IchimokuBaseRef::new(
+            self.conversion,
+            self.base,
+            self.span_b,
+            self.lagging,
+            self.displacement,
+        )
     }
 
     /// Get the Senkou Span A (Leading Span A) reference.
     pub fn leading_span_a(&self) -> IchimokuLeadingARef {
-        IchimokuLeadingARef::new(self.conversion, self.base, self.lagging, self.displacement)
+        IchimokuLeadingARef::new(
+            self.conversion,
+            self.base,
+            self.span_b,
+            self.lagging,
+            self.displacement,
+        )
     }
 
     /// Get the Senkou Span B (Leading Span B) reference.
     pub fn leading_span_b(&self) -> IchimokuLeadingBRef {
-        IchimokuLeadingBRef::new(self.conversion, self.base, self.lagging, self.displacement)
+        IchimokuLeadingBRef::new(
+            self.conversion,
+            self.base,
+            self.span_b,
+            self.lagging,
+            self.displacement,
+        )
     }
 
     /// Get the Chikou Span (Lagging Span) reference.
     pub fn lagging_span(&self) -> IchimokuLaggingRef {
-        IchimokuLaggingRef::new(self.conversion, self.base, self.lagging, self.displacement)
+        IchimokuLaggingRef::new(
+            self.conversion,
+            self.base,
+            self.span_b,
+            self.lagging,
+            self.displacement,
+        )
     }
 }
 
-/// Create an Ichimoku Cloud configuration with default periods (9, 26, 26, 26).
-///
-/// Senkou Span B is not independently configurable here; it is always `2 * base`.
+/// Create an Ichimoku Cloud configuration with the conventional periods (9, 26, 52, 26, 26).
 #[inline]
 pub fn ichimoku() -> IchimokuConfig {
     IchimokuConfig {
         conversion: 9,
         base: 26,
+        span_b: 52,
         lagging: 26,
         displacement: 26,
     }
@@ -54,214 +84,43 @@ pub fn ichimoku() -> IchimokuConfig {
 
 /// Create an Ichimoku Cloud configuration with custom periods.
 ///
-/// `lagging` is the Chikou Span back-displacement, not a Senkou Span B
-/// period — Senkou Span B is always `2 * base` and is not independently
-/// configurable here.
+/// `span_b` is the Senkou Span B period and `lagging` the Chikou Span
+/// back-displacement.
 #[inline]
 pub fn ichimoku_custom(
     conversion: usize,
     base: usize,
+    span_b: usize,
     lagging: usize,
     displacement: usize,
 ) -> IchimokuConfig {
     IchimokuConfig {
         conversion,
         base,
+        span_b,
         lagging,
         displacement,
     }
 }
 
-/// Ichimoku Conversion Line (Tenkan-sen) reference.
-#[derive(Debug, Clone)]
-pub struct IchimokuConversionRef {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
-    key: String,
+indicator_ref! {
+    /// Ichimoku Conversion Line (Tenkan-sen) reference.
+    IchimokuConversionRef(conversion: usize, base: usize, span_b: usize, lagging: usize, displacement: usize) = ichimoku[0];
 }
 
-impl IchimokuConversionRef {
-    fn new(conversion: usize, base: usize, lagging: usize, displacement: usize) -> Self {
-        Self {
-            conversion,
-            base,
-            lagging,
-            displacement,
-            key: format!("ichimoku_conversion_{conversion}_{base}_{lagging}_{displacement}"),
-        }
-    }
+indicator_ref! {
+    /// Ichimoku Base Line (Kijun-sen) reference.
+    IchimokuBaseRef(conversion: usize, base: usize, span_b: usize, lagging: usize, displacement: usize) = ichimoku[1];
 }
 
-impl IndicatorRef for IchimokuConversionRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Ichimoku {
-                conversion: self.conversion,
-                base: self.base,
-                lagging: self.lagging,
-                displacement: self.displacement,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Ichimoku Leading Span A (Senkou Span A) reference.
+    IchimokuLeadingARef(conversion: usize, base: usize, span_b: usize, lagging: usize, displacement: usize) = ichimoku[2];
 }
 
-/// Ichimoku Base Line (Kijun-sen) reference.
-#[derive(Debug, Clone)]
-pub struct IchimokuBaseRef {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
-    key: String,
-}
-
-impl IchimokuBaseRef {
-    fn new(conversion: usize, base: usize, lagging: usize, displacement: usize) -> Self {
-        Self {
-            conversion,
-            base,
-            lagging,
-            displacement,
-            key: format!("ichimoku_base_{conversion}_{base}_{lagging}_{displacement}"),
-        }
-    }
-}
-
-impl IndicatorRef for IchimokuBaseRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Ichimoku {
-                conversion: self.conversion,
-                base: self.base,
-                lagging: self.lagging,
-                displacement: self.displacement,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Ichimoku Leading Span A (Senkou Span A) reference.
-#[derive(Debug, Clone)]
-pub struct IchimokuLeadingARef {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
-    key: String,
-}
-
-impl IchimokuLeadingARef {
-    fn new(conversion: usize, base: usize, lagging: usize, displacement: usize) -> Self {
-        Self {
-            conversion,
-            base,
-            lagging,
-            displacement,
-            key: format!("ichimoku_leading_a_{conversion}_{base}_{lagging}_{displacement}"),
-        }
-    }
-}
-
-impl IndicatorRef for IchimokuLeadingARef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Ichimoku {
-                conversion: self.conversion,
-                base: self.base,
-                lagging: self.lagging,
-                displacement: self.displacement,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Ichimoku Leading Span B (Senkou Span B) reference.
-#[derive(Debug, Clone)]
-pub struct IchimokuLeadingBRef {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
-    key: String,
-}
-
-impl IchimokuLeadingBRef {
-    fn new(conversion: usize, base: usize, lagging: usize, displacement: usize) -> Self {
-        Self {
-            conversion,
-            base,
-            lagging,
-            displacement,
-            key: format!("ichimoku_leading_b_{conversion}_{base}_{lagging}_{displacement}"),
-        }
-    }
-}
-
-impl IndicatorRef for IchimokuLeadingBRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Ichimoku {
-                conversion: self.conversion,
-                base: self.base,
-                lagging: self.lagging,
-                displacement: self.displacement,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Ichimoku Leading Span B (Senkou Span B) reference.
+    IchimokuLeadingBRef(conversion: usize, base: usize, span_b: usize, lagging: usize, displacement: usize) = ichimoku[3];
 }
 
 /// Chikou Span reference: the close from `lagging` bars ago.
@@ -275,22 +134,27 @@ impl IndicatorRef for IchimokuLeadingBRef {
 /// still lags by base bars, not HTF bars.
 #[derive(Debug, Clone)]
 pub struct IchimokuLaggingRef {
-    pub conversion: usize,
-    pub base: usize,
-    pub lagging: usize,
-    pub displacement: usize,
+    lagging: usize,
     key: String,
 }
 
 impl IchimokuLaggingRef {
-    fn new(conversion: usize, base: usize, lagging: usize, displacement: usize) -> Self {
-        Self {
-            conversion,
-            base,
-            lagging,
-            displacement,
-            key: format!("ichimoku_lagging_{conversion}_{base}_{lagging}_{displacement}"),
-        }
+    fn new(
+        conversion: usize,
+        base: usize,
+        span_b: usize,
+        lagging: usize,
+        displacement: usize,
+    ) -> Self {
+        let key = Indicator::ichimoku(conversion, base, span_b, lagging, displacement)
+            .key(4)
+            .unwrap_or_default();
+        Self { lagging, key }
+    }
+
+    /// The back-displacement in bars the reference was built with.
+    pub fn lagging(&self) -> usize {
+        self.lagging
     }
 }
 
@@ -299,7 +163,7 @@ impl IndicatorRef for IchimokuLaggingRef {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![] // computed directly from candle history, not the plot-aligned array
     }
 
@@ -329,12 +193,18 @@ mod tests {
         let ich = ichimoku();
         assert_eq!(
             ich.conversion_line().key(),
-            "ichimoku_conversion_9_26_26_26"
+            "ichimoku_conversion_9_26_52_26_26"
         );
-        assert_eq!(ich.base_line().key(), "ichimoku_base_9_26_26_26");
-        assert_eq!(ich.leading_span_a().key(), "ichimoku_leading_a_9_26_26_26");
-        assert_eq!(ich.leading_span_b().key(), "ichimoku_leading_b_9_26_26_26");
-        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_9_26_26_26");
+        assert_eq!(ich.base_line().key(), "ichimoku_base_9_26_52_26_26");
+        assert_eq!(
+            ich.leading_span_a().key(),
+            "ichimoku_leading_a_9_26_52_26_26"
+        );
+        assert_eq!(
+            ich.leading_span_b().key(),
+            "ichimoku_leading_b_9_26_52_26_26"
+        );
+        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_9_26_52_26_26");
     }
 
     fn flat_candles(closes: &[f64]) -> Vec<Candle> {
@@ -350,7 +220,7 @@ mod tests {
         let closes: Vec<f64> = (0..30).map(|i| i as f64).collect();
         let candles = flat_candles(&closes);
         let indicators = HashMap::new();
-        let lagging_ref = ichimoku_custom(9, 26, 5, 26).lagging_span();
+        let lagging_ref = ichimoku_custom(9, 26, 52, 5, 26).lagging_span();
 
         let ctx_at = |index: usize| StrategyContext {
             candles: &candles,
@@ -381,10 +251,10 @@ mod tests {
         }
         let candles = flat_candles(&closes);
 
-        let ich = ichimoku_custom(9, 26, lagging, 26);
+        let ich = ichimoku_custom(9, 26, 52, lagging, 26);
         let strategy = StrategyBuilder::new("Chikou Cross")
-            .entry(price().above_ref(ich.lagging_span()))
-            .exit(price().below_ref(ich.lagging_span()))
+            .entry(price().above(ich.lagging_span()))
+            .exit(price().below(ich.lagging_span()))
             .warmup(lagging + 1)
             .build();
 

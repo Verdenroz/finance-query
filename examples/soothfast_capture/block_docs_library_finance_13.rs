@@ -12,7 +12,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Aggregate sentiment across a whole earnings call, length-weighted:
-    let transcript = finance::earnings_transcript("AAPL", None, None).await?;
+    let transcript = finance::yahoo_transcript("AAPL", None, None).await?;
     let overall = transcript.overall_sentiment();
     assert!(matches!(
         overall.label,

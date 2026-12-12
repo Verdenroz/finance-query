@@ -5,8 +5,8 @@
 //! first, so these are exposed as opaque `Json<GqlFormattedValue>` here
 //! (scalar in raw mode, string in fmt mode, full object in both mode).
 
+use super::enums::{GqlScreenerFieldKind, GqlScreenerQuoteType, GqlSortOrder};
 use super::formatted::GqlFormattedValue;
-use crate::graphql::pagination::GqlPageInfo;
 use async_graphql::{InputObject, Json, SimpleObject};
 use serde::Deserialize;
 
@@ -122,8 +122,6 @@ pub struct GqlCustomScreenerResults {
     pub size: i64,
     /// Records dropped because they carried no symbol.
     pub skipped: i64,
-    #[serde(skip)]
-    pub page_info: Option<GqlPageInfo>,
 }
 
 /// Sorting of a custom screener page.
@@ -132,8 +130,8 @@ pub struct GqlCustomScreenerResults {
 pub struct GqlScreenerSort {
     /// Field to sort by (default: the quote type's default field).
     pub field: Option<String>,
-    /// Sort order: asc or desc, in any case (default: desc).
-    pub order: Option<String>,
+    /// Sort order (default: desc).
+    pub order: Option<GqlSortOrder>,
 }
 
 /// A filter tree and its settings for `customScreener`. Every value is
@@ -141,8 +139,8 @@ pub struct GqlScreenerSort {
 #[derive(InputObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlCustomScreenerInput {
-    /// Quote type: equity or mutualfund (default: equity).
-    pub quote_type: Option<String>,
+    /// Quote type (default: equity).
+    pub quote_type: Option<GqlScreenerQuoteType>,
     /// Number of results (default: 25, max: 250).
     pub size: Option<u32>,
     /// Pagination offset (default: 0).
@@ -161,8 +159,7 @@ pub struct GqlCustomScreenerInput {
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlScreenerField {
     pub name: String,
-    /// `numeric` or `categorical`.
-    pub kind: String,
+    pub kind: GqlScreenerFieldKind,
     pub description: String,
     /// Unit of a numeric field.
     pub unit: Option<String>,
@@ -177,7 +174,7 @@ pub struct GqlScreenerField {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlScreenerFields {
-    pub quote_type: String,
+    pub quote_type: GqlScreenerQuoteType,
     pub fields: Vec<GqlScreenerField>,
     /// Largest accepted page size.
     pub max_size: i64,

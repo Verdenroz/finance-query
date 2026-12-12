@@ -172,8 +172,8 @@ impl Matrix {
                 Err(problem) => self.fail(name, &problem),
             },
             Err(
-                FinanceError::AuthenticationFailed { ref context }
-                | FinanceError::NotEntitled { ref context },
+                FinanceError::AuthenticationFailed { ref context, .. }
+                | FinanceError::NotEntitled { ref context, .. },
             ) if allow_plan_gap && is_plan_gap(context) => {
                 self.plan_limited += 1;
                 println!("plan-limited: {name}");
@@ -242,8 +242,11 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         eprintln!("skipping: MASSIVE_API_KEY not set");
         return;
     };
-    super::init_with_timeout(api_key.clone(), std::time::Duration::from_secs(120))
-        .expect("Massive client must initialize");
+    super::init_with(
+        api_key.clone(),
+        super::InitOptions::new().timeout(std::time::Duration::from_secs(120)),
+    )
+    .expect("Massive client must initialize");
 
     let today = Utc::now().date_naive();
     let from = today.checked_sub_days(Days::new(30)).unwrap().to_string();
@@ -972,7 +975,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
                     Err(_) => m.fail("websocket_stocks", "subscription timed out"),
                 }
             }
-            Err(FinanceError::AuthenticationFailed { ref context }) if is_plan_gap(context) => {
+            Err(FinanceError::AuthenticationFailed { ref context, .. }) if is_plan_gap(context) => {
                 m.plan_limited += 1;
                 println!("plan-limited: websocket_stocks");
             }

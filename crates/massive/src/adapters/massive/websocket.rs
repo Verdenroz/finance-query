@@ -470,6 +470,7 @@ where
                 }
                 if status == "auth_failed" || status == "not_authorized" {
                     return Err(FinanceError::AuthenticationFailed {
+                        provider: Some(Provider::Massive),
                         context: redact_key(message, api_key),
                     });
                 }

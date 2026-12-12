@@ -1,4 +1,4 @@
-use finance_query::{CalendarDetail, ChartMeta, ForexQuote, News, Spark, init};
+use finance_query::{CalendarDetail, ChartMeta, ForexQuote, Interval, News, Spark, init};
 use finance_query_derive::Init;
 
 #[derive(Debug, Default, PartialEq, Init)]
@@ -310,10 +310,10 @@ fn builds_a_base_model_marked_non_exhaustive() {
 #[test]
 fn builds_a_types_model_marked_non_exhaustive() {
     let macd = init!(finance_query::indicators::MacdData {
-        macd: Some(1.0),
+        line: Some(1.0),
         ..Default::default()
     });
-    assert_eq!(macd.macd, Some(1.0));
+    assert_eq!(macd.line, Some(1.0));
     assert_eq!(macd.signal, None);
 }
 
@@ -327,7 +327,7 @@ fn spark_builds_without_default() {
         }),
         timestamps: vec![1, 2],
         closes: vec![10.0, 11.0],
-        interval: Some("1d".to_string()),
+        interval: Some(Interval::OneDay),
         range: None,
     });
     assert_eq!(spark.symbol, "AAPL");

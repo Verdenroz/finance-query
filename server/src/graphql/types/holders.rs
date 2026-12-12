@@ -49,10 +49,10 @@ impl GqlInstitutionOwnership {
 pub struct GqlInstitutionOwner {
     pub max_age: Option<i64>,
     pub organization: Option<String>,
-    pub pct_held: Option<Json<GqlFormattedValue>>,
+    pub held_percent: Option<Json<GqlFormattedValue>>,
     pub position: Option<Json<GqlFormattedValue>>,
     pub value: Option<Json<GqlFormattedValue>>,
-    pub pct_change: Option<Json<GqlFormattedValue>>,
+    pub change_percent: Option<Json<GqlFormattedValue>>,
     pub report_date: Option<Json<GqlFormattedValue>>,
 }
 
@@ -87,10 +87,10 @@ impl GqlFundOwnership {
 pub struct GqlFundOwner {
     pub max_age: Option<i64>,
     pub organization: Option<String>,
-    pub pct_held: Option<Json<GqlFormattedValue>>,
+    pub held_percent: Option<Json<GqlFormattedValue>>,
     pub position: Option<Json<GqlFormattedValue>>,
     pub value: Option<Json<GqlFormattedValue>>,
-    pub pct_change: Option<Json<GqlFormattedValue>>,
+    pub change_percent: Option<Json<GqlFormattedValue>>,
     pub report_date: Option<Json<GqlFormattedValue>>,
 }
 

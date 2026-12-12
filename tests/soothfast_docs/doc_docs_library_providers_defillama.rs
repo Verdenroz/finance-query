@@ -20,7 +20,7 @@ fn doc_block_line_21() {
         let tvl = aave.tvl().await?;
 
         println!("{} — ${:?}", tvl.name.unwrap_or_default(), tvl.tvl);
-        println!("1d {:?}%  7d {:?}%", tvl.change_1d_percent, tvl.change_7d_percent);
+        println!("1d {:?}%  7d {:?}%", tvl.change_percent_1d, tvl.change_percent_7d);
         for allocation in &tvl.tvl_by_chain {
             println!("  {}: ${:.0}", allocation.chain, allocation.tvl);
         }

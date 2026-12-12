@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct BollingerBands {
+pub struct BollingerBandsResult {
     /// Upper band (SMA + std_dev * multiplier)
     pub upper: Vec<Option<f64>>,
 
@@ -52,7 +52,7 @@ pub fn bollinger_bands(
     data: &[f64],
     period: usize,
     std_dev_multiplier: f64,
-) -> Result<BollingerBands> {
+) -> Result<BollingerBandsResult> {
     if period == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "Period must be greater than 0".to_string(),
@@ -97,7 +97,7 @@ pub fn bollinger_bands(
         lower[i] = Some(mean - std_dev_multiplier * std_dev);
     }
 
-    Ok(BollingerBands {
+    Ok(BollingerBandsResult {
         upper,
         middle,
         lower,

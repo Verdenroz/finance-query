@@ -20,7 +20,7 @@ use finance_query_base::{
     StatementType,
     error::{FinanceError, Result},
     models::{
-        calendar::market::CalendarKind, discovery::reference::ScreenerFilters, indices::MajorIndex,
+        calendar::market::CalendarKind, discovery::reference::ScreenCriteria, indices::MajorIndex,
         market::performance::MoverDirection,
     },
     support::rate_limiter::RateLimiter,
@@ -171,8 +171,11 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         eprintln!("skipping: FMP_API_KEY not set");
         return;
     };
-    super::init_with_timeout(api_key, std::time::Duration::from_secs(120))
-        .expect("FMP client must initialize");
+    super::init_with(
+        api_key,
+        super::InitOptions::new().timeout(std::time::Duration::from_secs(120)),
+    )
+    .expect("FMP client must initialize");
 
     let today = Utc::now().date_naive();
     let from = today.checked_sub_days(Days::new(365)).unwrap().to_string();
@@ -182,7 +185,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         from: Some(recent_from.clone()),
         to: Some(to.clone()),
     };
-    let screener = ScreenerFilters::new()
+    let screener = ScreenCriteria::new()
         .market_cap(Some(100_000_000_000.0), None)
         .limit(5);
 

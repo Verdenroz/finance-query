@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::graphql::pagination::{self, Page};
 
-/// Mirrors `finance_query::cftc::CommitmentsOfTraders`.
+/// Mirrors `finance_query::CommitmentsOfTraders`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
 #[serde(rename_all = "camelCase", default)]
@@ -36,8 +36,7 @@ impl GqlCommitmentsOfTraders {
     }
 }
 
-/// Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-/// broken down by trader category.
+/// Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]

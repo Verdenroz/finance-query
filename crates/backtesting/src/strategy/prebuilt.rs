@@ -14,7 +14,7 @@
 //! | [`RsiReversal`] | RSI mean reversion |
 //! | [`MacdSignal`] | MACD line crossover |
 //! | [`BollingerMeanReversion`] | Bollinger Bands mean reversion |
-//! | [`SuperTrendFollow`] | SuperTrend trend following |
+//! | [`SupertrendFollow`] | SuperTrend trend following |
 //! | [`DonchianBreakout`] | Donchian channel breakout |
 //!
 //! # Example
@@ -26,11 +26,9 @@
 //! let config = BacktestConfig::builder().allow_short(true).build().unwrap();
 //! ```
 
-use std::collections::HashMap;
-
 use finance_query_types::indicators::Indicator;
 
-use super::{Signal, Strategy, StrategyContext};
+use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
 use crate::signal::SignalStrength;
 
 // ── Per-key pointer cache ─────────────────────────────────────────────────────
@@ -101,8 +99,8 @@ impl SmaCrossover {
         Self {
             fast_period,
             slow_period,
-            fast_key: format!("sma_{fast_period}"),
-            slow_key: format!("sma_{slow_period}"),
+            fast_key: Indicator::sma(fast_period).key(0).unwrap_or_default(),
+            slow_key: Indicator::sma(slow_period).key(0).unwrap_or_default(),
             fast_slot: IndicatorSlot::default(),
             slow_slot: IndicatorSlot::default(),
         }
@@ -120,14 +118,14 @@ impl Strategy for SmaCrossover {
         "SMA Crossover"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![
-            (self.fast_key.clone(), Indicator::Sma(self.fast_period)),
-            (self.slow_key.clone(), Indicator::Sma(self.slow_period)),
+            Indicator::sma(self.fast_period),
+            Indicator::sma(self.slow_period),
         ]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.fast_key) {
             self.fast_slot.set(v);
         }
@@ -222,7 +220,7 @@ impl RsiReversal {
             period,
             oversold: 30.0,
             overbought: 70.0,
-            rsi_key: format!("rsi_{period}"),
+            rsi_key: Indicator::rsi(period).key(0).unwrap_or_default(),
             rsi_slot: IndicatorSlot::default(),
         }
     }
@@ -246,11 +244,11 @@ impl Strategy for RsiReversal {
         "RSI Reversal"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.rsi_key.clone(), Indicator::Rsi(self.period))]
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::rsi(self.period)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.rsi_key) {
             self.rsi_slot.set(v);
         }
@@ -358,12 +356,13 @@ pub struct MacdSignal {
 impl MacdSignal {
     /// Create a new MACD signal strategy
     pub fn new(fast: usize, slow: usize, signal: usize) -> Self {
+        let indicator = Indicator::macd(fast, slow, signal);
         Self {
             fast,
             slow,
             signal,
-            line_key: format!("macd_line_{fast}_{slow}_{signal}"),
-            sig_key: format!("macd_signal_{fast}_{slow}_{signal}"),
+            line_key: indicator.key(0).unwrap_or_default(),
+            sig_key: indicator.key(1).unwrap_or_default(),
             line_slot: IndicatorSlot::default(),
             sig_slot: IndicatorSlot::default(),
         }
@@ -381,18 +380,11 @@ impl Strategy for MacdSignal {
         "MACD Signal"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            "macd".to_string(),
-            Indicator::Macd {
-                fast: self.fast,
-                slow: self.slow,
-                signal: self.signal,
-            },
-        )]
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::macd(self.fast, self.slow, self.signal)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.line_key) {
             self.line_slot.set(v);
         }
@@ -492,13 +484,14 @@ pub struct BollingerMeanReversion {
 impl BollingerMeanReversion {
     /// Create a new Bollinger mean reversion strategy
     pub fn new(period: usize, std_dev: f64) -> Self {
+        let indicator = Indicator::bollinger_bands(period, std_dev);
         Self {
             period,
             std_dev,
             exit_at_middle: true,
-            lower_key: format!("bollinger_lower_{period}_{std_dev}"),
-            middle_key: format!("bollinger_middle_{period}_{std_dev}"),
-            upper_key: format!("bollinger_upper_{period}_{std_dev}"),
+            upper_key: indicator.key(0).unwrap_or_default(),
+            middle_key: indicator.key(1).unwrap_or_default(),
+            lower_key: indicator.key(2).unwrap_or_default(),
             lower_slot: IndicatorSlot::default(),
             middle_slot: IndicatorSlot::default(),
             upper_slot: IndicatorSlot::default(),
@@ -523,17 +516,11 @@ impl Strategy for BollingerMeanReversion {
         "Bollinger Mean Reversion"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            "bollinger".to_string(),
-            Indicator::Bollinger {
-                period: self.period,
-                std_dev: self.std_dev,
-            },
-        )]
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::bollinger_bands(self.period, self.std_dev)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.lower_key) {
             self.lower_slot.set(v);
         }
@@ -634,7 +621,7 @@ impl Strategy for BollingerMeanReversion {
 /// Emits short signals when SuperTrend turns bearish (execution gated by
 /// [`BacktestConfig::allow_short`](crate::BacktestConfig)).
 #[derive(Debug, Clone)]
-pub struct SuperTrendFollow {
+pub struct SupertrendFollow {
     /// ATR period
     pub period: usize,
     /// ATR multiplier
@@ -643,40 +630,36 @@ pub struct SuperTrendFollow {
     uptrend_slot: IndicatorSlot,
 }
 
-impl SuperTrendFollow {
+impl SupertrendFollow {
     /// Create a new SuperTrend following strategy
     pub fn new(period: usize, multiplier: f64) -> Self {
         Self {
             period,
             multiplier,
-            uptrend_key: format!("supertrend_uptrend_{period}_{multiplier}"),
+            uptrend_key: Indicator::supertrend(period, multiplier)
+                .key(1)
+                .unwrap_or_default(),
             uptrend_slot: IndicatorSlot::default(),
         }
     }
 }
 
-impl Default for SuperTrendFollow {
+impl Default for SupertrendFollow {
     fn default() -> Self {
         Self::new(10, 3.0)
     }
 }
 
-impl Strategy for SuperTrendFollow {
+impl Strategy for SupertrendFollow {
     fn name(&self) -> &str {
         "SuperTrend Follow"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            "supertrend".to_string(),
-            Indicator::Supertrend {
-                period: self.period,
-                multiplier: self.multiplier,
-            },
-        )]
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::supertrend(self.period, self.multiplier)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.uptrend_key) {
             self.uptrend_slot.set(v);
         }
@@ -755,12 +738,13 @@ pub struct DonchianBreakout {
 impl DonchianBreakout {
     /// Create a new Donchian breakout strategy
     pub fn new(period: usize) -> Self {
+        let indicator = Indicator::donchian_channels(period);
         Self {
             period,
             exit_at_middle: true,
-            upper_key: format!("donchian_upper_{period}"),
-            middle_key: format!("donchian_middle_{period}"),
-            lower_key: format!("donchian_lower_{period}"),
+            upper_key: indicator.key(0).unwrap_or_default(),
+            middle_key: indicator.key(1).unwrap_or_default(),
+            lower_key: indicator.key(2).unwrap_or_default(),
             upper_slot: IndicatorSlot::default(),
             middle_slot: IndicatorSlot::default(),
             lower_slot: IndicatorSlot::default(),
@@ -785,14 +769,11 @@ impl Strategy for DonchianBreakout {
         "Donchian Breakout"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            "donchian".to_string(),
-            Indicator::DonchianChannels(self.period),
-        )]
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::donchian_channels(self.period)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.upper_key) {
             self.upper_slot.set(v);
         }
@@ -890,6 +871,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
+    use std::collections::HashMap;
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
@@ -942,7 +924,7 @@ mod tests {
 
     #[test]
     fn test_supertrend_default() {
-        let s = SuperTrendFollow::default();
+        let s = SupertrendFollow::default();
         assert_eq!(s.period, 10);
         assert!((s.multiplier - 3.0).abs() < 0.01);
     }
@@ -963,7 +945,7 @@ mod tests {
             BollingerMeanReversion::default().name(),
             "Bollinger Mean Reversion"
         );
-        assert_eq!(SuperTrendFollow::default().name(), "SuperTrend Follow");
+        assert_eq!(SupertrendFollow::default().name(), "SuperTrend Follow");
         assert_eq!(DonchianBreakout::default().name(), "Donchian Breakout");
     }
 
@@ -972,13 +954,13 @@ mod tests {
         let sma = SmaCrossover::new(5, 10);
         let indicators = sma.required_indicators();
         assert_eq!(indicators.len(), 2);
-        assert_eq!(indicators[0].0, "sma_5");
-        assert_eq!(indicators[1].0, "sma_10");
+        assert_eq!(indicators[0], Indicator::sma(5));
+        assert_eq!(indicators[1], Indicator::sma(10));
 
         let rsi = RsiReversal::new(14);
         let indicators = rsi.required_indicators();
         assert_eq!(indicators.len(), 1);
-        assert_eq!(indicators[0].0, "rsi_14");
+        assert_eq!(indicators[0], Indicator::rsi(14));
     }
 
     #[test]

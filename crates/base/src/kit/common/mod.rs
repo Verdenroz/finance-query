@@ -108,10 +108,14 @@ pub fn keyless_http_client(timeout: std::time::Duration) -> Result<reqwest::Clie
 /// this handle the tail, so every adapter reports the same shape for the
 /// statuses none of them special-case.
 pub fn status_error(provider: impl Into<Option<Provider>>, status: StatusCode) -> FinanceError {
+    let provider = provider.into();
     match status {
-        StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
+        StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited {
+            provider,
+            retry_after: None,
+        },
         s => FinanceError::ExternalApi {
-            provider: provider.into(),
+            provider,
             service: None,
             status: s.as_u16(),
         },
@@ -171,7 +175,10 @@ mod tests {
     fn rate_limit_status_maps_to_rate_limited() {
         assert!(matches!(
             status_error(Provider::Yahoo, StatusCode::TOO_MANY_REQUESTS),
-            FinanceError::RateLimited { retry_after: None }
+            FinanceError::RateLimited {
+                retry_after: None,
+                ..
+            }
         ));
     }
 

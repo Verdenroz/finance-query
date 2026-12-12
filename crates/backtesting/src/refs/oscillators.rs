@@ -3,29 +3,9 @@ use finance_query_types::indicators::Indicator;
 
 use super::IndicatorRef;
 
-/// Relative Strength Index reference.
-#[derive(Debug, Clone)]
-pub struct RsiRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for RsiRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Rsi(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Relative Strength Index reference.
+    RsiRef(period: usize) = rsi[0];
 }
 
 /// Create a Relative Strength Index reference.
@@ -41,188 +21,70 @@ impl IndicatorRef for RsiRef {
 /// ```
 #[inline]
 pub fn rsi(period: usize) -> RsiRef {
-    RsiRef {
-        period,
-        key: format!("rsi_{period}"),
-    }
+    RsiRef::new(period)
 }
 
-/// Commodity Channel Index reference.
-#[derive(Debug, Clone)]
-pub struct CciRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for CciRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Cci(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Commodity Channel Index reference.
+    CciRef(period: usize) = cci[0];
 }
 
 /// Create a Commodity Channel Index reference.
 #[inline]
 pub fn cci(period: usize) -> CciRef {
-    CciRef {
-        period,
-        key: format!("cci_{period}"),
-    }
+    CciRef::new(period)
 }
 
-/// Williams %R reference.
-#[derive(Debug, Clone)]
-pub struct WilliamsRRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for WilliamsRRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::WilliamsR(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Williams %R reference.
+    WilliamsRRef(period: usize) = williams_r[0];
 }
 
 /// Create a Williams %R reference.
 #[inline]
 pub fn williams_r(period: usize) -> WilliamsRRef {
-    WilliamsRRef {
-        period,
-        key: format!("williams_r_{period}"),
-    }
+    WilliamsRRef::new(period)
 }
 
-/// Chande Momentum Oscillator reference.
-#[derive(Debug, Clone)]
-pub struct CmoRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for CmoRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Cmo(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Chande Momentum Oscillator reference.
+    CmoRef(period: usize) = cmo[0];
 }
 
 /// Create a Chande Momentum Oscillator reference.
 #[inline]
 pub fn cmo(period: usize) -> CmoRef {
-    CmoRef {
-        period,
-        key: format!("cmo_{period}"),
-    }
+    CmoRef::new(period)
 }
 
-/// Momentum indicator reference.
-#[derive(Debug, Clone)]
-pub struct MomentumRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for MomentumRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Momentum(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Momentum indicator reference.
+    MomentumRef(period: usize) = momentum[0];
 }
 
 /// Create a Momentum indicator reference.
 #[inline]
 pub fn momentum(period: usize) -> MomentumRef {
-    MomentumRef {
-        period,
-        key: format!("momentum_{period}"),
-    }
+    MomentumRef::new(period)
 }
 
-/// Rate of Change reference.
-#[derive(Debug, Clone)]
-pub struct RocRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for RocRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Roc(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Rate of Change reference.
+    RocRef(period: usize) = roc[0];
 }
 
 /// Create a Rate of Change reference.
 #[inline]
 pub fn roc(period: usize) -> RocRef {
-    RocRef {
-        period,
-        key: format!("roc_{period}"),
-    }
+    RocRef::new(period)
 }
 
 /// Stochastic Oscillator configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct StochasticConfig {
-    pub k_period: usize,
-    pub k_slow: usize,
-    pub d_period: usize,
+    k_period: usize,
+    k_slow: usize,
+    d_period: usize,
 }
 
 impl StochasticConfig {
@@ -247,94 +109,14 @@ pub fn stochastic(k_period: usize, k_slow: usize, d_period: usize) -> Stochastic
     }
 }
 
-/// Stochastic %K line reference.
-#[derive(Debug, Clone)]
-pub struct StochasticKRef {
-    pub k_period: usize,
-    pub k_slow: usize,
-    pub d_period: usize,
-    key: String,
+indicator_ref! {
+    /// Stochastic %K line reference.
+    StochasticKRef(k_period: usize, k_slow: usize, d_period: usize) = stochastic[0];
 }
 
-impl StochasticKRef {
-    fn new(k_period: usize, k_slow: usize, d_period: usize) -> Self {
-        Self {
-            k_period,
-            k_slow,
-            d_period,
-            key: format!("stochastic_k_{k_period}_{k_slow}_{d_period}"),
-        }
-    }
-}
-
-impl IndicatorRef for StochasticKRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Stochastic {
-                k_period: self.k_period,
-                k_slow: self.k_slow,
-                d_period: self.d_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Stochastic %D line reference.
-#[derive(Debug, Clone)]
-pub struct StochasticDRef {
-    pub k_period: usize,
-    pub k_slow: usize,
-    pub d_period: usize,
-    key: String,
-}
-
-impl StochasticDRef {
-    fn new(k_period: usize, k_slow: usize, d_period: usize) -> Self {
-        Self {
-            k_period,
-            k_slow,
-            d_period,
-            key: format!("stochastic_d_{k_period}_{k_slow}_{d_period}"),
-        }
-    }
-}
-
-impl IndicatorRef for StochasticDRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Stochastic {
-                k_period: self.k_period,
-                k_slow: self.k_slow,
-                d_period: self.d_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Stochastic %D line reference.
+    StochasticDRef(k_period: usize, k_slow: usize, d_period: usize) = stochastic[1];
 }
 
 /// Stochastic RSI configuration — entry point for building K or D line refs.
@@ -350,16 +132,16 @@ impl IndicatorRef for StochasticDRef {
 ///
 /// // K crosses above D — a common bullish signal
 /// StrategyBuilder::new("StochRSI K/D Cross")
-///     .entry(srsi.k().crosses_above_ref(srsi.d()))
-///     .exit(srsi.k().crosses_below_ref(srsi.d()))
+///     .entry(srsi.k().crosses_above(srsi.d()))
+///     .exit(srsi.k().crosses_below(srsi.d()))
 ///     .build()
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct StochasticRsiConfig {
-    pub rsi_period: usize,
-    pub stoch_period: usize,
-    pub k_period: usize,
-    pub d_period: usize,
+    rsi_period: usize,
+    stoch_period: usize,
+    k_period: usize,
+    d_period: usize,
 }
 
 impl StochasticRsiConfig {
@@ -405,290 +187,69 @@ pub fn stochastic_rsi(
     }
 }
 
-/// Stochastic RSI %K line reference.
-#[derive(Debug, Clone)]
-pub struct StochasticRsiRef {
-    pub rsi_period: usize,
-    pub stoch_period: usize,
-    pub k_period: usize,
-    pub d_period: usize,
-    key: String,
+indicator_ref! {
+    /// Stochastic RSI %K line reference.
+    StochasticRsiRef(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) = stochastic_rsi[0];
 }
 
-impl StochasticRsiRef {
-    fn new(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) -> Self {
-        Self {
-            rsi_period,
-            stoch_period,
-            k_period,
-            d_period,
-            key: format!("stoch_rsi_k_{rsi_period}_{stoch_period}_{k_period}_{d_period}"),
-        }
-    }
+indicator_ref! {
+    /// Stochastic RSI %D line reference (SMA of %K).
+    StochasticRsiDRef(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) = stochastic_rsi[1];
 }
 
-impl IndicatorRef for StochasticRsiRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::StochasticRsi {
-                rsi_period: self.rsi_period,
-                stoch_period: self.stoch_period,
-                k_period: self.k_period,
-                d_period: self.d_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Stochastic RSI %D line reference (SMA of %K).
-#[derive(Debug, Clone)]
-pub struct StochasticRsiDRef {
-    pub rsi_period: usize,
-    pub stoch_period: usize,
-    pub k_period: usize,
-    pub d_period: usize,
-    key: String,
-}
-
-impl StochasticRsiDRef {
-    fn new(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) -> Self {
-        Self {
-            rsi_period,
-            stoch_period,
-            k_period,
-            d_period,
-            key: format!("stoch_rsi_d_{rsi_period}_{stoch_period}_{k_period}_{d_period}"),
-        }
-    }
-}
-
-impl IndicatorRef for StochasticRsiDRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        // Registering the K key is sufficient — the engine computes both K and D
-        // from the same StochasticRsi indicator pass and stores both keys.
-        let k_key = format!(
-            "stoch_rsi_k_{}_{}_{}_{}",
-            self.rsi_period, self.stoch_period, self.k_period, self.d_period
-        );
-        vec![(
-            k_key,
-            Indicator::StochasticRsi {
-                rsi_period: self.rsi_period,
-                stoch_period: self.stoch_period,
-                k_period: self.k_period,
-                d_period: self.d_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Awesome Oscillator reference (uses default 5/34 periods).
-#[derive(Debug, Clone)]
-pub struct AwesomeOscillatorRef {
-    pub fast: usize,
-    pub slow: usize,
-    key: String,
+indicator_ref! {
+    /// Awesome Oscillator reference (uses default 5/34 periods).
+    AwesomeOscillatorRef(fast: usize, slow: usize) = awesome_oscillator[0];
 }
 
 /// Create an Awesome Oscillator reference.
 #[inline]
 pub fn awesome_oscillator(fast: usize, slow: usize) -> AwesomeOscillatorRef {
-    AwesomeOscillatorRef {
-        fast,
-        slow,
-        key: format!("ao_{fast}_{slow}"),
-    }
+    AwesomeOscillatorRef::new(fast, slow)
 }
 
-impl IndicatorRef for AwesomeOscillatorRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::AwesomeOscillator {
-                fast: self.fast,
-                slow: self.slow,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Coppock Curve reference.
+    CoppockCurveRef(long_roc: usize, short_roc: usize, wma_period: usize) = coppock_curve[0];
 }
 
-/// Coppock Curve reference.
-#[derive(Debug, Clone)]
-pub struct CoppockCurveRef {
-    pub wma_period: usize,
-    pub long_roc: usize,
-    pub short_roc: usize,
-    key: String,
-}
-
-/// Create a Coppock Curve reference (uses default 10/14/11 periods).
+/// Create a Coppock Curve reference. The conventional periods are (14, 11, 10).
 #[inline]
-pub fn coppock_curve(wma_period: usize, long_roc: usize, short_roc: usize) -> CoppockCurveRef {
-    CoppockCurveRef {
-        wma_period,
-        long_roc,
-        short_roc,
-        key: format!("coppock_{wma_period}_{long_roc}_{short_roc}"),
-    }
+pub fn coppock_curve(long_roc: usize, short_roc: usize, wma_period: usize) -> CoppockCurveRef {
+    CoppockCurveRef::new(long_roc, short_roc, wma_period)
 }
 
-impl IndicatorRef for CoppockCurveRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::CoppockCurve {
-                wma_period: self.wma_period,
-                long_roc: self.long_roc,
-                short_roc: self.short_roc,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Money Flow Index reference.
-#[derive(Debug, Clone)]
-pub struct MfiRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for MfiRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Mfi(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Money Flow Index reference.
+    MfiRef(period: usize) = mfi[0];
 }
 
 /// Create a Money Flow Index reference.
 #[inline]
 pub fn mfi(period: usize) -> MfiRef {
-    MfiRef {
-        period,
-        key: format!("mfi_{period}"),
-    }
+    MfiRef::new(period)
 }
 
-/// Chaikin Oscillator reference.
-#[derive(Debug, Clone, Copy)]
-pub struct ChaikinOscillatorRef;
+indicator_ref! {
+    /// Chaikin Oscillator reference.
+    ChaikinOscillatorRef() = chaikin_oscillator[0];
+}
 
 /// Create a Chaikin Oscillator reference.
 #[inline]
 pub fn chaikin_oscillator() -> ChaikinOscillatorRef {
-    ChaikinOscillatorRef
+    ChaikinOscillatorRef::new()
 }
 
-impl IndicatorRef for ChaikinOscillatorRef {
-    fn key(&self) -> &str {
-        "chaikin_osc"
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![("chaikin_osc".to_string(), Indicator::ChaikinOscillator)]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Balance of Power reference.
-#[derive(Debug, Clone)]
-pub struct BalanceOfPowerRef {
-    pub period: Option<usize>,
-    key: String,
+indicator_ref! {
+    /// Balance of Power reference.
+    BalanceOfPowerRef(period: Option<usize>) = balance_of_power[0];
 }
 
 /// Create a Balance of Power reference.
 #[inline]
 pub fn balance_of_power(period: Option<usize>) -> BalanceOfPowerRef {
-    let key = match period {
-        Some(p) => format!("bop_{p}"),
-        None => "bop".to_string(),
-    };
-    BalanceOfPowerRef { period, key }
-}
-
-impl IndicatorRef for BalanceOfPowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::BalanceOfPower(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+    BalanceOfPowerRef::new(period)
 }
 
 #[cfg(test)]

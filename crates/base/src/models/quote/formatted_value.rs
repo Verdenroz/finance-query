@@ -28,6 +28,7 @@
 ///
 /// A value with no `raw`, `fmt` or `longFmt` serialises as `null`, not `{}`.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct FormattedValue<T> {
     /// Human-readable formatted string
     pub fmt: Option<Box<str>>,

@@ -6,11 +6,9 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::massive::websocket::MassiveMessage;
-use finance_query_base::error::{FinanceError, StreamErrorKind};
+use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 use finance_query_base::init;
-use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, StreamSource,
-};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::trades::TradeTick;
 
 use super::{AssetClass, AssetClassExt, Decode, run_massive_session};
@@ -23,7 +21,7 @@ pub(crate) struct MassiveTradeSource {
 
 impl MassiveTradeSource {
     /// Fails fast for asset classes that publish no per-trade prints.
-    pub(crate) fn new(class: AssetClass) -> StreamResult<Self> {
+    pub(crate) fn new(class: AssetClass) -> Result<Self> {
         class.cluster()?;
         let channel = class.trade_channel().ok_or_else(|| FinanceError::Stream {
             kind: StreamErrorKind::Connect,
@@ -45,7 +43,7 @@ impl StreamSource<TradeTick> for MassiveTradeSource {
         broadcast_tx: &broadcast::Sender<TradeTick>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()> {
+    ) -> Result<()> {
         run_massive_session(
             self.class,
             &[self.channel],

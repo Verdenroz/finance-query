@@ -164,7 +164,7 @@ impl Tickers {
 
     /// Clear only the cached chart, spark, and events data.
     ///
-    /// The next call to `charts()`, `spark()`, `dividends()`, `splits()`,
+    /// The next call to `charts()`, `sparks()`, `dividends()`, `splits()`,
     /// or `capital_gains()` will re-fetch from the API.
     pub async fn clear_chart_cache(&self) {
         tokio::join!(

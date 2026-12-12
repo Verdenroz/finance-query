@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SuperTrendResult {
+pub struct SupertrendResult {
     /// SuperTrend line
     pub value: Vec<Option<f64>>,
     /// Trend direction (true = up, false = down)
@@ -42,7 +42,7 @@ pub fn supertrend(
     closes: &[f64],
     period: usize,
     multiplier: f64,
-) -> Result<SuperTrendResult> {
+) -> Result<SupertrendResult> {
     if period == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "Period must be greater than 0".to_string(),
@@ -120,7 +120,7 @@ pub fn supertrend(
         }
     }
 
-    Ok(SuperTrendResult {
+    Ok(SupertrendResult {
         value: supertrend,
         is_uptrend,
     })
@@ -135,7 +135,7 @@ pub(crate) fn supertrend_with_atr_dense(
     atr_dense: &[f64],
     atr_period: usize,
     multiplier: f64,
-) -> Result<SuperTrendResult> {
+) -> Result<SupertrendResult> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::InvalidPeriod(
@@ -183,7 +183,7 @@ pub(crate) fn supertrend_with_atr_dense(
         prev_final_lower = final_lower;
         prev_trend = trend;
     }
-    Ok(SuperTrendResult {
+    Ok(SupertrendResult {
         value: supertrend,
         is_uptrend,
     })

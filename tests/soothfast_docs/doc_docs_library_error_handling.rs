@@ -2,17 +2,20 @@
 // source: docs/library/error-handling.md
 #![allow(unused)]
 
-// line 45
+// line 47
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_45() {
+fn doc_block_line_47() {
     use finance_query::FinanceError;
     use std::time::Duration;
 
-    let error = FinanceError::RateLimited { retry_after: Some(Duration::from_secs(2)) };
+    let error = FinanceError::RateLimited {
+        provider: None,
+        retry_after: Some(Duration::from_secs(2)),
+    };
 
     match &error {
-        FinanceError::RateLimited { retry_after } => {
+        FinanceError::RateLimited { retry_after, .. } => {
             if let Some(delay) = retry_after {
                 // In async code, back off before retrying:
                 // tokio::time::sleep(*delay).await;
@@ -26,10 +29,10 @@ fn doc_block_line_45() {
     }
 }
 
-// line 70: compile-only (no_run)
+// line 75: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_70() {
+fn doc_block_line_75() {
     use finance_query::FinanceError;
 
     fn is_connect_failure(error: &FinanceError) -> bool {
@@ -42,10 +45,10 @@ fn doc_block_line_70() {
     }
 }
 
-// line 190: compile-only (no_run)
+// line 201: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_190() {
+fn doc_block_line_201() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -67,10 +70,10 @@ fn doc_block_line_190() {
     }
 }
 
-// line 216
+// line 227
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_216() {
+fn doc_block_line_227() {
     use finance_query::{FinanceError, Operation, Provider};
 
     let error = FinanceError::NotSupported {

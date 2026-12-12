@@ -69,17 +69,21 @@ impl FundPerformance {
     pub fn with_percent_units(self) -> Self {
         Self {
             performance_overview: self.performance_overview.map(|o| PerformanceOverview {
-                ytd_return_pct: o.ytd_return_pct.map(FormattedValue::fraction_to_percent),
-                five_yr_avg_return_pct: o
-                    .five_yr_avg_return_pct
+                ytd_return_percent: o
+                    .ytd_return_percent
+                    .map(FormattedValue::fraction_to_percent),
+                five_yr_avg_return_percent: o
+                    .five_yr_avg_return_percent
                     .map(FormattedValue::fraction_to_percent),
                 ..o
             }),
             performance_overview_cat: self.performance_overview_cat.map(|o| {
                 PerformanceOverviewCat {
-                    ytd_return_pct: o.ytd_return_pct.map(FormattedValue::fraction_to_percent),
-                    five_yr_avg_return_pct: o
-                        .five_yr_avg_return_pct
+                    ytd_return_percent: o
+                        .ytd_return_percent
+                        .map(FormattedValue::fraction_to_percent),
+                    five_yr_avg_return_percent: o
+                        .five_yr_avg_return_percent
                         .map(FormattedValue::fraction_to_percent),
                     ..o
                 }
@@ -102,12 +106,12 @@ pub struct PerformanceOverview {
     pub as_of_date: Option<FormattedValue<i64>>,
 
     /// Year-to-date return, in percent
-    #[serde(default)]
-    pub ytd_return_pct: Option<FormattedValue<f64>>,
+    #[serde(default, alias = "ytdReturnPct")]
+    pub ytd_return_percent: Option<FormattedValue<f64>>,
 
     /// 5-year average return, in percent
-    #[serde(default)]
-    pub five_yr_avg_return_pct: Option<FormattedValue<f64>>,
+    #[serde(default, alias = "fiveYrAvgReturnPct")]
+    pub five_yr_avg_return_percent: Option<FormattedValue<f64>>,
 
     /// 1-year total return
     #[serde(default)]
@@ -126,12 +130,12 @@ pub struct PerformanceOverview {
 #[non_exhaustive]
 pub struct PerformanceOverviewCat {
     /// Year-to-date return, in percent (category average)
-    #[serde(default)]
-    pub ytd_return_pct: Option<FormattedValue<f64>>,
+    #[serde(default, alias = "ytdReturnPct")]
+    pub ytd_return_percent: Option<FormattedValue<f64>>,
 
     /// 5-year average return, in percent (category average)
-    #[serde(default)]
-    pub five_yr_avg_return_pct: Option<FormattedValue<f64>>,
+    #[serde(default, alias = "fiveYrAvgReturnPct")]
+    pub five_yr_avg_return_percent: Option<FormattedValue<f64>>,
 
     /// 1-year total return (category average)
     #[serde(default)]

@@ -1,3 +1,4 @@
+use finance_query_base::error::Result;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,7 +7,7 @@ use finance_query_base::support::streaming::book::OrderBookUpdate;
 use finance_query_base::support::streaming::handle::{
     RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle,
 };
-use finance_query_base::support::streaming::source::{ReconnectConfig, StreamResult};
+use finance_query_base::support::streaming::source::ReconnectConfig;
 
 /// Channel capacity — book updates are large but less frequent than prints.
 const CHANNEL_CAPACITY: usize = 1024;
@@ -50,7 +51,7 @@ impl DepthStream {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn subscribe<S, I>(pairs: I) -> StreamResult<Self>
+    pub async fn subscribe<S, I>(pairs: I) -> Result<Self>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -87,7 +88,7 @@ impl DepthStreamBuilder {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn build(self) -> StreamResult<DepthStream> {
+    pub async fn build(self) -> Result<DepthStream> {
         let reconnect =
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);
         Ok(DepthStream {

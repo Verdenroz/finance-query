@@ -173,7 +173,7 @@ fn doc_block_line_204() {
         }
 
         let rsi_21 = spx
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = spx.risk(Interval::OneDay, TimeRange::OneYear).await?;

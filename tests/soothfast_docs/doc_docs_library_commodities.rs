@@ -128,7 +128,7 @@ fn doc_block_line_142() {
         }
 
         let rsi_21 = gold
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = gold.risk(Interval::OneDay, TimeRange::OneYear).await?;

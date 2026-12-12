@@ -7,6 +7,7 @@ use super::signal::Signal;
 /// Position direction
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PositionSide {
     /// Long position (profit when price rises)
     Long,
@@ -17,8 +18,8 @@ pub enum PositionSide {
 impl PositionSide {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Long => "LONG",
-            Self::Short => "SHORT",
+            Self::Long => "long",
+            Self::Short => "short",
         }
     }
 }
@@ -1068,5 +1069,14 @@ mod tests {
         let proceeds = partial.exit_value() + final_trade.exit_value();
 
         assert!(((partial.pnl + final_trade.pnl) - (proceeds - outlay)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn side_serializes_snake_case() {
+        assert_eq!(
+            serde_json::to_value(PositionSide::Short).unwrap(),
+            serde_json::json!("short")
+        );
+        assert_eq!(PositionSide::Long.to_string(), "long");
     }
 }

@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
 
-Access 42 technical indicators and 20 candlestick patterns calculated from historical price data.
+Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 45 variants, and the summary reports 57 values, some of them composites such as MACD or Bollinger Bands.
 
 ## Enable Feature
 
@@ -40,9 +40,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Three Ways to Calculate Indicators
+## Four Ways to Calculate Indicators
 
-Finance Query has three ways to calculate indicators, each for a different use case:
+Finance Query has four ways to calculate indicators, each for a different use case:
 
 !!! tip "Decision Matrix"
 
@@ -50,6 +50,7 @@ Finance Query has three ways to calculate indicators, each for a different use c
     |----------|----------|----------------|-------------|---------|
     | Summary API | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
     | Chart Methods | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
+    | `Ticker::indicator` | One indicator of any kind, custom parameters | ✓ Yes | Automatic | ✗ No |
     | Direct Functions | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
 
 
@@ -86,7 +87,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     // Calculate indicators with custom periods
-    let sma_15 = chart.sma(15);           // Custom period: 15
+    let sma_15 = chart.sma(15)?;           // Custom period: 15
     let rsi_21 = chart.rsi(21)?;          // Custom period: 21
     let macd = chart.macd(12, 26, 9)?;    // Custom MACD parameters
 
@@ -100,6 +101,61 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+`Chart` has a method for `sma`, `ema`, `rsi`, `macd`, `bollinger_bands` and `atr`, plus `patterns`, the pivot, Heikin-Ashi, ZigZag and Fibonacci helpers, and `custom` for your own `CustomIndicator`. `sma` and `ema` return an error for a zero period. Any other indicator goes through `Ticker::indicator`.
+
+`Chart::custom` runs a `CustomIndicator` over the chart's candles. A single series comes back as `output.primary()`, and a multi-output indicator built with `IndicatorOutput::multi` exposes each series through `output.output("name")`:
+
+```rust no_run feature=indicators
+use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+use finance_query::{Interval, Ticker, TimeRange};
+
+struct HighLowRange;
+
+impl CustomIndicator for HighLowRange {
+    fn key(&self) -> String {
+        "high_low_range".to_string()
+    }
+
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let range = input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>();
+        Ok(range.into())
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
+    let output = chart.custom(&HighLowRange)?;
+    println!("{:?}", output.primary().and_then(|series| series.last()));
+    Ok(())
+}
+```
+
+### 4. A Single Indicator with `Ticker::indicator`
+
+`Ticker::indicator` computes one `Indicator` over a chart it fetches itself and returns an `IndicatorResult`. Build the `Indicator` with its constructor, such as `Indicator::sma(20)` or `Indicator::macd(12, 26, 9)`:
+
+```rust no_run feature=indicators
+use finance_query::indicators::{Indicator, IndicatorResult};
+use finance_query::{Interval, Ticker, TimeRange};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let result = ticker
+        .indicator(Indicator::macd(12, 26, 9), Interval::OneDay, TimeRange::ThreeMonths)
+        .await?;
+
+    if let IndicatorResult::Macd(macd) = result {
+        println!("{:?}", macd.histogram.last());
+    }
+    Ok(())
+}
+```
+
+The result is not cached; the underlying chart is.
 
 ### 3. Direct Indicator Functions
 
@@ -115,7 +171,7 @@ let closes: Vec<f64> = (0..300)
     .collect();
 
 // Calculate indicators directly
-let sma_25 = sma(&closes, 25); // Returns Vec<Option<f64>>
+let sma_25 = sma(&closes, 25).unwrap(); // Returns Result<Vec<Option<f64>>>
 let rsi_10 = rsi(&closes, 10).unwrap(); // Returns Result<Vec<Option<f64>>>
 let macd_result = macd(&closes, 12, 26, 9).unwrap(); // Returns Result<MacdResult>
 
@@ -128,7 +184,7 @@ if let Some(&last_rsi) = rsi_10.last().and_then(|v| v.as_ref()) {
 }
 
 // MACD returns a struct with three series
-if let Some(&last_macd) = macd_result.macd_line.last().and_then(|v| v.as_ref()) {
+if let Some(&last_macd) = macd_result.line.last().and_then(|v| v.as_ref()) {
     println!("MACD Line: {:.4}", last_macd);
 }
 ```
@@ -142,7 +198,7 @@ MACD Line: -2.1479
 
 Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::BollingerBands
+```rust capture-output feature=indicators covers=finance_query::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
 // Synthetic OHLC series — with live data: chart.close_prices() etc.
@@ -152,7 +208,7 @@ let closes: Vec<f64> = (0..300)
 let highs: Vec<f64> = closes.iter().map(|c| c + 1.0).collect();
 let lows: Vec<f64> = closes.iter().map(|c| c - 1.0).collect();
 
-// Bollinger Bands - returns BollingerBands struct
+// Bollinger Bands - returns BollingerBandsResult struct
 let bb = bollinger_bands(&closes, 20, 2.0).unwrap();
 assert_eq!(bb.upper.len(), closes.len());
 if let (Some(upper), Some(middle), Some(lower)) = (
@@ -179,8 +235,8 @@ if let (Some(k), Some(d)) = (
 // MACD - returns MacdResult struct
 let macd_data = macd(&closes, 12, 26, 9).unwrap();
 if let (Some(line), Some(signal), Some(hist)) = (
-    macd_data.macd_line.last().copied().flatten(),
-    macd_data.signal_line.last().copied().flatten(),
+    macd_data.line.last().copied().flatten(),
+    macd_data.signal.last().copied().flatten(),
     macd_data.histogram.last().copied().flatten(),
 ) {
     println!(
@@ -201,14 +257,14 @@ MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 Direct indicator functions return these result types:
 
 <!-- soothfast:bind finance_query::MacdResult -->
-<!-- soothfast:bind finance_query::BollingerBands -->
+<!-- soothfast:bind finance_query::BollingerBandsResult -->
 
 - Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
-- MACD: `MacdResult { macd_line, signal_line, histogram }`
-- Bollinger Bands: `BollingerBands { upper, middle, lower }`
+- MACD: `MacdResult { line, signal, histogram }`
+- Bollinger Bands: `BollingerBandsResult { upper, middle, lower }`
 - Stochastic: `StochasticResult { k, d }`
-- Aroon: `AroonResult { aroon_up, aroon_down }`
-- SuperTrend: `SuperTrendResult { value, is_uptrend }`
+- Aroon: `AroonResult { up, down }`
+- SuperTrend: `SupertrendResult { value, is_uptrend }`
 - Ichimoku: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
 - Keltner Channels: `KeltnerChannelsResult { upper, middle, lower }`
 - Donchian Channels: `DonchianChannelsResult { upper, middle, lower }`
@@ -220,7 +276,7 @@ Direct indicator functions return these result types:
 
 ## Available Indicators
 
-All indicators return `Option<T>`, which is `None` when there is insufficient data to calculate.
+The summary reports each indicator as an `Option`, which is `None` when there is insufficient data to calculate. The direct functions, the chart methods and `Ticker::indicator` return a full series instead, with `None` in every slot before the indicator is defined.
 
 ### Moving Averages
 
@@ -297,6 +353,16 @@ Analyze volume patterns and accumulation/distribution.
 - `accumulation_distribution` - Accumulation/Distribution Line
 - `vwap` - Volume Weighted Average Price
 - `balance_of_power` - Balance of Power
+
+### Price Structure
+
+Support levels, swing points and transformed candles.
+
+- `pivot_points` - Classic pivot, resistance and support levels
+- `fibonacci_pivot_points` - Pivot points on Fibonacci ratios
+- `heikin_ashi` - The latest Heikin-Ashi candle
+- `zigzag_last_pivot` - The latest confirmed ZigZag swing point (5% reversal)
+- `fibonacci_retracement_50` - Fibonacci retracement levels over a 50-bar window
 
 ## Candlestick Patterns
 
@@ -503,7 +569,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // MACD (compound - MacdData struct)
     if let Some(macd) = indicators.macd {
-        if let Some(line) = macd.macd {
+        if let Some(line) = macd.line {
             println!("MACD Line: {:.4}", line);
         }
         if let Some(signal) = macd.signal {
@@ -539,10 +605,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Aroon (AroonData struct)
     if let Some(aroon) = indicators.aroon {
-        if let Some(up) = aroon.aroon_up {
+        if let Some(up) = aroon.up {
             println!("Aroon Up: {:.2}", up);
         }
-        if let Some(down) = aroon.aroon_down {
+        if let Some(down) = aroon.down {
             println!("Aroon Down: {:.2}", down);
         }
     }
@@ -659,7 +725,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     if let Some(macd) = indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         if line > signal {
             println!("Bullish MACD crossover");
@@ -680,8 +746,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Pattern match on `Option<T>` before using indicator values
     - Indicators need a minimum number of data points to calculate:
         - Most 14-period indicators need 14+ candles
-        - MACD needs ~26+ candles (slow EMA period)
-        - Ichimoku needs ~26+ candles
+        - MACD needs 35 candles (26 for the slow EMA, then 9 for the signal)
+        - Ichimoku needs 52 candles (the Senkou Span B period)
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
         - With insufficient data, the indicator returns `None`
@@ -700,18 +766,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
             // Oversold - check other indicators from same result
             if let Some(macd) = &indicators.macd
-                && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+                && let (Some(line), Some(signal)) = (macd.line, macd.signal)
                 && line > signal
             {
                 println!("Potential buy: RSI oversold + MACD bullish");
             }
         }
 
-        // Less efficient: Multiple calls recalculate all indicators
+        // Repeated calls hit the cache, but each one clones the whole summary
         let rsi_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
         if let Some(rsi) = rsi_result.rsi_14 { /* ... */ }
         let macd_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
-        // Still wastes CPU recalculating all indicators
         Ok(())
     }
     ```

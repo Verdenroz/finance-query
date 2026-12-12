@@ -130,6 +130,20 @@ impl std::str::FromStr for TimeRange {
     }
 }
 
+crate::impl_frame_enum!(TimeRange {
+    OneDay => "1d",
+    FiveDays => "5d",
+    OneMonth => "1mo",
+    ThreeMonths => "3mo",
+    SixMonths => "6mo",
+    OneYear => "1y",
+    TwoYears => "2y",
+    FiveYears => "5y",
+    TenYears => "10y",
+    YearToDate => "ytd",
+    Max => "max",
+});
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -38,6 +38,8 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 <!-- /soothfast:bind -->
 
+`AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and `Server` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
+
 ## Checking Error Types
 
 Match on the variant to react to specific failures. This example runs as a real test and needs no network:
@@ -46,10 +48,13 @@ Match on the variant to react to specific failures. This example runs as a real 
 use finance_query::FinanceError;
 use std::time::Duration;
 
-let error = FinanceError::RateLimited { retry_after: Some(Duration::from_secs(2)) };
+let error = FinanceError::RateLimited {
+    provider: None,
+    retry_after: Some(Duration::from_secs(2)),
+};
 
 match &error {
-    FinanceError::RateLimited { retry_after } => {
+    FinanceError::RateLimited { retry_after, .. } => {
         if let Some(delay) = retry_after {
             // In async code, back off before retrying:
             // tokio::time::sleep(*delay).await;
@@ -97,6 +102,7 @@ fn retry_delay(error: &FinanceError) -> std::time::Duration {
 }
 
 let rate_limited = FinanceError::RateLimited {
+    provider: None,
     retry_after: Some(std::time::Duration::from_secs(10)),
 };
 println!("attempt 1 retriable: {}", should_retry(&rate_limited, 1));
@@ -119,16 +125,20 @@ The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`,
 ## Error Categorization
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
-Use `category()` for logging and metrics: every variant maps to one of nine
+Use `category()` for logging and metrics: every variant maps to one of ten
 `ErrorCategory` values: `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
-`Validation`, `Parsing`, `Provider`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
+`Validation`, `Parsing`, `Provider`, `Network` and `Other`. `Network` covers `Http`,
+`Network`, `Stream` and `Io`. `ErrorCategory` is `#[non_exhaustive]`, so
 a `match` on it needs a wildcard arm.
 <!-- /soothfast:bind -->
 
 ```rust capture-output covers=finance_query::error::ErrorCategory
 use finance_query::{ErrorCategory, FinanceError};
 
-let error = FinanceError::RateLimited { retry_after: None };
+let error = FinanceError::RateLimited {
+    provider: None,
+    retry_after: None,
+};
 
 let log_line = match error.category() {
     ErrorCategory::Auth => "warn: auth failure",
@@ -138,6 +148,7 @@ let log_line = match error.category() {
     ErrorCategory::NotFound => "info: symbol not found",
     ErrorCategory::Validation => "warn: invalid input",
     ErrorCategory::Parsing => "error: parse failure",
+    ErrorCategory::Network => "warn: network failure",
     ErrorCategory::Other => "error: unclassified failure",
     _ => "error: unrecognised category",
 };
@@ -185,7 +196,7 @@ context: from batch quote fetch
 
 ## Batch Response Errors
 
-When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`. Each entry is a `SymbolError` with the failure's `category` (an `ErrorCategory`) and its `message`; it implements `Display` as the message:
+When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`. Each entry is a `SymbolError` with the failure's `category` (an `ErrorCategory`) and its `message`; it implements `Display` as the message. In JSON the category is the snake_case name, such as `rate_limit` or `network`:
 
 ```rust no_run
 use finance_query::Tickers;

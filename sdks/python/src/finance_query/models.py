@@ -575,11 +575,6 @@ class GqlCustomScreenerResults:
     size: int
     skipped: int
     total: int
-    page_info: GqlPageInfo | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2591,7 +2586,7 @@ class GqlScreenerField:
     """A field a custom screener accepts."""
 
     description: str
-    kind: str
+    kind: GqlScreenerFieldKind
     name: str
     operators: list[str]
     values: list[str]
@@ -2604,7 +2599,7 @@ class GqlScreenerFields:
 
     fields: list[GqlScreenerField]
     max_size: int
-    quote_type: str
+    quote_type: GqlScreenerQuoteType
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "max_size": "maxSize",
@@ -3770,6 +3765,10 @@ GqlEventKind = typing.Annotated[GqlEarningsEvent | GqlExDividendEvent | GqlDivid
 GqlFormattedValue = int | float | str | GqlFormattedObject | typing.Any
 
 GqlMarketCalendarDetail = typing.Annotated[GqlMarketEarningsDetail | GqlMarketIpoDetail | GqlMarketDividendDetail | GqlMarketSplitDetail | GqlMarketHolidayDetail | GqlMarketEconomicDetail | GqlMarketUnknownDetail, _Tagged("__typename", ("GqlMarketEarningsDetail", GqlMarketEarningsDetail), ("GqlMarketIpoDetail", GqlMarketIpoDetail), ("GqlMarketDividendDetail", GqlMarketDividendDetail), ("GqlMarketSplitDetail", GqlMarketSplitDetail), ("GqlMarketHolidayDetail", GqlMarketHolidayDetail), ("GqlMarketEconomicDetail", GqlMarketEconomicDetail), ("GqlMarketUnknownDetail", GqlMarketUnknownDetail))]
+
+GqlScreenerFieldKind = typing.Literal["numeric", "categorical"]
+
+GqlScreenerQuoteType = typing.Literal["equity", "mutualfund"]
 
 HolderType = typing.Literal["major", "institutional", "mutualfund", "insider-transactions", "insider-purchases", "insider-roster"]
 

@@ -74,7 +74,7 @@ fn doc_block_line_134() {
         // Fetch multiple symbols efficiently
         let tickers = Tickers::builder(vec!["AAPL", "MSFT", "GOOGL"]).logo().build().await?;
         let quotes = tickers.quotes().await?; // fetch quotes with logos if available
-        let sparks = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+        let sparks = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
         Ok(())
     }
 }
@@ -83,13 +83,13 @@ fn doc_block_line_134() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_151() {
-    use finance_query::{finance, Screener, SearchOptions};
+    use finance_query::{Screener, ScreenerOptions, SearchOptions, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Search, screeners, trending stocks
         let results = finance::search("Tesla", &SearchOptions::default()).await?;
-        let actives = finance::screener(Screener::MostActives, 25).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
         let trending = finance::trending(None).await?;
         Ok(())
     }
@@ -122,7 +122,7 @@ fn doc_block_line_188() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // 42 indicators: RSI, MACD, Bollinger Bands, etc.
+        // 57 indicator values: RSI, MACD, Bollinger Bands, etc.
         let ticker = Ticker::new("AAPL").await?;
         let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 

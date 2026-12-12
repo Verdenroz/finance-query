@@ -34,7 +34,7 @@ pub async fn get_transcript(
             cache::is_market_open(),
             || async move {
                 let mut response =
-                    finance::earnings_transcript(&symbol, quarter.as_deref(), year).await?;
+                    finance::yahoo_transcript(&symbol, quarter.as_deref(), year).await?;
                 super::translate(&mut response, lang.as_deref()).await?;
                 serde_json::to_value(&response).map_err(|e| Box::new(e) as ServiceError)
             },
@@ -45,7 +45,7 @@ pub async fn get_transcript(
 pub async fn get_transcripts(
     cache: &Cache,
     symbol: &str,
-    limit: Option<usize>,
+    limit: Option<u32>,
     lang: Option<&str>,
 ) -> ServiceResult {
     let limit_str = limit
@@ -64,7 +64,7 @@ pub async fn get_transcripts(
             cache::ttl::EARNINGS_LIST,
             cache::is_market_open(),
             || async move {
-                let mut transcripts = finance::earnings_transcripts(&symbol, limit).await?;
+                let mut transcripts = finance::yahoo_transcripts(&symbol, limit).await?;
                 super::translate(&mut transcripts, lang.as_deref()).await?;
                 serde_json::to_value(&transcripts).map_err(|e| Box::new(e) as ServiceError)
             },

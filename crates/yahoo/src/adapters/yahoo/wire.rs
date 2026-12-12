@@ -4,6 +4,7 @@ use finance_query_base::init;
 use finance_query_base::models::chart::spark::Spark;
 use finance_query_base::models::chart::{ChartMeta, result::ChartResult};
 use finance_query_base::models::corporate::recommendation::result::RecommendationResult;
+use finance_query_base::{Interval, TimeRange};
 use serde::{Deserialize, Serialize};
 
 /// Response wrapper for chart endpoint
@@ -143,7 +144,11 @@ impl SparkResponse {
 
 impl SparkSymbolResult {
     /// Builds the public [`Spark`], pairing each timestamp with its close.
-    pub fn into_spark(&self, interval: Option<String>, range: Option<String>) -> Option<Spark> {
+    pub fn into_spark(
+        &self,
+        interval: Option<Interval>,
+        range: Option<TimeRange>,
+    ) -> Option<Spark> {
         let data = self.response.first()?;
 
         let prices = data

@@ -7,6 +7,7 @@ use crate::cache::{self, Cache};
 use finance_query::finance::{self, CustomScreenerField};
 use finance_query::{
     EquityField, FinanceError, FundField, ScreenerFieldInfo, ScreenerQuery, ScreenerQuoteType,
+    SortOrder,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -44,6 +45,31 @@ fn quote_type_of(raw: Option<&str>) -> Result<ScreenerQuoteType, ServiceError> {
     })
 }
 
+/// Spells a quote type the way the GraphQL enum does; input the library cannot parse passes
+/// through so GraphQL rejects it.
+pub fn gql_quote_type(raw: Option<String>) -> Option<String> {
+    raw.map(|raw| {
+        raw.parse::<ScreenerQuoteType>()
+            .map_or(raw, |kind| kind.as_str().to_string())
+    })
+}
+
+/// Spells a sort order the way the GraphQL enum does, like [`gql_quote_type`].
+pub fn gql_sort(sort: Option<Value>) -> Option<Value> {
+    sort.map(|sort| {
+        let order = sort
+            .get("order")
+            .and_then(|order| serde_json::from_value::<SortOrder>(order.clone()).ok());
+        match (order, sort) {
+            (Some(order), Value::Object(mut fields)) => {
+                fields.insert("order".to_string(), order.as_str().into());
+                Value::Object(fields)
+            }
+            (_, sort) => sort,
+        }
+    })
+}
+
 /// Cache key of a validated query: its canonical serialization, so equal queries share an entry.
 pub fn cache_key<F: CustomScreenerField>(query: &ScreenerQuery<F>) -> String {
     let canonical = serde_json::to_string(query).unwrap_or_default();
@@ -71,8 +97,12 @@ pub async fn custom_screener(cache: &Cache, spec: CustomScreenerSpec) -> Service
     let mut query = serde_json::to_value(&spec)?;
     query["quoteType"] = kind.as_str().into();
     match kind {
+        ScreenerQuoteType::Equity => run::<EquityField>(cache, query).await,
         ScreenerQuoteType::MutualFund => run::<FundField>(cache, query).await,
-        _ => run::<EquityField>(cache, query).await,
+        other => Err(invalid(format!(
+            "quote type {} has no custom screener",
+            other.as_str()
+        ))),
     }
 }
 

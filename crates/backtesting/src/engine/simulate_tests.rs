@@ -166,7 +166,7 @@ impl Strategy for LimitEntryTrailing {
         "limit-entry-trailing"
     }
 
-    fn required_indicators(&self) -> Vec<(String, finance_query_types::indicators::Indicator)> {
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
         vec![]
     }
 
@@ -609,7 +609,7 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         fn name(&self) -> &str {
             "ExitThenBuyLimit"
         }
-        fn required_indicators(&self) -> Vec<(String, finance_query_types::indicators::Indicator)> {
+        fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
             vec![]
         }
         fn on_candle(&self, ctx: &StrategyContext) -> Signal {

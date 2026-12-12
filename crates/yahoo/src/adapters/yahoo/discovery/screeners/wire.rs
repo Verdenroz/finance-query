@@ -4,7 +4,7 @@ use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::discovery::screeners::{
     EquityCategoryCondition, EquityField, FundCategoryCondition, FundField, ScreenerCategory,
     ScreenerComparison, ScreenerField, ScreenerFilter, ScreenerFundCategory, ScreenerQuery,
-    ScreenerQuoteType, SortOrder,
+    SortOrder,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -12,6 +12,9 @@ use serde_json::Value;
 /// A screener field with Yahoo request and response keys.
 #[doc(hidden)]
 pub trait WireField: ScreenerField {
+    /// The `quoteType` Yahoo names this screener by.
+    const WIRE_QUOTE_TYPE: &'static str;
+
     /// Columns every query requests so rows can be mapped into quotes.
     const BASE_COLUMNS: &'static [&'static str];
 
@@ -39,6 +42,8 @@ macro_rules! wire_keys {
 }
 
 impl WireField for EquityField {
+    const WIRE_QUOTE_TYPE: &'static str = "EQUITY";
+
     const BASE_COLUMNS: &'static [&'static str] = &[
         "ticker",
         "companyshortname",
@@ -189,6 +194,8 @@ fn fund_category_value(category: ScreenerFundCategory) -> String {
 }
 
 impl WireField for FundField {
+    const WIRE_QUOTE_TYPE: &'static str = "MUTUALFUND";
+
     const BASE_COLUMNS: &'static [&'static str] = &[
         "ticker",
         "companyshortname",
@@ -303,10 +310,7 @@ impl WireQuery {
                 operator: "and",
                 operands,
             },
-            quote_type: match F::QUOTE_TYPE {
-                ScreenerQuoteType::MutualFund => "MUTUALFUND",
-                _ => "EQUITY",
-            },
+            quote_type: F::WIRE_QUOTE_TYPE,
         }
     }
 
@@ -345,25 +349,26 @@ impl WireQuery {
 
     /// Translates a typed query, or fails when a field has no Yahoo key.
     pub(crate) fn from_query<F: WireField>(query: &ScreenerQuery<F>) -> Result<Self> {
-        let sort_field = request_key(query.sort_field)?;
+        let sort_field = request_key(query.sort_field())?;
         let mut include_fields = F::BASE_COLUMNS.to_vec();
-        for column in &query.columns {
+        for column in query.requested_columns() {
             let key = request_key(*column)?;
             if !include_fields.contains(&key) {
                 include_fields.push(key);
             }
         }
-        let operands = match &query.filter {
+        let operands = match query.conditions() {
             None => Vec::new(),
-            Some(ScreenerFilter::And(children)) => {
-                children.iter().map(operand).collect::<Result<_>>()?
-            }
+            Some(ScreenerFilter::And(children)) => nonempty("and", children)?
+                .iter()
+                .map(operand)
+                .collect::<Result<_>>()?,
             Some(other) => vec![operand(other)?],
         };
         Ok(Self {
-            size: query.size,
-            offset: query.offset,
-            sort_type: match query.sort_order {
+            size: query.page_size(),
+            offset: query.page_offset(),
+            sort_type: match query.sort_order() {
                 SortOrder::Ascending => "ASC",
                 _ => "DESC",
             },
@@ -373,10 +378,37 @@ impl WireQuery {
     }
 }
 
+fn invalid(param: &str, reason: &str) -> FinanceError {
+    FinanceError::InvalidParameter {
+        param: param.to_string(),
+        reason: reason.to_string(),
+    }
+}
+
+fn nonempty<'a, F: WireField>(
+    kind: &str,
+    children: &'a [ScreenerFilter<F>],
+) -> Result<&'a [ScreenerFilter<F>]> {
+    if children.is_empty() {
+        return Err(invalid(
+            "filter",
+            &format!("\"{kind}\" needs at least one condition"),
+        ));
+    }
+    Ok(children)
+}
+
+fn finite(field: &str, value: f64) -> Result<f64> {
+    if value.is_finite() {
+        return Ok(value);
+    }
+    Err(invalid(field, "operands must be finite numbers"))
+}
+
 fn operand<F: WireField>(filter: &ScreenerFilter<F>) -> Result<Operand> {
     match filter {
-        ScreenerFilter::And(children) => group("and", children),
-        ScreenerFilter::Or(children) => group("or", children),
+        ScreenerFilter::And(children) => group("and", nonempty("and", children)?),
+        ScreenerFilter::Or(children) => group("or", nonempty("or", children)?),
         ScreenerFilter::Compare { field, op, value } => {
             let operator = match op {
                 ScreenerComparison::Gt => "gt",
@@ -388,14 +420,20 @@ fn operand<F: WireField>(filter: &ScreenerFilter<F>) -> Result<Operand> {
             Ok(condition(
                 operator,
                 request_key(*field)?,
-                vec![(*value).into()],
+                vec![finite(field.name(), *value)?.into()],
             ))
         }
-        ScreenerFilter::Between { field, low, high } => Ok(condition(
-            "btwn",
-            request_key(*field)?,
-            vec![(*low).into(), (*high).into()],
-        )),
+        ScreenerFilter::Between { field, low, high } => {
+            let (low, high) = (finite(field.name(), *low)?, finite(field.name(), *high)?);
+            if high < low {
+                return Err(invalid(field.name(), "\"between\" needs low <= high"));
+            }
+            Ok(condition(
+                "btwn",
+                request_key(*field)?,
+                vec![low.into(), high.into()],
+            ))
+        }
         ScreenerFilter::Category(category) => {
             let (key, values) = F::category(category)?;
             let mut matches: Vec<Operand> = values.into_iter().map(|v| equals(key, v)).collect();
@@ -429,8 +467,9 @@ fn group<F: WireField>(operator: &'static str, children: &[ScreenerFilter<F>]) -
 mod tests {
     use super::*;
     use finance_query_base::models::discovery::screeners::{
-        EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector,
-        FundCategory, FundScreenerQuery, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup,
+        EquityFilter, EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery,
+        EquitySector, FundCategory, FundScreenerQuery, ScreenerFilter, ScreenerFundCategory,
+        ScreenerPeerGroup,
     };
     use finance_query_types::constants::sectors::Sector;
     use finance_query_types::constants::{Region, industries::Industry};
@@ -550,6 +589,7 @@ mod tests {
     fn nested_query_serializes_to_yahoo_body() {
         let query = EquityScreenerQuery::new()
             .size(10)
+            .unwrap()
             .sort_by(EquityField::PeRatio, SortOrder::Ascending)
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(
@@ -597,6 +637,28 @@ mod tests {
     fn empty_any_of_is_rejected() {
         let query = EquityScreenerQuery::new().filter(EquitySector.any_of([]));
         assert!(WireQuery::from_query(&query).is_err());
+    }
+
+    #[test]
+    fn invalid_filters_are_rejected_when_the_query_runs() {
+        let filters = [
+            EquityFilter::all([]),
+            EquityFilter::any([]),
+            EquityFilter::all([EquityFilter::any([])]),
+            EquityField::Beta.gt(f64::NAN),
+            EquityField::Beta.lt(f64::INFINITY),
+            EquityField::Beta.between(2.0, 1.0),
+        ];
+        for filter in filters {
+            let query = EquityScreenerQuery::new().filter(filter);
+            assert!(
+                matches!(
+                    WireQuery::from_query(&query),
+                    Err(FinanceError::InvalidParameter { .. })
+                ),
+                "{query:?}"
+            );
+        }
     }
 
     #[test]

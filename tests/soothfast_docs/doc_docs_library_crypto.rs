@@ -113,7 +113,7 @@ fn doc_block_line_223() {
         }
 
         let rsi_21 = btc
-            .indicator(Indicator::Rsi(21), "usd", Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), "usd", Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = btc.risk("usd", Interval::OneDay, TimeRange::OneYear).await?;

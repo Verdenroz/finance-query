@@ -1,7 +1,7 @@
 //! Pages of custom screener results.
 
-use super::categories::EquitySector;
-use super::fields::{EquityField, ScreenerField};
+use super::categories::{ScreenerCategoryField, parse_value};
+use super::fields::ScreenerField;
 use super::query::ScreenerQuery;
 use super::quote::ScreenerQuote;
 use crate::models::quote::FormattedValue;
@@ -17,19 +17,31 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "camelCase", bound(serialize = "", deserialize = ""))]
 #[non_exhaustive]
 pub struct ScreenerRow<F: ScreenerField> {
-    /// Quote fields every screener row carries.
-    pub quote: ScreenerQuote,
-    /// Requested columns by wire name; a column Yahoo had no value for is absent.
+    quote: ScreenerQuote,
     #[serde(default)]
-    pub values: BTreeMap<String, FormattedValue<f64>>,
-    /// Categorical fields of the row by wire name, such as `sector`.
+    values: BTreeMap<String, FormattedValue<f64>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub categories: BTreeMap<String, String>,
+    categories: BTreeMap<String, String>,
     #[serde(skip)]
     marker: std::marker::PhantomData<F>,
 }
 
 impl<F: ScreenerField> ScreenerRow<F> {
+    /// Quote fields every screener row carries.
+    pub fn quote(&self) -> &ScreenerQuote {
+        &self.quote
+    }
+
+    /// Requested columns by wire name; a column Yahoo had no value for is absent.
+    pub fn values(&self) -> &BTreeMap<String, FormattedValue<f64>> {
+        &self.values
+    }
+
+    /// Categorical fields of the row by wire name, such as `sector`.
+    pub fn categories(&self) -> &BTreeMap<String, String> {
+        &self.categories
+    }
+
     /// Raw value of a requested column, or `None` when the row has none.
     pub fn get(&self, field: F) -> Option<f64> {
         self.values.get(field.name()).and_then(|v| v.raw)
@@ -39,12 +51,18 @@ impl<F: ScreenerField> ScreenerRow<F> {
     pub fn formatted(&self, field: F) -> Option<&str> {
         self.values.get(field.name()).and_then(|v| v.fmt.as_deref())
     }
-}
 
-impl ScreenerRow<EquityField> {
-    /// Sector of the company, when Yahoo reported one.
-    pub fn category(&self, _field: EquitySector) -> Option<&str> {
-        self.categories.get("sector").map(String::as_str)
+    /// Value of a categorical field, such as `row.category(EquitySector)`.
+    ///
+    /// `None` when Yahoo reported no value, or one this library has no variant for;
+    /// [`category_str`](Self::category_str) returns the raw string.
+    pub fn category<C: ScreenerCategoryField<Field = F>>(&self, field: C) -> Option<C::Value> {
+        parse_value(self.category_str(field)?)
+    }
+
+    /// Raw string Yahoo reported for a categorical field.
+    pub fn category_str<C: ScreenerCategoryField<Field = F>>(&self, _field: C) -> Option<&str> {
+        self.categories.get(C::NAME).map(String::as_str)
     }
 }
 
@@ -90,11 +108,24 @@ impl<F: ScreenerField> ScreenerQuery<F> {
 }
 
 #[cfg(feature = "dataframe")]
+fn snake_case(name: &str) -> String {
+    name.chars().fold(String::new(), |mut out, c| {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+        }
+        out.push(c.to_ascii_lowercase());
+        out
+    })
+}
+
+#[cfg(feature = "dataframe")]
 impl<F: ScreenerField> CustomScreenerResults<F> {
     /// Converts the rows to a polars DataFrame.
     ///
-    /// One row per match with the quote columns, then one `f64` column per requested field.
-    /// A requested field whose name matches a quote column is left to that column.
+    /// One row per match with the quote columns, then one snake_case `f64` column per
+    /// requested field and one `String` column per categorical field the rows carry. A requested
+    /// field replaces a quote column of the same name, such as `market_cap`; a categorical
+    /// column that matches one, such as `exchange`, is left to the quote column.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use ::polars::prelude::*;
 
@@ -102,12 +133,24 @@ impl<F: ScreenerField> CustomScreenerResults<F> {
         let mut df = ScreenerQuote::vec_to_dataframe(&quotes)?;
         for field in F::all() {
             let name = field.name();
-            let present = self.rows.iter().any(|r| r.values.contains_key(name));
-            if !present || df.get_column_names().iter().any(|c| c.as_str() == name) {
+            if self.rows.iter().any(|r| r.values.contains_key(name)) {
+                let values: Vec<Option<f64>> = self.rows.iter().map(|r| r.get(*field)).collect();
+                df.with_column(Column::from(Series::new(snake_case(name).into(), values)))?;
+            }
+        }
+        let names: std::collections::BTreeSet<&String> =
+            self.rows.iter().flat_map(|r| r.categories.keys()).collect();
+        for name in names {
+            let values: Vec<Option<&str>> = self
+                .rows
+                .iter()
+                .map(|r| r.categories.get(name).map(String::as_str))
+                .collect();
+            let column = snake_case(name);
+            if df.get_column_names().iter().any(|c| c.as_str() == column) {
                 continue;
             }
-            let values: Vec<Option<f64>> = self.rows.iter().map(|r| r.get(*field)).collect();
-            df.with_column(Column::from(Series::new(name.into(), values)))?;
+            df.with_column(Column::from(Series::new(column.into(), values)))?;
         }
         Ok(df)
     }

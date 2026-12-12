@@ -265,20 +265,16 @@ Cash flow:
 Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit; pass `None` for the defaults).
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     edgar::init("user@example.com")?;
 
-    // Basic search
+    // Basic search, no filters
     let results = edgar::search(
         "artificial intelligence",
-        None,    // No form filter
-        None,    // No start date
-        None,    // No end date
-        None,    // from (pagination offset)
-        None,    // size (max results)
+        &FilingSearchFilters::default(),
     ).await?;
 
     // Display results
@@ -307,18 +303,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Filtered Search
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Search for 10-K filings only
+    // Search for 10-K filings filed during 2024
     let results = edgar::search(
         "machine learning",
-        Some(&["10-K"]),              // Only 10-K forms
-        Some("2024-01-01"),           // From Jan 1, 2024
-        Some("2024-12-31"),           // To Dec 31, 2024
-        None,                         // from (pagination offset)
-        None,                         // size (max results)
+        &FilingSearchFilters::default()
+            .forms(["10-K"])
+            .from("2024-01-01")
+            .to("2024-12-31"),
     ).await?;
     Ok(())
 }
@@ -327,21 +322,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Common Form Filters
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Annual reports
-    edgar::search("query", Some(&["10-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-K"])).await?;
 
     // Quarterly reports
-    edgar::search("query", Some(&["10-Q"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-Q"])).await?;
 
     // Current events
-    edgar::search("query", Some(&["8-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["8-K"])).await?;
 
     // Multiple form types
-    edgar::search("query", Some(&["10-K", "10-Q", "8-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-K", "10-Q", "8-K"])).await?;
     Ok(())
 }
 ```
@@ -361,13 +356,13 @@ let sec = providers.filings("AAPL");
 // Scoped to AAPL — the handle's symbol is resolved to a CIK filter.
 let hits = sec.search(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
+    &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
 ).await?;
 
 // Across every filer.
 let all = sec.search_all(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).limit(50),
+    &FilingSearchFilters::default().forms(["10-K"]).limit(50),
 ).await?;
 
 for hit in hits {
@@ -420,7 +415,7 @@ Notes:
 This example resolves a CIK, reads filing history and XBRL facts, and runs a full-text search:
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
     // Create EDGAR client
@@ -489,11 +484,7 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
     println!("\nSearching for 'artificial intelligence' mentions...");
     let search_results = edgar::search(
         "artificial intelligence",
-        Some(&["10-K", "10-Q"]),
-        Some("2024-01-01"),
-        None,
-        None,
-        None,
+        &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01"),
     ).await?;
 
     if let Some(hits) = &search_results.hits {

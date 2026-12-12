@@ -33,7 +33,7 @@ pub fn lib_err(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> McpErr
             BacktestError::InvalidParameter { .. }
             | BacktestError::InvalidSpec { .. }
             | BacktestError::InsufficientData { .. }
-            | BacktestError::IndicatorError(_),
+            | BacktestError::Indicator(_),
         ) => invalid_params(e.to_string()),
         _ => McpError::internal_error(e.to_string(), None),
     }

@@ -212,7 +212,7 @@ pub async fn get_spark(
             cache::is_market_open(),
             || async move {
                 let tickers = Tickers::new(symbols).await?;
-                let batch_response = tickers.spark(interval, range).await?;
+                let batch_response = tickers.sparks(interval, range).await?;
                 info!(
                     "Spark fetch complete: {} success, {} errors",
                     batch_response.success_count(),

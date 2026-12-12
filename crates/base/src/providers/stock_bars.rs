@@ -1,38 +1,11 @@
 //! Lossless stock-bar download requests.
 
+use crate::models::discovery::screeners::SortOrder;
 use crate::{FinanceError, Interval, PriceAdjustment, Result};
-use serde::{Deserialize, Serialize};
-
-/// Sort direction for bar and listing downloads.
-///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum SortType {
-    /// Sort ascending (smallest first): `"ASC"`
-    #[serde(rename = "ASC", alias = "asc", alias = "ascending")]
-    Asc,
-    /// Sort descending (largest first): `"DESC"`
-    #[default]
-    #[serde(rename = "DESC", alias = "desc", alias = "descending")]
-    Desc,
-}
-
-impl std::str::FromStr for SortType {
-    type Err = finance_query_types::ParseEnumError;
-
-    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
-        match s.to_lowercase().as_str() {
-            "asc" | "ascending" => Ok(SortType::Asc),
-            "desc" | "descending" => Ok(SortType::Desc),
-            _ => Err(finance_query_types::ParseEnumError::new("SortType", s)),
-        }
-    }
-}
 
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StockBarsRequest {
     #[doc(hidden)]
     pub symbol: String,
@@ -44,14 +17,14 @@ pub struct StockBarsRequest {
     pub timespan: String,
     pub(crate) adjustment: PriceAdjustment,
     #[doc(hidden)]
-    pub sort: SortType,
+    pub sort: SortOrder,
     #[doc(hidden)]
     pub limit: u32,
 }
 
 impl StockBarsRequest {
     /// Set inclusive date bounds and the adjustment policy. Currently supports
-    /// OneMinute and OneDay. Bars are oldest first unless [`with_sort`](Self::with_sort) says otherwise.
+    /// OneMinute and OneDay. Bars are oldest first unless [`sort`](Self::sort) says otherwise.
     pub fn new(
         symbol: &str,
         from: &str,
@@ -83,18 +56,18 @@ impl StockBarsRequest {
             to: to.into(),
             timespan: timespan.into(),
             adjustment,
-            sort: SortType::Asc,
+            sort: SortOrder::Ascending,
             limit: 50_000,
         })
     }
 
-    /// Select oldest-first ([`SortType::Asc`]) or newest-first order.
-    pub fn with_sort(mut self, order: SortType) -> Self {
+    /// Select oldest-first ([`SortOrder::Ascending`]) or newest-first order.
+    pub fn sort(mut self, order: SortOrder) -> Self {
         self.sort = order;
         self
     }
     /// Set the provider page size in 1–50000.
-    pub fn with_page_size(mut self, limit: u32) -> Result<Self> {
+    pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=50_000).contains(&limit) {
             return Err(FinanceError::InvalidParameter {
                 param: "page_size".into(),
@@ -135,12 +108,12 @@ impl StockBarsRequest {
     }
 
     /// Requested bar order.
-    pub fn sort(&self) -> SortType {
+    pub fn get_sort(&self) -> SortOrder {
         self.sort
     }
 
     /// Maximum bars per provider page.
-    pub fn page_size(&self) -> u32 {
+    pub fn get_page_size(&self) -> u32 {
         self.limit
     }
 
@@ -153,8 +126,8 @@ impl StockBarsRequest {
     #[doc(hidden)]
     pub fn sort_param(&self) -> &'static str {
         match self.sort {
-            SortType::Asc => "asc",
-            SortType::Desc => "desc",
+            SortOrder::Ascending => "asc",
+            SortOrder::Descending => "desc",
         }
     }
 
@@ -195,10 +168,7 @@ mod tests {
             request.cursor_identity(),
             r#"["AAPL","2020-01-02","2020-01-03","day","unadjusted","asc",50000]"#
         );
-        let changed = request
-            .with_sort(SortType::Desc)
-            .with_page_size(10)
-            .unwrap();
+        let changed = request.sort(SortOrder::Descending).page_size(10).unwrap();
         assert_eq!(
             changed.cursor_identity(),
             r#"["AAPL","2020-01-02","2020-01-03","day","unadjusted","desc",10]"#

@@ -1,3 +1,4 @@
+use finance_query_base::error::Result;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -5,7 +6,7 @@ use super::{AssetClass, MassiveTradeSource};
 use finance_query_base::support::streaming::handle::{
     RECONNECT_BACKOFF, SourceStream, stream_builder, stream_handle,
 };
-use finance_query_base::support::streaming::source::{ReconnectConfig, StreamResult};
+use finance_query_base::support::streaming::source::ReconnectConfig;
 use finance_query_base::support::streaming::trades::TradeTick;
 
 /// Channel capacity — trade prints are the highest-volume feed here.
@@ -51,7 +52,7 @@ impl TradeStream {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn subscribe<S, I>(symbols: I) -> StreamResult<Self>
+    pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -100,7 +101,7 @@ impl TradeStreamBuilder {
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
     /// configured policy.
-    pub async fn build(self) -> StreamResult<TradeStream> {
+    pub async fn build(self) -> Result<TradeStream> {
         let source = Arc::new(MassiveTradeSource::new(self.asset_class)?);
         let reconnect =
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);

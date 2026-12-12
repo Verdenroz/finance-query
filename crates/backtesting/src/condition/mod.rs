@@ -14,7 +14,7 @@
 //!
 //! // Compound conditions
 //! let entry = rsi(14).crosses_below(30.0)
-//!     .and(price().above_ref(sma(200)));
+//!     .and(price().above(sma(200)));
 //!
 //! let exit = rsi(14).crosses_above(70.0)
 //!     .or(stop_loss(0.05));
@@ -31,14 +31,26 @@ pub use threshold::*;
 use finance_query_types::constants::Interval;
 use finance_query_types::indicators::Indicator;
 
-use super::indicator::SeriesSpec;
+use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
+
+/// Drop repeated indicators, keeping the first occurrence of each.
+pub(crate) fn dedup_indicators(indicators: Vec<Indicator>) -> Vec<Indicator> {
+    let mut unique: Vec<Indicator> = Vec::with_capacity(indicators.len());
+    for indicator in indicators {
+        if !unique.contains(&indicator) {
+            unique.push(indicator);
+        }
+    }
+    unique
+}
 
 /// Describes an indicator that must be pre-computed on a resampled (HTF) candle series.
 ///
 /// Returned by [`Condition::htf_requirements`] and processed by the engine to build
 /// stretched arrays stored in `StrategyContext::indicators` under `htf_key`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct HtfIndicatorSpec {
     /// Target higher timeframe interval.
     pub interval: Interval,
@@ -84,7 +96,15 @@ pub trait Condition: Clone + Send + Sync + 'static {
     ///
     /// The backtest engine will pre-compute these indicators
     /// before running the strategy.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Calls `visit` with each key this condition reads from the engine's
+    /// series map.
+    ///
+    /// The engine checks each one exists before the run, so a reference whose
+    /// key no required indicator produces fails loudly instead of reading
+    /// `None` on every bar. Defaults to none.
+    fn series_keys(&self, _visit: &mut dyn FnMut(&str)) {}
 
     /// Get any higher-timeframe indicators required by this condition.
     ///
@@ -100,9 +120,9 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// Get the custom indicator series required by this condition.
     ///
     /// The engine computes each series once before the simulation loop and
-    /// stores it under [`SeriesSpec::key`]. Series must be listed after any
+    /// stores it under [`CustomSeries::key`]. Series must be listed after any
     /// series they are derived from.
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 
@@ -131,7 +151,7 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// # Example
     ///
     /// ```ignore
-    /// let entry = rsi(14).below(30.0).and(price().above_ref(sma(200)));
+    /// let entry = rsi(14).below(30.0).and(price().above(sma(200)));
     /// ```
     fn and<C: Condition>(self, other: C) -> And<Self, C>
     where
@@ -196,7 +216,7 @@ impl Condition for ConstantCondition {
         self.0
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

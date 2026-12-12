@@ -1,5 +1,6 @@
 use super::quote::ScreenerQuote;
 use finance_query_derive::Init;
+use finance_query_types::constants::screeners::Screener;
 use serde::{Deserialize, Serialize};
 
 /// Flattened, user-friendly response for screener results
@@ -8,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// ```json
 /// {
 ///   "quotes": [...],
-///   "type": "most_actives",
+///   "type": "most-actives",
 ///   "description": "Stocks ordered in descending order by intraday trade volume",
 ///   "lastUpdated": 1234567890,
 ///   "total": 100
@@ -23,9 +24,9 @@ pub struct ScreenerResults {
     /// Array of quotes matching the screener criteria
     pub quotes: Vec<ScreenerQuote>,
 
-    /// Screener type (e.g., "most_actives", "day_gainers", "custom")
+    /// The predefined screener the request selected.
     #[serde(rename = "type")]
-    pub screener_type: String,
+    pub screener: Screener,
 
     /// Human-readable description of the screener
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -35,9 +36,9 @@ pub struct ScreenerResults {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_updated: Option<i64>,
 
-    /// Total number of matching results (for pagination)
+    /// Matches across all pages, as Yahoo reports them.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub total: Option<i64>,
+    pub total: Option<u64>,
 }
 
 #[cfg(feature = "dataframe")]

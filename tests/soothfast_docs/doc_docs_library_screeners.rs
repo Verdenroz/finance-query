@@ -2,19 +2,19 @@
 // source: docs/library/screeners.md
 #![allow(unused)]
 
-// line 12: compile-only (no_run)
+// line 24: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_12() {
-    use finance_query::{finance, Screener};
+fn doc_block_line_24() {
+    use finance_query::{Screener, ScreenerOptions, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Top 25 day gainers
-        let gainers = finance::screener(Screener::DayGainers, 25).await?;
+        let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
 
         // Most actively traded stocks
-        let actives = finance::screener(Screener::MostActives, 50).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)).await?;
         println!("Most actives returned: {}", actives.quotes.len());
 
         // Process results
@@ -26,10 +26,10 @@ fn doc_block_line_12() {
     }
 }
 
-// line 79: compile-only (no_run)
+// line 93: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_79() {
+fn doc_block_line_93() {
     use finance_query::{
         EquityField, EquityRegion, EquityScreenerQuery, Region, SortOrder, finance,
     };
@@ -37,7 +37,7 @@ fn doc_block_line_79() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = EquityScreenerQuery::new()
-            .size(25)
+            .size(25)?
             .sort_by(EquityField::MarketCap, SortOrder::Descending)
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -49,7 +49,7 @@ fn doc_block_line_79() {
         for row in &page.rows {
             println!(
                 "{}: ROE {:?}",
-                row.quote.symbol,
+                row.quote().symbol,
                 row.get(EquityField::ReturnOnEquity)
             );
         }
@@ -58,16 +58,16 @@ fn doc_block_line_79() {
     }
 }
 
-// line 145: compile-only (no_run)
+// line 165: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_145() {
+fn doc_block_line_165() {
     use finance_query::{EquityField, EquityScreenerQuery, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut query = EquityScreenerQuery::new()
-            .size(100)
+            .size(100)?
             .filter(EquityField::MarketCap.gt(1_000_000_000.0));
         loop {
             let page = finance::custom_screener(query.clone()).await?;
@@ -81,10 +81,10 @@ fn doc_block_line_145() {
     }
 }
 
-// line 167: compile-only (no_run)
+// line 187: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_167() {
+fn doc_block_line_187() {
     use finance_query::{EquityScreenerQuery, finance};
 
     #[tokio::main]
@@ -98,23 +98,23 @@ fn doc_block_line_167() {
     }
 }
 
-// line 183: compile-only (no_run)
+// line 203: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_183() {
+fn doc_block_line_203() {
     use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = FundScreenerQuery::new()
-            .size(10)
+            .size(10)?
             .sort_by(FundField::PerformanceRating, SortOrder::Descending)
             .filter(FundField::RiskRating.lte(3.0))
             .columns([FundField::PerformanceRating, FundField::RiskRating]);
 
         let page = finance::custom_screener(query).await?;
         for row in &page.rows {
-            println!("{}: {:?}", row.quote.symbol, row.get(FundField::RiskRating));
+            println!("{}: {:?}", row.quote().symbol, row.get(FundField::RiskRating));
         }
         Ok(())
     }

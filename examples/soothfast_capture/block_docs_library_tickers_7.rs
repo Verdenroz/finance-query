@@ -7,7 +7,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch spark data for all symbols
-    let response = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let response = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
 
     // Process successful sparks
     for (symbol, spark) in &response.sparks {

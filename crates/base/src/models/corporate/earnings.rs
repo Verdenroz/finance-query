@@ -145,8 +145,8 @@ pub struct QuarterlyEarnings {
     pub difference: Option<f64>,
 
     /// Surprise as a percent of the estimate (`7.11` is 7.11%)
-    #[serde(default, deserialize_with = "number_or_string")]
-    pub surprise_pct: Option<f64>,
+    #[serde(default, deserialize_with = "number_or_string", alias = "surprisePct")]
+    pub surprise_percent: Option<f64>,
 
     /// Calendar quarter
     #[serde(default)]
@@ -226,15 +226,15 @@ mod tests {
         let from_strings: QuarterlyEarnings =
             serde_json::from_str(r#"{"difference": "0.12", "surprisePct": "7.11"}"#).unwrap();
         assert_eq!(from_strings.difference, Some(0.12));
-        assert_eq!(from_strings.surprise_pct, Some(7.11));
+        assert_eq!(from_strings.surprise_percent, Some(7.11));
 
         let from_numbers: QuarterlyEarnings =
             serde_json::from_str(r#"{"difference": -0.5, "surprisePct": -3.1}"#).unwrap();
         assert_eq!(from_numbers.difference, Some(-0.5));
-        assert_eq!(from_numbers.surprise_pct, Some(-3.1));
+        assert_eq!(from_numbers.surprise_percent, Some(-3.1));
 
         let missing: QuarterlyEarnings = serde_json::from_str(r#"{"surprisePct": ""}"#).unwrap();
         assert_eq!(missing.difference, None);
-        assert_eq!(missing.surprise_pct, None);
+        assert_eq!(missing.surprise_percent, None);
     }
 }

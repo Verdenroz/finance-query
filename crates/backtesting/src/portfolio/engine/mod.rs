@@ -7,7 +7,7 @@ use crate::engine::{BacktestEngine, precompute, update_position_extremes, update
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
-use crate::strategy::Strategy;
+use crate::strategy::{IndicatorSeries, Strategy};
 use finance_query_types::{Candle, Dividend};
 
 use super::config::PortfolioConfig;
@@ -99,7 +99,7 @@ impl PortfolioEngine {
             }
             let strategy_name = strategy.name().to_string();
             let indicators = precompute(&data.candles, &strategy)?;
-            strategy.setup(&indicators);
+            strategy.setup(IndicatorSeries::new(&indicators));
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles

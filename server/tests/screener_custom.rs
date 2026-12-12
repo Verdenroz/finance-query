@@ -102,10 +102,29 @@ async fn an_operator_the_field_does_not_take_is_a_400() {
     assert!(response.errors[0].message.contains("/v2/screeners/fields"));
 }
 
+#[test]
+fn rest_spellings_map_to_the_graphql_enums() {
+    use finance_query_server::services::screener::{gql_quote_type, gql_sort};
+    assert_eq!(
+        gql_quote_type(Some("MutualFund".into())).as_deref(),
+        Some("mutualfund")
+    );
+    assert_eq!(
+        gql_quote_type(Some("bonds".into())).as_deref(),
+        Some("bonds")
+    );
+    assert_eq!(
+        gql_sort(Some(
+            serde_json::json!({"field": "peRatio", "order": "ASC"})
+        )),
+        Some(serde_json::json!({"field": "peRatio", "order": "asc"}))
+    );
+}
+
 #[tokio::test]
 async fn the_screener_fields_query_lists_fields() {
     let response = execute(
-        r#"{ screenerFields(quoteType: "mutualfund") { quoteType maxSize fields { name kind } } }"#,
+        r#"{ screenerFields(quoteType: mutualfund) { quoteType maxSize fields { name kind } } }"#,
     )
     .await;
     assert!(response.errors.is_empty(), "{:?}", response.errors);
@@ -114,7 +133,7 @@ async fn the_screener_fields_query_lists_fields() {
 }
 
 #[tokio::test]
-async fn the_sdl_pins_the_custom_screener_input_as_strings() {
+async fn the_sdl_pins_the_custom_screener_input() {
     let schema = graphql::build_schema(AppState {
         cache: Cache::new(None).await,
         stream_hub: StreamHub::new(),
@@ -128,7 +147,7 @@ async fn the_sdl_pins_the_custom_screener_input_as_strings() {
         .and_then(|rest| rest.split("\n}").next())
         .unwrap();
     for line in [
-        "quoteType: String",
+        "quoteType: GqlScreenerQuoteType",
         "sort: GqlScreenerSort",
         "columns: [String!]",
         "filter: JSON",

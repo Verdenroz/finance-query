@@ -13,6 +13,24 @@ use crate::graphql::fields::{BACKTEST_COMPOSITE_FIELDS, GQL_BACKTEST_VALID_FIELD
 use crate::graphql::pagination::unwrap_nested_connection;
 use crate::handlers::gql_bridge::{execute_gql_rest, interval_to_gql, range_to_gql};
 use finance_query_server::params::BacktestRequest;
+use finance_query_server::responses::ApiError;
+
+/// Parse the body by hand so an unknown or misplaced field answers 400, not
+/// the 422 the `Json` extractor gives a body that fails to deserialize.
+fn parse_request(body: serde_json::Value) -> Result<BacktestRequest, Box<Response>> {
+    serde_json::from_value(body).map_err(|e| {
+        Box::new(
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ApiError {
+                    error: e.to_string(),
+                    status: StatusCode::BAD_REQUEST.as_u16(),
+                }),
+            )
+                .into_response(),
+        )
+    })
+}
 
 /// Map a REST strategy id onto its GraphQL enum variant.
 fn strategy_to_gql(strategy: &str) -> Option<&'static str> {
@@ -86,15 +104,19 @@ fn build_selection(body: &BacktestRequest) -> String {
 pub(crate) async fn run_backtest(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
-    Json(body): Json<BacktestRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> Response {
-    let gql_strategy = match body.strategy.as_deref().map(strategy_to_gql) {
+    let body = match parse_request(body) {
+        Ok(body) => body,
+        Err(resp) => return *resp,
+    };
+    let gql_strategy = match body.strategy.as_ref().map(|s| strategy_to_gql(&s.id)) {
         Some(Some(variant)) => Some(variant),
         Some(None) => {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
-                    "error": format!("Unknown strategy '{}'", body.strategy.as_deref().unwrap_or_default()),
+                    "error": format!("Unknown strategy '{}'", body.strategy.as_ref().map_or("", |s| s.id.as_str())),
                     "valid": ["sma_crossover", "rsi_reversal", "macd_signal",
                               "bollinger_mean_reversion", "supertrend_follow", "donchian_breakout"],
                 })),
@@ -107,21 +129,23 @@ pub(crate) async fn run_backtest(
     let selection = build_selection(&body);
     let gql_interval = interval_to_gql(body.interval);
     let gql_range = range_to_gql(body.range);
+    let strategy = gql_strategy
+        .zip(body.strategy.as_ref())
+        .map(|(id, strategy)| serde_json::json!({ "id": id, "params": strategy.params }));
     let vars = async_graphql::Variables::from_json(serde_json::json!({
-        "params": body.params,
+        "strategy": strategy,
         "spec": body.spec,
+        "config": body.config,
     }));
-    let strategy_arg = gql_strategy
-        .map(|variant| format!("strategy: {variant}, "))
-        .unwrap_or_default();
     let query = format!(
-        "query Backtest($params: GqlBacktestParams!, $spec: JSON) {{ backtest(symbol: \"{}\", {strategy_arg}spec: $spec, interval: {gql_interval}, range: {gql_range}, params: $params) {selection} }}",
+        "query Backtest($strategy: GqlStrategyChoice, $spec: JSON, $config: GqlBacktestConfig!) {{ backtest(symbol: \"{}\", strategy: $strategy, spec: $spec, interval: {gql_interval}, range: {gql_range}, config: $config) {selection} }}",
         crate::graphql::fields::escape_gql_string(&symbol)
     );
 
     let label = body
         .strategy
-        .as_deref()
+        .as_ref()
+        .map(|s| s.id.as_str())
         .or_else(|| {
             body.spec
                 .as_ref()
@@ -171,10 +195,32 @@ mod tests {
     #[test]
     fn a_minimal_body_defaults_interval_and_range() {
         let body: BacktestRequest =
-            serde_json::from_str(r#"{"strategy":"sma_crossover"}"#).expect("parses");
+            serde_json::from_str(r#"{"strategy":{"id":"sma_crossover"}}"#).expect("parses");
         assert_eq!(body.interval, finance_query::Interval::OneDay);
         assert_eq!(body.range, finance_query::TimeRange::OneYear);
-        assert_eq!(body.params.fast_period, None);
+        assert_eq!(body.strategy.expect("strategy").params.fast_period, None);
+        assert_eq!(body.config.allow_short, None);
+    }
+
+    #[test]
+    fn the_old_top_level_params_object_is_a_400_naming_the_field() {
+        let body = serde_json::json!({"spec": {"entry": {"above": ["close", 10]}}, "params": {"initialCapital": 50000}});
+        let resp = parse_request(body).err().expect("rejected");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn an_unknown_field_error_names_the_field() {
+        for body in [
+            r#"{"strategy":{"id":"sma_crossover"},"params":{}}"#,
+            r#"{"strategy":{"id":"sma_crossover","params":{"initialCapital":1}}}"#,
+            r#"{"strategy":{"id":"sma_crossover"},"config":{"fastPeriod":5}}"#,
+        ] {
+            let err = serde_json::from_str::<BacktestRequest>(body)
+                .err()
+                .expect("rejected");
+            assert!(err.to_string().contains("unknown field"), "{body}: {err}");
+        }
     }
 
     #[test]
@@ -186,13 +232,13 @@ mod tests {
     }
 
     #[test]
-    fn camel_case_knobs_reach_the_shared_input_type() {
+    fn camel_case_knobs_reach_the_shared_input_types() {
         let body: BacktestRequest = serde_json::from_str(
-            r#"{"strategy":"rsi_reversal","params":{"fastPeriod":5,"allowShort":true}}"#,
+            r#"{"strategy":{"id":"rsi_reversal","params":{"fastPeriod":5}},"config":{"allowShort":true}}"#,
         )
         .expect("parses");
-        assert_eq!(body.params.fast_period, Some(5));
-        assert_eq!(body.params.allow_short, Some(true));
+        assert_eq!(body.strategy.expect("strategy").params.fast_period, Some(5));
+        assert_eq!(body.config.allow_short, Some(true));
     }
 
     #[test]

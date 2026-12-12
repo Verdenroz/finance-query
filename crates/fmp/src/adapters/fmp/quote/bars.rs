@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::adapters::fmp::models::{HistoricalPriceDTO, IntradayPriceDTO};
 use finance_query_base::error::FinanceError;
 use finance_query_base::{
-    PageCursor, Provider, ProviderPage, Result, SortType, StockBar, StockBarsRequest,
+    PageCursor, Provider, ProviderPage, Result, SortOrder, StockBar, StockBarsRequest,
 };
 
 const MINUTE_WINDOW_DAYS: i64 = 3;
@@ -195,7 +195,7 @@ pub(crate) async fn fetch_stock_bars_page(
     }
     let from = parse_day(&request.from)?;
     let to = parse_day(&request.to)?;
-    let ascending = request.sort == SortType::Asc;
+    let ascending = request.sort == SortOrder::Ascending;
     let edge = match cursor {
         Some(cursor) => {
             let state: WindowCursor =

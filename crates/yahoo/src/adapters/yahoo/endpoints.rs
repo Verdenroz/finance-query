@@ -124,14 +124,16 @@ pub mod api {
 pub mod builders {
     use super::Screener;
     use super::base::*;
+    use finance_query_base::models::discovery::screeners::ScreenerOptions;
 
     /// Screener endpoint for predefined screeners
-    pub fn screener(screener_type: Screener, count: u32) -> String {
+    pub fn screener(screener: Screener, options: &ScreenerOptions) -> String {
         format!(
-            "{}/v1/finance/screener/predefined/saved?count={}&formatted=true&scrIds={}",
+            "{}/v1/finance/screener/predefined/saved?count={}&start={}&formatted=true&scrIds={}",
             YAHOO_FINANCE_QUERY1,
-            count,
-            screener_type.as_scr_id()
+            options.count,
+            options.offset,
+            screener.as_scr_id()
         )
     }
 
@@ -163,6 +165,7 @@ pub mod builders {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::models::discovery::screeners::ScreenerOptions;
 
     const ORIGIN: &str = "http://127.0.0.1:9";
 
@@ -184,7 +187,7 @@ mod tests {
             api::MARKET_SUMMARY.to_string(),
             api::trending("US"),
             api::SPARK.to_string(),
-            builders::screener(Screener::DayGainers, 5),
+            builders::screener(Screener::DayGainers, &ScreenerOptions::default()),
             builders::custom_screener(),
             builders::sector("technology"),
             builders::industry("software"),

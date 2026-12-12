@@ -2,9 +2,9 @@
 //!
 //! Served through the [`Capability::CORPORATE`](finance_query_types::Capability::CORPORATE)
 //! route. Distinct from the richer, Yahoo-only [`Transcript`](crate::Transcript)
-//! returned by `finance::earnings_transcript` —
-//! that one stays a Yahoo-pinned shortcut with its own model; this one is the
-//! flat, cross-provider shape every routed provider maps into.
+//! returned by `finance::yahoo_transcript`, which stays a Yahoo-pinned shortcut
+//! with its own model. This one is the flat, cross-provider shape every routed
+//! provider maps into.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};

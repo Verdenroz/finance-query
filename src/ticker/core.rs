@@ -983,7 +983,7 @@ impl Ticker {
     /// Vantage). `quarter` and `year` narrow to a specific call; Alpha
     /// Vantage requires both, Yahoo defaults to the latest when omitted.
     /// Distinct from the Yahoo-only, richer
-    /// [`finance::earnings_transcript`](crate::finance::earnings_transcript).
+    /// [`finance::yahoo_transcript`](crate::finance::yahoo_transcript).
     pub async fn earnings_transcript(
         &self,
         quarter: Option<&str>,
@@ -1010,7 +1010,7 @@ impl Ticker {
     ) -> Result<indicators::IndicatorResult> {
         let chart = self.chart(interval, range).await?;
         Ok(crate::models::chart::compute::compute_indicator(
-            indicator, &chart,
+            &indicator, &chart,
         )?)
     }
 
@@ -1028,7 +1028,7 @@ impl Ticker {
         // Chart and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (chart, dividends) = tokio::join!(self.chart(interval, range), self.dividends(range));
-        let chart = chart.map_err(|e| backtesting::BacktestError::ChartError(e.to_string()))?;
+        let chart = chart.map_err(backtesting::BacktestError::chart)?;
         let dividends = dividends.unwrap_or_default();
         backtesting::BacktestEngine::new(config).run_with_dividends(
             &self.symbol,
@@ -1062,9 +1062,8 @@ impl Ticker {
             bench_fut,
             self.dividends(range)
         );
-        let chart = chart.map_err(|e| backtesting::BacktestError::ChartError(e.to_string()))?;
-        let bench_chart =
-            bench_chart.map_err(|e| backtesting::BacktestError::ChartError(e.to_string()))?;
+        let chart = chart.map_err(backtesting::BacktestError::chart)?;
+        let bench_chart = bench_chart.map_err(backtesting::BacktestError::chart)?;
         let dividends = dividends.unwrap_or_default();
         backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,

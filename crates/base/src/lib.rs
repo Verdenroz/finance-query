@@ -88,6 +88,7 @@ pub mod quote {
     pub use crate::models::corporate::recommendation_trend::RecommendationPeriod;
     pub use crate::models::corporate::sec_filings::SecExhibit;
     pub use crate::models::corporate::sec_filings::SecFiling;
+    pub use crate::models::corporate::top_holdings::BondHoldings;
     pub use crate::models::corporate::top_holdings::BondRating;
     pub use crate::models::corporate::top_holdings::EquityHoldings;
     pub use crate::models::corporate::top_holdings::Holding;
@@ -128,7 +129,7 @@ pub use providers::{
 };
 pub use providers::{
     Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, SortType, StockBarsRequest, StockListingRequest,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 
 /// The attribute every capability trait implementation needs.
@@ -165,7 +166,7 @@ pub use models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarE
 pub use models::chart::{PriceAdjustment, StockBar};
 pub use models::discovery::listings::{StockListing, StockType, TickerChange};
 pub use models::discovery::reference::{
-    ExchangeInfo, ScreenerFilters, ScreenerMatch, SymbolDetails, SymbolMatch,
+    ExchangeInfo, ScreenCriteria, ScreenMatch, SymbolDetails, SymbolMatch,
 };
 pub use models::market::performance::{
     IndustryPe, MoverDirection, MoverQuote, SectorPe, SectorPerformance, SectorPerformanceHistory,
@@ -177,6 +178,7 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // Options - Configure API requests
 // ============================================================================
 pub use models::discovery::lookup::{LookupOptions, LookupType};
+pub use models::discovery::screeners::ScreenerOptions;
 pub use models::discovery::search::SearchOptions;
 
 // ============================================================================
@@ -222,9 +224,15 @@ pub use models::{
     market::currencies::Currency,
     market::exchanges::Exchange,
     market::hours::MarketHours,
-    market::industries::IndustryData,
+    market::industries::{
+        BenchmarkPerformance, GrowthCompany, IndustryCompany, IndustryData, IndustryOverview,
+        IndustryPerformance, IndustryResearchReport, PerformingCompany,
+    },
     market::market_summary::MarketSummaryQuote,
-    market::sectors::SectorData,
+    market::sectors::{
+        SectorCompany, SectorData, SectorEtf, SectorIndustry, SectorMutualFund, SectorOverview,
+        SectorResearchReport, SectorReturns,
+    },
     options::Options,
     quote::Quote,
     sentiment::{FearAndGreed, FearGreedLabel, SymbolSentiment},
@@ -263,8 +271,8 @@ pub use models::{
     discovery::lookup::LookupQuote,
     discovery::screeners::ScreenerQuote,
     discovery::search::{
-        ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote, SearchQuotes,
-        ThumbnailResolution,
+        NewsThumbnail, ResearchReport, ResearchReports, SearchNews, SearchNewsList, SearchQuote,
+        SearchQuotes, ThumbnailResolution,
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
@@ -288,9 +296,9 @@ pub use models::discovery::screeners::{
     CustomScreenerResults, EquityCategoryCondition, EquityExchange, EquityField, EquityFilter,
     EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector, FundCategory,
     FundCategoryCondition, FundExchange, FundField, FundFilter, FundScreenerQuery,
-    ScreenerCategory, ScreenerComparison, ScreenerField, ScreenerFieldInfo, ScreenerFieldKind,
-    ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, ScreenerQuoteType,
-    ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
+    ScreenerCategory, ScreenerCategoryField, ScreenerComparison, ScreenerField, ScreenerFieldInfo,
+    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery,
+    ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
 };
 
 // ============================================================================
@@ -349,8 +357,9 @@ pub mod prelude {
 /// The polars version used in this crate's public signatures.
 ///
 /// Use it to name polars types in code that touches this crate's signatures.
-/// It enables only `lazy`, `polars-ops`, `fmt` and `dtype-struct`, so add
-/// `polars` with `default-features = false` and the features you need
+/// It enables `lazy`, `polars-ops`, `fmt`, `dtype-struct`, `dtype-datetime`,
+/// `dtype-date`, `dtype-categorical`, `dtype-u8`, `timezones` and `streaming`,
+/// so add `polars` with `default-features = false` and the features you need
 /// (for example `csv` or `parquet`) to your own dependencies. polars is
 /// bumped only in a semver-major release of finance-query.
 #[cfg(feature = "dataframe")]
@@ -368,17 +377,20 @@ pub use finance_query_types::indicators;
 pub use indicators::{
     // Summary types
     AroonData,
-    // Individual indicator types
-    BollingerBands,
     BollingerBandsData,
+    // Individual indicator types
+    BollingerBandsResult,
     BullBearPowerData,
     // Candlestick pattern types
     CandlePattern,
+    CustomIndicator,
     DonchianChannelsData,
     ElderRayData,
     IchimokuData,
     Indicator,
     IndicatorError,
+    IndicatorInput,
+    IndicatorOutput,
     IndicatorResult,
     IndicatorsSummary,
     KeltnerChannelsData,
@@ -386,7 +398,7 @@ pub use indicators::{
     MacdResult,
     PatternSentiment,
     StochasticData,
-    SuperTrendData,
+    SupertrendData,
     atr,
     patterns,
 };

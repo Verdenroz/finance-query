@@ -311,7 +311,7 @@ let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro ser
 | `FuturesContract` | `.quote()` · `.chart(interval, range)` · `.history(range)` | `FuturesQuote` · `Chart` |
 | `Commodity` | `.quote()` · `.chart(interval, range)` · `.history(range)` | `CommodityQuote` · `Chart` |
 | `Filings` | `.get()` · `.search(query, filters)` · `.search_all(query, filters)` · `.insider_trades(limit)` · `.institutional_holdings()` · `.sections(accession, form)` · `.risk_factors()` | `ProviderFilings` · `Vec<FilingSearchHit>` · `Vec<InsiderTrade>` · `Vec<InstitutionalHolding>` · `Vec<FilingSection>` · `Vec<RiskFactor>` |
-| `Discovery` | `.search(query, limit)` · `.details(symbol)` · `.exchanges()` · `.listing_status(active)` · `.screener(filters)` | `Vec<SymbolMatch>` · `SymbolDetails` · `Vec<ExchangeInfo>` · `Vec<SymbolMatch>` · `Vec<ScreenerMatch>` |
+| `Discovery` | `.search(query, limit)` · `.details(symbol)` · `.exchanges()` · `.listing_status(active)` · `.screener(criteria)` | `Vec<SymbolMatch>` · `SymbolDetails` · `Vec<ExchangeInfo>` · `Vec<SymbolMatch>` · `Vec<ScreenMatch>` |
 | `MarketCalendar` | `.earnings(from, to)` · `.ipos(..)` · `.dividends(..)` · `.splits(..)` · `.economic(..)` · `.holidays()` | `Vec<MarketCalendarEntry>` |
 | `Market` | `.sector_performance()` · `.sector_performance_history(limit)` · `.sector_pe()` · `.industry_pe()` · `.gainers()` · `.losers()` · `.most_active()` | `Vec<SectorPerformance>` · `Vec<SectorPerformanceHistory>` · `Vec<SectorPe>` · `Vec<IndustryPe>` · `Vec<MoverQuote>` |
 | `Snapshot` | `.get(symbols)` | `Vec<MarketSnapshot>` |
@@ -335,7 +335,7 @@ With the `indicators` / `risk` features, every chart-capable handle also exposes
 | `.indicator(Indicator, interval, range)` | `indicators` | `IndicatorResult` |
 | `.risk(interval, range)` | `risk` | `RiskSummary` |
 
-`CryptoCoin` takes a leading `vs_currency` argument on all three (e.g. `coin.indicator(Indicator::Rsi(14), "USD", interval, range)`), matching its `chart()`.
+`CryptoCoin` takes a leading `vs_currency` argument on all three (e.g. `coin.indicator(Indicator::rsi(14), "USD", interval, range)`), matching its `chart()`.
 
 `risk()` annualizes with the handle's asset-class trading calendar: 252 days for exchange-traded (index/futures/commodity), ~260 for forex, 365 for crypto (24/7). Intraday intervals scale by session length, so Sharpe/Sortino/Calmar are correct across asset classes and intervals. `beta` is always `None` on domain handles (no benchmark is fetched).
 
@@ -359,7 +359,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! note "Spark is Yahoo-only"
-    `spark()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It always uses the Yahoo client regardless of provider configuration.
+    `sparks()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It always uses the Yahoo client regardless of provider configuration.
 
 ## Provider Pages
 

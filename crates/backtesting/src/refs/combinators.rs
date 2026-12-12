@@ -14,14 +14,14 @@
 //! close().highest(4))` is the highest close of the last four weekly bars.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use finance_query_types::Candle;
-use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::{Indicator, IndicatorOutput};
 
 use super::IndicatorRef;
 use crate::error::{BacktestError, Result};
-use crate::indicator::{SeriesSource, SeriesSpec};
+use crate::indicator::{CustomSeries, SeriesSource};
 use crate::strategy::StrategyContext;
 
 /// A value that can stand in for an indicator reference: any reference, or an
@@ -56,15 +56,15 @@ impl IntoRef for f64 {
 #[derive(Clone)]
 pub struct Constant {
     value: f64,
-    key: String,
+    key: OnceLock<String>,
 }
 
 impl IndicatorRef for Constant {
     fn key(&self) -> &str {
-        &self.key
+        self.key.get_or_init(|| format!("const_{}", self.value))
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -87,7 +87,7 @@ impl IndicatorRef for Constant {
 pub fn constant(value: f64) -> Constant {
     Constant {
         value,
-        key: format!("const_{value}"),
+        key: OnceLock::new(),
     }
 }
 
@@ -150,13 +150,18 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.left.custom_indicators();
         specs.extend(self.right.custom_indicators());
         specs
@@ -191,11 +196,15 @@ impl<R: IndicatorRef> IndicatorRef for Abs<R> {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.inner.series_keys(visit);
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.inner.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.inner.custom_indicators()
     }
 
@@ -292,7 +301,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
         &self,
         candles: &[Candle],
         computed: &HashMap<String, Vec<Option<f64>>>,
-    ) -> Result<Vec<Option<f64>>> {
+    ) -> Result<IndicatorOutput> {
         if self.n == 0 && !matches!(self.kind, WindowKind::Lag) {
             return Err(BacktestError::invalid_param(
                 self.kind.name(),
@@ -313,7 +322,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
                 self.operand.value(&ctx).filter(|v| v.is_finite())
             })
             .collect();
-        Ok(self.kind.apply(&values, self.n))
+        Ok(self.kind.apply(&values, self.n).into())
     }
 
     fn warmup_bars(&self) -> usize {
@@ -334,7 +343,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
 #[derive(Clone)]
 pub struct Derived<R> {
     operand: R,
-    spec: SeriesSpec,
+    spec: CustomSeries,
 }
 
 impl<R: IndicatorRef> Derived<R> {
@@ -349,7 +358,7 @@ impl<R: IndicatorRef> Derived<R> {
         };
         Self {
             operand,
-            spec: SeriesSpec::from_source(key, Arc::new(source)),
+            spec: CustomSeries::from_source(key, Arc::new(source)),
         }
     }
 }
@@ -359,11 +368,11 @@ impl<R: IndicatorRef> IndicatorRef for Derived<R> {
         self.spec.key()
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.operand.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.operand.custom_indicators();
         specs.push(self.spec.clone());
         specs
@@ -384,9 +393,9 @@ mod tests {
     use crate::condition::Condition;
     use crate::config::BacktestConfig;
     use crate::engine::{BacktestEngine, precompute};
-    use crate::indicator::CustomIndicator;
     use crate::refs::*;
     use crate::strategy::StrategyBuilder;
+    use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
 
     fn wavy_candles(n: usize) -> Vec<Candle> {
         (0..n)
@@ -434,8 +443,8 @@ mod tests {
         let engine = BacktestEngine::new(BacktestConfig::default());
 
         let by_ref = StrategyBuilder::new("ref")
-            .entry(sma(10).crosses_above_ref(sma(50)))
-            .exit(sma(10).crosses_below_ref(sma(50)))
+            .entry(sma(10).crosses_above(sma(50)))
+            .exit(sma(10).crosses_below(sma(50)))
             .build();
         let by_spread = StrategyBuilder::new("spread")
             .entry(sma(10).sub(sma(50)).crosses_above(0.0))
@@ -561,8 +570,8 @@ mod tests {
     #[test]
     fn lag_warmup_covers_builtin_operand() {
         let strategy = StrategyBuilder::new("warm")
-            .entry(price().above_ref(sma(200)))
-            .exit(sma(200).above_ref(sma(200).lag(50)).not())
+            .entry(price().above(sma(200)))
+            .exit(sma(200).above(sma(200).lag(50)).not())
             .build();
         let candles = wavy_candles(500);
 
@@ -604,14 +613,17 @@ mod tests {
     }
 
     #[test]
-    fn user_key_matching_a_derived_key_errors() {
+    fn user_key_matching_a_derived_key_is_namespaced() {
         struct Named;
         impl CustomIndicator for Named {
             fn key(&self) -> String {
                 "lag(close,1)".to_string()
             }
-            fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
-                Ok(vec![Some(1.0); candles.len()])
+            fn compute(
+                &self,
+                input: &IndicatorInput<'_>,
+            ) -> finance_query_types::indicators::Result<IndicatorOutput> {
+                Ok(vec![Some(1.0); input.candles().len()].into())
             }
         }
         let strategy = StrategyBuilder::new("clash")
@@ -619,9 +631,11 @@ mod tests {
             .exit(close().below(0.0))
             .build();
 
-        let err = precompute(&wavy_candles(30), &strategy).unwrap_err();
+        let candles = wavy_candles(30);
+        let map = precompute(&candles, &strategy).unwrap();
 
-        assert!(err.to_string().contains("share this key"), "{err}");
+        assert_eq!(map["custom:lag(close,1)"][5], Some(1.0));
+        assert_eq!(map["lag(close,1)"][5], Some(candles[4].close));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::listings::{StockListing, StockType, TickerChange};
-use super::reference::{ExchangeInfo, ScreenerMatch, SymbolDetails, SymbolMatch};
+use super::reference::{ExchangeInfo, ScreenMatch, SymbolDetails, SymbolMatch};
 use super::screeners::ScreenerQuote;
 use crate::models::dataframe_test_util::{columns, micros};
 use serde::de::DeserializeOwned;
@@ -116,8 +116,8 @@ fn exchange_and_screener_match_columns() {
         ]
     );
 
-    let matches: Vec<ScreenerMatch> = parse(json!([{"symbol": "AAPL", "isEtf": false}]));
-    let cols = columns(&ScreenerMatch::vec_to_dataframe(&matches).unwrap());
+    let matches: Vec<ScreenMatch> = parse(json!([{"symbol": "AAPL", "isEtf": false}]));
+    let cols = columns(&ScreenMatch::vec_to_dataframe(&matches).unwrap());
     assert_eq!(cols.len(), 13);
     assert!(cols.contains(&"beta:f64".to_string()));
     assert!(cols.contains(&"is_etf:bool".to_string()));

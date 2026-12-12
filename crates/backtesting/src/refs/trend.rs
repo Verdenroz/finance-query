@@ -3,29 +3,9 @@ use finance_query_types::indicators::Indicator;
 
 use super::IndicatorRef;
 
-/// Average Directional Index reference.
-#[derive(Debug, Clone)]
-pub struct AdxRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for AdxRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Adx(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Average Directional Index reference.
+    AdxRef(period: usize) = adx[0];
 }
 
 /// Create an Average Directional Index reference.
@@ -40,21 +20,18 @@ impl IndicatorRef for AdxRef {
 /// ```
 #[inline]
 pub fn adx(period: usize) -> AdxRef {
-    AdxRef {
-        period,
-        key: format!("adx_{period}"),
-    }
+    AdxRef::new(period)
 }
 
 /// MACD configuration for building MACD-related references.
 #[derive(Debug, Clone, Copy)]
 pub struct MacdConfig {
     /// Fast EMA period
-    pub fast: usize,
+    fast: usize,
     /// Slow EMA period
-    pub slow: usize,
+    slow: usize,
     /// Signal line period
-    pub signal: usize,
+    signal: usize,
 }
 
 impl MacdConfig {
@@ -82,7 +59,7 @@ impl MacdConfig {
 /// use finance_query::backtesting::refs::*;
 ///
 /// let m = macd(12, 26, 9);
-/// let bullish = m.line().crosses_above_ref(m.signal_line());
+/// let bullish = m.line().crosses_above(m.signal_line());
 /// let histogram_positive = m.histogram().above(0.0);
 /// ```
 #[inline]
@@ -90,155 +67,26 @@ pub fn macd(fast: usize, slow: usize, signal: usize) -> MacdConfig {
     MacdConfig { fast, slow, signal }
 }
 
-/// MACD Line reference.
-#[derive(Debug, Clone)]
-pub struct MacdLineRef {
-    /// Fast EMA period.
-    pub fast: usize,
-    /// Slow EMA period.
-    pub slow: usize,
-    /// Signal line period.
-    pub signal: usize,
-    key: String,
+indicator_ref! {
+    /// MACD Line reference.
+    MacdLineRef(fast: usize, slow: usize, signal: usize) = macd[0];
 }
 
-impl MacdLineRef {
-    fn new(fast: usize, slow: usize, signal: usize) -> Self {
-        Self {
-            fast,
-            slow,
-            signal,
-            key: format!("macd_line_{fast}_{slow}_{signal}"),
-        }
-    }
+indicator_ref! {
+    /// MACD Signal Line reference.
+    MacdSignalRef(fast: usize, slow: usize, signal: usize) = macd[1];
 }
 
-impl IndicatorRef for MacdLineRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Macd {
-                fast: self.fast,
-                slow: self.slow,
-                signal: self.signal,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// MACD Signal Line reference.
-#[derive(Debug, Clone)]
-pub struct MacdSignalRef {
-    /// Fast EMA period.
-    pub fast: usize,
-    /// Slow EMA period.
-    pub slow: usize,
-    /// Signal line period.
-    pub signal: usize,
-    key: String,
-}
-
-impl MacdSignalRef {
-    fn new(fast: usize, slow: usize, signal: usize) -> Self {
-        Self {
-            fast,
-            slow,
-            signal,
-            key: format!("macd_signal_{fast}_{slow}_{signal}"),
-        }
-    }
-}
-
-impl IndicatorRef for MacdSignalRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Macd {
-                fast: self.fast,
-                slow: self.slow,
-                signal: self.signal,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// MACD Histogram reference.
-#[derive(Debug, Clone)]
-pub struct MacdHistogramRef {
-    /// Fast EMA period.
-    pub fast: usize,
-    /// Slow EMA period.
-    pub slow: usize,
-    /// Signal line period.
-    pub signal: usize,
-    key: String,
-}
-
-impl MacdHistogramRef {
-    fn new(fast: usize, slow: usize, signal: usize) -> Self {
-        Self {
-            fast,
-            slow,
-            signal,
-            key: format!("macd_histogram_{fast}_{slow}_{signal}"),
-        }
-    }
-}
-
-impl IndicatorRef for MacdHistogramRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Macd {
-                fast: self.fast,
-                slow: self.slow,
-                signal: self.signal,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// MACD Histogram reference.
+    MacdHistogramRef(fast: usize, slow: usize, signal: usize) = macd[2];
 }
 
 /// SuperTrend configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct SupertrendConfig {
-    pub period: usize,
-    pub multiplier: f64,
+    period: usize,
+    multiplier: f64,
 }
 
 impl SupertrendConfig {
@@ -248,8 +96,8 @@ impl SupertrendConfig {
     }
 
     /// Get the SuperTrend uptrend indicator (1.0 = uptrend, 0.0 = downtrend).
-    pub fn uptrend(&self) -> SupertrendUptrendRef {
-        SupertrendUptrendRef::new(self.period, self.multiplier)
+    pub fn is_uptrend(&self) -> SupertrendIsUptrendRef {
+        SupertrendIsUptrendRef::new(self.period, self.multiplier)
     }
 }
 
@@ -259,95 +107,21 @@ pub fn supertrend(period: usize, multiplier: f64) -> SupertrendConfig {
     SupertrendConfig { period, multiplier }
 }
 
-/// SuperTrend value reference.
-#[derive(Debug, Clone)]
-pub struct SupertrendValueRef {
-    pub period: usize,
-    pub multiplier: f64,
-    key: String,
+indicator_ref! {
+    /// SuperTrend value reference.
+    SupertrendValueRef(period: usize, multiplier: f64) = supertrend[0];
 }
 
-impl SupertrendValueRef {
-    fn new(period: usize, multiplier: f64) -> Self {
-        Self {
-            period,
-            multiplier,
-            key: format!("supertrend_value_{period}_{multiplier}"),
-        }
-    }
-}
-
-impl IndicatorRef for SupertrendValueRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Supertrend {
-                period: self.period,
-                multiplier: self.multiplier,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// SuperTrend uptrend indicator reference.
-/// Returns 1.0 for uptrend, 0.0 for downtrend.
-#[derive(Debug, Clone)]
-pub struct SupertrendUptrendRef {
-    pub period: usize,
-    pub multiplier: f64,
-    key: String,
-}
-
-impl SupertrendUptrendRef {
-    fn new(period: usize, multiplier: f64) -> Self {
-        Self {
-            period,
-            multiplier,
-            key: format!("supertrend_uptrend_{period}_{multiplier}"),
-        }
-    }
-}
-
-impl IndicatorRef for SupertrendUptrendRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Supertrend {
-                period: self.period,
-                multiplier: self.multiplier,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// SuperTrend uptrend indicator reference.
+    /// Returns 1.0 for uptrend, 0.0 for downtrend.
+    SupertrendIsUptrendRef(period: usize, multiplier: f64) = supertrend[1];
 }
 
 /// Aroon indicator configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct AroonConfig {
-    pub period: usize,
+    period: usize,
 }
 
 impl AroonConfig {
@@ -368,161 +142,36 @@ pub fn aroon(period: usize) -> AroonConfig {
     AroonConfig { period }
 }
 
-/// Aroon Up reference.
-#[derive(Debug, Clone)]
-pub struct AroonUpRef {
-    pub period: usize,
-    key: String,
+indicator_ref! {
+    /// Aroon Up reference.
+    AroonUpRef(period: usize) = aroon[0];
 }
 
-impl AroonUpRef {
-    fn new(period: usize) -> Self {
-        Self {
-            period,
-            key: format!("aroon_up_{period}"),
-        }
-    }
+indicator_ref! {
+    /// Aroon Down reference.
+    AroonDownRef(period: usize) = aroon[1];
 }
 
-impl IndicatorRef for AroonUpRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Aroon(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Aroon Down reference.
-#[derive(Debug, Clone)]
-pub struct AroonDownRef {
-    pub period: usize,
-    key: String,
-}
-
-impl AroonDownRef {
-    fn new(period: usize) -> Self {
-        Self {
-            period,
-            key: format!("aroon_down_{period}"),
-        }
-    }
-}
-
-impl IndicatorRef for AroonDownRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Aroon(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Parabolic SAR configuration.
-#[derive(Debug, Clone, Copy)]
-pub struct ParabolicSarConfig {
-    pub step: f64,
-    pub max: f64,
-}
-
-/// Create a Parabolic SAR configuration.
+/// Create a Parabolic SAR reference.
 #[inline]
 pub fn parabolic_sar(step: f64, max: f64) -> ParabolicSarRef {
     ParabolicSarRef::new(step, max)
 }
 
-/// Parabolic SAR reference.
-#[derive(Debug, Clone)]
-pub struct ParabolicSarRef {
-    pub step: f64,
-    pub max: f64,
-    key: String,
+indicator_ref! {
+    /// Parabolic SAR reference.
+    ParabolicSarRef(step: f64, max: f64) = parabolic_sar[0];
 }
 
-impl ParabolicSarRef {
-    fn new(step: f64, max: f64) -> Self {
-        Self {
-            step,
-            max,
-            key: format!("psar_{step}_{max}"),
-        }
-    }
-}
-
-impl IndicatorRef for ParabolicSarRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::ParabolicSar {
-                step: self.step,
-                max: self.max,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Choppiness Index reference.
-#[derive(Debug, Clone)]
-pub struct ChoppinessIndexRef {
-    pub period: usize,
-    key: String,
+indicator_ref! {
+    /// Choppiness Index reference.
+    ChoppinessIndexRef(period: usize) = choppiness_index[0];
 }
 
 /// Create a Choppiness Index reference.
 #[inline]
 pub fn choppiness_index(period: usize) -> ChoppinessIndexRef {
-    ChoppinessIndexRef {
-        period,
-        key: format!("chop_{period}"),
-    }
-}
-
-impl IndicatorRef for ChoppinessIndexRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::ChoppinessIndex(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+    ChoppinessIndexRef::new(period)
 }
 
 #[cfg(test)]
@@ -542,7 +191,7 @@ mod tests {
     fn test_supertrend_keys() {
         let st = supertrend(10, 3.0);
         assert_eq!(st.value().key(), "supertrend_value_10_3");
-        assert_eq!(st.uptrend().key(), "supertrend_uptrend_10_3");
+        assert_eq!(st.is_uptrend().key(), "supertrend_is_uptrend_10_3");
     }
 
     #[test]

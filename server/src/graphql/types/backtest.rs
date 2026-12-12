@@ -16,6 +16,28 @@ pub const BACKTEST_DEFAULT_INTERVAL: GqlInterval = GqlInterval::OneDay;
 /// A month of bars says nothing about a strategy, so this is not the chart default.
 pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 
+/// What a strategy signal asks the engine to do.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum GqlSignalDirection {
+    Long,
+    Short,
+    Exit,
+    Hold,
+    ScaleIn,
+    ScaleOut,
+}
+
+/// Direction of a position.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum GqlPositionSide {
+    Long,
+    Short,
+}
+
 /// The signal that opened or closed a trade.
 ///
 /// Carries the direction, conviction and context a trade log needs; the
@@ -25,9 +47,7 @@ pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlTradeSignal {
-    /// `SignalDirection` is `#[non_exhaustive]`, so a new library variant
-    /// must not fail deserialization here.
-    pub direction: String,
+    pub direction: GqlSignalDirection,
     pub strength: f64,
     pub timestamp: i64,
     pub price: f64,
@@ -51,7 +71,7 @@ pub struct GqlEquityPoint {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlTrade {
-    pub side: String,
+    pub side: GqlPositionSide,
     pub entry_timestamp: i64,
     pub exit_timestamp: i64,
     pub entry_price: f64,
@@ -170,6 +190,19 @@ pub enum GqlStrategy {
 }
 
 impl GqlStrategy {
+    pub fn from_id(id: &str) -> Option<Self> {
+        [
+            Self::SmaCrossover,
+            Self::RsiReversal,
+            Self::MacdSignal,
+            Self::BollingerMeanReversion,
+            Self::SupertrendFollow,
+            Self::DonchianBreakout,
+        ]
+        .into_iter()
+        .find(|strategy| strategy.as_str() == id)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::SmaCrossover => "sma_crossover",
@@ -182,11 +215,11 @@ impl GqlStrategy {
     }
 }
 
-/// Strategy and execution knobs. Every field falls back to the library default.
+/// Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
 #[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
-pub struct GqlBacktestParams {
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct GqlStrategyParams {
     pub fast_period: Option<u32>,
     pub slow_period: Option<u32>,
     pub period: Option<u32>,
@@ -196,6 +229,23 @@ pub struct GqlBacktestParams {
     pub oversold: Option<f64>,
     pub overbought: Option<f64>,
     pub exit_at_middle: Option<bool>,
+}
+
+/// A prebuilt strategy and its knobs.
+#[derive(async_graphql::InputObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlStrategyChoice {
+    pub id: GqlStrategy,
+    #[graphql(default)]
+    pub params: GqlStrategyParams,
+}
+
+/// Execution settings shared by every strategy. Each falls back to the
+/// library default.
+#[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct GqlBacktestConfig {
     pub initial_capital: Option<f64>,
     pub commission_rate: Option<f64>,
     pub slippage_rate: Option<f64>,
@@ -209,22 +259,29 @@ pub struct GqlBacktestParams {
     pub margin_interest_rate: Option<f64>,
 }
 
-impl GqlBacktestParams {
-    /// Wire names of the knobs only a prebuilt strategy reads that are set.
-    pub fn strategy_knobs(&self) -> Vec<&'static str> {
-        [
-            ("params.fastPeriod", self.fast_period.is_some()),
-            ("params.slowPeriod", self.slow_period.is_some()),
-            ("params.period", self.period.is_some()),
-            ("params.signalPeriod", self.signal_period.is_some()),
-            ("params.stdDev", self.std_dev.is_some()),
-            ("params.multiplier", self.multiplier.is_some()),
-            ("params.oversold", self.oversold.is_some()),
-            ("params.overbought", self.overbought.is_some()),
-            ("params.exitAtMiddle", self.exit_at_middle.is_some()),
-        ]
-        .into_iter()
-        .filter_map(|(name, set)| set.then_some(name))
-        .collect()
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_graphql::{InputType, Name, Value};
+
+    #[test]
+    fn enum_values_use_the_library_snake_case_names() {
+        assert_eq!(
+            GqlSignalDirection::ScaleIn.to_value(),
+            Value::Enum(Name::new("scale_in"))
+        );
+        assert_eq!(
+            GqlPositionSide::Long.to_value(),
+            Value::Enum(Name::new("long"))
+        );
+    }
+
+    #[test]
+    fn a_direction_the_server_does_not_know_is_an_error_naming_it() {
+        let signal = serde_json::json!({
+            "direction": "flip", "strength": 1.0, "timestamp": 0, "price": 1.0,
+        });
+        let err = serde_json::from_value::<GqlTradeSignal>(signal).unwrap_err();
+        assert!(err.to_string().contains("flip"), "{err}");
     }
 }

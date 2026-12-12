@@ -405,46 +405,14 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
 pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> {
     let gq = global_quote(symbol).await?;
     let price = init!(Price {
-        regular_market_price: Some(FormattedValue {
-            raw: Some(gq.price),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change: Some(FormattedValue {
-            raw: Some(gq.change),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change_percent: strip_percent(&gq.change_percent).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_volume: Some(FormattedValue {
-            raw: Some(gq.volume),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_previous_close: Some(FormattedValue {
-            raw: Some(gq.previous_close),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_open: Some(FormattedValue {
-            raw: Some(gq.open),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_high: Some(FormattedValue {
-            raw: Some(gq.high),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_low: Some(FormattedValue {
-            raw: Some(gq.low),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_price: Some(FormattedValue::new(gq.price)),
+        regular_market_change: Some(FormattedValue::new(gq.change)),
+        regular_market_change_percent: strip_percent(&gq.change_percent).map(FormattedValue::new),
+        regular_market_volume: Some(FormattedValue::new(gq.volume)),
+        regular_market_previous_close: Some(FormattedValue::new(gq.previous_close)),
+        regular_market_open: Some(FormattedValue::new(gq.open)),
+        regular_market_day_high: Some(FormattedValue::new(gq.high)),
+        regular_market_day_low: Some(FormattedValue::new(gq.low)),
         ..Default::default()
     });
     Ok(init!(QuoteSummaryResponse {
@@ -456,22 +424,12 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
 
 /// Build a canonical quote response from one bulk-quote entry.
 fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
-    let raw = |v: Option<f64>| {
-        v.map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        })
-    };
+    let raw = |v: Option<f64>| v.map(FormattedValue::new);
     let price = init!(Price {
         regular_market_price: raw(q.price),
         regular_market_change: raw(q.change),
         regular_market_change_percent: raw(q.change_percent.as_deref().and_then(strip_percent)),
-        regular_market_volume: q.volume.map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_volume: q.volume.map(FormattedValue::new),
         regular_market_previous_close: raw(q.previous_close),
         regular_market_open: raw(q.open),
         regular_market_day_high: raw(q.high),

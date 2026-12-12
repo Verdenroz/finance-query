@@ -5,8 +5,10 @@
 
 use async_graphql::Enum;
 use finance_query::{
-    Frequency, IndicesRegion, Interval, Screener, Sector, StatementType, TimeRange,
+    Frequency, IndicesRegion, Interval, Screener, ScreenerQuoteType, Sector, SortOrder,
+    StatementType, TimeRange,
 };
+use serde::Deserialize;
 
 // ── Interval ─────────────────────────────────────────────────────────────────
 
@@ -221,6 +223,61 @@ impl GqlScreener {
         let s: Screener = (*self).into();
         s.as_scr_id()
     }
+}
+
+// ── Custom screener ──────────────────────────────────────────────────────────
+
+/// Quote type of a custom screener. Values keep the lowercase spelling the REST body and
+/// MCP tools use.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug, Default, Deserialize)]
+pub enum GqlScreenerQuoteType {
+    #[default]
+    #[graphql(name = "equity")]
+    #[serde(rename = "equity")]
+    Equity,
+    #[graphql(name = "mutualfund")]
+    #[serde(rename = "mutualfund")]
+    MutualFund,
+}
+
+impl From<GqlScreenerQuoteType> for ScreenerQuoteType {
+    fn from(v: GqlScreenerQuoteType) -> Self {
+        match v {
+            GqlScreenerQuoteType::Equity => ScreenerQuoteType::Equity,
+            GqlScreenerQuoteType::MutualFund => ScreenerQuoteType::MutualFund,
+        }
+    }
+}
+
+/// Sort direction of a custom screener.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub enum GqlSortOrder {
+    #[graphql(name = "asc")]
+    Asc,
+    #[default]
+    #[graphql(name = "desc")]
+    Desc,
+}
+
+impl From<GqlSortOrder> for SortOrder {
+    fn from(v: GqlSortOrder) -> Self {
+        match v {
+            GqlSortOrder::Asc => SortOrder::Ascending,
+            GqlSortOrder::Desc => SortOrder::Descending,
+        }
+    }
+}
+
+/// Whether a custom screener field is numeric or categorical.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug, Default, Deserialize)]
+pub enum GqlScreenerFieldKind {
+    #[default]
+    #[graphql(name = "numeric")]
+    #[serde(rename = "numeric")]
+    Numeric,
+    #[graphql(name = "categorical")]
+    #[serde(rename = "categorical")]
+    Categorical,
 }
 
 // ── Sector ───────────────────────────────────────────────────────────────────

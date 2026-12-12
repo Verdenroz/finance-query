@@ -7,7 +7,7 @@
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_21() {
-    use finance_query::fred;
+    use finance_query::fred::{self, InitOptions};
     use std::time::Duration;
 
     fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -15,16 +15,19 @@ fn doc_block_line_21() {
         fred::init("your-fred-api-key")?;
 
         // Or, instead: initialize with a custom timeout (pick exactly one)
-        fred::init_with_timeout("your-fred-api-key", Duration::from_secs(60))?;
+        fred::init_with(
+            "your-fred-api-key",
+            InitOptions::new().timeout(Duration::from_secs(60)),
+        )?;
         Ok(())
     }
 }
 
-// line 55: compile-only (no_run)
+// line 58: compile-only (no_run)
 #[cfg(feature = "fred")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_55() {
+fn doc_block_line_58() {
     use finance_query::fred;
 
     #[tokio::main]
@@ -48,11 +51,11 @@ fn doc_block_line_55() {
     }
 }
 
-// line 168: compile-only (no_run)
+// line 171: compile-only (no_run)
 #[cfg(feature = "fred")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_168() {
+fn doc_block_line_171() {
     use finance_query::fred;
 
     #[tokio::main]
@@ -72,11 +75,11 @@ fn doc_block_line_168() {
     }
 }
 
-// line 214: compile-only (no_run)
+// line 217: compile-only (no_run)
 #[cfg(feature = "fred")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_214() {
+fn doc_block_line_217() {
     use finance_query::fred;
 
     #[tokio::main]

@@ -13,7 +13,7 @@
 //! let strategy = StrategyBuilder::new("RSI Mean Reversion")
 //!     .entry(
 //!         rsi(14).crosses_below(30.0)
-//!             .and(price().above_ref(sma(200)))
+//!             .and(price().above(sma(200)))
 //!     )
 //!     .exit(
 //!         rsi(14).crosses_above(70.0)
@@ -25,18 +25,33 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
 
 use super::{Strategy, StrategyContext};
 
+trait ErasedCondition: Send + Sync {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
+}
+
+impl<C: Condition> ErasedCondition for C {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool {
+        Condition::evaluate(self, ctx)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        Condition::series_keys(self, visit);
+    }
+}
+
 /// Type-erased condition wrapper for storing heterogeneous conditions.
 struct BoxedCondition {
-    evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
-    required_indicators: Vec<(String, Indicator)>,
+    condition: Box<dyn ErasedCondition>,
+    required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
-    custom_indicators: Vec<SeriesSpec>,
+    custom_indicators: Vec<CustomSeries>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -49,7 +64,7 @@ impl BoxedCondition {
         let tracks_position_extremes = cond.tracks_position_extremes();
         let description = cond.description();
         Self {
-            evaluate_fn: Box::new(move |ctx| cond.evaluate(ctx)),
+            condition: Box::new(cond),
             required_indicators,
             htf_requirements,
             custom_indicators,
@@ -59,10 +74,10 @@ impl BoxedCondition {
     }
 
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        (self.evaluate_fn)(ctx)
+        self.condition.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> &[(String, Indicator)] {
+    fn required_indicators(&self) -> &[Indicator] {
         &self.required_indicators
     }
 
@@ -70,8 +85,12 @@ impl BoxedCondition {
         &self.htf_requirements
     }
 
-    fn custom_indicators(&self) -> &[SeriesSpec] {
+    fn custom_indicators(&self) -> &[CustomSeries] {
         &self.custom_indicators
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.condition.series_keys(visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -187,9 +206,9 @@ impl<E, X> StrategyBuilder<E, X> {
     ///
     /// // Only trade when price is above the 200-period SMA
     /// let strategy = StrategyBuilder::new("Trend Following")
-    ///     .regime_filter(sma(200).above_ref(sma(400)))
-    ///     .entry(ema(10).crosses_above_ref(ema(30)))
-    ///     .exit(ema(10).crosses_below_ref(ema(30)))
+    ///     .regime_filter(sma(200).above(sma(400)))
+    ///     .entry(ema(10).crosses_above(ema(30)))
+    ///     .exit(ema(10).crosses_below(ema(30)))
     ///     .build();
     /// ```
     pub fn regime_filter<C: Condition>(mut self, condition: C) -> Self {
@@ -288,7 +307,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         &self.name
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.entry_condition.required_indicators();
         indicators.extend(self.exit_condition.required_indicators());
 
@@ -304,7 +323,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
 
         // Deduplicate by (key, Indicator) pair: same-family strategies with
         // different params share a key but must both survive.
-        let mut seen: Vec<(String, Indicator)> = Vec::new();
+        let mut seen: Vec<Indicator> = Vec::new();
         indicators.retain(|item| {
             let is_new = !seen.contains(item);
             if is_new {
@@ -336,7 +355,22 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         reqs
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.entry_condition.series_keys(visit);
+        self.exit_condition.series_keys(visit);
+        for c in [
+            &self.short_entry_condition,
+            &self.short_exit_condition,
+            &self.regime_filter,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            c.series_keys(visit);
+        }
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.entry_condition.custom_indicators();
         specs.extend(self.exit_condition.custom_indicators());
 
@@ -381,8 +415,12 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         let max_warmup = self
             .required_indicators()
             .iter()
-            .map(|(_, indicator)| indicator.warmup_bars())
-            .chain(self.custom_indicators().iter().map(SeriesSpec::warmup_bars))
+            .map(Indicator::warmup_bars)
+            .chain(
+                self.custom_indicators()
+                    .iter()
+                    .map(CustomSeries::warmup_bars),
+            )
             .max()
             .unwrap_or(1);
 
@@ -500,7 +538,7 @@ mod tests {
         let indicators = strategy.required_indicators();
         // Should be deduplicated to just one rsi_14
         assert_eq!(indicators.len(), 1);
-        assert_eq!(indicators[0].0, "rsi_14");
+        assert_eq!(indicators[0].keys(), ["rsi_14"]);
     }
 
     // ── Regime filter tests ────────────────────────────────────────────
@@ -593,26 +631,21 @@ mod tests {
         use finance_query_types::indicators::Indicator;
 
         let strategy = StrategyBuilder::new("Regime Indicators")
-            .regime_filter(sma(200).above_ref(sma(400)))
+            .regime_filter(sma(200).above(sma(400)))
             .entry(always_true())
             .exit(always_false())
             .build();
 
         let indicators = strategy.required_indicators();
-        let keys: Vec<&str> = indicators.iter().map(|(k, _)| k.as_str()).collect();
 
         assert!(
-            keys.contains(&"sma_200"),
+            indicators.contains(&Indicator::sma(200)),
             "sma_200 must be in required_indicators"
         );
         assert!(
-            keys.contains(&"sma_400"),
+            indicators.contains(&Indicator::sma(400)),
             "sma_400 must be in required_indicators"
         );
-
-        // Verify correct Indicator variants
-        let sma_200 = indicators.iter().find(|(k, _)| k == "sma_200").unwrap();
-        assert!(matches!(sma_200.1, Indicator::Sma(200)));
     }
 
     #[test]
@@ -632,7 +665,7 @@ mod tests {
         use crate::refs::{IndicatorRefExt, sma};
 
         let strategy = StrategyBuilder::new("Warmup Test")
-            .regime_filter(sma(400).above_ref(sma(200)))
+            .regime_filter(sma(400).above(sma(200)))
             .entry(always_true())
             .exit(always_false())
             .build();

@@ -45,7 +45,7 @@ finance-query = { version = "4", features = ["dataframe", "backtesting"] }
 | `senatetrades` | Senate Periodic Transaction Report disclosures (keyless, needs headless Chromium) |
 | `dataframe` | Polars DataFrame integration for data analysis |
 | `backtesting` | Strategy backtesting engine (includes `indicators`) |
-| `indicators` | 42 technical indicators (auto-enabled with `backtesting`) |
+| `indicators` | 45 technical indicators (auto-enabled with `backtesting`) |
 | `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown (includes `indicators`) |
 | `sentiment` | Offline VADER sentiment scoring for news titles and transcripts (keyless) |
 | `translation` | Translate human-readable response fields (built-in dictionary + pluggable backend) |
@@ -139,7 +139,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Fetch multiple symbols efficiently
     let tickers = Tickers::builder(vec!["AAPL", "MSFT", "GOOGL"]).logo().build().await?;
     let quotes = tickers.quotes().await?; // fetch quotes with logos if available
-    let sparks = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let sparks = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
     Ok(())
 }
 ```
@@ -149,13 +149,13 @@ See [Batch Tickers](tickers.md) for multi-symbol operations.
 ### Market Discovery
 
 ```rust no_run covers=finance_query::de_search
-use finance_query::{finance, Screener, SearchOptions};
+use finance_query::{Screener, ScreenerOptions, SearchOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Search, screeners, trending stocks
     let results = finance::search("Tesla", &SearchOptions::default()).await?;
-    let actives = finance::screener(Screener::MostActives, 25).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
     let trending = finance::trending(None).await?;
     Ok(())
 }
@@ -190,7 +190,7 @@ use finance_query::{Interval, Ticker, TimeRange};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 42 indicators: RSI, MACD, Bollinger Bands, etc.
+    // 57 indicator values: RSI, MACD, Bollinger Bands, etc.
     let ticker = Ticker::new("AAPL").await?;
     let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 

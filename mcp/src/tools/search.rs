@@ -3,6 +3,7 @@ use finance_query_server::graphql::{
     FinanceSchema,
     fields::{CUSTOM_SCREENER_COMPOSITE_FIELDS, GQL_CUSTOM_SCREENER_VALID_FIELDS},
 };
+use finance_query_server::services;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::{Value, json};
 
@@ -73,12 +74,14 @@ pub async fn search(
 
 pub async fn screener(
     schema: &FinanceSchema,
-    screener_type: Screener,
+    screener: Screener,
     count: Option<u32>,
+    offset: Option<u32>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_type = screener_type.as_scr_id().to_uppercase();
+    let gql_type = screener.as_scr_id().to_uppercase();
     let n = count.unwrap_or(25);
+    let start = offset.unwrap_or(0);
     let field_list = parse_fields(fields);
     let selection = build_type_spec_selection(
         field_list.as_deref(),
@@ -86,7 +89,9 @@ pub async fn screener(
         GQL_SCREENER_RESULTS_DEFAULT_FIELDS,
         SCREENER_RESULTS_COMPOSITE_FIELDS,
     );
-    let query = format!("query {{ screener(type: {gql_type}, count: {n}) {selection} }}");
+    let query = format!(
+        "query {{ screener(screener: {gql_type}, count: {n}, offset: {start}) {selection} }}"
+    );
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "screener");
     Ok(CallToolResult::success(vec![
@@ -100,10 +105,10 @@ pub async fn custom_screener(
 ) -> Result<CallToolResult, McpError> {
     let variables = async_graphql::Variables::from_json(json!({
         "input": {
-            "quoteType": p.quote_type,
+            "quoteType": services::screener::gql_quote_type(p.quote_type),
             "size": p.size,
             "offset": p.offset,
-            "sort": p.sort,
+            "sort": services::screener::gql_sort(p.sort),
             "columns": p.columns,
             "filter": p.filter,
         }
@@ -129,7 +134,8 @@ pub async fn screener_fields(
     schema: &FinanceSchema,
     quote_type: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let query = "query($quoteType: String) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
+    let quote_type = services::screener::gql_quote_type(quote_type);
+    let query = "query($quoteType: GqlScreenerQuoteType) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
     let variables = async_graphql::Variables::from_json(json!({ "quoteType": quote_type }));
     let json = execute_query(schema, query, variables).await?;
     let data = unwrap_field(json, "screenerFields");

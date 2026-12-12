@@ -136,10 +136,7 @@ impl ChartProvider for YahooProvider {
         let mut out = Vec::new();
         if let Some(results) = spark_response.spark.result {
             for result in &results {
-                if let Some(spark) = result.into_spark(
-                    Some(interval.as_str().to_string()),
-                    Some(range.as_str().to_string()),
-                ) {
+                if let Some(spark) = result.into_spark(Some(interval), Some(range)) {
                     out.push((result.symbol.clone(), spark));
                 }
             }
@@ -752,7 +749,7 @@ impl MarketProvider for YahooProvider {
         let results = crate::adapters::yahoo::discovery::screeners::fetch(
             &*self.client().await?,
             screener,
-            25,
+            &finance_query_base::models::discovery::screeners::ScreenerOptions::default(),
         )
         .await?;
         Ok(screener_quotes_to_movers(results))
@@ -1019,18 +1016,23 @@ impl DiscoveryProvider for YahooProvider {
     /// response carries none of them as a result column.
     async fn fetch_screener(
         &self,
-        filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
-    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
+        filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
+    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
         use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
         use finance_query_base::models::discovery::screeners::EquityField;
 
         let strings = [
-            ("sector", &filters.sector),
-            ("industry", &filters.industry),
-            ("exchange", &filters.exchange),
+            (
+                "sector",
+                filters
+                    .sector
+                    .map(|sector| sector.display_name().to_string()),
+            ),
+            ("industry", filters.industry.clone()),
+            ("exchange", filters.exchange.clone()),
         ]
         .into_iter()
-        .filter_map(|(key, value)| value.clone().map(|value| (key, value)));
+        .filter_map(|(key, value)| value.map(|value| (key, value)));
         let ranges = [
             (
                 EquityField::MarketCap,
@@ -1075,12 +1077,12 @@ fn search_quotes_to_symbol_matches(
 
 fn screener_quotes_to_screener_matches(
     quotes: Vec<finance_query_base::models::discovery::screeners::ScreenerQuote>,
-) -> Vec<finance_query_base::models::discovery::reference::ScreenerMatch> {
+) -> Vec<finance_query_base::models::discovery::reference::ScreenMatch> {
     quotes
         .into_iter()
         .map(|q| {
             init!(
-                finance_query_base::models::discovery::reference::ScreenerMatch {
+                finance_query_base::models::discovery::reference::ScreenMatch {
                     symbol: q.symbol,
                     name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
                     price: q.regular_market_price.raw,
@@ -1134,7 +1136,7 @@ fn market_times_to_calendar_entries(
                 finance_query_base::models::calendar::market::CalendarDetail::MarketHoliday {
                     name: Some(m.name),
                     exchange: None,
-                    status: Some(m.status),
+                    status: Some(m.status.to_string()),
                     open: m.open,
                     close: m.close,
                 },
@@ -1270,7 +1272,7 @@ mod tests {
                     "regularMarketChange": {"raw": 56.7, "fmt": "56.70"},
                     "regularMarketChangePercent": {"raw": 4.81, "fmt": "4.81%"}
                 }],
-                "type": "day_gainers",
+                "type": "day-gainers",
                 "description": "Day gainers"
             }))
             .unwrap();
@@ -1393,7 +1395,7 @@ mod tests {
         };
         assert_eq!(name.as_deref(), Some("U.S. markets"));
         assert_eq!(*exchange, None);
-        assert_eq!(status.as_deref(), Some("closed"));
+        assert_eq!(status.as_deref(), Some("CLOSED"));
         assert_eq!(open.as_deref(), Some("2026-08-03T00:00:00Z"));
         assert_eq!(close.as_deref(), Some("2026-08-03T06:30:00Z"));
     }

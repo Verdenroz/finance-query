@@ -4,6 +4,7 @@
 //! implied volatility and open interest are folded in from a periodic chain
 //! snapshot on the REST side.
 
+use finance_query_base::error::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,9 +17,7 @@ use crate::adapters::massive::options::snapshots::options_chain_snapshot;
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::options::{Greeks, OptionContractUpdate};
-use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, StreamSource,
-};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::OptionType;
 
 use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
@@ -103,7 +102,7 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
         broadcast_tx: &broadcast::Sender<OptionContractUpdate>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()> {
+    ) -> Result<()> {
         let refresh = self.greeks_refresh.map(|interval| {
             tokio::spawn(refresh_snapshots(
                 interval,

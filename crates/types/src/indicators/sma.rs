@@ -1,5 +1,7 @@
 //! Simple Moving Average (SMA) indicator.
 
+use super::{IndicatorError, Result};
+
 /// Internal O(N) SMA — returns only valid values as plain `f64` (no None padding).
 ///
 /// Length = `data.len() - (period - 1)`. Index `k` in the result corresponds to
@@ -27,7 +29,7 @@ pub(crate) fn sma_raw(data: &[f64], period: usize) -> Vec<f64> {
 /// # Arguments
 ///
 /// * `data` - Price data (typically close prices)
-/// * `period` - Number of periods for the moving average
+/// * `period` - Number of periods for the moving average (must be greater than 0)
 ///
 /// # Formula
 ///
@@ -43,7 +45,7 @@ pub(crate) fn sma_raw(data: &[f64], period: usize) -> Vec<f64> {
 /// use finance_query::indicators::sma;
 ///
 /// let prices = vec![10.0, 11.0, 12.0, 13.0, 14.0];
-/// let result = sma(&prices, 3);
+/// let result = sma(&prices, 3).unwrap();
 ///
 /// // First 2 values are None (insufficient data)
 /// assert!(result[0].is_none());
@@ -52,13 +54,15 @@ pub(crate) fn sma_raw(data: &[f64], period: usize) -> Vec<f64> {
 /// assert_eq!(result[2], Some(11.0));
 /// ```
 #[inline]
-pub fn sma(data: &[f64], period: usize) -> Vec<Option<f64>> {
-    if period == 0 || data.is_empty() {
-        return vec![None; data.len()];
+pub fn sma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
+    if period == 0 {
+        return Err(IndicatorError::InvalidPeriod(
+            "Period must be greater than 0".to_string(),
+        ));
     }
 
     if data.len() < period {
-        return vec![None; data.len()];
+        return Ok(vec![None; data.len()]);
     }
 
     let mut result = Vec::with_capacity(data.len());
@@ -73,7 +77,7 @@ pub fn sma(data: &[f64], period: usize) -> Vec<Option<f64>> {
         result.push(Some(window_sum / period as f64));
     }
 
-    result
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -83,7 +87,7 @@ mod tests {
     #[test]
     fn test_sma_basic() {
         let data = vec![1.0, 2.0, 3.0, 4.0, 5.0];
-        let result = sma(&data, 3);
+        let result = sma(&data, 3).unwrap();
 
         assert_eq!(result.len(), 5);
         assert_eq!(result[0], None);
@@ -96,7 +100,7 @@ mod tests {
     #[test]
     fn test_sma_period_1() {
         let data = vec![10.0, 20.0, 30.0];
-        let result = sma(&data, 1);
+        let result = sma(&data, 1).unwrap();
 
         assert_eq!(result[0], Some(10.0));
         assert_eq!(result[1], Some(20.0));
@@ -106,8 +110,13 @@ mod tests {
     #[test]
     fn test_sma_empty_data() {
         let data: Vec<f64> = vec![];
-        let result = sma(&data, 5);
+        let result = sma(&data, 5).unwrap();
 
         assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_sma_zero_period_errors() {
+        assert!(sma(&[1.0, 2.0], 0).is_err());
     }
 }

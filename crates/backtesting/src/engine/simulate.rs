@@ -3,7 +3,7 @@ use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics, SignalRecord};
 use crate::signal::{OrderType, PendingOrder, Signal, SignalDirection};
-use crate::strategy::{PositionExtremes, Strategy, StrategyContext};
+use crate::strategy::{IndicatorSeries, PositionExtremes, Strategy, StrategyContext};
 use finance_query_types::{Candle, Dividend};
 
 use super::exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
@@ -38,7 +38,7 @@ impl BacktestEngine {
 
         // Let the strategy cache direct pointers into the indicator map, eliminating
         // per-bar HashMap lookups in on_candle.
-        strategy.setup(&indicators);
+        strategy.setup(IndicatorSeries::new(&indicators));
 
         let sizing_series = self.compute_sizing_series(candles);
 

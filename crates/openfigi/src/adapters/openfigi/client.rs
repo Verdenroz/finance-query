@@ -81,7 +81,10 @@ impl OpenFigiClient {
                         self.max_jobs_per_request()
                     ),
                 },
-                StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
+                StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited {
+                    provider: None,
+                    retry_after: None,
+                },
                 s => FinanceError::ExternalApi {
                     provider: None,
                     service: Some("OpenFIGI".to_string()),

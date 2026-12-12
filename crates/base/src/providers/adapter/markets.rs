@@ -87,8 +87,8 @@ pub trait DiscoveryProvider: ProviderCore {
     /// Run a screener query over the provider's universe.
     async fn fetch_screener(
         &self,
-        _filters: &crate::models::discovery::reference::ScreenerFilters,
-    ) -> Result<Vec<crate::models::discovery::reference::ScreenerMatch>> {
+        _filters: &crate::models::discovery::reference::ScreenCriteria,
+    ) -> Result<Vec<crate::models::discovery::reference::ScreenMatch>> {
         Err(self.not_supported(Operation::Screener))
     }
 

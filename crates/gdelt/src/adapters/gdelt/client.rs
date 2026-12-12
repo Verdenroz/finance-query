@@ -97,6 +97,7 @@ impl GdeltClient {
                     warn!(target: log_target!(), "GDELT throttled the request: {text}");
                 }
                 FinanceError::RateLimited {
+                    provider: Some(Provider::Gdelt),
                     retry_after: parse_throttle_interval(text),
                 }
             }
@@ -143,7 +144,7 @@ mod tests {
         );
         assert!(matches!(
             err,
-            FinanceError::RateLimited { retry_after: Some(d) } if d == Duration::from_secs(5)
+            FinanceError::RateLimited { retry_after: Some(d), .. } if d == Duration::from_secs(5)
         ));
     }
 }

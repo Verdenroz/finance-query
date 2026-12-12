@@ -17,7 +17,7 @@ impl Strategy for ShortThenScaleIn {
         "Short Then Scale In"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -69,7 +69,7 @@ impl Strategy for LongAtBar {
         "Long At Bar"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -90,7 +90,7 @@ impl Strategy for FirstBarLongWithBracketStop {
         "First Bar Long With Bracket Stop"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

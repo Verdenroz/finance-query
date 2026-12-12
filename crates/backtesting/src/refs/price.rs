@@ -15,7 +15,7 @@ use crate::strategy::StrategyContext;
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
 ///
-/// let close_above_sma = close().above_ref(sma(200));
+/// let close_above_sma = close().above(sma(200));
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct ClosePrice;
@@ -25,7 +25,7 @@ impl IndicatorRef for ClosePrice {
         "close"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![] // Price doesn't need pre-computation
     }
 
@@ -47,7 +47,7 @@ impl IndicatorRef for OpenPrice {
         "open"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -69,7 +69,7 @@ impl IndicatorRef for HighPrice {
         "high"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -91,7 +91,7 @@ impl IndicatorRef for LowPrice {
         "low"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -113,7 +113,7 @@ impl IndicatorRef for VolumeRef {
         "volume"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -135,7 +135,7 @@ impl IndicatorRef for TypicalPrice {
         "typical_price"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -159,7 +159,7 @@ impl IndicatorRef for MedianPrice {
         "median_price"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -177,9 +177,9 @@ impl IndicatorRef for MedianPrice {
 // DERIVED PRICE REFERENCES
 // ============================================================================
 
-/// Reference to the price change percentage from previous close.
+/// Reference to the price change from previous close, as a fraction (0.02 = 2%).
 ///
-/// Returns the percentage change: ((current_close - prev_close) / prev_close) * 100
+/// Returns (current_close - prev_close) / prev_close
 ///
 /// # Example
 ///
@@ -187,19 +187,19 @@ impl IndicatorRef for MedianPrice {
 /// use finance_query::backtesting::refs::*;
 ///
 /// // Enter on big moves (>2% change)
-/// let big_move = price_change_pct().above(2.0);
+/// let big_move = price_change_rate().above(0.02);
 /// // Exit on reversal
-/// let reversal = price_change_pct().below(-1.5);
+/// let reversal = price_change_rate().below(-0.015);
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct PriceChangePct;
+pub struct PriceChangeRate;
 
-impl IndicatorRef for PriceChangePct {
+impl IndicatorRef for PriceChangeRate {
     fn key(&self) -> &str {
-        "price_change_pct"
+        "price_change_rate"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -207,7 +207,7 @@ impl IndicatorRef for PriceChangePct {
         let current = ctx.close();
         ctx.previous_candle().map(|prev| {
             if prev.close != 0.0 {
-                ((current - prev.close) / prev.close) * 100.0
+                (current - prev.close) / prev.close
             } else {
                 0.0
             }
@@ -222,7 +222,7 @@ impl IndicatorRef for PriceChangePct {
             let prev = &candles[idx - 1];
             let prev_prev = &candles[idx - 2];
             if prev_prev.close != 0.0 {
-                Some(((prev.close - prev_prev.close) / prev_prev.close) * 100.0)
+                Some((prev.close - prev_prev.close) / prev_prev.close)
             } else {
                 Some(0.0)
             }
@@ -232,9 +232,9 @@ impl IndicatorRef for PriceChangePct {
     }
 }
 
-/// Reference to the gap percentage (open vs previous close).
+/// Reference to the gap (open vs previous close) as a fraction (0.01 = 1%).
 ///
-/// Returns: ((current_open - prev_close) / prev_close) * 100
+/// Returns: (current_open - prev_close) / prev_close
 ///
 /// # Example
 ///
@@ -242,19 +242,19 @@ impl IndicatorRef for PriceChangePct {
 /// use finance_query::backtesting::refs::*;
 ///
 /// // Gap up strategy
-/// let gap_up = gap_pct().above(1.0);
+/// let gap_up = gap_rate().above(0.01);
 /// // Gap down reversal
-/// let gap_down = gap_pct().below(-2.0);
+/// let gap_down = gap_rate().below(-0.02);
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct GapPct;
+pub struct GapRate;
 
-impl IndicatorRef for GapPct {
+impl IndicatorRef for GapRate {
     fn key(&self) -> &str {
-        "gap_pct"
+        "gap_rate"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -262,7 +262,7 @@ impl IndicatorRef for GapPct {
         let current_open = ctx.open();
         ctx.previous_candle().map(|prev| {
             if prev.close != 0.0 {
-                ((current_open - prev.close) / prev.close) * 100.0
+                (current_open - prev.close) / prev.close
             } else {
                 0.0
             }
@@ -276,7 +276,7 @@ impl IndicatorRef for GapPct {
             let prev = &candles[idx - 1];
             let prev_prev = &candles[idx - 2];
             if prev_prev.close != 0.0 {
-                Some(((prev.open - prev_prev.close) / prev_prev.close) * 100.0)
+                Some((prev.open - prev_prev.close) / prev_prev.close)
             } else {
                 Some(0.0)
             }
@@ -304,7 +304,7 @@ impl IndicatorRef for CandleRange {
         "candle_range"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -336,7 +336,7 @@ impl IndicatorRef for CandleBody {
         "candle_body"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -370,7 +370,7 @@ impl IndicatorRef for IsBullish {
         "is_bullish"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -396,7 +396,7 @@ impl IndicatorRef for IsBearish {
         "is_bearish"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -420,8 +420,8 @@ impl IndicatorRef for IsBearish {
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
 ///
-/// let above_sma = price().above_ref(sma(200));
-/// let crosses_ema = close().crosses_above_ref(ema(50));
+/// let above_sma = price().above(sma(200));
+/// let crosses_ema = close().crosses_above(ema(50));
 /// ```
 #[inline]
 pub fn price() -> ClosePrice {
@@ -480,11 +480,11 @@ pub fn median_price() -> MedianPrice {
 /// use finance_query::backtesting::refs::*;
 ///
 /// // Big move filter (>2% change)
-/// let big_move = price_change_pct().above(2.0);
+/// let big_move = price_change_rate().above(0.02);
 /// ```
 #[inline]
-pub fn price_change_pct() -> PriceChangePct {
-    PriceChangePct
+pub fn price_change_rate() -> PriceChangeRate {
+    PriceChangeRate
 }
 
 /// Get a reference to the gap percentage (open vs previous close).
@@ -495,11 +495,11 @@ pub fn price_change_pct() -> PriceChangePct {
 /// use finance_query::backtesting::refs::*;
 ///
 /// // Gap up entry
-/// let gap_up = gap_pct().above(1.0);
+/// let gap_up = gap_rate().above(0.01);
 /// ```
 #[inline]
-pub fn gap_pct() -> GapPct {
-    GapPct
+pub fn gap_rate() -> GapRate {
+    GapRate
 }
 
 /// Get a reference to the candle range (high - low).
@@ -554,7 +554,7 @@ impl IndicatorRef for RelativeVolume {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![] // We compute from candle history directly
     }
 
@@ -658,8 +658,8 @@ mod tests {
 
     #[test]
     fn test_derived_price_keys() {
-        assert_eq!(price_change_pct().key(), "price_change_pct");
-        assert_eq!(gap_pct().key(), "gap_pct");
+        assert_eq!(price_change_rate().key(), "price_change_rate");
+        assert_eq!(gap_rate().key(), "gap_rate");
         assert_eq!(candle_range().key(), "candle_range");
         assert_eq!(candle_body().key(), "candle_body");
         assert_eq!(is_bullish().key(), "is_bullish");
@@ -668,8 +668,8 @@ mod tests {
 
     #[test]
     fn test_derived_price_no_indicators_required() {
-        assert!(price_change_pct().required_indicators().is_empty());
-        assert!(gap_pct().required_indicators().is_empty());
+        assert!(price_change_rate().required_indicators().is_empty());
+        assert!(gap_rate().required_indicators().is_empty());
         assert!(candle_range().required_indicators().is_empty());
         assert!(candle_body().required_indicators().is_empty());
         assert!(is_bullish().required_indicators().is_empty());

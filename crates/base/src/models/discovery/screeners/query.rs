@@ -2,12 +2,14 @@
 
 use super::fields::{EquityField, FundField, ScreenerField};
 use super::filter::ScreenerFilter;
+use crate::error::FinanceError;
 use finance_query_types::constants::Region;
 use serde::{Deserialize, Serialize};
 
 /// Quote type for custom screener queries.
 ///
-/// Yahoo Finance only supports `EQUITY` and `MUTUALFUND` for custom screener queries.
+/// The custom screener serves equities and mutual funds. The `Fund*` types of this module
+/// screen mutual funds.
 ///
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing a request body takes the same spellings parsing does.
@@ -24,9 +26,7 @@ pub enum ScreenerQuoteType {
         rename = "MUTUALFUND",
         alias = "mutualfund",
         alias = "mutual-fund",
-        alias = "mutual_fund",
-        alias = "fund",
-        alias = "funds"
+        alias = "mutual_fund"
     )]
     MutualFund,
 }
@@ -47,7 +47,7 @@ impl std::str::FromStr for ScreenerQuoteType {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
             "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
-            "mutualfund" | "fund" | "funds" => Ok(ScreenerQuoteType::MutualFund),
+            "mutualfund" => Ok(ScreenerQuoteType::MutualFund),
             _ => Err(finance_query_types::ParseEnumError::new(
                 "ScreenerQuoteType",
                 s,
@@ -69,6 +69,16 @@ pub enum SortOrder {
     #[default]
     #[serde(rename = "desc")]
     Descending,
+}
+
+impl SortOrder {
+    /// The lowercase name used in request bodies.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ascending => "asc",
+            Self::Descending => "desc",
+        }
+    }
 }
 
 impl<'de> Deserialize<'de> for SortOrder {
@@ -110,18 +120,12 @@ impl<'de> Deserialize<'de> for SortOrder {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ScreenerQuery<F: ScreenerField> {
-    /// Rows per page.
-    pub size: u32,
-    /// Index of the first row.
-    pub offset: u32,
-    /// Field rows are sorted by.
-    pub sort_field: F,
-    /// Direction rows are sorted in.
-    pub sort_order: SortOrder,
-    /// Fields returned for every row, beyond the quote.
-    pub columns: Vec<F>,
-    /// Conditions every row must satisfy.
-    pub filter: Option<ScreenerFilter<F>>,
+    size: u32,
+    offset: u32,
+    sort_field: F,
+    sort_order: SortOrder,
+    columns: Vec<F>,
+    filter: Option<ScreenerFilter<F>>,
 }
 
 /// A custom equity screener query.
@@ -146,12 +150,17 @@ impl<F: ScreenerField> ScreenerQuery<F> {
         }
     }
 
-    /// Sets the page size, capped at [`MAX_SIZE`](Self::MAX_SIZE).
-    pub fn size(self, size: u32) -> Self {
-        Self {
-            size: size.min(Self::MAX_SIZE),
-            ..self
+    /// Sets the page size.
+    ///
+    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_SIZE`](Self::MAX_SIZE).
+    pub fn size(self, size: u32) -> crate::error::Result<Self> {
+        if size > Self::MAX_SIZE {
+            return Err(FinanceError::InvalidParameter {
+                param: "size".to_string(),
+                reason: format!("must be at most {}", Self::MAX_SIZE),
+            });
         }
+        Ok(Self { size, ..self })
     }
 
     /// Sets the index of the first row.
@@ -186,6 +195,36 @@ impl<F: ScreenerField> ScreenerQuery<F> {
             filter: Some(filter),
             ..self
         }
+    }
+
+    /// Rows per page.
+    pub fn page_size(&self) -> u32 {
+        self.size
+    }
+
+    /// Index of the first row.
+    pub fn page_offset(&self) -> u32 {
+        self.offset
+    }
+
+    /// Field rows are sorted by.
+    pub fn sort_field(&self) -> F {
+        self.sort_field
+    }
+
+    /// Direction rows are sorted in.
+    pub fn sort_order(&self) -> SortOrder {
+        self.sort_order
+    }
+
+    /// Fields returned for every row, beyond the quote.
+    pub fn requested_columns(&self) -> &[F] {
+        &self.columns
+    }
+
+    /// Conditions every row must satisfy.
+    pub fn conditions(&self) -> Option<&ScreenerFilter<F>> {
+        self.filter.as_ref()
     }
 }
 

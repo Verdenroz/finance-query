@@ -86,8 +86,26 @@ input GqlAlertRuleInput {
 }
 
 type GqlAroonData {
-	aroonUp: Float
-	aroonDown: Float
+	up: Float
+	down: Float
+}
+
+"""
+Execution settings shared by every strategy. Each falls back to the
+library default.
+"""
+input GqlBacktestConfig {
+	initialCapital: Float
+	commissionRate: Float
+	slippageRate: Float
+	positionSizeFraction: Float
+	allowShort: Boolean
+	stopLossRate: Float
+	takeProfitRate: Float
+	maxLeverage: Float
+	maintenanceMarginRate: Float
+	shortBorrowRate: Float
+	marginInterestRate: Float
 }
 
 """
@@ -133,32 +151,6 @@ type GqlBacktestMetrics {
 	recoveryFactor: Float!
 	ulcerIndex: Float!
 	serenityRatio: Float!
-}
-
-"""
-Strategy and execution knobs. Every field falls back to the library default.
-"""
-input GqlBacktestParams {
-	fastPeriod: Int
-	slowPeriod: Int
-	period: Int
-	signalPeriod: Int
-	stdDev: Float
-	multiplier: Float
-	oversold: Float
-	overbought: Float
-	exitAtMiddle: Boolean
-	initialCapital: Float
-	commissionRate: Float
-	slippageRate: Float
-	positionSizeFraction: Float
-	allowShort: Boolean
-	stopLossRate: Float
-	takeProfitRate: Float
-	maxLeverage: Float
-	maintenanceMarginRate: Float
-	shortBorrowRate: Float
-	marginInterestRate: Float
 }
 
 """
@@ -444,7 +436,7 @@ type GqlCoinQuoteEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CommitmentsOfTraders`.
+Mirrors `finance_query::CommitmentsOfTraders`.
 """
 type GqlCommitmentsOfTraders {
 	"""
@@ -561,8 +553,7 @@ type GqlCongressionalTradeEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-broken down by trader category.
+Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 """
 type GqlCotObservation {
 	"""
@@ -632,9 +623,9 @@ validated by the library; `GET /v2/screeners/fields` lists the valid ones.
 """
 input GqlCustomScreenerInput {
 	"""
-	Quote type: equity or mutualfund (default: equity).
+	Quote type (default: equity).
 	"""
-	quoteType: String
+	quoteType: GqlScreenerQuoteType
 	"""
 	Number of results (default: 25, max: 250).
 	"""
@@ -675,7 +666,6 @@ type GqlCustomScreenerResults {
 	Records dropped because they carried no symbol.
 	"""
 	skipped: Int!
-	pageInfo: GqlPageInfo
 }
 
 """
@@ -1441,10 +1431,10 @@ enum GqlFrequency {
 type GqlFundOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -1512,7 +1502,7 @@ type GqlFuturesQuote {
 }
 
 """
-Mirrors `finance_query::coingecko::GlobalCryptoStats`.
+Mirrors `finance_query::GlobalCryptoStats`.
 """
 type GqlGlobalCryptoStats {
 	activeCryptocurrencies: Int
@@ -1723,7 +1713,7 @@ type GqlIndicatorsSummary {
 	macd: GqlMacdData
 	adx14: Float
 	aroon: GqlAroonData
-	supertrend: GqlSuperTrendData
+	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
 	bullBearPower: GqlBullBearPowerData
@@ -1930,10 +1920,10 @@ type GqlInsiderTransactions {
 type GqlInstitutionOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -2095,7 +2085,7 @@ enum GqlLookupType {
 }
 
 type GqlMacdData {
-	macd: Float
+	line: Float
 	signal: Float
 	histogram: Float
 }
@@ -2378,7 +2368,7 @@ type GqlOptionContract {
 	currency: String
 	lastPrice: Float
 	change: Float
-	percentChange: Float
+	changePercent: Float
 	volume: Float
 	openInterest: Float
 	bid: Float
@@ -2564,6 +2554,14 @@ type GqlPivotPointsData {
 }
 
 """
+Direction of a position.
+"""
+enum GqlPositionSide {
+	long
+	short
+}
+
+"""
 Mirrors `finance_query::PressRelease`.
 """
 type GqlPressRelease {
@@ -2649,8 +2647,8 @@ type GqlProtocolTvl {
 	chains: [String!]!
 	tvl: Float
 	tvlByChain: [GqlChainAllocation!]!
-	change1DPercent: Float
-	change7DPercent: Float
+	changePercent1d: Float
+	changePercent7d: Float
 	marketCap: Float
 }
 
@@ -3070,10 +3068,7 @@ A field a custom screener accepts.
 """
 type GqlScreenerField {
 	name: String!
-	"""
-	`numeric` or `categorical`.
-	"""
-	kind: String!
+	kind: GqlScreenerFieldKind!
 	description: String!
 	"""
 	Unit of a numeric field.
@@ -3090,10 +3085,18 @@ type GqlScreenerField {
 }
 
 """
+Whether a custom screener field is numeric or categorical.
+"""
+enum GqlScreenerFieldKind {
+	numeric
+	categorical
+}
+
+"""
 The fields a custom screener accepts for one quote type.
 """
 type GqlScreenerFields {
-	quoteType: String!
+	quoteType: GqlScreenerQuoteType!
 	fields: [GqlScreenerField!]!
 	"""
 	Largest accepted page size.
@@ -3167,6 +3170,15 @@ type GqlScreenerQuote {
 }
 
 """
+Quote type of a custom screener. Values keep the lowercase spelling the REST body and
+MCP tools use.
+"""
+enum GqlScreenerQuoteType {
+	equity
+	mutualfund
+}
+
+"""
 Results from a predefined screener.
 """
 type GqlScreenerResults {
@@ -3204,9 +3216,9 @@ input GqlScreenerSort {
 	"""
 	field: String
 	"""
-	Sort order: asc or desc, in any case (default: desc).
+	Sort order (default: desc).
 	"""
-	order: String
+	order: GqlSortOrder
 }
 
 """
@@ -3446,11 +3458,31 @@ type GqlShortVolumeEdge {
 }
 
 """
+What a strategy signal asks the engine to do.
+"""
+enum GqlSignalDirection {
+	long
+	short
+	exit
+	hold
+	scale_in
+	scale_out
+}
+
+"""
 A single recommended/similar symbol with its similarity score.
 """
 type GqlSimilarSymbol {
 	symbol: String!
 	score: Float!
+}
+
+"""
+Sort direction of a custom screener.
+"""
+enum GqlSortOrder {
+	asc
+	desc
 }
 
 """
@@ -3510,11 +3542,6 @@ enum GqlStatementType {
 	CASH_FLOW
 }
 
-"""
-Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-camelCase) — must match exactly for deserialization to find them.
-"""
 type GqlStochasticData {
 	k: Float
 	d: Float
@@ -3532,9 +3559,32 @@ enum GqlStrategy {
 	DONCHIAN_BREAKOUT
 }
 
-type GqlSuperTrendData {
+"""
+A prebuilt strategy and its knobs.
+"""
+input GqlStrategyChoice {
+	id: GqlStrategy!
+	params: GqlStrategyParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null}
+}
+
+"""
+Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
+"""
+input GqlStrategyParams {
+	fastPeriod: Int
+	slowPeriod: Int
+	period: Int
+	signalPeriod: Int
+	stdDev: Float
+	multiplier: Float
+	oversold: Float
+	overbought: Float
+	exitAtMiddle: Boolean
+}
+
+type GqlSupertrendData {
 	value: Float
-	trend: String
+	isUptrend: Boolean
 }
 
 """
@@ -3693,8 +3743,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe.
+Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
 	symbol: String!
@@ -4061,7 +4110,7 @@ enum GqlTimeRange {
 One completed round trip.
 """
 type GqlTrade {
-	side: String!
+	side: GqlPositionSide!
 	entryTimestamp: Int!
 	exitTimestamp: Int!
 	entryPrice: Float!
@@ -4119,11 +4168,7 @@ engine-side ordering knobs on `finance_query::backtesting::Signal`
 (order type, bracket overrides, expiry) are inputs, not results.
 """
 type GqlTradeSignal {
-	"""
-	`SignalDirection` is `#[non_exhaustive]`, so a new library variant
-	must not fail deserialization here.
-	"""
-	direction: String!
+	direction: GqlSignalDirection!
 	strength: Float!
 	timestamp: Int!
 	price: Float!
@@ -4300,7 +4345,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::coingecko::TrendingCoin`.
+Mirrors `finance_query::TrendingCoin`.
 """
 type GqlTrendingCoin {
 	id: String
@@ -4508,13 +4553,14 @@ type QueryRoot {
 	Simulate a strategy over `symbol`'s bars and report the resulting
 	trades, equity curve and performance metrics.
 	
-	Give exactly one of `strategy` (a prebuilt strategy tuned by `params`)
+	Give exactly one of `strategy` (a prebuilt strategy and its params)
 	or `spec` (a JSON strategy document, see the backtesting guide).
+	`config` holds the execution settings both share.
 	
 	`equityCurve` and `trades` paginate independently; both are ordered
 	oldest first.
 	"""
-	backtest(symbol: String!, strategy: GqlStrategy, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
+	backtest(symbol: String!, strategy: GqlStrategyChoice, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, config: GqlBacktestConfig! = {initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
 	"""
 	Fetch data for a single ticker symbol.
 	"""
@@ -4741,7 +4787,6 @@ type QueryRoot {
 		lang: String
 	): GqlLookupResults!
 	"""
-	Predefined stock screener results.
 	Reference detail for one symbol, provider-routed
 	(Capability::DISCOVERY).
 	"""
@@ -4763,7 +4808,10 @@ type QueryRoot {
 		"""
 		after: String
 	): GqlSymbolMatchConnection!
-	screener(type: GqlScreener!, count: Int! = 25, format: GqlValueFormat! = RAW): GqlScreenerResults!
+	"""
+	Predefined stock screener results.
+	"""
+	screener(screener: GqlScreener!, count: Int! = 25, offset: Int! = 0, format: GqlValueFormat! = RAW): GqlScreenerResults!
 	"""
 	Custom stock/fund screener with a boolean filter tree.
 	"""
@@ -4773,9 +4821,9 @@ type QueryRoot {
 	"""
 	screenerFields(
 		"""
-		equity or mutualfund (default: equity)
+		Default: equity
 		"""
-		quoteType: String
+		quoteType: GqlScreenerQuoteType
 	): GqlScreenerFields!
 	"""
 	Top N cryptocurrency quotes by market cap (CoinGecko).

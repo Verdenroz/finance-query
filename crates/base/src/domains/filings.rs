@@ -60,7 +60,7 @@ impl Filings {
     pub async fn search(
         &self,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         let symbol: String = self.symbol().to_string();
         self.dispatch_search(Some(symbol), query, filters).await
@@ -75,7 +75,7 @@ impl Filings {
     pub async fn search_all(
         &self,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         self.dispatch_search(None, query, filters).await
     }
@@ -84,10 +84,10 @@ impl Filings {
         &self,
         symbol: Option<String>,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         let query = query.to_string();
-        let filters = std::sync::Arc::new(filters);
+        let filters = std::sync::Arc::new(filters.clone());
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();

@@ -119,36 +119,30 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
         // === TREND INDICATORS ===
         macd: {
             macd(&closes, 12, 26, 9).ok().map(|result| MacdData {
-                macd: last_value(&result.macd_line),
-                signal: last_value(&result.signal_line),
+                line: last_value(&result.line),
+                signal: last_value(&result.signal),
                 histogram: last_value(&result.histogram),
             })
         },
         adx_14: last_from_result(adx(&highs, &lows, &closes, 14)),
         aroon: {
             aroon(&highs, &lows, 25).ok().map(|result| AroonData {
-                aroon_up: last_value(&result.aroon_up),
-                aroon_down: last_value(&result.aroon_down),
+                up: last_value(&result.up),
+                down: last_value(&result.down),
             })
         },
         supertrend: {
             atr_10_dense.as_deref().and_then(|atr_dense| {
                 supertrend_with_atr_dense(&highs, &lows, &closes, atr_dense, 10, 3.0)
                     .ok()
-                    .map(|result| SuperTrendData {
+                    .map(|result| SupertrendData {
                         value: last_value(&result.value),
-                        trend: result.is_uptrend.last().and_then(|&v| v).map(|v| {
-                            if v {
-                                "up".to_string()
-                            } else {
-                                "down".to_string()
-                            }
-                        }),
+                        is_uptrend: result.is_uptrend.last().copied().flatten(),
                     })
             })
         },
         ichimoku: {
-            ichimoku(&highs, &lows, &closes, 9, 26, 26, 26)
+            ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)
                 .ok()
                 .map(|result| IchimokuData {
                     conversion_line: last_value(&result.conversion_line),
@@ -244,7 +238,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                     last.provider_id,
                 ))
             }),
-        zigzag_last_pivot: zigzag(&highs, &lows, 5.0)
+        zigzag_last_pivot: zigzag(&highs, &lows, 0.05)
             .ok()
             .and_then(|v| v.last().copied()),
         fibonacci_retracement_50: fibonacci_retracement(&highs, &lows, 50)
@@ -339,7 +333,7 @@ pub struct IndicatorsSummary {
     /// Relative Strength Index (14-period)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rsi_14: Option<f64>,
-    /// Stochastic Oscillator (14, 3, 3)
+    /// Stochastic Oscillator (14, 1, 3)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub stochastic: Option<StochasticData>,
@@ -349,7 +343,7 @@ pub struct IndicatorsSummary {
     /// Williams %R (14-period)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub williams_r_14: Option<f64>,
-    /// Stochastic RSI (14, 14)
+    /// Stochastic RSI (14, 14, 3, 3)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub stochastic_rsi: Option<StochasticData>,
@@ -365,7 +359,7 @@ pub struct IndicatorsSummary {
     /// Awesome Oscillator (5, 34)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub awesome_oscillator: Option<f64>,
-    /// Coppock Curve (10, 11, 14)
+    /// Coppock Curve (14, 11, 10)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coppock_curve: Option<f64>,
 
@@ -379,13 +373,13 @@ pub struct IndicatorsSummary {
     pub adx_14: Option<f64>,
     /// Aroon Indicator (25-period)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(flatten, prefix = ""))]
+    #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub aroon: Option<AroonData>,
     /// SuperTrend Indicator (10, 3.0)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub supertrend: Option<SuperTrendData>,
-    /// Ichimoku Cloud (9, 26, 52, 26)
+    pub supertrend: Option<SupertrendData>,
+    /// Ichimoku Cloud (9, 26, 52, 26, 26)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub ichimoku: Option<IchimokuData>,
@@ -481,10 +475,10 @@ pub struct IndicatorsSummary {
 #[non_exhaustive]
 pub struct StochasticData {
     /// %K line value
-    #[serde(rename = "%K", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub k: Option<f64>,
     /// %D line value
-    #[serde(rename = "%D", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub d: Option<f64>,
 }
 
@@ -500,7 +494,7 @@ pub struct StochasticData {
 pub struct MacdData {
     /// MACD line value
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub macd: Option<f64>,
+    pub line: Option<f64>,
     /// Signal line value
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signal: Option<f64>,
@@ -521,10 +515,10 @@ pub struct MacdData {
 pub struct AroonData {
     /// Aroon Up value
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub aroon_up: Option<f64>,
+    pub up: Option<f64>,
     /// Aroon Down value
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub aroon_down: Option<f64>,
+    pub down: Option<f64>,
 }
 
 /// Bollinger Bands data
@@ -557,13 +551,13 @@ pub struct BollingerBandsData {
 )]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SuperTrendData {
+pub struct SupertrendData {
     /// SuperTrend value
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
-    /// Trend direction
+    /// Whether the trend is up
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub trend: Option<String>,
+    pub is_uptrend: Option<bool>,
 }
 
 /// Ichimoku Cloud data

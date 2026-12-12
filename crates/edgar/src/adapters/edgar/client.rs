@@ -7,7 +7,7 @@ use super::endpoints as urls;
 use super::search::EdgarSearchResultsDTO;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions,
+    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
 };
 use finance_query_base::providers::Provider;
 use finance_query_base::support::rate_limiter::RateLimiter;
@@ -172,6 +172,7 @@ impl EdgarClient {
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
             403 => FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Edgar),
                 context: format!(
                     "EDGAR returned 403 Forbidden for {}. Ensure User-Agent includes a valid contact email.",
                     url
@@ -182,9 +183,11 @@ impl EdgarClient {
                 context: format!("EDGAR resource not found: {}", url),
             },
             429 => FinanceError::RateLimited {
+                provider: Some(Provider::Edgar),
                 retry_after: Some(Duration::from_secs(1)),
             },
             status @ 500.. => FinanceError::Server {
+                provider: Some(Provider::Edgar),
                 status,
                 context: format!("EDGAR server error for {}", url),
             },
@@ -341,29 +344,19 @@ impl EdgarClient {
 
     /// Search SEC EDGAR filings by text content.
     ///
-    /// # Arguments
-    ///
-    /// * `query` - Search term or phrase
-    /// * `forms` - Optional form type filter (e.g., `&["10-K", "10-Q"]`)
-    /// * `start_date` - Optional start date (YYYY-MM-DD)
-    /// * `end_date` - Optional end date (YYYY-MM-DD)
-    /// * `from` - Optional pagination offset (default: 0)
-    /// * `size` - Optional page size (default: 100, max: 100)
+    /// `filters` carries the form types, date range, `cik`, page `limit`
+    /// (default and maximum 100) and `offset`.
     ///
     /// # Example
     ///
     /// ```no_run
-    /// use finance_query::edgar;
+    /// use finance_query::{edgar, FilingSearchFilters};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// edgar::init("user@example.com")?;
     /// let results = edgar::search(
     ///     "artificial intelligence",
-    ///     Some(&["10-K"]),
-    ///     Some("2024-01-01"),
-    ///     None,
-    ///     Some(0),   // First page
-    ///     Some(100), // 100 results per page
+    ///     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01").limit(100),
     /// ).await?;
     /// if let Some(hits_container) = &results.hits {
     ///     for hit in &hits_container.hits {
@@ -378,42 +371,21 @@ impl EdgarClient {
     pub async fn search(
         &self,
         query: &str,
-        forms: Option<&[&str]>,
-        start_date: Option<&str>,
-        end_date: Option<&str>,
-        from: Option<usize>,
-        size: Option<usize>,
-    ) -> Result<EdgarSearchResults> {
-        self.search_filtered(query, forms, start_date, end_date, from, size, None)
-            .await
-    }
-
-    /// [`search`](Self::search) with an optional `ciks` filter restricting the
-    /// query to one filer.
-    #[allow(clippy::too_many_arguments)] // mirrors EFTS's flat query-parameter set
-    pub async fn search_filtered(
-        &self,
-        query: &str,
-        forms: Option<&[&str]>,
-        start_date: Option<&str>,
-        end_date: Option<&str>,
-        from: Option<usize>,
-        size: Option<usize>,
-        ciks: Option<&str>,
+        filters: &FilingSearchFilters,
     ) -> Result<EdgarSearchResults> {
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
 
         // Add optional parameters
-        let has_date_filter = start_date.is_some() || end_date.is_some();
+        let has_date_filter = filters.start_date.is_some() || filters.end_date.is_some();
         params.extend(
             [
-                forms.map(|f| ("forms", f.join(","))),
+                filters.forms.as_ref().map(|f| ("forms", f.join(","))),
                 has_date_filter.then(|| ("dateRange", "custom".to_string())),
-                start_date.map(|s| ("startdt", s.to_string())),
-                end_date.map(|e| ("enddt", e.to_string())),
-                from.map(|f| ("from", f.to_string())),
-                size.map(|s| ("size", s.to_string())),
-                ciks.map(|c| ("ciks", c.to_string())),
+                filters.start_date.as_ref().map(|s| ("startdt", s.clone())),
+                filters.end_date.as_ref().map(|e| ("enddt", e.clone())),
+                filters.offset.map(|f| ("from", f.to_string())),
+                filters.limit.map(|s| ("size", s.to_string())),
+                filters.cik.as_ref().map(|c| ("ciks", c.clone())),
             ]
             .into_iter()
             .flatten(),
@@ -520,11 +492,7 @@ mod tests {
         let results = client
             .search(
                 "artificial intelligence",
-                Some(&["10-K"]),
-                None,
-                None,
-                None,
-                None,
+                &FilingSearchFilters::default().forms(["10-K"]),
             )
             .await
             .unwrap();
