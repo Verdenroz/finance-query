@@ -17,6 +17,7 @@ pub fn date(value: &str) -> Result<()> {
 
 /// A stock directory snapshot; independent of free-text search.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StockListingRequest {
     #[doc(hidden)]
     pub date: String,

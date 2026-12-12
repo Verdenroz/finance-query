@@ -5,6 +5,7 @@ use crate::{FinanceError, Interval, PriceAdjustment, Result};
 
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StockBarsRequest {
     #[doc(hidden)]
     pub symbol: String,
