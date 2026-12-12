@@ -39,8 +39,7 @@ pub struct GqlTrendingCoin {
     pub score: Option<u32>,
 }
 
-/// Mirrors `finance_query::SymbolMatch` — the provider-neutral
-/// discovery shape, here populated from CoinGecko's coin universe.
+/// Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
