@@ -16,7 +16,7 @@ use tracing::warn;
 
 use super::handle::{SourceStream, stream_handle};
 use super::source::StreamCommand;
-use crate::Result;
+use crate::error::{FinanceError, Result};
 use crate::providers::{Capability, Operation, Provider, ProviderSet, solo_set};
 
 /// Default interval between polls of all subscribed series.
@@ -59,8 +59,11 @@ pub struct SeriesUpdate {
 /// without a socket.
 #[async_trait::async_trait]
 pub(crate) trait ReleaseSource: Send + Sync + 'static {
-    async fn latest(&self, series_id: &str) -> Option<(String, Option<f64>)>;
+    async fn latest(&self, series_id: &str) -> Result<Option<(String, Option<f64>)>>;
 }
+
+/// Latest observation of one series, carried with its id.
+type Polled = (String, Result<Option<(String, Option<f64>)>>);
 
 stream_handle! {
     /// A continuous subscription to economic-series releases.
@@ -69,6 +72,12 @@ stream_handle! {
     /// yields a [`SeriesUpdate`] only when the latest observation is new or
     /// revised. Requires the `fred` feature and
     /// [`fred::init`](crate::fred::init) or `FRED_API_KEY`.
+    ///
+    /// A failed poll is logged and retried on the next interval, unless FRED
+    /// rejected it for credentials or plan
+    /// ([`FinanceError::AuthenticationFailed`], [`FinanceError::NotEntitled`],
+    /// [`FinanceError::ProviderNotConfigured`]): the stream yields that error
+    /// and ends.
     ///
     /// # Example
     ///
@@ -80,6 +89,7 @@ stream_handle! {
     /// let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await?;
     ///
     /// while let Some(release) = stream.next().await {
+    ///     let release = release?;
     ///     println!("{} = {:?} ({})", release.series_id, release.value, release.date);
     /// }
     /// # Ok(())
@@ -181,7 +191,7 @@ struct DefaultReleaseSource {
 
 #[async_trait::async_trait]
 impl ReleaseSource for DefaultReleaseSource {
-    async fn latest(&self, series_id: &str) -> Option<(String, Option<f64>)> {
+    async fn latest(&self, series_id: &str) -> Result<Option<(String, Option<f64>)>> {
         // Only the newest observation matters here; the full series is decades
         // of rows to discard.
         let observation = self
@@ -195,14 +205,8 @@ impl ReleaseSource for DefaultReleaseSource {
                         .await
                 }
             })
-            .await;
-        match observation {
-            Ok(observation) => observation.map(|o| (o.date, o.value)),
-            Err(e) => {
-                warn!(target: module_path!(), "economic stream poll failed for {series_id}: {e}");
-                None
-            }
-        }
+            .await?;
+        Ok(observation.map(|o| (o.date, o.value)))
     }
 }
 
@@ -214,10 +218,7 @@ struct LastSeen {
 }
 
 /// Poll one series, carrying its id through so results can be reordered.
-async fn poll_one(
-    source: Arc<dyn ReleaseSource>,
-    id: String,
-) -> (String, Option<(String, Option<f64>)>) {
+async fn poll_one(source: Arc<dyn ReleaseSource>, id: String) -> Polled {
     let observation = source.latest(&id).await;
     (id, observation)
 }
@@ -226,10 +227,7 @@ async fn poll_one(
 ///
 /// A serial loop would hold the poll arm for N round-trips, during which the
 /// loop cannot service subscribe/unsubscribe commands.
-async fn poll_all(
-    source: &Arc<dyn ReleaseSource>,
-    series: &[String],
-) -> Vec<(String, Option<(String, Option<f64>)>)> {
+async fn poll_all(source: &Arc<dyn ReleaseSource>, series: &[String]) -> Vec<Polled> {
     let mut polls = Vec::with_capacity(series.len());
     for id in series {
         polls.push(poll_one(Arc::clone(source), id.clone()));
@@ -246,7 +244,7 @@ async fn run_economic_loop(
     poll_interval: Duration,
     broadcast_tx: broadcast::Sender<SeriesUpdate>,
     mut command_rx: mpsc::Receiver<StreamCommand>,
-) {
+) -> Result<()> {
     let mut series: Vec<String> = initial_series;
     let mut seen: HashMap<String, LastSeen> = HashMap::new();
 
@@ -257,8 +255,14 @@ async fn run_economic_loop(
         tokio::select! {
             _ = ticker.tick() => {
                 for (id, observation) in poll_all(&source, &series).await {
-                    let Some((date, value)) = observation else {
-                        continue;
+                    let (date, value) = match observation {
+                        Ok(Some(observation)) => observation,
+                        Ok(None) => continue,
+                        Err(e) if ends_stream(&e) => return Err(e),
+                        Err(e) => {
+                            warn!(target: module_path!(), "economic stream poll failed for {id}: {e}");
+                            continue;
+                        }
                     };
                     let release = classify(&id, &date, value, seen.get(&id));
                     seen.insert(id, LastSeen { date, value });
@@ -282,12 +286,22 @@ async fn run_economic_loop(
                             seen.remove(&id);
                         }
                     }
-                    Some(StreamCommand::Close) | None => break,
+                    Some(StreamCommand::Close) | None => return Ok(()),
                     Some(_) => {}
                 }
             }
         }
     }
+}
+
+/// A poll failure that the next poll would repeat.
+fn ends_stream(e: &FinanceError) -> bool {
+    matches!(
+        e,
+        FinanceError::AuthenticationFailed { .. }
+            | FinanceError::NotEntitled { .. }
+            | FinanceError::ProviderNotConfigured { .. }
+    )
 }
 
 /// Decide whether an observation is worth emitting.
@@ -328,9 +342,23 @@ mod tests {
 
     #[async_trait::async_trait]
     impl ReleaseSource for ScriptedSource {
-        async fn latest(&self, _series_id: &str) -> Option<(String, Option<f64>)> {
+        async fn latest(&self, _series_id: &str) -> Result<Option<(String, Option<f64>)>> {
             let idx = self.calls.fetch_add(1, Ordering::SeqCst);
-            self.observations.get(idx).cloned()
+            Ok(self.observations.get(idx).cloned())
+        }
+    }
+
+    /// Fails every poll with `failure`, counting the attempts.
+    struct FailingSource {
+        failure: fn() -> FinanceError,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl ReleaseSource for FailingSource {
+        async fn latest(&self, _series_id: &str) -> Result<Option<(String, Option<f64>)>> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Err((self.failure)())
         }
     }
 
@@ -421,7 +449,8 @@ mod tests {
         let release = tokio::time::timeout(Duration::from_secs(5), stream.next())
             .await
             .expect("timed out")
-            .expect("stream ended");
+            .expect("stream ended")
+            .unwrap();
         assert_eq!(release.date, "2026-02-01");
         assert_eq!(release.previous_value, Some(5.0));
         stream.close().await;
@@ -437,5 +466,51 @@ mod tests {
         stream.close().await;
         let ended = tokio::time::timeout(Duration::from_secs(2), stream.next()).await;
         assert!(matches!(ended, Ok(None)));
+    }
+
+    #[tokio::test]
+    async fn a_rejected_credential_ends_the_stream_with_its_error() {
+        let source = Arc::new(FailingSource {
+            failure: || FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Fred),
+                context: "bad key".into(),
+            },
+            calls: AtomicUsize::new(0),
+        });
+        let stream = EconomicStream::start(
+            source,
+            vec!["FEDFUNDS".to_string()],
+            Duration::from_millis(10),
+        );
+
+        let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+            .await
+            .expect("stream did not end");
+        assert_eq!(items.len(), 1);
+        assert!(matches!(
+            items[0],
+            Err(FinanceError::AuthenticationFailed { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn other_poll_failures_are_retried() {
+        let source = Arc::new(FailingSource {
+            failure: || FinanceError::Timeout {
+                provider: Some(Provider::Fred),
+                timeout: Duration::from_millis(1),
+            },
+            calls: AtomicUsize::new(0),
+        });
+        let mut stream = EconomicStream::start(
+            Arc::clone(&source) as Arc<dyn ReleaseSource>,
+            vec!["FEDFUNDS".to_string()],
+            Duration::from_millis(10),
+        );
+
+        let idle = tokio::time::timeout(Duration::from_millis(100), stream.next()).await;
+        assert!(idle.is_err(), "a transient failure must not end the stream");
+        assert!(source.calls.load(Ordering::SeqCst) > 1);
+        stream.close().await;
     }
 }

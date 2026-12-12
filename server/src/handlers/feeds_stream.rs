@@ -34,7 +34,8 @@
 //!
 //! **Errors** (unknown slug, `formType` without `sec-filings`, malformed or
 //! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
-//! open.
+//! open. A failure of the upstream poll loop is sent the same way, and the
+//! server then closes the connection.
 
 use axum::{
     extract::{
@@ -146,7 +147,7 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
                 maybe_entry = hub_stream.next() => {
                     match maybe_entry {
-                        Some(entry) => {
+                        Some(Ok(entry)) => {
                             let should_send = {
                                 let names = names_for_send.read().await;
                                 names.contains(&entry.source)
@@ -159,6 +160,12 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
                                 }
                                 metrics::WEBSOCKET_MESSAGES_SENT.inc();
                             }
+                        }
+                        Some(Err(e)) => {
+                            warn!("Feed stream ended: {}", e);
+                            let _ = sender.send(error_message(&e.to_string())).await;
+                            let _ = sender.close().await;
+                            break;
                         }
                         None => break,
                     }

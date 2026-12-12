@@ -29,6 +29,7 @@
 //!
 //! // Process updates as they arrive
 //! while let Some(price) = stream.next().await {
+//!     let price = price?;
 //!     println!("{}: ${:.2} ({:+.2}%)",
 //!         price.symbol,
 //!         price.price,

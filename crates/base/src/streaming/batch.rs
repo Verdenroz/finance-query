@@ -13,14 +13,17 @@ use std::time::Duration;
 use futures::stream::Stream;
 use tokio_stream::adapters::ChunksTimeout;
 
+use crate::error::{FinanceError, Result};
+
 /// Default cap on items per batch when none is given.
 const DEFAULT_MAX_BATCH: usize = 512;
 
-/// A stream that yields `Vec<T>` batches collected over a time window.
+/// A stream that yields `Result<Vec<T>>` batches collected over a time window.
 ///
 /// A batch is emitted when the window since the batch's first item elapses, or
 /// as soon as `max_items` is reached — whichever comes first. Empty batches are
-/// never emitted, and any partial batch is flushed when the source ends.
+/// never emitted, and any partial batch is flushed when the source ends. An
+/// error from the source is yielded after the items that preceded it.
 ///
 /// Boxed rather than a plain newtype so the handle stays `Unpin` — callers
 /// `.next()` it directly, without pinning it first.
@@ -29,6 +32,7 @@ where
     S: Stream,
 {
     inner: Pin<Box<ChunksTimeout<S>>>,
+    failure: Option<FinanceError>,
 }
 
 impl<S> Batched<S>
@@ -44,22 +48,41 @@ where
             // `chunks_timeout` panics on a zero cap; a zero-sized batch is
             // meaningless, so clamp rather than propagate the panic.
             inner: Box::pin(inner.chunks_timeout(max_items.max(1), window)),
+            failure: None,
         }
     }
 }
 
-impl<S> Stream for Batched<S>
+impl<S, T> Stream for Batched<S>
 where
-    S: Stream,
+    S: Stream<Item = Result<T>>,
 {
-    type Item = Vec<S::Item>;
+    type Item = Result<Vec<T>>;
 
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        self.inner.as_mut().poll_next(cx)
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        if let Some(e) = this.failure.take() {
+            return Poll::Ready(Some(Err(e)));
+        }
+        let Some(chunk) = std::task::ready!(this.inner.as_mut().poll_next(cx)) else {
+            return Poll::Ready(None);
+        };
+        let mut items = Vec::with_capacity(chunk.len());
+        for item in chunk {
+            match item {
+                Ok(item) => items.push(item),
+                Err(e) if items.is_empty() => return Poll::Ready(Some(Err(e))),
+                Err(e) => {
+                    this.failure = Some(e);
+                    break;
+                }
+            }
+        }
+        Poll::Ready(Some(Ok(items)))
     }
 }
 
-/// Adds [`batched`](StreamBatchExt::batched) to every `Stream`.
+/// Adds [`batched`](StreamBatchExt::batched) to every stream of results.
 ///
 /// # Example
 ///
@@ -74,12 +97,13 @@ where
 ///     .batched(Duration::from_millis(250));
 ///
 /// while let Some(batch) = batches.next().await {
+///     let batch = batch?;
 ///     println!("{} updates in this window", batch.len());
 /// }
 /// # Ok(())
 /// # }
 /// ```
-pub trait StreamBatchExt: Stream + Sized + Unpin {
+pub trait StreamBatchExt<T>: Stream<Item = Result<T>> + Sized + Unpin {
     /// Coalesce items arriving within `window` into one `Vec` (max 512 items).
     fn batched(self, window: Duration) -> Batched<Self> {
         Batched::new(self, window, DEFAULT_MAX_BATCH)
@@ -91,11 +115,12 @@ pub trait StreamBatchExt: Stream + Sized + Unpin {
     }
 }
 
-impl<S> StreamBatchExt for S where S: Stream + Sized + Unpin {}
+impl<S, T> StreamBatchExt<T> for S where S: Stream<Item = Result<T>> + Sized + Unpin {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::StreamErrorKind;
     use futures::StreamExt;
     use tokio::sync::mpsc;
     use tokio_stream::wrappers::ReceiverStream;
@@ -106,13 +131,14 @@ mod tests {
         let mut batched = ReceiverStream::new(rx).batched(Duration::from_millis(60));
 
         for i in 0..5 {
-            tx.send(i).await.unwrap();
+            tx.send(Ok(i)).await.unwrap();
         }
 
         let batch = tokio::time::timeout(Duration::from_secs(2), batched.next())
             .await
             .expect("timed out")
-            .expect("stream ended");
+            .expect("stream ended")
+            .unwrap();
         assert_eq!(batch, vec![0, 1, 2, 3, 4]);
         drop(tx);
     }
@@ -123,14 +149,15 @@ mod tests {
         let mut batched = ReceiverStream::new(rx).batched_with_capacity(Duration::from_secs(30), 2);
 
         for i in 0..4 {
-            tx.send(i).await.unwrap();
+            tx.send(Ok(i)).await.unwrap();
         }
 
         // Would block for 30s if the size cap were not honored.
         let batch = tokio::time::timeout(Duration::from_secs(2), batched.next())
             .await
             .expect("timed out")
-            .expect("stream ended");
+            .expect("stream ended")
+            .unwrap();
         assert_eq!(batch, vec![0, 1]);
         drop(tx);
     }
@@ -139,13 +166,14 @@ mod tests {
     async fn partial_batch_is_flushed_when_the_source_ends() {
         let (tx, rx) = mpsc::channel(16);
         let mut batched = ReceiverStream::new(rx).batched(Duration::from_secs(30));
-        tx.send(7).await.unwrap();
+        tx.send(Ok(7)).await.unwrap();
         drop(tx);
 
         let batch = tokio::time::timeout(Duration::from_secs(2), batched.next())
             .await
             .expect("timed out")
-            .expect("stream ended");
+            .expect("stream ended")
+            .unwrap();
         assert_eq!(batch, vec![7]);
 
         let end = tokio::time::timeout(Duration::from_secs(2), batched.next())
@@ -156,11 +184,32 @@ mod tests {
 
     #[tokio::test]
     async fn empty_batches_are_never_emitted() {
-        let (tx, rx) = mpsc::channel::<u8>(1);
+        let (tx, rx) = mpsc::channel::<Result<u8>>(1);
         let mut batched = ReceiverStream::new(rx).batched(Duration::from_millis(20));
 
         let idle = tokio::time::timeout(Duration::from_millis(150), batched.next()).await;
         assert!(idle.is_err(), "idle source must not emit empty batches");
         drop(tx);
+    }
+
+    #[tokio::test]
+    async fn an_error_follows_the_items_before_it() {
+        let (tx, rx) = mpsc::channel(16);
+        let mut batched = ReceiverStream::new(rx).batched(Duration::from_millis(60));
+        tx.send(Ok(1)).await.unwrap();
+        tx.send(Err(FinanceError::Stream {
+            kind: StreamErrorKind::Closed,
+            context: "gone".into(),
+        }))
+        .await
+        .unwrap();
+        drop(tx);
+
+        assert_eq!(batched.next().await.unwrap().unwrap(), vec![1]);
+        assert!(matches!(
+            batched.next().await,
+            Some(Err(FinanceError::Stream { .. }))
+        ));
+        assert!(batched.next().await.is_none());
     }
 }
