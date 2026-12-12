@@ -15,7 +15,11 @@ use super::BacktestConfig;
 /// by the active scheme.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum PositionSizing {
     /// Commit [`BacktestConfig::position_size_fraction`] of equity on every entry.
     #[default]
@@ -107,7 +111,7 @@ impl BacktestConfig {
     /// [`position_size_fraction`]: Self::position_size_fraction
     /// [`max_leverage`]: Self::max_leverage
     /// [`calculate_position_size`]: Self::calculate_position_size
-    pub fn calculate_position_size_with_context(
+    pub(crate) fn calculate_position_size_with_context(
         &self,
         available_capital: f64,
         price: f64,
@@ -158,7 +162,7 @@ impl BacktestConfig {
     /// closed trades, which no number of bars guarantees.
     ///
     /// [`position_size_fraction`]: Self::position_size_fraction
-    pub fn sizing_warmup(&self) -> usize {
+    pub(crate) fn sizing_warmup(&self) -> usize {
         match self.position_sizing {
             PositionSizing::Atr { atr_period, .. } => atr_period + 1,
             PositionSizing::VolatilityTarget { lookback, .. } => lookback + 1,
@@ -533,5 +537,22 @@ mod tests {
         let size = config.calculate_position_size(10_000.0, 100.0);
         let expected = 10_000.0 / (1.0 + spread + tax) / 100.0;
         assert!((size - expected).abs() < 0.01);
+    }
+
+    #[test]
+    fn sizing_wire_shape_is_tagged_snake_case() {
+        let atr = PositionSizing::Atr {
+            risk_fraction: 0.01,
+            atr_period: 14,
+            atr_multiple: 2.0,
+        };
+        assert_eq!(
+            serde_json::to_value(atr).unwrap(),
+            serde_json::json!({"type": "atr", "riskFraction": 0.01, "atrPeriod": 14, "atrMultiple": 2.0})
+        );
+        assert_eq!(
+            serde_json::to_value(PositionSizing::FixedFraction).unwrap(),
+            serde_json::json!({"type": "fixed_fraction"})
+        );
     }
 }

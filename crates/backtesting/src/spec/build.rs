@@ -96,10 +96,10 @@ fn threshold_compare(op: Compare, left: DynRef, threshold: f64) -> DynCondition 
 
 fn ref_compare(op: Compare, left: DynRef, right: DynRef) -> DynCondition {
     match op {
-        Compare::Above => DynCondition::new(left.above_ref(right)),
-        Compare::Below => DynCondition::new(left.below_ref(right)),
-        Compare::CrossesAbove => DynCondition::new(left.crosses_above_ref(right)),
-        Compare::CrossesBelow => DynCondition::new(left.crosses_below_ref(right)),
+        Compare::Above => DynCondition::new(left.above(right)),
+        Compare::Below => DynCondition::new(left.below(right)),
+        Compare::CrossesAbove => DynCondition::new(left.crosses_above(right)),
+        Compare::CrossesBelow => DynCondition::new(left.crosses_below(right)),
     }
 }
 

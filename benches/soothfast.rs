@@ -41,19 +41,20 @@ use finance_query::backtesting::refs::{
     IndicatorRefExt, accumulation_distribution as ref_accumulation_distribution, adx as ref_adx,
     alma as ref_alma, aroon as ref_aroon, atr as ref_atr,
     awesome_oscillator as ref_awesome_oscillator, balance_of_power as ref_balance_of_power,
-    bear_power as ref_bear_power, bollinger as ref_bollinger, bull_power as ref_bull_power,
+    bear_power as ref_bear_power, bollinger_bands as ref_bollinger, bull_power as ref_bull_power,
     candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
     choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, custom, dema as ref_dema, donchian as ref_donchian,
-    elder_bear_power as ref_elder_bear_power, elder_bull_power as ref_elder_bull_power,
-    ema as ref_ema, gap_pct, high, hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku,
-    ichimoku_custom as ref_ichimoku_custom, is_bearish, is_bullish, keltner as ref_keltner, low,
-    macd as ref_macd, mcginley as ref_mcginley, median_price, mfi as ref_mfi,
-    momentum as ref_momentum, obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price,
-    price_change_pct, relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma,
-    stochastic as ref_stochastic, stochastic_rsi as ref_stochastic_rsi,
-    supertrend as ref_supertrend, tema as ref_tema, true_range as ref_true_range, typical_price,
-    volume, vwap as ref_vwap, vwma as ref_vwma, williams_r as ref_williams_r, wma as ref_wma,
+    coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
+    donchian_channels as ref_donchian, elder_bear_power as ref_elder_bear_power,
+    elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_rate, high, hma as ref_hma, htf,
+    htf_region, ichimoku as ref_ichimoku, ichimoku_custom as ref_ichimoku_custom, is_bearish,
+    is_bullish, keltner_channels as ref_keltner, low, macd as ref_macd,
+    mcginley_dynamic as ref_mcginley, median_price, mfi as ref_mfi, momentum as ref_momentum,
+    obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price, price_change_rate,
+    relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
+    stochastic_rsi as ref_stochastic_rsi, supertrend as ref_supertrend, tema as ref_tema,
+    true_range as ref_true_range, typical_price, volume, vwap as ref_vwap, vwma as ref_vwma,
+    williams_r as ref_williams_r, wma as ref_wma,
 };
 use finance_query::backtesting::resample::{base_to_htf_index, resample};
 use finance_query::backtesting::{
@@ -211,7 +212,7 @@ fn series_sized(n: usize) -> Series {
     covers = "finance_query::indicators::sma"
 )]
 fn ind_sma(closes: &[f64]) {
-    keep(sma(keep(closes), 20));
+    keep(sma(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -224,7 +225,7 @@ fn ind_sma(closes: &[f64]) {
 )]
 fn ind_ema(s: &Series) {
     let (_, _, _, closes, _) = s;
-    keep(ema(keep(closes), 20));
+    keep(ema(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -282,10 +283,10 @@ fn ind_obv(s: &Series) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::ema")]
 fn ind_moving_averages(s: &Series) {
     let (_, _, _, closes, volumes) = s;
-    keep(sma(keep(closes), 20));
-    keep(sma(keep(closes), 200));
-    keep(ema(keep(closes), 20));
-    keep(ema(keep(closes), 200));
+    keep(sma(keep(closes), 20)).unwrap();
+    keep(sma(keep(closes), 200)).unwrap();
+    keep(ema(keep(closes), 20)).unwrap();
+    keep(ema(keep(closes), 200)).unwrap();
     keep(wma(keep(closes), 20)).unwrap();
     keep(hma(keep(closes), 20)).unwrap();
     keep(dema(keep(closes), 20)).unwrap();
@@ -323,6 +324,7 @@ fn ind_trend(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -602,6 +604,7 @@ fn ind_ichimoku(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -831,7 +834,7 @@ fn ind_heikin_ashi(candles: &[Candle]) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::zigzag")]
 fn ind_zigzag(s: &Series) {
     let (_, highs, lows, _, _) = s;
-    keep(zigzag(keep(highs), keep(lows), 5.0)).unwrap();
+    keep(zigzag(keep(highs), keep(lows), 0.05)).unwrap();
 }
 
 #[bench(
@@ -902,8 +905,8 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
         .entry(
             ref_rsi(14)
                 .below(50.0)
-                .and(ref_sma(50).above_ref(ref_sma(200)))
-                .and(ref_ema(20).above_ref(ref_sma(50)))
+                .and(ref_sma(50).above(ref_sma(200)))
+                .and(ref_ema(20).above(ref_sma(50)))
                 .and(ref_atr(14).above(1.0))
                 .and(m.line().above(0.0)),
         )
@@ -1286,9 +1289,9 @@ fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
 fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
     let strategy = StrategyBuilder::new("regime")
-        .regime_filter(ref_sma(50).above_ref(ref_sma(200)))
-        .entry(ref_ema(10).crosses_above_ref(ref_ema(30)))
-        .exit(ref_ema(10).crosses_below_ref(ref_ema(30)))
+        .regime_filter(ref_sma(50).above(ref_sma(200)))
+        .entry(ref_ema(10).crosses_above(ref_ema(30)))
+        .exit(ref_ema(10).crosses_below(ref_ema(30)))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
@@ -1315,9 +1318,9 @@ fn bt_custom_indicator(input: &(BacktestConfig, Vec<Candle>)) {
             .collect()
     });
     let strategy = StrategyBuilder::new("custom")
-        .regime_filter(close().below_ref(smooth.clone().highest(20)))
-        .entry(close().above_ref(smooth.clone()))
-        .exit(close().below_ref(smooth))
+        .regime_filter(close().below(smooth.clone().highest(20)))
+        .entry(close().above(smooth.clone()))
+        .exit(close().below(smooth))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
@@ -1401,7 +1404,7 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bollinger,
-    "finance_query::backtesting::refs::bollinger",
+    "finance_query::backtesting::refs::bollinger_bands",
     ref_bollinger(20, 2.0).middle().above(0.0)
 );
 ref_bench!(
@@ -1446,7 +1449,7 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_donchian,
-    "finance_query::backtesting::refs::donchian",
+    "finance_query::backtesting::refs::donchian_channels",
     ref_donchian(20).middle().above(0.0)
 );
 ref_bench!(
@@ -1477,19 +1480,19 @@ ref_bench!(
 ref_bench!(
     ref_bench_ichimoku_custom,
     "finance_query::backtesting::refs::ichimoku_custom",
-    ref_ichimoku_custom(9, 26, 52, 26)
+    ref_ichimoku_custom(9, 26, 52, 26, 26)
         .conversion_line()
         .above(0.0)
 );
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::keltner"
+    covers = "finance_query::backtesting::refs::keltner_channels"
 )]
 fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
         input,
-        ref_keltner(20, 2.0, 10).middle().above(0.0),
+        ref_keltner(20, 10, 2.0).middle().above(0.0),
         always_true(),
     );
 }
@@ -1503,7 +1506,7 @@ fn ref_bench_macd(input: &(BacktestConfig, Vec<Candle>)) {
 }
 ref_bench!(
     ref_bench_mcginley,
-    "finance_query::backtesting::refs::mcginley",
+    "finance_query::backtesting::refs::mcginley_dynamic",
     ref_mcginley(20).above(0.0)
 );
 ref_bench!(
@@ -1618,8 +1621,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_gap_pct,
-    "finance_query::backtesting::refs::gap_pct",
-    gap_pct().above(0.0)
+    "finance_query::backtesting::refs::gap_rate",
+    gap_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_high,
@@ -1661,8 +1664,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_price_change_pct,
-    "finance_query::backtesting::refs::price_change_pct",
-    price_change_pct().above(0.0)
+    "finance_query::backtesting::refs::price_change_rate",
+    price_change_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_relative_volume,

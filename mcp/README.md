@@ -199,10 +199,10 @@ For stdio, point your client at the binary:
 | `get_holders` | Major, institutional, fund, or insider holders |
 | `get_analysis` | Analyst recommendations, upgrades/downgrades, earnings estimates |
 
-### Technical Indicators (42 indicators)
+### Technical Indicators (57 values)
 | Tool | Description |
 |------|-------------|
-| `get_indicators` | All 42 indicators for a symbol (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) |
+| `get_indicators` | All 57 indicator values for a symbol (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) |
 | `get_batch_indicators` | Indicators for multiple symbols |
 
 ### Options

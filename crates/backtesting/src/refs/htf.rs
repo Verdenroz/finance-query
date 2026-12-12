@@ -49,10 +49,10 @@
 //! // Enter only when daily EMA10 crosses EMA30 AND weekly price > SMA20
 //! let strategy = StrategyBuilder::new("MTF Confirmation")
 //!     .entry(
-//!         ema(10).crosses_above_ref(ema(30))
-//!             .and(htf(Interval::OneWeek, price().above_ref(sma(20))))
+//!         ema(10).crosses_above(ema(30))
+//!             .and(htf(Interval::OneWeek, price().above(sma(20))))
 //!     )
-//!     .exit(ema(10).crosses_below_ref(ema(30)))
+//!     .exit(ema(10).crosses_below(ema(30)))
 //!     .build();
 //! ```
 //!
@@ -62,7 +62,7 @@
 //! use finance_query::backtesting::refs::*;
 //! use finance_query::{Interval, Region};
 //!
-//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 //! ```
 //!
 //! [`StrategyBuilder`]: crate::strategy::StrategyBuilder
@@ -72,7 +72,7 @@ use std::collections::HashMap;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
 use crate::engine::compute_htf_map;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::resample::resample;
 use crate::strategy::StrategyContext;
 use finance_query_types::constants::{Interval, Region};
@@ -93,10 +93,10 @@ pub struct HtfCondition<C: Condition> {
     /// or re-format lookup keys on a per-bar basis.
     specs: Vec<HtfIndicatorSpec>,
     /// Custom series of `inner`, scoped to this interval.
-    customs: Vec<SeriesSpec>,
+    customs: Vec<CustomSeries>,
     /// Series an inner `htf` already scoped. Only reported to the engine; the
     /// inner condition reads them from the full context.
-    inherited: Vec<SeriesSpec>,
+    inherited: Vec<CustomSeries>,
 }
 
 impl<C: Condition> Condition for HtfCondition<C> {
@@ -163,7 +163,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.evaluate_dynamic(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         // HtfCondition resolves its own indicators on resampled data.
         // The main engine must NOT pre-compute these on the base-TF candles.
         vec![]
@@ -173,7 +173,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.specs.clone()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.customs
             .iter()
             .chain(&self.inherited)
@@ -193,20 +193,24 @@ impl<C: Condition> Condition for HtfCondition<C> {
 impl<C: Condition> HtfCondition<C> {
     fn new(interval: Interval, inner: C, utc_offset_secs: i64) -> Self {
         let interval_str = interval.as_str();
-        let specs = inner
-            .required_indicators()
-            .into_iter()
-            .map(|(base_key, indicator)| HtfIndicatorSpec {
-                interval,
-                htf_key: match utc_offset_secs {
-                    0 => format!("htf_{}_{}", interval_str, base_key),
-                    offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
-                },
-                base_key,
-                indicator,
-                utc_offset_secs,
-            })
-            .collect();
+        let mut specs: Vec<HtfIndicatorSpec> = Vec::new();
+        for indicator in inner.required_indicators() {
+            for base_key in indicator.keys() {
+                if specs.iter().any(|spec| spec.base_key == base_key) {
+                    continue;
+                }
+                specs.push(HtfIndicatorSpec {
+                    interval,
+                    htf_key: match utc_offset_secs {
+                        0 => format!("htf_{}_{}", interval_str, base_key),
+                        offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
+                    },
+                    base_key,
+                    indicator: indicator.clone(),
+                    utc_offset_secs,
+                });
+            }
+        }
         let (inherited, own): (Vec<_>, Vec<_>) = inner
             .custom_indicators()
             .into_iter()
@@ -301,8 +305,8 @@ impl<C: Condition> HtfCondition<C> {
 /// use finance_query::Interval;
 ///
 /// // Entry only when weekly price is above its 20-bar SMA
-/// let weekly_uptrend = htf(Interval::OneWeek, price().above_ref(sma(20)));
-/// let entry = ema(10).crosses_above_ref(ema(30)).and(weekly_uptrend);
+/// let weekly_uptrend = htf(Interval::OneWeek, price().above(sma(20)));
+/// let entry = ema(10).crosses_above(ema(30)).and(weekly_uptrend);
 /// ```
 pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, 0)
@@ -327,7 +331,7 @@ pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
 /// use finance_query::backtesting::refs::*;
 /// use finance_query::{Interval, Region};
 ///
-/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 /// ```
 pub fn htf_region<C: Condition>(interval: Interval, region: Region, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, region.utc_offset_secs())
@@ -387,8 +391,8 @@ mod tests {
             .unwrap();
 
         let strategy = StrategyBuilder::new("HTF Characterization")
-            .entry(htf(Interval::OneWeek, price().above_ref(sma(3))))
-            .exit(htf(Interval::OneWeek, price().below_ref(sma(3))))
+            .entry(htf(Interval::OneWeek, price().above(sma(3))))
+            .exit(htf(Interval::OneWeek, price().below(sma(3))))
             .build();
 
         let result = BacktestEngine::new(config)
@@ -423,7 +427,7 @@ mod tests {
 
     #[test]
     fn test_precomputed_keys_match_htf_requirements() {
-        let cond = htf(Interval::OneWeek, price().above_ref(sma(20)));
+        let cond = htf(Interval::OneWeek, price().above(sma(20)));
         let specs = cond.htf_requirements();
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].base_key, "sma_20");

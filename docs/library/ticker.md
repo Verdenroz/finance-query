@@ -631,7 +631,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Compound indicators (Option<Struct>)
     if let Some(macd) = &indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         println!("MACD: {:.4} | Signal: {:.4}", line, signal);
         if line > signal {
@@ -671,7 +671,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     // Custom periods
-    let sma_15 = chart.sma(15);
+    let sma_15 = chart.sma(15)?;
     let rsi_21 = chart.rsi(21)?;
     let macd = chart.macd(8, 21, 5)?; // Fast, slow, signal
 
@@ -682,7 +682,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(&latest_rsi) = rsi_21.last().and_then(|v| v.as_ref()) {
         println!("RSI(21): {:.2}", latest_rsi);
     }
-    if let Some(&latest_macd) = macd.macd_line.last().and_then(|v| v.as_ref()) {
+    if let Some(&latest_macd) = macd.line.last().and_then(|v| v.as_ref()) {
         println!("MACD: {:.4}", latest_macd);
     }
     Ok(())
@@ -706,7 +706,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     let closes: Vec<f64> = chart.candles.iter().map(|c| c.close).collect();
 
-    let sma_25 = sma(&closes, 25);
+    let sma_25 = sma(&closes, 25)?;
     let rsi_10 = rsi(&closes, 10)?;
 
     if let Some(&latest) = sma_25.last().and_then(|v| v.as_ref()) {
@@ -1906,7 +1906,7 @@ recs == recs_again: true
 
 ## Next Steps
 
-- [Technical Indicators](indicators.md) - Access 42 indicators + candlestick patterns for analysis
+- [Technical Indicators](indicators.md) - Access 45 indicators + candlestick patterns for analysis
 - [Backtesting](backtesting.md) - Test trading strategies against historical data
 - [Risk Analytics](risk.md) - VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
 - [Batch Tickers](tickers.md) - Efficient operations for multiple symbols

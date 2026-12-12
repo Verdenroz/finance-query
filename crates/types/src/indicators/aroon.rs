@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct AroonResult {
     /// Aroon Up line
-    pub aroon_up: Vec<Option<f64>>,
+    pub up: Vec<Option<f64>>,
     /// Aroon Down line
-    pub aroon_down: Vec<Option<f64>>,
+    pub down: Vec<Option<f64>>,
 }
 
 /// Calculate Aroon Indicator.
@@ -91,8 +91,8 @@ pub fn aroon(highs: &[f64], lows: &[f64], period: usize) -> Result<AroonResult> 
     }
 
     Ok(AroonResult {
-        aroon_up,
-        aroon_down,
+        up: aroon_up,
+        down: aroon_down,
     })
 }
 
@@ -106,9 +106,9 @@ mod tests {
         let lows = vec![8.0, 9.0, 10.0, 9.0, 8.0];
         let result = aroon(&highs, &lows, 3).unwrap();
 
-        assert_eq!(result.aroon_up.len(), 5);
-        assert!(result.aroon_up[0].is_none());
-        assert!(result.aroon_up[1].is_none());
-        assert!(result.aroon_up[2].is_some());
+        assert_eq!(result.up.len(), 5);
+        assert!(result.up[0].is_none());
+        assert!(result.up[1].is_none());
+        assert!(result.up[2].is_some());
     }
 }

@@ -153,12 +153,10 @@ fn roundtrip_global_crypto_stats_keeps_every_field() {
 }
 
 #[test]
-fn roundtrip_stochastic_keeps_percent_k_and_percent_d() {
-    // `StochasticData` renames its fields to the literal `"%K"`/`"%D"`, which
-    // are not legal GraphQL names — the two layers cannot share one spelling.
+fn roundtrip_stochastic_keeps_k_and_d() {
     let stoch: GqlStochasticData = relay::<finance_query::StochasticData, _>(json!({
-        "%K": 82.5,
-        "%D": 78.25,
+        "k": 82.5,
+        "d": 78.25,
     }));
 
     assert_eq!(stoch.k, Some(82.5));
@@ -201,7 +199,6 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "downLast7d: JSON",
         "downLast30d: JSON",
         "downLast90d: JSON",
-        // `%K`/`%D` on the serde side, plain `k`/`d` on the wire.
         "\tk: Float",
         "\td: Float",
         // `gmt_offset`, camelCased by async-graphql.
@@ -245,5 +242,42 @@ fn price_update_carries_timestamp_ms_as_epoch_millis() {
     assert_eq!(
         GqlPriceUpdate::from(update).timestamp_ms,
         Some(EpochMillis(1_774_040_720_000))
+    );
+}
+
+#[tokio::test]
+async fn backtest_trade_side_and_signal_direction_are_snake_case_on_the_wire() {
+    use async_graphql::{EmptyMutation, EmptySubscription, Object, Schema};
+    use finance_query_server::graphql::types::backtest::GqlTrade;
+
+    struct Root;
+    #[Object]
+    impl Root {
+        async fn trade(&self) -> GqlTrade {
+            let signal = |direction: &str| json!({"direction": direction, "strength": 1.0, "timestamp": 0, "price": 1.0});
+            serde_json::from_value(json!({
+                "side": "short", "entryTimestamp": 0, "exitTimestamp": 1,
+                "entryPrice": 1.0, "exitPrice": 1.0, "quantity": 1.0, "entryQuantity": 1.0,
+                "commission": 0.0, "transactionTax": 0.0, "pnl": 0.0, "netReturn": 0.0,
+                "dividendIncome": 0.0, "unreinvestedDividends": 0.0, "financingCost": 0.0,
+                "entrySignal": signal("scale_in"), "exitSignal": signal("exit"),
+                "tags": [], "isPartial": false, "scaleSequence": 0,
+            }))
+            .expect("a library-shaped trade parses")
+        }
+    }
+
+    let schema = Schema::build(Root, EmptyMutation, EmptySubscription).finish();
+    let response = schema
+        .execute("{ trade { side entrySignal { direction } exitSignal { direction } } }")
+        .await;
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    assert_eq!(
+        response.data.into_json().expect("data"),
+        json!({"trade": {
+            "side": "short",
+            "entrySignal": {"direction": "scale_in"},
+            "exitSignal": {"direction": "exit"},
+        }})
     );
 }

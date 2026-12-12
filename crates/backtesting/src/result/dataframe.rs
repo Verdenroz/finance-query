@@ -185,9 +185,9 @@ mod tests {
     fn signals_dataframe_maps_direction_and_nullable_reason() {
         let mut result = make_result(vec![], vec![]);
         result.signals = serde_json::from_value(serde_json::json!([
-            {"timestamp": 1, "price": 10.0, "direction": "Long", "strength": 0.8,
+            {"timestamp": 1, "price": 10.0, "direction": "long", "strength": 0.8,
              "reason": "cross", "executed": true},
-            {"timestamp": 2, "price": 11.0, "direction": "Exit", "strength": 0.5,
+            {"timestamp": 2, "price": 11.0, "direction": "exit", "strength": 0.5,
              "reason": null, "executed": false}
         ]))
         .unwrap();
@@ -313,7 +313,7 @@ mod tests {
     fn signals_frame_covers_every_scalar_field() {
         let mut result = make_result(vec![], vec![]);
         result.signals = serde_json::from_value(serde_json::json!([
-            {"timestamp": 1, "price": 10.0, "direction": "Long", "strength": 0.8,
+            {"timestamp": 1, "price": 10.0, "direction": "long", "strength": 0.8,
              "reason": null, "executed": true}
         ]))
         .unwrap();

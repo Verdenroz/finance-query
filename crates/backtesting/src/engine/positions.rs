@@ -397,7 +397,7 @@ mod tests {
             fn name(&self) -> &str {
                 "EnterScaleOutFull"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -434,7 +434,7 @@ mod tests {
             fn name(&self) -> &str {
                 "EnterThenExit"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -466,7 +466,7 @@ mod tests {
             fn name(&self) -> &str {
                 "ScaleInNoPos"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -503,7 +503,7 @@ mod tests {
             fn name(&self) -> &str {
                 "ScaleOutNoPos"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {

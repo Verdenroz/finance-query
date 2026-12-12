@@ -10,6 +10,7 @@ use super::error::{BacktestError, Result};
 /// Trading signal direction
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SignalDirection {
     /// Buy / Go Long
     Long,
@@ -35,12 +36,12 @@ pub enum SignalDirection {
 impl SignalDirection {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Long => "LONG",
-            Self::Short => "SHORT",
-            Self::Exit => "EXIT",
-            Self::Hold => "HOLD",
-            Self::ScaleIn => "SCALE_IN",
-            Self::ScaleOut => "SCALE_OUT",
+            Self::Long => "long",
+            Self::Short => "short",
+            Self::Exit => "exit",
+            Self::Hold => "hold",
+            Self::ScaleIn => "scale_in",
+            Self::ScaleOut => "scale_out",
         }
     }
 }
@@ -72,7 +73,11 @@ finance_query_types::impl_frame_enum!(SignalDirection {
 /// breaking change for library consumers that match on it exhaustively.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum OrderType {
     /// Standard market order — fill at next bar's open (default).
     #[default]
@@ -184,6 +189,7 @@ impl OrderType {
 /// the order each subsequent bar until it fills or expires.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PendingOrder {
     /// The original signal returned by the strategy.
     pub signal: Signal,
@@ -1105,5 +1111,26 @@ mod tests {
         let meta = sig.metadata.unwrap();
         assert_eq!(meta.indicators.get("rsi"), Some(&30.0));
         assert_eq!(meta.indicators.get("sma_20"), Some(&150.0));
+    }
+
+    #[test]
+    fn wire_names_are_snake_case_with_a_type_tag() {
+        assert_eq!(
+            serde_json::to_value(SignalDirection::ScaleIn).unwrap(),
+            serde_json::json!("scale_in")
+        );
+        assert_eq!(SignalDirection::ScaleOut.to_string(), "scale_out");
+        assert_eq!(
+            serde_json::to_value(OrderType::BuyStopLimit {
+                stop_price: 1.0,
+                limit_price: 2.0
+            })
+            .unwrap(),
+            serde_json::json!({"type": "buy_stop_limit", "stopPrice": 1.0, "limitPrice": 2.0})
+        );
+        assert_eq!(
+            serde_json::to_value(OrderType::Market).unwrap(),
+            serde_json::json!({"type": "market"})
+        );
     }
 }
