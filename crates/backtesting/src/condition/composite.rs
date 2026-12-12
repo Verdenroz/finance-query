@@ -2,7 +2,7 @@
 //!
 //! This module provides AND, OR, and NOT operations for combining conditions.
 
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
 
@@ -33,7 +33,7 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         dedup_indicators(indicators)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.left.custom_indicators();
         specs.extend(self.right.custom_indicators());
         specs
@@ -85,7 +85,7 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         dedup_indicators(indicators)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.left.custom_indicators();
         specs.extend(self.right.custom_indicators());
         specs
@@ -134,7 +134,7 @@ impl<C: Condition> Condition for Not<C> {
         self.inner.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.inner.custom_indicators()
     }
 
@@ -216,7 +216,7 @@ impl<C: Condition> Condition for All<C> {
         dedup_indicators(indicators)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.conditions
             .iter()
             .flat_map(|c| c.custom_indicators())
@@ -263,7 +263,7 @@ impl<C: Condition> Condition for Any<C> {
         dedup_indicators(indicators)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.conditions
             .iter()
             .flat_map(|c| c.custom_indicators())

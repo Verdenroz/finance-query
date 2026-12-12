@@ -50,9 +50,9 @@ impl<I: CustomIndicator> SeriesSource for UserSeries<I> {
 /// A series the engine computes before the bar loop.
 ///
 /// Returned by `custom_indicators()` on strategies, conditions and indicator
-/// references. Build one from a [`CustomIndicator`] with [`SeriesSpec::new`].
+/// references. Build one from a [`CustomIndicator`] with [`CustomSeries::new`].
 #[derive(Clone)]
-pub struct SeriesSpec {
+pub struct CustomSeries {
     id: String,
     key: String,
     output: Option<String>,
@@ -68,7 +68,7 @@ pub(crate) struct HtfScope {
     pub(crate) base_key: String,
 }
 
-impl SeriesSpec {
+impl CustomSeries {
     /// Wrap a custom indicator, stored under `custom:` plus
     /// [`CustomIndicator::key`].
     pub fn new(indicator: impl CustomIndicator) -> Self {

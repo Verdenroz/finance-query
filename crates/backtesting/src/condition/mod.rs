@@ -31,7 +31,7 @@ pub use threshold::*;
 use finance_query_types::constants::Interval;
 use finance_query_types::indicators::Indicator;
 
-use super::indicator::SeriesSpec;
+use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
 
 /// Drop repeated indicators, keeping the first occurrence of each.
@@ -112,9 +112,9 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// Get the custom indicator series required by this condition.
     ///
     /// The engine computes each series once before the simulation loop and
-    /// stores it under [`SeriesSpec::key`]. Series must be listed after any
+    /// stores it under [`CustomSeries::key`]. Series must be listed after any
     /// series they are derived from.
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 

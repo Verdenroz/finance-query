@@ -90,7 +90,7 @@ pub use volume::*;
 
 use finance_query_types::indicators::Indicator;
 
-use super::indicator::SeriesSpec;
+use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
 
 /// A reference to a value that can be compared in conditions.
@@ -131,7 +131,7 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
     /// Custom indicator series this reference reads.
     ///
     /// Defaults to none. List a series after any series it is derived from.
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 
@@ -150,7 +150,7 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
         let custom = self
             .custom_indicators()
             .iter()
-            .map(SeriesSpec::warmup_bars)
+            .map(CustomSeries::warmup_bars)
             .max()
             .unwrap_or(0);
         built_in.max(custom)

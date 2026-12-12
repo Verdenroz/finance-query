@@ -26,7 +26,7 @@ pub mod prebuilt;
 use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
 
@@ -378,12 +378,12 @@ pub trait Strategy: Send + Sync {
     /// Custom indicator series this strategy needs.
     ///
     /// The engine computes each series once before the simulation loop and
-    /// stores it under [`SeriesSpec::key`], readable through
+    /// stores it under [`CustomSeries::key`], readable through
     /// `StrategyContext::indicator()`. Strategies built with
     /// [`StrategyBuilder`] collect these from their conditions automatically.
     ///
     /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 
@@ -432,7 +432,7 @@ impl Strategy for Box<dyn Strategy> {
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         (**self).htf_requirements()
     }
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         (**self).custom_indicators()
     }
     fn setup(&mut self, indicators: IndicatorSeries<'_>) {

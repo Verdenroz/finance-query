@@ -816,7 +816,7 @@ let strategy = StrategyBuilder::new("Smoothed Trend")
 
 `indicator()` builds a fresh value per call, so a `GridSearch` factory can construct `indicator(Smoothed { period })` from each candidate's parameters.
 
-A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `SeriesSpec::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
 
 ### Combining References
 

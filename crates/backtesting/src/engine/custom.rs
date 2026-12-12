@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::error::{BacktestError, Result};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::IndicatorOutput;
 
@@ -38,7 +38,7 @@ impl Computed {
         Ok(computed)
     }
 
-    fn select(&self, spec: &SeriesSpec) -> Result<Series> {
+    fn select(&self, spec: &CustomSeries) -> Result<Series> {
         let found = match spec.output_name() {
             Some(name) => self.named.iter().find(|(n, _)| n == name).map(|(_, v)| v),
             None => self.primary.as_ref(),
@@ -66,7 +66,7 @@ impl Computed {
 pub(super) fn compute_custom(
     candles: &[Candle],
     computed: &mut HashMap<String, Series>,
-    specs: &[SeriesSpec],
+    specs: &[CustomSeries],
 ) -> Result<()> {
     let mut seen: HashMap<&str, bool> = HashMap::with_capacity(specs.len());
     let mut outputs: HashMap<&str, Computed> = HashMap::new();
@@ -133,11 +133,11 @@ mod tests {
 
     struct Raw {
         builtins: Vec<Indicator>,
-        customs: Vec<SeriesSpec>,
+        customs: Vec<CustomSeries>,
     }
 
     impl Raw {
-        fn customs(customs: Vec<SeriesSpec>) -> Self {
+        fn customs(customs: Vec<CustomSeries>) -> Self {
             Self {
                 builtins: vec![],
                 customs,
@@ -154,7 +154,7 @@ mod tests {
             self.builtins.clone()
         }
 
-        fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        fn custom_indicators(&self) -> Vec<CustomSeries> {
             self.customs.clone()
         }
 
@@ -182,7 +182,7 @@ mod tests {
             calls: Arc::clone(&calls),
             ..Fixed::new("flag", some(&[1.0; 30]))
         };
-        let spec = SeriesSpec::new(ind);
+        let spec = CustomSeries::new(ind);
         let strategy = Raw::customs(vec![spec.clone(), spec]);
 
         let candles = candles(30);
@@ -197,7 +197,7 @@ mod tests {
     fn custom_key_matching_builtin_key_keeps_both() {
         let strategy = Raw {
             builtins: vec![Indicator::sma(5)],
-            customs: vec![SeriesSpec::new(Fixed::new("sma_5", some(&[1.0; 30])))],
+            customs: vec![CustomSeries::new(Fixed::new("sma_5", some(&[1.0; 30])))],
         };
 
         let map = precompute(&candles(30), &strategy).unwrap();
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn custom_wrong_length_errors() {
-        let strategy = Raw::customs(vec![SeriesSpec::new(Fixed::new("flag", some(&[1.0; 5])))]);
+        let strategy = Raw::customs(vec![CustomSeries::new(Fixed::new("flag", some(&[1.0; 5])))]);
 
         let err = precompute(&candles(30), &strategy).unwrap_err();
 
@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn custom_same_key_first_wins() {
         let strategy = Raw::customs(vec![
-            SeriesSpec::new(Fixed::new("flag", some(&[1.0; 30]))),
-            SeriesSpec::new(Fixed::new("flag", some(&[2.0; 30]))),
+            CustomSeries::new(Fixed::new("flag", some(&[1.0; 30]))),
+            CustomSeries::new(Fixed::new("flag", some(&[2.0; 30]))),
         ]);
 
         let map = precompute(&candles(30), &strategy).unwrap();
@@ -233,7 +233,7 @@ mod tests {
         values[3] = Some(f64::NAN);
         values[4] = Some(f64::INFINITY);
         values[5] = Some(f64::NEG_INFINITY);
-        let strategy = Raw::customs(vec![SeriesSpec::new(Fixed::new("flag", values))]);
+        let strategy = Raw::customs(vec![CustomSeries::new(Fixed::new("flag", values))]);
 
         let map = precompute(&candles(30), &strategy).unwrap();
 
@@ -248,7 +248,7 @@ mod tests {
         let mut values = some(&[0.0; 30]);
         values[5] = Some(1.0);
         values[15] = Some(-1.0);
-        let strategy = Raw::customs(vec![SeriesSpec::new(Fixed::new("flag", values))]);
+        let strategy = Raw::customs(vec![CustomSeries::new(Fixed::new("flag", values))]);
 
         let result = BacktestEngine::new(BacktestConfig::default())
             .run("TEST", &candles(30), strategy)
@@ -278,8 +278,8 @@ mod tests {
     #[test]
     fn named_outputs_are_stored_under_their_own_keys() {
         let strategy = Raw::customs(vec![
-            SeriesSpec::new(Bands).output("upper"),
-            SeriesSpec::new(Bands).output("lower"),
+            CustomSeries::new(Bands).output("upper"),
+            CustomSeries::new(Bands).output("lower"),
         ]);
 
         let map = precompute(&candles(30), &strategy).unwrap();
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn unknown_output_errors() {
-        let strategy = Raw::customs(vec![SeriesSpec::new(Bands).output("middle")]);
+        let strategy = Raw::customs(vec![CustomSeries::new(Bands).output("middle")]);
 
         let err = precompute(&candles(30), &strategy).unwrap_err();
 
@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn multi_output_without_a_pick_errors() {
-        let strategy = Raw::customs(vec![SeriesSpec::new(Bands)]);
+        let strategy = Raw::customs(vec![CustomSeries::new(Bands)]);
 
         let err = precompute(&candles(30), &strategy).unwrap_err();
 
@@ -324,8 +324,8 @@ mod tests {
             }
         }
         let strategy = Raw::customs(vec![
-            SeriesSpec::new(Fixed::new("flag", some(&[1.5; 30]))),
-            SeriesSpec::new(Doubled),
+            CustomSeries::new(Fixed::new("flag", some(&[1.5; 30]))),
+            CustomSeries::new(Doubled),
         ]);
 
         let map = precompute(&candles(30), &strategy).unwrap();

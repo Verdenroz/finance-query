@@ -25,7 +25,7 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
 
@@ -36,7 +36,7 @@ struct BoxedCondition {
     evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
     required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
-    custom_indicators: Vec<SeriesSpec>,
+    custom_indicators: Vec<CustomSeries>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -70,7 +70,7 @@ impl BoxedCondition {
         &self.htf_requirements
     }
 
-    fn custom_indicators(&self) -> &[SeriesSpec] {
+    fn custom_indicators(&self) -> &[CustomSeries] {
         &self.custom_indicators
     }
 
@@ -336,7 +336,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         reqs
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.entry_condition.custom_indicators();
         specs.extend(self.exit_condition.custom_indicators());
 
@@ -382,7 +382,11 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             .required_indicators()
             .iter()
             .map(Indicator::warmup_bars)
-            .chain(self.custom_indicators().iter().map(SeriesSpec::warmup_bars))
+            .chain(
+                self.custom_indicators()
+                    .iter()
+                    .map(CustomSeries::warmup_bars),
+            )
             .max()
             .unwrap_or(1);
 

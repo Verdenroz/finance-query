@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::resample::{base_to_htf_index, resample};
 use crate::strategy::Strategy;
 use finance_query_types::Candle;
@@ -398,7 +398,7 @@ pub(crate) fn precompute<S: Strategy>(
 pub(crate) fn compute_htf_map(
     htf_candles: &[Candle],
     specs: &[HtfIndicatorSpec],
-    customs: &[SeriesSpec],
+    customs: &[CustomSeries],
 ) -> Result<HashMap<String, Vec<Option<f64>>>> {
     let required: Vec<Indicator> = specs.iter().map(|spec| spec.indicator.clone()).collect();
 
@@ -418,14 +418,14 @@ pub(crate) fn compute_htf_map(
 fn compute_htf_indicators(
     candles: &[Candle],
     specs: Vec<HtfIndicatorSpec>,
-    customs: &[SeriesSpec],
+    customs: &[CustomSeries],
 ) -> Result<HashMap<String, Vec<Option<f64>>>> {
     if specs.is_empty() && customs.is_empty() {
         return Ok(HashMap::new());
     }
 
     // Group by (interval, utc_offset_secs) — one resample per unique pair.
-    type Group = (Vec<HtfIndicatorSpec>, Vec<SeriesSpec>);
+    type Group = (Vec<HtfIndicatorSpec>, Vec<CustomSeries>);
     let mut by_interval: HashMap<(Interval, i64), Group> = HashMap::new();
     for spec in specs {
         by_interval

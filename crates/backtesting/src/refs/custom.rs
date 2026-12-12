@@ -11,7 +11,7 @@ use finance_query_types::indicators::{
 };
 
 use super::IndicatorRef;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::strategy::StrategyContext;
 
 /// Reference to a user-defined series.
@@ -19,7 +19,7 @@ use crate::strategy::StrategyContext;
 /// Created by [`custom()`] or [`indicator()`].
 #[derive(Clone)]
 pub struct CustomRef {
-    spec: SeriesSpec,
+    spec: CustomSeries,
 }
 
 impl CustomRef {
@@ -43,7 +43,7 @@ impl IndicatorRef for CustomRef {
         vec![]
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         vec![self.spec.clone()]
     }
 
@@ -125,7 +125,7 @@ where
 /// ```
 pub fn indicator(indicator: impl CustomIndicator) -> CustomRef {
     CustomRef {
-        spec: SeriesSpec::new(indicator),
+        spec: CustomSeries::new(indicator),
     }
 }
 

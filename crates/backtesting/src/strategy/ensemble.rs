@@ -22,7 +22,7 @@ use finance_query_types::indicators::Indicator;
 
 use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
 use crate::condition::{HtfIndicatorSpec, dedup_indicators};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::signal::{SignalDirection, SignalStrength};
 
 /// Voting mode that determines how sub-strategy signals are combined.
@@ -365,7 +365,7 @@ impl Strategy for EnsembleStrategy {
             .collect()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.strategies
             .iter()
             .flat_map(|(s, _)| s.custom_indicators())

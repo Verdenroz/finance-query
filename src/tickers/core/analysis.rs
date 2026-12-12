@@ -175,7 +175,7 @@ impl Tickers {
         // (CHART vs CORPORATE), so neither warms the other.
         let (charts, dividends_map) =
             tokio::join!(self.charts(interval, range), self.dividends(range));
-        let charts = charts.map_err(|e| backtesting::BacktestError::ChartError(e.to_string()))?;
+        let charts = charts.map_err(|e| backtesting::BacktestError::chart(e))?;
         // Treat errors as "no dividends" — dividend processing is best-effort
         let dividends_map = dividends_map.map(|b| b.dividends).unwrap_or_default();
 

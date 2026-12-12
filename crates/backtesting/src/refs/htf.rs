@@ -72,7 +72,7 @@ use std::collections::HashMap;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
 use crate::engine::compute_htf_map;
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::resample::resample;
 use crate::strategy::StrategyContext;
 use finance_query_types::constants::{Interval, Region};
@@ -93,10 +93,10 @@ pub struct HtfCondition<C: Condition> {
     /// or re-format lookup keys on a per-bar basis.
     specs: Vec<HtfIndicatorSpec>,
     /// Custom series of `inner`, scoped to this interval.
-    customs: Vec<SeriesSpec>,
+    customs: Vec<CustomSeries>,
     /// Series an inner `htf` already scoped. Only reported to the engine; the
     /// inner condition reads them from the full context.
-    inherited: Vec<SeriesSpec>,
+    inherited: Vec<CustomSeries>,
 }
 
 impl<C: Condition> Condition for HtfCondition<C> {
@@ -173,7 +173,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.specs.clone()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.customs
             .iter()
             .chain(&self.inherited)

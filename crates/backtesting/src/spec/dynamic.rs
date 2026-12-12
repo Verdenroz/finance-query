@@ -6,14 +6,14 @@ use std::sync::Arc;
 use finance_query_types::indicators::Indicator;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::refs::IndicatorRef;
 use crate::strategy::StrategyContext;
 
 pub(crate) trait ErasedRef: Send + Sync {
     fn key(&self) -> &str;
     fn required_indicators(&self) -> Vec<Indicator>;
-    fn custom_indicators(&self) -> Vec<SeriesSpec>;
+    fn custom_indicators(&self) -> Vec<CustomSeries>;
     fn warmup_bars(&self) -> usize;
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64>;
@@ -28,7 +28,7 @@ impl<R: IndicatorRef> ErasedRef for R {
         IndicatorRef::required_indicators(self)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         IndicatorRef::custom_indicators(self)
     }
 
@@ -63,7 +63,7 @@ impl IndicatorRef for DynRef {
         self.0.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.0.custom_indicators()
     }
 
@@ -84,7 +84,7 @@ pub(crate) trait ErasedCondition: Send + Sync {
     fn evaluate(&self, ctx: &StrategyContext) -> bool;
     fn required_indicators(&self) -> Vec<Indicator>;
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec>;
-    fn custom_indicators(&self) -> Vec<SeriesSpec>;
+    fn custom_indicators(&self) -> Vec<CustomSeries>;
     fn tracks_position_extremes(&self) -> bool;
     fn description(&self) -> String;
 }
@@ -102,7 +102,7 @@ impl<C: Condition> ErasedCondition for C {
         Condition::htf_requirements(self)
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Condition::custom_indicators(self)
     }
 
@@ -137,7 +137,7 @@ impl Condition for DynCondition {
         self.0.htf_requirements()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.0.custom_indicators()
     }
 
@@ -174,8 +174,8 @@ mod tests {
         fn required_indicators(&self) -> Vec<Indicator> {
             vec![Indicator::sma(3)]
         }
-        fn custom_indicators(&self) -> Vec<SeriesSpec> {
-            vec![SeriesSpec::new(ProbeSeries)]
+        fn custom_indicators(&self) -> Vec<CustomSeries> {
+            vec![CustomSeries::new(ProbeSeries)]
         }
         fn warmup_bars(&self) -> usize {
             777

@@ -1,7 +1,7 @@
 use crate::condition::{Condition, ConditionBuilder, always_false};
 use crate::config::BacktestConfig;
 use crate::engine::{BacktestEngine, precompute};
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::optimizer::{GridSearch, ParamRange};
 use crate::portfolio::{PortfolioConfig, PortfolioEngine, SymbolData};
 use crate::refs::*;
@@ -80,8 +80,8 @@ impl Strategy for SmoothStrategy {
         vec![]
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        vec![SeriesSpec::new(Smooth {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        vec![CustomSeries::new(Smooth {
             period: self.period,
         })]
     }

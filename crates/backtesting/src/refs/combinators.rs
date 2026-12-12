@@ -21,7 +21,7 @@ use finance_query_types::indicators::{Indicator, IndicatorOutput};
 
 use super::IndicatorRef;
 use crate::error::{BacktestError, Result};
-use crate::indicator::{SeriesSource, SeriesSpec};
+use crate::indicator::{CustomSeries, SeriesSource};
 use crate::strategy::StrategyContext;
 
 /// A value that can stand in for an indicator reference: any reference, or an
@@ -156,7 +156,7 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.left.custom_indicators();
         specs.extend(self.right.custom_indicators());
         specs
@@ -195,7 +195,7 @@ impl<R: IndicatorRef> IndicatorRef for Abs<R> {
         self.inner.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.inner.custom_indicators()
     }
 
@@ -334,7 +334,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
 #[derive(Clone)]
 pub struct Derived<R> {
     operand: R,
-    spec: SeriesSpec,
+    spec: CustomSeries,
 }
 
 impl<R: IndicatorRef> Derived<R> {
@@ -349,7 +349,7 @@ impl<R: IndicatorRef> Derived<R> {
         };
         Self {
             operand,
-            spec: SeriesSpec::from_source(key, Arc::new(source)),
+            spec: CustomSeries::from_source(key, Arc::new(source)),
         }
     }
 }
@@ -363,7 +363,7 @@ impl<R: IndicatorRef> IndicatorRef for Derived<R> {
         self.operand.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.operand.custom_indicators();
         specs.push(self.spec.clone());
         specs

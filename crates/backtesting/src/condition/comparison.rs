@@ -3,7 +3,7 @@
 //! This module provides conditions that compare indicator values
 //! against thresholds or other indicators.
 
-use crate::indicator::SeriesSpec;
+use crate::indicator::CustomSeries;
 use crate::refs::{IndicatorRef, IntoRef};
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
@@ -46,7 +46,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Above<R1, R2> {
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
@@ -89,7 +89,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
@@ -144,7 +144,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
@@ -203,7 +203,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
         indicators
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
@@ -251,7 +251,7 @@ impl<R: IndicatorRef> Condition for Between<R> {
         self.indicator.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.indicator.custom_indicators()
     }
 
@@ -296,7 +296,7 @@ impl<R: IndicatorRef> Condition for Equals<R> {
         self.indicator.required_indicators()
     }
 
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.indicator.custom_indicators()
     }
 
