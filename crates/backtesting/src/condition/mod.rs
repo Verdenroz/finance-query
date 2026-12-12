@@ -98,6 +98,15 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// before running the strategy.
     fn required_indicators(&self) -> Vec<Indicator>;
 
+    /// Keys this condition reads from the engine's series map.
+    ///
+    /// The engine checks each one exists before the run, so a reference whose
+    /// key no required indicator produces fails loudly instead of reading
+    /// `None` on every bar. Defaults to none.
+    fn series_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Get any higher-timeframe indicators required by this condition.
     ///
     /// The engine resamples candles to each unique interval, computes the

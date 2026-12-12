@@ -52,6 +52,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Above<R1, R2> {
         specs
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.indicator.series_keys();
+        keys.extend(self.other.series_keys());
+        keys
+    }
+
     fn description(&self) -> String {
         format!("{} > {}", self.indicator.key(), self.other.key())
     }
@@ -93,6 +99,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.indicator.series_keys();
+        keys.extend(self.other.series_keys());
+        keys
     }
 
     fn description(&self) -> String {
@@ -148,6 +160,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
         let mut specs = self.indicator.custom_indicators();
         specs.extend(self.other.custom_indicators());
         specs
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.indicator.series_keys();
+        keys.extend(self.other.series_keys());
+        keys
     }
 
     fn description(&self) -> String {
@@ -209,6 +227,12 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
         specs
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.indicator.series_keys();
+        keys.extend(self.other.series_keys());
+        keys
+    }
+
     fn description(&self) -> String {
         format!(
             "{} crosses below {}",
@@ -255,6 +279,10 @@ impl<R: IndicatorRef> Condition for Between<R> {
         self.indicator.custom_indicators()
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        self.indicator.series_keys()
+    }
+
     fn description(&self) -> String {
         format!(
             "{:.2} < {} < {:.2}",
@@ -298,6 +326,10 @@ impl<R: IndicatorRef> Condition for Equals<R> {
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.indicator.custom_indicators()
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        self.indicator.series_keys()
     }
 
     fn description(&self) -> String {

@@ -150,6 +150,12 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         &self.key
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.left.series_keys();
+        keys.extend(self.right.series_keys());
+        keys
+    }
+
     fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
@@ -189,6 +195,10 @@ impl<R: IndicatorRef> Abs<R> {
 impl<R: IndicatorRef> IndicatorRef for Abs<R> {
     fn key(&self) -> &str {
         &self.key
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        self.inner.series_keys()
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {

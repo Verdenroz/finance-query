@@ -14,6 +14,7 @@ pub(crate) trait ErasedRef: Send + Sync {
     fn key(&self) -> &str;
     fn required_indicators(&self) -> Vec<Indicator>;
     fn custom_indicators(&self) -> Vec<CustomSeries>;
+    fn series_keys(&self) -> Vec<String>;
     fn warmup_bars(&self) -> usize;
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64>;
@@ -30,6 +31,10 @@ impl<R: IndicatorRef> ErasedRef for R {
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         IndicatorRef::custom_indicators(self)
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        IndicatorRef::series_keys(self)
     }
 
     fn warmup_bars(&self) -> usize {
@@ -67,6 +72,10 @@ impl IndicatorRef for DynRef {
         self.0.custom_indicators()
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        self.0.series_keys()
+    }
+
     fn warmup_bars(&self) -> usize {
         self.0.warmup_bars()
     }
@@ -85,6 +94,7 @@ pub(crate) trait ErasedCondition: Send + Sync {
     fn required_indicators(&self) -> Vec<Indicator>;
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec>;
     fn custom_indicators(&self) -> Vec<CustomSeries>;
+    fn series_keys(&self) -> Vec<String>;
     fn tracks_position_extremes(&self) -> bool;
     fn description(&self) -> String;
 }
@@ -104,6 +114,10 @@ impl<C: Condition> ErasedCondition for C {
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         Condition::custom_indicators(self)
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        Condition::series_keys(self)
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -139,6 +153,10 @@ impl Condition for DynCondition {
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.0.custom_indicators()
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        self.0.series_keys()
     }
 
     fn tracks_position_extremes(&self) -> bool {

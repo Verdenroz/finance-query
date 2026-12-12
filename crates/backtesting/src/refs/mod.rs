@@ -105,7 +105,8 @@ use super::strategy::StrategyContext;
 ///
 /// Use [`custom()`] or [`indicator()`] to add a series the built-in
 /// references do not cover. The engine computes it once per run. Implement
-/// this trait directly only to wrap a built-in indicator under your own key.
+/// this trait directly only for a series the engine does not compute; use
+/// [`aliased()`] to read a built-in indicator under your own key.
 ///
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
@@ -116,17 +117,30 @@ use super::strategy::StrategyContext;
 /// let wide = spread.above(2.0);
 /// ```
 pub trait IndicatorRef: Clone + Send + Sync + 'static {
-    /// Unique key for storing computed values in the context.
+    /// Key the reference reads its values under.
     ///
-    /// This key is used to look up pre-computed indicator values
-    /// in the `StrategyContext::indicators` map.
+    /// A reference that reads a series from the engine must return one of the
+    /// keys of its required indicators ([`Indicator::keys`]) or the key of one
+    /// of its custom series. The run fails before the first bar otherwise. Use
+    /// [`aliased`] to read a built-in indicator under a name of your choosing.
     fn key(&self) -> &str;
 
-    /// Required indicators to compute this reference.
-    ///
-    /// Returns a list of (key, Indicator) pairs that must be
-    /// pre-computed by the backtest engine before the strategy runs.
+    /// Built-in indicators the backtest engine pre-computes before the
+    /// strategy runs. Each is stored under its [`Indicator::keys`].
     fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Keys this reference reads from the engine's series map.
+    ///
+    /// Defaults to [`key`](Self::key) when the reference requires an indicator
+    /// or custom series, and to nothing for references that read candles
+    /// directly. The engine checks each one exists before the run.
+    fn series_keys(&self) -> Vec<String> {
+        if self.required_indicators().is_empty() && self.custom_indicators().is_empty() {
+            Vec::new()
+        } else {
+            vec![self.key().to_string()]
+        }
+    }
 
     /// Custom indicator series this reference reads.
     ///

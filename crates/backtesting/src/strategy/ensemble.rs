@@ -356,6 +356,13 @@ impl Strategy for EnsembleStrategy {
         )
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        self.strategies
+            .iter()
+            .flat_map(|(s, _)| s.series_keys())
+            .collect()
+    }
+
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         let mut seen = HashSet::new();
         self.strategies

@@ -37,6 +37,7 @@ struct BoxedCondition {
     required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
     custom_indicators: Vec<CustomSeries>,
+    series_keys: Vec<String>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -46,6 +47,7 @@ impl BoxedCondition {
         let required_indicators = cond.required_indicators();
         let htf_requirements = cond.htf_requirements();
         let custom_indicators = cond.custom_indicators();
+        let series_keys = cond.series_keys();
         let tracks_position_extremes = cond.tracks_position_extremes();
         let description = cond.description();
         Self {
@@ -53,6 +55,7 @@ impl BoxedCondition {
             required_indicators,
             htf_requirements,
             custom_indicators,
+            series_keys,
             tracks_position_extremes,
             description,
         }
@@ -72,6 +75,10 @@ impl BoxedCondition {
 
     fn custom_indicators(&self) -> &[CustomSeries] {
         &self.custom_indicators
+    }
+
+    fn series_keys(&self) -> &[String] {
+        &self.series_keys
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -334,6 +341,22 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         let mut seen = HashSet::new();
         reqs.retain(|spec| seen.insert(spec.htf_key.clone()));
         reqs
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.entry_condition.series_keys();
+        keys.extend(self.exit_condition.series_keys());
+        for c in [
+            &self.short_entry_condition,
+            &self.short_exit_condition,
+            &self.regime_filter,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            keys.extend(c.series_keys().iter().cloned());
+        }
+        keys
     }
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {

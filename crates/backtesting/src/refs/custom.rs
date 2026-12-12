@@ -10,8 +10,12 @@ use finance_query_types::indicators::{
     CustomIndicator, Indicator, IndicatorInput, IndicatorOutput, Result,
 };
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use super::IndicatorRef;
-use crate::indicator::CustomSeries;
+use crate::error::{BacktestError, Result as BacktestResult};
+use crate::indicator::{CustomSeries, SeriesSource};
 use crate::strategy::StrategyContext;
 
 /// Reference to a user-defined series.
@@ -53,6 +57,85 @@ impl IndicatorRef for CustomRef {
 
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
         ctx.indicator_prev(self.key())
+    }
+}
+
+struct AliasSource {
+    source_key: String,
+    warmup: usize,
+}
+
+impl SeriesSource for AliasSource {
+    fn compute(
+        &self,
+        _candles: &[Candle],
+        computed: &HashMap<String, Vec<Option<f64>>>,
+    ) -> BacktestResult<IndicatorOutput> {
+        computed
+            .get(&self.source_key)
+            .cloned()
+            .map(IndicatorOutput::from)
+            .ok_or_else(|| {
+                BacktestError::invalid_param("aliased", format!("no series '{}'", self.source_key))
+            })
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.warmup
+    }
+}
+
+/// Reference to a built-in indicator read under a name of your choosing.
+///
+/// Created by [`aliased()`].
+#[derive(Clone)]
+pub struct AliasedRef {
+    spec: CustomSeries,
+    indicator: Indicator,
+}
+
+impl IndicatorRef for AliasedRef {
+    fn key(&self) -> &str {
+        self.spec.key()
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![self.indicator.clone()]
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        vec![self.spec.clone()]
+    }
+
+    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+        ctx.indicator(self.key())
+    }
+
+    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+        ctx.indicator_prev(self.key())
+    }
+}
+
+/// Read the first output of a built-in indicator under `custom:{name}`.
+///
+/// Use it from a hand-written [`Strategy`](crate::Strategy) or condition that
+/// wants its own series name instead of the indicator's canonical key.
+///
+/// ```ignore
+/// use finance_query::backtesting::refs::*;
+/// use finance_query::indicators::Indicator;
+///
+/// let trend = aliased("my_ma", Indicator::sma(20));
+/// assert_eq!(trend.key(), "custom:my_ma");
+/// ```
+pub fn aliased(name: impl AsRef<str>, indicator: Indicator) -> AliasedRef {
+    let source = AliasSource {
+        source_key: indicator.keys().swap_remove(0),
+        warmup: indicator.warmup_bars(),
+    };
+    AliasedRef {
+        spec: CustomSeries::from_source(format!("custom:{}", name.as_ref()), Arc::new(source)),
+        indicator,
     }
 }
 

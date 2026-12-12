@@ -51,6 +51,12 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.left.series_keys();
+        keys.extend(self.right.series_keys());
+        keys
+    }
+
     fn description(&self) -> String {
         format!(
             "({} AND {})",
@@ -103,6 +109,12 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        let mut keys = self.left.series_keys();
+        keys.extend(self.right.series_keys());
+        keys
+    }
+
     fn description(&self) -> String {
         format!(
             "({} OR {})",
@@ -144,6 +156,10 @@ impl<C: Condition> Condition for Not<C> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.inner.tracks_position_extremes()
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        self.inner.series_keys()
     }
 
     fn description(&self) -> String {
@@ -238,6 +254,13 @@ impl<C: Condition> Condition for All<C> {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
     }
 
+    fn series_keys(&self) -> Vec<String> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.series_keys())
+            .collect()
+    }
+
     fn description(&self) -> String {
         let descs: Vec<_> = self.conditions.iter().map(|c| c.description()).collect();
         format!("ALL({})", descs.join(" AND "))
@@ -283,6 +306,13 @@ impl<C: Condition> Condition for Any<C> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
+    }
+
+    fn series_keys(&self) -> Vec<String> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.series_keys())
+            .collect()
     }
 
     fn description(&self) -> String {

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
-use crate::error::Result;
+use crate::error::{BacktestError, Result};
 use crate::indicator::CustomSeries;
 use crate::resample::{base_to_htf_index, resample};
 use crate::strategy::Strategy;
@@ -390,6 +390,21 @@ pub(crate) fn precompute<S: Strategy>(
     if !base.is_empty() {
         compute_custom(candles, &mut computed, &base)?;
     }
+    if let Some(key) = strategy
+        .series_keys()
+        .into_iter()
+        .find(|key| !computed.contains_key(key))
+    {
+        let mut available: Vec<&str> = computed.keys().map(String::as_str).collect();
+        available.sort_unstable();
+        return Err(BacktestError::invalid_param(
+            "series key",
+            format!(
+                "'{key}' is not produced by any required indicator or custom series; available: {}",
+                available.join(", ")
+            ),
+        ));
+    }
     Ok(computed)
 }
 
@@ -479,6 +494,8 @@ fn compute_htf_indicators(
 mod tests {
     use super::*;
     use crate::engine::fixtures::make_candles;
+    use crate::refs::{IndicatorRef, IndicatorRefExt, aliased};
+    use crate::strategy::{StrategyBuilder, StrategyContext};
 
     #[test]
     fn differently_parameterized_fibonacci_retracements_coexist() {
@@ -516,5 +533,52 @@ mod tests {
         for (k, v) in &one {
             assert_eq!(two.get(k), Some(v), "key {k} changed when requested twice");
         }
+    }
+
+    #[derive(Clone)]
+    struct MyMa;
+
+    impl IndicatorRef for MyMa {
+        fn key(&self) -> &str {
+            "my_ma"
+        }
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(20)]
+        }
+        fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+            ctx.indicator("my_ma")
+        }
+        fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+            ctx.indicator_prev("my_ma")
+        }
+    }
+
+    fn rising() -> Vec<Candle> {
+        make_candles(&(0..60).map(|i| 100.0 + i as f64).collect::<Vec<f64>>())
+    }
+
+    #[test]
+    fn a_ref_key_no_indicator_produces_fails_the_run() {
+        let strategy = StrategyBuilder::new("misnamed")
+            .entry(MyMa.above(0.0))
+            .exit(MyMa.below(0.0))
+            .build();
+
+        let err = precompute(&rising(), &strategy).unwrap_err().to_string();
+
+        assert!(err.contains("'my_ma'"), "{err}");
+        assert!(err.contains("sma_20"), "{err}");
+    }
+
+    #[test]
+    fn an_aliased_ref_resolves_under_its_own_key() {
+        let strategy = StrategyBuilder::new("aliased")
+            .entry(aliased("my_ma", Indicator::sma(20)).above(0.0))
+            .exit(aliased("my_ma", Indicator::sma(20)).below(0.0))
+            .build();
+
+        let map = precompute(&rising(), &strategy).unwrap();
+
+        assert_eq!(map["custom:my_ma"], map["sma_20"]);
     }
 }

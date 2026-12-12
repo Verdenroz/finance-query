@@ -357,9 +357,20 @@ pub trait Strategy: Send + Sync {
 
     /// Required indicators this strategy needs.
     ///
-    /// Returns list of (indicator_name, Indicator) pairs.
-    /// The engine will pre-compute these and make them available via `StrategyContext::indicator()`.
+    /// The engine pre-computes these and stores each series under its
+    /// [`Indicator::keys`], readable through `StrategyContext::indicator()`.
+    /// A key not produced by a required indicator or custom series reads
+    /// `None`.
     fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Keys this strategy reads from the engine's series map.
+    ///
+    /// The engine checks each one exists before the run and fails with the
+    /// available keys when one does not. Defaults to none, which skips the
+    /// check; `StrategyBuilder` fills it in from its conditions.
+    fn series_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 
     /// Higher-timeframe indicators required by this strategy.
     ///
@@ -434,6 +445,9 @@ impl Strategy for Box<dyn Strategy> {
     }
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         (**self).custom_indicators()
+    }
+    fn series_keys(&self) -> Vec<String> {
+        (**self).series_keys()
     }
     fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         (**self).setup(indicators)
