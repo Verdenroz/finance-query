@@ -161,7 +161,7 @@ The result is not cached; the underlying chart is.
 
 Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example needs no network and runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::MacdResult
+```rust capture-output feature=indicators covers=finance_query::indicators::MacdResult
 use finance_query::indicators::{macd, rsi, sma};
 
 // Any price series works; with live data use the Chart convenience
@@ -198,7 +198,7 @@ MACD Line: -2.1479
 
 Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::BollingerBandsResult
+```rust capture-output feature=indicators covers=finance_query::indicators::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
 // Synthetic OHLC series — with live data: chart.close_prices() etc.
@@ -256,8 +256,8 @@ MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 
 Direct indicator functions return these result types:
 
-<!-- soothfast:bind finance_query::MacdResult -->
-<!-- soothfast:bind finance_query::BollingerBandsResult -->
+<!-- soothfast:bind finance_query::indicators::MacdResult -->
+<!-- soothfast:bind finance_query::indicators::BollingerBandsResult -->
 
 - Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
 - MACD: `MacdResult { line, signal, histogram }`

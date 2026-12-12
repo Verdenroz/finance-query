@@ -378,8 +378,6 @@ pub use indicators::{
     // Summary types
     AroonData,
     BollingerBandsData,
-    // Individual indicator types
-    BollingerBandsResult,
     BullBearPowerData,
     // Candlestick pattern types
     CandlePattern,
@@ -395,10 +393,7 @@ pub use indicators::{
     IndicatorsSummary,
     KeltnerChannelsData,
     MacdData,
-    MacdResult,
     PatternSentiment,
     StochasticData,
     SupertrendData,
-    atr,
-    patterns,
 };

@@ -35,7 +35,7 @@ pub async fn get_chart(
         let mut json = serde_json::to_value(&chart).map_err(|e| Box::new(e) as ServiceError)?;
 
         if patterns && let serde_json::Value::Object(ref mut map) = json {
-            let signals = finance_query::patterns(&chart.candles);
+            let signals = finance_query::indicators::patterns(&chart.candles);
             map.insert(
                 "patterns".to_string(),
                 serde_json::to_value(signals).unwrap_or_default(),
@@ -99,7 +99,7 @@ pub async fn get_chart(
                     serde_json::to_value(&chart).map_err(|e| Box::new(e) as ServiceError)?;
 
                 if patterns && let serde_json::Value::Object(ref mut map) = json {
-                    let signals = finance_query::patterns(&chart.candles);
+                    let signals = finance_query::indicators::patterns(&chart.candles);
                     map.insert(
                         "patterns".to_string(),
                         serde_json::to_value(signals).unwrap_or_default(),
@@ -179,7 +179,7 @@ pub async fn get_batch_charts(
                         if let Some(chart_val) = charts_map.get_mut(symbol)
                             && let serde_json::Value::Object(m) = chart_val
                         {
-                            let signals = finance_query::patterns(&chart.candles);
+                            let signals = finance_query::indicators::patterns(&chart.candles);
                             m.insert(
                                 "patterns".to_string(),
                                 serde_json::to_value(signals).unwrap_or_default(),
