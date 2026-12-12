@@ -561,8 +561,7 @@ type GqlCongressionalTradeEdge {
 }
 
 """
-Mirrors `finance_query::CotObservation` — one weekly report row,
-broken down by trader category.
+Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 """
 type GqlCotObservation {
 	"""
@@ -3693,8 +3692,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe.
+Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
 	symbol: String!
