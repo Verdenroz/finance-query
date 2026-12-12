@@ -55,9 +55,9 @@ impl OptionsChainStream {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
     /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
-    /// return at once. Once started, drops reconnect in the background under the
-    /// configured policy, and a failure the stream cannot recover from
-    /// arrives as its last item.
+    /// return at once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
     pub async fn subscribe<S, I>(underlyings: I) -> Result<Self>
     where
         S: Into<String>,
@@ -108,9 +108,9 @@ impl OptionsChainStreamBuilder {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
     /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
-    /// return at once. Once started, drops reconnect in the background under the
-    /// configured policy, and a failure the stream cannot recover from
-    /// arrives as its last item.
+    /// return at once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
     pub async fn build(self) -> Result<OptionsChainStream> {
         let source = Arc::new(MassiveOptionsSource::new(self.greeks_refresh));
         let reconnect =
