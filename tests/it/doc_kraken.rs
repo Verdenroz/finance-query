@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (XBT/XDG aliasing, X/Z prefix stripping, the HTTP-200
 //! error envelope, the `last` cursor) is covered by the mock + unit tests in
-//! `src/adapters/kraken/`.
+//! `crates/kraken/src/adapters/kraken/`.
 
 #![cfg(feature = "kraken")]
 

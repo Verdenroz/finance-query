@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (series-id resolution, string-encoded numbers, the
 //! `"null"` sentinel, pagination, API error mapping) is covered by the mock +
-//! unit tests in `src/adapters/fiscaldata/mod.rs`.
+//! unit tests in `crates/fiscaldata/src/adapters/fiscaldata/mod.rs`.
 
 #![cfg(feature = "fiscaldata")]
 

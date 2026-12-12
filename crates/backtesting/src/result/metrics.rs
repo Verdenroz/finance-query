@@ -26,7 +26,7 @@ pub struct PerformanceMetrics {
     /// bars per year.
     pub annualized_return: f64,
 
-    /// Sharpe ratio (risk-free rate = 0)
+    /// Sharpe ratio (uses the configured `risk_free_rate`)
     pub sharpe_ratio: f64,
 
     /// Sortino ratio (downside deviation)

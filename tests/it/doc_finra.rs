@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (per-facility consolidation, the 204 empty-series case,
 //! error mapping) is covered by the mock + unit tests in
-//! `src/adapters/finra/mod.rs`.
+//! `crates/finra/src/adapters/finra/mod.rs`.
 
 #![cfg(feature = "finra")]
 

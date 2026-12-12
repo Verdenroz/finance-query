@@ -11,7 +11,7 @@ use crate::tools::gql::{
     build_type_spec_selection, execute_query, gql_string_list_literal, parse_fields, unwrap_field,
     unwrap_ticker_field,
 };
-use crate::tools::helpers::{frequency_to_gql, statement_to_gql};
+use crate::tools::helpers::{frequency_to_gql, split_symbols, statement_to_gql};
 
 /// Valid/default fields for `GqlFinancialLineItem` (`{ metric values }`);
 /// `values` (`Vec<GqlFinancialDataPoint>`, composite) needs its nested
@@ -19,15 +19,6 @@ use crate::tools::helpers::{frequency_to_gql, statement_to_gql};
 const FINANCIAL_LINE_ITEM_FIELDS: &[&str] = GQL_FINANCIAL_LINE_ITEM_VALID_FIELDS;
 const FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS: &[(&str, &str)] =
     SHARED_FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS;
-
-/// Split a comma-separated `symbols` param into trimmed, non-empty symbols.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
-}
 
 /// Build the `, metrics: [...]` argument suffix, or empty when no metrics
 /// were requested — mirrors the leading comma needed because it's always
@@ -135,37 +126,6 @@ async fn get_many_financials(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn split_symbols_returns_single_symbol_for_one_input() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-    }
-
-    #[test]
-    fn split_symbols_trims_whitespace_around_each_symbol() {
-        assert_eq!(
-            split_symbols("AAPL, MSFT , GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_drops_empty_entries_from_repeated_commas() {
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_empty_string() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-    }
 
     #[test]
     fn build_metrics_arg_formats_a_gql_list_when_metrics_present() {
