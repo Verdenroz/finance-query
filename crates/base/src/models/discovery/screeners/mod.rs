@@ -14,6 +14,11 @@ mod response;
 mod results;
 mod values;
 
+mod sealed {
+    /// Keeps the screener traits implementable only in this crate.
+    pub trait Sealed {}
+}
+
 #[cfg(test)]
 mod tests;
 

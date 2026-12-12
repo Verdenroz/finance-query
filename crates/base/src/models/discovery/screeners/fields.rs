@@ -24,8 +24,11 @@ pub enum ScreenerUnit {
 }
 
 /// A numeric field of a custom screener, implemented by [`EquityField`] and [`FundField`].
+///
+/// Sealed: only those two implement it.
 pub trait ScreenerField:
-    Copy
+    super::sealed::Sealed
+    + Copy
     + Eq
     + std::hash::Hash
     + std::fmt::Debug
@@ -121,6 +124,8 @@ macro_rules! screener_fields {
                 ScreenerFilter::between(self, low, high)
             }
         }
+
+        impl super::sealed::Sealed for $enum {}
 
         impl ScreenerField for $enum {
             type Category = $category;

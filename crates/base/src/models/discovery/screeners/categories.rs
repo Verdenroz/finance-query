@@ -13,17 +13,24 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// A value a categorical screener field can be compared against.
-pub trait ScreenerValue: Copy + Serialize + DeserializeOwned + 'static {
+///
+/// Sealed: only the screener's own value types implement it.
+pub trait ScreenerValue:
+    super::sealed::Sealed + Copy + Serialize + DeserializeOwned + 'static
+{
     /// Every accepted value.
     fn all() -> &'static [Self];
 
     /// Extra spellings accepted when parsing, such as the string Yahoo reports in a row.
+    #[doc(hidden)]
     fn spellings(self) -> Vec<String>;
 }
 
 macro_rules! screener_values {
     ($($ty:ty => |$v:ident| $spellings:expr;)*) => {
-        $(impl ScreenerValue for $ty {
+        $(impl super::sealed::Sealed for $ty {}
+
+        impl ScreenerValue for $ty {
             fn all() -> &'static [Self] {
                 <$ty>::all()
             }
@@ -32,7 +39,8 @@ macro_rules! screener_values {
                 let $v = self;
                 $spellings
             }
-        })*
+        }
+        )*
     };
 }
 
@@ -71,20 +79,29 @@ pub(super) fn parse_value<V: ScreenerValue>(raw: &str) -> Option<V> {
 }
 
 /// The categorical conditions of one screener, such as [`EquityCategoryCondition`].
-pub trait ScreenerCategory: Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static {
+///
+/// Sealed: only the equity and fund condition types implement it.
+pub trait ScreenerCategory:
+    super::sealed::Sealed + Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static
+{
     /// Wire name of the field the condition applies to.
+    #[doc(hidden)]
     fn field_name(&self) -> &'static str;
 
     /// Wire operator: `is` for a single value, `anyOf` for several.
+    #[doc(hidden)]
     fn operator(&self) -> &'static str;
 
     /// Wire value: one string for `is`, an array of strings for `anyOf`.
+    #[doc(hidden)]
     fn value(&self) -> Value;
 
     /// Parses a wire condition, or returns `None` when no categorical field has that name.
+    #[doc(hidden)]
     fn decode(field: &str, operator: &str, value: Value) -> Option<Result<Self, String>>;
 
     /// Describes every categorical field and its allowed values.
+    #[doc(hidden)]
     fn describe() -> Vec<ScreenerFieldInfo>;
 }
 
@@ -160,6 +177,8 @@ macro_rules! screener_categories {
                 }
             }
         )*
+
+        impl super::sealed::Sealed for $cond {}
 
         impl ScreenerCategory for $cond {
             fn field_name(&self) -> &'static str {
