@@ -26,8 +26,6 @@
 //! let config = BacktestConfig::builder().allow_short(true).build().unwrap();
 //! ```
 
-use std::collections::HashMap;
-
 use finance_query_types::indicators::Indicator;
 
 use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
@@ -873,6 +871,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
+    use std::collections::HashMap;
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)

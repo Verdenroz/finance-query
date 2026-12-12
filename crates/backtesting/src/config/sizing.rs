@@ -92,7 +92,7 @@ impl BacktestConfig {
     /// remaining over-allocation.
     ///
     /// [`commission_fn`]: Self::commission_fn
-    pub(crate) fn calculate_position_size(&self, available_capital: f64, price: f64) -> f64 {
+    pub fn calculate_position_size(&self, available_capital: f64, price: f64) -> f64 {
         self.size_from_fraction(
             available_capital,
             price,

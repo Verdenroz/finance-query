@@ -1028,7 +1028,7 @@ impl Ticker {
         // Chart and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (chart, dividends) = tokio::join!(self.chart(interval, range), self.dividends(range));
-        let chart = chart.map_err(|e| backtesting::BacktestError::chart(e))?;
+        let chart = chart.map_err(backtesting::BacktestError::chart)?;
         let dividends = dividends.unwrap_or_default();
         backtesting::BacktestEngine::new(config).run_with_dividends(
             &self.symbol,
@@ -1062,8 +1062,8 @@ impl Ticker {
             bench_fut,
             self.dividends(range)
         );
-        let chart = chart.map_err(|e| backtesting::BacktestError::chart(e))?;
-        let bench_chart = bench_chart.map_err(|e| backtesting::BacktestError::chart(e))?;
+        let chart = chart.map_err(backtesting::BacktestError::chart)?;
+        let bench_chart = bench_chart.map_err(backtesting::BacktestError::chart)?;
         let dividends = dividends.unwrap_or_default();
         backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,

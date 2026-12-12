@@ -159,7 +159,6 @@ mod tests {
     use crate::refs::*;
     use crate::spec::fixtures::{assert_same_trades, daily_candles};
     use crate::strategy::StrategyBuilder;
-    use finance_query_types::Candle;
     use finance_query_types::constants::Interval;
     use finance_query_types::indicators::Indicator;
     use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};

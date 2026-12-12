@@ -49,6 +49,7 @@ pub struct IchimokuResult {
 /// let result = ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26).unwrap();
 /// ```
 #[inline]
+#[allow(clippy::too_many_arguments)]
 pub fn ichimoku(
     highs: &[f64],
     lows: &[f64],

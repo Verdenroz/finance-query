@@ -138,12 +138,12 @@ impl Parser<'_> {
                 "warmup",
             ],
         )?;
-        if let Some(version) = map.get("version") {
-            if version.as_u64() != Some(SPEC_VERSION) {
-                return self.at("version", |p| {
-                    p.fail(format!("unsupported version, expected {SPEC_VERSION}"))
-                });
-            }
+        if let Some(version) = map.get("version")
+            && version.as_u64() != Some(SPEC_VERSION)
+        {
+            return self.at("version", |p| {
+                p.fail(format!("unsupported version, expected {SPEC_VERSION}"))
+            });
         }
         let name = match map.get("name") {
             None => DEFAULT_NAME.to_string(),

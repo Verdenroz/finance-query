@@ -155,15 +155,12 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
         Indicator::HeikinAshi { .. } => {
             IndicatorResult::HeikinAshi(indicators::heikin_ashi(&chart.candles)?)
         }
-        Indicator::ZigZag {
-            deviation_rate: deviation_rate,
-            ..
-        } => IndicatorResult::ZigZag(indicators::zigzag(&h, &l, deviation_rate)?),
-        Indicator::FibonacciRetracement { period: period, .. } => {
-            IndicatorResult::FibonacciRetracement(indicators::fibonacci_retracement(
-                &h, &l, period,
-            )?)
+        Indicator::ZigZag { deviation_rate, .. } => {
+            IndicatorResult::ZigZag(indicators::zigzag(&h, &l, deviation_rate)?)
         }
+        Indicator::FibonacciRetracement { period, .. } => IndicatorResult::FibonacciRetracement(
+            indicators::fibonacci_retracement(&h, &l, period)?,
+        ),
         _ => {
             return Err(indicators::IndicatorError::InvalidPeriod(format!(
                 "unsupported indicator {indicator:?}"

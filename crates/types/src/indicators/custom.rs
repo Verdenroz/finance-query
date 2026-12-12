@@ -7,9 +7,9 @@ use crate::Candle;
 
 /// A user-defined indicator.
 ///
-/// Compute it on a chart with `Chart::custom`, or hand it to the backtesting engine, which computes it once per run on the
-/// full candle history. Output values that are NaN or infinite are treated as
-/// `None` by the engine.
+/// Compute it on a chart with `Chart::custom`, or hand it to the backtesting
+/// engine, which computes it once per run on the full candle history. Output
+/// values that are NaN or infinite are treated as `None` by the engine.
 pub trait CustomIndicator: Send + Sync + 'static {
     /// Identity of the indicator, including its parameters (e.g. `kama_10`).
     ///
@@ -76,12 +76,14 @@ impl<'a> IndicatorInput<'a> {
     }
 }
 
+type NamedSeries = Vec<(String, Vec<Option<f64>>)>;
+
 /// The series a [`CustomIndicator`] produces: one unnamed series, or several
 /// named ones.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct IndicatorOutput {
     primary: Option<Vec<Option<f64>>>,
-    named: Vec<(String, Vec<Option<f64>>)>,
+    named: NamedSeries,
 }
 
 impl IndicatorOutput {
@@ -114,7 +116,7 @@ impl IndicatorOutput {
     }
 
     /// Splits into the unnamed series and the named ones.
-    pub fn into_parts(self) -> (Option<Vec<Option<f64>>>, Vec<(String, Vec<Option<f64>>)>) {
+    pub fn into_parts(self) -> (Option<Vec<Option<f64>>>, NamedSeries) {
         (self.primary, self.named)
     }
 }
