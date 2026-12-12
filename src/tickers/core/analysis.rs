@@ -126,6 +126,9 @@ impl Tickers {
     /// the portfolio engine with the given strategy factory. Capital is shared
     /// across all symbols according to the [`PortfolioConfig`] allocation rules.
     ///
+    /// With `config` as `None`, the default base config's `bars_per_year`
+    /// follows `interval`. An explicit config's `bars_per_year` is used as given.
+    ///
     /// `factory` is called once per symbol to produce an independent strategy
     /// instance:
     ///
@@ -168,7 +171,14 @@ impl Tickers {
     {
         use crate::backtesting::portfolio::{PortfolioEngine, SymbolData};
 
-        let config = config.unwrap_or_default();
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::portfolio::PortfolioConfig::new(
+                backtesting::BacktestConfig::builder()
+                    .bars_per_year(interval.bars_per_year())
+                    .build()?,
+            ),
+        };
         config.validate(self.symbols.len())?;
 
         // Charts and dividends hit disjoint caches and disjoint capabilities

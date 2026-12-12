@@ -15,7 +15,7 @@ struct AtrInput {
 }
 
 fuzz_target!(|input: AtrInput| {
-    let _ = finance_query::atr(
+    let _ = finance_query::indicators::atr(
         &input.highs,
         &input.lows,
         &input.closes,

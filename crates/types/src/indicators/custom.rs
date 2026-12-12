@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::Result;
+use super::{Indicator, Result};
 use crate::Candle;
 
 /// A user-defined indicator.
@@ -22,7 +22,8 @@ pub trait CustomIndicator: Send + Sync + 'static {
     /// Compute the indicator over `input`.
     ///
     /// Every series returned must have exactly `input.candles().len()` entries,
-    /// `None` where the value is not yet defined.
+    /// `None` where the value is not yet defined. Report a failure of your own
+    /// with [`IndicatorError::custom`](super::IndicatorError::custom).
     fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput>;
 
     /// Bars needed before the indicator produces its first value.
@@ -32,6 +33,15 @@ pub trait CustomIndicator: Send + Sync + 'static {
     /// value.
     fn warmup_bars(&self) -> usize {
         0
+    }
+
+    /// Built-in indicators this one reads through [`IndicatorInput::series`].
+    ///
+    /// A backtest computes them before this indicator, so
+    /// `input.series("sma_20")` is populated when this returns
+    /// `[Indicator::sma(20)]`.
+    fn required_indicators(&self) -> Vec<Indicator> {
+        Vec::new()
     }
 }
 
@@ -46,6 +56,10 @@ impl CustomIndicator for Box<dyn CustomIndicator> {
 
     fn warmup_bars(&self) -> usize {
         (**self).warmup_bars()
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        (**self).required_indicators()
     }
 }
 

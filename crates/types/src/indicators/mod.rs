@@ -48,7 +48,6 @@ mod atr;
 mod awesome_oscillator;
 mod balance_of_power;
 mod bollinger;
-mod bull_bear_power;
 mod cci;
 mod chaikin_oscillator;
 mod choppiness_index;
@@ -104,7 +103,6 @@ pub use atr::atr;
 pub use awesome_oscillator::awesome_oscillator;
 pub use balance_of_power::balance_of_power;
 pub use bollinger::{BollingerBandsResult, bollinger_bands};
-pub use bull_bear_power::{BullBearPowerResult, bull_bear_power};
 pub use cci::cci;
 pub use chaikin_oscillator::chaikin_oscillator;
 pub use choppiness_index::choppiness_index;
@@ -147,8 +145,8 @@ pub use zigzag::{ZigZagPoint, zigzag};
 
 // Re-export summary types
 pub use summary::{
-    AroonData, BollingerBandsData, BullBearPowerData, DonchianChannelsData, ElderRayData,
-    IchimokuData, IndicatorsSummary, KeltnerChannelsData, MacdData, StochasticData, SupertrendData,
+    AroonData, BollingerBandsData, DonchianChannelsData, ElderRayData, IchimokuData,
+    IndicatorsSummary, KeltnerChannelsData, MacdData, StochasticData, SupertrendData,
 };
 
 /// Error type for indicator calculations
@@ -167,6 +165,30 @@ pub enum IndicatorError {
     /// Invalid period parameter provided
     #[error("Invalid period: {0}")]
     InvalidPeriod(String),
+
+    /// Input series passed to one calculation have different lengths
+    #[error("Input series lengths must match")]
+    LengthMismatch,
+
+    /// A parameter other than a period is out of range or unsupported
+    #[error("Invalid parameter '{param}': {reason}")]
+    InvalidParameter {
+        /// Parameter name
+        param: String,
+        /// Why the value was rejected
+        reason: String,
+    },
+
+    /// Failure reported by a [`CustomIndicator`] implementation
+    #[error("Custom indicator failed: {0}")]
+    Custom(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl IndicatorError {
+    /// Wrap a [`CustomIndicator`] author's own error, or a message string.
+    pub fn custom(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Custom(error.into())
+    }
 }
 
 /// Result type for indicator calculations
@@ -194,8 +216,6 @@ pub enum IndicatorResult {
     Supertrend(SupertrendResult),
     /// Ichimoku Cloud result
     Ichimoku(IchimokuResult),
-    /// Bull/Bear Power result
-    BullBearPower(BullBearPowerResult),
     /// Elder Ray Index result
     ElderRay(ElderRayResult),
     /// Keltner Channels result
@@ -425,12 +445,6 @@ pub enum Indicator {
         step: f64,
         /// Maximum acceleration factor
         max: f64,
-    },
-    /// Bull/Bear Power
-    #[non_exhaustive]
-    BullBearPower {
-        /// Lookback period
-        period: usize,
     },
     /// Elder Ray Index
     #[non_exhaustive]
@@ -690,11 +704,6 @@ impl Indicator {
         Self::ParabolicSar { step, max }
     }
 
-    /// Bull/Bear Power.
-    pub fn bull_bear_power(period: usize) -> Self {
-        Self::BullBearPower { period }
-    }
-
     /// Elder Ray Index.
     pub fn elder_ray(period: usize) -> Self {
         Self::ElderRay { period }
@@ -806,7 +815,6 @@ impl Indicator {
             Self::Supertrend { .. } => "Supertrend",
             Self::Ichimoku { .. } => "Ichimoku Cloud",
             Self::ParabolicSar { .. } => "Parabolic SAR",
-            Self::BullBearPower { .. } => "Bull/Bear Power",
             Self::ElderRay { .. } => "Elder Ray Index",
             Self::KeltnerChannels { .. } => "Keltner Channels",
             Self::DonchianChannels { .. } => "Donchian Channels",
@@ -890,7 +898,6 @@ impl Indicator {
                 displacement,
             } => (conversion.max(base).max(span_b) + displacement).max(lagging),
             Self::ParabolicSar { .. } => 2,
-            Self::BullBearPower { period } => period,
             Self::ElderRay { period } => period,
             Self::KeltnerChannels {
                 period, atr_period, ..

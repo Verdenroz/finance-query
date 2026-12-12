@@ -35,7 +35,6 @@ fn needs_high_low(indicator: &Indicator) -> bool {
             | Indicator::ChaikinOscillator { .. }
             | Indicator::AccumulationDistribution { .. }
             | Indicator::BalanceOfPower { .. }
-            | Indicator::BullBearPower { .. }
             | Indicator::ElderRay { .. }
             | Indicator::AwesomeOscillator { .. }
             | Indicator::PivotPointsStandard { .. }
@@ -223,10 +222,6 @@ fn compute_one(
         Indicator::BalanceOfPower { period, .. } => vec![indicators::balance_of_power(
             opens, highs, lows, closes, period,
         )?],
-        Indicator::BullBearPower { period, .. } => {
-            let bbp = indicators::bull_bear_power(highs, lows, closes, period)?;
-            vec![bbp.bull_power, bbp.bear_power]
-        }
         Indicator::ElderRay { period, .. } => {
             let er = indicators::elder_ray(highs, lows, closes, period)?;
             vec![er.bull_power, er.bear_power]
@@ -270,9 +265,10 @@ fn compute_one(
             ]
         }
         _ => {
-            return Err(indicators::IndicatorError::InvalidPeriod(format!(
-                "unsupported indicator {indicator:?}"
-            ))
+            return Err(indicators::IndicatorError::InvalidParameter {
+                param: "indicator".to_string(),
+                reason: format!("unsupported {indicator:?}"),
+            }
             .into());
         }
     };
@@ -380,12 +376,13 @@ pub(crate) fn precompute<S: Strategy>(
     candles: &[Candle],
     strategy: &S,
 ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-    let mut computed = compute_for_candles(candles, strategy.required_indicators())?;
-
     let (scoped, base): (Vec<_>, Vec<_>) = strategy
         .custom_indicators()
         .into_iter()
         .partition(|spec| spec.scope().is_some());
+    let mut required = strategy.required_indicators();
+    required.extend(base.iter().flat_map(CustomSeries::required_indicators));
+    let mut computed = compute_for_candles(candles, required)?;
     computed.extend(compute_htf_indicators(
         candles,
         strategy.htf_requirements(),

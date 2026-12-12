@@ -183,7 +183,7 @@ pub fn default_range() -> TimeRange {
 ///
 /// Longer than [`default_range`], and deliberately not tied to
 /// `DEFAULT_RANGE`: the 200-period indicators need about 200 candles, and a
-/// month of daily candles is 21, so a shorter window leaves 20 of the 57
+/// month of daily candles is 21, so a shorter window leaves 20 of the 56
 /// indicators null.
 pub fn default_indicators_range() -> TimeRange {
     TimeRange::OneYear

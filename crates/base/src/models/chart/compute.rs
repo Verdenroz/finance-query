@@ -110,9 +110,6 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
         Indicator::ParabolicSar { step, max, .. } => {
             IndicatorResult::Series(indicators::parabolic_sar(&h, &l, &c, step, max)?)
         }
-        Indicator::BullBearPower { period: p, .. } => {
-            IndicatorResult::BullBearPower(indicators::bull_bear_power(&h, &l, &c, p)?)
-        }
         Indicator::ElderRay { period: p, .. } => {
             IndicatorResult::ElderRay(indicators::elder_ray(&h, &l, &c, p)?)
         }
@@ -162,9 +159,10 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
             indicators::fibonacci_retracement(&h, &l, period)?,
         ),
         _ => {
-            return Err(indicators::IndicatorError::InvalidPeriod(format!(
-                "unsupported indicator {indicator:?}"
-            )));
+            return Err(indicators::IndicatorError::InvalidParameter {
+                param: "indicator".to_string(),
+                reason: format!("unsupported {indicator:?}"),
+            });
         }
     })
 }
