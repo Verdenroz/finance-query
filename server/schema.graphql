@@ -91,6 +91,24 @@ type GqlAroonData {
 }
 
 """
+Execution settings shared by every strategy. Each falls back to the
+library default.
+"""
+input GqlBacktestConfig {
+	initialCapital: Float
+	commissionRate: Float
+	slippageRate: Float
+	positionSizeFraction: Float
+	allowShort: Boolean
+	stopLossRate: Float
+	takeProfitRate: Float
+	maxLeverage: Float
+	maintenanceMarginRate: Float
+	shortBorrowRate: Float
+	marginInterestRate: Float
+}
+
+"""
 Performance summary over the whole run.
 """
 type GqlBacktestMetrics {
@@ -133,32 +151,6 @@ type GqlBacktestMetrics {
 	recoveryFactor: Float!
 	ulcerIndex: Float!
 	serenityRatio: Float!
-}
-
-"""
-Strategy and execution knobs. Every field falls back to the library default.
-"""
-input GqlBacktestParams {
-	fastPeriod: Int
-	slowPeriod: Int
-	period: Int
-	signalPeriod: Int
-	stdDev: Float
-	multiplier: Float
-	oversold: Float
-	overbought: Float
-	exitAtMiddle: Boolean
-	initialCapital: Float
-	commissionRate: Float
-	slippageRate: Float
-	positionSizeFraction: Float
-	allowShort: Boolean
-	stopLossRate: Float
-	takeProfitRate: Float
-	maxLeverage: Float
-	maintenanceMarginRate: Float
-	shortBorrowRate: Float
-	marginInterestRate: Float
 }
 
 """
@@ -3547,6 +3539,29 @@ enum GqlStrategy {
 	DONCHIAN_BREAKOUT
 }
 
+"""
+A prebuilt strategy and its knobs.
+"""
+input GqlStrategyChoice {
+	id: GqlStrategy!
+	params: GqlStrategyParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null}
+}
+
+"""
+Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
+"""
+input GqlStrategyParams {
+	fastPeriod: Int
+	slowPeriod: Int
+	period: Int
+	signalPeriod: Int
+	stdDev: Float
+	multiplier: Float
+	oversold: Float
+	overbought: Float
+	exitAtMiddle: Boolean
+}
+
 type GqlSupertrendData {
 	value: Float
 	isUptrend: Boolean
@@ -4519,13 +4534,14 @@ type QueryRoot {
 	Simulate a strategy over `symbol`'s bars and report the resulting
 	trades, equity curve and performance metrics.
 	
-	Give exactly one of `strategy` (a prebuilt strategy tuned by `params`)
+	Give exactly one of `strategy` (a prebuilt strategy and its params)
 	or `spec` (a JSON strategy document, see the backtesting guide).
+	`config` holds the execution settings both share.
 	
 	`equityCurve` and `trades` paginate independently; both are ordered
 	oldest first.
 	"""
-	backtest(symbol: String!, strategy: GqlStrategy, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
+	backtest(symbol: String!, strategy: GqlStrategyChoice, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, config: GqlBacktestConfig! = {initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
 	"""
 	Fetch data for a single ticker symbol.
 	"""

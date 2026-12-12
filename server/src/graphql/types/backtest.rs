@@ -188,6 +188,19 @@ pub enum GqlStrategy {
 }
 
 impl GqlStrategy {
+    pub fn from_id(id: &str) -> Option<Self> {
+        [
+            Self::SmaCrossover,
+            Self::RsiReversal,
+            Self::MacdSignal,
+            Self::BollingerMeanReversion,
+            Self::SupertrendFollow,
+            Self::DonchianBreakout,
+        ]
+        .into_iter()
+        .find(|strategy| strategy.as_str() == id)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::SmaCrossover => "sma_crossover",
@@ -200,11 +213,11 @@ impl GqlStrategy {
     }
 }
 
-/// Strategy and execution knobs. Every field falls back to the library default.
+/// Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
 #[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
-pub struct GqlBacktestParams {
+pub struct GqlStrategyParams {
     pub fast_period: Option<u32>,
     pub slow_period: Option<u32>,
     pub period: Option<u32>,
@@ -214,6 +227,23 @@ pub struct GqlBacktestParams {
     pub oversold: Option<f64>,
     pub overbought: Option<f64>,
     pub exit_at_middle: Option<bool>,
+}
+
+/// A prebuilt strategy and its knobs.
+#[derive(async_graphql::InputObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlStrategyChoice {
+    pub id: GqlStrategy,
+    #[graphql(default)]
+    pub params: GqlStrategyParams,
+}
+
+/// Execution settings shared by every strategy. Each falls back to the
+/// library default.
+#[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
+pub struct GqlBacktestConfig {
     pub initial_capital: Option<f64>,
     pub commission_rate: Option<f64>,
     pub slippage_rate: Option<f64>,
@@ -225,24 +255,4 @@ pub struct GqlBacktestParams {
     pub maintenance_margin_rate: Option<f64>,
     pub short_borrow_rate: Option<f64>,
     pub margin_interest_rate: Option<f64>,
-}
-
-impl GqlBacktestParams {
-    /// Wire names of the knobs only a prebuilt strategy reads that are set.
-    pub fn strategy_knobs(&self) -> Vec<&'static str> {
-        [
-            ("params.fastPeriod", self.fast_period.is_some()),
-            ("params.slowPeriod", self.slow_period.is_some()),
-            ("params.period", self.period.is_some()),
-            ("params.signalPeriod", self.signal_period.is_some()),
-            ("params.stdDev", self.std_dev.is_some()),
-            ("params.multiplier", self.multiplier.is_some()),
-            ("params.oversold", self.oversold.is_some()),
-            ("params.overbought", self.overbought.is_some()),
-            ("params.exitAtMiddle", self.exit_at_middle.is_some()),
-        ]
-        .into_iter()
-        .filter_map(|(name, set)| set.then_some(name))
-        .collect()
-    }
 }

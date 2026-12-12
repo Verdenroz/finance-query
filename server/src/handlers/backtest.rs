@@ -88,13 +88,13 @@ pub(crate) async fn run_backtest(
     Path(symbol): Path<String>,
     Json(body): Json<BacktestRequest>,
 ) -> Response {
-    let gql_strategy = match body.strategy.as_deref().map(strategy_to_gql) {
+    let gql_strategy = match body.strategy.as_ref().map(|s| strategy_to_gql(&s.id)) {
         Some(Some(variant)) => Some(variant),
         Some(None) => {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
-                    "error": format!("Unknown strategy '{}'", body.strategy.as_deref().unwrap_or_default()),
+                    "error": format!("Unknown strategy '{}'", body.strategy.as_ref().map_or("", |s| s.id.as_str())),
                     "valid": ["sma_crossover", "rsi_reversal", "macd_signal",
                               "bollinger_mean_reversion", "supertrend_follow", "donchian_breakout"],
                 })),
@@ -107,21 +107,23 @@ pub(crate) async fn run_backtest(
     let selection = build_selection(&body);
     let gql_interval = interval_to_gql(body.interval);
     let gql_range = range_to_gql(body.range);
+    let strategy = gql_strategy
+        .zip(body.strategy.as_ref())
+        .map(|(id, strategy)| serde_json::json!({ "id": id, "params": strategy.params }));
     let vars = async_graphql::Variables::from_json(serde_json::json!({
-        "params": body.params,
+        "strategy": strategy,
         "spec": body.spec,
+        "config": body.config,
     }));
-    let strategy_arg = gql_strategy
-        .map(|variant| format!("strategy: {variant}, "))
-        .unwrap_or_default();
     let query = format!(
-        "query Backtest($params: GqlBacktestParams!, $spec: JSON) {{ backtest(symbol: \"{}\", {strategy_arg}spec: $spec, interval: {gql_interval}, range: {gql_range}, params: $params) {selection} }}",
+        "query Backtest($strategy: GqlStrategyChoice, $spec: JSON, $config: GqlBacktestConfig!) {{ backtest(symbol: \"{}\", strategy: $strategy, spec: $spec, interval: {gql_interval}, range: {gql_range}, config: $config) {selection} }}",
         crate::graphql::fields::escape_gql_string(&symbol)
     );
 
     let label = body
         .strategy
-        .as_deref()
+        .as_ref()
+        .map(|s| s.id.as_str())
         .or_else(|| {
             body.spec
                 .as_ref()
@@ -171,10 +173,11 @@ mod tests {
     #[test]
     fn a_minimal_body_defaults_interval_and_range() {
         let body: BacktestRequest =
-            serde_json::from_str(r#"{"strategy":"sma_crossover"}"#).expect("parses");
+            serde_json::from_str(r#"{"strategy":{"id":"sma_crossover"}}"#).expect("parses");
         assert_eq!(body.interval, finance_query::Interval::OneDay);
         assert_eq!(body.range, finance_query::TimeRange::OneYear);
-        assert_eq!(body.params.fast_period, None);
+        assert_eq!(body.strategy.expect("strategy").params.fast_period, None);
+        assert_eq!(body.config.allow_short, None);
     }
 
     #[test]
@@ -186,13 +189,13 @@ mod tests {
     }
 
     #[test]
-    fn camel_case_knobs_reach_the_shared_input_type() {
+    fn camel_case_knobs_reach_the_shared_input_types() {
         let body: BacktestRequest = serde_json::from_str(
-            r#"{"strategy":"rsi_reversal","params":{"fastPeriod":5,"allowShort":true}}"#,
+            r#"{"strategy":{"id":"rsi_reversal","params":{"fastPeriod":5}},"config":{"allowShort":true}}"#,
         )
         .expect("parses");
-        assert_eq!(body.params.fast_period, Some(5));
-        assert_eq!(body.params.allow_short, Some(true));
+        assert_eq!(body.strategy.expect("strategy").params.fast_period, Some(5));
+        assert_eq!(body.config.allow_short, Some(true));
     }
 
     #[test]
