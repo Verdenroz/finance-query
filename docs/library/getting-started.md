@@ -239,6 +239,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = PriceStream::subscribe(["AAPL", "NVDA", "TSLA"]).await?;
 
     while let Some(price) = stream.next().await {
+        let price = price?;
         println!("{}: ${:.2} ({:+.2}%)",
             price.symbol,
             price.price,
