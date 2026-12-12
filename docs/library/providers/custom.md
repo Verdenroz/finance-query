@@ -17,6 +17,8 @@ A provider is a type that implements three things:
 
 Each capability trait has one required method. Every other method has a default body that returns `FinanceError::NotSupported`, which dispatch skips to try the next provider in the route, so a provider implements only what its data source has.
 
+A custom `QuoteProvider` returns a `QuoteSummaryResponse`, the same module layout Yahoo's quote summary uses, so the `Ticker` accessors read it unchanged.
+
 ## A forex provider
 
 ```rust no_run

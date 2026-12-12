@@ -1881,8 +1881,6 @@ fn risk_sortino(returns: &[f64]) {
     covers = "finance_query::risk::max_drawdown"
 )]
 fn risk_max_drawdown(returns: &[f64]) {
-    // `DrawdownResult` is not publicly nameable; keep its fields so the full
-    // computation is still measured and not optimised away.
     let dd = max_drawdown(keep(returns));
     keep((dd.max_drawdown, dd.recovery_periods));
 }

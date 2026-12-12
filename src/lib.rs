@@ -553,6 +553,7 @@ const _: () = {
 };
 
 #[cfg(all(feature = "fuzzing", feature = "housetrades"))]
+#[doc(hidden)]
 pub use finance_query_congress::adapters::housetrades::fuzz::{
     __fuzz_pdf_extract_lines, __fuzz_pdf_unencrypted,
 };
