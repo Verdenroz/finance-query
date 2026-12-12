@@ -126,18 +126,18 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     let normalized = BLOCK_BREAK.replace_all(page, " ");
 
     let table = find_summary_compensation_table(&normalized).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "table".to_string(),
-            context: "no Summary Compensation Table found in the DEF 14A filing".to_string(),
-        }
+        FinanceError::response_structure(
+            "table",
+            "no Summary Compensation Table found in the DEF 14A filing",
+        )
     })?;
 
     let rows = html::find_all(table.inner, "tr");
     let Some((header_index, header_cells)) = first_nonempty_row(&rows) else {
-        return Err(FinanceError::ResponseStructure {
-            field: "table.rows".to_string(),
-            context: "Summary Compensation Table had no header row".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table.rows",
+            "Summary Compensation Table had no header row",
+        ));
     };
     let columns: Vec<Column> = header_cells.iter().map(|h| classify_header(h)).collect();
 
@@ -182,10 +182,10 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     }
 
     if out.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "table.rows".to_string(),
-            context: "Summary Compensation Table had no parseable data rows".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table.rows",
+            "Summary Compensation Table had no parseable data rows",
+        ));
     }
     Ok(out)
 }
@@ -207,10 +207,10 @@ pub async fn fetch_executive_compensation_response(
         .find(|f| f.form == "DEF 14A" && !f.primary_document.is_empty());
 
     let Some(filing) = filing else {
-        return Err(FinanceError::ResponseStructure {
-            field: "filings".to_string(),
-            context: format!("no DEF 14A filing found for {symbol}"),
-        });
+        return Err(FinanceError::response_structure(
+            "filings",
+            format!("no DEF 14A filing found for {symbol}"),
+        ));
     };
 
     // Uses the registrant's own CIK, not the accession number's filer-agent

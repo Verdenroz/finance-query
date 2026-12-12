@@ -27,9 +27,11 @@ fn parse_economic_series(json: &serde_json::Value) -> Result<EconomicSeriesDTO> 
     let data = json
         .get("data")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in economic indicator response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "data",
+                "Missing data array in economic indicator response",
+            )
         })?
         .iter()
         .filter_map(|d| {
@@ -154,10 +156,10 @@ pub async fn fetch_economic_series_response(
         "UNEMPLOYMENT" => (unemployment().await?, "UNEMPLOYMENT"),
         "NONFARM_PAYROLL" => (nonfarm_payroll().await?, "NONFARM_PAYROLL"),
         _ => {
-            return Err(finance_query_base::error::FinanceError::InvalidParameter {
-                param: "series_id".to_string(),
-                reason: format!("Unknown Alpha Vantage economic series: {series_id}"),
-            });
+            return Err(finance_query_base::error::FinanceError::invalid_parameter(
+                "series_id",
+                format!("Unknown Alpha Vantage economic series: {series_id}"),
+            ));
         }
     };
 

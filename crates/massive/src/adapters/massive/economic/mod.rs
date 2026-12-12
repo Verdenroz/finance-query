@@ -93,10 +93,10 @@ pub async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicS
         "labor_market" => labor_market(params).await?,
         "treasury_yields" => treasury_yields(params).await?,
         other => {
-            return Err(FinanceError::InvalidParameter {
-                param: "series_id".to_string(),
-                reason: format!("Unknown economic series: {other}"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "series_id",
+                format!("Unknown economic series: {other}"),
+            ));
         }
     };
     Ok(points_to_series(series_id, paginated.results))

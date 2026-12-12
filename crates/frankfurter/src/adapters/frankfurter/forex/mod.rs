@@ -66,9 +66,9 @@ pub(crate) async fn fetch_forex_quote_response(from: &str, to: &str) -> Result<F
 
     let series = super::client()?.recent_rates(&from, &to).await?;
     to_quote(&from, &to, &series).ok_or_else(|| {
-        finance_query_base::error::FinanceError::SymbolNotFound {
-            symbol: Some(format!("{from}{to}")),
-            context: "Frankfurter returned no usable rate for this pair".to_string(),
-        }
+        finance_query_base::error::FinanceError::symbol_not_found(
+            format!("{from}{to}"),
+            "Frankfurter returned no usable rate for this pair",
+        )
     })
 }

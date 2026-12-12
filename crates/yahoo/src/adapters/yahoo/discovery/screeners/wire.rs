@@ -236,10 +236,10 @@ impl WireField for FundField {
 }
 
 fn unsupported(field: &str) -> FinanceError {
-    FinanceError::InvalidParameter {
-        param: field.to_string(),
-        reason: "the Yahoo screener does not support this field".to_string(),
-    }
+    FinanceError::invalid_parameter(
+        field.to_string(),
+        "the Yahoo screener does not support this field",
+    )
 }
 
 fn request_key<F: WireField>(field: F) -> Result<&'static str> {
@@ -379,10 +379,7 @@ impl WireQuery {
 }
 
 fn invalid(param: &str, reason: &str) -> FinanceError {
-    FinanceError::InvalidParameter {
-        param: param.to_string(),
-        reason: reason.to_string(),
-    }
+    FinanceError::invalid_parameter(param.to_string(), reason.to_string())
 }
 
 fn nonempty<'a, F: WireField>(
@@ -438,10 +435,10 @@ fn operand<F: WireField>(filter: &ScreenerFilter<F>) -> Result<Operand> {
             let (key, values) = F::category(category)?;
             let mut matches: Vec<Operand> = values.into_iter().map(|v| equals(key, v)).collect();
             match matches.len() {
-                0 => Err(FinanceError::InvalidParameter {
-                    param: key.to_string(),
-                    reason: "anyOf needs at least one value".to_string(),
-                }),
+                0 => Err(FinanceError::invalid_parameter(
+                    key.to_string(),
+                    "anyOf needs at least one value",
+                )),
                 1 => Ok(matches.remove(0)),
                 _ => Ok(Operand::Group(Group {
                     operator: "or",
@@ -449,10 +446,10 @@ fn operand<F: WireField>(filter: &ScreenerFilter<F>) -> Result<Operand> {
                 })),
             }
         }
-        _ => Err(FinanceError::InvalidParameter {
-            param: "filter".to_string(),
-            reason: "unsupported filter node".to_string(),
-        }),
+        _ => Err(FinanceError::invalid_parameter(
+            "filter",
+            "unsupported filter node",
+        )),
     }
 }
 

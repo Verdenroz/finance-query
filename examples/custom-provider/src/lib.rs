@@ -51,9 +51,8 @@ impl ForexProvider for FixedRates {
             .rates
             .get(&(from.clone(), to.clone()))
             .copied()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(format!("{from}{to}")),
-                context: "no rate in the table".to_string(),
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(format!("{from}{to}"), "no rate in the table")
             })?;
         Ok(init!(ForexQuote {
             symbol: format!("{from}{to}"),
@@ -119,10 +118,10 @@ impl ForexProvider for RateDesk {
     async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
         let options = ProviderOptions::current(self.id());
         if options.api_key.is_none() {
-            return Err(FinanceError::AuthenticationFailed {
-                provider: Some(self.id()),
-                context: "the rate desk needs an API key".to_string(),
-            });
+            return Err(
+                FinanceError::authentication_failed("the rate desk needs an API key")
+                    .with_provider(self.id()),
+            );
         }
         let origin = options.endpoint.as_deref().unwrap_or(DESK_ORIGIN);
         let url = format!("{origin}/{from}{to}");

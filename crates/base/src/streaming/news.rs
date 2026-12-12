@@ -227,10 +227,7 @@ where
                         }
                     }
                     Err(e) => {
-                        return Err(FinanceError::Stream {
-                            kind: StreamErrorKind::Connect,
-                            context: format!("news poll failed: {e}"),
-                        });
+                        return Err(FinanceError::stream(StreamErrorKind::Connect, format!("news poll failed: {e}")));
                     }
                 }
             }
@@ -297,12 +294,7 @@ mod tests {
             run_feed_loop(
                 vec![FeedSource::Bloomberg],
                 Duration::from_millis(10),
-                |_| async {
-                    Err(FinanceError::InvalidParameter {
-                        param: "client".into(),
-                        reason: "no TLS backend".into(),
-                    })
-                },
+                |_| async { Err(FinanceError::invalid_parameter("client", "no TLS backend")) },
                 broadcast_tx,
                 command_rx,
             )

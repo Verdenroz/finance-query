@@ -393,11 +393,7 @@ impl Operation {
     /// `ProviderCore::not_supported` is the same error built from an instance.
     #[doc(hidden)]
     pub fn not_supported(self, provider: Provider) -> FinanceError {
-        FinanceError::NotSupported {
-            provider,
-            operation: self,
-            candidates: self.capability().candidate_providers(),
-        }
+        FinanceError::not_supported(provider, self, self.capability().candidate_providers())
     }
 }
 

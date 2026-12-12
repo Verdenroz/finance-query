@@ -23,10 +23,10 @@ pub(crate) async fn fetch_bytes(
     options: &SearchOptions,
 ) -> Result<impl std::ops::Deref<Target = [u8]>> {
     if query.trim().is_empty() {
-        return Err(finance_query_base::error::FinanceError::InvalidParameter {
-            param: "query".to_string(),
-            reason: "Empty search query".to_string(),
-        });
+        return Err(finance_query_base::error::FinanceError::invalid_parameter(
+            "query",
+            "Empty search query",
+        ));
     }
 
     info!(target: log_target!(), "Searching for: {} (options: {:?})", query, options);

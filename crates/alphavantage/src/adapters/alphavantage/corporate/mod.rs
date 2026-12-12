@@ -42,10 +42,7 @@ pub async fn news_sentiment(
     let json = client.get("NEWS_SENTIMENT", &params).await?;
 
     let feed = json.get("feed").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "feed".to_string(),
-            context: "Missing feed array in news sentiment response".to_string(),
-        }
+        FinanceError::response_structure("feed", "Missing feed array in news sentiment response")
     })?;
 
     Ok(feed
@@ -149,10 +146,10 @@ pub(crate) async fn fetch_earnings_transcript_response(
     let (quarter, year) = match (quarter, year) {
         (Some(q), Some(y)) => (q, y),
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "quarter/year".to_string(),
-                reason: "Alpha Vantage requires both quarter and year".to_string(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "quarter/year",
+                "Alpha Vantage requires both quarter and year",
+            ));
         }
     };
     let av_quarter = format!("{year}{quarter}");

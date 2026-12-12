@@ -165,10 +165,10 @@ async fn latest_snapshot<T: serde::de::DeserializeOwned>(path: &str) -> Result<V
             return Ok(rows);
         }
     }
-    Err(FinanceError::Provider {
-        provider: Provider::Fmp,
-        context: format!("{path} returned no data for the last {SNAPSHOT_LOOKBACK_DAYS} weekdays"),
-    })
+    Err(FinanceError::provider_error(
+        Provider::Fmp,
+        format!("{path} returned no data for the last {SNAPSHOT_LOOKBACK_DAYS} weekdays"),
+    ))
 }
 
 /// Fetch top stock market gainers.

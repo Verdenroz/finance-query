@@ -186,7 +186,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::WorldBank);
                 assert!(context.contains("Invalid value"), "got {context}");
             }
