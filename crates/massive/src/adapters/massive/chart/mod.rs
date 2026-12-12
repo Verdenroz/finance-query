@@ -23,7 +23,7 @@ pub(crate) use bars::fetch_stock_bars_page;
 /// * `timespan` - Timespan unit (e.g., `Timespan::Day`)
 /// * `from` - Start date as `"YYYY-MM-DD"` or millisecond timestamp string
 /// * `to` - End date as `"YYYY-MM-DD"` or millisecond timestamp string
-/// * `params` - Optional parameters (adjusted, sort, limit)
+/// * `params` - Optional parameters (adjusted, limit)
 pub async fn stock_aggregates(
     ticker: &str,
     multiplier: u32,
@@ -46,9 +46,6 @@ pub async fn stock_aggregates(
     if let Some(ref p) = params {
         if let Some(adjusted) = p.adjusted {
             query_params.push(("adjusted", adjusted.to_string()));
-        }
-        if let Some(sort) = p.sort {
-            query_params.push(("sort", sort.as_str().to_string()));
         }
         if let Some(limit) = p.limit {
             query_params.push(("limit", limit.to_string()));

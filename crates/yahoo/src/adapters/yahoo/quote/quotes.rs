@@ -13,27 +13,6 @@ use finance_query_base::models::quote::{
 };
 use tracing::info;
 
-/// Fetch batch quotes for multiple symbols
-///
-/// This endpoint returns basic quote data (price, volume, market cap, etc.) for multiple
-/// symbols in a single API call. It's more efficient than quoteSummary for batch requests.
-///
-/// # Arguments
-///
-/// * `client` - The Yahoo Finance client
-/// * `symbols` - Array of stock symbols to fetch quotes for
-#[allow(dead_code)] // raw-JSON variant kept alongside the typed fetch; no current caller
-pub(crate) async fn fetch(client: &YahooClient, symbols: &[&str]) -> Result<serde_json::Value> {
-    crate::adapters::yahoo::common::validate_symbols(symbols)?;
-
-    info!(target: log_target!(), "Fetching batch quotes for {} symbols", symbols.len());
-
-    let params = [("symbols", symbols.join(","))];
-    let response = client.request_with_params(api::QUOTES, &params).await?;
-
-    Ok(response.json().await?)
-}
-
 /// Fetch batch quotes with custom fields and options
 ///
 /// This advanced version allows you to specify which fields to fetch and whether to include
@@ -108,8 +87,7 @@ pub async fn fetch_with_fields(
     Ok(response.json().await?)
 }
 
-/// Same request as [`fetch`], but hands back the raw body so callers can
-/// deserialize straight into a typed struct instead of via `serde_json::Value`.
+/// Fetch the batch endpoint and return the raw body, to deserialize straight into a typed struct.
 async fn fetch_bytes(
     client: &YahooClient,
     symbols: &[&str],
@@ -504,7 +482,6 @@ pub(crate) fn parse_quotes_batch(body: &[u8]) -> Result<Vec<(String, QuoteSummar
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::config::ClientConfig;
     use finance_query_base::models::quote::Quote;
 
     const BATCH_FIXTURE: &[u8] =
@@ -659,23 +636,5 @@ mod tests {
         assert_eq!(row.long_name, None);
         assert_eq!(row.currency, None);
         assert_eq!(row.regular_market_volume, None);
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
-    async fn test_fetch_batch_quotes() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = fetch(&client, &["AAPL", "GOOGL"]).await;
-        assert!(result.is_ok());
-        let json = result.unwrap();
-        assert!(json.get("quoteResponse").is_some());
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_symbols() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = fetch(&client, &[]).await;
-        assert!(result.is_err());
     }
 }
