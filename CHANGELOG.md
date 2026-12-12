@@ -66,8 +66,8 @@ check those by hand.
   works inside `#[tokio::main]` because the `streaming` feature is on; on a
   `current_thread` runtime such as `#[tokio::test]`, run it in
   `spawn_blocking` (#772).
-- Every crate declares `rust-version = "1.95"`, the floor the polars
-  dependency tree sets.
+- Every crate declares `rust-version = "1.99"`, so a build needs Rust 1.99
+  or newer (#1043).
 - Provider-specific functions left the crate root for their provider's
   module, and provider setup takes one options value (#986, #1031):
 
@@ -195,8 +195,9 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   in percent points (#904).
 
 - The screener enum `QuoteType` is `ScreenerQuoteType`, so it no longer
-  shares a name with the `QuoteType` of quotes and streams. Its wire strings
-  are unchanged (#956).
+  shares a name with the `QuoteType` of quotes and streams. It serializes in
+  lowercase, `equity` and `mutualfund`, where it wrote `EQUITY` and
+  `MUTUALFUND`, and reads every spelling its `FromStr` accepts (#956, #1038).
 - `finance::Period` is removed. `fmp::analyst_estimates` takes `Frequency`:
   `Period::Quarter` becomes `Frequency::Quarterly` (#956).
 - `News.published_at` is `Option<i64>` in epoch seconds, where it was a
@@ -285,6 +286,35 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   `get_locale`. Both requests are `#[non_exhaustive]`, so build them with
   `new`. `LookupOptions` and `SearchOptions` fields are private; read them
   with `get_count()`, `get_region()` and the other `get_*` methods (#1031).
+- Three more string fields are enums, and their frame columns are `Enum`
+  columns (#1041):
+
+| 3.4 | 4.0 |
+|---|---|
+| `SymbolSentiment.label: Option<String>` | `Option<SentimentLabel>`; Massive labels read `Bullish`, `Bearish` and `Neutral` where they read `positive`, `negative` and `neutral` |
+| `ChartMeta.instrument_type: Option<String>` | `Option<QuoteType>`; a type Yahoo adds later reads `QuoteType::Unknown`, `"UNKNOWN"` in JSON |
+| `EarningsTranscript.quarter: Option<String>` | `Option<FiscalQuarter>`; JSON stays `"Q1"` to `"Q4"`, and a quarter outside that range is `null` |
+| `Ticker::earnings_transcript(Some("Q4"), year)`, `finance::yahoo_transcript(symbol, Some("Q4"), year)` | the same with `Some(FiscalQuarter::Q4)` |
+
+  A custom provider's `CorporateProvider::fetch_earnings_transcript` takes
+  `Option<FiscalQuarter>` as well.
+- `CalendarDetail` variants are `#[non_exhaustive]`. Build one with
+  `init!(<CalendarDetail>::Economic { actual, ..CalendarDetail::economic() })`,
+  or `ipo()`, `dividend()`, `split()` and `market_holiday()` for the other
+  variants, and add `..` to a pattern. `Economic.change_percentage` is
+  `change_percent`: JSON `changePercent`, frame column `change_percent`
+  (#1041).
+- `FeedEntry.url` is `link`, and `published`, an RFC 3339 string, is
+  `published_at: Option<i64>` in epoch seconds. JSON reads `link` and
+  `publishedAt`, a number, and the frame columns are `link` and
+  `published_at` (#1041).
+- Asset-class news moved to the market handle: `CryptoCoin::news(limit)` is
+  `Market::crypto_news(limit)` and `ForexPair::news(limit)` is
+  `Market::forex_news(limit)`, as in
+  `providers.market().crypto_news(10)` (#1041).
+- `OptionType` and `AssetClass` are at the crate root where they were under
+  `streaming`, and `LookupOptions`, `LookupType` and `SearchOptions` are at
+  the root where they were under `finance` (#1041).
 
 **Screeners**
 
@@ -324,7 +354,7 @@ let symbol = &page.rows[0].quote().symbol;
 | `include_fields(vec)`, `add_include_field(field)` | `columns(fields)`; read a value with `row.get(field)` |
 | `size(n)`, capped at 250 | `size(n)?`; above 250 is `InvalidParameter` |
 | `top_operator(op)` | removed; nest `and` and `or` |
-| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `page_size()`, `page_offset()`, `sort_field()`, `sort_order()`, `requested_columns()`, `conditions()` |
+| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `get_size()`, `get_offset()`, `get_sort_field()`, `get_sort_order()`, `get_columns()`, `get_filter()` |
 | `EquityField::Region`, `Sector`, `Industry`, `Exchange`, `PeerGroup` with `eq_str` | `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` with `is` and `any_of` over `Region`, `Sector`, `Industry`, `ExchangeCode` and `ScreenerPeerGroup` |
 | `FundField::CategoryName`, `FundField::Exchange` | `FundCategory`, `FundExchange` |
 | `EquityField::as_str()`, the Yahoo key | `name()`, the camelCase name every surface uses, such as `marketCap` |
@@ -366,6 +396,14 @@ let symbol = &page.rows[0].quote().symbol;
 | `ScreenerResults.total`, an `Option<i64>` that was `None` for a predefined screener | `Option<u64>` holding Yahoo's count |
 | `Screener::parse(s)`, `Screener::valid_types()` | `s.parse::<Screener>()`, `Screener::all()` |
 
+- `ScreenerOptions` fields are private; read them with `get_count()` and
+  `get_offset()`. A `count` above 250 is
+  `InvalidParameter { param: "count", .. }`, where 3.4 passed it on to
+  Yahoo (#1038).
+- A routed Yahoo screen returns `NotSupported` for criteria it cannot
+  apply: a `country` that is not a region, `actively_trading`, `is_etf` and
+  `is_fund`. 3.4 ignored them and returned rows the criteria should have
+  excluded (#1038).
 - `ScreenerQuoteType` no longer reads the `fund` and `funds` spellings; use
   `mutualfund` (#1029).
 - The routed screen types `ScreenerFilters` and `ScreenerMatch` are
@@ -444,6 +482,43 @@ let symbol = &page.rows[0].quote().symbol;
   so an invalid URL, a TLS failure or a rejected key is an `Err` there
   instead of a stream that ends at once. The first connect retries up to
   three times within 30 seconds (#731).
+- `NewsStream::subscribe`, `NewsStreamBuilder::build`,
+  `EconomicStream::subscribe` and `EconomicStreamBuilder::build` return
+  `Result` like the other streams; add `?`. An `EconomicStream` with no
+  FRED key configured is `ProviderNotConfigured` there. A Massive-backed
+  `subscribe()` or `build()` returns `AuthenticationFailed` for a rejected
+  key where it returned `Stream { kind: Connect }` (#1040, #1041).
+- Every stream yields `finance_query::Result<T>` where it yielded `T`:
+  `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream`,
+  `NewsStream`, `EconomicStream` and `AlertStream`, and a batched stream
+  yields `Result<Vec<T>>`. A stream that fails for good yields one `Err`
+  and then ends; one closed with `close()` or by dropping every handle ends
+  with no error (#1040):
+
+```rust
+// 3.4
+while let Some(price) = stream.next().await {
+    println!("{} {}", price.symbol, price.price);
+}
+
+// 4.0
+while let Some(price) = stream.next().await {
+    let price = price?;
+    println!("{} {}", price.symbol, price.price);
+}
+```
+
+  The terminal errors are `Stream { kind: Connect }` once
+  `max_reconnect_attempts` reconnects have failed, `Stream { kind: Closed }`
+  when Yahoo sends a close frame, `AuthenticationFailed` when a Massive
+  reconnect is rejected, and `AuthenticationFailed`, `NotEntitled` or
+  `ProviderNotConfigured` from an `EconomicStream` poll. A dropped
+  connection that reconnects, an undecodable frame, a news source that
+  fails to load and any other failed poll are logged and not yielded.
+  `AlertExt` and `StreamBatchExt` take streams of `Result` items.
+- `OptionsChainStream::add` and `remove` are `add_underlyings` and
+  `remove_underlyings`. `Tickers::remove_symbols` is no longer `async`;
+  drop the `.await` (#1041).
 
 - `PriceUpdate` field renames, with the JSON keys on REST and WebSocket
   following the struct (#924):
@@ -514,8 +589,8 @@ let symbol = &page.rows[0].quote().symbol;
   `InvalidParameter` (#984).
 - `AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and
   `Server` gain a `provider: Option<Provider>` field, which routed calls
-  fill in. Add `..` to a pattern and `provider: None` to a literal;
-  `FinanceError::provider()` reads it from any variant. `ErrorCategory`
+  fill in, and `SymbolNotFound` and `ResponseStructure` gain the same
+  field. `FinanceError::provider()` reads it from any variant. `ErrorCategory`
   gains `Network`, which `Http`, `Network`, `Stream` and `Io` report where
   they reported `Other` (#1031).
 - A custom screener query that Yahoo rejects is
@@ -523,6 +598,28 @@ let symbol = &page.rows[0].quote().symbol;
   400. An empty `all`, `any` or `any_of`, a non-finite operand and a
   `between` whose bounds are reversed are `InvalidParameter` when the query
   runs (#1029).
+- Every `FinanceError` variant with named fields is `#[non_exhaustive]`.
+  Add `..` to a pattern, and build an error through its constructor, which
+  is the variant name in snake_case: `invalid_parameter(param, reason)`,
+  `timeout(duration)`, `stream(kind, context)`. Two differ:
+  `FinanceError::Provider` is built with `provider_error(provider, context)`
+  because `provider()` is the accessor, and a `SymbolNotFound` with no
+  symbol is `not_found(context)`. A `provider: Some(p)` field becomes
+  `.with_provider(p)`, and `service: Some(s)` on `ExternalApi` becomes
+  `.with_service(s)` (#1039):
+
+```rust
+// 3.4
+let err = FinanceError::AuthenticationFailed { context: "missing API key".to_string() };
+if let FinanceError::SymbolNotFound { symbol, context } = &err {}
+
+// 4.0
+let err = FinanceError::authentication_failed("missing API key");
+if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
+```
+
+- `FinanceError::retry_after_secs()`, an `Option<u64>`, is `retry_after()`,
+  an `Option<Duration>` (#1041).
 - `BacktestError` variants drop the `Error` suffix (#1030):
 
 | 3.4 | 4.0 |
@@ -624,7 +721,7 @@ let symbol = &page.rows[0].quote().symbol;
   `Result` and reject a zero period; add `?` (#1030).
 - Ichimoku takes the Span B period as `span_b`, after `base`:
   `ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)`. 3.4 used twice
-  `base`. `Indicator::warmup_bars` for the default Ichimoku is 78 where it
+  the `base` period for Span B. `Indicator::warmup_bars` for the default Ichimoku is 78 where it
   was 52, so a `StrategyBuilder` strategy that reads Ichimoku warms up for
   26 more bars (#1030).
 - Strategy refs are renamed like their indicators, and one comparison
@@ -659,10 +756,71 @@ let symbol = &page.rows[0].quote().symbol;
   where it took the `HashMap`. `StrategyContext::indicators` and
   `indicator_index` are private; use `ctx.indicator(key)` and
   `ctx.indicator_prev(key)` (#1030).
-- `PendingOrder`, `PositionExtremes` and `HtfIndicatorSpec` are
-  `#[non_exhaustive]`. The cost and sizing helpers on `BacktestConfig`,
-  such as `calculate_commission` and `apply_entry_slippage`, are no longer
-  public (#1030).
+- `PositionExtremes` and `HtfIndicatorSpec` are `#[non_exhaustive]`.
+  `PendingOrder`, `SizingContext`, `PerformanceMetrics::calculate` and the
+  cost and sizing helpers on `BacktestConfig`, such as
+  `calculate_commission`, `calculate_position_size` and
+  `apply_entry_slippage`, are no longer public (#1030, #1042).
+- A backtest run without a config annualizes on the chart interval:
+  `Ticker::backtest(.., None)`, `Ticker::backtest_with_benchmark` and
+  `Tickers::backtest` set `bars_per_year` from `interval.bars_per_year()`,
+  1638 for `OneHour` and 52 for `OneWeek`, where they used 252 for every
+  interval. Sharpe, Sortino and the annualized figures of an intraday or
+  weekly run change; a daily run is unaffected (#1042).
+- `atr`, `patterns`, `MacdResult` and `BollingerBandsResult` are under
+  `finance_query::indicators` where they were also at the crate root.
+  `IndicatorSeries::get` returns `Option<&[Option<f64>]>` where it returned
+  a `&Vec` (#1042).
+- `IndicatorError::InvalidPeriod` no longer reports every bad input. Inputs
+  of different lengths are `LengthMismatch`, and a bad `deviation_rate` or
+  an unsupported indicator is `InvalidParameter { param, reason }`. The
+  enum gains `Custom`, which boxes an error from a custom indicator (#1042).
+- The struct variants of `PositionSizing`, `OrderType` and
+  `MonteCarloMethod` are `#[non_exhaustive]`; a pattern needs `..`, and a
+  literal becomes a constructor (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `PositionSizing::Atr { risk_fraction, atr_period, atr_multiple }` | `PositionSizing::atr(risk_fraction, atr_period, atr_multiple)` |
+| `PositionSizing::VolatilityTarget { .. }`, `FractionalKelly { .. }` | `PositionSizing::volatility_target(target_vol, lookback)`, `fractional_kelly(kelly_fraction, lookback_trades)` |
+| `OrderType::BuyLimit { .. }`, `BuyStop`, `SellLimit`, `SellStop`, `BuyStopLimit` | `OrderType::buy_limit(limit_price)`, `buy_stop(stop_price)`, `sell_limit(limit_price)`, `sell_stop(stop_price)`, `buy_stop_limit(stop_price, limit_price)` |
+| `MonteCarloMethod::BlockBootstrap { .. }`, `StationaryBootstrap { .. }` | `MonteCarloMethod::block_bootstrap(block_size)`, `stationary_bootstrap(mean_block_size)` |
+
+- A `SignalStrength` outside `0.0..=1.0` fails to deserialize (#1042).
+- Bull/Bear Power and Elder Ray were the same calculation under two names.
+  One indicator remains, Elder Ray (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `indicators::bull_bear_power(h, l, c, p)`, `BullBearPowerResult` | `indicators::elder_ray(h, l, c, p)`, `ElderRayResult` with the same `bull_power` and `bear_power` fields |
+| `Indicator::bull_bear_power(p)`, `IndicatorResult::BullBearPower` | `Indicator::elder_ray(p)`, `IndicatorResult::ElderRay` |
+| Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_bull_{p}`, `elder_bear_{p}` |
+| `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray_index`, `ElderRayData`; JSON `elderRayIndex` |
+| `refs::bull_power(p)`, `refs::bear_power(p)` | `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` |
+| Strategy spec names `bullPower`, `bearPower` | `elderBullPower`, `elderBearPower` |
+
+- A ratio with no finite value is `None` where it was `f64::MAX`:
+  `PerformanceMetrics.profit_factor`, `calmar_ratio`, `omega_ratio` and
+  `tail_ratio` are `Option<f64>`, `null` in JSON and frames, so a run with
+  no losing trade has no profit factor. The same fields on `ComparisonRow`,
+  with `rank_score`, are `Option<f64>`, `ParetoPoint.scores` is
+  `Vec<Option<f64>>`, and `MonteCarloResult.profit_factor` is
+  `PercentileStats<Option<f64>>` (#1042).
+- Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
+  (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `max_drawdown_duration: i64`, a bar count | `max_drawdown_bars: usize` |
+| `avg_trade_duration`, `avg_win_duration`, `avg_loss_duration` | `avg_trade_duration_secs`, `avg_win_duration_secs`, `avg_loss_duration_secs` |
+| `max_idle_period` | `max_idle_secs` |
+
+- Parameter maps are `BTreeMap<String, ParamValue>` where they were
+  `HashMap`: `OptimizationResult.params`, `ParetoPoint.params`,
+  `WindowResult.optimized_params` and the factory closure every optimizer,
+  walk-forward and Pareto run takes. `SignalMetadata.indicators` is a
+  `BTreeMap<String, f64>`. Keys now iterate and serialize in sorted order
+  (#1042).
 
 **Statements**
 
@@ -713,7 +871,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 | `first_trade_date_epoch_utc` | `first_trade_date` |
 | `date` on yearly and quarterly financials and earnings | `year`, `quarter` |
 | `earnings_earnings_*`, `aroon_aroon_*` | `earnings_*`, `aroon_*` |
-| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `bull_power`, `bear_power` |
+| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `elder_ray_index_bull_power`, `elder_ray_index_bear_power` |
 | `week_52_change`, `sand_p_52_week_change` | `fifty_two_week_change_percent`, `sp500_fifty_two_week_change_percent` |
 | `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
 | `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
@@ -794,6 +952,19 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `REGULAR` or `CLOSED` where it read `open` or `closed`. GraphQL
   `industry` rejects a slug outside `Industry` with `Invalid industry`
   (#1031).
+- The market calendar's economic detail reads `changePercent` where it read
+  `changePercentage`, and a feed entry reads `link` and `publishedAt`, a
+  number of epoch seconds, where it read `url` and `published`; the MCP
+  `get_feeds` default fields follow. GraphQL `earningsTranscript(quarter:)`
+  and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
+  `instrumentType` reads `UNKNOWN` for a type the library does not know
+  (#1041).
+- The indicator summary reads `elderRayIndex` where it read
+  `bullBearPower`, and GraphQL drops `GqlBullBearPowerData` for
+  `GqlElderRayData`. Backtest metrics read `maxDrawdownBars`,
+  `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and
+  `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
+  `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
