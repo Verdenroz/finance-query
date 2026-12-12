@@ -1,7 +1,7 @@
 # Crypto (CoinGecko)
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
+    [docs.rs/finance-query: coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
 
 !!! info "Feature flag required"
     ```toml
@@ -35,10 +35,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::de_crypto_coins.perfcnt.instructions < 480000 -->
-The network round-trip, not parsing, dominates every call.
+Each call spends most of its time on the network round trip and little on parsing.
 
-- `vs_currency` — Quote currency: `"usd"`, `"eur"`, `"btc"`, `"eth"`, etc.
-- `count` — Number of coins to return (max 250).
+- `vs_currency`: quote currency, such as `"usd"`, `"eur"`, `"btc"` or `"eth"`.
+- `count`: number of coins to return (max 250).
 
 ## Single Coin Lookup
 
@@ -113,12 +113,12 @@ println!("{} candles", chart.candles.len());
 
 Two properties of CoinGecko's public `/ohlc` endpoint carry through:
 
-- **`interval` is advisory.** CoinGecko selects bar granularity from the day
-  span alone — 30 minutes for 1–2 days, 4 hours for 3–30 days, 4 days beyond
-  that. Ranges are mapped onto its accepted spans (`1`, `7`, `30`, `90`, `180`,
+- `interval` is advisory. CoinGecko selects bar granularity from the day
+  span alone: 30 minutes for 1 to 2 days, 4 hours for 3 to 30 days, 4 days
+  beyond that. Ranges are mapped onto its accepted spans (`1`, `7`, `30`, `90`, `180`,
   `365`, `max`); anything past a year becomes `max`.
-- **Candles have no volume.** `/ohlc` does not report it, so `volume` is `0`
-  rather than a figure interpolated from a differently-bucketed series. Volume
+- Candles have no volume. `/ohlc` does not report it, so `volume` is `0`; the
+  adapter does not interpolate one from a differently bucketed series. Volume
   ratio indicators (OBV, VWMA) are meaningless on these candles.
 
 The handle's id and quote currency are recombined as `"{id}-{vs}"` and split on
@@ -126,9 +126,9 @@ the last hyphen, so hyphenated CoinGecko ids (`usd-coin`, `staked-ether`) work.
 
 ## Rate Limits
 
-The CoinGecko free tier allows **30 requests per minute**. The client enforces this automatically — calls that would exceed the limit will wait until the window resets.
+The CoinGecko free tier allows 30 requests per minute. The client enforces this: calls that would exceed the limit wait until the window resets.
 
 ## Next Steps
 
-- [Finance Module](../finance.md) - Market-wide financial data
-- [Getting Started](../getting-started.md) - Feature flag setup
+- [Finance Module](../finance.md): Market-wide financial data
+- [Getting Started](../getting-started.md): Feature flag setup

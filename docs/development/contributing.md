@@ -1,6 +1,6 @@
 # Contributing
 
-We welcome contributions to FinanceQuery! This guide will help you get started.
+Contributions to FinanceQuery are welcome.
 
 !!! warning "V1 (Python) is Not Maintained"
 
@@ -110,7 +110,7 @@ Use `no_run` for examples that require network access:
 
 ### Adding a New Endpoint
 
-**Library side:**
+Library side:
 
 1. Add endpoint URL in `crates/yahoo/src/adapters/yahoo/endpoints.rs`:
 
@@ -143,7 +143,7 @@ Use `no_run` for examples that require network access:
     }
     ```
 
-**Server side:**
+Server side:
 
 ```rust ignore
 // server/src/handlers/
@@ -188,9 +188,9 @@ make test-all  # Ensure everything still works
 
 ## Getting Help
 
-- **Questions**: Open a GitHub Discussion
-- **Bugs**: Open a GitHub Issue with reproduction steps
-- **Security**: Email security@finance-query.dev (not public issues)
+- Questions: open a GitHub Discussion
+- Bugs: open a GitHub Issue with reproduction steps
+- Security: report through GitHub Private Vulnerability Reporting, as described in [SECURITY.md](https://github.com/Verdenroz/finance-query/blob/master/SECURITY.md) (not public issues)
 
 ## License
 

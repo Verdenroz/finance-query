@@ -5,13 +5,13 @@
     finance-query = { version = "...", features = ["cftc"] }
     ```
 
-Nothing in the library exposed futures positioning data before this adapter: `Capability::FUTURES` previously meant Massive-only price quotes. The [CFTC](https://www.cftc.gov/) publishes its weekly Commitments of Traders report itself, keylessly, through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the disaggregated futures-only combined report, the one most commonly meant by "COT data" for physical commodities.
+This adapter adds futures positioning data to `Capability::FUTURES`, which otherwise serves price quotes. The [CFTC](https://www.cftc.gov/) publishes its weekly Commitments of Traders report itself, keylessly, through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the disaggregated futures-only combined report, the one most commonly meant by "COT data" for physical commodities.
 
 ## Scope
 
 Only physical-commodity futures are covered (agriculture, energy, metals) via a curated table of benchmark contracts, or any raw `cftc_contract_market_code` passed straight through. Financial futures (equity indices, rates, currencies) are reported separately by the CFTC in the Traders in Financial Futures report, which this adapter does not serve.
 
-The CFTC itself has no price-quote data at all, so `Provider::Cftc` only ever answers `FuturesContract::commitments_of_traders`, reporting `NotSupported` for a plain futures quote.
+The CFTC has no price-quote data, so `Provider::Cftc` answers only `FuturesContract::commitments_of_traders` and reports `NotSupported` for a plain futures quote.
 
 ## Setup
 
@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `ZW=F` | Wheat (SRW) | `001602` |
 | `ZS=F` | Soybeans | `005602` |
 
-Anything not in this table is treated as a literal CFTC contract code already: the passthrough form, e.g. `providers.futures("067651")` for NYMEX WTI directly, or any other code from CFTC's own market list.
+Anything not in this table is treated as a literal CFTC contract code. That is the passthrough form, e.g. `providers.futures("067651")` for NYMEX WTI directly, or any other code from CFTC's own market list.
 
 ## What the Numbers Mean
 
@@ -66,7 +66,7 @@ Anything not in this table is treated as a literal CFTC contract code already: t
 Each weekly `CotObservation` breaks total open interest down by trader category: commercial hedgers (producer/merchant), swap dealers, managed money (large speculators), other reportables, and the nonreportable residual below CFTC's reporting thresholds. A field the report doesn't carry for that week stays `None` rather than becoming `0`.
 <!-- /soothfast:bind -->
 
-Observations come back oldest-first, matching every other history-shaped model in the library, even though the Socrata API itself answers newest-first.
+Observations come back oldest first, like every other history model in the library, although the Socrata API answers newest first.
 
 A contract code with no rows returns `SymbolNotFound` rather than an empty series. CFTC's Socrata endpoint answers an unrecognised `cftc_contract_market_code` with zero rows, and there's no way to distinguish that from a valid but quiet code, so it's treated as not found.
 

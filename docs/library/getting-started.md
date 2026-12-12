@@ -80,7 +80,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::de_quote.perfcnt.instructions < 11000000 -->
-The network round-trip dominates each call — deserialization is far from the bottleneck.
+The network round trip dominates each call, and deserialization is far from the bottleneck.
 
 ## Multi-Provider Data Sources
 
@@ -107,11 +107,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Multi-Provider Architecture](providers/index.md) for all providers and strategies
+See [Multi-Provider Architecture](providers/index.md) for all providers and strategies.
 
-## Key Features
+## Features
 
-### 📊 Stock Data & Analysis
+### Stock Data & Analysis
 
 ```rust no_run
 use finance_query::{Ticker, format::Raw};
@@ -127,9 +127,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Ticker API](ticker.md) for complete reference
+See [Ticker API](ticker.md) for complete reference.
 
-### 📦 Batch Operations
+### Batch Operations
 
 ```rust no_run
 use finance_query::{Interval, Tickers, TimeRange};
@@ -144,9 +144,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Batch Tickers](tickers.md) for multi-symbol operations
+See [Batch Tickers](tickers.md) for multi-symbol operations.
 
-### 🔍 Market Discovery
+### Market Discovery
 
 ```rust no_run covers=finance_query::de_search
 use finance_query::{finance, Screener, SearchOptions};
@@ -163,9 +163,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_search.perfcnt.instructions < 72000 -->
 
-→ [Finance Module](finance.md) for market-wide data
+See [Finance Module](finance.md) for market-wide data.
 
-### 📊 DataFrame Support
+### DataFrame Support
 
 ```rust no_run feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -181,9 +181,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [DataFrame Support](dataframe.md) for data analysis
+See [DataFrame Support](dataframe.md) for data analysis.
 
-### 📈 Technical Indicators
+### Technical Indicators
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -201,9 +201,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Technical Indicators](indicators.md) for all available indicators
+See [Technical Indicators](indicators.md) for all available indicators.
 
-### 🔬 Backtesting
+### Backtesting
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -225,9 +225,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Backtesting](backtesting.md) for strategy building
+See [Backtesting](backtesting.md) for strategy building.
 
-### 📡 Real-time Streaming
+### Real-time Streaming
 
 ```rust no_run
 use finance_query::streaming::PriceStream;
@@ -249,9 +249,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Real-time Streaming](streaming.md) for WebSocket details
+See [Real-time Streaming](streaming.md) for WebSocket details.
 
-### 📁 SEC EDGAR Filings
+### SEC EDGAR Filings
 
 ```rust no_run
 use finance_query::edgar;
@@ -276,9 +276,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [EDGAR Module](providers/edgar.md) for SEC filing data
+See [EDGAR Module](providers/edgar.md) for SEC filing data.
 
-### ⚠️ Risk Analytics
+### Risk Analytics
 
 ```rust no_run feature=risk
 use finance_query::{Interval, Ticker, TimeRange};
@@ -297,18 +297,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Risk Analytics](risk.md) for portfolio risk metrics
+See [Risk Analytics](risk.md) for portfolio risk metrics.
 
 ## Next Steps
 
-**Start Here:**
+Start here:
 
 - [Ticker API](ticker.md) - Single symbol operations
 - [Multi-Provider Architecture](providers/index.md) - Configure and combine data providers
 - [Technical Indicators](indicators.md) - RSI, MACD, Bollinger Bands, and more
 - [Backtesting](backtesting.md) - Test trading strategies
 
-**Advanced:**
+Advanced:
 
 - [Batch Tickers](tickers.md) - Multi-symbol efficiency
 - [Finance Module](finance.md) - Market-wide searches

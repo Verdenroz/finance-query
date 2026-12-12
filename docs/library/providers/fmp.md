@@ -1,7 +1,7 @@
 # Financial Modeling Prep (FMP)
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Provider::Fmp](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Fmp)
+    [docs.rs/finance-query: Provider::Fmp](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Fmp)
 
 !!! info "Feature flag required"
     ```toml
@@ -18,7 +18,7 @@ Set the API key via environment variable:
 export FMP_API_KEY="your-fmp-api-key"
 ```
 
-No manual init call needed — the provider reads the key during `TickerBuilder::build()`.
+No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
 
 ## Usage
 
@@ -87,14 +87,14 @@ These page operations, the directories and bulk profiles below are library-only;
 the REST, GraphQL and MCP servers do not expose them.
 
 `Discovery::delisted_stocks_page(limit, cursor)` returns one `ProviderPage<SymbolMatch>`
-of 1–100 rows. Persist its records and cursor together, then pass the cursor back
+of 1 to 100 rows. Persist its records and cursor together, then pass the cursor back
 unchanged with the same `limit`. The cursor is bound to FMP, the operation and the
 page size, contains no credentials, and resumes after a restart. Continue until
 an empty page rather than treating a short page as the end. A repeated page or a
 page with no new records is an error, distinct from the empty terminal page.
 
 `Discovery::delisted_stocks_page_at(page, limit)` fetches one independent
-zero-based page, below page 10,000 with 1–100 rows, and preserves IPO and
+zero-based page, below page 10,000 with 1 to 100 rows, and preserves IPO and
 delisting dates. Use it for bounded concurrent scans. It has none of the cursor's
 progress checks, so callers must track every page, reject repeated records and
 confirm the empty end page.
@@ -173,23 +173,23 @@ explicitly.
 | Chart | ✓ |
 | Fundamentals | ✓ |
 | Corporate | ✓ |
-| Options | — |
+| Options | ✗ |
 | Market | ✓ |
 | Discovery | ✓ |
 | Indices | ✓ |
 | Commodities | ✓ |
 | Forex | ✓ |
 | Crypto | ✓ |
-| Futures | — |
+| Futures | ✗ |
 | Technicals | ✓ |
-| Economic | — |
-| Filings | — |
-| Sentiment | — |
+| Economic | ✗ |
+| Filings | ✓ |
+| Sentiment | ✗ |
 
 ## FMP-only `Ticker` methods
 
 These route through `Capability::FUNDAMENTALS`, so FMP must be first in that
-route for them to resolve — no other wired provider serves them.
+route for them to resolve; no other wired provider serves them.
 
 ```rust,ignore
 let providers = Providers::builder()
@@ -216,12 +216,12 @@ let ratios = ticker.ratios_ttm().await?;              // current TTM margins/per
 | `executive_compensation()` | `Vec<ExecutiveCompensation>` | `/stable/governance-executive-compensation` |
 | `employee_count()` | `Vec<EmployeeCount>` | `/stable/historical-employee-count` |
 
-Per-share TTM metrics are served by `ratios_ttm()`, not `key_metrics_ttm()` —
+Per-share TTM metrics are served by `ratios_ttm()`, not `key_metrics_ttm()`:
 FMP's stable tier moved them between the two endpoints.
 
 `executive_compensation()` and `employee_count()` route through
 `Capability::CORPORATE` instead. FMP also serves `share_float()`, which the
-default Yahoo route already covers — routing `FUNDAMENTALS` to FMP just changes
+default Yahoo route already covers; routing `FUNDAMENTALS` to FMP only changes
 which source answers it.
 
 The TTM snapshots are single always-current rollups; `financials(..)` remains the
@@ -231,5 +231,5 @@ client-side.
 
 ## See Also
 
-- [Multi-Provider Architecture](index.md) — Provider configuration and strategies
-- [Ticker API](../ticker.md) — Single-symbol data access
+- [Multi-Provider Architecture](index.md): Provider configuration and strategies
+- [Ticker API](../ticker.md): Single-symbol data access

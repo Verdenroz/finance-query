@@ -15,7 +15,7 @@ Rust library, CLI, and HTTP server for querying financial data.
 
 ## Hosted API
 
-Free hosted version at **[finance-query.com](https://finance-query.com)**:
+A free hosted version runs at [finance-query.com](https://finance-query.com):
 
 ```bash
 # Get a quote
@@ -34,10 +34,10 @@ open "https://finance-query.com/graphql"
 
 ## What's in This Repository
 
-- **Library** (`finance-query`) - Core logic
-- **Server** (`finance-query-server`) - HTTP REST API, WebSocket, and GraphQL server
-- **MCP Server** (`finance-query-mcp`) - 65 MCP tools for AI agents (Claude, Cursor, Windsurf, etc.)
-- **Derive Macros** (`finance-query-derive`) - Procedural macros for Polars DataFrame integration
+- Library (`finance-query`): the core logic
+- Server (`finance-query-server`): HTTP REST API, WebSocket, and GraphQL server
+- MCP server (`finance-query-mcp`): 67 MCP tools for AI agents (Claude, Cursor, Windsurf, etc.)
+- Derive macros (`finance-query-derive`): procedural macros for Polars DataFrame integration
 
 ## Quick Start
 
@@ -53,7 +53,7 @@ finance-query = "4"
 finance-query = { version = "4", features = ["dataframe", "indicators", "fred", "coingecko", "risk", "translation"] }
 ```
 
-**Single symbol:**
+Single symbol:
 
 ```rust
 use finance_query::Ticker;
@@ -71,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Batch operations:**
+Batch operations:
 
 ```rust
 use finance_query::{Tickers, Interval, TimeRange};
@@ -91,7 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**SEC EDGAR filings:**
+SEC EDGAR filings:
 
 ```rust
 use finance_query::edgar;
@@ -171,30 +171,30 @@ The v2 server provides REST endpoints at `/v2/*` and WebSocket streaming at `/v2
 
 ## Documentation
 
-**Package guides:**
+Package guides:
 
-- [CLI](https://github.com/Verdenroz/fq-cli) - Command-line tool with examples, installation, and features
-- [Server](server/README.md) - REST API, WebSocket, and GraphQL server setup and endpoints
-- [MCP Server](mcp/README.md) - AI agent integration (65 tools, hosted at `finance-query.com/mcp`)
-- [Derive Macros](crates/derive/README.md) - Procedural macros for Polars DataFrame support
+- [CLI](https://github.com/Verdenroz/fq-cli): command-line tool with examples, installation, and features
+- [Server](server/README.md): REST API, WebSocket, and GraphQL server setup and endpoints
+- [MCP Server](mcp/README.md): AI agent integration (67 tools, hosted at `finance-query.com/mcp`)
+- [Derive Macros](crates/derive/README.md): procedural macros for Polars DataFrame support
 
-**Full documentation at [verdenroz.github.io/finance-query](https://verdenroz.github.io/finance-query):**
+Full documentation is at [verdenroz.github.io/finance-query](https://verdenroz.github.io/finance-query):
 
 - [Library Getting Started](https://verdenroz.github.io/finance-query/library/getting-started/)
-- [Ticker API](https://verdenroz.github.io/finance-query/library/ticker/) - Single symbol operations
-- [Tickers API](https://verdenroz.github.io/finance-query/library/tickers/) - Batch operations
-- [EDGAR API](https://verdenroz.github.io/finance-query/library/edgar/) - SEC filings
-- [Finance Module](https://verdenroz.github.io/finance-query/library/finance/) - Market-wide data
+- [Ticker API](https://verdenroz.github.io/finance-query/library/ticker/): single symbol operations
+- [Tickers API](https://verdenroz.github.io/finance-query/library/tickers/): batch operations
+- [EDGAR API](https://verdenroz.github.io/finance-query/library/providers/edgar/): SEC filings
+- [Finance Module](https://verdenroz.github.io/finance-query/library/finance/): market-wide data
 - [REST API Reference](https://verdenroz.github.io/finance-query/server/api-reference/)
 - [WebSocket API](https://verdenroz.github.io/finance-query/server/websocket-api-reference/)
 - [GraphQL API Reference](https://finance-query.com/graphql)
 - [MCP Tools Reference](https://verdenroz.github.io/finance-query/server/mcp-reference/)
 - [Contributing](https://verdenroz.github.io/finance-query/development/contributing/)
 
-**API Documentation:**
+API documentation:
 
-- [Rust Docs](https://docs.rs/finance-query) - Library API on docs.rs
-- [Crates.io](https://crates.io/crates/finance-query) - Published library
+- [Rust Docs](https://docs.rs/finance-query): library API on docs.rs
+- [Crates.io](https://crates.io/crates/finance-query): published library
 
 ## Legacy Python Version (v1)
 
@@ -202,7 +202,7 @@ The original Python implementation is available in the [`v1/`](./v1/) directory.
 
 ## Contributing
 
-We welcome contributions! See the [Contributing Guide](https://verdenroz.github.io/finance-query/development/contributing/) for setup instructions and development workflow.
+Contributions are welcome. See the [Contributing Guide](https://verdenroz.github.io/finance-query/development/contributing/) for setup instructions and development workflow.
 
 ```bash
 make install-dev  # Set up development environment
@@ -214,8 +214,8 @@ make fix          # Auto-fix formatting and linting
 
 This project relies on Yahoo Finance's publicly available data. We are grateful to Yahoo for providing this data.
 
-Special thanks to [yfinance](https://github.com/ranaroussi/yfinance), the popular Python library that inspired this project. Many of the API patterns and data structures are adapted from yfinance's excellent work.
+Thanks to [yfinance](https://github.com/ranaroussi/yfinance), the Python library that inspired this project. Many of the API patterns and data structures are adapted from it.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.

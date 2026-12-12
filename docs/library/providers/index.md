@@ -1,48 +1,48 @@
 # Multi-Provider Architecture
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — providers](https://docs.rs/finance-query/latest/finance_query/providers/index.html)
+    [docs.rs/finance-query: providers](https://docs.rs/finance-query/latest/finance_query/providers/index.html)
 
-Finance Query v3 introduces a provider abstraction layer that lets you route each data capability (quotes, charts, fundamentals, etc.) to a different provider through a single builder API. The system automatically falls back to the next provider in the list on failure.
+Finance Query has a provider abstraction layer that lets you route each data capability (quotes, charts, fundamentals, etc.) to a different provider through one builder API. When a provider fails, the next one in the list is tried.
 
 ## Why Multiple Providers?
 
-- **Redundancy** — if one provider fails or rate-limits you, the next one takes over
-- **Capability coverage** — route each data type to the provider with the best coverage for it
-- **Flexibility** — pick providers based on rate limits, data quality, and budget
+- If one provider fails or rate-limits you, the next one takes over.
+- Each data type can go to the provider that covers it best.
+- You can pick providers by rate limit, data quality and budget.
 
 ## Available Providers
 
-Yahoo Finance is always available with no configuration. All others are opt-in via feature flags:
+Yahoo Finance is always available with no configuration. Most other providers are opt-in via feature flags:
 
 <!-- soothfast:bind finance_query::Provider -->
 
 | Provider | Feature flag | Free tier | Env var |
 |----------|-------------|-----------|---------|
-| **Yahoo Finance** | *(always available)* | Keyless | — |
-| **Massive** | `massive` | 5 req/sec | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
-| **FMP** | `fmp` | 250 req/day | `FMP_API_KEY` |
-| **Alpha Vantage** | `alphavantage` | 25 req/day | `ALPHAVANTAGE_API_KEY` |
-| **CoinGecko** | `coingecko` | 30 req/min | *(keyless)* |
-| **FRED** | `fred` | 120 req/min | `FRED_API_KEY` |
-| **World Bank** | `worldbank` | Keyless | *(keyless)* |
-| **US Treasury FiscalData** | `fiscaldata` | Keyless | *(keyless)* |
-| **BLS** | `bls` | Keyless 25/day, keyed 500/day | `BLS_API_KEY` *(optional)* |
-| **Frankfurter** | `frankfurter` | Keyless | *(keyless)* |
-| **Binance** | `binance` | Keyless | *(keyless)* |
-| **Kraken** | `kraken` | Keyless | *(keyless)* |
-| **FINRA** | `finra` | Keyless (non-commercial) | *(keyless)* |
+| Yahoo Finance | *(always available)* | Keyless | *(keyless)* |
+| Massive | `massive` | 5 req/sec | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
+| FMP | `fmp` | 250 req/day | `FMP_API_KEY` |
+| Alpha Vantage | `alphavantage` | 25 req/day | `ALPHAVANTAGE_API_KEY` |
+| CoinGecko | `coingecko` | 30 req/min | *(keyless)* |
+| FRED | `fred` | 120 req/min | `FRED_API_KEY` |
+| World Bank | `worldbank` | Keyless | *(keyless)* |
+| US Treasury FiscalData | `fiscaldata` | Keyless | *(keyless)* |
+| BLS | `bls` | Keyless 25/day, keyed 500/day | `BLS_API_KEY` *(optional)* |
+| Frankfurter | `frankfurter` | Keyless | *(keyless)* |
+| Binance | `binance` | Keyless | *(keyless)* |
+| Kraken | `kraken` | Keyless | *(keyless)* |
+| FINRA | `finra` | Keyless (non-commercial) | *(keyless)* |
 | OpenFIGI *(not provider-routed)* | `openfigi` | Keyless 25 req/min | `OPENFIGI_API_KEY` *(optional)* |
-| **DefiLlama** | `defillama` | Keyless | *(keyless)* |
-| **GDELT DOC 2.0** | `gdelt` | Keyless (~1 req/5s) | *(keyless)* |
-| **CFTC** | `cftc` | Keyless | *(keyless)* |
-| **Congressional Trades (House/Senate)** | `housetrades` and/or `senatetrades` | Keyless | *(keyless)* |
-| **Nasdaq** | `nasdaq` | Keyless (~2 req/s) | *(keyless)* |
-| **Wikipedia** | `wikipedia` | Keyless (~1 req/s) | *(keyless)* |
-| **SEC EDGAR** | *(always available)* | Keyless | *(email via `edgar::init`)* |
-| **Local Market Calendar** | *(always available)* | Keyless, no network call | *(keyless)* |
-| **Local Exchange** | *(always available)* | Keyless, no network call | *(keyless)* |
-| **[Custom](custom.md)** | *(your own adapter)* | n/a | *(yours)* |
+| DefiLlama | `defillama` | Keyless | *(keyless)* |
+| GDELT DOC 2.0 | `gdelt` | Keyless (~1 req/5s) | *(keyless)* |
+| CFTC | `cftc` | Keyless | *(keyless)* |
+| Congressional Trades (House/Senate) | `housetrades` and/or `senatetrades` | Keyless | *(keyless)* |
+| Nasdaq | `nasdaq` | Keyless (~2 req/s) | *(keyless)* |
+| Wikipedia | `wikipedia` | Keyless (~1 req/s) | *(keyless)* |
+| SEC EDGAR | *(always available)* | Keyless | *(email via `edgar::init`)* |
+| Local Market Calendar | *(always available)* | Keyless, no network call | *(keyless)* |
+| Local Exchange | *(always available)* | Keyless, no network call | *(keyless)* |
+| [Custom](custom.md) | *(your own adapter)* | n/a | *(yours)* |
 
 <!-- /soothfast:bind -->
 
@@ -53,7 +53,7 @@ finance-query = { version = "4", features = ["massive", "fmp"] }
 
 ## Provider Initialization
 
-API keys are read from environment variables automatically during `build()`. No manual init calls are needed:
+`build()` reads API keys from environment variables, so no init calls are needed:
 
 ```bash
 export MASSIVE_API_KEY="your-massive-key"
@@ -67,7 +67,7 @@ export FRED_API_KEY="your-fred-key"
 
 ## Capability Routing
 
-Use `.route(Capability, &[Provider])` on `Providers::builder()` to assign providers to specific data capabilities, then create handles via `providers.ticker()`. Providers are tried in order — the first success wins.
+Use `.route(Capability, &[Provider])` on `Providers::builder()` to assign providers to specific data capabilities, then create handles via `providers.ticker()`. Providers are tried in order and the first success wins.
 
 ```rust no_run feature=full
 use finance_query::{Capability, Fetch, Provider, Providers};
@@ -115,7 +115,7 @@ If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGA
 
 <!-- /soothfast:bind -->
 
-Capabilities are bitflags — compose them with `|` and test membership with `contains`. This example runs as a real test, no network needed:
+Capabilities are bitflags: compose them with `|` and test membership with `contains`. This example runs as a test and needs no network:
 
 ```rust capture-output covers=finance_query::Capability
 use finance_query::Capability;
@@ -142,12 +142,12 @@ QUOTE.name() = "quote"
 
 | Strategy | Behavior | Best for |
 |----------|----------|----------|
-| `Fetch::Sequential` | Try in priority order; first success wins **(default)** | Respecting rate limits, minimizing API calls |
+| `Fetch::Sequential` | Try in priority order; first success wins (default) | Respecting rate limits, minimizing API calls |
 | `Fetch::Parallel` | Fire all concurrently; first success wins | Lowest latency for real-time data |
 
 <!-- /soothfast:bind -->
 
-`Fetch` and `Provider` are plain enums — constructing them never touches the network:
+`Fetch` and `Provider` are plain enums, and constructing them never touches the network:
 
 ```rust capture-output covers=finance_query::Provider
 use finance_query::{Fetch, Provider};
@@ -194,23 +194,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Provider Capabilities Matrix
 
-Capabilities supported by each provider. Providers that don't support a given capability are automatically skipped during dispatch.
+Dispatch skips any provider that does not support the requested capability.
 
 <!-- soothfast:claim finance_query::dispatch_select.alloc.allocs <= 0 -->
 <!-- soothfast:claim finance_query::dispatch_select.perfcnt.instructions < 100 -->
-- Filtering a registry of capability bitflags for one capability makes **zero
-  allocations** and costs **under 100 CPU instructions**. It measures only that
+- Filtering a registry of capability bitflags for one capability makes zero
+  allocations and costs under 100 CPU instructions. It measures only that
   filter over a local list, not a dispatch.
 
 <!-- soothfast:claim finance_query::dispatch_fallthrough.alloc.allocs <= 9 -->
 <!-- soothfast:claim finance_query::dispatch_fallthrough.perfcnt.instructions < 90000 -->
 <!-- soothfast:claim finance_query::dispatch_fallthrough_polls.asyncexec.polls <= 1 -->
 - A quote whose first provider lacks the capability falls through to the next
-  one in **under 90,000 CPU instructions** with **at most 9 allocations**,
+  one in under 90,000 CPU instructions with at most 9 allocations,
   and the future completes in a single poll.
 
-This table is printed by the program below rather than maintained by hand, so
-it cannot fall behind `Provider::capabilities()`.
+The program below prints this table from `Provider::capabilities()`, so it
+cannot fall behind the code.
 
 ```rust capture-output covers=finance_query::Provider
 use finance_query::{Capability, Provider};
@@ -287,10 +287,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Four handles are market-wide rather than symbol-scoped, so their factories take
-no argument. `market()` and `snapshot()` are always available (movers are served
-keylessly from Yahoo's screeners); `discovery()` and `calendar()` require at
-least one of the `fmp`, `massive`, or `alphavantage` features:
+Five handles are market-wide, so their factories take no argument. All five
+factories are always available, and Yahoo serves movers keylessly from its
+screeners. `economic_catalog()` returns data only with `fred`, `alphavantage` or `massive` enabled:
 
 ```rust,ignore
 let disco = providers.discovery();   // → Discovery: symbol search, reference data, screeners
@@ -319,8 +318,8 @@ let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro ser
 
 `Snapshot::get` takes provider-spelled symbols from any market in one list
 (`"AAPL"`, `"X:BTCUSD"`, `"I:SPX"`, `"C:EURUSD"`, `"O:NCLH221014C00005000"`) and
-answers them in a single request — one rate-limit unit instead of one per asset
-class. Symbols the provider cannot resolve come back as rows with `error` set,
+answers them in a single request, which costs one rate-limit unit where
+separate calls would cost one per asset class. Symbols the provider cannot resolve come back as rows with `error` set,
 so the result stays aligned with the request. Massive (max 250 symbols) is
 currently the only provider whose snapshot endpoint spans markets.
 
@@ -338,7 +337,7 @@ With the `indicators` / `risk` features, every chart-capable handle also exposes
 
 `CryptoCoin` takes a leading `vs_currency` argument on all three (e.g. `coin.indicator(Indicator::Rsi(14), "USD", interval, range)`), matching its `chart()`.
 
-`risk()` annualizes with the handle's asset-class trading calendar — 252 days for exchange-traded (index/futures/commodity), ~260 for forex, 365 for crypto (24/7) — and intraday intervals scale by session length, so Sharpe/Sortino/Calmar are correct across asset classes and intervals. `beta` is always `None` on domain handles (no benchmark is fetched).
+`risk()` annualizes with the handle's asset-class trading calendar: 252 days for exchange-traded (index/futures/commodity), ~260 for forex, 365 for crypto (24/7). Intraday intervals scale by session length, so Sharpe/Sortino/Calmar are correct across asset classes and intervals. `beta` is always `None` on domain handles (no benchmark is fetched).
 
 ## Tickers and Providers
 

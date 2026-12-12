@@ -1,7 +1,7 @@
 # Indicators
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
+    [docs.rs/finance-query: indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
 
 Access 42 technical indicators and 20 candlestick patterns calculated from historical price data.
 
@@ -42,15 +42,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Three Ways to Calculate Indicators
 
-Finance Query provides three approaches for calculating indicators, each suited for different use cases:
+Finance Query has three ways to calculate indicators, each for a different use case:
 
 !!! tip "Decision Matrix"
 
     | Approach | Use Case | Custom Periods | Data Source | Caching |
     |----------|----------|----------------|-------------|---------|
-    | **Summary API** | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
-    | **Chart Methods** | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
-    | **Direct Functions** | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
+    | Summary API | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
+    | Chart Methods | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
+    | Direct Functions | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
 
 
 ### 1. Summary API
@@ -103,7 +103,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### 3. Direct Indicator Functions
 
-Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example runs as a real test — no network needed:
+Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example needs no network and runs as a real test:
 
 ```rust capture-output feature=indicators covers=finance_query::MacdResult
 use finance_query::indicators::{macd, rsi, sma};
@@ -140,7 +140,7 @@ MACD Line: -2.1479
 
 ### Working with Compound Indicators
 
-Some indicators return multiple series in a result struct. Here's how to use them with direct functions (this example also runs as a real test):
+Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
 ```rust capture-output feature=indicators covers=finance_query::BollingerBands
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
@@ -203,39 +203,39 @@ Direct indicator functions return these result types:
 <!-- soothfast:bind finance_query::MacdResult -->
 <!-- soothfast:bind finance_query::BollingerBands -->
 
-- **Simple indicators** (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
-- **MACD**: `MacdResult { macd_line, signal_line, histogram }`
-- **Bollinger Bands**: `BollingerBands { upper, middle, lower }`
-- **Stochastic**: `StochasticResult { k, d }`
-- **Aroon**: `AroonResult { aroon_up, aroon_down }`
-- **SuperTrend**: `SuperTrendResult { value, is_uptrend }`
-- **Ichimoku**: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
-- **Keltner Channels**: `KeltnerChannelsResult { upper, middle, lower }`
-- **Donchian Channels**: `DonchianChannelsResult { upper, middle, lower }`
-- **Bull/Bear Power**: `BullBearPowerResult { bull_power, bear_power }`
-- **Elder Ray**: `ElderRayResult { bull_power, bear_power }`
+- Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
+- MACD: `MacdResult { macd_line, signal_line, histogram }`
+- Bollinger Bands: `BollingerBands { upper, middle, lower }`
+- Stochastic: `StochasticResult { k, d }`
+- Aroon: `AroonResult { aroon_up, aroon_down }`
+- SuperTrend: `SuperTrendResult { value, is_uptrend }`
+- Ichimoku: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
+- Keltner Channels: `KeltnerChannelsResult { upper, middle, lower }`
+- Donchian Channels: `DonchianChannelsResult { upper, middle, lower }`
+- Bull/Bear Power: `BullBearPowerResult { bull_power, bear_power }`
+- Elder Ray: `ElderRayResult { bull_power, bear_power }`
 
 <!-- /soothfast:bind -->
 <!-- /soothfast:bind -->
 
 ## Available Indicators
 
-All indicators return `Option<T>` — `None` when there is insufficient data to calculate.
+All indicators return `Option<T>`, which is `None` when there is insufficient data to calculate.
 
 ### Moving Averages
 
 Simple, exponential, and specialized moving averages for trend identification.
 
-**Simple Moving Averages (SMA):**
+Simple Moving Averages (SMA):
 `sma_10`, `sma_20`, `sma_50`, `sma_100`, `sma_200`
 
-**Exponential Moving Averages (EMA):**
+Exponential Moving Averages (EMA):
 `ema_10`, `ema_20`, `ema_50`, `ema_100`, `ema_200`
 
-**Weighted Moving Averages (WMA):**
+Weighted Moving Averages (WMA):
 `wma_10`, `wma_20`, `wma_50`, `wma_100`, `wma_200`
 
-**Advanced Moving Averages:**
+Advanced Moving Averages:
 
 - `dema_20` - Double Exponential Moving Average
 - `tema_20` - Triple Exponential Moving Average
@@ -260,7 +260,7 @@ Measure rate of change and momentum for entry/exit signals.
 - `coppock_curve` - Coppock Curve
 
 <!-- soothfast:claim finance_query::ind_momentum.perfcnt.instructions < 1700000 -->
-- **Measured cost:** the momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under **1.7 million CPU instructions** — a checked claim, re-verified against real measurements in CI.
+The momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under 1.7 million CPU instructions. CI checks this claim against measurements.
 
 ### Trend Indicators
 
@@ -281,7 +281,7 @@ Measure price volatility and support/resistance levels.
 
 - `bollinger_bands` - Bollinger Bands (upper, middle, lower)
 - `keltner_channels` - Keltner Channels (upper, middle, lower)
-- `donchian_channels` - Donchian Channels (upper, lower)
+- `donchian_channels` - Donchian Channels (upper, middle, lower)
 - `atr_14` - Average True Range
 - `true_range` - True Range (raw)
 - `choppiness_index_14` - Choppiness Index
@@ -363,9 +363,9 @@ timestamp=1704579200: TweezerBottom (Bullish)
 
 <!-- soothfast:claim finance_query::ind_patterns.perfcnt.instructions < 1800000 -->
 <!-- soothfast:claim finance_query::ind_patterns.alloc.allocs <= 1 -->
-The scan makes exactly one allocation — the output vector — regardless of how many patterns fire.
+The scan makes exactly one allocation, the output vector, regardless of how many patterns fire.
 
-**Pattern catalogue:**
+Pattern catalogue:
 
 <!-- soothfast:bind finance_query::CandlePattern -->
 
@@ -394,12 +394,12 @@ The scan makes exactly one allocation — the output vector — regardless of ho
 
 <!-- /soothfast:bind -->
 
-**Key design notes:**
+Design notes:
 
-- **Priority chain:** three-bar wins over two-bar wins over one-bar. Each candle slot holds at most one pattern.
-- **Trend-aware:** `Hammer` / `HangingMan` and `InvertedHammer` / `ShootingStar` are the same physical shape — context (prior 3-bar trend) determines which label is assigned.
-- **Harami Cross:** A Doji inside a large body is classified as `BullishHarami` / `BearishHarami` — this is the stronger variant per Nison's definition; no separate variant needed.
-- **Alignment:** output is always `Vec<Option<CandlePattern>>` of the same length as the input candle slice.
+- A three-bar pattern wins over a two-bar pattern, which wins over a one-bar pattern. Each candle slot holds at most one pattern.
+- `Hammer` / `HangingMan` and `InvertedHammer` / `ShootingStar` are the same physical shape. The prior 3-bar trend determines which label is assigned.
+- A Harami Cross, a Doji inside a large body, is classified as `BullishHarami` / `BearishHarami`. It is the stronger variant by Nison's definition, so it has no separate variant.
+- The output is always a `Vec<Option<CandlePattern>>` of the same length as the input candle slice.
 
 ### Using PatternSentiment
 
@@ -476,7 +476,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Working with Indicator Results
 
-Different indicators return different types. Simple indicators return `Option<f64>`, while compound indicators return special struct types:
+Simple indicators return `Option<f64>`, and compound indicators return struct types:
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -674,17 +674,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Best Practices
 
 !!! tip "Optimize Performance and Data Usage"
-    - **Store indicator results** - Indicators are calculated fresh each time, so store the result if accessing multiple values
-    - **Underlying chart data is cached** - Same `(interval, range)` avoids network requests but still recalculates indicators
-    - **Fetch appropriate ranges** - Use the minimum time range needed for your indicators to calculate
-    - **Check for None** - Always pattern match on `Option<T>` before using indicator values
-    - **Ensure sufficient data** - Indicators require minimum data points to calculate:
+    - Indicators are cached per `(interval, range)`, so a repeated call within the cache TTL neither refetches nor recalculates
+    - Store the result in a variable when reading several values, since each call clones the summary
+    - Fetch the minimum time range your indicators need to calculate
+    - Pattern match on `Option<T>` before using indicator values
+    - Indicators need a minimum number of data points to calculate:
         - Most 14-period indicators need 14+ candles
         - MACD needs ~26+ candles (slow EMA period)
         - Ichimoku needs ~26+ candles
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
-        - If insufficient data, the indicator returns `None`
+        - With insufficient data, the indicator returns `None`
 
     ```rust no_run feature=indicators
     use finance_query::{Interval, Ticker, TimeRange};

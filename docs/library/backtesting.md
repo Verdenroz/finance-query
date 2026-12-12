@@ -1,7 +1,7 @@
 # Backtesting
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — backtesting](https://docs.rs/finance-query/latest/finance_query/backtesting/index.html)
+    [docs.rs/finance-query: backtesting](https://docs.rs/finance-query/latest/finance_query/backtesting/index.html)
 
 !!! tip "Data Source"
     Backtesting fetches chart data through your configured [providers](providers/index.md). By default this is Yahoo Finance; build the ticker from a configured `Providers` (`providers.ticker(symbol)`) to use Massive, FMP, or other data sources for backtesting.
@@ -199,7 +199,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Regime Filter
 
-Suppress entry signals unless a regime condition passes (e.g., only trade in uptrends). Strategy construction is pure — this example runs as a real test:
+Suppress entry signals unless a regime condition passes (e.g., only trade in uptrends). Strategy construction is pure, so this example runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::StrategyBuilder;
@@ -299,7 +299,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Zero-Cost Config
 
-Convenience constructor with all friction zeroed — useful for theoretical comparisons:
+Convenience constructor with all friction zeroed, for theoretical comparisons:
 
 ```rust feature=backtesting
 use finance_query::backtesting::BacktestConfig;
@@ -368,20 +368,20 @@ at the end has accrued. Doubling leverage doubles gross P&L
 but pays borrowing costs out of it, so a thin edge can turn negative on the way
 to net.
 
-`BacktestResult::max_leverage_used` reports what a run actually borrowed rather
-than what it was allowed to: the peak gross-exposure-to-equity ratio across the
-run, which is the ratio a margin call is measured against. A strategy configured
+`BacktestResult::max_leverage_used` reports the leverage a run reached, which
+can be below what it was allowed. It is the peak gross-exposure-to-equity ratio
+across the run, the ratio a margin call is measured against. A strategy configured
 for 3x that never exceeds 1.4x is paying for headroom it does not use. Per-symbol
 results from a portfolio backtest measure the same ratio against portfolio
 equity, since their entries draw on the shared cash pool.
 
 ### Position Sizing Schemes
 
-`position_size_fraction` is the **risk budget** (`position_size_fraction * max_leverage`
-when levered): every scheme sizes at or below it, so switching schemes can only
-reduce exposure, never exceed what you authorized. Leverage raises that ceiling
-rather than multiplying what a scheme asked for, so `risk_fraction: 0.02` still risks
-2% of equity at the stop at 3x. A scheme that cannot compute its input falls back
+`position_size_fraction` is the risk budget (`position_size_fraction * max_leverage`
+when levered): every scheme sizes at or below it, so switching schemes can
+reduce exposure but cannot exceed what you authorized. Leverage raises that
+ceiling and does not multiply what a scheme asked for, so `risk_fraction: 0.02`
+still risks 2% of equity at the stop at 3x. A scheme that cannot compute its input falls back
 to the budget itself.
 
 | Scheme | Sizes by | Needs |
@@ -392,8 +392,8 @@ to the budget itself.
 | `FractionalKelly` | a fraction of the Kelly bet from recent trades | closed trades |
 
 `Atr` and `VolatilityTarget` extend the run's warmup so an early entry cannot
-silently fall back to the budget. `FractionalKelly` measures closed trades rather
-than bars, so it cannot; it falls back until its window holds both a win and a
+silently fall back to the budget. `FractionalKelly` measures closed trades
+instead of bars, so it cannot; it falls back until its window holds both a win and a
 loss. Partial closes from `Signal::scale_out` count once with their entry, not as
 separate observations.
 
@@ -417,7 +417,7 @@ the active scheme, though they do draw on leveraged buying power.
 ## Offline Backtesting
 
 <!-- soothfast:bind finance_query::backtesting::BacktestEngine -->
-`Ticker::backtest` is a thin wrapper: it fetches chart data (and dividends), then hands the candles to `BacktestEngine`. You can drive the engine directly on any candle slice — your own database, another provider, or a synthetic series — with no network at all. This example runs as a real test:
+`Ticker::backtest` is a thin wrapper: it fetches chart data (and dividends), then hands the candles to `BacktestEngine`. You can drive the engine directly on any candle slice, such as your own database, another provider, or a synthetic series, with no network at all. This example runs as a real test:
 <!-- /soothfast:bind -->
 
 ```rust capture-output feature=backtesting covers=finance_query::backtesting::BacktestEngine,finance_query::bt_sma_crossover
@@ -468,7 +468,7 @@ println!(
 ```
 
 <!-- soothfast:claim finance_query::bt_sma_crossover.perfcnt.instructions < 14000000 -->
-Cheap enough to grid-search thousands of parameter combinations in seconds.
+The engine is cheap enough to grid-search thousands of parameter combinations in seconds.
 
 ## Performance Metrics
 
@@ -618,7 +618,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Order Types
 
-By default all signals fill at market. Use limit, stop, and stop-limit orders for more realistic fills (signal construction is pure — this example runs as a real test):
+By default all signals fill at market. Use limit, stop, and stop-limit orders for more realistic fills (signal construction is pure, so this example runs as a real test):
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
@@ -717,7 +717,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Voting modes:**
+Voting modes:
 
 | Mode | Description |
 |------|-------------|
@@ -835,7 +835,7 @@ let strategy = StrategyBuilder::new("Spread Breakout")
     .build();
 ```
 
-These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe rather than the base timeframe.
+These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe instead of the base timeframe.
 
 ## Strategies from JSON
 
@@ -975,7 +975,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Strategy Comparison
 
-Rank multiple strategy results by a chosen metric. Results can come from `ticker.backtest` or, as here, from the offline engine — this example runs as a real test:
+Rank multiple strategy results by a chosen metric. Results can come from `ticker.backtest` or, as here, from the offline engine. This example runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1082,7 +1082,7 @@ println!("Evaluated {} combinations", report.n_evaluations);
 
 ### Bayesian Search (SAMBO)
 
-Efficient adaptive search using a surrogate model — much faster for larger parameter spaces. Also fully offline (runs as a real test):
+Adaptive search using a surrogate model, which is much faster for larger parameter spaces. It is also fully offline and runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1127,7 +1127,7 @@ assert!(!report.convergence_curve.is_empty());
 println!("Convergence: {:?}", report.convergence_curve);
 ```
 
-**`ParamRange` constructors:**
+`ParamRange` constructors:
 
 | Constructor | Description |
 |-------------|-------------|
@@ -1136,14 +1136,14 @@ println!("Convergence: {:?}", report.convergence_curve);
 | `int_bounds(s, e)` | Integer bounds, step=1 (BayesianSearch) |
 | `float_bounds(s, e)` | Continuous float (BayesianSearch) |
 
-**`OptimizeMetric` variants:** `TotalReturn`, `SharpeRatio`, `SortinoRatio`, `CalmarRatio`, `ProfitFactor`, `WinRate`, `MinDrawdown`, `OmegaRatio`, `Expectancy`
+`OptimizeMetric` variants: `TotalReturn`, `SharpeRatio`, `SortinoRatio`, `CalmarRatio`, `ProfitFactor`, `WinRate`, `MinDrawdown`, `OmegaRatio`, `Expectancy`
 
 ### Multi-Objective (Pareto) Search
 
 Optimizing one metric hides its cost in the others: the best Sharpe in a sweep may
 also carry the worst drawdown. `run_pareto` takes two or more objectives and
-returns every parameter set that no other set beats outright, leaving the
-trade-off to you rather than collapsing it into one number.
+returns every parameter set that no other set beats outright, and leaves the
+trade-off to you.
 
 Both optimizers expose it. Grid evaluates the full grid; Bayesian steers its
 search by the first objective and scores the finished runs against the rest.
@@ -1177,7 +1177,7 @@ counts that partition every evaluation: `front.len()`, `dominated_count`, and
 
 ## Walk-Forward Validation
 
-Validate out-of-sample performance by rolling an in-sample optimization window across the data (runs as a real test — synthetic candles stand in for a fetched chart):
+Validate out-of-sample performance by rolling an in-sample optimization window across the data (runs as a real test, with synthetic candles standing in for a fetched chart):
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1239,7 +1239,7 @@ for w in &report.windows {
 
 ## Monte Carlo Simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test — the input result comes from the offline engine):
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine):
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1279,7 +1279,7 @@ println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
 println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
 ```
 
-**`MonteCarloMethod` variants:**
+`MonteCarloMethod` variants:
 
 | Method | Description |
 |--------|-------------|
@@ -1343,7 +1343,7 @@ for (sym, sym_result) in &result.symbols {
 }
 ```
 
-**`RebalanceMode` variants:**
+`RebalanceMode` variants:
 
 | Mode | Description |
 |------|-------------|
@@ -1351,7 +1351,7 @@ for (sym, sym_result) in &result.symbols {
 | `EqualWeight` | Split initial capital equally among symbols |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
-Via `Tickers::backtest()` — fetches charts and dividends automatically, then runs `PortfolioEngine`:
+`Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
@@ -1379,24 +1379,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Strategy conditions can reference these indicator families (the full library of 42 indicators is documented in [Indicators](indicators.md)):
 
-**Moving Averages:**
+Moving Averages:
 `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley`
 
-**Oscillators:**
+Oscillators:
 `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
 
-**Trend:**
+Trend:
 `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
 
-**Volatility:**
+Volatility:
 `atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
 
-**Volume:**
+Volume:
 `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
 
 ## Available Conditions
 
-**Comparisons:**
+Comparisons:
 
 - `above(threshold)` - Value above threshold
 - `below(threshold)` - Value below threshold
@@ -1407,20 +1407,20 @@ Strategy conditions can reference these indicator families (the full library of 
 - `between(lower, upper)` - Value between two thresholds
 - `equals(value)` - Value equals threshold
 
-**Composites:**
+Composites:
 
 - `and(condition)` - Both conditions must be true
 - `or(condition)` - Either condition must be true
 - `not()` - Negate condition
 
-**Position Management:**
+Position Management:
 
 - `stop_loss(rate)` - Exit when the loss reaches `rate`, a fraction of the entry price (`0.05` is 5%)
 - `take_profit(rate)` - Exit when the profit reaches `rate`, a fraction (`0.10` is 10%)
 - `trailing_stop(rate)` - Exit if price retraces by `rate`, a fraction of its peak (`0.03` is 3%)
 - `trailing_take_profit(rate)` - Exit if profit retraces by `rate`, a fraction
 
-**Position State:**
+Position State:
 
 - `has_position()` - Currently holding position
 - `no_position()` - Not holding position
@@ -1567,12 +1567,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Best Practices
 
-!!! tip "Design Robust Strategies"
-    - **Test multiple timeframes** - Validate strategies on different intervals and date ranges to avoid overfitting
-    - **Use realistic assumptions** - Set appropriate commission, slippage, and position sizing
-    - **Avoid lookahead bias** - Only use data that would have been available at the time of each trade
-    - **Validate with walk-forward testing** - Test on out-of-sample data to ensure strategy generalizes
-    - **Combine indicators** - Use multiple confirming signals rather than single indicator strategies
+!!! tip "Strategy Design"
+    - Validate strategies on different intervals and date ranges to avoid overfitting
+    - Set realistic commission, slippage, and position sizing
+    - Avoid lookahead bias: use only data that would have been available at the time of each trade
+    - Use walk-forward testing on out-of-sample data to check that the strategy generalizes
+    - Prefer several confirming signals over a single-indicator strategy
 
     ```rust no_run feature=backtesting
     use finance_query::backtesting::{BacktestConfig, StrategyBuilder};
@@ -1610,12 +1610,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ```
 
 !!! warning "Common Pitfalls"
-    - **Overfitting** - Strategies that work perfectly on historical data often fail in live trading. Use simple rules and validate on multiple periods.
-    - **Ignoring costs** - Commission and slippage significantly impact returns, especially for high-frequency strategies.
-    - **Position sizing** - Default 100% capital allocation is aggressive. Consider using smaller position sizes.
-    - **Leverage** - Set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Free leverage makes any positive edge look twice as good, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
-    - **Survivor bias** - Backtesting on current index constituents ignores delisted/bankrupt companies.
-    - **Data quality** - Yahoo Finance data may have gaps or inaccuracies. Validate important results.
+    - Overfitting: strategies that work perfectly on historical data often fail in live trading. Use simple rules and validate on multiple periods.
+    - Ignoring costs: commission and slippage reduce returns, especially for high-frequency strategies.
+    - Position sizing: the default 100% capital allocation is aggressive. Consider smaller position sizes.
+    - Leverage: set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Free leverage makes any positive edge look twice as good, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
+    - Survivor bias: backtesting on current index constituents ignores delisted and bankrupt companies.
+    - Data quality: Yahoo Finance data may have gaps or inaccuracies. Validate important results.
 
 ## Next Steps
 
