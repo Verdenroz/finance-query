@@ -11,10 +11,8 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct ScreenerOptions {
-    /// Number of results to return (default: 25, max: 250).
-    pub count: u32,
-    /// Index of the first result (default: 0).
-    pub offset: u32,
+    count: u32,
+    offset: u32,
 }
 
 impl Default for ScreenerOptions {
@@ -42,5 +40,17 @@ impl ScreenerOptions {
     pub fn offset(mut self, offset: u32) -> Self {
         self.offset = offset;
         self
+    }
+}
+
+impl ScreenerOptions {
+    /// Number of results to return (default: 25, max: 250).
+    pub fn get_count(&self) -> u32 {
+        self.count
+    }
+
+    /// Index of the first result (default: 0).
+    pub fn get_offset(&self) -> u32 {
+        self.offset
     }
 }
