@@ -1016,6 +1016,9 @@ impl Ticker {
 
     #[cfg(feature = "backtesting")]
     /// Run a backtest with the given strategy and configuration.
+    ///
+    /// With `config` as `None`, the default config's `bars_per_year` follows
+    /// `interval`. An explicit config's `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1023,7 +1026,12 @@ impl Ticker {
         range: TimeRange,
         config: Option<backtesting::BacktestConfig>,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = config.unwrap_or_default();
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::BacktestConfig::builder()
+                .bars_per_year(interval.bars_per_year())
+                .build()?,
+        };
         config.validate()?;
         // Chart and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
@@ -1040,6 +1048,9 @@ impl Ticker {
 
     #[cfg(feature = "backtesting")]
     /// Run a backtest and compare performance against a benchmark symbol.
+    ///
+    /// With `config` as `None`, the default config's `bars_per_year` follows
+    /// `interval`. An explicit config's `bars_per_year` is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1048,7 +1059,12 @@ impl Ticker {
         config: Option<backtesting::BacktestConfig>,
         benchmark: &str,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = config.unwrap_or_default();
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::BacktestConfig::builder()
+                .bars_per_year(interval.bars_per_year())
+                .build()?,
+        };
         config.validate()?;
         let bench_fut = async {
             let bench_ticker = Ticker::new(benchmark).await?;

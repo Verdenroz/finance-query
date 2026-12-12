@@ -46,7 +46,7 @@
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,7 @@ pub struct WindowResult {
     /// Zero-based window index
     pub window: usize,
     /// Parameter values selected as best on the in-sample data
-    pub optimized_params: HashMap<String, ParamValue>,
+    pub optimized_params: BTreeMap<String, ParamValue>,
     /// In-sample backtest result (using the best parameters)
     pub in_sample: BacktestResult,
     /// Out-of-sample backtest result (using the same best parameters)
@@ -167,7 +167,7 @@ impl WalkForwardConfig {
     ) -> Result<WalkForwardReport>
     where
         S: Strategy + Clone + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
         F: Send + Sync,
     {
         self.validate(candles.len())?;
@@ -234,7 +234,7 @@ impl WalkForwardConfig {
     ) -> Result<(WindowResult, OptimizationReport)>
     where
         S: Strategy + Clone + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
         F: Send + Sync,
     {
         let is_end = start + self.in_sample_bars;

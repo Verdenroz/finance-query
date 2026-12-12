@@ -36,9 +36,7 @@ pub struct PivotPoints {
 
 fn validate(highs: &[f64], lows: &[f64], closes: &[f64]) -> Result<()> {
     if highs.len() != lows.len() || highs.len() != closes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "highs, lows, and closes must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if highs.len() < 2 {
         return Err(IndicatorError::InsufficientData {

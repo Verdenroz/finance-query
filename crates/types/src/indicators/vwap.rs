@@ -43,9 +43,7 @@ pub fn vwap(
     }
 
     if highs.len() != lows.len() || highs.len() != closes.len() || highs.len() != volumes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "All arrays must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
 
     let mut result = Vec::with_capacity(highs.len());

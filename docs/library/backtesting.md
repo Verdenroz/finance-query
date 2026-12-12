@@ -250,7 +250,7 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`:
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
@@ -387,9 +387,9 @@ to the budget itself.
 | Scheme | Sizes by | Needs |
 |--------|----------|-------|
 | `FixedFraction` (default) | `position_size_fraction` of equity | nothing |
-| `Atr` | risk over an ATR-derived stop distance | `atr_period` bars |
-| `VolatilityTarget` | inverse of realized volatility | `lookback` bars |
-| `FractionalKelly` | a fraction of the Kelly bet from recent trades | closed trades |
+| `atr(risk_fraction, atr_period, atr_multiple)` | risk over an ATR-derived stop distance | `atr_period` bars |
+| `volatility_target(target_vol, lookback)` | inverse of realized volatility | `lookback` bars |
+| `fractional_kelly(kelly_fraction, lookback_trades)` | a fraction of the Kelly bet from recent trades | closed trades |
 
 `Atr` and `VolatilityTarget` extend the run's warmup so an early entry cannot
 silently fall back to the budget. `FractionalKelly` measures closed trades
@@ -402,11 +402,11 @@ use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
 let config = BacktestConfig::builder()
     .position_size_fraction(0.5)         // never commit more than 50% of equity
-    .position_sizing(PositionSizing::Atr {
-        risk_fraction: 0.02,             // risk 2% of equity per trade
-        atr_period: 14,
-        atr_multiple: 2.0,          // stop sits 2 ATRs from entry
-    })
+    .position_sizing(PositionSizing::atr(
+        0.02,                            // risk_fraction: 2% of equity per trade
+        14,                              // atr_period
+        2.0,                             // atr_multiple: stop sits 2 ATRs from entry
+    ))
     .build()
     .unwrap();
 ```
@@ -491,7 +491,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Risk-adjusted
     println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
     println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
-    println!("Calmar Ratio:    {:.2}", result.metrics.calmar_ratio);
+    println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
     println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
     // Trade statistics
@@ -499,7 +499,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Winning Trades:  {}", result.metrics.winning_trades);
     println!("Losing Trades:   {}", result.metrics.losing_trades);
     println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
-    println!("Profit Factor:   {:.2}", result.metrics.profit_factor);
+    println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
     println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
     println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
     println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
@@ -524,14 +524,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
     println!("SQN:             {:.2}", result.metrics.sqn);
     println!("Expectancy:      {:.2}", result.metrics.expectancy);
-    println!("Omega Ratio:     {:.2}", result.metrics.omega_ratio);
-    println!("Tail Ratio:      {:.2}", result.metrics.tail_ratio);
+    println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
+    println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
     println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
     println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
     println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
     Ok(())
 }
 ```
+
+`calmar_ratio`, `profit_factor`, `omega_ratio` and `tail_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: no drawdown with a positive return, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::profit_factor` a percentile or mean is `None` when it is unbounded.
 
 ## Advanced result analysis
 
@@ -818,7 +820,9 @@ let strategy = StrategyBuilder::new("Smoothed Trend")
 
 An indicator with several lines returns `IndicatorOutput::multi([("upper", upper), ("lower", lower)])` instead of a single series. Pick a line with `CustomRef::output`, as in `indicator(Channel { period: 20 }).output("upper")`; a ref over a multi-output indicator without `output` is an error. `Chart::custom` runs the same indicator outside a backtest, see [Indicators](indicators.md).
 
-A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
+An indicator that reads a built-in series lists it in `required_indicators()`. The engine computes those before the custom series, so returning `vec![Indicator::sma(20)]` makes `input.series("sma_20")` available in `compute`, under `htf()` as well. Outside a backtest `input.series` is always `None`.
+
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("custom:smoothed_10")`.
 
 ### Combining references
 
@@ -889,7 +893,7 @@ A number is a constant. A bare string is a reference without parameters. An obje
 |---|---|
 | Number | A constant, e.g. `30` |
 | Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
-| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
 | Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
 | Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
 | Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
@@ -1301,8 +1305,8 @@ println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
 | Method | Description |
 |--------|-------------|
 | `IidShuffle` (default) | Randomly shuffle trade returns (i.i.d. assumption) |
-| `BlockBootstrap { block_size }` | Resample contiguous blocks to preserve autocorrelation |
-| `StationaryBootstrap { mean_block_size }` | Random-length blocks (geometric distribution) |
+| `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
+| `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
 | `Parametric` | Fit normal distribution to trade returns and sample |
 
 ## Portfolio backtesting
@@ -1394,7 +1398,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Available indicators
 
-Strategy conditions can reference these indicator families (the full library of 45 `Indicator` variants is documented in [Indicators](indicators.md)):
+Strategy conditions can reference these indicator families (the full library of 44 `Indicator` variants is documented in [Indicators](indicators.md)):
 
 Moving averages:
 `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
@@ -1403,7 +1407,7 @@ Oscillators:
 `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
 Trend:
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `bull_power`, `bear_power`, `elder_bull_power`, `elder_bear_power`
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_bull_power`, `elder_bear_power`
 
 Volatility:
 `atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
@@ -1635,7 +1639,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next steps
 
-- [Technical Indicators](indicators.md) - Complete reference for all 45 `Indicator` variants
+- [Technical Indicators](indicators.md) - Complete reference for all 44 `Indicator` variants
 - [Ticker API](ticker.md) - Fetch historical data and run single-symbol backtests
 - [Batch Tickers](tickers.md) - Portfolio backtesting across multiple symbols
 - [Risk Analytics](risk.md) - Standalone VaR, Sharpe, and drawdown metrics

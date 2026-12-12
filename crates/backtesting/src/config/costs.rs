@@ -7,7 +7,7 @@ use super::BacktestConfig;
 
 /// A custom commission function: `f(size, price) -> commission_amount`.
 ///
-/// When set on [`BacktestConfig`] via [`BacktestConfigBuilder::commission_fn`],
+/// When set on [`BacktestConfig`] via [`BacktestConfigBuilder::commission_fn`](super::BacktestConfigBuilder::commission_fn),
 /// it **replaces** the flat `commission` + fractional `commission_rate` fields.
 /// Use it to model broker-specific fee schedules such as per-share fees with
 /// a minimum, tiered rates, or Robinhood-style zero-commission structures.

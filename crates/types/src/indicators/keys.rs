@@ -122,9 +122,6 @@ impl Indicator {
                 || format!("{conversion}_{base}_{span_b}_{lagging}_{displacement}"),
             ),
             Self::ParabolicSar { step, max } => single(output, || format!("psar_{step}_{max}")),
-            Self::BullBearPower { period } => ["bull_power", "bear_power"]
-                .get(output)
-                .map(|name| format!("{name}_{period}")),
             Self::ElderRay { period } => ["elder_bull", "elder_bear"]
                 .get(output)
                 .map(|name| format!("{name}_{period}")),

@@ -1,7 +1,7 @@
 use polars::prelude::{Column, DataFrame, NamedFrom, PolarsResult, Series};
 
 use super::{
-    AroonResult, BollingerBandsResult, BullBearPowerResult, DonchianChannelsResult, IchimokuResult,
+    AroonResult, BollingerBandsResult, DonchianChannelsResult, ElderRayResult, IchimokuResult,
     KeltnerChannelsResult, MacdResult, StochasticResult, SupertrendResult,
 };
 use crate::ToDataFrame;
@@ -50,7 +50,7 @@ series_frames! {
     DonchianChannelsResult { upper: f64, middle: f64, lower: f64 }
     BollingerBandsResult { upper: f64, middle: f64, lower: f64 }
     StochasticResult { k: f64, d: f64 }
-    BullBearPowerResult { bull_power: f64, bear_power: f64 }
+    ElderRayResult { bull_power: f64, bear_power: f64 }
     SupertrendResult { value: f64, is_uptrend: bool }
     IchimokuResult {
         conversion_line: f64,

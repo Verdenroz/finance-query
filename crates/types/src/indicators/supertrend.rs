@@ -50,9 +50,7 @@ pub fn supertrend(
     }
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {
@@ -138,9 +136,7 @@ pub(crate) fn supertrend_with_atr_dense(
 ) -> Result<SupertrendResult> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     let start_idx = atr_period - 1;
     let atr_off = start_idx;

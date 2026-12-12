@@ -254,12 +254,12 @@ fn sweeps_reject_unsorted_candles_at_their_own_entry_point() {
     use crate::optimizer::{BayesianSearch, GridSearch, ParamRange, ParamValue};
     use crate::refs::*;
     use crate::strategy::StrategyBuilder;
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     let mut candles = make_candles(&(0..80).map(|i| 100.0 + i as f64).collect::<Vec<f64>>());
     candles.swap(1, 2);
     let config = BacktestConfig::default();
-    let factory = |_: &HashMap<String, ParamValue>| {
+    let factory = |_: &BTreeMap<String, ParamValue>| {
         StrategyBuilder::new("s")
             .entry(price().above(0.0))
             .exit(price().below(0.0))

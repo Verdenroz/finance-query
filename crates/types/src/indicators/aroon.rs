@@ -44,9 +44,7 @@ pub fn aroon(highs: &[f64], lows: &[f64], period: usize) -> Result<AroonResult> 
     }
     let len = highs.len();
     if lows.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

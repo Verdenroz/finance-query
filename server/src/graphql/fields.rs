@@ -912,7 +912,6 @@ pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
     "supertrend",
     "ichimoku",
     "parabolicSar",
-    "bullBearPower",
     "elderRayIndex",
     "bollingerBands",
     "atr14",
@@ -951,7 +950,6 @@ pub const INDICATOR_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     ("bollingerBands", "{ upper middle lower }"),
     ("keltnerChannels", "{ upper middle lower }"),
     ("donchianChannels", "{ upper middle lower }"),
-    ("bullBearPower", "{ bullPower bearPower }"),
     ("elderRayIndex", "{ bullPower bearPower }"),
     ("pivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
     ("fibonacciPivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
@@ -1151,12 +1149,12 @@ pub const GQL_BACKTEST_VALID_FIELDS: &[&str] = &[
 /// is selected, matching every other composite boundary here.
 pub const GQL_BACKTEST_METRICS_FIELDS: &str = "{ \
     totalReturn annualizedReturn sharpeRatio sortinoRatio \
-    maxDrawdown maxDrawdownDuration winRate profitFactor \
-    avgTradeReturn avgWinReturn avgLossReturn avgTradeDuration totalTrades \
+    maxDrawdown maxDrawdownBars winRate profitFactor \
+    avgTradeReturn avgWinReturn avgLossReturn avgTradeDurationSecs totalTrades \
     winningTrades losingTrades largestWin largestLoss maxConsecutiveWins \
     maxConsecutiveLosses calmarRatio totalCommission totalFinancingCost \
-    longTrades shortTrades totalSignals executedSignals avgWinDuration \
-    avgLossDuration timeInMarket maxIdlePeriod totalDividendIncome \
+    longTrades shortTrades totalSignals executedSignals avgWinDurationSecs \
+    avgLossDurationSecs timeInMarket maxIdleSecs totalDividendIncome \
     kellyCriterion sqn expectancy omegaRatio tailRatio recoveryFactor \
     ulcerIndex serenityRatio \
 }";

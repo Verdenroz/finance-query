@@ -10,10 +10,10 @@ use super::last_value;
 use crate::Candle;
 use crate::indicators::{
     FibonacciLevels, PivotPoints, ZigZagPoint, accumulation_distribution, adx, alma, aroon, atr,
-    atr::atr_raw, awesome_oscillator, balance_of_power, bollinger_bands, bull_bear_power, cci,
-    chaikin_oscillator, choppiness_index, cmf, cmo, coppock_curve, dema, donchian_channels,
-    elder_ray, ema::ema_raw, fibonacci_pivot_points, fibonacci_retracement, heikin_ashi_raw, hma,
-    ichimoku, keltner_channels::keltner_with_atr_dense, macd, mcginley_dynamic, mfi, momentum, obv,
+    atr::atr_raw, awesome_oscillator, balance_of_power, bollinger_bands, cci, chaikin_oscillator,
+    choppiness_index, cmf, cmo, coppock_curve, dema, donchian_channels, elder_ray, ema::ema_raw,
+    fibonacci_pivot_points, fibonacci_retracement, heikin_ashi_raw, hma, ichimoku,
+    keltner_channels::keltner_with_atr_dense, macd, mcginley_dynamic, mfi, momentum, obv,
     parabolic_sar, pivot_points, roc, rsi::rsi_raw, sma::sma_raw, stochastic,
     stochastic_rsi::stochastic_rsi_from_rsi_dense, supertrend::supertrend_with_atr_dense, tema,
     true_range, vwap, vwma, williams_r, wma::wma_raw, zigzag,
@@ -153,14 +153,6 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                 })
         },
         parabolic_sar: last_from_result(parabolic_sar(&highs, &lows, &closes, 0.02, 0.2)),
-        bull_bear_power: {
-            bull_bear_power(&highs, &lows, &closes, 13)
-                .ok()
-                .map(|result| BullBearPowerData {
-                    bull_power: last_value(&result.bull_power),
-                    bear_power: last_value(&result.bear_power),
-                })
-        },
         elder_ray_index: {
             elder_ray(&highs, &lows, &closes, 13)
                 .ok()
@@ -386,10 +378,6 @@ pub struct IndicatorsSummary {
     /// Parabolic SAR (0.02, 0.2)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parabolic_sar: Option<f64>,
-    /// Bull Bear Power (13-period EMA based)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(flatten, prefix = ""))]
-    pub bull_bear_power: Option<BullBearPowerData>,
     /// Elder Ray Index (13-period EMA based)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
@@ -627,24 +615,6 @@ pub struct DonchianChannelsData {
     /// Lower channel value
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lower: Option<f64>,
-}
-
-/// Bull Bear Power indicator data
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(
-    feature = "dataframe",
-    derive(crate::ToDataFrame),
-    dataframe(crate = "crate")
-)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct BullBearPowerData {
-    /// Bull power value
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bull_power: Option<f64>,
-    /// Bear power value
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bear_power: Option<f64>,
 }
 
 /// Elder Ray Index data

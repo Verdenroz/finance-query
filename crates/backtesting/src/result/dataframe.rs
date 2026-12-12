@@ -242,8 +242,8 @@ mod tests {
             &DataType::UInt64
         );
         assert_eq!(
-            df.column("max_drawdown_duration").unwrap().dtype(),
-            &DataType::Int64
+            df.column("max_drawdown_bars").unwrap().dtype(),
+            &DataType::UInt64
         );
         assert_eq!(df.column("win_rate").unwrap().dtype(), &DataType::Float64);
         assert_eq!(

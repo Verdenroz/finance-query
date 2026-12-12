@@ -18,7 +18,7 @@ pub use bayesian::BayesianSearch;
 pub use grid::GridSearch;
 pub use pareto::{ParetoPoint, ParetoReport};
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -216,7 +216,8 @@ impl ParamRange {
 /// Which performance metric to optimise for.
 ///
 /// All metrics are maximised internally; [`MinDrawdown`] is negated so that
-/// a smaller drawdown produces a higher score.
+/// a smaller drawdown produces a higher score. An unbounded ratio (a `None`
+/// Calmar, profit factor or Omega) ranks above every finite score.
 ///
 /// [`MinDrawdown`]: OptimizeMetric::MinDrawdown
 #[non_exhaustive]
@@ -255,19 +256,27 @@ finance_query_types::impl_frame_enum!(OptimizeMetric {
 });
 
 impl OptimizeMetric {
-    /// Extract the target score from a [`BacktestResult`]. Higher is always better.
-    pub(crate) fn score(&self, result: &BacktestResult) -> f64 {
+    /// The metric's value on a [`BacktestResult`], `None` when it is an
+    /// unbounded ratio. Higher is always better.
+    pub(crate) fn value(&self, result: &BacktestResult) -> Option<f64> {
+        let m = &result.metrics;
         match self {
-            OptimizeMetric::TotalReturn => result.metrics.total_return,
-            OptimizeMetric::SharpeRatio => result.metrics.sharpe_ratio,
-            OptimizeMetric::SortinoRatio => result.metrics.sortino_ratio,
-            OptimizeMetric::CalmarRatio => result.metrics.calmar_ratio,
-            OptimizeMetric::ProfitFactor => result.metrics.profit_factor,
-            OptimizeMetric::WinRate => result.metrics.win_rate,
-            OptimizeMetric::MinDrawdown => -result.metrics.max_drawdown,
-            OptimizeMetric::OmegaRatio => result.metrics.omega_ratio,
-            OptimizeMetric::Expectancy => result.metrics.expectancy,
+            OptimizeMetric::TotalReturn => Some(m.total_return),
+            OptimizeMetric::SharpeRatio => Some(m.sharpe_ratio),
+            OptimizeMetric::SortinoRatio => Some(m.sortino_ratio),
+            OptimizeMetric::CalmarRatio => m.calmar_ratio,
+            OptimizeMetric::ProfitFactor => m.profit_factor,
+            OptimizeMetric::WinRate => Some(m.win_rate),
+            OptimizeMetric::MinDrawdown => Some(-m.max_drawdown),
+            OptimizeMetric::OmegaRatio => m.omega_ratio,
+            OptimizeMetric::Expectancy => Some(m.expectancy),
         }
+    }
+
+    /// Ranking score: [`value`](Self::value), with an unbounded ratio as
+    /// `f64::INFINITY`.
+    pub(crate) fn score(&self, result: &BacktestResult) -> f64 {
+        self.value(result).unwrap_or(f64::INFINITY)
     }
 }
 
@@ -279,7 +288,7 @@ impl OptimizeMetric {
 #[serde(rename_all = "camelCase")]
 pub struct OptimizationResult {
     /// Parameter values used for this run
-    pub params: HashMap<String, ParamValue>,
+    pub params: BTreeMap<String, ParamValue>,
     /// The backtest result for these parameter values
     pub result: BacktestResult,
 }

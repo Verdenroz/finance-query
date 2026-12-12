@@ -35,9 +35,7 @@ pub fn balance_of_power(
 ) -> Result<Vec<Option<f64>>> {
     let len = opens.len();
     if highs.len() != len || lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
 
     let mut bop_raw = Vec::with_capacity(len);

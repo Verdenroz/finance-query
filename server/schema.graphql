@@ -117,13 +117,13 @@ type GqlBacktestMetrics {
 	sharpeRatio: Float!
 	sortinoRatio: Float!
 	maxDrawdown: Float!
-	maxDrawdownDuration: Int!
+	maxDrawdownBars: Int!
 	winRate: Float!
-	profitFactor: Float!
+	profitFactor: Float
 	avgTradeReturn: Float!
 	avgWinReturn: Float!
 	avgLossReturn: Float!
-	avgTradeDuration: Float!
+	avgTradeDurationSecs: Float!
 	totalTrades: Int!
 	winningTrades: Int!
 	losingTrades: Int!
@@ -131,23 +131,23 @@ type GqlBacktestMetrics {
 	largestLoss: Float!
 	maxConsecutiveWins: Int!
 	maxConsecutiveLosses: Int!
-	calmarRatio: Float!
+	calmarRatio: Float
 	totalCommission: Float!
 	totalFinancingCost: Float!
 	longTrades: Int!
 	shortTrades: Int!
 	totalSignals: Int!
 	executedSignals: Int!
-	avgWinDuration: Float!
-	avgLossDuration: Float!
+	avgWinDurationSecs: Float!
+	avgLossDurationSecs: Float!
 	timeInMarket: Float!
-	maxIdlePeriod: Int!
+	maxIdleSecs: Int!
 	totalDividendIncome: Float!
 	kellyCriterion: Float!
 	sqn: Float!
 	expectancy: Float!
-	omegaRatio: Float!
-	tailRatio: Float!
+	omegaRatio: Float
+	tailRatio: Float
 	recoveryFactor: Float!
 	ulcerIndex: Float!
 	serenityRatio: Float!
@@ -197,11 +197,6 @@ type GqlBollingerBandsData {
 	upper: Float
 	middle: Float
 	lower: Float
-}
-
-type GqlBullBearPowerData {
-	bullPower: Float
-	bearPower: Float
 }
 
 """
@@ -1716,7 +1711,6 @@ type GqlIndicatorsSummary {
 	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
-	bullBearPower: GqlBullBearPowerData
 	elderRayIndex: GqlElderRayData
 	bollingerBands: GqlBollingerBandsData
 	atr14: Float
