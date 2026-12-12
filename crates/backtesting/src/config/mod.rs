@@ -10,7 +10,8 @@ use super::error::{BacktestError, Result};
 
 pub use builder::BacktestConfigBuilder;
 pub use costs::CommissionFn;
-pub use sizing::{PositionSizing, SizingContext};
+pub use sizing::PositionSizing;
+pub(crate) use sizing::SizingContext;
 
 /// Configuration for backtest execution.
 ///
@@ -98,6 +99,8 @@ pub struct BacktestConfig {
     ///
     /// Defaults to `252.0` (US equity daily bars). Set to `52.0` for weekly
     /// bars, `12.0` for monthly, or `252.0 * 6.5` (≈ 1638) for hourly bars.
+    /// `Ticker::backtest` and `Tickers::backtest` called without a config set
+    /// it from the interval.
     /// This affects annualised return, Sharpe, Sortino, Calmar, and all
     /// benchmark metrics.
     pub bars_per_year: f64,

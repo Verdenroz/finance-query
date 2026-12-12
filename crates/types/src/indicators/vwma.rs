@@ -32,9 +32,7 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
         ));
     }
     if data.len() != volumes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data and volumes must have same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {

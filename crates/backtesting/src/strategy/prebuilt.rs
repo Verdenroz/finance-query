@@ -45,7 +45,7 @@ use crate::signal::SignalStrength;
 /// is taken from the `indicators` HashMap which is owned by that frame, never
 /// mutated during the loop, and outlives all `on_candle` calls.
 #[derive(Debug, Default)]
-struct IndicatorSlot(Option<*const Vec<Option<f64>>>);
+struct IndicatorSlot(Option<*const [Option<f64>]>);
 
 // SAFETY: The pointer is only read inside the engine's simulation loop (single-
 // threaded).  We never send it across threads while it could be dangling.
@@ -60,7 +60,7 @@ impl Clone for IndicatorSlot {
 }
 
 impl IndicatorSlot {
-    fn set(&mut self, v: &Vec<Option<f64>>) {
+    fn set(&mut self, v: &[Option<f64>]) {
         self.0 = Some(v as *const _);
     }
 
@@ -70,7 +70,7 @@ impl IndicatorSlot {
     /// Must only be called during a simulation loop whose `setup()` populated
     /// this slot from a HashMap that is still alive and unmodified.
     #[inline]
-    unsafe fn get(&self) -> Option<&Vec<Option<f64>>> {
+    unsafe fn get(&self) -> Option<&[Option<f64>]> {
         self.0.map(|p| unsafe { &*p })
     }
 }
@@ -149,15 +149,15 @@ impl Strategy for SmaCrossover {
         // setup() was not called (e.g., strategy used outside the engine).
         // SAFETY: setup() was called from simulate() with the indicators map
         // that is alive and unmodified for the duration of the loop.
-        let fast_vals =
-            unsafe { self.fast_slot.get() }.or_else(|| ctx.indicators.get(&self.fast_key));
-        let slow_vals =
-            unsafe { self.slow_slot.get() }.or_else(|| ctx.indicators.get(&self.slow_key));
+        let fast_vals = unsafe { self.fast_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.fast_key).map(Vec::as_slice));
+        let slow_vals = unsafe { self.slow_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.slow_key).map(Vec::as_slice));
         let (Some(fast_vals), Some(slow_vals)) = (fast_vals, slow_vals) else {
             return Signal::hold();
         };
 
-        let get = |vals: &Vec<Option<f64>>, idx: usize| vals.get(idx).and_then(|&v| v);
+        let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(fn_), Some(sn), Some(fp), Some(sp)) = (
             get(fast_vals, i),
             get(slow_vals, i),
@@ -263,7 +263,8 @@ impl Strategy for RsiReversal {
         let i = ctx.index;
 
         // SAFETY: see SmaCrossover::on_candle.
-        let rsi_vals = unsafe { self.rsi_slot.get() }.or_else(|| ctx.indicators.get(&self.rsi_key));
+        let rsi_vals = unsafe { self.rsi_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.rsi_key).map(Vec::as_slice));
         let Some(rsi_vals) = rsi_vals else {
             return Signal::hold();
         };
@@ -405,14 +406,15 @@ impl Strategy for MacdSignal {
         }
 
         // SAFETY: see SmaCrossover::on_candle.
-        let line_vals =
-            unsafe { self.line_slot.get() }.or_else(|| ctx.indicators.get(&self.line_key));
-        let sig_vals = unsafe { self.sig_slot.get() }.or_else(|| ctx.indicators.get(&self.sig_key));
+        let line_vals = unsafe { self.line_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.line_key).map(Vec::as_slice));
+        let sig_vals = unsafe { self.sig_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.sig_key).map(Vec::as_slice));
         let (Some(line_vals), Some(sig_vals)) = (line_vals, sig_vals) else {
             return Signal::hold();
         };
 
-        let get = |vals: &Vec<Option<f64>>, idx: usize| vals.get(idx).and_then(|&v| v);
+        let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(ln), Some(sn), Some(lp), Some(sp)) = (
             get(line_vals, i),
             get(sig_vals, i),
@@ -542,19 +544,19 @@ impl Strategy for BollingerMeanReversion {
         let i = ctx.index;
 
         // SAFETY: see SmaCrossover::on_candle.
-        let lower_vals =
-            unsafe { self.lower_slot.get() }.or_else(|| ctx.indicators.get(&self.lower_key));
-        let middle_vals =
-            unsafe { self.middle_slot.get() }.or_else(|| ctx.indicators.get(&self.middle_key));
-        let upper_vals =
-            unsafe { self.upper_slot.get() }.or_else(|| ctx.indicators.get(&self.upper_key));
+        let lower_vals = unsafe { self.lower_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.lower_key).map(Vec::as_slice));
+        let middle_vals = unsafe { self.middle_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.middle_key).map(Vec::as_slice));
+        let upper_vals = unsafe { self.upper_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.upper_key).map(Vec::as_slice));
         let (Some(lower_vals), Some(middle_vals), Some(upper_vals)) =
             (lower_vals, middle_vals, upper_vals)
         else {
             return Signal::hold();
         };
 
-        let get = |vals: &Vec<Option<f64>>, idx: usize| vals.get(idx).and_then(|&v| v);
+        let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(lower_val), Some(middle_val), Some(upper_val)) =
             (get(lower_vals, i), get(middle_vals, i), get(upper_vals, i))
         else {
@@ -674,8 +676,8 @@ impl Strategy for SupertrendFollow {
         let i = ctx.index;
 
         // SAFETY: see SmaCrossover::on_candle.
-        let vals =
-            unsafe { self.uptrend_slot.get() }.or_else(|| ctx.indicators.get(&self.uptrend_key));
+        let vals = unsafe { self.uptrend_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.uptrend_key).map(Vec::as_slice));
         let Some(vals) = vals else {
             return Signal::hold();
         };
@@ -795,18 +797,18 @@ impl Strategy for DonchianBreakout {
         let i = ctx.index;
 
         // SAFETY: see SmaCrossover::on_candle.
-        let upper_vals =
-            unsafe { self.upper_slot.get() }.or_else(|| ctx.indicators.get(&self.upper_key));
-        let middle_vals =
-            unsafe { self.middle_slot.get() }.or_else(|| ctx.indicators.get(&self.middle_key));
-        let lower_vals =
-            unsafe { self.lower_slot.get() }.or_else(|| ctx.indicators.get(&self.lower_key));
+        let upper_vals = unsafe { self.upper_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.upper_key).map(Vec::as_slice));
+        let middle_vals = unsafe { self.middle_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.middle_key).map(Vec::as_slice));
+        let lower_vals = unsafe { self.lower_slot.get() }
+            .or_else(|| ctx.indicators.get(&self.lower_key).map(Vec::as_slice));
         let (Some(upper_vals), Some(middle_vals), Some(lower_vals)) =
             (upper_vals, middle_vals, lower_vals)
         else {
             return Signal::hold();
         };
-        let get = |vals: &Vec<Option<f64>>, idx: usize| vals.get(idx).and_then(|&v| v);
+        let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(_upper_val), Some(middle_val), Some(_lower_val)) =
             (get(upper_vals, i), get(middle_vals, i), get(lower_vals, i))
         else {

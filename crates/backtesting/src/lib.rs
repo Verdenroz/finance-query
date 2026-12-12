@@ -135,16 +135,14 @@ pub mod strategy;
 pub mod walk_forward;
 
 // Re-export main types
-pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing, SizingContext};
+pub use config::{BacktestConfig, BacktestConfigBuilder, CommissionFn, PositionSizing};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
 pub use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
 pub use indicator::CustomSeries;
 pub use position::{Position, PositionSide, Trade};
 pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetrics, SignalRecord};
-pub use signal::{
-    OrderType, PendingOrder, Signal, SignalDirection, SignalMetadata, SignalStrength,
-};
+pub use signal::{OrderType, Signal, SignalDirection, SignalMetadata, SignalStrength};
 pub use spec::{SpecLimits, StrategySpec};
 
 // Re-export strategy types

@@ -196,8 +196,6 @@ pub(crate) static REFS: &[RefDef] = &[
     single!("choppinessIndex", choppiness_index),
     single!("atr", atr),
     single!("cmf", cmf),
-    single!("bullPower", bull_power),
-    single!("bearPower", bear_power),
     single!("elderBullPower", elder_bull_power),
     single!("elderBearPower", elder_bear_power),
     single!("relativeVolume", relative_volume),

@@ -32,9 +32,7 @@ pub fn chaikin_oscillator(
 ) -> Result<Vec<Option<f64>>> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < 10 {
         return Err(IndicatorError::InsufficientData { need: 10, got: len });

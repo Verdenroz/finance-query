@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
 
-Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 45 variants, and the summary reports 57 values, some of them composites such as MACD or Bollinger Bands.
+Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 44 variants, and the summary reports 56 values, some of them composites such as MACD or Bollinger Bands.
 
 ## Enable feature
 
@@ -161,7 +161,7 @@ The result is not cached; the underlying chart is.
 
 Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example needs no network and runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::MacdResult
+```rust capture-output feature=indicators covers=finance_query::indicators::MacdResult
 use finance_query::indicators::{macd, rsi, sma};
 
 // Any price series works; with live data use the Chart convenience
@@ -198,7 +198,7 @@ MACD Line: -2.1479
 
 Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::BollingerBandsResult
+```rust capture-output feature=indicators covers=finance_query::indicators::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
 // Synthetic OHLC series; with live data: chart.close_prices() etc.
@@ -256,8 +256,8 @@ MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 
 Direct indicator functions return these result types:
 
-<!-- soothfast:bind finance_query::MacdResult -->
-<!-- soothfast:bind finance_query::BollingerBandsResult -->
+<!-- soothfast:bind finance_query::indicators::MacdResult -->
+<!-- soothfast:bind finance_query::indicators::BollingerBandsResult -->
 
 - Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
 - MACD: `MacdResult { line, signal, histogram }`
@@ -268,7 +268,6 @@ Direct indicator functions return these result types:
 - Ichimoku: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
 - Keltner Channels: `KeltnerChannelsResult { upper, middle, lower }`
 - Donchian Channels: `DonchianChannelsResult { upper, middle, lower }`
-- Bull/Bear Power: `BullBearPowerResult { bull_power, bear_power }`
 - Elder Ray: `ElderRayResult { bull_power, bear_power }`
 
 <!-- /soothfast:bind -->
@@ -328,7 +327,6 @@ Identify trend direction and strength.
 - `supertrend` - Supertrend (value, trend direction)
 - `ichimoku` - Ichimoku Cloud (multiple components)
 - `parabolic_sar` - Parabolic SAR
-- `bull_bear_power` - Bull and Bear Power
 - `elder_ray_index` - Elder Ray Index (bull power, bear power)
 
 ### Volatility indicators

@@ -36,9 +36,7 @@ pub fn obv(closes: &[f64], volumes: &[f64]) -> Result<Vec<Option<f64>>> {
     }
 
     if closes.len() != volumes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "Closes and volumes must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
 
     let mut result = Vec::with_capacity(closes.len());
@@ -93,6 +91,6 @@ mod tests {
         let volumes = vec![1000.0, 1200.0];
 
         let result = obv(&closes, &volumes);
-        assert!(result.is_err());
+        assert!(matches!(result, Err(IndicatorError::LengthMismatch)));
     }
 }

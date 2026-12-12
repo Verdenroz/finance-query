@@ -13,7 +13,9 @@ use std::sync::Arc;
 use finance_query_types::Candle;
 use finance_query_types::constants::Interval;
 
-use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
+use finance_query_types::indicators::{
+    CustomIndicator, Indicator, IndicatorInput, IndicatorOutput,
+};
 
 use crate::error::Result;
 
@@ -25,6 +27,10 @@ pub(crate) trait SeriesSource: Send + Sync {
     ) -> Result<IndicatorOutput>;
 
     fn warmup_bars(&self) -> usize;
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        Vec::new()
+    }
 
     fn is_derived(&self) -> bool {
         false
@@ -44,6 +50,10 @@ impl<I: CustomIndicator> SeriesSource for UserSeries<I> {
 
     fn warmup_bars(&self) -> usize {
         self.0.warmup_bars()
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        self.0.required_indicators()
     }
 }
 
@@ -142,6 +152,10 @@ impl CustomSeries {
     /// The key the computed series is stored under.
     pub fn key(&self) -> &str {
         &self.key
+    }
+
+    pub(crate) fn required_indicators(&self) -> Vec<Indicator> {
+        self.source.required_indicators()
     }
 
     pub(crate) fn is_derived(&self) -> bool {

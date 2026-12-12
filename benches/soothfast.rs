@@ -41,10 +41,9 @@ use finance_query::backtesting::refs::{
     IndicatorRefExt, accumulation_distribution as ref_accumulation_distribution, adx as ref_adx,
     alma as ref_alma, aroon as ref_aroon, atr as ref_atr,
     awesome_oscillator as ref_awesome_oscillator, balance_of_power as ref_balance_of_power,
-    bear_power as ref_bear_power, bollinger_bands as ref_bollinger, bull_power as ref_bull_power,
-    candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
-    choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
+    bollinger_bands as ref_bollinger, candle_body, candle_range, cci as ref_cci,
+    chaikin_oscillator as ref_chaikin_oscillator, choppiness_index as ref_choppiness_index, close,
+    cmf as ref_cmf, cmo as ref_cmo, coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
     donchian_channels as ref_donchian, elder_bear_power as ref_elder_bear_power,
     elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_rate, high, hma as ref_hma, htf,
     htf_region, ichimoku as ref_ichimoku, ichimoku_custom as ref_ichimoku_custom, is_bearish,
@@ -66,8 +65,8 @@ use finance_query::coingecko::CoinQuote;
 use finance_query::fred::{MacroSeries, TreasuryYield};
 use finance_query::indicators::{
     MacdResult, accumulation_distribution, adx, alma, aroon, atr, awesome_oscillator,
-    balance_of_power, bollinger_bands, bull_bear_power, cci, chaikin_oscillator, choppiness_index,
-    cmf, cmo, coppock_curve, dema, donchian_channels, elder_ray, ema, fibonacci_pivot_points,
+    balance_of_power, bollinger_bands, cci, chaikin_oscillator, choppiness_index, cmf, cmo,
+    coppock_curve, dema, donchian_channels, elder_ray, ema, fibonacci_pivot_points,
     fibonacci_retracement, heikin_ashi, hma, ichimoku, keltner_channels, last_value, macd,
     mcginley_dynamic, mfi, momentum, obv, parabolic_sar, patterns, pivot_points, roc, rsi, sma,
     stochastic, stochastic_rsi, supertrend, tema, true_range, vwap, vwma, williams_r, wma, zigzag,
@@ -337,7 +336,6 @@ fn ind_trend(s: &Series) {
         0.2,
     ))
     .unwrap();
-    keep(bull_bear_power(keep(highs), keep(lows), keep(closes), 13)).unwrap();
     keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
 }
 
@@ -631,11 +629,11 @@ fn ind_parabolic_sar(s: &Series) {
 #[bench(
     group = "indicators",
     setup = series_1000,
-    covers = "finance_query::indicators::bull_bear_power"
+    covers = "finance_query::indicators::elder_ray"
 )]
 fn ind_bull_bear_power(s: &Series) {
     let (_, highs, lows, closes, _) = s;
-    keep(bull_bear_power(keep(highs), keep(lows), keep(closes), 13)).unwrap();
+    keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
 }
 
 #[bench(
@@ -1045,11 +1043,7 @@ fn atr_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::Atr {
-            risk_fraction: 0.02,
-            atr_period: 14,
-            atr_multiple: 2.0,
-        })
+        .position_sizing(PositionSizing::atr(0.02, 14, 2.0))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -1072,10 +1066,7 @@ fn kelly_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::FractionalKelly {
-            kelly_fraction: 0.5,
-            lookback_trades: 20,
-        })
+        .position_sizing(PositionSizing::fractional_kelly(0.5, 20))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -1399,8 +1390,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bear_power,
-    "finance_query::backtesting::refs::bear_power",
-    ref_bear_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_bear_power",
+    ref_elder_bear_power(13).above(0.0)
 );
 ref_bench!(
     ref_bench_bollinger,
@@ -1409,8 +1400,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bull_power,
-    "finance_query::backtesting::refs::bull_power",
-    ref_bull_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_bull_power",
+    ref_elder_bull_power(13).above(0.0)
 );
 ref_bench!(
     ref_bench_cci,

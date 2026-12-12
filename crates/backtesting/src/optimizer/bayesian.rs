@@ -51,7 +51,7 @@
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 
@@ -182,7 +182,7 @@ impl BayesianSearch {
     ) -> Result<OptimizationReport>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
         let (mut all_results, convergence_curve, n_evaluations) =
@@ -224,7 +224,7 @@ impl BayesianSearch {
     ) -> Result<(Vec<OptimizationResult>, Vec<f64>, usize)>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         if self.params.is_empty() {
             return Err(BacktestError::invalid_param(
@@ -409,7 +409,7 @@ fn run_one<S, F>(
 ) -> Option<OptimizationResult>
 where
     S: Strategy,
-    F: Fn(&HashMap<String, ParamValue>) -> S,
+    F: Fn(&BTreeMap<String, ParamValue>) -> S,
 {
     let params = denormalize(norm_point, param_specs);
     let strategy = factory(&params);
@@ -432,7 +432,7 @@ where
 fn denormalize(
     norm_point: &[f64],
     param_specs: &[(String, ParamRange)],
-) -> HashMap<String, ParamValue> {
+) -> BTreeMap<String, ParamValue> {
     norm_point
         .iter()
         .zip(param_specs.iter())
@@ -939,7 +939,7 @@ mod tests {
             .max_evaluations(25)
             .seed(77);
 
-        let factory = |p: &HashMap<String, ParamValue>| {
+        let factory = |p: &BTreeMap<String, ParamValue>| {
             SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
         };
 
@@ -981,7 +981,7 @@ mod tests {
             .max_evaluations(15)
             .seed(77);
 
-        let factory = |p: &HashMap<String, ParamValue>| {
+        let factory = |p: &BTreeMap<String, ParamValue>| {
             SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
         };
 

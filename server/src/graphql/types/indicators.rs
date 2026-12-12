@@ -84,14 +84,6 @@ pub struct GqlDonchianChannelsData {
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
-pub struct GqlBullBearPowerData {
-    pub bull_power: Option<f64>,
-    pub bear_power: Option<f64>,
-}
-
-#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
-#[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
 pub struct GqlElderRayData {
     pub bull_power: Option<f64>,
     pub bear_power: Option<f64>,
@@ -203,7 +195,6 @@ pub struct GqlIndicatorsSummary {
     pub supertrend: Option<GqlSupertrendData>,
     pub ichimoku: Option<GqlIchimokuData>,
     pub parabolic_sar: Option<f64>,
-    pub bull_bear_power: Option<GqlBullBearPowerData>,
     pub elder_ray_index: Option<GqlElderRayData>,
     // Volatility Indicators
     pub bollinger_bands: Option<GqlBollingerBandsData>,

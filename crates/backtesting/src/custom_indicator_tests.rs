@@ -407,3 +407,117 @@ fn nested_htf_resolves_inner_series_without_falling_back() {
         alone.trades[0].entry_timestamp
     );
 }
+
+#[derive(Clone)]
+struct Failing;
+
+impl CustomIndicator for Failing {
+    fn key(&self) -> String {
+        "failing".to_string()
+    }
+
+    fn compute(&self, _: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        Err(indicators::IndicatorError::custom("feed closed"))
+    }
+}
+
+#[test]
+fn a_custom_indicator_error_reaches_the_caller() {
+    let candles = daily_candles(30);
+    let err = BacktestEngine::new(BacktestConfig::default())
+        .run(
+            "TEST",
+            &candles,
+            hold_strategy(indicator(Failing).above(0.0)),
+        )
+        .err()
+        .unwrap();
+
+    match err {
+        crate::BacktestError::Indicator(indicators::IndicatorError::Custom(source)) => {
+            assert_eq!(source.to_string(), "feed closed");
+        }
+        other => panic!("expected a custom indicator error, got {other:?}"),
+    }
+}
+
+#[derive(Clone)]
+struct SmaGap;
+
+impl CustomIndicator for SmaGap {
+    fn key(&self) -> String {
+        "sma_gap".to_string()
+    }
+
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let sma = input
+            .series("sma_5")
+            .ok_or_else(|| indicators::IndicatorError::custom("sma_5 missing"))?;
+        Ok(input
+            .candles()
+            .iter()
+            .zip(sma)
+            .map(|(c, s)| s.map(|s| c.close - s))
+            .collect::<Vec<_>>()
+            .into())
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![Indicator::sma(5)]
+    }
+}
+
+struct GapStrategy;
+
+impl Strategy for GapStrategy {
+    fn name(&self) -> &str {
+        "gap"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        vec![CustomSeries::new(SmaGap)]
+    }
+
+    fn on_candle(&self, _: &StrategyContext) -> Signal {
+        Signal::hold()
+    }
+}
+
+#[test]
+fn a_declared_dependency_is_computed_for_a_strategy_series() {
+    let candles = daily_candles(40);
+
+    let map = precompute(&candles, &GapStrategy).unwrap();
+
+    let sma = &map["sma_5"];
+    assert_eq!(map["custom:sma_gap"][3], None);
+    assert_eq!(
+        map["custom:sma_gap"][10],
+        sma[10].map(|s| candles[10].close - s)
+    );
+}
+
+#[test]
+fn a_declared_dependency_is_computed_for_an_indicator_ref() {
+    let candles = daily_candles(40);
+    let strategy = hold_strategy(indicator(SmaGap).above(-1_000.0));
+
+    let map = precompute(&candles, &strategy).unwrap();
+
+    assert!(map.contains_key("sma_5"));
+    assert!(map["custom:sma_gap"][10].is_some());
+}
+
+#[test]
+fn a_declared_dependency_is_computed_on_htf_candles() {
+    let candles = daily_candles(140);
+    let strategy = hold_strategy(htf(Interval::OneWeek, indicator(SmaGap).above(-1_000.0)));
+
+    let map = precompute(&candles, &strategy).unwrap();
+
+    assert!(map["htf_1wk_custom:sma_gap"].iter().any(Option::is_some));
+}

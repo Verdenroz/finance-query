@@ -71,9 +71,7 @@ pub fn fibonacci_retracement(
     }
     let len = highs.len();
     if lows.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "highs and lows must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {
