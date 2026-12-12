@@ -292,7 +292,7 @@ impl PerformanceMetrics {
     /// `bars_per_year` controls annualisation (e.g. `252.0` for daily US equity
     /// bars, `52.0` for weekly, `1638.0` for hourly). Affects annualised return,
     /// Sharpe, Sortino, and Calmar calculations.
-    pub fn calculate(
+    pub(crate) fn calculate(
         trades: &[Trade],
         equity_curve: &[EquityPoint],
         initial_capital: f64,

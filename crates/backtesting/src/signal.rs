@@ -65,7 +65,7 @@ finance_query_types::impl_frame_enum!(SignalDirection {
 ///
 /// [`OrderType::Market`] (the default) preserves the existing behaviour:
 /// fill at the next bar's open.  The limit and stop variants queue the order
-/// as a [`PendingOrder`] and fill when the bar's high/low reaches the
+/// as a pending order and fill when the bar's high/low reaches the
 /// specified price level.
 ///
 /// This enum is `#[non_exhaustive]` so that adding new order types (e.g.
@@ -189,8 +189,7 @@ impl OrderType {
 /// the order each subsequent bar until it fills or expires.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct PendingOrder {
+pub(crate) struct PendingOrder {
     /// The original signal returned by the strategy.
     pub signal: Signal,
     /// Order type carrying the price level(s) used for fill logic.
@@ -326,7 +325,7 @@ pub struct Signal {
     /// Order type controlling how this signal's entry is executed.
     ///
     /// [`OrderType::Market`] (default) fills at next bar's open.  Limit and
-    /// stop types queue the order as a [`PendingOrder`] and fill when the
+    /// stop types queue the order as a pending order and fill when the
     /// bar's high/low reaches the specified price level.
     ///
     /// Only meaningful for [`SignalDirection::Long`] and
@@ -557,7 +556,7 @@ impl Signal {
 
     /// Create a limit buy order — enter long when price pulls back to `limit_price`.
     ///
-    /// The order is queued as a [`PendingOrder`] and fills on the first subsequent
+    /// The order is queued as a pending order and fills on the first subsequent
     /// bar where `candle.low ≤ limit_price`.  Fill price is `limit_price`, or the
     /// bar's open if a gap-down open is already below the limit (realistic gap fill).
     ///

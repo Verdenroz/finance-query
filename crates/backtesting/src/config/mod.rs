@@ -10,7 +10,8 @@ use super::error::{BacktestError, Result};
 
 pub use builder::BacktestConfigBuilder;
 pub use costs::CommissionFn;
-pub use sizing::{PositionSizing, SizingContext};
+pub use sizing::PositionSizing;
+pub(crate) use sizing::SizingContext;
 
 /// Configuration for backtest execution.
 ///

@@ -66,51 +66,34 @@ pub enum PositionSizing {
 ///
 /// A `None` field means the engine had no value to supply, and the scheme falls
 /// back to [`BacktestConfig::position_size_fraction`].
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct SizingContext {
+pub(crate) struct SizingContext {
     /// ATR at the entry bar.
-    pub atr: Option<f64>,
+    pub(crate) atr: Option<f64>,
     /// Realized per-bar return volatility over the scheme's lookback.
-    pub recent_volatility: Option<f64>,
+    pub(crate) recent_volatility: Option<f64>,
     /// Win rate over the trailing closed-trade window (0.0 - 1.0).
-    pub win_rate: Option<f64>,
+    pub(crate) win_rate: Option<f64>,
     /// Mean win divided by mean loss, both as absolute return fractions.
-    pub payoff_ratio: Option<f64>,
+    pub(crate) payoff_ratio: Option<f64>,
 }
 
 impl BacktestConfig {
-    /// Calculate position size based on available capital.
-    ///
-    /// `price` **must** be the fully-adjusted entry price (after slippage and
-    /// spread) so that subsequent fill guards (`entry_value + costs > cash`)
-    /// do not over-allocate capital.
-    ///
-    /// When [`commission_fn`] is set the commission component cannot be
-    /// analytically solved for, so only spread and transaction-tax fractions
-    /// are deducted from the denominator; the fill-rejection guard catches any
-    /// remaining over-allocation.
-    ///
-    /// [`commission_fn`]: Self::commission_fn
-    pub fn calculate_position_size(&self, available_capital: f64, price: f64) -> f64 {
-        self.size_from_fraction(
-            available_capital,
-            price,
-            self.position_size_fraction * self.max_leverage,
-        )
-    }
-
     /// Calculate position size under the active [`PositionSizing`] scheme.
     ///
     /// The scheme's own fraction is clamped to the risk budget
     /// ([`position_size_fraction`] times [`max_leverage`]), so leverage raises the
     /// ceiling a scheme may reach rather than multiplying what it asked for.
-    /// `price` carries the same fully-adjusted requirement as
-    /// [`calculate_position_size`].
+    ///
+    /// `price` must be the fully-adjusted entry price (after slippage and
+    /// spread) so the fill guard (`entry_value + costs > cash`) does not
+    /// over-allocate. With [`commission_fn`] set, only spread and
+    /// transaction-tax fractions are deducted from the denominator; the fill
+    /// guard catches any remaining over-allocation.
     ///
     /// [`position_size_fraction`]: Self::position_size_fraction
     /// [`max_leverage`]: Self::max_leverage
-    /// [`calculate_position_size`]: Self::calculate_position_size
+    /// [`commission_fn`]: Self::commission_fn
     pub(crate) fn calculate_position_size_with_context(
         &self,
         available_capital: f64,
@@ -193,6 +176,14 @@ impl BacktestConfig {
 mod tests {
     use super::*;
 
+    fn fixed_size(config: &BacktestConfig, capital: f64, price: f64) -> f64 {
+        config.size_from_fraction(
+            capital,
+            price,
+            config.position_size_fraction * config.max_leverage,
+        )
+    }
+
     fn scheme(sizing: PositionSizing, position_size_fraction: f64) -> BacktestConfig {
         BacktestConfig::builder()
             .commission_rate(0.0)
@@ -207,7 +198,7 @@ mod tests {
         let config = scheme(PositionSizing::FixedFraction, 0.5);
         let with_ctx =
             config.calculate_position_size_with_context(10_000.0, 100.0, &SizingContext::default());
-        let plain = config.calculate_position_size(10_000.0, 100.0);
+        let plain = fixed_size(&config, 10_000.0, 100.0);
         assert!((with_ctx - plain).abs() < 1e-12);
     }
 
@@ -242,7 +233,7 @@ mod tests {
         );
         let size =
             config.calculate_position_size_with_context(10_000.0, 100.0, &SizingContext::default());
-        assert!((size - config.calculate_position_size(10_000.0, 100.0)).abs() < 1e-12);
+        assert!((size - fixed_size(&config, 10_000.0, 100.0)).abs() < 1e-12);
     }
 
     #[test]
@@ -279,7 +270,7 @@ mod tests {
         );
         let size =
             config.calculate_position_size_with_context(10_000.0, 100.0, &SizingContext::default());
-        assert!((size - config.calculate_position_size(10_000.0, 100.0)).abs() < 1e-12);
+        assert!((size - fixed_size(&config, 10_000.0, 100.0)).abs() < 1e-12);
     }
 
     #[test]
@@ -365,7 +356,7 @@ mod tests {
 
         let size =
             config.calculate_position_size_with_context(10_000.0, 100.0, &SizingContext::default());
-        assert!((size - config.calculate_position_size(10_000.0, 100.0)).abs() < 1e-12);
+        assert!((size - fixed_size(&config, 10_000.0, 100.0)).abs() < 1e-12);
         assert!((size - 100.0).abs() < 1e-9);
     }
 
@@ -380,7 +371,7 @@ mod tests {
         );
         let size =
             config.calculate_position_size_with_context(10_000.0, 100.0, &SizingContext::default());
-        assert!((size - config.calculate_position_size(10_000.0, 100.0)).abs() < 1e-12);
+        assert!((size - fixed_size(&config, 10_000.0, 100.0)).abs() < 1e-12);
     }
 
     #[test]
@@ -399,7 +390,7 @@ mod tests {
             ..SizingContext::default()
         };
         let size = config.calculate_position_size_with_context(10_000.0, 100.0, &ctx);
-        assert!((size - config.calculate_position_size(10_000.0, 100.0)).abs() < 1e-12);
+        assert!((size - fixed_size(&config, 10_000.0, 100.0)).abs() < 1e-12);
         assert!((size - 10.0).abs() < 1e-9);
     }
 
@@ -451,7 +442,7 @@ mod tests {
             .unwrap();
 
         // With $10,000 and price $100, use $5,000 -> 50 shares
-        let size = config.calculate_position_size(10_000.0, 100.0);
+        let size = fixed_size(&config, 10_000.0, 100.0);
         assert!((size - 50.0).abs() < 0.01);
     }
 
@@ -466,7 +457,7 @@ mod tests {
         // With $10,000 and price $100, use $5,000
         // But adjusted for entry + exit commission: 5000 / 1.002 = 4990.019960...
         // So shares = 4990.019960 / 100 = 49.90...
-        let size = config.calculate_position_size(10_000.0, 100.0);
+        let size = fixed_size(&config, 10_000.0, 100.0);
         let expected = 5000.0 / 1.002 / 100.0;
         assert!((size - expected).abs() < 0.01);
     }
@@ -480,7 +471,7 @@ mod tests {
             .position_size_fraction(1.0)
             .build()
             .unwrap();
-        let size = config.calculate_position_size(10_000.0, 100.0);
+        let size = fixed_size(&config, 10_000.0, 100.0);
         let expected = 10_000.0 / (1.0 + 2.0 * comm) / 100.0;
         assert!((size - expected).abs() < 0.001);
     }
@@ -494,14 +485,14 @@ mod tests {
             .position_size_fraction(1.0)
             .build()
             .unwrap();
-        let size_with_flat = config.calculate_position_size(10_000.0, 100.0);
+        let size_with_flat = fixed_size(&config, 10_000.0, 100.0);
 
         let config_no_flat = BacktestConfig::builder()
             .commission_rate(0.0)
             .position_size_fraction(1.0)
             .build()
             .unwrap();
-        let size_no_flat = config_no_flat.calculate_position_size(10_000.0, 100.0);
+        let size_no_flat = fixed_size(&config_no_flat, 10_000.0, 100.0);
 
         // Flat commission should reduce position size
         assert!(size_with_flat < size_no_flat);
@@ -518,7 +509,7 @@ mod tests {
             .position_size_fraction(1.0)
             .build()
             .unwrap();
-        let size = config.calculate_position_size(10_000.0, 100.0);
+        let size = fixed_size(&config, 10_000.0, 100.0);
         assert_eq!(size, 0.0);
     }
 
@@ -534,7 +525,7 @@ mod tests {
             .build()
             .unwrap();
 
-        let size = config.calculate_position_size(10_000.0, 100.0);
+        let size = fixed_size(&config, 10_000.0, 100.0);
         let expected = 10_000.0 / (1.0 + spread + tax) / 100.0;
         assert!((size - expected).abs() < 0.01);
     }
