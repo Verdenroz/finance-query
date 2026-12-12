@@ -2315,12 +2315,12 @@
     },
     {
       "name": "run_backtest",
-      "description": "Run a backtest of a prebuilt trading strategy against a symbol's historical data.",
+      "description": "Run a backtest of a prebuilt or custom JSON-spec trading strategy against a symbol's historical data.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "allow_short": {
-            "description": "Allow short selling (default: false)",
+            "description": "Allow short selling (default: false, or true when a `spec` defines a `short` leg)",
             "type": "boolean"
           },
           "commission_rate": {
@@ -2424,6 +2424,9 @@
             "format": "int32",
             "minimum": 0
           },
+          "spec": {
+            "description": "Custom strategy as a JSON object; give exactly one of `strategy` or `spec`. Shape: {\"name\"?, \"entry\", \"exit\", \"short\"?: {\"entry\",\"exit\"}, \"regimeFilter\"?, \"warmup\"?}. A condition is one-key object: {\"and\": [..]}, {\"or\": [..]}, {\"not\": c}, {\"above\"|\"below\"|\"crossesAbove\"|\"crossesBelow\": [ref, ref]}, {\"stopLoss\": 0.05}. A ref is a number, \"close\", or an indicator like {\"sma\": 20}, {\"rsi\": 14}. Strategy-specific parameters below are rejected with a spec. Full grammar: docs/library/backtesting.md, \"Strategies from JSON\""
+          },
           "std_dev": {
             "description": "Bollinger Bands standard-deviation multiplier (bollinger_mean_reversion only, default: 2.0)",
             "type": "number",
@@ -2435,7 +2438,7 @@
             "format": "double"
           },
           "strategy": {
-            "description": "Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout",
+            "description": "Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout. Give exactly one of `strategy` or `spec`",
             "type": "string"
           },
           "symbol": {
@@ -2459,7 +2462,6 @@
           }
         },
         "required": [
-          "strategy",
           "symbol"
         ]
       }
