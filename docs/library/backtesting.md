@@ -837,6 +837,83 @@ let strategy = StrategyBuilder::new("Spread Breakout")
 
 These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe rather than the base timeframe.
 
+## Strategies from JSON
+
+A `StrategySpec` describes a strategy as JSON that mirrors `StrategyBuilder`, so config files and other callers can run their own strategies through one validation path. Closures are not part of the format; combinators are the way to extend it. Parsing checks every name, parameter and limit and reports the failing path, such as `entry.and[1].above[1].sma: period must be 1..=500`.
+
+```rust feature=backtesting covers=finance_query::backtesting::StrategySpec::from_json
+use finance_query::backtesting::{BacktestConfig, BacktestEngine, StrategySpec};
+use finance_query::{Candle, init};
+
+let spec = StrategySpec::from_json(
+    r#"{
+        "name": "Price vs SMA",
+        "entry": {"crossesAbove": ["close", {"sma": 20}]},
+        "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+    }"#,
+)
+.unwrap();
+
+let candles: Vec<Candle> = (0..600)
+    .map(|i| {
+        let close = 100.0 + (i as f64 / 4.0).sin() * 8.0;
+        init!(Candle {
+            timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+            open: close,
+            high: close + 1.0,
+            low: close - 1.0,
+            close,
+            volume: 1_000_000.0,
+            adj_close: Some(close),
+            ..Default::default()
+        })
+    })
+    .collect();
+
+let engine = BacktestEngine::new(BacktestConfig::default());
+let result = engine.run("SYNTH", &candles, spec.build().unwrap()).unwrap();
+assert!(result.metrics.total_trades > 0);
+```
+
+Every node is a number, a string, or an object with one key that names the node. Field names are camelCase and unknown fields are rejected. The top level takes `name` (default `"Custom Strategy"`), `entry` and `exit` (required), `short` (`{"entry": ..., "exit": ...}`), `regimeFilter` and `warmup`.
+
+### References
+
+A number is a constant. A bare string is a reference without parameters. An object names a reference and gives its parameters; a reference with a single period also accepts the period itself, so `{"sma": 20}` and `{"sma": {"period": 20}}` are the same.
+
+| Form | Names |
+|---|---|
+| Number | A constant, e.g. `30` |
+| Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangePct`, `gapPct`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginley`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {wmaPeriod, longRoc, shortRoc}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollinger {period, stdDev}`, `keltner {period, multiplier, atrPeriod}`, `donchian {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `uptrend`. `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, lagging, displacement}` (defaults 9, 26, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
+
+`macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
+
+For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogram"}}` is the MACD histogram.
+
+### Conditions
+
+| Form | Meaning |
+|---|---|
+| `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
+| `{"between": {"ref": ref, "low": x, "high": y}}` | `low < value < high` |
+| `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x` |
+| `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
+| `{"not": cond}` | Negation |
+| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction |
+| `{"heldForBars": n}` | Position held for at least `n` bars |
+| `"hasPosition"`, `"noPosition"`, `"isLong"`, `"isShort"`, `"inProfit"`, `"inLoss"` | Position state |
+| `{"htf": {"interval": "1wk", "condition": cond, "region": "JP"}}` | Evaluate `cond` on a higher timeframe; `region` is optional and `htf` does not nest |
+
+### Limits
+
+`StrategySpec::from_json` and `from_value` apply `SpecLimits::default()`: nesting depth 12, 96 nodes, 16 computed series (distinct indicators, derived series and higher-timeframe series), periods, lags and windows from 1 to 500, 4 `htf` conditions and 8192 bytes of canonical JSON. `from_value_with` takes explicit limits. `Deserialize` always uses the defaults, so text written by a spec built with relaxed limits must be read back through `from_value_with` with the same limits.
+
+`to_value()` and `Serialize` produce the canonical form, in which `price` becomes `close`, whole numbers are integers, and defaulted parameters are written out. Two spellings of one strategy serialize identically.
+
 ## Benchmark Comparison
 
 Compare your strategy against a benchmark symbol:

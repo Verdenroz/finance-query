@@ -4,6 +4,7 @@
 //!
 //! This crate provides a complete backtesting framework with:
 //! - Expression-based strategy builder for custom entry/exit conditions
+//! - JSON strategy specs ([`StrategySpec`]) that mirror the builder
 //! - Pre-built strategies (SMA, RSI, MACD, Bollinger, SuperTrend, Donchian)
 //! - Full technical indicator coverage (40+ indicators)
 //! - Position tracking with long/short support
@@ -129,6 +130,7 @@ pub mod refs;
 pub mod resample;
 mod result;
 mod signal;
+mod spec;
 pub mod strategy;
 pub mod walk_forward;
 
@@ -142,6 +144,7 @@ pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetri
 pub use signal::{
     OrderType, PendingOrder, Signal, SignalDirection, SignalMetadata, SignalStrength,
 };
+pub use spec::{SpecLimits, StrategySpec};
 
 // Re-export strategy types
 pub use strategy::{PositionExtremes, Strategy, StrategyContext};

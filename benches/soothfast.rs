@@ -59,7 +59,7 @@ use finance_query::backtesting::resample::{base_to_htf_index, resample};
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, BayesianSearch, EnsembleMode, EnsembleStrategy, GridSearch,
     MonteCarloConfig, OptimizeMetric, ParamRange, PositionSizing, RsiReversal, SmaCrossover,
-    StrategyBuilder, WalkForwardConfig,
+    StrategyBuilder, StrategySpec, WalkForwardConfig,
 };
 use finance_query::coingecko::CoinQuote;
 use finance_query::fred::{MacroSeries, TreasuryYield};
@@ -911,6 +911,54 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
+}
+
+const MULTI_INDICATOR_SPEC: &str = r#"{
+    "name": "multi_indicator",
+    "entry": {"and": [
+        {"below": [{"rsi": 14}, 50]},
+        {"above": [{"sma": 50}, {"sma": 200}]},
+        {"above": [{"ema": 20}, {"sma": 50}]},
+        {"above": [{"atr": 14}, 1]},
+        {"above": [{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "line"}}, 0]}
+    ]},
+    "exit": {"above": [{"rsi": 14}, 70]}
+}"#;
+
+#[fixture]
+fn spec_backtest_inputs() -> (BacktestConfig, Vec<Candle>, StrategySpec) {
+    run_rayon_on_this_thread();
+    let (config, candles) = backtest_inputs();
+    let spec = StrategySpec::from_json(MULTI_INDICATOR_SPEC).unwrap();
+    (config, candles, spec)
+}
+
+/// `bt_strategy_builder`'s strategy from a JSON spec parsed in setup.
+#[bench(
+    group = "backtesting",
+    setup = spec_backtest_inputs,
+    alloc = 290,
+    covers = "finance_query::backtesting::StrategySpec::build"
+)]
+fn bt_strategy_spec(input: &(BacktestConfig, Vec<Candle>, StrategySpec)) {
+    let (config, candles, spec) = input;
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), spec.build().unwrap())).unwrap();
+}
+
+#[fixture]
+fn spec_json() -> &'static str {
+    MULTI_INDICATOR_SPEC
+}
+
+#[bench(
+    group = "backtesting",
+    setup = spec_json,
+    alloc = 260,
+    covers = "finance_query::backtesting::StrategySpec::from_json"
+)]
+fn bt_strategy_spec_build(json: &&str) {
+    keep(StrategySpec::from_json(keep(json)).unwrap().build()).unwrap();
 }
 
 #[bench(
