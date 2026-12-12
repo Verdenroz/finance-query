@@ -17,6 +17,7 @@ use tokio_stream::wrappers::BroadcastStream;
 use tracing::warn;
 
 use crate::error::{FinanceError, Result, StreamErrorKind};
+use crate::providers::Provider;
 
 struct SubscriptionHandle<T, C> {
     command_tx: mpsc::Sender<C>,
@@ -133,30 +134,22 @@ where
 /// `FinanceError` is not `Clone`; the variants a stream ends with are copied
 /// exactly, anything else keeps its message.
 fn replay(e: &FinanceError) -> FinanceError {
+    let attributed = |error: FinanceError, provider: Option<Provider>| match provider {
+        Some(p) => error.with_provider(p),
+        None => error,
+    };
     match e {
-        FinanceError::Stream { kind, context } => FinanceError::Stream {
-            kind: *kind,
-            context: context.clone(),
-        },
-        FinanceError::AuthenticationFailed { provider, context } => {
-            FinanceError::AuthenticationFailed {
-                provider: *provider,
-                context: context.clone(),
-            }
+        FinanceError::Stream { kind, context } => FinanceError::stream(*kind, context.clone()),
+        FinanceError::AuthenticationFailed { provider, context } => attributed(
+            FinanceError::authentication_failed(context.clone()),
+            *provider,
+        ),
+        FinanceError::NotEntitled { provider, context } => {
+            attributed(FinanceError::not_entitled(context.clone()), *provider)
         }
-        FinanceError::NotEntitled { provider, context } => FinanceError::NotEntitled {
-            provider: *provider,
-            context: context.clone(),
-        },
         FinanceError::ProviderNotConfigured { provider, env_var } => {
-            FinanceError::ProviderNotConfigured {
-                provider: *provider,
-                env_var: env_var.clone(),
-            }
+            FinanceError::provider_not_configured(*provider, env_var.clone())
         }
-        other => FinanceError::Stream {
-            kind: StreamErrorKind::Closed,
-            context: other.to_string(),
-        },
+        other => FinanceError::stream(StreamErrorKind::Closed, other.to_string()),
     }
 }

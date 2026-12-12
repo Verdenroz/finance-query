@@ -1036,10 +1036,7 @@ mod stream_hub_tests {
         let mut client = hub.resubscribe().await.unwrap();
         let upstream = futures_util::stream::iter(vec![
             Ok(PriceUpdate::default()),
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "gave up".into(),
-            }),
+            Err(FinanceError::stream(StreamErrorKind::Connect, "gave up")),
         ]);
 
         pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
@@ -1057,10 +1054,7 @@ mod stream_hub_tests {
         let _ = hub
             .subscribe_symbols_via(&symbols(&["NVDA"]), |wanted| async move {
                 *seen.lock().unwrap() = wanted;
-                Err(FinanceError::Stream {
-                    kind: StreamErrorKind::Connect,
-                    context: "refused".into(),
-                })
+                Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
             })
             .await;
         let mut requested = requested.lock().unwrap().clone();

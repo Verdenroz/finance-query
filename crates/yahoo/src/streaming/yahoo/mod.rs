@@ -136,7 +136,7 @@ async fn connect_and_stream(
                             .map(|f| f.reason.to_string())
                             .filter(|reason| !reason.is_empty())
                             .unwrap_or_else(|| "server closed the stream".to_string());
-                        return Err(FinanceError::Stream { kind: StreamErrorKind::Closed, context });
+                        return Err(FinanceError::stream(StreamErrorKind::Closed, context));
                     }
                     Ok(Message::Ping(data)) => {
                         let _ = write.send(Message::Pong(data)).await;

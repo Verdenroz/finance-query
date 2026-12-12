@@ -622,10 +622,10 @@ mod tests {
     async fn stream_adapter_passes_the_terminal_error_through() {
         let updates = futures::stream::iter(vec![
             Ok(tick("AAPL", 149.0)),
-            Err(FinanceError::Stream {
-                kind: crate::error::StreamErrorKind::Closed,
-                context: "gone".into(),
-            }),
+            Err(FinanceError::stream(
+                crate::error::StreamErrorKind::Closed,
+                "gone",
+            )),
         ]);
 
         let items: Vec<Result<AlertEvent>> = updates

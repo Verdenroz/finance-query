@@ -267,10 +267,10 @@ where
                         e,
                         max
                     );
-                    return Err(FinanceError::Stream {
-                        kind: StreamErrorKind::Connect,
-                        context: format!("gave up after {max} reconnect attempts: {e}"),
-                    });
+                    return Err(FinanceError::stream(
+                        StreamErrorKind::Connect,
+                        format!("gave up after {max} reconnect attempts: {e}"),
+                    ));
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
                 error!(target: log_target!(),
@@ -705,10 +705,7 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
             let _ = broadcast_tx.send(PriceUpdate::default());
             ready.permanent();
-            Err(FinanceError::AuthenticationFailed {
-                provider: None,
-                context: "key revoked".to_string(),
-            })
+            Err(FinanceError::authentication_failed("key revoked"))
         }
     }
 
