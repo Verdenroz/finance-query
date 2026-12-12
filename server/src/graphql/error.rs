@@ -224,6 +224,7 @@ mod tests {
     #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
         let timeout = FinanceError::Timeout {
+            provider: None,
             timeout: std::time::Duration::from_millis(5),
         };
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));

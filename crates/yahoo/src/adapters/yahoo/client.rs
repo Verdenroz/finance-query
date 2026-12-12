@@ -93,6 +93,7 @@ impl YahooClient {
     fn map_auth_status(status: u16, body: &str) -> FinanceError {
         if status == 401 || body_blames_the_crumb(body) {
             FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Yahoo),
                 context: format!("HTTP {status}"),
             }
         } else {
@@ -113,6 +114,7 @@ impl YahooClient {
             // `AuthenticationFailed` so the shared session refreshes instead of
             // failing every later caller on it.
             401 | 403 => FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Yahoo),
                 context: format!("HTTP {status}"),
             },
             400 => FinanceError::InvalidParameter {
@@ -123,8 +125,12 @@ impl YahooClient {
                 symbol: None,
                 context: "HTTP 404 Not Found".to_string(),
             },
-            429 => FinanceError::RateLimited { retry_after: None },
+            429 => FinanceError::RateLimited {
+                provider: Some(Provider::Yahoo),
+                retry_after: None,
+            },
             status if status >= 500 => FinanceError::Server {
+                provider: Some(Provider::Yahoo),
                 status,
                 context: format!("HTTP {}", status),
             },
@@ -139,6 +145,7 @@ impl YahooClient {
     fn map_request_error(&self, e: reqwest::Error) -> FinanceError {
         if e.is_timeout() {
             FinanceError::Timeout {
+                provider: Some(Provider::Yahoo),
                 timeout: self.config.timeout,
             }
         } else {

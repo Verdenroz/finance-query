@@ -172,6 +172,7 @@ impl EdgarClient {
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
             403 => FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Edgar),
                 context: format!(
                     "EDGAR returned 403 Forbidden for {}. Ensure User-Agent includes a valid contact email.",
                     url
@@ -182,9 +183,11 @@ impl EdgarClient {
                 context: format!("EDGAR resource not found: {}", url),
             },
             429 => FinanceError::RateLimited {
+                provider: Some(Provider::Edgar),
                 retry_after: Some(Duration::from_secs(1)),
             },
             status @ 500.. => FinanceError::Server {
+                provider: Some(Provider::Edgar),
                 status,
                 context: format!("EDGAR server error for {}", url),
             },

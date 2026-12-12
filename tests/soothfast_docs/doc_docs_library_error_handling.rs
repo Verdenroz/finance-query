@@ -9,10 +9,10 @@ fn doc_block_line_45() {
     use finance_query::FinanceError;
     use std::time::Duration;
 
-    let error = FinanceError::RateLimited { retry_after: Some(Duration::from_secs(2)) };
+    let error = FinanceError::RateLimited { provider: None, retry_after: Some(Duration::from_secs(2)) };
 
     match &error {
-        FinanceError::RateLimited { retry_after } => {
+        FinanceError::RateLimited { retry_after, .. } => {
             if let Some(delay) = retry_after {
                 // In async code, back off before retrying:
                 // tokio::time::sleep(*delay).await;

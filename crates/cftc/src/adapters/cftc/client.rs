@@ -81,7 +81,10 @@ impl CftcClient {
         // Checked before the body: a throttled response carries no useful
         // explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return FinanceError::RateLimited { retry_after: None };
+            return FinanceError::RateLimited {
+                provider: Some(Provider::Cftc),
+                retry_after: None,
+            };
         }
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message

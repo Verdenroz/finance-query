@@ -88,18 +88,23 @@ impl AlphaVantageClient {
             && note.contains("call frequency")
         {
             return Err(FinanceError::RateLimited {
+                provider: Some(Provider::AlphaVantage),
                 retry_after: Some(Duration::from_secs(60)),
             });
         }
         if let Some(info) = json.get("Information").and_then(|v| v.as_str()) {
             if info.contains("rate limit") || info.contains("API call frequency") {
                 return Err(FinanceError::RateLimited {
+                    provider: Some(Provider::AlphaVantage),
                     retry_after: Some(Duration::from_secs(60)),
                 });
             }
             let info = redact_key(info, api_key);
             if is_auth_error(&info.to_ascii_lowercase()) {
-                return Err(FinanceError::AuthenticationFailed { context: info });
+                return Err(FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::AlphaVantage),
+                    context: info,
+                });
             }
             return Err(FinanceError::Provider {
                 provider: Provider::AlphaVantage,
@@ -117,11 +122,11 @@ impl AlphaVantageClient {
         match status {
             StatusCode::OK => Ok(()),
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                Err(FinanceError::AuthenticationFailed {
+                Err(FinanceError::AuthenticationFailed { provider: Some(Provider::AlphaVantage),
                     context: "Alpha Vantage API key invalid or missing. Call alphavantage::init(key) first.".to_string(),
                 })
             }
-            StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
+            StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited { provider: Some(Provider::AlphaVantage),
                 retry_after: Some(Duration::from_secs(60)),
             }),
             s => Err(FinanceError::ExternalApi {

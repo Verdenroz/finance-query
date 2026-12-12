@@ -85,7 +85,7 @@ fn doc_block_line_99() {
         async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
             let options = ProviderOptions::current(self.id());
             let Some(key) = options.api_key else {
-                return Err(FinanceError::AuthenticationFailed {
+                return Err(FinanceError::AuthenticationFailed { provider: None,
                     context: "the desk needs an API key".to_string(),
                 });
             };

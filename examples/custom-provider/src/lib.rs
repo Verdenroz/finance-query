@@ -120,6 +120,7 @@ impl ForexProvider for RateDesk {
         let options = ProviderOptions::current(self.id());
         if options.api_key.is_none() {
             return Err(FinanceError::AuthenticationFailed {
+                provider: Some(self.id()),
                 context: "the rate desk needs an API key".to_string(),
             });
         }

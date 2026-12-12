@@ -104,9 +104,11 @@ impl FmpClient {
         match status {
             StatusCode::OK => Ok(()),
             StatusCode::UNAUTHORIZED => Err(FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Fmp),
                 context: "FMP API key invalid or missing. Call fmp::init(key) first.".to_string(),
             }),
             StatusCode::FORBIDDEN => Err(FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Fmp),
                 context: "FMP access denied for this endpoint (HTTP 403)".into(),
             }),
             StatusCode::NOT_FOUND => Err(FinanceError::SymbolNotFound {
@@ -115,6 +117,7 @@ impl FmpClient {
             }),
             StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
             s if s.is_server_error() => Err(FinanceError::Server {
+                provider: Some(Provider::Fmp),
                 status: s.as_u16(),
                 context: "FMP server error".to_string(),
             }),
@@ -130,7 +133,10 @@ impl FmpClient {
         if let Some(msg) = &env.error_message {
             let msg = redact_key(msg, api_key);
             if is_auth_error(&msg.to_ascii_lowercase()) {
-                return Err(FinanceError::AuthenticationFailed { context: msg });
+                return Err(FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::Fmp),
+                    context: msg,
+                });
             }
             return Err(FinanceError::InvalidParameter {
                 param: "request".to_string(),
@@ -247,7 +253,7 @@ mod tests {
             .await;
         assert!(matches!(
             plain,
-            Err(FinanceError::Timeout { timeout }) if timeout == Duration::from_millis(200)
+            Err(FinanceError::Timeout { timeout, .. }) if timeout == Duration::from_millis(200)
         ));
 
         let slow = ResponseLimits::slow(64, Duration::from_secs(5));

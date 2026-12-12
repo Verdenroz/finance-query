@@ -116,6 +116,7 @@ impl ForexProvider for Desk {
         let options = ProviderOptions::current(self.id());
         let Some(key) = options.api_key else {
             return Err(FinanceError::AuthenticationFailed {
+                provider: Some(self.id()),
                 context: "the desk needs an API key".to_string(),
             });
         };

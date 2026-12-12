@@ -172,8 +172,8 @@ impl Matrix {
                 Err(problem) => self.fail(name, &problem),
             },
             Err(
-                FinanceError::AuthenticationFailed { ref context }
-                | FinanceError::NotEntitled { ref context },
+                FinanceError::AuthenticationFailed { ref context, .. }
+                | FinanceError::NotEntitled { ref context, .. },
             ) if allow_plan_gap && is_plan_gap(context) => {
                 self.plan_limited += 1;
                 println!("plan-limited: {name}");
@@ -977,7 +977,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
                     Err(_) => m.fail("websocket_stocks", "subscription timed out"),
                 }
             }
-            Err(FinanceError::AuthenticationFailed { ref context }) if is_plan_gap(context) => {
+            Err(FinanceError::AuthenticationFailed { ref context, .. }) if is_plan_gap(context) => {
                 m.plan_limited += 1;
                 println!("plan-limited: websocket_stocks");
             }

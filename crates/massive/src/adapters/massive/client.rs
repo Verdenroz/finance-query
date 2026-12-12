@@ -31,9 +31,15 @@ const MISSING_KEY: &str = "Massive API key invalid or missing. Call massive::ini
 fn refusal(message: String) -> FinanceError {
     let lower = message.to_ascii_lowercase();
     if lower.contains("entitled") || lower.contains("plan") {
-        FinanceError::NotEntitled { context: message }
+        FinanceError::NotEntitled {
+            provider: Some(Provider::Massive),
+            context: message,
+        }
     } else {
-        FinanceError::AuthenticationFailed { context: message }
+        FinanceError::AuthenticationFailed {
+            provider: Some(Provider::Massive),
+            context: message,
+        }
     }
 }
 
@@ -223,6 +229,7 @@ impl MassiveClient {
             return Err(match message {
                 Some(message) => refusal(message),
                 None => FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::Massive),
                     context: MISSING_KEY.to_string(),
                 },
             });
@@ -240,6 +247,7 @@ impl MassiveClient {
             }),
             StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
             s if s.is_server_error() => Err(FinanceError::Server {
+                provider: Some(Provider::Massive),
                 status: s.as_u16(),
                 context: "Massive server error".to_string(),
             }),
@@ -605,8 +613,8 @@ mod tests {
             let client = &client;
             async move {
                 match client.get_raw(path, &[]).await.unwrap_err() {
-                    FinanceError::AuthenticationFailed { context }
-                    | FinanceError::NotEntitled { context } => context,
+                    FinanceError::AuthenticationFailed { context, .. }
+                    | FinanceError::NotEntitled { context, .. } => context,
                     other => panic!("{path}: unexpected {other:?}"),
                 }
             }

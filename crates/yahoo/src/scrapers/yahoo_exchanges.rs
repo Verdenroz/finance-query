@@ -25,6 +25,7 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
 
     if !response.status().is_success() {
         return Err(FinanceError::Server {
+            provider: Some(finance_query_base::Provider::Yahoo),
             status: response.status().as_u16(),
             context: "Failed to fetch exchanges page".to_string(),
         });
