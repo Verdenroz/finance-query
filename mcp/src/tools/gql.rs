@@ -538,30 +538,29 @@ pub fn build_union_selection(
 /// Map `async_graphql::Response::errors` to an `McpError`.
 ///
 /// An error with a `status` extension (set by `to_gql_error` and the resolver
-/// helpers) is a caller mistake when the status is 400 and an internal error
-/// otherwise, message passthrough either way.
+/// helpers) is a caller mistake only when its `code` is `BAD_REQUEST`: the
+/// status alone can't tell, since an upstream HTTP 400 arrives as
+/// `SERVER_ERROR` with status 400. Everything else with a status is an
+/// internal error, message passthrough either way.
 ///
 /// Errors without a `status` extension (pure GraphQL-layer: parse failure,
 /// unknown field, depth/complexity limit exceeded) are mapped to
 /// `McpError::invalid_params`.
 pub fn gql_errors_to_mcp(errors: &[async_graphql::ServerError]) -> McpError {
-    let statuses: Vec<i64> = errors
-        .iter()
-        .filter_map(|e| {
-            e.extensions
-                .as_ref()
-                .and_then(|ext| ext.get("status"))
-                .and_then(|v| serde_json::to_value(v).ok())
-                .and_then(|v| v.as_i64())
-        })
-        .collect();
+    let extension = |e: &async_graphql::ServerError, key: &str| {
+        e.extensions.as_ref().and_then(|ext| ext.get(key).cloned())
+    };
+    let caller_fault = errors.iter().all(|e| {
+        extension(e, "status").is_none()
+            || extension(e, "code") == Some(async_graphql::Value::from("BAD_REQUEST"))
+    });
     let msg: String = errors
         .iter()
         .map(|e| e.message.as_str())
         .collect::<Vec<_>>()
         .join("; ");
 
-    if statuses.is_empty() || statuses.iter().all(|s| *s == 400) {
+    if caller_fault {
         invalid_params(msg)
     } else {
         McpError::internal_error(msg, None)
@@ -662,10 +661,11 @@ mod tests {
     use super::*;
     use rmcp::model::ErrorCode;
 
-    fn server_error(message: &str, status: Option<i32>) -> async_graphql::ServerError {
+    fn server_error(message: &str, code_status: Option<(&str, i32)>) -> async_graphql::ServerError {
         let mut err = async_graphql::ServerError::new(message, None);
-        if let Some(status) = status {
+        if let Some((code, status)) = code_status {
             let mut ext = async_graphql::ErrorExtensionValues::default();
+            ext.set("code", code);
             ext.set("status", status);
             err.extensions = Some(ext);
         }
@@ -673,14 +673,20 @@ mod tests {
     }
 
     #[test]
-    fn a_400_status_is_invalid_params() {
-        let err = gql_errors_to_mcp(&[server_error("Invalid sector", Some(400))]);
+    fn a_validation_error_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("Invalid sector", Some(("BAD_REQUEST", 400)))]);
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
     }
 
     #[test]
-    fn a_non_400_status_is_an_internal_error() {
-        let err = gql_errors_to_mcp(&[server_error("upstream down", Some(502))]);
+    fn an_upstream_400_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream", Some(("SERVER_ERROR", 400)))]);
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+    }
+
+    #[test]
+    fn a_non_validation_status_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream down", Some(("BAD_GATEWAY", 502)))]);
         assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
     }
 
