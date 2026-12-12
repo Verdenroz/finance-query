@@ -8,7 +8,7 @@ This crate is not meant to be used directly. Enable the `dataframe` feature in `
 
 ```toml
 [dependencies]
-finance-query = { version = "2.0", features = ["dataframe"] }
+finance-query = { version = "4", features = ["dataframe"] }
 ```
 
 ## What It Provides

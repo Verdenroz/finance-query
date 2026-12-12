@@ -48,7 +48,7 @@ Yahoo Finance is always available with no configuration. Most other providers ar
 
 ```toml
 [dependencies]
-finance-query = { version = "3", features = ["massive", "fmp"] }
+finance-query = { version = "4", features = ["massive", "fmp"] }
 ```
 
 ## Provider Initialization

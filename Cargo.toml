@@ -3,7 +3,7 @@ members = ["crates/*", "docs", "server", "mcp"]
 resolver = "2"
 
 [workspace.package]
-version = "3.4.0"
+version = "4.0.0"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Harvey Tseng <harveytseng2@gmail.com>"]
@@ -13,32 +13,32 @@ homepage = "https://github.com/Verdenroz/finance-query"
 
 # Internal crates are pinned with `=` so the facade can never resolve two copies.
 [workspace.dependencies]
-finance-query = { version = "=3.4.0", path = "." }
-finance-query-types = { version = "=3.4.0", path = "crates/types" }
-finance-query-base = { version = "=3.4.0", path = "crates/base" }
-finance-query-derive = { version = "=3.4.0", path = "crates/derive" }
-finance-query-backtesting = { version = "=3.4.0", path = "crates/backtesting" }
-finance-query-alphavantage = { version = "=3.4.0", path = "crates/alphavantage" }
-finance-query-massive = { version = "=3.4.0", path = "crates/massive" }
-finance-query-fmp = { version = "=3.4.0", path = "crates/fmp" }
-finance-query-coingecko = { version = "=3.4.0", path = "crates/coingecko" }
-finance-query-fred = { version = "=3.4.0", path = "crates/fred" }
-finance-query-yahoo = { version = "=3.4.0", path = "crates/yahoo" }
-finance-query-edgar = { version = "=3.4.0", path = "crates/edgar" }
-finance-query-worldbank = { version = "=3.4.0", path = "crates/worldbank" }
-finance-query-fiscaldata = { version = "=3.4.0", path = "crates/fiscaldata" }
-finance-query-bls = { version = "=3.4.0", path = "crates/bls" }
-finance-query-frankfurter = { version = "=3.4.0", path = "crates/frankfurter" }
-finance-query-binance = { version = "=3.4.0", path = "crates/binance" }
-finance-query-kraken = { version = "=3.4.0", path = "crates/kraken" }
-finance-query-finra = { version = "=3.4.0", path = "crates/finra" }
-finance-query-openfigi = { version = "=3.4.0", path = "crates/openfigi" }
-finance-query-defillama = { version = "=3.4.0", path = "crates/defillama" }
-finance-query-gdelt = { version = "=3.4.0", path = "crates/gdelt" }
-finance-query-cftc = { version = "=3.4.0", path = "crates/cftc" }
-finance-query-nasdaq = { version = "=3.4.0", path = "crates/nasdaq" }
-finance-query-wikipedia = { version = "=3.4.0", path = "crates/wikipedia" }
-finance-query-congress = { version = "=3.4.0", path = "crates/congress" }
+finance-query = { version = "=4.0.0", path = "." }
+finance-query-types = { version = "=4.0.0", path = "crates/types" }
+finance-query-base = { version = "=4.0.0", path = "crates/base" }
+finance-query-derive = { version = "=4.0.0", path = "crates/derive" }
+finance-query-backtesting = { version = "=4.0.0", path = "crates/backtesting" }
+finance-query-alphavantage = { version = "=4.0.0", path = "crates/alphavantage" }
+finance-query-massive = { version = "=4.0.0", path = "crates/massive" }
+finance-query-fmp = { version = "=4.0.0", path = "crates/fmp" }
+finance-query-coingecko = { version = "=4.0.0", path = "crates/coingecko" }
+finance-query-fred = { version = "=4.0.0", path = "crates/fred" }
+finance-query-yahoo = { version = "=4.0.0", path = "crates/yahoo" }
+finance-query-edgar = { version = "=4.0.0", path = "crates/edgar" }
+finance-query-worldbank = { version = "=4.0.0", path = "crates/worldbank" }
+finance-query-fiscaldata = { version = "=4.0.0", path = "crates/fiscaldata" }
+finance-query-bls = { version = "=4.0.0", path = "crates/bls" }
+finance-query-frankfurter = { version = "=4.0.0", path = "crates/frankfurter" }
+finance-query-binance = { version = "=4.0.0", path = "crates/binance" }
+finance-query-kraken = { version = "=4.0.0", path = "crates/kraken" }
+finance-query-finra = { version = "=4.0.0", path = "crates/finra" }
+finance-query-openfigi = { version = "=4.0.0", path = "crates/openfigi" }
+finance-query-defillama = { version = "=4.0.0", path = "crates/defillama" }
+finance-query-gdelt = { version = "=4.0.0", path = "crates/gdelt" }
+finance-query-cftc = { version = "=4.0.0", path = "crates/cftc" }
+finance-query-nasdaq = { version = "=4.0.0", path = "crates/nasdaq" }
+finance-query-wikipedia = { version = "=4.0.0", path = "crates/wikipedia" }
+finance-query-congress = { version = "=4.0.0", path = "crates/congress" }
 reqwest = "0.13"
 tokio = "1"
 serde = "1"

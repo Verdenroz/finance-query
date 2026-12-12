@@ -9,7 +9,7 @@ Add `finance-query` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-finance-query = "3"
+finance-query = "4"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -17,7 +17,7 @@ tokio = { version = "1", features = ["full"] }
 
 ```toml
 [dependencies]
-finance-query = { version = "3", features = ["dataframe", "backtesting"] }
+finance-query = { version = "4", features = ["dataframe", "backtesting"] }
 ```
 
 | Feature | Description |

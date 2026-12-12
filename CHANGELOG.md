@@ -5,14 +5,439 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v3.4.0)
+## [4.0.0] - 2026-12-06
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The library is split into a facade and 25 crates under `crates/`:
+`finance-query-types`, `finance-query-base`, `finance-query-backtesting`,
+`finance-query-derive` and one crate per provider, Yahoo, EDGAR and FRED
+included. `finance-query` re-exports them, so a dependency on
+`finance-query` alone still works. The provider traits are a public
+contract: implement `ProviderCore` and the capability traits you serve,
+register the adapter with `Providers::builder().with_adapter(..)`, and it
+routes like a built-in provider. Every provider feature and module is named
+after its provider: Polygon.io is `massive`, its current name, and `crypto`
+and `defi` are `coingecko` and `defillama`. Serialized JSON uses camelCase
+field names on every model. DataFrames are reworked so a frame
+means the same thing whichever provider or feature set produced it: time
+columns are typed, closed sets are `Enum` columns, per-symbol frames carry a
+`symbol` key, and statement metrics use one snake_case vocabulary. Units
+follow one rule: a name containing `pct` or `percent` holds percent points
+(`15.0` is 15%), and a name without it holds a fraction. Volumes are `f64`
+everywhere, streaming prices are `f64`, and backtest outputs are fractions
+with renamed fields. Polars moves to 0.55. REST, GraphQL and MCP follow the
+library names.
+
+### ⬆️ Upgrade notes
+
+Most changes are compile errors or renamed columns, so the compiler or a
+failing column lookup finds them. The value changes that do not fail to
+compile are the percent and fraction ones; check those by hand.
+
+**Crates and build**
+
+- Keep depending on `finance-query` alone. A crate that depended on
+  `finance-query-derive` directly keeps the same package name. The other 24
+  crates, including `finance-query-types` and `finance-query-backtesting`,
+  are new on crates.io and are not meant to be depended on directly.
+- Three features are renamed, and the modules follow (#989, #990):
+
+| 3.4 | 4.0 |
+|---|---|
+| feature `polygon`, `finance_query::polygon`, `Provider::Polygon` | `massive`, `finance_query::massive`, `Provider::Massive` |
+| feature `crypto`, `finance_query::crypto` | `coingecko`, `finance_query::coingecko` |
+| feature `defi`, `finance_query::defi` | `defillama`, `finance_query::defillama` |
+
+  `polygon` remains as an alias of the `massive` feature; `crypto` and
+  `defi` are removed. The provider id serializes as `massive`, and
+  `"polygon"` is still read on input. The key is read from
+  `MASSIVE_API_KEY`, then `POLYGON_API_KEY`. The routed crypto handle (`Providers::crypto()`,
+  `Capability::CRYPTO`, `CryptoQuote`) keeps its name.
+- The MCP server moved from `finance-query-mcp/` to `mcp/`. A local `.env`
+  for it now lives at `mcp/.env`.
+- polars is re-exported, so a project that depends on polars directly moves
+  to 0.55 (`polars = { version = "0.55", ... }`). A lazy `collect()` now
+  works inside `#[tokio::main]` because the `streaming` feature is on; on a
+  `current_thread` runtime such as `#[tokio::test]`, run it in
+  `spawn_blocking` (#772).
+- Every crate declares `rust-version = "1.95"`, the floor the polars
+  dependency tree sets.
+- Provider-specific functions left the crate root for their provider's
+  module, and EDGAR takes one options value (#986):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance_query::analyst_estimates`, `analyst_recommendations`, `insider_trading` | `finance_query::fmp::` the same names |
+| `finance_query::earnings_calendar`, `ipo_calendar` | `finance_query::alphavantage::` the same names |
+| `finance_query::symbol_sentiment(symbol)` | `ticker.symbol_sentiment()` |
+| `edgar::init_with_config(email, app, timeout)`, `edgar::init_with_rate(..)` | `edgar::init_with(EdgarOptions::new(email).app_name(app).timeout(timeout))` |
+
+- `Providers::from_set`, `from_set_with_lang`, `provider_set`,
+  `ProviderSet`, `Routes` and `Route` are hidden and carry no semver
+  guarantee. Build with `Providers::builder()` and its `route`,
+  `route_with` and `with_adapter` methods, and read health from
+  `Providers::health` (#982).
+
+**Constructing models**
+
+- Build `#[non_exhaustive]` models with `finance_query::init!`, which takes
+  struct-literal syntax and works from any crate. It requires every field,
+  like a struct literal; write `..Default::default()` or another base to
+  leave fields out (#806, #812).
+
+```rust
+let q = init!(ForexQuote { symbol, bid, ..Default::default() });
+```
+
+- More models are `#[non_exhaustive]`: 67 response structs in the corporate,
+  fundamentals, discovery, options and market models (`Options`,
+  `ScreenerQuote`, `FinancialStatement` and the earnings, holder, filing and
+  transcript types among them), `IndicatorsSummary` with its ten `*Data`
+  structs, `IndicatorError`, and `PriceUpdate`. Replace a struct literal
+  with `init!`. `IndicatorsSummary` and the `*Data` structs take the base
+  form, `init!(MacdData { macd, ..Default::default() })` (#950, #951).
+- `Interval`, `TimeRange`, `Frequency`, `StatementType`, `ValueFormat` and
+  the nine indicator result structs (`MacdResult`, `BollingerBands` and the
+  rest) are `#[non_exhaustive]` too: add a wildcard arm to a `match`, and
+  get indicator results from the indicator functions (#985).
+- Four `Operation` variants are renamed: `IndicesQuote` and
+  `CommoditiesQuote` are `IndexQuote` and `CommodityQuote`,
+  `GradingHistory` is `GradingActions` and `Recommendations` is
+  `SimilarSymbols`. A set whose `ECONOMIC` route returns release dates from
+  a provider other than FRED now uses that provider's dates (#807, #986).
+
+- Enums an upstream can extend are `#[non_exhaustive]`:
+  `streaming::QuoteType`, `streaming::MarketHoursType`, `LookupType`,
+  `StreamCommand`, `EnsembleMode` and `ScreenerQuoteType`. A `match` on one
+  needs a wildcard arm (#956).
+
+**Types**
+
+- `Candle.volume` and `StrategyContext::volume()` are `f64`, as are volume,
+  open interest and bid/ask size on `Price`, `SummaryDetail`, `Quote`,
+  `ScreenerQuote`, `ChartMeta`, `OptionContract` and `FuturesQuote`. Sum
+  into an `f64`. JSON volume serializes as `1234.0`, and the GraphQL
+  `volume` fields are `Float` (#808, #904).
+- `PriceUpdate` and `AlertEvent` price fields are `f64`. Yahoo's `f32` values
+  are widened by their shortest decimal form, so `189.98` stays `189.98`
+  (#740).
+- `FormattedValue.fmt` and `long_fmt` are `Option<Box<str>>`. Read them with
+  `value.fmt.as_deref()` (#751).
+- The `QuoteSummaryResponse` modules are `Option<Box<T>>`. Read them with
+  `response.price.as_deref()`; a `match` on `Some(price)` binds a `Box`
+  (#904).
+- Eight `summaryDetail` fields that were `serde_json::Value` are `f64`, and
+  four date fields on `SummaryDetail` and `DefaultKeyStatistics` are typed.
+  With `Raw` or `Pretty` formatting those four serialize as a bare integer or
+  the `fmt` string, not Yahoo's `{raw, fmt}` object. `QuarterlyEarnings`
+  `difference` and `surprise_pct` are `f64` (#762, #904).
+- `FinancialStatement.statement_type` and `frequency` are the `StatementType`
+  and `Frequency` enums, not `String`; compare with
+  `StatementType::Income` (#903).
+- Batch response fields and `BatchQuotesAs` are `finance_query::SymbolMap`
+  in the order the symbols were requested, instead of `HashMap`. Its
+  `remove` keeps the order. `FinancialStatement.statement`,
+  `CompanyFacts` maps and backtest `by_year` and `by_month` are `BTreeMap`.
+  `PortfolioResult.symbols` and `AllocationSnapshot.positions` are
+  `IndexMap` (#745, #903).
+- `Market::grouped_daily`, `crypto_grouped_daily` and `forex_grouped_daily`
+  return `GroupedBars`, which derefs to the old `Vec<(String, Candle)>` and
+  adds `to_dataframe()` (#900).
+- `TreasuryYield.date` is `YYYY-MM-DD`, and `fred::treasury_yields` returns
+  rows oldest first, so the latest row is `yields.last()`. REST follows the
+  library; GraphQL and MCP stay newest first (#759).
+- The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
+  `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
+  in percent points (#904).
+
+- The screener enum `QuoteType` is `ScreenerQuoteType`, so it no longer
+  shares a name with `streaming::QuoteType`. Its wire strings are unchanged
+  (#956).
+- `finance::Period` is removed. `fmp::analyst_estimates` takes `Frequency`:
+  `Period::Quarter` becomes `Frequency::Quarterly` (#956).
+- `News.published_at` is `Option<i64>` in epoch seconds, where it was a
+  chrono `DateTime<Utc>`. The frame column is still a datetime (#956).
+- Fields that carried Yahoo's auto-cased names use the names their frame
+  columns already had. REST, GraphQL and MCP keys are the camelCase forms
+  (`averageDailyVolume10d`, `gmtOffsetMs`, `sectorDisplay`), with no
+  aliases on output; Yahoo's keys are still read on input (#957):
+
+| 3.4 | 4.0 |
+|---|---|
+| `average_daily_volume10_day`, `average_daily_volume3_month` | `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `average_volume10days` | `average_volume_10d` |
+| `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
+| `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `sector_disp`, `industry_disp`, `exch_disp`, `type_disp` | `sector_display`, `industry_display`, `exchange_display`, `type_display` |
+| `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
+| `volume24_hr`, `beta3_year` | `volume_24h`, `beta_3y` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `up_last7days`, `up_last30days`, `down_last7_days`, `down_last30days`, `down_last90days` | `up_last_7d`, `up_last_30d`, `down_last_7d`, `down_last_30d`, `down_last_90d` |
+
+- `quote_type`, `market_state` and `recommendation_key` are the enums
+  `QuoteType`, `MarketState` and `RecommendationKey` where they were
+  strings, on `Quote`, `Price`, `QuoteTypeData`, `FinancialData`,
+  `MarketSummaryQuote` and the search, lookup and screener quotes. Compare
+  with `Some(QuoteType::Etf)`, and use `as_str()` for Yahoo's text. A value
+  the library does not know reads as `Unknown`. The frame columns are
+  `Enum` columns with lowercase values (`mutual_fund`, `strong_buy`).
+  `streaming::QuoteType` is the same type, so stream JSON now spells
+  `MUTUALFUND`, `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` without the
+  underscore, as REST does (#960).
+
+- `FromStr` on the library's enums returns `ParseEnumError`, which names
+  the enum and the rejected input, where the error was `()`. `QuoteType`,
+  `MarketHoursType` and `OptionType` no longer implement `From<i32>`
+  (#985).
+- There is one `AssetClass`. `AssetClass::Fx` is `AssetClass::Forex`, and
+  it reads `"forex"` where it read `"fx"` in JSON, `as_str` and frames
+  (#985).
+- More closed sets are enums where they were `Option<String>`; JSON keeps
+  the filed spelling (#988):
+
+| Field | 4.0 type |
+|---|---|
+| `InsiderTrade.transaction_code`, `acquired_disposed` | `TransactionCode`, `AcquiredDisposed` |
+| `InstitutionalHolding.share_type`, `put_call` | `ShareType`, `OptionType` |
+| `CongressionalTrade.trade_type` | `TradeType` |
+| `EconomicSeries.frequency` | `SeriesFrequency` (Alpha Vantage's `annual` reads `Annual`) |
+| `TreasuryAuction.security_type`, `UpcomingAuction.security_type` | `TreasurySecurityType` |
+| `MarketSnapshot.market_status` | `market_state: Option<MarketState>` |
+
+- `TreasuryAuctionQuery::security_type(&str)` is
+  `security_types([TreasurySecurityType::Bill])`. `TreasuryAuction.int_rate`
+  is `interest_rate`, and `offering_amt` is `offering_amount` on both
+  auction types (#988).
+- `CoinQuote` renames `current_price`, `price_change_percentage_24h` and
+  `total_volume` to `price`, `change_percent_24h` and `volume_24h`.
+  `GlobalCryptoStats.market_cap_change_percentage_24h_usd` is
+  `market_cap_change_percent_24h_usd` (#988).
+- Share counts are `Option<i64>`: `ShareFloat.float_shares` and
+  `shares_outstanding` (was `outstanding_shares`), and
+  `SymbolDetails.shares_outstanding` (#988).
+- Massive bar and forex quote timestamps are epoch seconds, like every
+  other provider's, where they were milliseconds. `StockBar.timestamp_ms`
+  and stream timestamps stay milliseconds (#737).
+
+**Serialized JSON**
+
+- Every public model serializes its field names in camelCase. Models that
+  serialized their Rust names (`CompanyProfile`, `CryptoQuote`, the
+  filings, economic, auction and provider models) change:
+  `market_cap` is `marketCap`, `change_percent_24h` is `changePercent24h`.
+  There is no snake_case fallback on read, so JSON you stored from these
+  models, saved page cursors included, must be refetched or rewritten.
+  Enum values and DataFrame column names do not change (#991, #993).
+- EDGAR full-text search hits serialize `index`, `id`, `score` and `source`
+  where they kept the wire's underscore keys.
+  `TopHoldings.sector_weightings` deserializes from one flat object only
+  (#993).
+- REST and GraphQL responses already used camelCase and do not change.
+
+**Streaming**
+
+- `subscribe()` and a stream builder's `build()` connect before returning,
+  so an invalid URL, a TLS failure or a rejected key is an `Err` there
+  instead of a stream that ends at once. The first connect retries up to
+  three times within 30 seconds (#731).
+
+- `PriceUpdate` field renames, with the JSON keys on REST and WebSocket
+  following the struct (#924):
+
+| 3.4 | 4.0 |
+|---|---|
+| `id` | `symbol` |
+| `time` | `timestamp_ms` (`Option<i64>`; JSON `timestampMs`) |
+| `expire_date` | `expiration` (`Option<i64>`) |
+| `options_type` (field and frame column) | `option_type` |
+
+- `PriceUpdate::timestamp_ms`, `expiration`, `strike_price` and
+  `underlying_symbol` are `Option`. They were `0` or `""` when absent; the
+  last three are now left out of the JSON. Volume, size and open interest
+  fields are `f64` (were `i64`), `mini_option` is `bool` and serializes as
+  `true` or `false`, and `price_hint` is `u8` (#924).
+- `PriceUpdate::currency`, `exchange`, `short_name`, `from_currency` and
+  `last_market` are `Option<String>`, and `open_interest` is `Option<f64>`.
+  They were `""` or `0.0` when the feed left them out; the JSON keys are now
+  omitted and the GraphQL fields are nullable. A zero open interest is kept
+  as `Some(0.0)` on an option tick and is `None` on any other quote type
+  (#951).
+- GraphQL `GqlPriceUpdate.timestampMs` and `GqlResearchReport.reportDate`
+  are the new `EpochMillis` scalar, a JSON number of milliseconds since the
+  Unix epoch, where they were `Int`. A generated client needs a 64-bit
+  mapping for the scalar (#951).
+- `OptionContractUpdate` renames `contract_symbol`, `underlying` and `time`
+  to `symbol`, `underlying_symbol` and `timestamp_ms`, and its `volume` and
+  `open_interest` are `Option<f64>`. `TradeTick` and `OrderBookUpdate`
+  rename `time` to `timestamp_ms: Option<i64>`. The frame column is still
+  `timestamp` (#924).
+- `AlertCondition::VolumeAbove` holds an `f64`: write
+  `VolumeAbove(1_000.0)`. `CotObservation` open interest and position
+  fields are `Option<f64>` (#924).
+
+**Errors**
+
+- `FinanceError` variants drop the `Error` suffix and carry typed fields
+  (#926):
+
+| 3.4 | 4.0 |
+|---|---|
+| `HttpError(e)`, `JsonParseError(e)` | `Http(source)`, `Json(source)`, with boxed sources |
+| `RuntimeError(e)` | `Io(e)` |
+| `NetworkError { api }` | `Network { provider }` |
+| `ExternalApiError { api, status }` | `ExternalApi { provider, service, status }` |
+| `MacroDataError { provider, context }` | `Provider { provider, context }` |
+| `Timeout { timeout_ms }` | `Timeout { timeout }`, a `Duration` |
+| `RateLimited { retry_after: Some(secs) }` | `retry_after` is an `Option<Duration>` |
+| `ResponseStructureError`, `FeedParseError`, `IndicatorError`, `TranslationError`, `InternalError`, `ServerError` | `ResponseStructure`, `FeedParse`, `Indicator`, `Translation`, `Internal`, `Server` |
+| `ApiError(msg)`, `UnexpectedResponse(msg)` | `Provider { provider, context }` |
+| `NoProviderAvailable { operation, .. }` | `NoProviderAvailable { capability, .. }` |
+| `StreamError::ConnectionFailed(msg)` and the other `StreamError` variants | `FinanceError::Stream { kind, context }` with `StreamErrorKind::{Connect, Protocol, Closed}` |
+
+- Provider fields are the `Provider` enum where they were `String`
+  (`Option<Provider>` on `ExternalApi`), and error messages print the
+  provider id: `fred`, not `FRED`. To test an HTTP error for a timeout,
+  downcast the source:
+  `source.downcast_ref::<reqwest::Error>().is_some_and(|e| e.is_timeout())`.
+- `Ticker::client_handle` and `Tickers::client_handle` return
+  `Result<ClientHandle>`; add `?` (#926).
+- `errors` on batch responses is `SymbolMap<SymbolError>`, where the values
+  were strings. Read `error.category` and `error.message`; in JSON each
+  entry is `{"category": "not_found", "message": "..."}` (#984).
+- `ErrorCategory` gains `Provider`, which `FinanceError::Provider` reports
+  where it reported `Parsing` or `Other`. Yahoo auth failures are
+  `Provider` errors where they were `Internal`, and an invalid proxy URL is
+  `InvalidParameter` (#984).
+
+**Percent points and fractions**
+
+- Stop multiplying by 100 on these Yahoo fields, which are now percent
+  points: `EarningsSurprise.surprise_percent` from Yahoo (#747); and, in
+  `quoteSummary`, earnings history `surprise_percent`, institution and fund
+  `pct_held` and `pct_change`, major holders, key statistics
+  `held_percent_*`, `short_percent_of_float` and `shares_percent_shares_out`,
+  net share purchase activity, top holdings, fund and equity performance
+  returns, and the screener moving-average change percents. ETF holding
+  `weight` stays a fraction. REST, GraphQL and MCP change the same way
+  (#904).
+- Backtest outputs are fractions (`0.05` is 5%). Fields whose value changed
+  are renamed so old code fails to compile; multiply by 100 where you
+  printed percents (#741):
+
+| 3.4 | 4.0 |
+|---|---|
+| `total_return_pct`, `annualized_return_pct` | `total_return`, `annualized_return` |
+| `avg_trade_return_pct`, `avg_win_pct`, `avg_loss_pct` | `avg_trade_return`, `avg_win_return`, `avg_loss_return` |
+| `Trade.return_pct` | `net_return` |
+| `benchmark_return_pct`, `buy_and_hold_return_pct` | `benchmark_return`, `buy_and_hold_return` |
+| `BenchmarkMetrics.alpha` | `jensens_alpha` |
+| `MonteCarloResult.total_return` | `total_return_dist` |
+| `Position::unrealized_return_pct()` | `unrealized_return()` |
+| `max_drawdown_pct`, `EquityPoint.drawdown_pct`, `time_in_market_pct` | `max_drawdown`, `drawdown`, `time_in_market` (same value) |
+| `max_drawdown_percentage()` | removed; use `max_drawdown * 100.0` |
+| REST and GraphQL `totalReturnPct`, `annualizedReturnPct`, `avgTradeReturnPct`, `avgWinPct`, `avgLossPct`, `returnPct`, `maxDrawdownPct`, `drawdownPct`, `timeInMarketPct` | `totalReturn`, `annualizedReturn`, `avgTradeReturn`, `avgWinReturn`, `avgLossReturn`, `netReturn`, `maxDrawdown`, `drawdown`, `timeInMarket` |
+
+- Backtest inputs that held fractions under a `_pct` name are renamed `_rate`
+  or `_fraction`, with no aliases in the library, REST, GraphQL or MCP
+  (#914):
+
+| 3.4 | 4.0 |
+|---|---|
+| `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct` | `commission_rate`, `slippage_rate`, `spread_rate`, `transaction_tax_rate` |
+| `maintenance_margin_pct` | `maintenance_margin_rate` |
+| `stop_loss_pct`, `take_profit_pct`, `trailing_stop_pct` | `stop_loss_rate`, `take_profit_rate`, `trailing_stop_rate` |
+| `bracket_stop_loss_pct`, `bracket_take_profit_pct`, `bracket_trailing_stop_pct` | `bracket_stop_loss_rate`, `bracket_take_profit_rate`, `bracket_trailing_stop_rate` |
+| `trail_pct` (`TrailingStop`, `TrailingTakeProfit`) | `trail_rate` |
+| `position_size_pct` | `position_size_fraction` |
+| `PositionSizing::Atr` `risk_pct` | `risk_fraction` |
+| `PositionSizing::VolatilityTarget` `target_vol_pct` | `target_vol` |
+
+- The `StopLoss` and `TakeProfit` conditions name their field
+  `stop_loss_rate` and `take_profit_rate`, where both were `pct`. The value
+  is still a fraction (#949).
+- `five_year_avg_dividend_yield` on `SummaryDetail` and `Quote` is a
+  fraction like `dividend_yield`: `0.46` becomes `0.0046`, and its `fmt`
+  string reads `0.46%`. Yahoo sends this one field in percent points. REST,
+  GraphQL, MCP and frames carry the new value (#949).
+
+**Statements**
+
+- Statement metric keys are one snake_case vocabulary across providers, built
+  from Yahoo's names with Yahoo's signs: `TotalRevenue` and `totalRevenue`
+  become `total_revenue`. This reaches the library, `/v2/financials`,
+  GraphQL, MCP and the SDKs, and the `metrics` filter matches exactly, so
+  `?metrics=TotalRevenue,NetIncome` becomes
+  `?metrics=total_revenue,net_income`. Keys with no shared name keep the
+  provider's name in snake_case (#784).
+- Statement frames name metrics in snake_case and type `date` as `Date`
+  (#758).
+
+**DataFrames**
+
+- Time columns are typed. Epoch `i64` and string date columns become `Date`
+  or `Datetime(us, UTC)` across quotes, charts, dividends, splits, backtest
+  equity and trades, streams, filings, economic, corporate and discovery
+  frames. Filter with a typed literal (#759, #762, #764):
+
+```rust
+let cutoff = lit((Utc::now() - Duration::days(30)).timestamp_micros())
+    .cast(DataType::Datetime(TimeUnit::Microseconds, Some(TimeZone::UTC)));
+df.lazy().filter(col("timestamp").gt_eq(cutoff));
+```
+
+- Closed sets are `Enum` columns with lowercase snake_case values (`call`,
+  `long`, `mutual_fund`, `quarterly`) instead of strings in each frame's own
+  spelling. Cast to `String` to read them as text. Provider columns are
+  `Categorical`. Frames no longer change shape with Cargo features:
+  `CalendarEvent` always has `name` and `series_id`, and news frames always
+  have the sentiment columns, null when the feature is off (#903).
+- Chart and options frames lead with a `symbol` column, and daily or longer
+  chart frames add an exchange-local `date` next to the UTC `timestamp`.
+  Option-only and crypto-only stream columns are null for other quote
+  types (#900).
+- Stream frames: `id` and `contract_symbol` are `symbol`, `time` is
+  `timestamp`, `underlying` is `underlying_symbol`, `expire_date` is an
+  `expiration` `Date`, and size and volume columns are `f64`. Alert frames
+  lead with `symbol`, drop `update_id`, and `update_time` is
+  `update_timestamp` (#900).
+- Column renames (#779, #904):
+
+| 3.4 | 4.0 |
+|---|---|
+| `timestamp_ms` (`StockBar`) | `timestamp` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `date` on yearly and quarterly financials and earnings | `year`, `quarter` |
+| `earnings_earnings_*`, `aroon_aroon_*` | `earnings_*`, `aroon_*` |
+| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `bull_power`, `bear_power` |
+| `week_52_change`, `sand_p_52_week_change` | `fifty_two_week_change_percent`, `sp500_fifty_two_week_change_percent` |
+| `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
+| `address1` to `address3`, `sector_disp`, `industry_disp`, `volume24_hr` | `address_line1` to `address_line3`, `sector_display`, `industry_display`, `volume_24h` |
+
+  `SecFiling.epoch_date` is gone from the frame.
+- `SparkData` frames order their columns `close`, `timestamp`, `symbol`.
+  Select by name, not position (#798).
+- Batch frames follow the requested symbol order instead of sorting by
+  symbol (#745).
+
+**REST, GraphQL and MCP**
+
+- Each rename and unit change above applies to the matching route, field and
+  tool parameter on all three surfaces, without aliases.
+- The provider id in responses is `massive` where it was `polygon`. A
+  `provider` parameter accepts both.
+- Crypto and auction keys follow the library: `currentPrice`,
+  `priceChangePercentage24H` and `totalVolume` are `price`,
+  `changePercent24h` and `volume24h`; `intRate` and `offeringAmt` are
+  `interestRate` and `offeringAmount` (#988).
+- The MCP `run_backtest` tool returns its metrics, trades and equity points
+  with camelCase keys (#991).
+- Cached statements are keyed `financials-v2`, so none are served under the
+  old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
