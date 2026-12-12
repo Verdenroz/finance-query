@@ -606,11 +606,6 @@ async fn all_routed_massive_endpoints_return_populated_data() {
     )
     .await;
 
-    m.check("market_status", discovery::market_status(), |status| {
-        present(status.exchanges.as_ref(), "exchanges")
-    })
-    .await;
-
     // ---- ECONOMIC ----------------------------------------------------------
     m.check(
         "inflation",

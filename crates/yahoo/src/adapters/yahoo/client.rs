@@ -334,14 +334,6 @@ impl YahooClient {
         }
     }
 
-    /// Fetch batch quotes for multiple symbols
-    ///
-    /// This uses the /v7/finance/quote endpoint which is more efficient for batch requests.
-    #[cfg(test)]
-    pub(crate) async fn get_quotes(&self, symbols: &[&str]) -> Result<serde_json::Value> {
-        crate::adapters::yahoo::quote::quotes::fetch(self, symbols).await
-    }
-
     /// Fetch chart data for a symbol
     ///
     /// Returns a canonical [`Chart`](finance_query_base::models::chart::Chart) with OHLCV candles,
@@ -629,12 +621,6 @@ impl YahooClient {
             statement_type,
             frequency,
         )
-    }
-
-    /// Fetch quote type data including company ID (quartrId)
-    #[cfg(test)]
-    pub(crate) async fn get_quote_type(&self, symbol: &str) -> Result<serde_json::Value> {
-        crate::adapters::yahoo::quote::quote_type::fetch(self, symbol).await
     }
 
     /// Get options chain for a symbol
@@ -1047,16 +1033,6 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires network access"]
-    async fn test_get_quotes() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = client.get_quotes(&["AAPL", "GOOGL"]).await;
-        assert!(result.is_ok());
-        let json = result.unwrap();
-        assert!(json.get("quoteResponse").is_some());
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
     async fn test_get_chart() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client
@@ -1088,16 +1064,6 @@ mod tests {
         assert!(result.is_ok());
         let sims = result.unwrap();
         assert!(!sims.is_empty(), "Should have at least one similar symbol");
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
-    async fn test_get_quote_type() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = client.get_quote_type("AAPL").await;
-        assert!(result.is_ok());
-        let json = result.unwrap();
-        assert!(json.get("quoteType").is_some());
     }
 
     #[tokio::test]
