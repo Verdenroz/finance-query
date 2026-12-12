@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Public surface leftovers before 4.0 (#1031)
+- Finish custom indicators and backtest types before 4.0 (#1030)
 - Finish the screener API before 4.0 (#1029)
 - Provider-neutral JSON for the Options model (#1028)
 - Typed custom screener across library and server (#1016)
@@ -89,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Return errors for bad input across REST and MCP (#1033)
 - Tolerate rounding in entry affordability (#1012)
 - Run server backtests on the blocking pool (#1009)
 - Allow an unrecovered drawdown in the risk probe (#1006)
@@ -272,7 +275,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ADDED    finance_query::AcquiredDisposed
 ADDED    finance_query::AroonData::to_dataframe
 ADDED    finance_query::BatchQuotesAs
+ADDED    finance_query::BenchmarkPerformance
+ADDED    finance_query::BenchmarkPerformance::to_dataframe
 ADDED    finance_query::BollingerBandsData::to_dataframe
+ADDED    finance_query::BollingerBandsResult
 ADDED    finance_query::BullBearPowerData::to_dataframe
 ADDED    finance_query::CalendarEvent::vec_to_dataframe
 ADDED    finance_query::CalendarProvider
@@ -294,6 +300,7 @@ ADDED    finance_query::CryptoCoin::quote
 ADDED    finance_query::CryptoCoin::tvl
 ADDED    finance_query::CryptoQuote::to_dataframe
 ADDED    finance_query::Currency::to_dataframe
+ADDED    finance_query::CustomIndicator
 ADDED    finance_query::CustomScreenerResults
 ADDED    finance_query::Discovery::delisted_stocks_page
 ADDED    finance_query::Discovery::search
@@ -364,16 +371,29 @@ ADDED    finance_query::GlobalCryptoStats
 ADDED    finance_query::GlobalCryptoStats::to_dataframe
 ADDED    finance_query::GradingAction::to_dataframe
 ADDED    finance_query::GroupedBars
+ADDED    finance_query::GrowthCompany
+ADDED    finance_query::GrowthCompany::to_dataframe
 ADDED    finance_query::IchimokuData::to_dataframe
 ADDED    finance_query::IndexConstituent::to_dataframe
 ADDED    finance_query::IndexConstituentChange::to_dataframe
 ADDED    finance_query::IndexQuote::to_dataframe
+ADDED    finance_query::Indicator::keys
+ADDED    finance_query::IndicatorInput
+ADDED    finance_query::IndicatorOutput
 ADDED    finance_query::IndicatorsSummary::to_dataframe
 ADDED    finance_query::IndicesProvider
 ADDED    finance_query::Industry::as_slug
+ADDED    finance_query::IndustryCompany
+ADDED    finance_query::IndustryCompany::to_dataframe
 ADDED    finance_query::IndustryData::to_dataframe
 ADDED    finance_query::IndustryData::to_nested_dataframe
+ADDED    finance_query::IndustryOverview
+ADDED    finance_query::IndustryOverview::to_dataframe
 ADDED    finance_query::IndustryPe::to_dataframe
+ADDED    finance_query::IndustryPerformance
+ADDED    finance_query::IndustryPerformance::to_dataframe
+ADDED    finance_query::IndustryResearchReport
+ADDED    finance_query::IndustryResearchReport::to_dataframe
 ADDED    finance_query::InsiderTrade::to_dataframe
 ADDED    finance_query::InstitutionalHolding::to_dataframe
 ADDED    finance_query::Interval::as_str
@@ -393,6 +413,9 @@ ADDED    finance_query::MarketSummaryQuote::to_nested_dataframe
 ADDED    finance_query::MarketTime::to_dataframe
 ADDED    finance_query::MoverQuote::to_dataframe
 ADDED    finance_query::News::to_dataframe
+ADDED    finance_query::NewsThumbnail
+ADDED    finance_query::NewsThumbnail::to_dataframe
+ADDED    finance_query::NewsThumbnail::to_nested_dataframe
 ADDED    finance_query::Operation::capability
 ADDED    finance_query::OptionChain::to_dataframe
 ADDED    finance_query::OptionChain::to_nested_dataframe
@@ -408,6 +431,8 @@ ADDED    finance_query::Paragraph
 ADDED    finance_query::Paragraph::to_dataframe
 ADDED    finance_query::Paragraph::to_nested_dataframe
 ADDED    finance_query::ParseEnumError
+ADDED    finance_query::PerformingCompany
+ADDED    finance_query::PerformingCompany::to_dataframe
 ADDED    finance_query::PressRelease::to_dataframe
 ADDED    finance_query::PriceTargetConsensus::to_dataframe
 ADDED    finance_query::PriceTargetSummary::to_dataframe
@@ -467,12 +492,26 @@ ADDED    finance_query::SearchNews::to_nested_dataframe
 ADDED    finance_query::SearchQuote::to_dataframe
 ADDED    finance_query::SearchResults::to_dataframe
 ADDED    finance_query::SearchResults::to_nested_dataframe
+ADDED    finance_query::SectorCompany
+ADDED    finance_query::SectorCompany::to_dataframe
 ADDED    finance_query::SectorData::to_dataframe
 ADDED    finance_query::SectorData::to_nested_dataframe
+ADDED    finance_query::SectorEtf
+ADDED    finance_query::SectorEtf::to_dataframe
+ADDED    finance_query::SectorIndustry
+ADDED    finance_query::SectorIndustry::to_dataframe
+ADDED    finance_query::SectorMutualFund
+ADDED    finance_query::SectorMutualFund::to_dataframe
+ADDED    finance_query::SectorOverview
+ADDED    finance_query::SectorOverview::to_dataframe
 ADDED    finance_query::SectorPe::to_dataframe
 ADDED    finance_query::SectorPerformance::to_dataframe
 ADDED    finance_query::SectorPerformanceHistory::to_dataframe
 ADDED    finance_query::SectorPerformanceHistory::to_nested_dataframe
+ADDED    finance_query::SectorResearchReport
+ADDED    finance_query::SectorResearchReport::to_dataframe
+ADDED    finance_query::SectorReturns
+ADDED    finance_query::SectorReturns::to_dataframe
 ADDED    finance_query::Sentence
 ADDED    finance_query::Sentence::to_dataframe
 ADDED    finance_query::Sentence::to_nested_dataframe
@@ -494,11 +533,12 @@ ADDED    finance_query::SpeakerMapping::to_dataframe
 ADDED    finance_query::Split::to_dataframe
 ADDED    finance_query::StochasticData::to_dataframe
 ADDED    finance_query::StockBar::to_dataframe
-ADDED    finance_query::StockBarsRequest::with_sort
+ADDED    finance_query::StockBarsRequest::sort
 ADDED    finance_query::StockListing::to_dataframe
 ADDED    finance_query::StockType::to_dataframe
 ADDED    finance_query::StreamErrorKind
-ADDED    finance_query::SuperTrendData::to_dataframe
+ADDED    finance_query::SupertrendData
+ADDED    finance_query::SupertrendData::to_dataframe
 ADDED    finance_query::SymbolDetails::to_dataframe
 ADDED    finance_query::SymbolError
 ADDED    finance_query::SymbolMap
@@ -535,28 +575,42 @@ ADDED    finance_query::Word
 ADDED    finance_query::Word::to_dataframe
 ADDED    finance_query::alphavantage::EarningsCalendarEntry
 ADDED    finance_query::alphavantage::EarningsCalendarEntry::to_dataframe
+ADDED    finance_query::alphavantage::InitOptions
 ADDED    finance_query::alphavantage::IpoCalendarEntry
 ADDED    finance_query::alphavantage::IpoCalendarEntry::to_dataframe
 ADDED    finance_query::alphavantage::earnings_calendar
+ADDED    finance_query::alphavantage::init_with
 ADDED    finance_query::alphavantage::ipo_calendar
 ADDED    finance_query::backtesting::CustomIndicator
-ADDED    finance_query::backtesting::SeriesSpec
+ADDED    finance_query::backtesting::CustomSeries
+ADDED    finance_query::backtesting::IndicatorInput
+ADDED    finance_query::backtesting::IndicatorOutput
+ADDED    finance_query::backtesting::IndicatorSeries
 ADDED    finance_query::backtesting::SpecLimits
 ADDED    finance_query::backtesting::StrategySpec
+ADDED    finance_query::backtesting::SupertrendFollow
 ADDED    finance_query::backtesting::comparison::ComparisonRow::to_dataframe
 ADDED    finance_query::backtesting::engine::BacktestEngine::run
-ADDED    finance_query::backtesting::indicator::CustomIndicator
-ADDED    finance_query::backtesting::indicator::SeriesSpec
-ADDED    finance_query::backtesting::indicator::SeriesSpec::key
-ADDED    finance_query::backtesting::indicator::SeriesSpec::new
+ADDED    finance_query::backtesting::indicator::CustomSeries
+ADDED    finance_query::backtesting::indicator::CustomSeries::key
+ADDED    finance_query::backtesting::indicator::CustomSeries::new
 ADDED    finance_query::backtesting::optimizer::OptimizationReport::to_dataframe
 ADDED    finance_query::backtesting::optimizer::pareto::ParetoReport::to_dataframe
 ADDED    finance_query::backtesting::refs::Abs
+ADDED    finance_query::backtesting::refs::AliasedRef
 ADDED    finance_query::backtesting::refs::Arith
+ADDED    finance_query::backtesting::refs::BollingerBandsConfig
 ADDED    finance_query::backtesting::refs::Constant
 ADDED    finance_query::backtesting::refs::CustomRef
 ADDED    finance_query::backtesting::refs::Derived
+ADDED    finance_query::backtesting::refs::DonchianChannelsConfig
+ADDED    finance_query::backtesting::refs::GapRate
 ADDED    finance_query::backtesting::refs::IntoRef
+ADDED    finance_query::backtesting::refs::KeltnerChannelsConfig
+ADDED    finance_query::backtesting::refs::PriceChangeRate
+ADDED    finance_query::backtesting::refs::SupertrendIsUptrendRef
+ADDED    finance_query::backtesting::refs::aliased
+ADDED    finance_query::backtesting::refs::bollinger_bands
 ADDED    finance_query::backtesting::refs::combinators::Abs
 ADDED    finance_query::backtesting::refs::combinators::Arith
 ADDED    finance_query::backtesting::refs::combinators::Constant
@@ -565,26 +619,41 @@ ADDED    finance_query::backtesting::refs::combinators::IntoRef
 ADDED    finance_query::backtesting::refs::combinators::constant
 ADDED    finance_query::backtesting::refs::constant
 ADDED    finance_query::backtesting::refs::custom
+ADDED    finance_query::backtesting::refs::custom::AliasedRef
 ADDED    finance_query::backtesting::refs::custom::CustomRef
+ADDED    finance_query::backtesting::refs::custom::aliased
 ADDED    finance_query::backtesting::refs::custom::custom
 ADDED    finance_query::backtesting::refs::custom::indicator
+ADDED    finance_query::backtesting::refs::donchian_channels
+ADDED    finance_query::backtesting::refs::gap_rate
 ADDED    finance_query::backtesting::refs::indicator
+ADDED    finance_query::backtesting::refs::keltner_channels
+ADDED    finance_query::backtesting::refs::mcginley_dynamic
+ADDED    finance_query::backtesting::refs::moving_averages::mcginley_dynamic
+ADDED    finance_query::backtesting::refs::price::GapRate
+ADDED    finance_query::backtesting::refs::price::PriceChangeRate
+ADDED    finance_query::backtesting::refs::price::gap_rate
+ADDED    finance_query::backtesting::refs::price::price_change_rate
+ADDED    finance_query::backtesting::refs::price_change_rate
+ADDED    finance_query::backtesting::refs::trend::SupertrendIsUptrendRef
+ADDED    finance_query::backtesting::refs::volatility::BollingerBandsConfig
+ADDED    finance_query::backtesting::refs::volatility::DonchianChannelsConfig
+ADDED    finance_query::backtesting::refs::volatility::KeltnerChannelsConfig
+ADDED    finance_query::backtesting::refs::volatility::bollinger_bands
+ADDED    finance_query::backtesting::refs::volatility::donchian_channels
+ADDED    finance_query::backtesting::refs::volatility::keltner_channels
 ADDED    finance_query::backtesting::result::EquityPoint::to_dataframe
 ADDED    finance_query::backtesting::result::metrics::PerformanceMetrics::to_dataframe
 ADDED    finance_query::backtesting::spec::SpecLimits
 ADDED    finance_query::backtesting::spec::StrategySpec
 ADDED    finance_query::backtesting::spec::StrategySpec::from_value_with
-ADDED    finance_query::cftc::CotObservation::to_dataframe
+ADDED    finance_query::backtesting::strategy::IndicatorSeries
+ADDED    finance_query::backtesting::strategy::SupertrendFollow
+ADDED    finance_query::backtesting::strategy::prebuilt::SupertrendFollow
 ADDED    finance_query::client_handle::ClientHandle
 ADDED    finance_query::coingecko
 ADDED    finance_query::coingecko::CoinQuote
 ADDED    finance_query::coingecko::CoinQuote::to_dataframe
-ADDED    finance_query::coingecko::GlobalCryptoStats
-ADDED    finance_query::coingecko::GlobalCryptoStats::to_dataframe
-ADDED    finance_query::coingecko::SymbolMatch
-ADDED    finance_query::coingecko::SymbolMatch::to_dataframe
-ADDED    finance_query::coingecko::TrendingCoin
-ADDED    finance_query::coingecko::TrendingCoin::to_dataframe
 ADDED    finance_query::coingecko::coin
 ADDED    finance_query::coingecko::coins
 ADDED    finance_query::coingecko::global
@@ -595,13 +664,8 @@ ADDED    finance_query::defillama::ChainAllocation
 ADDED    finance_query::defillama::ChainAllocation::to_dataframe
 ADDED    finance_query::defillama::ChainTvl
 ADDED    finance_query::defillama::ChainTvl::to_dataframe
-ADDED    finance_query::defillama::ProtocolTvl
-ADDED    finance_query::defillama::ProtocolTvl::to_dataframe
-ADDED    finance_query::defillama::ProtocolTvl::to_nested_dataframe
 ADDED    finance_query::defillama::StablecoinSupply
 ADDED    finance_query::defillama::StablecoinSupply::to_dataframe
-ADDED    finance_query::defillama::TvlPoint
-ADDED    finance_query::defillama::TvlPoint::to_dataframe
 ADDED    finance_query::defillama::chains
 ADDED    finance_query::defillama::stablecoins
 ADDED    finance_query::edgar::EdgarOptions
@@ -614,18 +678,23 @@ ADDED    finance_query::feeds::parser::trim_ascii
 ADDED    finance_query::feeds::parser::unescape
 ADDED    finance_query::finance::CustomScreenerField
 ADDED    finance_query::finance::sealed::Sealed
+ADDED    finance_query::finance::yahoo_transcript
+ADDED    finance_query::finance::yahoo_transcripts
 ADDED    finance_query::fmp::AnalystEstimate
 ADDED    finance_query::fmp::AnalystEstimate::to_dataframe
 ADDED    finance_query::fmp::AnalystRecommendation
 ADDED    finance_query::fmp::AnalystRecommendation::to_dataframe
-ADDED    finance_query::fmp::InsiderTransaction
-ADDED    finance_query::fmp::InsiderTransaction::to_dataframe
+ADDED    finance_query::fmp::FmpInsiderTransaction
+ADDED    finance_query::fmp::FmpInsiderTransaction::to_dataframe
+ADDED    finance_query::fmp::InitOptions
 ADDED    finance_query::fmp::analyst_estimates
 ADDED    finance_query::fmp::analyst_recommendations
+ADDED    finance_query::fmp::init_with
 ADDED    finance_query::fmp::insider_trading
 ADDED    finance_query::format::Format
-ADDED    finance_query::fred::MacroObservation::to_dataframe
+ADDED    finance_query::fred::InitOptions
 ADDED    finance_query::fred::TreasuryYield::to_dataframe
+ADDED    finance_query::fred::init_with
 ADDED    finance_query::fundamental_types
 ADDED    finance_query::fundamental_types::ACCOUNTS_PAYABLE
 ADDED    finance_query::fundamental_types::ACCOUNTS_RECEIVABLE
@@ -749,7 +818,17 @@ ADDED    finance_query::fundamental_types::TOTAL_OPERATING_INCOME_AS_REPORTED
 ADDED    finance_query::fundamental_types::TOTAL_REVENUE
 ADDED    finance_query::fundamental_types::TREASURY_STOCK
 ADDED    finance_query::fundamental_types::WORKING_CAPITAL
-ADDED    finance_query::gdelt::News::to_dataframe
+ADDED    finance_query::indicators::BollingerBandsResult
+ADDED    finance_query::indicators::CustomIndicator
+ADDED    finance_query::indicators::Indicator::keys
+ADDED    finance_query::indicators::IndicatorInput
+ADDED    finance_query::indicators::IndicatorOutput
+ADDED    finance_query::indicators::SupertrendData
+ADDED    finance_query::indicators::SupertrendResult
+ADDED    finance_query::indicators::bollinger::BollingerBandsResult
+ADDED    finance_query::indicators::custom::CustomIndicator
+ADDED    finance_query::indicators::custom::IndicatorInput
+ADDED    finance_query::indicators::custom::IndicatorOutput
 ADDED    finance_query::indicators::fibonacci_retracement::FibonacciLevels::to_dataframe
 ADDED    finance_query::indicators::pivot_points::PivotPoints::to_dataframe
 ADDED    finance_query::indicators::summary::AroonData::to_dataframe
@@ -762,12 +841,15 @@ ADDED    finance_query::indicators::summary::IndicatorsSummary::to_dataframe
 ADDED    finance_query::indicators::summary::KeltnerChannelsData::to_dataframe
 ADDED    finance_query::indicators::summary::MacdData::to_dataframe
 ADDED    finance_query::indicators::summary::StochasticData::to_dataframe
-ADDED    finance_query::indicators::summary::SuperTrendData::to_dataframe
+ADDED    finance_query::indicators::summary::SupertrendData
+ADDED    finance_query::indicators::summary::SupertrendData::to_dataframe
+ADDED    finance_query::indicators::supertrend::SupertrendResult
 ADDED    finance_query::indicators::zigzag::ZigZagPoint::to_dataframe
 ADDED    finance_query::init
 ADDED    finance_query::massive
+ADDED    finance_query::massive::InitOptions
 ADDED    finance_query::massive::init
-ADDED    finance_query::massive::init_with_timeout
+ADDED    finance_query::massive::init_with
 ADDED    finance_query::openfigi::SecurityMapping::to_dataframe
 ADDED    finance_query::prelude
 ADDED    finance_query::prelude::ToDataFrame
@@ -776,6 +858,7 @@ ADDED    finance_query::quote::AnnualTotalReturns
 ADDED    finance_query::quote::BalanceSheetHistory
 ADDED    finance_query::quote::BalanceSheetHistoryQuarterly
 ADDED    finance_query::quote::Benchmark
+ADDED    finance_query::quote::BondHoldings
 ADDED    finance_query::quote::BondRating
 ADDED    finance_query::quote::CashflowStatementHistory
 ADDED    finance_query::quote::CashflowStatementHistoryQuarterly
@@ -820,6 +903,7 @@ ADDED    finance_query::quote::equity_performance
 ADDED    finance_query::quote::equity_performance::PerformanceOverview
 ADDED    finance_query::quote::fund_performance
 ADDED    finance_query::quote::fund_performance::PerformanceOverview
+ADDED    finance_query::risk::DrawdownResult
 ADDED    finance_query::risk::DrawdownSpan
 ADDED    finance_query::risk::RiskSummary::to_dataframe
 ADDED    finance_query::risk::drawdown::DrawdownSpan
@@ -840,7 +924,6 @@ ADDED    finance_query::streaming::options::OptionContractUpdate::to_dataframe
 ADDED    finance_query::streaming::price_source::PriceSource
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder::max_reconnect_attempts
-ADDED    finance_query::streaming::source::StreamResult
 ADDED    finance_query::streaming::trades::TradeTick::to_dataframe
 ADDED    finance_query::streaming::update::MarketHoursType
 ADDED    finance_query::streaming::update::OptionType
@@ -857,6 +940,7 @@ ADDED    finance_query::tickers::symbol_error::SymbolError
 ADDED    finance_query::tickers::symbol_map::SymbolMap
 REMOVED  finance_query::AnalystEstimate
 REMOVED  finance_query::AnalystRecommendation
+REMOVED  finance_query::BollingerBands
 REMOVED  finance_query::ConditionValue
 REMOVED  finance_query::EarningsCalendarEntry
 REMOVED  finance_query::InsiderTransaction
@@ -871,6 +955,8 @@ REMOVED  finance_query::Routes
 REMOVED  finance_query::ScreenerFieldExt
 REMOVED  finance_query::ScreenerFilters
 REMOVED  finance_query::ScreenerMatch
+REMOVED  finance_query::SortType
+REMOVED  finance_query::SuperTrendData
 REMOVED  finance_query::adapters::alphavantage::init
 REMOVED  finance_query::adapters::alphavantage::init_with_timeout
 REMOVED  finance_query::adapters::alphavantage::models::EarningsCalendarEntryDTO
@@ -907,9 +993,54 @@ REMOVED  finance_query::adapters::polygon::init_with_timeout
 REMOVED  finance_query::adapters::yahoo::discovery::lookup::LookupOptions
 REMOVED  finance_query::adapters::yahoo::discovery::lookup::LookupType
 REMOVED  finance_query::adapters::yahoo::discovery::search::SearchOptions
+REMOVED  finance_query::alphavantage::init_with_timeout
 REMOVED  finance_query::analyst_estimates
 REMOVED  finance_query::analyst_recommendations
+REMOVED  finance_query::backtesting::SuperTrendFollow
+REMOVED  finance_query::backtesting::condition::AboveRef
+REMOVED  finance_query::backtesting::condition::BelowRef
+REMOVED  finance_query::backtesting::condition::CrossesAboveRef
+REMOVED  finance_query::backtesting::condition::CrossesBelowRef
+REMOVED  finance_query::backtesting::condition::comparison::AboveRef
+REMOVED  finance_query::backtesting::condition::comparison::BelowRef
+REMOVED  finance_query::backtesting::condition::comparison::CrossesAboveRef
+REMOVED  finance_query::backtesting::condition::comparison::CrossesBelowRef
+REMOVED  finance_query::backtesting::config::BacktestConfig::calculate_position_size
+REMOVED  finance_query::backtesting::refs::AlmaConfig
+REMOVED  finance_query::backtesting::refs::BollingerConfig
+REMOVED  finance_query::backtesting::refs::DonchianConfig
+REMOVED  finance_query::backtesting::refs::GapPct
+REMOVED  finance_query::backtesting::refs::KeltnerConfig
+REMOVED  finance_query::backtesting::refs::ParabolicSarConfig
+REMOVED  finance_query::backtesting::refs::PriceChangePct
+REMOVED  finance_query::backtesting::refs::SupertrendUptrendRef
+REMOVED  finance_query::backtesting::refs::bollinger
+REMOVED  finance_query::backtesting::refs::donchian
+REMOVED  finance_query::backtesting::refs::gap_pct
+REMOVED  finance_query::backtesting::refs::keltner
+REMOVED  finance_query::backtesting::refs::mcginley
+REMOVED  finance_query::backtesting::refs::moving_averages::AlmaConfig
+REMOVED  finance_query::backtesting::refs::moving_averages::mcginley
+REMOVED  finance_query::backtesting::refs::price::GapPct
+REMOVED  finance_query::backtesting::refs::price::PriceChangePct
+REMOVED  finance_query::backtesting::refs::price::gap_pct
+REMOVED  finance_query::backtesting::refs::price::price_change_pct
+REMOVED  finance_query::backtesting::refs::price_change_pct
+REMOVED  finance_query::backtesting::refs::trend::ParabolicSarConfig
+REMOVED  finance_query::backtesting::refs::trend::SupertrendUptrendRef
+REMOVED  finance_query::backtesting::refs::volatility::BollingerConfig
+REMOVED  finance_query::backtesting::refs::volatility::DonchianConfig
+REMOVED  finance_query::backtesting::refs::volatility::KeltnerConfig
+REMOVED  finance_query::backtesting::refs::volatility::bollinger
+REMOVED  finance_query::backtesting::refs::volatility::donchian
+REMOVED  finance_query::backtesting::refs::volatility::keltner
 REMOVED  finance_query::backtesting::result::metrics::PerformanceMetrics::max_drawdown_percentage
+REMOVED  finance_query::backtesting::strategy::StrategyContext::indicator
+REMOVED  finance_query::backtesting::strategy::StrategyContext::indicator_prev
+REMOVED  finance_query::backtesting::strategy::SuperTrendFollow
+REMOVED  finance_query::backtesting::strategy::prebuilt::SuperTrendFollow
+REMOVED  finance_query::cftc::CommitmentsOfTraders
+REMOVED  finance_query::cftc::CotObservation
 REMOVED  finance_query::constants::enums::frequency::Frequency
 REMOVED  finance_query::constants::enums::interval::Interval
 REMOVED  finance_query::constants::enums::interval::Interval::as_str
@@ -964,10 +1095,24 @@ REMOVED  finance_query::finance::Period
 REMOVED  finance_query::finance::analyst_estimates
 REMOVED  finance_query::finance::analyst_recommendations
 REMOVED  finance_query::finance::earnings_calendar
+REMOVED  finance_query::finance::earnings_transcript
+REMOVED  finance_query::finance::earnings_transcripts
 REMOVED  finance_query::finance::insider_trading
 REMOVED  finance_query::finance::ipo_calendar
 REMOVED  finance_query::finance::symbol_sentiment
+REMOVED  finance_query::fmp::init_with_timeout
+REMOVED  finance_query::fred::MacroObservation
+REMOVED  finance_query::fred::ReleaseDate
+REMOVED  finance_query::fred::init_with_timeout
+REMOVED  finance_query::gdelt::News
+REMOVED  finance_query::indicators::BollingerBands
 REMOVED  finance_query::indicators::Indicator::warmup_bars
+REMOVED  finance_query::indicators::IndicatorType
+REMOVED  finance_query::indicators::SuperTrendData
+REMOVED  finance_query::indicators::SuperTrendResult
+REMOVED  finance_query::indicators::bollinger::BollingerBands
+REMOVED  finance_query::indicators::summary::SuperTrendData
+REMOVED  finance_query::indicators::supertrend::SuperTrendResult
 REMOVED  finance_query::insider_trading
 REMOVED  finance_query::ipo_calendar
 REMOVED  finance_query::models::calendar::CalendarEvent
@@ -1301,7 +1446,9 @@ REMOVED  finance_query::providers::retry::RetryPolicy::max_retry_after
 REMOVED  finance_query::providers::retry::RetryPolicy::multiplier
 REMOVED  finance_query::providers::routes::Fetch
 REMOVED  finance_query::providers::routes::Routes
+REMOVED  finance_query::streaming::QuoteType
 REMOVED  finance_query::streaming::StreamError
+REMOVED  finance_query::streaming::StreamResult
 REMOVED  finance_query::streaming::book::DepthStream
 REMOVED  finance_query::streaming::book::DepthStreamBuilder
 REMOVED  finance_query::streaming::book::DepthStreamBuilder::max_reconnect_attempts
@@ -1333,6 +1480,7 @@ REMOVED  finance_query::ticker::core::Ticker::dividend_analytics
 REMOVED  finance_query::ticker::core::Ticker::price
 REMOVED  finance_query::ticker::core::Ticker::quote
 REMOVED  finance_query::ticker::core::Ticker::risk
+CHANGED  finance_query::AroonData (signature)
 CHANGED  finance_query::AssetClass (signature)
 CHANGED  finance_query::BatchCapitalGainsResponse (signature)
 CHANGED  finance_query::BatchChartsResponse (signature)
@@ -1366,7 +1514,7 @@ CHANGED  finance_query::EarningsTranscript (body)
 CHANGED  finance_query::EconomicIndicator (body)
 CHANGED  finance_query::EconomicProvider (body)
 CHANGED  finance_query::EconomicSeries (signature)
-CHANGED  finance_query::EconomicSeriesMatch (body)
+CHANGED  finance_query::EconomicSeriesMatch (signature)
 CHANGED  finance_query::EdgarFiling (body)
 CHANGED  finance_query::EdgarFilings (body)
 CHANGED  finance_query::EdgarSearchHit (body)
@@ -1383,6 +1531,7 @@ CHANGED  finance_query::FactUnit (body)
 CHANGED  finance_query::FactsByTaxonomy (signature)
 CHANGED  finance_query::FailToDeliver (body)
 CHANGED  finance_query::FearAndGreed (body)
+CHANGED  finance_query::FilingSearchFilters (signature)
 CHANGED  finance_query::FilingSearchHit (signature)
 CHANGED  finance_query::Filings (body)
 CHANGED  finance_query::FinanceError (signature)
@@ -1398,17 +1547,22 @@ CHANGED  finance_query::Index (body)
 CHANGED  finance_query::IndexConstituent (body)
 CHANGED  finance_query::IndexConstituentChange (body)
 CHANGED  finance_query::IndexQuote (body)
-CHANGED  finance_query::IndicatorsSummary (body)
+CHANGED  finance_query::Indicator (signature)
+CHANGED  finance_query::IndicatorResult (signature)
+CHANGED  finance_query::IndicatorsSummary (signature)
 CHANGED  finance_query::Industry (signature)
-CHANGED  finance_query::IndustryData (body)
+CHANGED  finance_query::IndustryData (signature)
 CHANGED  finance_query::IndustryPe (body)
 CHANGED  finance_query::InsiderTrade (signature)
 CHANGED  finance_query::InstitutionalHolding (signature)
+CHANGED  finance_query::LookupOptions (signature)
 CHANGED  finance_query::LookupQuote (signature)
+CHANGED  finance_query::MacdData (signature)
+CHANGED  finance_query::MacdResult (signature)
 CHANGED  finance_query::MarketCalendar (body)
 CHANGED  finance_query::MarketSnapshot (signature)
 CHANGED  finance_query::MarketSummaryQuote (signature)
-CHANGED  finance_query::MarketTime (body)
+CHANGED  finance_query::MarketTime (signature)
 CHANGED  finance_query::News (signature)
 CHANGED  finance_query::Operation (signature)
 CHANGED  finance_query::OptionChain (signature)
@@ -1431,19 +1585,20 @@ CHANGED  finance_query::ScreenerQuery (signature)
 CHANGED  finance_query::ScreenerQuote (signature)
 CHANGED  finance_query::ScreenerResults (signature)
 CHANGED  finance_query::SearchNews (signature)
+CHANGED  finance_query::SearchOptions (signature)
 CHANGED  finance_query::SearchQuote (signature)
 CHANGED  finance_query::SearchResults (body)
-CHANGED  finance_query::SectorData (body)
+CHANGED  finance_query::SectorData (signature)
 CHANGED  finance_query::SectorPe (body)
 CHANGED  finance_query::SectorPerformanceHistory (body)
 CHANGED  finance_query::ShareFloat (signature)
 CHANGED  finance_query::ShortInterest (body)
 CHANGED  finance_query::ShortVolume (body)
 CHANGED  finance_query::Snapshot (body)
-CHANGED  finance_query::SortType (body)
-CHANGED  finance_query::Spark (body)
+CHANGED  finance_query::Spark (signature)
 CHANGED  finance_query::SparkData (body)
 CHANGED  finance_query::Split (body)
+CHANGED  finance_query::StochasticData (body)
 CHANGED  finance_query::StockBar (body)
 CHANGED  finance_query::StockBarsRequest (signature)
 CHANGED  finance_query::StockListing (body)
@@ -1455,6 +1610,7 @@ CHANGED  finance_query::Transcript (body)
 CHANGED  finance_query::TreasuryAuction (signature)
 CHANGED  finance_query::TreasuryAuctionQuery (signature)
 CHANGED  finance_query::UpcomingAuction (signature)
+CHANGED  finance_query::alphavantage::init (body)
 CHANGED  finance_query::backtesting::BacktestConfig (signature)
 CHANGED  finance_query::backtesting::BacktestError (signature)
 CHANGED  finance_query::backtesting::BenchmarkMetrics (signature)
@@ -1467,16 +1623,24 @@ CHANGED  finance_query::backtesting::PositionSizing (signature)
 CHANGED  finance_query::backtesting::Signal (signature)
 CHANGED  finance_query::backtesting::SignalRecord (body)
 CHANGED  finance_query::backtesting::Strategy (body)
-CHANGED  finance_query::backtesting::StrategyContext (body)
+CHANGED  finance_query::backtesting::StrategyContext (signature)
 CHANGED  finance_query::backtesting::Trade (signature)
 CHANGED  finance_query::backtesting::comparison::BacktestComparison::ranked_by (body)
 CHANGED  finance_query::backtesting::comparison::ComparisonRow (signature)
+CHANGED  finance_query::backtesting::condition::Above (signature)
+CHANGED  finance_query::backtesting::condition::Below (signature)
 CHANGED  finance_query::backtesting::condition::Condition (body)
+CHANGED  finance_query::backtesting::condition::CrossesAbove (signature)
+CHANGED  finance_query::backtesting::condition::CrossesBelow (signature)
 CHANGED  finance_query::backtesting::condition::HtfIndicatorSpec (body)
 CHANGED  finance_query::backtesting::condition::StopLoss (signature)
 CHANGED  finance_query::backtesting::condition::TakeProfit (signature)
 CHANGED  finance_query::backtesting::condition::TrailingStop (signature)
 CHANGED  finance_query::backtesting::condition::TrailingTakeProfit (signature)
+CHANGED  finance_query::backtesting::condition::comparison::Above (signature)
+CHANGED  finance_query::backtesting::condition::comparison::Below (signature)
+CHANGED  finance_query::backtesting::condition::comparison::CrossesAbove (signature)
+CHANGED  finance_query::backtesting::condition::comparison::CrossesBelow (signature)
 CHANGED  finance_query::backtesting::condition::stop_loss (signature)
 CHANGED  finance_query::backtesting::condition::take_profit (signature)
 CHANGED  finance_query::backtesting::condition::threshold::StopLoss (signature)
@@ -1490,7 +1654,6 @@ CHANGED  finance_query::backtesting::condition::threshold::trailing_take_profit 
 CHANGED  finance_query::backtesting::condition::trailing_stop (signature)
 CHANGED  finance_query::backtesting::condition::trailing_take_profit (signature)
 CHANGED  finance_query::backtesting::config::BacktestConfig (signature)
-CHANGED  finance_query::backtesting::config::BacktestConfig::calculate_position_size (body)
 CHANGED  finance_query::backtesting::config::sizing::PositionSizing (signature)
 CHANGED  finance_query::backtesting::error::BacktestError (signature)
 CHANGED  finance_query::backtesting::monte_carlo::MonteCarloResult (signature)
@@ -1503,10 +1666,200 @@ CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (signatu
 CHANGED  finance_query::backtesting::position::Position (signature)
 CHANGED  finance_query::backtesting::position::Position::partial_close (body)
 CHANGED  finance_query::backtesting::position::Trade (signature)
+CHANGED  finance_query::backtesting::refs::AccumulationDistributionRef (signature)
+CHANGED  finance_query::backtesting::refs::AdxRef (signature)
+CHANGED  finance_query::backtesting::refs::AlmaRef (signature)
+CHANGED  finance_query::backtesting::refs::AroonConfig (signature)
+CHANGED  finance_query::backtesting::refs::AroonDownRef (signature)
+CHANGED  finance_query::backtesting::refs::AroonUpRef (signature)
+CHANGED  finance_query::backtesting::refs::AtrRef (signature)
+CHANGED  finance_query::backtesting::refs::AwesomeOscillatorRef (signature)
+CHANGED  finance_query::backtesting::refs::BalanceOfPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::BearPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::BollingerLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::BollingerMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::BollingerUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::BullPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::CciRef (signature)
+CHANGED  finance_query::backtesting::refs::ChaikinOscillatorRef (signature)
+CHANGED  finance_query::backtesting::refs::ChoppinessIndexRef (signature)
+CHANGED  finance_query::backtesting::refs::CmfRef (signature)
+CHANGED  finance_query::backtesting::refs::CmoRef (signature)
+CHANGED  finance_query::backtesting::refs::CoppockCurveRef (signature)
+CHANGED  finance_query::backtesting::refs::DemaRef (signature)
+CHANGED  finance_query::backtesting::refs::DonchianLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::DonchianMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::DonchianUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::ElderBearPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::ElderBullPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::EmaRef (signature)
+CHANGED  finance_query::backtesting::refs::HmaRef (signature)
 CHANGED  finance_query::backtesting::refs::HtfCondition (body)
+CHANGED  finance_query::backtesting::refs::IchimokuBaseRef (signature)
+CHANGED  finance_query::backtesting::refs::IchimokuConfig (signature)
+CHANGED  finance_query::backtesting::refs::IchimokuConversionRef (signature)
+CHANGED  finance_query::backtesting::refs::IchimokuLaggingRef (signature)
+CHANGED  finance_query::backtesting::refs::IchimokuLeadingARef (signature)
+CHANGED  finance_query::backtesting::refs::IchimokuLeadingBRef (signature)
 CHANGED  finance_query::backtesting::refs::IndicatorRef (body)
 CHANGED  finance_query::backtesting::refs::IndicatorRefExt (body)
+CHANGED  finance_query::backtesting::refs::KeltnerLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::KeltnerMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::KeltnerUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::MacdConfig (signature)
+CHANGED  finance_query::backtesting::refs::MacdHistogramRef (signature)
+CHANGED  finance_query::backtesting::refs::MacdLineRef (signature)
+CHANGED  finance_query::backtesting::refs::MacdSignalRef (signature)
+CHANGED  finance_query::backtesting::refs::McginleyDynamicRef (signature)
+CHANGED  finance_query::backtesting::refs::MfiRef (signature)
+CHANGED  finance_query::backtesting::refs::MomentumRef (signature)
+CHANGED  finance_query::backtesting::refs::ObvRef (signature)
+CHANGED  finance_query::backtesting::refs::ParabolicSarRef (signature)
+CHANGED  finance_query::backtesting::refs::RocRef (signature)
+CHANGED  finance_query::backtesting::refs::RsiRef (signature)
+CHANGED  finance_query::backtesting::refs::SmaRef (signature)
+CHANGED  finance_query::backtesting::refs::StochasticConfig (signature)
+CHANGED  finance_query::backtesting::refs::StochasticDRef (signature)
+CHANGED  finance_query::backtesting::refs::StochasticKRef (signature)
+CHANGED  finance_query::backtesting::refs::StochasticRsiConfig (signature)
+CHANGED  finance_query::backtesting::refs::StochasticRsiDRef (signature)
+CHANGED  finance_query::backtesting::refs::StochasticRsiRef (signature)
+CHANGED  finance_query::backtesting::refs::SupertrendConfig (signature)
+CHANGED  finance_query::backtesting::refs::SupertrendValueRef (signature)
+CHANGED  finance_query::backtesting::refs::TemaRef (signature)
+CHANGED  finance_query::backtesting::refs::TrueRangeRef (signature)
+CHANGED  finance_query::backtesting::refs::VwapRef (signature)
+CHANGED  finance_query::backtesting::refs::VwmaRef (signature)
+CHANGED  finance_query::backtesting::refs::WilliamsRRef (signature)
+CHANGED  finance_query::backtesting::refs::WmaRef (signature)
+CHANGED  finance_query::backtesting::refs::accumulation_distribution (body)
+CHANGED  finance_query::backtesting::refs::adx (body)
+CHANGED  finance_query::backtesting::refs::atr (body)
+CHANGED  finance_query::backtesting::refs::awesome_oscillator (body)
+CHANGED  finance_query::backtesting::refs::balance_of_power (body)
+CHANGED  finance_query::backtesting::refs::bear_power (body)
+CHANGED  finance_query::backtesting::refs::bull_power (body)
+CHANGED  finance_query::backtesting::refs::cci (body)
+CHANGED  finance_query::backtesting::refs::chaikin_oscillator (body)
+CHANGED  finance_query::backtesting::refs::choppiness_index (body)
+CHANGED  finance_query::backtesting::refs::cmf (body)
+CHANGED  finance_query::backtesting::refs::cmo (body)
+CHANGED  finance_query::backtesting::refs::coppock_curve (signature)
+CHANGED  finance_query::backtesting::refs::dema (body)
+CHANGED  finance_query::backtesting::refs::elder_bear_power (body)
+CHANGED  finance_query::backtesting::refs::elder_bull_power (body)
+CHANGED  finance_query::backtesting::refs::ema (body)
+CHANGED  finance_query::backtesting::refs::hma (body)
 CHANGED  finance_query::backtesting::refs::htf::HtfCondition (body)
+CHANGED  finance_query::backtesting::refs::ichimoku (body)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuBaseRef (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuConfig (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuConversionRef (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuLaggingRef (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuLeadingARef (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::IchimokuLeadingBRef (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku::ichimoku (body)
+CHANGED  finance_query::backtesting::refs::ichimoku::ichimoku_custom (signature)
+CHANGED  finance_query::backtesting::refs::ichimoku_custom (signature)
+CHANGED  finance_query::backtesting::refs::mfi (body)
+CHANGED  finance_query::backtesting::refs::momentum (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::AlmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::DemaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::EmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::HmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::McginleyDynamicRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::SmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::TemaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::VwmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::WmaRef (signature)
+CHANGED  finance_query::backtesting::refs::moving_averages::dema (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::ema (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::hma (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::sma (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::tema (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::vwma (body)
+CHANGED  finance_query::backtesting::refs::moving_averages::wma (body)
+CHANGED  finance_query::backtesting::refs::obv (body)
+CHANGED  finance_query::backtesting::refs::oscillators::AwesomeOscillatorRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::BalanceOfPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::CciRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::ChaikinOscillatorRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::CmoRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::CoppockCurveRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::MfiRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::MomentumRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::RocRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::RsiRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticConfig (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticDRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticKRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticRsiConfig (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticRsiDRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::StochasticRsiRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::WilliamsRRef (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::awesome_oscillator (body)
+CHANGED  finance_query::backtesting::refs::oscillators::balance_of_power (body)
+CHANGED  finance_query::backtesting::refs::oscillators::cci (body)
+CHANGED  finance_query::backtesting::refs::oscillators::chaikin_oscillator (body)
+CHANGED  finance_query::backtesting::refs::oscillators::cmo (body)
+CHANGED  finance_query::backtesting::refs::oscillators::coppock_curve (signature)
+CHANGED  finance_query::backtesting::refs::oscillators::mfi (body)
+CHANGED  finance_query::backtesting::refs::oscillators::momentum (body)
+CHANGED  finance_query::backtesting::refs::oscillators::roc (body)
+CHANGED  finance_query::backtesting::refs::oscillators::rsi (body)
+CHANGED  finance_query::backtesting::refs::oscillators::williams_r (body)
+CHANGED  finance_query::backtesting::refs::power::BearPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::power::BullPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::power::ElderBearPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::power::ElderBullPowerRef (signature)
+CHANGED  finance_query::backtesting::refs::power::bear_power (body)
+CHANGED  finance_query::backtesting::refs::power::bull_power (body)
+CHANGED  finance_query::backtesting::refs::power::elder_bear_power (body)
+CHANGED  finance_query::backtesting::refs::power::elder_bull_power (body)
+CHANGED  finance_query::backtesting::refs::roc (body)
+CHANGED  finance_query::backtesting::refs::rsi (body)
+CHANGED  finance_query::backtesting::refs::sma (body)
+CHANGED  finance_query::backtesting::refs::tema (body)
+CHANGED  finance_query::backtesting::refs::trend::AdxRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::AroonConfig (signature)
+CHANGED  finance_query::backtesting::refs::trend::AroonDownRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::AroonUpRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::ChoppinessIndexRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::MacdConfig (signature)
+CHANGED  finance_query::backtesting::refs::trend::MacdHistogramRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::MacdLineRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::MacdSignalRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::ParabolicSarRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::SupertrendConfig (signature)
+CHANGED  finance_query::backtesting::refs::trend::SupertrendValueRef (signature)
+CHANGED  finance_query::backtesting::refs::trend::adx (body)
+CHANGED  finance_query::backtesting::refs::trend::choppiness_index (body)
+CHANGED  finance_query::backtesting::refs::true_range (body)
+CHANGED  finance_query::backtesting::refs::volatility::AtrRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::BollingerLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::BollingerMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::BollingerUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::DonchianLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::DonchianMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::DonchianUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::KeltnerLowerRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::KeltnerMiddleRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::KeltnerUpperRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::TrueRangeRef (signature)
+CHANGED  finance_query::backtesting::refs::volatility::atr (body)
+CHANGED  finance_query::backtesting::refs::volatility::true_range (body)
+CHANGED  finance_query::backtesting::refs::volume::AccumulationDistributionRef (signature)
+CHANGED  finance_query::backtesting::refs::volume::CmfRef (signature)
+CHANGED  finance_query::backtesting::refs::volume::ObvRef (signature)
+CHANGED  finance_query::backtesting::refs::volume::VwapRef (signature)
+CHANGED  finance_query::backtesting::refs::volume::accumulation_distribution (body)
+CHANGED  finance_query::backtesting::refs::volume::cmf (body)
+CHANGED  finance_query::backtesting::refs::volume::obv (body)
+CHANGED  finance_query::backtesting::refs::volume::vwap (body)
+CHANGED  finance_query::backtesting::refs::vwap (body)
+CHANGED  finance_query::backtesting::refs::vwma (body)
+CHANGED  finance_query::backtesting::refs::williams_r (body)
+CHANGED  finance_query::backtesting::refs::wma (body)
 CHANGED  finance_query::backtesting::result::BacktestResult::by_month (signature)
 CHANGED  finance_query::backtesting::result::BacktestResult::by_year (signature)
 CHANGED  finance_query::backtesting::result::EquityPoint (signature)
@@ -1518,9 +1871,8 @@ CHANGED  finance_query::backtesting::signal::Signal::exit (body)
 CHANGED  finance_query::backtesting::signal::Signal::scale_in (body)
 CHANGED  finance_query::backtesting::signal::Signal::scale_out (body)
 CHANGED  finance_query::backtesting::strategy::Strategy (body)
-CHANGED  finance_query::backtesting::strategy::StrategyContext (body)
+CHANGED  finance_query::backtesting::strategy::StrategyContext (signature)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
-CHANGED  finance_query::cftc::CotObservation (signature)
 CHANGED  finance_query::domains::Commodity (body)
 CHANGED  finance_query::domains::CryptoCoin (body)
 CHANGED  finance_query::domains::Discovery (body)
@@ -1537,6 +1889,7 @@ CHANGED  finance_query::domains::crypto::CryptoCoin (body)
 CHANGED  finance_query::domains::discovery::Discovery (body)
 CHANGED  finance_query::domains::economic::EconomicIndicator (body)
 CHANGED  finance_query::domains::filings::Filings (body)
+CHANGED  finance_query::domains::filings::Filings::search_all (signature)
 CHANGED  finance_query::domains::forex::ForexPair (body)
 CHANGED  finance_query::domains::futures::FuturesContract (body)
 CHANGED  finance_query::domains::indices::Index (body)
@@ -1545,19 +1898,20 @@ CHANGED  finance_query::domains::market::MarketCalendar (body)
 CHANGED  finance_query::domains::snapshot::Snapshot (body)
 CHANGED  finance_query::edgar::archive (body)
 CHANGED  finance_query::edgar::init (body)
+CHANGED  finance_query::edgar::search (signature)
 CHANGED  finance_query::error::ErrorCategory (signature)
 CHANGED  finance_query::error::FinanceError (signature)
 CHANGED  finance_query::feeds::FeedEntry (body)
+CHANGED  finance_query::finance::LookupOptions (signature)
+CHANGED  finance_query::finance::SearchOptions (signature)
 CHANGED  finance_query::finance::currencies (body)
 CHANGED  finance_query::finance::custom_screener (signature)
-CHANGED  finance_query::finance::earnings_transcript (body)
-CHANGED  finance_query::finance::earnings_transcripts (body)
 CHANGED  finance_query::finance::exchanges (body)
 CHANGED  finance_query::finance::fear_and_greed (body)
 CHANGED  finance_query::finance::fear_and_greed_crypto (body)
 CHANGED  finance_query::finance::hours (body)
 CHANGED  finance_query::finance::indices (signature)
-CHANGED  finance_query::finance::industry (body)
+CHANGED  finance_query::finance::industry (signature)
 CHANGED  finance_query::finance::lookup (body)
 CHANGED  finance_query::finance::market_summary (body)
 CHANGED  finance_query::finance::news (body)
@@ -1565,21 +1919,51 @@ CHANGED  finance_query::finance::screener (signature)
 CHANGED  finance_query::finance::search (body)
 CHANGED  finance_query::finance::sector (body)
 CHANGED  finance_query::finance::trending (body)
-CHANGED  finance_query::fred::MacroObservation (body)
+CHANGED  finance_query::fmp::init (body)
 CHANGED  finance_query::fred::TreasuryYield (body)
-CHANGED  finance_query::gdelt::News (signature)
-CHANGED  finance_query::indicators::IndicatorsSummary (body)
+CHANGED  finance_query::fred::init (body)
+CHANGED  finance_query::indicators::AroonData (signature)
+CHANGED  finance_query::indicators::AroonResult (signature)
+CHANGED  finance_query::indicators::Indicator (signature)
+CHANGED  finance_query::indicators::IndicatorResult (signature)
+CHANGED  finance_query::indicators::IndicatorsSummary (signature)
+CHANGED  finance_query::indicators::MacdData (signature)
+CHANGED  finance_query::indicators::MacdResult (signature)
+CHANGED  finance_query::indicators::StochasticData (body)
+CHANGED  finance_query::indicators::aroon (body)
+CHANGED  finance_query::indicators::aroon::AroonResult (signature)
+CHANGED  finance_query::indicators::aroon::aroon (body)
+CHANGED  finance_query::indicators::balance_of_power (body)
+CHANGED  finance_query::indicators::balance_of_power::balance_of_power (body)
+CHANGED  finance_query::indicators::bollinger::bollinger_bands (signature)
+CHANGED  finance_query::indicators::bollinger_bands (signature)
 CHANGED  finance_query::indicators::chaikin_oscillator (body)
 CHANGED  finance_query::indicators::chaikin_oscillator::chaikin_oscillator (body)
 CHANGED  finance_query::indicators::cmo (body)
 CHANGED  finance_query::indicators::cmo::cmo (body)
+CHANGED  finance_query::indicators::ema (signature)
+CHANGED  finance_query::indicators::ema::ema (signature)
 CHANGED  finance_query::indicators::heikin_ashi (body)
 CHANGED  finance_query::indicators::heikin_ashi::heikin_ashi (body)
 CHANGED  finance_query::indicators::hma (body)
 CHANGED  finance_query::indicators::hma::hma (body)
+CHANGED  finance_query::indicators::ichimoku (signature)
+CHANGED  finance_query::indicators::ichimoku::ichimoku (signature)
+CHANGED  finance_query::indicators::macd (body)
+CHANGED  finance_query::indicators::macd::MacdResult (signature)
+CHANGED  finance_query::indicators::macd::macd (body)
 CHANGED  finance_query::indicators::mfi (body)
 CHANGED  finance_query::indicators::mfi::mfi (body)
-CHANGED  finance_query::indicators::summary::IndicatorsSummary (body)
+CHANGED  finance_query::indicators::sma (signature)
+CHANGED  finance_query::indicators::sma::sma (signature)
+CHANGED  finance_query::indicators::summary::AroonData (signature)
+CHANGED  finance_query::indicators::summary::IndicatorsSummary (signature)
+CHANGED  finance_query::indicators::summary::MacdData (signature)
+CHANGED  finance_query::indicators::summary::StochasticData (body)
+CHANGED  finance_query::indicators::supertrend (signature)
+CHANGED  finance_query::indicators::supertrend::supertrend (signature)
+CHANGED  finance_query::indicators::zigzag (signature)
+CHANGED  finance_query::indicators::zigzag::zigzag (signature)
 CHANGED  finance_query::openfigi::resolve (body)
 CHANGED  finance_query::openfigi::resolve_cusip (body)
 CHANGED  finance_query::openfigi::resolve_isin (body)
@@ -1603,7 +1987,7 @@ CHANGED  finance_query::quote::QuoteTypeData (signature)
 CHANGED  finance_query::quote::SectorTrend (body)
 CHANGED  finance_query::quote::SummaryDetail (signature)
 CHANGED  finance_query::quote::SummaryProfile (signature)
-CHANGED  finance_query::quote::TopHoldings (body)
+CHANGED  finance_query::quote::TopHoldings (signature)
 CHANGED  finance_query::risk::drawdown::max_drawdown (body)
 CHANGED  finance_query::risk::max_drawdown (body)
 CHANGED  finance_query::streaming::AlertCondition (signature)
@@ -1612,14 +1996,14 @@ CHANGED  finance_query::streaming::AlertEvent (signature)
 CHANGED  finance_query::streaming::AlertRule (body)
 CHANGED  finance_query::streaming::AssetClass (body)
 CHANGED  finance_query::streaming::DepthStream (body)
+CHANGED  finance_query::streaming::MarketHoursType (body)
 CHANGED  finance_query::streaming::OptionContractUpdate (signature)
+CHANGED  finance_query::streaming::OptionType (body)
 CHANGED  finance_query::streaming::OptionsChainStream (body)
 CHANGED  finance_query::streaming::OrderBookUpdate (signature)
 CHANGED  finance_query::streaming::PriceSource (signature)
 CHANGED  finance_query::streaming::PriceUpdate (signature)
-CHANGED  finance_query::streaming::QuoteType (signature)
 CHANGED  finance_query::streaming::SeriesUpdate (body)
-CHANGED  finance_query::streaming::StreamResult (signature)
 CHANGED  finance_query::streaming::TradeStream (body)
 CHANGED  finance_query::streaming::TradeTick (signature)
 CHANGED  finance_query::streaming::alerts::AlertCondition (signature)

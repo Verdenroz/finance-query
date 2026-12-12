@@ -3,6 +3,8 @@
 
 /** Request body for `POST /v2/backtest/{symbol}`. */
 export interface BacktestRequest {
+  /** Execution settings; each falls back to the library default */
+  config?: GqlBacktestConfig;
   /** Equity-curve cursor */
   equityCursor?: string;
   /** Equity-curve page size */
@@ -11,18 +13,24 @@ export interface BacktestRequest {
   fields?: string;
   /** Candle interval (default: 1d) */
   interval?: Interval;
-  /** Strategy and execution knobs; each falls back to the library default */
-  params?: GqlBacktestParams;
   /** History window (default: 1y) */
   range?: TimeRange;
   /** JSON strategy spec (entry/exit conditions over indicators); see the backtesting guide. Give exactly one of `strategy` or `spec` */
   spec?: unknown;
-  /** Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout. Give exactly one of `strategy` or `spec` */
-  strategy?: string;
+  /** Prebuilt strategy and its params. Give exactly one of `strategy` or `spec` */
+  strategy?: BacktestStrategy;
   /** Trade-log cursor */
   tradesCursor?: string;
   /** Trade-log page size */
   tradesLimit?: number;
+}
+
+/** A prebuilt strategy named in a backtest request. */
+export interface BacktestStrategy {
+  /** sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow or donchian_breakout */
+  id: string;
+  /** Strategy knobs; each falls back to the strategy's default */
+  params?: GqlStrategyParams;
 }
 
 /** Request body for `POST /v2/screeners/custom`. */
@@ -46,8 +54,23 @@ export interface CustomScreenerRequest {
 }
 
 export interface GqlAroonData {
-  aroonDown?: number;
-  aroonUp?: number;
+  down?: number;
+  up?: number;
+}
+
+/** Execution settings shared by every strategy. Each falls back to the library default. */
+export interface GqlBacktestConfig {
+  allowShort?: boolean;
+  commissionRate?: number;
+  initialCapital?: number;
+  maintenanceMarginRate?: number;
+  marginInterestRate?: number;
+  maxLeverage?: number;
+  positionSizeFraction?: number;
+  shortBorrowRate?: number;
+  slippageRate?: number;
+  stopLossRate?: number;
+  takeProfitRate?: number;
 }
 
 /** Performance summary over the whole run. */
@@ -91,30 +114,6 @@ export interface GqlBacktestMetrics {
   ulcerIndex: number;
   winRate: number;
   winningTrades: number;
-}
-
-/** Strategy and execution knobs. Every field falls back to the library default. */
-export interface GqlBacktestParams {
-  allowShort?: boolean;
-  commissionRate?: number;
-  exitAtMiddle?: boolean;
-  fastPeriod?: number;
-  initialCapital?: number;
-  maintenanceMarginRate?: number;
-  marginInterestRate?: number;
-  maxLeverage?: number;
-  multiplier?: number;
-  overbought?: number;
-  oversold?: number;
-  period?: number;
-  positionSizeFraction?: number;
-  shortBorrowRate?: number;
-  signalPeriod?: number;
-  slippageRate?: number;
-  slowPeriod?: number;
-  stdDev?: number;
-  stopLossRate?: number;
-  takeProfitRate?: number;
 }
 
 /** A completed backtest. */
@@ -256,7 +255,7 @@ export interface GqlCoinQuote {
   volume24h?: number;
 }
 
-/** Mirrors `finance_query::cftc::CommitmentsOfTraders`. */
+/** Mirrors `finance_query::CommitmentsOfTraders`. */
 export interface GqlCommitmentsOfTraders {
   /** CFTC contract market code identifying this market. */
   cftcContractMarketCode: string;
@@ -319,7 +318,7 @@ export interface GqlCongressionalTrade {
   transactionDate?: string;
 }
 
-/** Mirrors `finance_query::cftc::CotObservation` — one weekly report row, broken down by trader category. */
+/** Mirrors `finance_query::CotObservation`: one weekly report row by trader category. */
 export interface GqlCotObservation {
   managedMoneyLong?: number;
   managedMoneyShort?: number;
@@ -757,7 +756,7 @@ export interface GqlFuturesQuote {
   volume?: number;
 }
 
-/** Mirrors `finance_query::coingecko::GlobalCryptoStats`. */
+/** Mirrors `finance_query::GlobalCryptoStats`. */
 export interface GqlGlobalCryptoStats {
   activeCryptocurrencies?: number;
   btcDominance?: number;
@@ -880,7 +879,7 @@ export interface GqlIndicatorsSummary {
   sma50?: number;
   stochastic?: GqlStochasticData;
   stochasticRsi?: GqlStochasticData;
-  supertrend?: GqlSuperTrendData;
+  supertrend?: GqlSupertrendData;
   tema20?: number;
   trueRange?: number;
   vwap?: number;
@@ -1029,7 +1028,7 @@ export interface GqlLookupResults {
 
 export interface GqlMacdData {
   histogram?: number;
-  macd?: number;
+  line?: number;
   signal?: number;
 }
 
@@ -1182,6 +1181,7 @@ export interface GqlOptionContract {
   ask?: number;
   bid?: number;
   change?: number;
+  changePercent?: number;
   contractSize?: string;
   contractSymbol: string;
   currency?: string;
@@ -1191,7 +1191,6 @@ export interface GqlOptionContract {
   lastPrice?: number;
   lastTradeDate?: number;
   openInterest?: number;
-  percentChange?: number;
   strike: number;
   volume?: number;
 }
@@ -1287,8 +1286,8 @@ export interface GqlPriceTargetSummary {
 /** A DeFi protocol's total value locked, provider-routed (DefiLlama, keyless). */
 export interface GqlProtocolTvl {
   chains: string[];
-  change1DPercent?: number;
-  change7DPercent?: number;
+  changePercent1d?: number;
+  changePercent7d?: number;
   marketCap?: number;
   name?: string;
   slug: string;
@@ -1864,14 +1863,26 @@ export interface GqlSplitsBatch {
   splits: GqlSymbolSplits[];
 }
 
-/** Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d` fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain camelCase) — must match exactly for deserialization to find them. */
 export interface GqlStochasticData {
   d?: number;
   k?: number;
 }
 
-export interface GqlSuperTrendData {
-  trend?: string;
+/** Knobs of a prebuilt strategy. Each falls back to the strategy's own default. */
+export interface GqlStrategyParams {
+  exitAtMiddle?: boolean;
+  fastPeriod?: number;
+  multiplier?: number;
+  overbought?: number;
+  oversold?: number;
+  period?: number;
+  signalPeriod?: number;
+  slowPeriod?: number;
+  stdDev?: number;
+}
+
+export interface GqlSupertrendData {
+  isUptrend?: boolean;
   value?: number;
 }
 
@@ -1927,7 +1938,7 @@ export interface GqlSymbolIndicators {
   symbol: string;
 }
 
-/** Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
+/** Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe. */
 export interface GqlSymbolMatch {
   active?: boolean;
   assetType?: string;
@@ -1972,7 +1983,7 @@ export interface GqlTrade {
   pnl: number;
   quantity: number;
   scaleSequence: number;
-  side: string;
+  side: GqlPositionSide;
   tags: string[];
   transactionTax: number;
   unreinvestedDividends: number;
@@ -1980,8 +1991,7 @@ export interface GqlTrade {
 
 /** The signal that opened or closed a trade. */
 export interface GqlTradeSignal {
-  /** `SignalDirection` is `#[non_exhaustive]`, so a new library variant must not fail deserialization here. */
-  direction: string;
+  direction: GqlSignalDirection;
   price: number;
   reason?: string;
   strength: number;
@@ -2078,7 +2088,7 @@ export interface GqlTreasuryYield {
   y7?: number;
 }
 
-/** Mirrors `finance_query::coingecko::TrendingCoin`. */
+/** Mirrors `finance_query::TrendingCoin`. */
 export interface GqlTrendingCoin {
   id?: string;
   marketCapRank?: number;
@@ -2271,9 +2281,13 @@ export type GqlFormattedValue = number | number | string | GqlFormattedObject | 
 
 export type GqlMarketCalendarDetail = ({ __typename: "GqlMarketEarningsDetail" } & GqlMarketEarningsDetail) | ({ __typename: "GqlMarketIpoDetail" } & GqlMarketIpoDetail) | ({ __typename: "GqlMarketDividendDetail" } & GqlMarketDividendDetail) | ({ __typename: "GqlMarketSplitDetail" } & GqlMarketSplitDetail) | ({ __typename: "GqlMarketHolidayDetail" } & GqlMarketHolidayDetail) | ({ __typename: "GqlMarketEconomicDetail" } & GqlMarketEconomicDetail) | ({ __typename: "GqlMarketUnknownDetail" } & GqlMarketUnknownDetail);
 
+export type GqlPositionSide = "long" | "short";
+
 export type GqlScreenerFieldKind = "numeric" | "categorical";
 
 export type GqlScreenerQuoteType = "equity" | "mutualfund";
+
+export type GqlSignalDirection = "long" | "short" | "exit" | "hold" | "scale_in" | "scale_out";
 
 export type HolderType = "major" | "institutional" | "mutualfund" | "insider-transactions" | "insider-purchases" | "insider-roster";
 
