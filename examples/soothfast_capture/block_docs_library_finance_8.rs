@@ -9,7 +9,7 @@ use finance_query::{
 pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Find US large-cap tech stocks
     let query = EquityScreenerQuery::new()
-        .size(50)
+        .size(50)?
         .sort_by(EquityField::MarketCap, SortOrder::Descending)
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquitySector.is(Sector::Technology))

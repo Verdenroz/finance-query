@@ -258,9 +258,11 @@ pub struct ScreenerParams {
     /// conservative-foreign-funds | portfolio-anchors | solid-large-growth-funds |
     /// solid-midcap-growth-funds
     #[schemars(with = "String")]
-    pub screener_type: Screener,
+    pub screener: Screener,
     /// Number of results to return (default: 25, max: 250)
     pub count: Option<u32>,
+    /// Index of the first result (default: 0)
+    pub offset: Option<u32>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
 }
@@ -1106,7 +1108,14 @@ impl FinanceTools {
         description = "Get results from a predefined stock screener (e.g., most-actives, day-gainers, undervalued-growth-stocks)."
     )]
     async fn screener(&self, p: Parameters<ScreenerParams>) -> Result<CallToolResult, McpError> {
-        search::screener(&self.schema, p.0.screener_type, p.0.count, p.0.fields).await
+        search::screener(
+            &self.schema,
+            p.0.screener,
+            p.0.count,
+            p.0.offset,
+            p.0.fields,
+        )
+        .await
     }
 
     #[tool(
@@ -1938,17 +1947,17 @@ mod param_tests {
     }
 
     #[test]
-    fn screener_params_requires_screener_type() {
+    fn screener_params_requires_screener() {
         let err = serde_json::from_value::<ScreenerParams>(json!({}));
         assert!(err.is_err());
     }
 
     #[test]
     fn screener_params_defaults_optionals_to_none() {
-        let p: ScreenerParams =
-            serde_json::from_value(json!({"screener_type": "day-gainers"})).unwrap();
-        assert_eq!(p.screener_type, Screener::DayGainers);
+        let p: ScreenerParams = serde_json::from_value(json!({"screener": "day-gainers"})).unwrap();
+        assert_eq!(p.screener, Screener::DayGainers);
         assert_eq!(p.count, None);
+        assert_eq!(p.offset, None);
         assert_eq!(p.fields, None);
     }
 

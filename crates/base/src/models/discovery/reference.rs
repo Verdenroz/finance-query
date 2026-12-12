@@ -6,6 +6,7 @@
 //! which mirrors Yahoo's response for the `finance::search` shortcut.
 
 use finance_query_derive::Init;
+use finance_query_types::constants::sectors::Sector;
 use serde::{Deserialize, Serialize};
 
 /// A symbol matched by a search or listing query.
@@ -124,13 +125,13 @@ pub struct ExchangeInfo {
     pub url: Option<String>,
 }
 
-/// A symbol matched by a screener query.
+/// A symbol matched by a routed screen.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
-pub struct ScreenerMatch {
+pub struct ScreenMatch {
     /// Ticker symbol.
     pub symbol: String,
     /// Company name.
@@ -159,13 +160,13 @@ pub struct ScreenerMatch {
     pub is_fund: Option<bool>,
 }
 
-/// Filters for a provider-routed screener query.
+/// Criteria for a provider-routed screen.
 ///
 /// All fields are optional; unset filters are omitted from the request. Build
-/// with [`ScreenerFilters::new`] and the chainable setters.
+/// with [`ScreenCriteria::new`] and the chainable setters.
 #[derive(Debug, Clone, Default, PartialEq, Init)]
 #[non_exhaustive]
-pub struct ScreenerFilters {
+pub struct ScreenCriteria {
     /// Minimum market capitalisation.
     pub market_cap_min: Option<f64>,
     /// Maximum market capitalisation.
@@ -180,11 +181,11 @@ pub struct ScreenerFilters {
     pub beta_min: Option<f64>,
     /// Maximum beta.
     pub beta_max: Option<f64>,
-    /// Sector name filter.
-    pub sector: Option<String>,
-    /// Industry name filter.
+    /// Sector filter.
+    pub sector: Option<Sector>,
+    /// Industry name filter, in the routed provider's own spelling.
     pub industry: Option<String>,
-    /// Exchange filter.
+    /// Exchange filter, in the routed provider's own code.
     pub exchange: Option<String>,
     /// Country filter.
     pub country: Option<String>,
@@ -198,7 +199,7 @@ pub struct ScreenerFilters {
     pub is_fund: Option<bool>,
 }
 
-impl ScreenerFilters {
+impl ScreenCriteria {
     /// An empty filter set — matches the provider's default universe.
     pub fn new() -> Self {
         Self::default()
@@ -232,8 +233,8 @@ impl ScreenerFilters {
     }
 
     /// Restrict to a sector.
-    pub fn sector(mut self, sector: impl Into<String>) -> Self {
-        self.sector = Some(sector.into());
+    pub fn sector(mut self, sector: Sector) -> Self {
+        self.sector = Some(sector);
         self
     }
 

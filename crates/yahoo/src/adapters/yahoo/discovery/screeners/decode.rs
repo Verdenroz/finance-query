@@ -3,11 +3,10 @@
 use super::wire::WireField;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::models::discovery::screeners::{
-    CustomScreenerResults, ScreenerQuoteType, ScreenerRow,
-};
+use finance_query_base::models::discovery::screeners::{CustomScreenerResults, ScreenerRow};
 use finance_query_base::models::discovery::screeners::{ScreenerQuote, ScreenerResults};
 use finance_query_base::models::quote::FormattedValue;
+use finance_query_types::constants::screeners::Screener;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -32,16 +31,17 @@ struct PredefinedFinance {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PredefinedResult {
-    canonical_name: String,
     quotes: Vec<ScreenerQuote>,
     #[serde(default)]
     last_updated: Option<i64>,
     #[serde(default)]
     description: Option<String>,
+    #[serde(default)]
+    total: Option<u64>,
 }
 
 /// Flattens a predefined screener response into [`ScreenerResults`].
-pub(crate) fn decode_predefined(raw: Value) -> Result<ScreenerResults> {
+pub(crate) fn decode_predefined(raw: Value, screener: Screener) -> Result<ScreenerResults> {
     let response: PredefinedResponse =
         serde_json::from_value(raw).map_err(|e| structure_error("screeners", e))?;
     let result = response
@@ -56,11 +56,35 @@ pub(crate) fn decode_predefined(raw: Value) -> Result<ScreenerResults> {
             .into_iter()
             .map(ScreenerQuote::with_percent_units)
             .collect(),
-        screener_type: result.canonical_name,
+        screener,
         description: result.description,
         last_updated: result.last_updated,
-        total: None,
+        total: result.total,
     }))
+}
+
+/// A rejected query is the caller's fault; any other error body is an upstream failure.
+fn upstream_error(error: &Value) -> FinanceError {
+    let code: String = error["code"]
+        .as_str()
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if matches!(
+        code.as_str(),
+        "badrequest" | "invalidargument" | "invalidrequest"
+    ) {
+        return FinanceError::InvalidParameter {
+            param: "query".to_string(),
+            reason: format!("Yahoo Finance rejected the query: {error}"),
+        };
+    }
+    FinanceError::Server {
+        status: 502,
+        context: format!("Yahoo Finance error: {error}"),
+    }
 }
 
 #[derive(Deserialize)]
@@ -92,10 +116,7 @@ pub(super) fn decode_page<F: WireField>(
     let response: CustomResponse =
         serde_json::from_value(raw).map_err(|e| structure_error("custom_screener", e))?;
     if let Some(error) = response.finance.error {
-        return Err(structure_error(
-            "custom_screener",
-            format!("Yahoo Finance error: {error}"),
-        ));
+        return Err(upstream_error(&error));
     }
     let result = response
         .finance
@@ -193,11 +214,7 @@ fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<Scr
     rename(&mut record, "avgDailyVol3m", "averageDailyVolume3m");
     round_to_integer(&mut record, "marketCap");
     round_to_integer(&mut record, "sharesOutstanding");
-    let quote_type = match F::QUOTE_TYPE {
-        ScreenerQuoteType::MutualFund => "MUTUALFUND",
-        _ => "EQUITY",
-    };
-    fill(&mut record, "quoteType", Value::from(quote_type));
+    fill(&mut record, "quoteType", Value::from(F::WIRE_QUOTE_TYPE));
     fill(&mut record, "exchange", Value::from(""));
     for key in [
         "regularMarketPrice",
@@ -212,7 +229,12 @@ fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<Scr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::models::discovery::screeners::{EquityField, FundField};
+    use finance_query_base::models::discovery::screeners::{
+        EquityExchange, EquityField, EquityIndustry, EquityPeerGroup, EquityRegion, EquitySector,
+        FundCategory, FundExchange, FundField,
+    };
+    use finance_query_types::constants::exchange_codes::ExchangeCode;
+    use finance_query_types::constants::sectors::Sector;
     use serde_json::json;
 
     const EQUITY: &str =
@@ -229,7 +251,7 @@ mod tests {
         let page = decode_page(equity_fixture(), &[EquityField::ReturnOnEquity]).unwrap();
         assert_eq!(page.rows.len(), 5);
         let apple = &page.rows[0];
-        assert_eq!(apple.quote.symbol, "AAPL");
+        assert_eq!(apple.quote().symbol, "AAPL");
         assert_eq!(apple.get(EquityField::ReturnOnEquity), Some(142.2567));
         assert_eq!(
             apple.formatted(EquityField::ReturnOnEquity),
@@ -240,7 +262,7 @@ mod tests {
     #[test]
     fn columns_not_requested_stay_out_of_values() {
         let page = decode_page(equity_fixture(), &[EquityField::ReturnOnEquity]).unwrap();
-        assert_eq!(page.rows[0].values.len(), 1);
+        assert_eq!(page.rows[0].values().len(), 1);
         assert_eq!(page.rows[0].get(EquityField::Beta), None);
     }
 
@@ -256,20 +278,65 @@ mod tests {
     fn quote_fields_and_sector_are_mapped() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         let apple = &page.rows[0];
-        assert_eq!(apple.quote.short_name, "Apple Inc.");
-        assert!(apple.quote.market_cap.as_ref().and_then(|v| v.raw).unwrap() > 1_000_000_000_000);
+        assert_eq!(apple.quote().short_name, "Apple Inc.");
         assert!(
             apple
-                .quote
+                .quote()
+                .market_cap
+                .as_ref()
+                .and_then(|v| v.raw)
+                .unwrap()
+                > 1_000_000_000_000
+        );
+        assert!(
+            apple
+                .quote()
                 .trailing_pe
                 .as_ref()
                 .and_then(|v| v.raw)
                 .is_some()
         );
         assert_eq!(
-            apple.category(finance_query_base::models::discovery::screeners::EquitySector),
+            apple.category_str(finance_query_base::models::discovery::screeners::EquitySector),
             Some("Technology")
         );
+    }
+
+    #[test]
+    fn every_equity_category_is_typed() {
+        let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
+        for row in &page.rows {
+            assert!(row.category(EquitySector).is_some());
+            assert!(row.category(EquityRegion).is_some());
+            assert!(row.category(EquityIndustry).is_some());
+            assert!(row.category(EquityExchange).is_some());
+            assert_eq!(
+                row.category(EquityPeerGroup).is_some(),
+                row.category_str(EquityPeerGroup).is_some()
+            );
+        }
+        assert_eq!(
+            page.rows[0].category(EquitySector),
+            Some(Sector::Technology)
+        );
+        assert_eq!(
+            page.rows[0].category(EquityExchange),
+            Some(ExchangeCode::Nms)
+        );
+    }
+
+    #[test]
+    fn every_fund_category_is_typed() {
+        let body: Value = serde_json::from_str(FUND).unwrap();
+        let page = decode_page::<FundField>(body, &[]).unwrap();
+        for row in &page.rows {
+            assert!(
+                row.category(FundCategory).is_some(),
+                "{:?}",
+                row.category_str(FundCategory)
+            );
+            assert!(row.category(FundExchange).is_some());
+        }
     }
 
     #[test]
@@ -303,8 +370,8 @@ mod tests {
             {"ticker": "ABC", "companyName": null, "exchange": null}
         ]}], "error": null}});
         let page = decode_page::<EquityField>(body, &[]).unwrap();
-        assert_eq!(page.rows[0].quote.short_name, "ABC");
-        assert_eq!(page.rows[0].quote.exchange, "");
+        assert_eq!(page.rows[0].quote().short_name, "ABC");
+        assert_eq!(page.rows[0].quote().exchange, "");
     }
 
     #[test]
@@ -321,7 +388,6 @@ mod tests {
     fn structural_failures_are_response_structure_errors() {
         for body in [
             json!({"finance": {"result": [], "error": null}}),
-            json!({"finance": {"result": null, "error": {"code": "Bad Request"}}}),
             json!({"nope": 1}),
             json!({"finance": {"result": [{"records": [5]}], "error": null}}),
         ] {
@@ -331,6 +397,24 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    #[test]
+    fn upstream_rejection_is_an_invalid_query() {
+        let body = json!({"finance": {"result": null, "error": {"code": "Bad Request"}}});
+        let err = decode_page::<EquityField>(body, &[]).unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "query"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn other_upstream_errors_are_retriable_server_errors() {
+        let body = json!({"finance": {"result": null, "error": {"code": "Internal Server Error"}}});
+        let err = decode_page::<EquityField>(body, &[]).unwrap_err();
+        assert!(matches!(err, FinanceError::Server { .. }), "{err}");
+        assert!(err.is_retriable());
     }
 
     #[test]
@@ -346,29 +430,38 @@ mod tests {
             page.rows[3].get(FundField::MinInitialInvestment),
             Some(5000.0)
         );
-        assert_eq!(page.rows[0].quote.exchange, "NAS");
+        assert_eq!(page.rows[0].quote().exchange, "NAS");
     }
 
     #[test]
-    fn moving_average_change_percents_are_percent_points() {
-        let response = decode_predefined(json!({
-            "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "quotes": [{
-                "symbol": "AAPL",
-                "quoteType": "EQUITY",
-                "exchange": "NMS",
-                "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
-                "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
-                "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
+    fn predefined_units_match_quote() {
+        let response = decode_predefined(
+            json!({
+                "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "total": 429, "quotes": [{
+                    "symbol": "AAPL",
+                    "quoteType": "EQUITY",
+                    "exchange": "NMS",
+                    "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
+                    "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
+                    "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
+                    "dividendYield": {"raw": 0.78, "fmt": "0.78%"},
+                "trailingAnnualDividendYield": {"raw": 0.0041, "fmt": "0.41%"},
                 "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
-                "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
-                "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
-            }]}]}
-        }))
+                    "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
+                    "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
+                }]}]}
+            }),
+            Screener::MostActives,
+        )
         .unwrap();
+        assert_eq!(response.screener, Screener::MostActives);
+        assert_eq!(response.total, Some(429));
         let quote = &response.quotes[0];
         let raw = |v: &Option<FormattedValue<f64>>| v.as_ref().and_then(|v| v.raw).unwrap();
         assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
         assert!((raw(&quote.two_hundred_day_average_change_percent) + 2.0).abs() < 1e-9);
         assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
+        assert!((raw(&quote.dividend_yield) - 0.0078).abs() < 1e-9);
+        assert!((raw(&quote.trailing_annual_dividend_yield) - 0.0041).abs() < 1e-9);
     }
 }

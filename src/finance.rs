@@ -3,7 +3,7 @@ use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
 use crate::error::Result;
 use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
-use crate::models::discovery::screeners::ScreenerResults;
+use crate::models::discovery::screeners::{ScreenerOptions, ScreenerResults};
 use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
 use crate::models::market::sectors::SectorData;
@@ -98,34 +98,35 @@ pub async fn lookup(
 
 /// Fetch data from a predefined Yahoo Finance screener
 ///
-/// Returns stocks/funds matching the criteria of the specified screener type.
+/// Returns stocks/funds matching the criteria of the selected screener, one page at a time.
+/// `ScreenerResults::total` reports the matches across all pages.
 ///
 /// # Arguments
 ///
-/// * `screener_type` - The predefined screener to use
-/// * `count` - Number of results to return (max 250)
+/// * `screener` - The predefined screener to use
+/// * `options` - Page size (max 250) and the index of the first result
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use finance_query::{finance, Screener};
+/// use finance_query::{finance, Screener, ScreenerOptions};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// let options = ScreenerOptions::default();
+///
 /// // Get top gainers
-/// let gainers = finance::screener(Screener::DayGainers, 25).await?;
+/// let gainers = finance::screener(Screener::DayGainers, &options).await?;
 /// println!("Top gainers: {:#?}", gainers);
 ///
-/// // Get most shorted stocks
-/// let shorted = finance::screener(Screener::MostShortedStocks, 25).await?;
-///
-/// // Get growth technology stocks
-/// let tech = finance::screener(Screener::GrowthTechnologyStocks, 25).await?;
+/// // Get the second page of the most shorted stocks
+/// let page = ScreenerOptions::new().count(25).offset(25);
+/// let shorted = finance::screener(Screener::MostShortedStocks, &page).await?;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerResults> {
+pub async fn screener(screener: Screener, options: &ScreenerOptions) -> Result<ScreenerResults> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    yahoo::discovery::screeners::fetch(&client, screener_type, count).await
+    yahoo::discovery::screeners::fetch(&client, screener, options).await
 }
 
 mod sealed {
@@ -186,7 +187,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Find US large-cap stocks with high volume
 /// let query = EquityScreenerQuery::new()
-///     .size(25)
+///     .size(25)?
 ///     .sort_by(EquityField::MarketCap, SortOrder::Descending)
 ///     .filter(EquityRegion.is(Region::UnitedStates))
 ///     .filter(EquityField::AvgVolume3M.gt(200_000.0))
@@ -195,7 +196,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 ///
 /// let page = finance::custom_screener(query).await?;
 /// for row in &page.rows {
-///     println!("{}: ROE {:?}", row.quote.symbol, row.get(EquityField::ReturnOnEquity));
+///     println!("{}: ROE {:?}", row.quote().symbol, row.get(EquityField::ReturnOnEquity));
 /// }
 /// # Ok(())
 /// # }

@@ -8,11 +8,17 @@ mod categories;
 mod fields;
 mod filter;
 mod info;
+mod options;
 mod query;
 mod quote;
 mod response;
 mod results;
 mod values;
+
+mod sealed {
+    /// Keeps the screener traits implementable only in this crate.
+    pub trait Sealed {}
+}
 
 #[cfg(test)]
 mod tests;
@@ -20,11 +26,12 @@ mod tests;
 pub use categories::{
     EquityCategoryCondition, EquityExchange, EquityIndustry, EquityPeerGroup, EquityRegion,
     EquitySector, FundCategory, FundCategoryCondition, FundExchange, ScreenerCategory,
-    ScreenerValue,
+    ScreenerCategoryField, ScreenerValue,
 };
 pub use fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
 pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter};
 pub use info::{ScreenerFieldInfo, ScreenerFieldKind};
+pub use options::ScreenerOptions;
 pub use query::{
     EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortOrder,
 };

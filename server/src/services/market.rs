@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
-use finance_query::{IndicesRegion, Providers, Region, Screener, Tickers, finance};
+use finance_query::{
+    IndicesRegion, Providers, Region, Screener, ScreenerOptions, Tickers, finance,
+};
 use tracing::info;
 
 use super::{ServiceError, ServiceResult, lang_key};
@@ -113,10 +115,16 @@ pub async fn get_market_summary(
 pub async fn get_screener(
     cache: &Cache,
     screener: Screener,
-    screener_str: &str,
-    count: u32,
+    options: ScreenerOptions,
 ) -> ServiceResult {
-    let cache_key = Cache::key("screener", &[screener_str, &count.to_string()]);
+    let cache_key = Cache::key(
+        "screener",
+        &[
+            screener.as_str(),
+            &options.count.to_string(),
+            &options.offset.to_string(),
+        ],
+    );
 
     cache
         .get_or_fetch(
@@ -124,7 +132,7 @@ pub async fn get_screener(
             cache::ttl::MOVERS,
             cache::is_market_open(),
             || async move {
-                let data = finance::screener(screener, count).await?;
+                let data = finance::screener(screener, &options).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )
