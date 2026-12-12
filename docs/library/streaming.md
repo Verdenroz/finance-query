@@ -218,7 +218,7 @@ use futures::StreamExt;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream =
-        NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
+        NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await?;
 
     while let Some(entry) = stream.next().await {
         let entry = entry?;
@@ -239,16 +239,17 @@ use finance_query::feeds::FeedSource;
 use std::time::Duration;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stream = NewsStreamBuilder::new()
         .sources(vec![FeedSource::FederalReserve, FeedSource::SecPressReleases])
         .poll_interval(Duration::from_secs(60))
         .build()
-        .await;
+        .await?;
 
     // ... consume stream.next() as in the examples above ...
 
     stream.close().await;
+    Ok(())
 }
 ```
 
@@ -263,8 +264,8 @@ use finance_query::streaming::NewsStream;
 use finance_query::feeds::FeedSource;
 
 #[tokio::main]
-async fn main() {
-    let stream = NewsStream::subscribe([FeedSource::Bloomberg]).await;
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let stream = NewsStream::subscribe([FeedSource::Bloomberg]).await?;
 
     stream.add_sources([FeedSource::WsjMarkets]).await;
     stream.remove_sources([FeedSource::Bloomberg]).await;
@@ -272,6 +273,7 @@ async fn main() {
     let other_consumer = stream.resubscribe();
 
     stream.close().await;
+    Ok(())
 }
 ```
 
@@ -437,7 +439,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Economic series streaming
 
-`EconomicStream` polls FRED series on an interval (15 minutes by default) and yields a `SeriesUpdate` only when a series' latest observation is new or revised. Macro data has no push transport, so this is a poll loop. It needs the `fred` feature and [`fred::init`](providers/fred.md).
+`EconomicStream` polls FRED series on an interval (15 minutes by default) and yields a `SeriesUpdate` only when a series' latest observation is new or revised. Macro data has no push transport, so this is a poll loop. It needs the `fred` feature and [`fred::init`](providers/fred.md) or `FRED_API_KEY`; without a key, `subscribe` and `build` return `ProviderNotConfigured`.
 
 ```rust no_run feature=fred covers=finance_query::streaming::SeriesUpdate
 use finance_query::streaming::EconomicStream;
@@ -445,7 +447,7 @@ use futures::StreamExt;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await;
+    let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await?;
 
     while let Some(release) = stream.next().await {
         let release = release?;

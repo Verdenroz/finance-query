@@ -76,7 +76,7 @@ pub async fn get_news(cache: &Cache, providers: &Arc<Providers>, limit: u32) -> 
             cache::is_market_open(),
             || async move {
                 // The id is unused: this call routes on Capability::CRYPTO alone.
-                let news = providers.crypto("").news(limit).await?;
+                let news = providers.market().crypto_news(limit).await?;
                 serde_json::to_value(&news).map_err(|e| Box::new(e) as ServiceError)
             },
         )

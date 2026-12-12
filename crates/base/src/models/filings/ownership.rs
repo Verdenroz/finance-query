@@ -16,7 +16,7 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::enums::{AcquiredDisposed, ShareType, TradeType, TransactionCode};
-use crate::streaming::OptionType;
+use crate::OptionType;
 
 /// One transaction line from a Form 3, 4, or 5.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
