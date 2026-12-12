@@ -1107,7 +1107,7 @@ export interface SearchOptions {
   news?: number;
   /** Search query string (required) */
   q: string;
-  /** Maximum number of quote results (default: 6) */
+  /** Maximum number of quote results (default: 10, set by `SEARCH_HITS`) */
   quotes?: number;
   /** Region code for lang/region settings (e.g., "US", "JP", "GB") */
   region?: models.Region;

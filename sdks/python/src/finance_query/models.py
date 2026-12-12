@@ -12,14 +12,14 @@ from ._runtime import Tagged as _Tagged
 class BacktestRequest:
     """Request body for `POST /v2/backtest/{symbol}`."""
 
+    config: GqlBacktestConfig | None = None
     equity_cursor: str | None = None
     equity_limit: int | None = None
     fields: str | None = None
     interval: Interval | None = None
-    params: GqlBacktestParams | None = None
     range: TimeRange | None = None
     spec: typing.Any | None = None
-    strategy: str | None = None
+    strategy: BacktestStrategy | None = None
     trades_cursor: str | None = None
     trades_limit: int | None = None
 
@@ -29,6 +29,14 @@ class BacktestRequest:
         "trades_cursor": "tradesCursor",
         "trades_limit": "tradesLimit",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class BacktestStrategy:
+    """A prebuilt strategy named in a backtest request."""
+
+    id: str
+    params: GqlStrategyParams | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,12 +59,39 @@ class CustomScreenerRequest:
 
 @dataclasses.dataclass(frozen=True)
 class GqlAroonData:
-    aroon_down: float | None = None
-    aroon_up: float | None = None
+    down: float | None = None
+    up: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlBacktestConfig:
+    """Execution settings shared by every strategy. Each falls back to the
+library default."""
+
+    allow_short: bool | None = None
+    commission_rate: float | None = None
+    initial_capital: float | None = None
+    maintenance_margin_rate: float | None = None
+    margin_interest_rate: float | None = None
+    max_leverage: float | None = None
+    position_size_fraction: float | None = None
+    short_borrow_rate: float | None = None
+    slippage_rate: float | None = None
+    stop_loss_rate: float | None = None
+    take_profit_rate: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "aroon_down": "aroonDown",
-        "aroon_up": "aroonUp",
+        "allow_short": "allowShort",
+        "commission_rate": "commissionRate",
+        "initial_capital": "initialCapital",
+        "maintenance_margin_rate": "maintenanceMarginRate",
+        "margin_interest_rate": "marginInterestRate",
+        "max_leverage": "maxLeverage",
+        "position_size_fraction": "positionSizeFraction",
+        "short_borrow_rate": "shortBorrowRate",
+        "slippage_rate": "slippageRate",
+        "stop_loss_rate": "stopLossRate",
+        "take_profit_rate": "takeProfitRate",
     }
 
 
@@ -142,51 +177,6 @@ class GqlBacktestMetrics:
         "ulcer_index": "ulcerIndex",
         "win_rate": "winRate",
         "winning_trades": "winningTrades",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlBacktestParams:
-    """Strategy and execution knobs. Every field falls back to the library default."""
-
-    allow_short: bool | None = None
-    commission_rate: float | None = None
-    exit_at_middle: bool | None = None
-    fast_period: int | None = None
-    initial_capital: float | None = None
-    maintenance_margin_rate: float | None = None
-    margin_interest_rate: float | None = None
-    max_leverage: float | None = None
-    multiplier: float | None = None
-    overbought: float | None = None
-    oversold: float | None = None
-    period: int | None = None
-    position_size_fraction: float | None = None
-    short_borrow_rate: float | None = None
-    signal_period: int | None = None
-    slippage_rate: float | None = None
-    slow_period: int | None = None
-    std_dev: float | None = None
-    stop_loss_rate: float | None = None
-    take_profit_rate: float | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "allow_short": "allowShort",
-        "commission_rate": "commissionRate",
-        "exit_at_middle": "exitAtMiddle",
-        "fast_period": "fastPeriod",
-        "initial_capital": "initialCapital",
-        "maintenance_margin_rate": "maintenanceMarginRate",
-        "margin_interest_rate": "marginInterestRate",
-        "max_leverage": "maxLeverage",
-        "position_size_fraction": "positionSizeFraction",
-        "short_borrow_rate": "shortBorrowRate",
-        "signal_period": "signalPeriod",
-        "slippage_rate": "slippageRate",
-        "slow_period": "slowPeriod",
-        "std_dev": "stdDev",
-        "stop_loss_rate": "stopLossRate",
-        "take_profit_rate": "takeProfitRate",
     }
 
 
@@ -411,7 +401,7 @@ class GqlCoinQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlCommitmentsOfTraders:
-    """Mirrors `finance_query::cftc::CommitmentsOfTraders`."""
+    """Mirrors `finance_query::CommitmentsOfTraders`."""
 
     cftc_contract_market_code: str
     market_and_exchange_name: str
@@ -508,8 +498,7 @@ class GqlCongressionalTrade:
 
 @dataclasses.dataclass(frozen=True)
 class GqlCotObservation:
-    """Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-broken down by trader category."""
+    """Mirrors `finance_query::CotObservation`: one weekly report row by trader category."""
 
     report_date: str
     managed_money_long: float | None = None
@@ -1206,7 +1195,7 @@ class GqlFuturesQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlGlobalCryptoStats:
-    """Mirrors `finance_query::coingecko::GlobalCryptoStats`."""
+    """Mirrors `finance_query::GlobalCryptoStats`."""
 
     active_cryptocurrencies: int | None = None
     btc_dominance: float | None = None
@@ -1387,7 +1376,7 @@ class GqlIndicatorsSummary:
     sma50: float | None = None
     stochastic: GqlStochasticData | None = None
     stochastic_rsi: GqlStochasticData | None = None
-    supertrend: GqlSuperTrendData | None = None
+    supertrend: GqlSupertrendData | None = None
     tema20: float | None = None
     true_range: float | None = None
     vwap: float | None = None
@@ -1673,7 +1662,7 @@ class GqlLookupResults:
 @dataclasses.dataclass(frozen=True)
 class GqlMacdData:
     histogram: float | None = None
-    macd: float | None = None
+    line: float | None = None
     signal: float | None = None
 
 
@@ -1909,6 +1898,7 @@ class GqlOptionContract:
     ask: float | None = None
     bid: float | None = None
     change: float | None = None
+    change_percent: float | None = None
     contract_size: str | None = None
     currency: str | None = None
     expiration: int | None = None
@@ -1917,10 +1907,10 @@ class GqlOptionContract:
     last_price: float | None = None
     last_trade_date: int | None = None
     open_interest: float | None = None
-    percent_change: float | None = None
     volume: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "change_percent": "changePercent",
         "contract_size": "contractSize",
         "contract_symbol": "contractSymbol",
         "implied_volatility": "impliedVolatility",
@@ -1928,7 +1918,6 @@ class GqlOptionContract:
         "last_price": "lastPrice",
         "last_trade_date": "lastTradeDate",
         "open_interest": "openInterest",
-        "percent_change": "percentChange",
     }
 
 
@@ -2086,8 +2075,8 @@ class GqlProtocolTvl:
     chains: list[str]
     slug: str
     tvl_by_chain: list[GqlChainAllocation]
-    change1_dpercent: float | None = None
-    change7_dpercent: float | None = None
+    change_percent1d: float | None = None
+    change_percent7d: float | None = None
     market_cap: float | None = None
     name: str | None = None
     symbol: str | None = None
@@ -2095,8 +2084,8 @@ class GqlProtocolTvl:
     url: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "change1_dpercent": "change1DPercent",
-        "change7_dpercent": "change7DPercent",
+        "change_percent1d": "changePercent1d",
+        "change_percent7d": "changePercent7d",
         "market_cap": "marketCap",
         "tvl_by_chain": "tvlByChain",
     }
@@ -3083,18 +3072,41 @@ histories plus any per-symbol fetch errors."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlStochasticData:
-    """Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-camelCase) — must match exactly for deserialization to find them."""
-
     d: float | None = None
     k: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlSuperTrendData:
-    trend: str | None = None
+class GqlStrategyParams:
+    """Knobs of a prebuilt strategy. Each falls back to the strategy's own default."""
+
+    exit_at_middle: bool | None = None
+    fast_period: int | None = None
+    multiplier: float | None = None
+    overbought: float | None = None
+    oversold: float | None = None
+    period: int | None = None
+    signal_period: int | None = None
+    slow_period: int | None = None
+    std_dev: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "exit_at_middle": "exitAtMiddle",
+        "fast_period": "fastPeriod",
+        "signal_period": "signalPeriod",
+        "slow_period": "slowPeriod",
+        "std_dev": "stdDev",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlSupertrendData:
+    is_uptrend: bool | None = None
     value: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "is_uptrend": "isUptrend",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3185,8 +3197,7 @@ class GqlSymbolIndicators:
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolMatch:
-    """Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe."""
+    """Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe."""
 
     symbol: str
     active: bool | None = None
@@ -3245,7 +3256,7 @@ class GqlTrade:
     pnl: float
     quantity: float
     scale_sequence: int
-    side: str
+    side: GqlPositionSide
     tags: list[str]
     transaction_tax: float
     unreinvested_dividends: float
@@ -3272,7 +3283,7 @@ class GqlTrade:
 class GqlTradeSignal:
     """The signal that opened or closed a trade."""
 
-    direction: str
+    direction: GqlSignalDirection
     price: float
     strength: float
     timestamp: int
@@ -3446,7 +3457,7 @@ rate on a given date are `null`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlTrendingCoin:
-    """Mirrors `finance_query::coingecko::TrendingCoin`."""
+    """Mirrors `finance_query::TrendingCoin`."""
 
     id: str | None = None
     market_cap_rank: int | None = None
@@ -3766,9 +3777,13 @@ GqlFormattedValue = int | float | str | GqlFormattedObject | typing.Any
 
 GqlMarketCalendarDetail = typing.Annotated[GqlMarketEarningsDetail | GqlMarketIpoDetail | GqlMarketDividendDetail | GqlMarketSplitDetail | GqlMarketHolidayDetail | GqlMarketEconomicDetail | GqlMarketUnknownDetail, _Tagged("__typename", ("GqlMarketEarningsDetail", GqlMarketEarningsDetail), ("GqlMarketIpoDetail", GqlMarketIpoDetail), ("GqlMarketDividendDetail", GqlMarketDividendDetail), ("GqlMarketSplitDetail", GqlMarketSplitDetail), ("GqlMarketHolidayDetail", GqlMarketHolidayDetail), ("GqlMarketEconomicDetail", GqlMarketEconomicDetail), ("GqlMarketUnknownDetail", GqlMarketUnknownDetail))]
 
+GqlPositionSide = typing.Literal["long", "short"]
+
 GqlScreenerFieldKind = typing.Literal["numeric", "categorical"]
 
 GqlScreenerQuoteType = typing.Literal["equity", "mutualfund"]
+
+GqlSignalDirection = typing.Literal["long", "short", "exit", "hold", "scale_in", "scale_out"]
 
 HolderType = typing.Literal["major", "institutional", "mutualfund", "insider-transactions", "insider-purchases", "insider-roster"]
 
