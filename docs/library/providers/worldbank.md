@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["worldbank"] }
     ```
 
-[World Bank Open Data](https://data.worldbank.org/) serves roughly 1,600 development and macro-economic indicators across 200+ economies. It is **keyless** — no registration, no API key, no environment variable.
+[World Bank Open Data](https://data.worldbank.org/) serves roughly 1,600 development and macro-economic indicators across 200+ economies. It is keyless: there is no registration, API key or environment variable.
 
 It complements [FRED](fred.md), which is US-centric and needs a key: when you want GDP, inflation, population, or trade figures for economies outside the United States, route `Capability::ECONOMIC` here.
 
@@ -48,8 +48,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-- **Country** — an ISO-2 (`US`) or ISO-3 (`USA`) code, a World Bank aggregate (`WLD`, `EMU`, `OED`), or `all`.
-- **Indicator** — a World Bank indicator code such as `NY.GDP.MKTP.CD`. Browse them at [data.worldbank.org/indicator](https://data.worldbank.org/indicator).
+- Country: an ISO-2 (`US`) or ISO-3 (`USA`) code, a World Bank aggregate (`WLD`, `EMU`, `OED`), or `all`.
+- Indicator: a World Bank indicator code such as `NY.GDP.MKTP.CD`. Browse them at [data.worldbank.org/indicator](https://data.worldbank.org/indicator).
 
 Omitting the country resolves against the world aggregate:
 
@@ -91,12 +91,12 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md), th
 |-------|----------------------|
 | `series_id` | The string you passed in |
 | `title` | Indicator name and country, e.g. `"GDP (current US$) — United States"` |
-| `units` | The API's `unit` field when it is populated (usually empty — most indicators state their unit in the title) |
+| `units` | The API's `unit` field when it is populated (usually empty; most indicators state their unit in the title) |
 | `frequency` | `Annual`, `Quarterly`, or `Monthly`, inferred from the period labels |
 | `observations` | Chronological (oldest first), with `value: None` for periods the World Bank has no figure for |
 <!-- /soothfast:bind -->
 
-World Bank period labels (`2023`, `2023Q1`, `2023M04`) are normalised to the `YYYY-MM-DD` **start** of the period so dates sort and parse like every other provider's.
+World Bank period labels (`2023`, `2023Q1`, `2023M04`) are normalised to the `YYYY-MM-DD` start of the period so dates sort and parse like every other provider's.
 
 ## Fallback Chains
 
@@ -115,7 +115,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Note that the two use different identifier schemes — a FRED series id is not a World Bank series id — so a chain like this is useful for *availability*, not for transparently retrying the same identifier.
+The two use different identifier schemes (a FRED series id is not a World Bank series id), so a chain like this helps with availability but does not retry the same identifier on the second provider.
 
 ## Rate Limits
 
@@ -123,6 +123,6 @@ The World Bank publishes no documented quota. The client paces itself at 5 reque
 
 ## Next Steps
 
-- [FRED](fred.md) — 800k+ US macro series
-- [Economic Domain](../economic.md) — the `EconomicIndicator` handle
-- [Providers Overview](index.md) — routing and fallback
+- [FRED](fred.md): 800k+ US macro series
+- [Economic Domain](../economic.md): the `EconomicIndicator` handle
+- [Providers Overview](index.md): routing and fallback

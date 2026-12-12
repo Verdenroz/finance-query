@@ -1,9 +1,9 @@
 # EDGAR API Reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — edgar](https://docs.rs/finance-query/latest/finance_query/edgar/index.html)
+    [docs.rs/finance-query: edgar](https://docs.rs/finance-query/latest/finance_query/edgar/index.html)
 
-The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public, requiring only a proper User-Agent header with a contact email. The module is always available — no feature flag needed.
+The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public and require only a User-Agent header with a contact email. The module is always available and needs no feature flag.
 
 !!! info "Contact Email Required"
     SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Call `edgar::init(email)` once per process.
@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Rate Limiting
 
-The EDGAR client automatically handles SEC's rate limit of 10 requests per second. You don't need to manage rate limiting manually.
+The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself.
 
 ```rust no_run
 use finance_query::edgar;
@@ -91,7 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### CIK Structure
 
-A CIK is a unique 10-digit identifier assigned by the SEC to companies and individuals who file with the commission. Examples:
+A CIK is a unique identifier of up to 10 digits assigned by the SEC to companies and individuals who file with the commission. Examples:
 
 - Apple Inc.: `320193`
 - Microsoft Corp.: `789019`
@@ -99,7 +99,7 @@ A CIK is a unique 10-digit identifier assigned by the SEC to companies and indiv
 
 ## Filing History (Submissions)
 
-Fetch filing history and company metadata from SEC EDGAR. Returns the most recent ~1000 filings inline, with references to additional history files for older filings.
+Fetch filing history and company metadata from SEC EDGAR. The response holds the most recent ~1000 filings inline, with references to additional history files for older filings.
 
 ```rust no_run covers=finance_query::EdgarSubmissions
 use finance_query::edgar;
@@ -146,8 +146,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_edgar_submissions.perfcnt.instructions < 7000000 -->
 - Parsing a company's full submissions JSON (~1,000 recent filings) into
-  `EdgarSubmissions` costs **under 7 million CPU
-  instructions**.
+  `EdgarSubmissions` costs under 7 million CPU
+  instructions.
 
 ### Submission Structure
 
@@ -155,24 +155,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The `EdgarSubmissions` response contains:
 
-- **Company Info**: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
-- **Filings**: Recent filings with form types, dates, accession numbers, and document URLs
-- **History**: References to additional filing history files for older filings
+- Company info: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
+- Filings: recent filings with form types, dates, accession numbers, and document URLs
+- History: references to additional filing history files for older filings
 
 <!-- /soothfast:bind -->
 
 ### Common Form Types
 
-- **10-K**: Annual report with comprehensive company information
-- **10-Q**: Quarterly report
-- **8-K**: Current report for major events
-- **DEF 14A**: Proxy statement for shareholder meetings
-- **S-1**: Registration statement for IPOs
-- **4**: Insider trading report
+- 10-K: annual report with detailed company information
+- 10-Q: quarterly report
+- 8-K: current report for major events
+- DEF 14A: proxy statement for shareholder meetings
+- S-1: registration statement for IPOs
+- 4: insider trading report
 
 ## Company Facts (XBRL Data)
 
-Fetch structured XBRL financial data from SEC EDGAR. Returns all extracted XBRL facts organized by taxonomy (us-gaap, ifrs, dei). This can be a large response (several MB for major companies).
+Fetch structured XBRL financial data from SEC EDGAR. The response holds every extracted XBRL fact, organized by taxonomy (us-gaap, ifrs, dei), and can be several MB for major companies.
 
 ```rust no_run covers=finance_query::CompanyFacts
 use finance_query::edgar;
@@ -225,9 +225,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_edgar_facts.perfcnt.instructions < 19000000 -->
 - Parsing a complete XBRL company-facts payload (several MB for a large filer)
-  into `CompanyFacts` costs **under 19 million CPU
-  instructions** — network transfer, not parsing,
-  dominates the call.
+  into `CompanyFacts` costs under 19 million CPU
+  instructions. The call spends most of its time on network transfer and
+  little on parsing.
 
 ### Available Taxonomies
 
@@ -235,34 +235,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The `CompanyFacts` response maps taxonomy names to their extracted concepts:
 
-- **us-gaap**: US Generally Accepted Accounting Principles (most common)
-- **ifrs**: International Financial Reporting Standards
-- **dei**: Document and Entity Information (metadata)
+- us-gaap: US Generally Accepted Accounting Principles (most common)
+- ifrs: International Financial Reporting Standards
+- dei: Document and Entity Information (metadata)
 
 <!-- /soothfast:bind -->
 
 ### Common XBRL Concepts
 
-**Income Statement:**
+Income statement:
 - `Revenues` / `RevenueFromContractWithCustomerExcludingAssessedTax`
 - `NetIncomeLoss`
 - `OperatingIncomeLoss`
 - `GrossProfit`
 
-**Balance Sheet:**
+Balance sheet:
 - `Assets`
 - `Liabilities`
 - `StockholdersEquity`
 - `Cash` / `CashAndCashEquivalentsAtCarryingValue`
 
-**Cash Flow:**
+Cash flow:
 - `NetCashProvidedByUsedInOperatingActivities`
 - `NetCashProvidedByUsedInInvestingActivities`
 - `NetCashProvidedByUsedInFinancingActivities`
 
 ## Full-Text Search
 
-Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit — pass `None` for the defaults).
+Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit; pass `None` for the defaults).
 
 ```rust no_run
 use finance_query::edgar;
@@ -350,7 +350,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The same EFTS index is reachable through the `FILINGS` capability, which returns
 the flattened `FilingSearchHit` model instead of EDGAR's raw Elasticsearch
-envelope — and derives a direct archive URL per hit where possible.
+envelope and derives a direct archive URL per hit where possible.
 
 ```rust,ignore
 use finance_query::{FilingSearchFilters, Providers};
@@ -379,8 +379,8 @@ EFTS caps a page at 100 hits, so `limit` above that is clamped.
 
 ## Ownership (Forms 3/4/5 and 13F-HR)
 
-Both are parsed straight from the filed XML — primary-source data, keyless, and
-structurally typed rather than scraped.
+Both are parsed from the filed XML, so the data is primary-source, keyless and
+typed, with no scraping involved.
 
 ```rust,ignore
 use finance_query::Providers;
@@ -404,11 +404,11 @@ for position in providers.filings("BRK-B").institutional_holdings().await? {
 Notes:
 
 - `limit` on `insider_trades` caps how many *filings* are read, not how many
-  transactions come back — one Form 4 can report several lines. Each filing
+  transactions come back, since one Form 4 can report several lines. Each filing
   costs an index lookup plus a document fetch, so keep it modest.
 - A Form 3 states initial holdings rather than transactions, so it contributes
   no rows. A filing whose XML cannot be parsed is skipped rather than failing
-  the whole call — ownership schemas vary across two decades of filings.
+  the whole call, because ownership schemas vary across two decades of filings.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
@@ -417,7 +417,7 @@ Notes:
 
 ## Complete Example
 
-Here's a complete example combining all EDGAR features:
+This example resolves a CIK, reads filing history and XBRL facts, and runs a full-text search:
 
 ```rust no_run
 use finance_query::edgar;
@@ -513,13 +513,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Best Practices
 
 !!! tip "EDGAR API Usage"
-    - **Respect Rate Limits**: The client automatically handles the 10 req/sec limit, but avoid making thousands of requests in quick succession
-    - **Handle Large Responses**: Company facts can be several MB. Consider streaming or processing incrementally for large datasets
-    - **Use Specific Searches**: When searching, use form type filters to reduce result size and improve relevance
-    - **Check Data Availability**: Not all companies have complete XBRL data. Always check for `None` values
+    - The client handles the 10 req/sec limit, but avoid making thousands of requests in quick succession.
+    - Company facts can be several MB. Consider streaming or processing incrementally for large datasets.
+    - When searching, use form type filters to reduce result size and improve relevance.
+    - Not all companies have complete XBRL data, so check for `None` values.
 
 ## Next Steps
 
-- [Ticker API](../ticker.md) - Yahoo Finance data for real-time quotes and charts
-- [Finance Module](../finance.md) - Market-wide data (screeners, trending, news)
-- [Configuration](../configuration.md) - Network and timeout settings
+- [Ticker API](../ticker.md): Yahoo Finance data for real-time quotes and charts
+- [Finance Module](../finance.md): Market-wide data (screeners, trending, news)
+- [Configuration](../configuration.md): Network and timeout settings

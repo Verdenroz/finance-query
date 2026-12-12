@@ -1,9 +1,9 @@
 # Tickers API Reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Tickers](https://docs.rs/finance-query/latest/finance_query/struct.Tickers.html)
+    [docs.rs/finance-query: Tickers](https://docs.rs/finance-query/latest/finance_query/struct.Tickers.html)
 
-The `Tickers` struct provides efficient batch operations for multiple symbols. It optimizes network usage by grouping requests where possible and executing concurrent fetches where necessary.
+The `Tickers` struct runs batch operations over multiple symbols. It groups requests into one call where it can and fetches concurrently where it cannot.
 
 !!! info "Single Symbol"
     For detailed operations on a single symbol (financials, options, detailed analysis), see the [`Ticker`](ticker.md) struct.
@@ -64,8 +64,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `.proxy(str)` | Set proxy URL |
 | `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10) |
 | `.logo()` | Include company logo URLs in quote responses |
-| `.cache(Duration)` | Bound response caching to a TTL (default: cached for the handle's lifetime) |
-| `.no_cache()` | Disable caching — every call fetches fresh data |
+| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds) |
+| `.no_cache()` | Disable caching, so every call fetches fresh data |
 
 <!-- /soothfast:bind -->
 
@@ -141,7 +141,7 @@ See [Multi-Provider Architecture](providers/index.md) for full details on provid
 
 ## Batch Quotes
 
-Fetch quotes for all symbols in a single API call. This is significantly more efficient than fetching quotes individually.
+Fetch quotes for all symbols in a single API call. This is more efficient than fetching quotes one at a time.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -188,13 +188,13 @@ MSFT Price: $393.82
 `BatchQuotesResponse` contains:
 
 - `quotes`: `SymbolMap<Quote>` - Successfully fetched quotes grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 Every batch response uses `finance_query::SymbolMap`, an insertion-ordered map ordered like the symbols passed to `Tickers`, with repeated symbols keeping their first position. The REST server serializes these maps as JSON objects, which are unordered; GraphQL batch fields return lists in input order.
 
 ## Batch Charts
 
-Fetch historical data for all symbols concurrently. While Yahoo Finance doesn't support batch chart requests, `Tickers` handles concurrent fetching automatically.
+Fetch historical data for all symbols concurrently. Yahoo Finance doesn't support batch chart requests, so `Tickers` fetches each symbol's chart concurrently.
 
 ```rust capture-output
 use finance_query::{Interval, Tickers, TimeRange};
@@ -236,7 +236,7 @@ AAPL: 20 candles
 `BatchChartsResponse` contains:
 
 - `charts`: `SymbolMap<Chart>` - Successfully fetched charts grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Spark Data
 
@@ -317,7 +317,7 @@ Each `Spark` contains:
 `BatchSparksResponse` contains:
 
 - `sparks`: `SymbolMap<Spark>` - Successfully fetched sparks grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Dividends
 
@@ -367,7 +367,7 @@ MSFT: 4 dividends
 `BatchDividendsResponse` contains:
 
 - `dividends`: `SymbolMap<Vec<Dividend>>` - Dividend history grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Splits
 
@@ -408,7 +408,7 @@ NVDA: 2 splits
 `BatchSplitsResponse` contains:
 
 - `splits`: `SymbolMap<Vec<Split>>` - Split history grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Capital Gains
 
@@ -447,7 +447,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `BatchCapitalGainsResponse` contains:
 
 - `capital_gains`: `SymbolMap<Vec<CapitalGain>>` - Capital gains grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Financials
 
@@ -511,7 +511,7 @@ MSFT: 30 metrics
 `BatchFinancialsResponse` contains:
 
 - `financials`: `SymbolMap<FinancialStatement>` - Financial statements grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch News
 
@@ -568,7 +568,7 @@ AAPL: 20 news articles
 `BatchNewsResponse` contains:
 
 - `news`: `SymbolMap<Vec<News>>` - News articles grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Recommendations
 
@@ -615,7 +615,7 @@ AAPL: 5 recommendations
 `BatchRecommendationsResponse` contains:
 
 - `recommendations`: `SymbolMap<Recommendation>` - Recommendations grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Options
 
@@ -665,7 +665,7 @@ AAPL: 23 expirations
 `BatchOptionsResponse` contains:
 
 - `options`: `SymbolMap<Options>` - Options chains grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Indicators
 
@@ -727,12 +727,12 @@ MSFT Indicators:
 `BatchIndicatorsResponse` contains:
 
 - `indicators`: `SymbolMap<IndicatorsSummary>` - Indicators grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Event Calendar
 
-`calendar(range)` merges every symbol's upcoming events — earnings, dividends,
-and standard monthly options expirations — into one list sorted ascending by
+`calendar(range)` merges every symbol's upcoming events (earnings, dividends,
+and standard monthly options expirations) into one list sorted ascending by
 timestamp, fetched concurrently (bounded by `max_concurrency`). When an `ECONOMIC`
 provider serves release dates, market-wide economic releases are appended once. It is best-effort per
 symbol: a symbol whose fetch fails contributes no events rather than failing the
@@ -874,7 +874,7 @@ MSFT: candles=20
 
 ## Caching
 
-`Tickers` caching is **on by default** and lasts as long as the handle lives. Use `.cache(Duration)` to bound how long a response is reused, or `.no_cache()` to fetch fresh on every call.
+`Tickers` caching is on by default with a 60-second TTL. Use `.cache(Duration)` to change how long a response is reused, `.cache_forever()` to keep it for the handle's lifetime, or `.no_cache()` to fetch fresh on every call.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -925,9 +925,9 @@ response1=2 response2=2 response3=2
 ## Best Practices
 
 !!! tip "Optimize Batch Operations"
-    - **Group symbols** - Use `Tickers` whenever you need data for multiple symbols (e.g., a portfolio or watchlist)
-    - **Handle partial failures** - Always check the `errors` map in responses. One invalid symbol shouldn't fail the entire batch
-    - **Reuse instances** - Keep the `Tickers` instance alive to benefit from caching across multiple operations
+    - Group symbols. Use `Tickers` whenever you need data for multiple symbols (e.g., a portfolio or watchlist).
+    - Handle partial failures. Always check the `errors` map in responses. One invalid symbol shouldn't fail the entire batch.
+    - Reuse instances. Keep the `Tickers` instance alive to benefit from caching across multiple operations.
 
     ```rust no_run
     use finance_query::{Interval, Tickers, TimeRange};

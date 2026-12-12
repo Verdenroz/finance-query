@@ -1,7 +1,7 @@
 # Error Handling
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — FinanceError](https://docs.rs/finance-query/latest/finance_query/enum.FinanceError.html)
+    [docs.rs/finance-query: FinanceError](https://docs.rs/finance-query/latest/finance_query/enum.FinanceError.html)
 
 Finance Query uses a single `FinanceError` enum for all error cases. Every library method returns `Result<T, FinanceError>`.
 
@@ -40,7 +40,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 ## Checking Error Types
 
-Match on the variant to react to specific failures. This example runs as a real test — no network needed:
+Match on the variant to react to specific failures. This example runs as a real test and needs no network:
 
 ```rust covers=finance_query::error::FinanceError
 use finance_query::FinanceError;
@@ -120,7 +120,7 @@ The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`,
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
 Use `category()` for logging and metrics: every variant maps to one of nine
-`ErrorCategory` values — `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
+`ErrorCategory` values: `Auth`, `RateLimit`, `Timeout`, `Server`, `NotFound`,
 `Validation`, `Parsing`, `Provider`, and `Other`. `ErrorCategory` is `#[non_exhaustive]`, so
 a `match` on it needs a wildcard arm.
 <!-- /soothfast:bind -->
@@ -181,7 +181,7 @@ symbol: Some("AAPL")
 context: from batch quote fetch
 ```
 
-`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, and `Server`.
+`with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, `Server`, `Provider` and `FeedParse`.
 
 ## Batch Response Errors
 

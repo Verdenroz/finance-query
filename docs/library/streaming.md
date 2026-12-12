@@ -1,7 +1,7 @@
 # Real-time Streaming
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — streaming](https://docs.rs/finance-query/latest/finance_query/streaming/index.html)
+    [docs.rs/finance-query: streaming](https://docs.rs/finance-query/latest/finance_query/streaming/index.html)
 
 Subscribe to live price updates via WebSocket. The streaming API uses a Flow-like `Stream` interface compatible with Rust's `futures` ecosystem.
 
@@ -28,17 +28,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::stream_serialize.perfcnt.instructions < 17000 -->
 <!-- soothfast:claim finance_query::stream_serialize.alloc.allocs <= 5 -->
-- Serializing a `PriceUpdate` tick to JSON stays **under 17 thousand CPU instructions** and makes
-  **at most 5 allocations** — cheap enough to fan out to many consumers on
+- Serializing a `PriceUpdate` tick to JSON stays under 17 thousand CPU instructions and makes
+  at most 5 allocations, cheap enough to fan out to many consumers on
   every tick.
 
 <!-- soothfast:claim finance_query::stream_deserialize.perfcnt.instructions < 21000 -->
-- Decoding a JSON tick back into a `PriceUpdate` also stays **under 21 thousand CPU instructions**.
+- Decoding a JSON tick back into a `PriceUpdate` also stays under 21 thousand CPU instructions.
 
 <!-- soothfast:claim finance_query::stream_decode_pricing_captured.perfcnt.instructions < 7000 -->
 <!-- soothfast:claim finance_query::stream_decode_pricing_captured.alloc.allocs <= 6 -->
 - Decoding a base64 protobuf frame captured from Yahoo's WebSocket into a
-  `PriceUpdate` takes **under 7 thousand CPU instructions** and **at most 6 allocations**.
+  `PriceUpdate` takes under 7 thousand CPU instructions and at most 6 allocations.
 
 ## Subscribing
 
@@ -181,15 +181,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! info "Notes"
-    - **Reconnection**: The stream automatically reconnects with a 3-second backoff on connection loss.
-    - **Heartbeats**: Subscriptions are refreshed every 15 seconds to keep the connection alive.
-    - **Market hours**: Updates are sent during pre-market, regular, and post-market sessions.
-    - **Data availability**: Not all fields are populated for every update — Yahoo only sends changed values.
+    - The stream automatically reconnects with a 3-second backoff on connection loss.
+    - Subscriptions are refreshed every 15 seconds to keep the connection alive.
+    - Updates are sent during pre-market, regular, and post-market sessions.
+    - Not all fields are populated for every update, because Yahoo only sends changed values.
 
 ## News Streaming
 
 <!-- soothfast:bind finance_query::streaming::NewsStream -->
-`NewsStream` gives RSS/Atom feeds (see [Feeds](feeds.md)) the same `Stream` interface as `PriceStream`. Since RSS/Atom has no server push, it works by polling the configured sources on an interval instead of holding a WebSocket connection — yielding an initial batch of entries on subscribe, then only newly-seen ones (deduplicated by URL) on each subsequent poll.
+`NewsStream` gives RSS/Atom feeds (see [Feeds](feeds.md)) the same `Stream` interface as `PriceStream`. Since RSS/Atom has no server push, it polls the configured sources on an interval instead of holding a WebSocket connection. It yields an initial batch of entries on subscribe, then only newly seen ones (deduplicated by URL) on each subsequent poll.
 <!-- /soothfast:bind -->
 
 ```rust no_run covers=finance_query::streaming::NewsStream
@@ -284,7 +284,7 @@ The conditions are `CrossesAbove`, `CrossesBelow`, `PriceAbove`, `PriceBelow`, `
 If you already own a stream, `AlertEvaluator` applies the same rules to one tick at a time:
 
 <!-- soothfast:claim finance_query::alerts_evaluate.perfcnt.instructions < 58000 -->
-- Evaluating 32 ticks against five rules stays **under 58 thousand CPU instructions**, so the check is cheap enough to run on every tick.
+- Evaluating 32 ticks against five rules stays under 58 thousand CPU instructions, so the check is cheap enough to run on every tick.
 
 <!-- soothfast:bind finance_query::streaming::AlertEvent -->
 
