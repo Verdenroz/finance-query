@@ -244,8 +244,8 @@ fn compute_one(
                 .map(|v| v.into_iter().map(Some).collect())
                 .collect()
         }
-        Indicator::ZigZag { deviation_pct, .. } => {
-            let pivots = indicators::zigzag(highs, lows, deviation_pct)?;
+        Indicator::ZigZag { deviation_rate, .. } => {
+            let pivots = indicators::zigzag(highs, lows, deviation_rate)?;
             let mut series = vec![None; closes.len()];
             for p in &pivots {
                 if let Some(slot) = series.get_mut(p.index) {

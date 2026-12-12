@@ -156,9 +156,9 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
             IndicatorResult::HeikinAshi(indicators::heikin_ashi(&chart.candles)?)
         }
         Indicator::ZigZag {
-            deviation_pct: deviation_pct,
+            deviation_rate: deviation_rate,
             ..
-        } => IndicatorResult::ZigZag(indicators::zigzag(&h, &l, deviation_pct)?),
+        } => IndicatorResult::ZigZag(indicators::zigzag(&h, &l, deviation_rate)?),
         Indicator::FibonacciRetracement { period: period, .. } => {
             IndicatorResult::FibonacciRetracement(indicators::fibonacci_retracement(
                 &h, &l, period,

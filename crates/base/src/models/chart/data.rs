@@ -386,15 +386,15 @@ impl Chart {
         crate::indicators::heikin_ashi(&self.candles)
     }
 
-    /// Calculate ZigZag swing points using a percentage reversal threshold.
+    /// Calculate ZigZag swing points using a fractional reversal threshold.
     ///
-    /// `deviation_pct` is the minimum reversal size (e.g. `5.0` for 5%)
+    /// `deviation_rate` is the minimum reversal size (e.g. `0.05` for 5%)
     /// required before a swing high/low is confirmed.
     pub fn zigzag(
         &self,
-        deviation_pct: f64,
+        deviation_rate: f64,
     ) -> crate::indicators::Result<Vec<crate::indicators::ZigZagPoint>> {
-        crate::indicators::zigzag(&self.high_prices(), &self.low_prices(), deviation_pct)
+        crate::indicators::zigzag(&self.high_prices(), &self.low_prices(), deviation_rate)
     }
 
     /// Calculate rolling Fibonacci Retracement levels over a `period`-bar

@@ -499,8 +499,8 @@ pub enum Indicator {
     /// ZigZag with a reversal threshold
     #[non_exhaustive]
     ZigZag {
-        /// Reversal threshold in percent
-        deviation_pct: f64,
+        /// Reversal threshold as a fraction (0.05 = 5%)
+        deviation_rate: f64,
     },
     /// Fibonacci Retracement over a rolling lookback window
     #[non_exhaustive]
@@ -765,8 +765,8 @@ impl Indicator {
     }
 
     /// ZigZag with a reversal threshold.
-    pub fn zigzag(deviation_pct: f64) -> Self {
-        Self::ZigZag { deviation_pct }
+    pub fn zigzag(deviation_rate: f64) -> Self {
+        Self::ZigZag { deviation_rate }
     }
 
     /// Fibonacci Retracement over a rolling lookback window.

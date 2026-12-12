@@ -238,7 +238,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                     last.provider_id,
                 ))
             }),
-        zigzag_last_pivot: zigzag(&highs, &lows, 5.0)
+        zigzag_last_pivot: zigzag(&highs, &lows, 0.05)
             .ok()
             .and_then(|v| v.last().copied()),
         fibonacci_retracement_50: fibonacci_retracement(&highs, &lows, 50)

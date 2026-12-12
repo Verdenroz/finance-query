@@ -146,7 +146,7 @@ impl Indicator {
             Self::HeikinAshi { .. } => ["open", "high", "low", "close"]
                 .map(|o| format!("ha_{o}"))
                 .to_vec(),
-            Self::ZigZag { deviation_pct } => vec![format!("zigzag_{deviation_pct}")],
+            Self::ZigZag { deviation_rate } => vec![format!("zigzag_{deviation_rate}")],
             Self::FibonacciRetracement { period } => [
                 "swing_high",
                 "swing_low",

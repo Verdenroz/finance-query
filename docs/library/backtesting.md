@@ -886,7 +886,7 @@ A number is a constant. A bare string is a reference without parameters. An obje
 | Form | Names |
 |---|---|
 | Number | A constant, e.g. `30` |
-| Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangePct`, `gapPct`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
+| Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
 | `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginley`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
 | Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {wmaPeriod, longRoc, shortRoc}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
 | Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollinger {period, stdDev}`, `keltner {period, multiplier, atrPeriod}`, `donchian {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `uptrend`. `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, lagging, displacement}` (defaults 9, 26, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
@@ -1442,7 +1442,7 @@ Access price and indicator values in conditions:
 - `volume()` - Volume
 - `relative_volume(period)` - Volume relative to its trailing average
 - `typical_price()`, `median_price()` - Derived bar prices
-- `price_change_pct()`, `gap_pct()`, `candle_range()`, `candle_body()` - Bar shape
+- `price_change_rate()`, `gap_rate()`, `candle_range()`, `candle_body()` - Bar shape
 - `is_bullish()`, `is_bearish()` - Bar direction
 - `custom(name, closure)`, `indicator(CustomIndicator)` - Your own series, see [Custom Indicators](#custom-indicators)
 - `constant(value)` - A fixed value

@@ -46,11 +46,11 @@ use finance_query::backtesting::refs::{
     choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
     coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
     donchian_channels as ref_donchian, elder_bear_power as ref_elder_bear_power,
-    elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_pct, high, hma as ref_hma, htf,
+    elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_rate, high, hma as ref_hma, htf,
     htf_region, ichimoku as ref_ichimoku, ichimoku_custom as ref_ichimoku_custom, is_bearish,
     is_bullish, keltner_channels as ref_keltner, low, macd as ref_macd,
     mcginley_dynamic as ref_mcginley, median_price, mfi as ref_mfi, momentum as ref_momentum,
-    obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price, price_change_pct,
+    obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price, price_change_rate,
     relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
     stochastic_rsi as ref_stochastic_rsi, supertrend as ref_supertrend, tema as ref_tema,
     true_range as ref_true_range, typical_price, volume, vwap as ref_vwap, vwma as ref_vwma,
@@ -834,7 +834,7 @@ fn ind_heikin_ashi(candles: &[Candle]) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::zigzag")]
 fn ind_zigzag(s: &Series) {
     let (_, highs, lows, _, _) = s;
-    keep(zigzag(keep(highs), keep(lows), 5.0)).unwrap();
+    keep(zigzag(keep(highs), keep(lows), 0.05)).unwrap();
 }
 
 #[bench(
@@ -1620,9 +1620,9 @@ ref_bench!(
     close().above(0.0)
 );
 ref_bench!(
-    ref_bench_gap_pct,
-    "finance_query::backtesting::refs::gap_pct",
-    gap_pct().above(0.0)
+    ref_bench_gap_rate,
+    "finance_query::backtesting::refs::gap_rate",
+    gap_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_high,
@@ -1663,9 +1663,9 @@ ref_bench!(
     price().above(0.0)
 );
 ref_bench!(
-    ref_bench_price_change_pct,
-    "finance_query::backtesting::refs::price_change_pct",
-    price_change_pct().above(0.0)
+    ref_bench_price_change_rate,
+    "finance_query::backtesting::refs::price_change_rate",
+    price_change_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_relative_volume,
