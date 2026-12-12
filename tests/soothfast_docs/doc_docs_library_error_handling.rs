@@ -45,10 +45,10 @@ fn doc_block_line_75() {
     }
 }
 
-// line 201: compile-only (no_run)
+// line 202: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_201() {
+fn doc_block_line_202() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -70,10 +70,10 @@ fn doc_block_line_201() {
     }
 }
 
-// line 227
+// line 228
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_227() {
+fn doc_block_line_228() {
     use finance_query::{FinanceError, Operation, Provider};
 
     let error = FinanceError::NotSupported {
