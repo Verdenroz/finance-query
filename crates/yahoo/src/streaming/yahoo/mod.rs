@@ -379,7 +379,7 @@ mod tests {
             assert_eq!(items.len(), 1, "{items:?}");
             assert!(matches!(
                 &items[0],
-                Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context })
+                Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context, .. })
                     if context.starts_with("gave up after 2 reconnect attempts")
             ));
         }
