@@ -433,8 +433,7 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
     let price = init!(Price {
         regular_market_price: Some(FormattedValue::new(gq.price)),
         regular_market_change: Some(FormattedValue::new(gq.change)),
-        regular_market_change_percent: strip_percent(&gq.change_percent)
-            .map(|v| FormattedValue::new(v)),
+        regular_market_change_percent: strip_percent(&gq.change_percent).map(FormattedValue::new),
         regular_market_volume: Some(FormattedValue::new(gq.volume)),
         regular_market_previous_close: Some(FormattedValue::new(gq.previous_close)),
         regular_market_open: Some(FormattedValue::new(gq.open)),
@@ -451,12 +450,12 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
 
 /// Build a canonical quote response from one bulk-quote entry.
 fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
-    let raw = |v: Option<f64>| v.map(|v| FormattedValue::new(v));
+    let raw = |v: Option<f64>| v.map(FormattedValue::new);
     let price = init!(Price {
         regular_market_price: raw(q.price),
         regular_market_change: raw(q.change),
         regular_market_change_percent: raw(q.change_percent.as_deref().and_then(strip_percent)),
-        regular_market_volume: q.volume.map(|v| FormattedValue::new(v)),
+        regular_market_volume: q.volume.map(FormattedValue::new),
         regular_market_previous_close: raw(q.previous_close),
         regular_market_open: raw(q.open),
         regular_market_day_high: raw(q.high),

@@ -10,8 +10,9 @@
 
 #![cfg(feature = "defillama")]
 
-use finance_query::defillama::{ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint};
+use finance_query::defillama::{ChainTvl, StablecoinSupply};
 use finance_query::{Capability, Provider, Providers};
+use finance_query::{ProtocolTvl, TvlPoint};
 
 /// Verifies the fields documented on the page exist with the stated types.
 #[allow(dead_code)]

@@ -125,7 +125,11 @@ async fn market_services_reach_the_mocked_yahoo_and_map_errors() {
     sector.assert_async().await;
 
     let value = providers
-        .scope(market::get_industry(&cache, "semiconductors", None))
+        .scope(market::get_industry(
+            &cache,
+            finance_query::Industry::Semiconductors,
+            None,
+        ))
         .await
         .unwrap();
     assert_eq!(value["name"], "Semiconductors");
