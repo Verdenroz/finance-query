@@ -98,7 +98,8 @@ pub mod alphavantage {
     pub use finance_query_alphavantage::adapters::alphavantage::api::{
         earnings_calendar, ipo_calendar,
     };
-    pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with_timeout};
+    pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with};
+    pub use finance_query_base::support::singleton::InitOptions;
 }
 
 #[cfg(feature = "fmp")]
@@ -111,10 +112,11 @@ pub mod fmp {
     //! types stay internal.
     pub use crate::models::corporate::insider_trade::FmpInsiderTransaction;
     pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
+    pub use finance_query_base::support::singleton::InitOptions;
     pub use finance_query_fmp::adapters::fmp::api::{
         analyst_estimates, analyst_recommendations, insider_trading,
     };
-    pub use finance_query_fmp::adapters::fmp::{init, init_with_timeout};
+    pub use finance_query_fmp::adapters::fmp::{init, init_with};
 }
 
 #[cfg(feature = "massive")]
@@ -126,7 +128,8 @@ pub mod massive {
     //! Massive's real-time channels through
     //! [`streaming`](crate::streaming). Only key configuration is exposed
     //! here; the adapter's raw response types stay internal.
-    pub use finance_query_massive::adapters::massive::{init, init_with_timeout};
+    pub use finance_query_base::support::singleton::InitOptions;
+    pub use finance_query_massive::adapters::massive::{init, init_with};
 }
 
 #[cfg(feature = "fred")]
@@ -135,8 +138,9 @@ pub mod fred {
     //!
     //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
     pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
+    pub use finance_query_base::support::singleton::InitOptions;
     pub use finance_query_fred::adapters::fred::{
-        ReleaseDate, init, init_with_timeout, release_dates, series, treasury_yields,
+        ReleaseDate, init, init_with, release_dates, series, treasury_yields,
     };
 }
 

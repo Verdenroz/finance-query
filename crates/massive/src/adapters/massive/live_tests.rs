@@ -242,8 +242,11 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         eprintln!("skipping: MASSIVE_API_KEY not set");
         return;
     };
-    super::init_with_timeout(api_key.clone(), std::time::Duration::from_secs(120))
-        .expect("Massive client must initialize");
+    super::init_with(
+        api_key.clone(),
+        super::InitOptions::new().timeout(std::time::Duration::from_secs(120)),
+    )
+    .expect("Massive client must initialize");
 
     let today = Utc::now().date_naive();
     let from = today.checked_sub_days(Days::new(30)).unwrap().to_string();
