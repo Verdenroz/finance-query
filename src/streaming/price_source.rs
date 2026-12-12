@@ -20,7 +20,7 @@ pub enum PriceSource {
     /// Massive real-time cluster for one asset class. Requires the
     /// `massive` feature and the `MASSIVE_API_KEY` environment variable set.
     #[cfg(feature = "massive")]
-    Massive(crate::streaming::AssetClass),
+    Massive(crate::AssetClass),
 }
 
 /// Builder for creating price streams with custom configuration
@@ -49,7 +49,8 @@ impl PriceStreamBuilder {
     /// ```no_run
     /// # #[cfg(feature = "massive")]
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// use finance_query::streaming::{AssetClass, PriceSource, PriceStreamBuilder};
+    /// use finance_query::AssetClass;
+    /// use finance_query::streaming::{PriceSource, PriceStreamBuilder};
     ///
     /// let stream = PriceStreamBuilder::new()
     ///     .symbols(["BTC-USD"])

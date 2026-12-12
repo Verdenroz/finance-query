@@ -55,7 +55,7 @@ pub use client::PriceStream;
 pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
 #[cfg(feature = "massive")]
 pub use massive::{
-    AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
-    TradeStream, TradeStreamBuilder,
+    DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder, TradeStream,
+    TradeStreamBuilder,
 };
 pub use price_source::{PriceSource, PriceStreamBuilder};

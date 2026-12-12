@@ -11,8 +11,8 @@ use crate::models::market::sectors::SectorData;
 use finance_query_yahoo::adapters::yahoo;
 
 // Re-export options for convenience
-pub use crate::models::discovery::lookup::{LookupOptions, LookupType};
-pub use crate::models::discovery::search::SearchOptions;
+use crate::models::discovery::lookup::LookupOptions;
+use crate::models::discovery::search::SearchOptions;
 
 /// Search for stock symbols and companies
 ///

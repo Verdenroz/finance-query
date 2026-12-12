@@ -180,6 +180,7 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 pub use models::discovery::lookup::{LookupOptions, LookupType};
 pub use models::discovery::screeners::ScreenerOptions;
 pub use models::discovery::search::SearchOptions;
+pub use support::singleton::InitOptions;
 
 // ============================================================================
 // Parameter enums - Used with Ticker and finance methods
@@ -288,6 +289,7 @@ pub use models::{
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},
 };
+pub use streaming::update::OptionType;
 
 // ============================================================================
 // Query builders - Types for constructing custom screener queries
