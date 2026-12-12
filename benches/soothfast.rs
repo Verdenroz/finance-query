@@ -78,7 +78,7 @@ use finance_query::risk::{
     tracking_error, ulcer_index, win_loss_stats,
 };
 use finance_query::streaming::{
-    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, OptionType, PriceUpdate, QuoteType,
+    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, OptionType, PriceUpdate,
 };
 use finance_query::translation::{
     Lang, TranslationBackend, set_backend, translate, translate_texts, translate_with,
@@ -1991,7 +1991,7 @@ fn make_price_update() -> PriceUpdate {
         timestamp_ms: Some(1_774_040_720_000),
         currency: Some("USD".to_string()),
         exchange: Some("NMS".to_string()),
-        quote_type: QuoteType::Equity,
+        quote_type: finance_query::QuoteType::Equity,
         market_hours: MarketHoursType::RegularMarket,
         change_percent: 1.23,
         day_volume: 52_345_678.0,
@@ -2543,6 +2543,7 @@ impl finance_query::QuoteProvider for FlakyProvider {
     async fn fetch_quote(&self, symbol: &str) -> finance_query::Result<QuoteSummaryResponse> {
         if self.calls.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
             return Err(FinanceError::RateLimited {
+                provider: None,
                 retry_after: Some(std::time::Duration::from_secs(0)),
             });
         }
