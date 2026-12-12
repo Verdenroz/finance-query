@@ -30,7 +30,7 @@
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rayon::prelude::*;
@@ -108,7 +108,7 @@ impl GridSearch {
     ) -> Result<OptimizationReport>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
         let (mut results, skipped_errors, total_combinations) =
@@ -151,7 +151,7 @@ impl GridSearch {
     ) -> Result<(Vec<OptimizationResult>, usize, usize)>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         if self.params.is_empty() {
             return Err(BacktestError::invalid_param(
@@ -226,14 +226,14 @@ impl GridSearch {
 
 /// Compute the cartesian product of named parameter value lists.
 ///
-/// Returns a `Vec` of `HashMap`s, one per combination. The last parameter
+/// Returns a `Vec` of `BTreeMap`s, one per combination. The last parameter
 /// cycles fastest (inner loop).
-fn cartesian_product(params: &[(&str, Vec<ParamValue>)]) -> Vec<HashMap<String, ParamValue>> {
+fn cartesian_product(params: &[(&str, Vec<ParamValue>)]) -> Vec<BTreeMap<String, ParamValue>> {
     if params.is_empty() {
         return vec![];
     }
 
-    let mut result: Vec<HashMap<String, ParamValue>> = vec![HashMap::new()];
+    let mut result: Vec<BTreeMap<String, ParamValue>> = vec![BTreeMap::new()];
 
     for (name, values) in params {
         let mut next = Vec::with_capacity(result.len() * values.len());

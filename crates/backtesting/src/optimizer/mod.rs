@@ -18,7 +18,7 @@ pub use bayesian::BayesianSearch;
 pub use grid::GridSearch;
 pub use pareto::{ParetoPoint, ParetoReport};
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -288,7 +288,7 @@ impl OptimizeMetric {
 #[serde(rename_all = "camelCase")]
 pub struct OptimizationResult {
     /// Parameter values used for this run
-    pub params: HashMap<String, ParamValue>,
+    pub params: BTreeMap<String, ParamValue>,
     /// The backtest result for these parameter values
     pub result: BacktestResult,
 }

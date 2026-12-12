@@ -4,7 +4,7 @@
 //! evaluations against two or more objectives and return the non-dominated set
 //! as a [`ParetoReport`].
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +22,7 @@ use super::{BayesianSearch, GridSearch, OptimizationResult, OptimizeMetric, Para
 #[serde(rename_all = "camelCase")]
 pub struct ParetoPoint {
     /// Parameter set that produced this result.
-    pub params: HashMap<String, ParamValue>,
+    pub params: BTreeMap<String, ParamValue>,
     /// The completed backtest.
     pub result: BacktestResult,
     /// Score per objective, in the order the objectives were requested. Higher
@@ -171,7 +171,7 @@ impl GridSearch {
     ) -> Result<ParetoReport>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         validate_objectives(objectives)?;
         let (results, _, _) = self.evaluate_all(symbol, candles, config, factory)?;
@@ -194,7 +194,7 @@ impl BayesianSearch {
     ) -> Result<ParetoReport>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         validate_objectives(objectives)?;
         let (results, _, _) = self.search(symbol, candles, config, objectives[0], &factory)?;
@@ -241,7 +241,7 @@ mod tests {
         result.metrics.sharpe_ratio = sharpe;
         result.metrics.max_drawdown = max_drawdown;
 
-        let mut params = HashMap::new();
+        let mut params = BTreeMap::new();
         params.insert("label".to_string(), ParamValue::Int(label.len() as i64));
         OptimizationResult { params, result }
     }

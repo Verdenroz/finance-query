@@ -1,6 +1,6 @@
 //! Polars conversions for portfolio, simulation and search reports.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use polars::prelude::{Column, DataFrame, NamedFrom, PolarsResult, Series};
 
@@ -45,12 +45,6 @@ impl_frame_enum!(SimulatedMetric {
     ProfitFactor => "profit_factor",
 });
 
-fn sorted<V>(map: &HashMap<String, V>) -> Vec<(&String, &V)> {
-    let mut entries: Vec<_> = map.iter().collect();
-    entries.sort_by(|a, b| a.0.cmp(b.0));
-    entries
-}
-
 /// Stacks each metrics row under `leading` columns, which must hold one value per row.
 fn metrics_rows(leading: Vec<Column>, metrics: &[&PerformanceMetrics]) -> PolarsResult<DataFrame> {
     let rows: Vec<Option<&PerformanceMetrics>> = metrics.iter().copied().map(Some).collect();
@@ -64,11 +58,11 @@ fn metrics_rows(leading: Vec<Column>, metrics: &[&PerformanceMetrics]) -> Polars
 /// One row per parameter of each keyed set, in key order then parameter name.
 fn param_rows<'a>(
     key_column: &str,
-    sets: impl Iterator<Item = (u64, &'a HashMap<String, ParamValue>)>,
+    sets: impl Iterator<Item = (u64, &'a BTreeMap<String, ParamValue>)>,
 ) -> PolarsResult<DataFrame> {
     let (mut keys, mut params, mut values) = (Vec::new(), Vec::new(), Vec::new());
     for (key, set) in sets {
-        for (name, value) in sorted(set) {
+        for (name, value) in set {
             keys.push(key);
             params.push(name.as_str());
             values.push(value.as_float());
@@ -311,7 +305,7 @@ impl ParetoReport {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     use indexmap::IndexMap;
     use polars::prelude::DataType;
@@ -335,7 +329,7 @@ mod tests {
         df.dtypes()
     }
 
-    fn params(pairs: &[(&str, ParamValue)]) -> HashMap<String, ParamValue> {
+    fn params(pairs: &[(&str, ParamValue)]) -> BTreeMap<String, ParamValue> {
         pairs
             .iter()
             .map(|(k, v)| (k.to_string(), v.clone()))
