@@ -442,6 +442,8 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 💥 Breaking changes
 
+- Finish the screener API before 4.0 (#1029)
+- Provider-neutral JSON for the Options model (#1028)
 - Typed custom screener across library and server (#1016)
 - CamelCase JSON for remaining models (#993)
 - CamelCase JSON for every public model (#991)
@@ -558,6 +560,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 📝 Documentation
 
+- Rewrite prose plainly and correct stale facts (#1026)
 - Fix contributor docs drift after crate split (#920)
 - Bind public paths only (#858)
 - Point non_exhaustive construction at init! (#810)
@@ -590,6 +593,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 🔧 Internal
 
+- Remove dead code and stale repo references (#1027)
 - Yahoo wire request and row decoder for screeners (#1015)
 - Typed screener fields, filters and categories (#1014)
 - Run checks on stacked pull requests (#1008)
@@ -859,7 +863,12 @@ ADDED    finance_query::RetryPolicy::max_delay
 ADDED    finance_query::RetryPolicy::max_retry_after
 ADDED    finance_query::RetryPolicy::multiplier
 ADDED    finance_query::RiskFactor::to_dataframe
+ADDED    finance_query::ScreenCriteria
+ADDED    finance_query::ScreenCriteria::new
+ADDED    finance_query::ScreenMatch
+ADDED    finance_query::ScreenMatch::to_dataframe
 ADDED    finance_query::ScreenerCategory
+ADDED    finance_query::ScreenerCategoryField
 ADDED    finance_query::ScreenerComparison
 ADDED    finance_query::ScreenerFieldInfo
 ADDED    finance_query::ScreenerFieldInfo::all
@@ -869,12 +878,13 @@ ADDED    finance_query::ScreenerFilter::all
 ADDED    finance_query::ScreenerFilter::and
 ADDED    finance_query::ScreenerFilter::any
 ADDED    finance_query::ScreenerFilter::or
-ADDED    finance_query::ScreenerFilters::new
-ADDED    finance_query::ScreenerMatch::to_dataframe
+ADDED    finance_query::ScreenerOptions
 ADDED    finance_query::ScreenerQuery::page_after
 ADDED    finance_query::ScreenerQuote::to_dataframe
 ADDED    finance_query::ScreenerQuoteType
 ADDED    finance_query::ScreenerRow
+ADDED    finance_query::ScreenerRow::category
+ADDED    finance_query::ScreenerRow::category_str
 ADDED    finance_query::ScreenerUnit
 ADDED    finance_query::ScreenerValue
 ADDED    finance_query::SearchNews::to_dataframe
@@ -1284,6 +1294,8 @@ REMOVED  finance_query::QueryGroup
 REMOVED  finance_query::QueryOperand
 REMOVED  finance_query::Routes
 REMOVED  finance_query::ScreenerFieldExt
+REMOVED  finance_query::ScreenerFilters
+REMOVED  finance_query::ScreenerMatch
 REMOVED  finance_query::adapters::alphavantage::init
 REMOVED  finance_query::adapters::alphavantage::init_with_timeout
 REMOVED  finance_query::adapters::alphavantage::models::EarningsCalendarEntryDTO
@@ -1824,7 +1836,7 @@ CHANGED  finance_query::MarketSummaryQuote (signature)
 CHANGED  finance_query::MarketTime (body)
 CHANGED  finance_query::News (signature)
 CHANGED  finance_query::Operation (signature)
-CHANGED  finance_query::OptionChain (body)
+CHANGED  finance_query::OptionChain (signature)
 CHANGED  finance_query::OptionContract (signature)
 CHANGED  finance_query::Options (signature)
 CHANGED  finance_query::OptionsQuote (body)
@@ -1842,6 +1854,7 @@ CHANGED  finance_query::ScreenerFundCategory (signature)
 CHANGED  finance_query::ScreenerPeerGroup (signature)
 CHANGED  finance_query::ScreenerQuery (signature)
 CHANGED  finance_query::ScreenerQuote (signature)
+CHANGED  finance_query::ScreenerResults (signature)
 CHANGED  finance_query::SearchNews (signature)
 CHANGED  finance_query::SearchQuote (signature)
 CHANGED  finance_query::SearchResults (body)
@@ -1973,7 +1986,7 @@ CHANGED  finance_query::finance::industry (body)
 CHANGED  finance_query::finance::lookup (body)
 CHANGED  finance_query::finance::market_summary (body)
 CHANGED  finance_query::finance::news (body)
-CHANGED  finance_query::finance::screener (body)
+CHANGED  finance_query::finance::screener (signature)
 CHANGED  finance_query::finance::search (body)
 CHANGED  finance_query::finance::sector (body)
 CHANGED  finance_query::finance::trending (body)

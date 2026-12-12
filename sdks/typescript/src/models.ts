@@ -29,7 +29,7 @@ export interface BacktestRequest {
 export interface CustomScreenerRequest {
   /** Extra fields to return per row in `values` */
   columns?: string[];
-  /** Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`, `pageInfo`) */
+  /** Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`) */
   fields?: string;
   /** Filter tree (default: match all) */
   filter?: unknown;
@@ -352,7 +352,6 @@ export interface GqlCurrency {
 /** One page of custom screener results. */
 export interface GqlCustomScreenerResults {
   offset: number;
-  pageInfo?: GqlPageInfo;
   rows: GqlScreenerRow[];
   /** Records on this page, including skipped ones. */
   size: number;
@@ -1565,8 +1564,7 @@ export interface GqlRiskSummary {
 /** A field a custom screener accepts. */
 export interface GqlScreenerField {
   description: string;
-  /** `numeric` or `categorical`. */
-  kind: string;
+  kind: GqlScreenerFieldKind;
   name: string;
   /** Filter operators the field accepts. */
   operators: string[];
@@ -1581,7 +1579,7 @@ export interface GqlScreenerFields {
   fields: GqlScreenerField[];
   /** Largest accepted page size. */
   maxSize: number;
-  quoteType: string;
+  quoteType: GqlScreenerQuoteType;
 }
 
 /** A single quote result from a predefined or custom screener. */
@@ -2272,6 +2270,10 @@ export type GqlEventKind = ({ __typename: "GqlEarningsEvent" } & GqlEarningsEven
 export type GqlFormattedValue = number | number | string | GqlFormattedObject | unknown;
 
 export type GqlMarketCalendarDetail = ({ __typename: "GqlMarketEarningsDetail" } & GqlMarketEarningsDetail) | ({ __typename: "GqlMarketIpoDetail" } & GqlMarketIpoDetail) | ({ __typename: "GqlMarketDividendDetail" } & GqlMarketDividendDetail) | ({ __typename: "GqlMarketSplitDetail" } & GqlMarketSplitDetail) | ({ __typename: "GqlMarketHolidayDetail" } & GqlMarketHolidayDetail) | ({ __typename: "GqlMarketEconomicDetail" } & GqlMarketEconomicDetail) | ({ __typename: "GqlMarketUnknownDetail" } & GqlMarketUnknownDetail);
+
+export type GqlScreenerFieldKind = "numeric" | "categorical";
+
+export type GqlScreenerQuoteType = "equity" | "mutualfund";
 
 export type HolderType = "major" | "institutional" | "mutualfund" | "insider-transactions" | "insider-purchases" | "insider-roster";
 
