@@ -75,10 +75,7 @@ impl CoinGeckoClient {
         let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
         list.pop().map(CoinQuote::from).ok_or_else(|| {
-            FinanceError::symbol_not_found(
-                id.to_string(),
-                format!("CoinGecko returned no coin for id '{id}'"),
-            )
+            FinanceError::symbol_not_found(id, format!("CoinGecko returned no coin for id '{id}'"))
         })
     }
 

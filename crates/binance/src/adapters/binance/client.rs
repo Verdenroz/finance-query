@@ -113,7 +113,7 @@ impl BinanceClient {
         Err(match status {
             // Binance answers an unlisted market with 400 / code -1121.
             StatusCode::BAD_REQUEST => FinanceError::symbol_not_found(
-                symbol.to_string(),
+                symbol,
                 detail
                     .and_then(|e| e.msg)
                     .unwrap_or_else(|| "Binance rejected this market symbol".to_string()),

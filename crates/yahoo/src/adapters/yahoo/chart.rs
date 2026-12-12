@@ -508,10 +508,10 @@ pub(crate) fn parse_chart_data(
     let results = chart_response
         .chart
         .result
-        .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "no chart result"))?;
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no chart result"))?;
     let result = results
         .first()
-        .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "empty chart results"))?;
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol, "empty chart results"))?;
 
     let meta = &result.meta;
     let candles: Vec<finance_query_base::models::chart::Candle> = result

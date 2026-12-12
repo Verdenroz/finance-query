@@ -548,10 +548,7 @@ impl ChartProvider for UnknownSymbolProvider {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
-            "no such ticker",
-        ))
+        Err(FinanceError::symbol_not_found(symbol, "no such ticker"))
     }
 }
 

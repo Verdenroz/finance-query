@@ -99,7 +99,7 @@ pub async fn fetch_institutional_holdings_response(
         .find(|f| HOLDINGS_FORMS.contains(&f.form.as_str()))
         .ok_or_else(|| {
             FinanceError::symbol_not_found(
-                symbol.to_string(),
+                symbol,
                 format!("{symbol} has no 13F-HR filing on EDGAR"),
             )
         })?;

@@ -3,7 +3,7 @@
 pub fn main() {
     use finance_query::FinanceError;
 
-    let error = FinanceError::symbol_not_found(None, "")
+    let error = FinanceError::not_found("")
         .with_symbol("AAPL")
         .with_context("from batch quote fetch");
 

@@ -89,7 +89,7 @@ fn to_observation(row: &CotRow) -> CotObservation {
 pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<CommitmentsOfTraders> {
     if rows.is_empty() {
         return Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
+            symbol,
             "CFTC reported no Commitments of Traders rows for this contract code/symbol",
         ));
     }

@@ -231,10 +231,7 @@ impl MassiveClient {
     fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
         match status {
             StatusCode::OK => Ok(()),
-            StatusCode::NOT_FOUND => Err(FinanceError::symbol_not_found(
-                None,
-                "Resource not found on Massive",
-            )),
+            StatusCode::NOT_FOUND => Err(FinanceError::not_found("Resource not found on Massive")),
             StatusCode::TOO_MANY_REQUESTS => {
                 Err(rate_limited(headers).with_provider(Provider::Massive))
             }
@@ -255,7 +252,7 @@ impl MassiveClient {
         }
         let msg = redact_key(env.text().unwrap_or("Unknown error"), api_key);
         if status == "NOT_FOUND" {
-            return Err(FinanceError::symbol_not_found(None, msg));
+            return Err(FinanceError::not_found(msg));
         }
         let normalized = msg.to_ascii_lowercase();
         if status == "NOT_AUTHORIZED"

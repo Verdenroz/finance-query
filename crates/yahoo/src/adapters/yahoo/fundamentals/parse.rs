@@ -52,7 +52,7 @@ pub(crate) fn parse_statement(
 
     if raw_response.timeseries.result.is_empty() {
         return Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
+            symbol,
             format!(
                 "No {} {} data found",
                 frequency.as_str(),
@@ -127,7 +127,7 @@ pub(crate) fn parse_statement(
 
     if statement.is_empty() {
         return Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
+            symbol,
             format!(
                 "No {} {} data found",
                 frequency.as_str(),

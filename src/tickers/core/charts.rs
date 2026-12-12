@@ -149,7 +149,7 @@ impl Tickers {
 
         response.charts.get(symbol).cloned().ok_or_else(|| {
             FinanceError::symbol_not_found(
-                symbol.to_string(),
+                symbol,
                 response
                     .errors
                     .get(symbol)

@@ -175,7 +175,7 @@ impl EdgarClient {
                     "EDGAR returned 403 Forbidden for {}. Ensure User-Agent includes a valid contact email.",
                     url
                 )).with_provider(Provider::Edgar),
-            404 => FinanceError::symbol_not_found(None, format!("EDGAR resource not found: {}", url)),
+            404 => FinanceError::not_found(format!("EDGAR resource not found: {}", url)),
             429 => FinanceError::rate_limited(Some(Duration::from_secs(1))).with_provider(Provider::Edgar),
             status @ 500.. => FinanceError::server(status, format!("EDGAR server error for {}", url)).with_provider(Provider::Edgar),
             _ => FinanceError::provider_error(Provider::Edgar, format!("unexpected status {} for {}", status, url)),
@@ -208,10 +208,7 @@ impl EdgarClient {
         let cache = self.cik_cache.read().await;
         let map = cache.as_ref().unwrap();
         map.get(&symbol.to_uppercase()).copied().ok_or_else(|| {
-            FinanceError::symbol_not_found(
-                symbol.to_string(),
-                "Symbol not found in SEC EDGAR CIK database",
-            )
+            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
         })
     }
 

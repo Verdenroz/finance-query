@@ -96,7 +96,7 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
 
     if result.is_empty() {
         return Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
+            symbol,
             "No quote summary data found",
         ));
     }

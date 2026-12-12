@@ -195,10 +195,7 @@ impl FiscalDataClient {
             );
         }
         if status == StatusCode::NOT_FOUND {
-            return FinanceError::symbol_not_found(
-                query.dataset.to_string(),
-                "no such FiscalData dataset",
-            );
+            return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");
         }
         status_error(Provider::FiscalData, status)
     }

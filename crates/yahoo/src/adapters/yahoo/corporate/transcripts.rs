@@ -46,9 +46,7 @@ pub(crate) async fn get_quartr_id(client: &YahooClient, symbol: &str) -> Result<
         .into_iter()
         .next()
         .and_then(|r| r.quartr_id)
-        .ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol.to_string(), "no earnings-call coverage")
-        })
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no earnings-call coverage"))
 }
 
 /// Fetch earnings transcript for a symbol

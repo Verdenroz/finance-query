@@ -91,7 +91,7 @@ pub(crate) async fn scrape_earnings_calls(
 
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(FinanceError::symbol_not_found(
-            symbol.to_string(),
+            symbol,
             "Quote page not found",
         ));
     }

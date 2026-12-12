@@ -111,10 +111,7 @@ impl FmpClient {
                 "FMP access denied for this endpoint (HTTP 403)",
             )
             .with_provider(Provider::Fmp)),
-            StatusCode::NOT_FOUND => Err(FinanceError::symbol_not_found(
-                None,
-                "Resource not found on FMP",
-            )),
+            StatusCode::NOT_FOUND => Err(FinanceError::not_found("Resource not found on FMP")),
             StatusCode::TOO_MANY_REQUESTS => {
                 Err(rate_limited(headers).with_provider(Provider::Fmp))
             }

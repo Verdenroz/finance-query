@@ -114,7 +114,7 @@ impl YahooClient {
                 "request",
                 "Yahoo Finance rejected the request (HTTP 400)",
             ),
-            404 => FinanceError::symbol_not_found(None, "HTTP 404 Not Found"),
+            404 => FinanceError::not_found("HTTP 404 Not Found"),
             429 => FinanceError::rate_limited(None).with_provider(Provider::Yahoo),
             status if status >= 500 => FinanceError::server(status, format!("HTTP {}", status))
                 .with_provider(Provider::Yahoo),
@@ -349,10 +349,10 @@ impl YahooClient {
         let results = chart_response
             .chart
             .result
-            .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "no chart result"))?;
-        let result = results.first().ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol.to_string(), "empty chart results")
-        })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no chart result"))?;
+        let result = results
+            .first()
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "empty chart results"))?;
 
         let meta = &result.meta;
         let candles: Vec<finance_query_base::models::chart::Candle> = result
@@ -429,10 +429,10 @@ impl YahooClient {
         let results = chart_response
             .chart
             .result
-            .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "no chart result"))?;
-        let result = results.first().ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol.to_string(), "empty chart results")
-        })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no chart result"))?;
+        let result = results
+            .first()
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "empty chart results"))?;
 
         let meta = &result.meta;
         let candles: Vec<finance_query_base::models::chart::Candle> = result

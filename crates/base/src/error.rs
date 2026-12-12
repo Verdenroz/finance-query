@@ -357,13 +357,21 @@ impl FinanceError {
         }
     }
 
-    /// [`FinanceError::SymbolNotFound`] with no provider attributed.
-    ///
-    /// Pass `None` for `symbol` when it is not known where the error is
-    /// raised, and name it later with [`with_symbol`](Self::with_symbol).
-    pub fn symbol_not_found(symbol: impl Into<Option<String>>, context: impl Into<String>) -> Self {
+    /// [`FinanceError::SymbolNotFound`] for `symbol`, with no provider
+    /// attributed.
+    pub fn symbol_not_found(symbol: impl Into<String>, context: impl Into<String>) -> Self {
         Self::SymbolNotFound {
-            symbol: symbol.into(),
+            symbol: Some(symbol.into()),
+            context: context.into(),
+            provider: None,
+        }
+    }
+
+    /// [`FinanceError::SymbolNotFound`] for a response that does not name the
+    /// symbol; attach it later with [`with_symbol`](Self::with_symbol).
+    pub fn not_found(context: impl Into<String>) -> Self {
+        Self::SymbolNotFound {
+            symbol: None,
             context: context.into(),
             provider: None,
         }
@@ -690,7 +698,7 @@ mod tests {
 
     #[test]
     fn with_provider_attributes_not_found_and_structure_errors() {
-        let not_found = FinanceError::symbol_not_found(None, "").with_provider(Provider::Fmp);
+        let not_found = FinanceError::not_found("").with_provider(Provider::Fmp);
         assert_eq!(not_found.provider(), Some(Provider::Fmp));
         let structure =
             FinanceError::response_structure("data", "missing").with_provider(Provider::Fred);
@@ -713,13 +721,13 @@ mod tests {
         assert!(FinanceError::rate_limited(None).is_retriable());
         assert!(FinanceError::authentication_failed("test").is_retriable());
         assert!(FinanceError::server(500, "test").is_retriable());
-        assert!(!FinanceError::symbol_not_found("AAPL".to_string(), "test").is_retriable());
+        assert!(!FinanceError::symbol_not_found("AAPL", "test").is_retriable());
         assert!(!FinanceError::invalid_parameter("test", "invalid").is_retriable());
     }
 
     #[test]
     fn with_symbol_names_the_symbol_in_the_message() {
-        let err = FinanceError::symbol_not_found(None, "HTTP 404 Not Found");
+        let err = FinanceError::not_found("HTTP 404 Not Found");
         assert_eq!(err.to_string(), "Symbol not found: unknown");
         assert_eq!(
             err.with_symbol("ZZZZNOTREAL").to_string(),
@@ -729,7 +737,7 @@ mod tests {
 
     #[test]
     fn with_symbol_keeps_an_existing_symbol() {
-        let err = FinanceError::symbol_not_found("AAPL".to_string(), "");
+        let err = FinanceError::symbol_not_found("AAPL", "");
         assert_eq!(
             err.with_symbol("MSFT").to_string(),
             "Symbol not found: AAPL"
@@ -768,7 +776,7 @@ mod tests {
 
     #[test]
     fn test_error_is_not_found() {
-        assert!(FinanceError::symbol_not_found("AAPL".to_string(), "test").is_not_found());
+        assert!(FinanceError::symbol_not_found("AAPL", "test").is_not_found());
         assert!(!FinanceError::timeout(Duration::from_secs(5)).is_not_found());
     }
 
@@ -786,10 +794,7 @@ mod tests {
             FinanceError::server(503, "test").retry_after_secs(),
             Some(5)
         );
-        assert_eq!(
-            FinanceError::symbol_not_found(None, "test").retry_after_secs(),
-            None
-        );
+        assert_eq!(FinanceError::not_found("test").retry_after_secs(), None);
     }
 
     #[test]
@@ -807,7 +812,7 @@ mod tests {
             ErrorCategory::Timeout
         );
         assert_eq!(
-            FinanceError::symbol_not_found(None, "test").category(),
+            FinanceError::not_found("test").category(),
             ErrorCategory::NotFound
         );
         assert_eq!(
@@ -818,7 +823,7 @@ mod tests {
 
     #[test]
     fn test_with_symbol() {
-        let error = FinanceError::symbol_not_found(None, "test").with_symbol("AAPL");
+        let error = FinanceError::not_found("test").with_symbol("AAPL");
 
         if let FinanceError::SymbolNotFound { symbol, .. } = error {
             assert_eq!(symbol, Some("AAPL".to_string()));

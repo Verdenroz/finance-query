@@ -152,7 +152,7 @@ impl BlsClient {
         // complaint in `message` and an empty data array.
         if series.data.is_empty() {
             return Err(FinanceError::symbol_not_found(
-                series_id.to_string(),
+                series_id,
                 if parsed.message.is_empty() {
                     "BLS returned no observations for this series".to_string()
                 } else {

@@ -178,7 +178,7 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
     }
 
     Err(FinanceError::symbol_not_found(
-        symbol.to_string(),
+        symbol,
         "Could not find news for symbol",
     ))
 }

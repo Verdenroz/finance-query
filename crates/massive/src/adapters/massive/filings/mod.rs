@@ -278,10 +278,9 @@ pub async fn fetch_filing_sections_response(
         _ => Vec::new(),
     };
     if sections.is_empty() {
-        return Err(FinanceError::symbol_not_found(
-            None,
-            format!("Massive has no parsed text for filing {accession_number}"),
-        ));
+        return Err(FinanceError::not_found(format!(
+            "Massive has no parsed text for filing {accession_number}"
+        )));
     }
     Ok(sections)
 }

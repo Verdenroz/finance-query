@@ -49,7 +49,7 @@ mod tests {
 
     #[test]
     fn keeps_category_and_message_through_serde() {
-        let error = FinanceError::symbol_not_found("BAD".to_string(), "");
+        let error = FinanceError::symbol_not_found("BAD", "");
         let snapshot = SymbolError::from(&error);
         let json = serde_json::to_value(&snapshot).unwrap();
 

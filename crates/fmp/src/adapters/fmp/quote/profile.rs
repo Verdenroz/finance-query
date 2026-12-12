@@ -56,7 +56,7 @@ pub(crate) async fn fetch_company_profile(symbol: &str) -> Result<CompanyProfile
         Ok([row]) if row.symbol.eq_ignore_ascii_case(symbol) => row,
         Err(rows) if rows.is_empty() => {
             return Err(FinanceError::symbol_not_found(
-                symbol.to_string(),
+                symbol,
                 "FMP profile is empty",
             ));
         }

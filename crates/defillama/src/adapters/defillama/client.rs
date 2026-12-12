@@ -86,7 +86,7 @@ impl DefiLlamaClient {
                 // plain-text body, not a structured error.
                 StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => match subject {
                     Some(slug) => FinanceError::symbol_not_found(
-                        slug.to_string(),
+                        slug,
                         "DefiLlama knows no protocol by this slug",
                     ),
                     None => status_error(Provider::DefiLlama, status),

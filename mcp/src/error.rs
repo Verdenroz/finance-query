@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn an_unknown_symbol_is_invalid_params() {
-        let err = lib_err(FinanceError::symbol_not_found("ZZZZ".to_string(), ""));
+        let err = lib_err(FinanceError::symbol_not_found("ZZZZ", ""));
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
     }
 

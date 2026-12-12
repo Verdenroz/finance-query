@@ -46,10 +46,7 @@ impl KrakenClient {
     pub(super) async fn ticker(&self, pair: &str) -> Result<KrakenTicker> {
         let result: TickerResult = self.get("Ticker", &[("pair", pair)], pair).await?;
         result.into_values().next().ok_or_else(|| {
-            FinanceError::symbol_not_found(
-                pair.to_string(),
-                "Kraken returned no ticker for this pair",
-            )
+            FinanceError::symbol_not_found(pair, "Kraken returned no ticker for this pair")
         })
     }
 
@@ -79,10 +76,7 @@ impl KrakenClient {
                 OhlcEntry::Cursor(_) => None,
             })
             .ok_or_else(|| {
-                FinanceError::symbol_not_found(
-                    pair.to_string(),
-                    "Kraken returned no candles for this pair",
-                )
+                FinanceError::symbol_not_found(pair, "Kraken returned no candles for this pair")
             })
     }
 
@@ -115,7 +109,7 @@ impl KrakenClient {
         if !envelope.error.is_empty() {
             let detail = envelope.error.join("; ");
             return Err(if detail.contains("Unknown asset pair") {
-                FinanceError::symbol_not_found(pair.to_string(), detail)
+                FinanceError::symbol_not_found(pair, detail)
             } else if detail.contains("Rate limit") {
                 FinanceError::rate_limited(None).with_provider(Provider::Kraken)
             } else {
