@@ -39,8 +39,8 @@ stream_handle! {
     /// # }
     /// ```
     OptionsChainStream(OptionContractUpdate);
-    add: add = "Add underlyings or contracts to the subscription.",
-    remove: remove = "Remove underlyings or contracts from the subscription.",
+    add: add_underlyings = "Add underlyings or contracts to the subscription.",
+    remove: remove_underlyings = "Remove underlyings or contracts from the subscription.",
 }
 
 impl OptionsChainStream {

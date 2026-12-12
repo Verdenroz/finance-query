@@ -448,6 +448,15 @@ impl std::fmt::Display for Provider {
     }
 }
 
+impl std::str::FromStr for Provider {
+    type Err = crate::ParseEnumError;
+
+    /// Accepts the ids [`from_id_str`](Self::from_id_str) accepts.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_id_str(s).ok_or_else(|| crate::ParseEnumError::new("Provider", s))
+    }
+}
+
 /// Every built-in id, including those of providers not compiled in, so frame schemas do not
 /// depend on features. The set is open: a custom provider keeps its own id as a category.
 impl crate::FrameEnum for Provider {
@@ -493,6 +502,13 @@ mod tests {
         for provider in Provider::BUILT_IN {
             assert!(Provider::VARIANTS.contains(&provider.frame_value()));
         }
+    }
+
+    #[test]
+    fn from_str_matches_from_id_str_and_rejects_unknown_ids() {
+        assert_eq!("yahoo".parse::<Provider>().unwrap(), Provider::Yahoo);
+        let err = "no-such-provider".parse::<Provider>().unwrap_err();
+        assert_eq!(err.kind, "Provider");
     }
 
     #[test]
