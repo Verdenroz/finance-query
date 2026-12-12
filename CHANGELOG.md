@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0] - 2026-12-06
+## [4.0.0] - 2026-12-12
 
 <!-- soothfast:notes -->
 ### 📖 Overview
@@ -27,14 +27,18 @@ columns are typed, closed sets are `Enum` columns, per-symbol frames carry a
 follow one rule: a name containing `pct` or `percent` holds percent points
 (`15.0` is 15%), and a name without it holds a fraction. Volumes are `f64`
 everywhere, streaming prices are `f64`, and backtest outputs are fractions
-with renamed fields. Polars moves to 0.55. REST, GraphQL and MCP follow the
+with renamed fields. The custom screener is built from typed fields and
+filters, and an indicator and its outputs carry one name in the library,
+JSON and frames. Polars moves to 0.55. REST, GraphQL and MCP follow the
 library names.
 
 ### ⬆️ Upgrade notes
 
 Most changes are compile errors or renamed columns, so the compiler or a
 failing column lookup finds them. The value changes that do not fail to
-compile are the percent and fraction ones; check those by hand.
+compile are the percent and fraction ones, the spelling of some serialized
+values, and a few indicator arguments and defaults. Each is named below;
+check those by hand.
 
 **Crates and build**
 
@@ -65,7 +69,7 @@ compile are the percent and fraction ones; check those by hand.
 - Every crate declares `rust-version = "1.95"`, the floor the polars
   dependency tree sets.
 - Provider-specific functions left the crate root for their provider's
-  module, and EDGAR takes one options value (#986):
+  module, and provider setup takes one options value (#986, #1031):
 
 | 3.4 | 4.0 |
 |---|---|
@@ -73,6 +77,27 @@ compile are the percent and fraction ones; check those by hand.
 | `finance_query::earnings_calendar`, `ipo_calendar` | `finance_query::alphavantage::` the same names |
 | `finance_query::symbol_sentiment(symbol)` | `ticker.symbol_sentiment()` |
 | `edgar::init_with_config(email, app, timeout)`, `edgar::init_with_rate(..)` | `edgar::init_with(EdgarOptions::new(email).app_name(app).timeout(timeout))` |
+| `init_with_timeout(key, timeout)` in `fmp`, `polygon`, `alphavantage` and `fred` | `init_with(key, InitOptions::new().timeout(timeout))` in `fmp`, `massive`, `alphavantage` and `fred` |
+| `finance_query::InsiderTransaction`, the FMP type | `finance_query::fmp::FmpInsiderTransaction` |
+
+- More entry points are renamed or take a typed argument (#1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance::earnings_transcript`, `finance::earnings_transcripts` | `finance::yahoo_transcript`, `finance::yahoo_transcripts`, whose `limit` is `Option<u32>` |
+| `Tickers::spark` | `Tickers::sparks` |
+| `finance::industry("semiconductors")` | `finance::industry(Industry::Semiconductors)` |
+| `edgar::search(query, forms, start_date, end_date, from, size)` | `edgar::search(query, &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"))`, with `offset` and `limit` for `from` and `size` |
+| `Filings::search(query, filters)`, `search_all(query, filters)` | the same with `&filters` |
+
+- Types a provider module re-exported are at the crate root only. Use
+  `finance_query::GlobalCryptoStats` and `TrendingCoin` where the `crypto`
+  module had them, `News` for `gdelt::News`, `CommitmentsOfTraders` and
+  `CotObservation` for the `cftc` paths, `ProtocolTvl` and `TvlPoint` for
+  the `defi` paths, `MacroObservation` and `ReleaseDate` for the `fred`
+  paths, and `QuoteType` for `streaming::QuoteType`.
+  `streaming::StreamResult` is removed; `subscribe()` and `build()` return
+  `finance_query::Result` (#1031).
 
 - `Providers::from_set`, `from_set_with_lang`, `provider_set`,
   `ProviderSet`, `Routes` and `Route` are hidden and carry no semver
@@ -97,11 +122,14 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   transcript types among them), `IndicatorsSummary` with its ten `*Data`
   structs, `IndicatorError`, and `PriceUpdate`. Replace a struct literal
   with `init!`. `IndicatorsSummary` and the `*Data` structs take the base
-  form, `init!(MacdData { macd, ..Default::default() })` (#950, #951).
+  form, `init!(MacdData { line, ..Default::default() })` (#950, #951).
 - `Interval`, `TimeRange`, `Frequency`, `StatementType`, `ValueFormat` and
-  the nine indicator result structs (`MacdResult`, `BollingerBands` and the
-  rest) are `#[non_exhaustive]` too: add a wildcard arm to a `match`, and
-  get indicator results from the indicator functions (#985).
+  the nine indicator result structs (`MacdResult`, `BollingerBandsResult`
+  and the rest) are `#[non_exhaustive]` too: add a wildcard arm to a
+  `match`, and get indicator results from the indicator functions (#985).
+- `FormattedValue` is `#[non_exhaustive]`: build one with
+  `FormattedValue::new(raw)`. `EdgarFiling::new` is removed; build an
+  `EdgarFiling` with `init!` (#1031).
 - Four `Operation` variants are renamed: `IndicesQuote` and
   `CommoditiesQuote` are `IndexQuote` and `CommodityQuote`,
   `GradingHistory` is `GradingActions` and `Recommendations` is
@@ -109,7 +137,7 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   a provider other than FRED now uses that provider's dates (#807, #986).
 
 - Enums an upstream can extend are `#[non_exhaustive]`:
-  `streaming::QuoteType`, `streaming::MarketHoursType`, `LookupType`,
+  `QuoteType`, `streaming::MarketHoursType`, `LookupType`,
   `StreamCommand`, `EnsembleMode` and `ScreenerQuoteType`. A `match` on one
   needs a wildcard arm (#956).
 
@@ -132,7 +160,21 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   four date fields on `SummaryDetail` and `DefaultKeyStatistics` are typed.
   With `Raw` or `Pretty` formatting those four serialize as a bare integer or
   the `fmt` string, not Yahoo's `{raw, fmt}` object. `QuarterlyEarnings`
-  `difference` and `surprise_pct` are `f64` (#762, #904).
+  `difference` and `surprise_percent` are `f64` (#762, #904).
+- The `DefaultKeyStatistics` fields that were `serde_json::Value` are
+  `f64`, and its two Morningstar ratings are `i64`.
+  `TopHoldings.bond_holdings` is `Option<BondHoldings>`. Fields Yahoo never
+  fills are removed: `funding_to_date`, `latest_amount_raised`,
+  `latest_implied_valuation` and `total_funding_rounds` on
+  `DefaultKeyStatistics`, `algorithm` and `coin_market_cap_link` on
+  `SummaryDetail`, `company_officers` and `executive_team` on
+  `SummaryProfile`, and `projection_values` and `projection_values_cat` on
+  the fund fee structs (#1031).
+- `ChartMeta.data_granularity` and `Spark.interval` are `Option<Interval>`,
+  and `range` on both is `Option<TimeRange>`, where they were strings.
+  `EconomicSeriesMatch.frequency` is `Option<SeriesFrequency>`.
+  `MarketTime.status` is a `MarketState`, so its JSON reads `REGULAR` or
+  `CLOSED` where it read `open` or `closed` (#1031).
 - `FinancialStatement.statement_type` and `frequency` are the `StatementType`
   and `Frequency` enums, not `String`; compare with
   `StatementType::Income` (#903).
@@ -153,8 +195,8 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   in percent points (#904).
 
 - The screener enum `QuoteType` is `ScreenerQuoteType`, so it no longer
-  shares a name with `streaming::QuoteType`. Its wire strings are unchanged
-  (#956).
+  shares a name with the `QuoteType` of quotes and streams. Its wire strings
+  are unchanged (#956).
 - `finance::Period` is removed. `fmp::analyst_estimates` takes `Frequency`:
   `Period::Quarter` becomes `Frequency::Quarterly` (#956).
 - `News.published_at` is `Option<i64>` in epoch seconds, where it was a
@@ -184,9 +226,9 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   with `Some(QuoteType::Etf)`, and use `as_str()` for Yahoo's text. A value
   the library does not know reads as `Unknown`. The frame columns are
   `Enum` columns with lowercase values (`mutual_fund`, `strong_buy`).
-  `streaming::QuoteType` is the same type, so stream JSON now spells
-  `MUTUALFUND`, `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` without the
-  underscore, as REST does (#960).
+  Streams use the same type, so stream JSON now spells `MUTUALFUND`,
+  `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` without the underscore, as REST
+  does (#960).
 
 - `FromStr` on the library's enums returns `ParseEnumError`, which names
   the enum and the rejected input, where the error was `()`. `QuoteType`,
@@ -221,6 +263,137 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - Massive bar and forex quote timestamps are epoch seconds, like every
   other provider's, where they were milliseconds. `StockBar.timestamp_ms`
   and stream timestamps stay milliseconds (#737).
+- Percent fields are spelled `*_percent`. The JSON keys follow, as in
+  `heldPercent` and `changePercent1d`; `pctHeld`, `pctChange`,
+  `ytdReturnPct`, `fiveYrAvgReturnPct` and `surprisePct` are still read on
+  input (#1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `pct_held`, `pct_change` on institution and fund owners | `held_percent`, `change_percent` |
+| `ytd_return_pct`, `five_yr_avg_return_pct` on fund and equity performance | `ytd_return_percent`, `five_yr_avg_return_percent` |
+| `QuarterlyEarnings.surprise_pct` | `surprise_percent` |
+| `ProtocolTvl.change_1d_percent`, `change_7d_percent` | `change_percent_1d`, `change_percent_7d` |
+| `OptionContract.percent_change` | `change_percent` |
+
+- `SortType` is removed. `SortOrder::Ascending` and `SortOrder::Descending`
+  replace `Asc` and `Desc`, and serialize as `asc` and `desc` where they
+  were `ASC` and `DESC` (#1016, #1031).
+- `StockBarsRequest` and `StockListingRequest` setters drop the `with_`
+  prefix: `sort`, `page_size`, `stock_type` and `locale`. The getters that
+  had those names are `get_sort`, `get_page_size`, `get_stock_type` and
+  `get_locale`. `LookupOptions` and `SearchOptions` fields are private;
+  read them with `get_count()`, `get_region()` and the other `get_*`
+  methods (#1031).
+
+**Screeners**
+
+- `finance::custom_screener` takes a typed `ScreenerQuery` and returns
+  `CustomScreenerResults`, a page of `ScreenerRow`s with `total`, `offset`
+  and `size`, where it returned `ScreenerResults`. Numeric fields keep `gt`,
+  `gte`, `lt`, `lte`, `eq` and `between`, and conditions combine with `and`,
+  `or`, `ScreenerFilter::all` and `ScreenerFilter::any`. `Operator`,
+  `LogicalOperator`, `ConditionValue`, `QueryCondition`, `QueryGroup`,
+  `QueryOperand` and `ScreenerFieldExt` are removed, and `ScreenerField` is
+  sealed (#1016, #1029).
+
+```rust
+// 3.4
+let query = EquityScreenerQuery::new()
+    .size(25)
+    .sort_by(EquityField::IntradayMarketCap, false)
+    .add_condition(EquityField::Region.eq_str("us"))
+    .add_condition(EquityField::AvgDailyVol3M.gt(500_000.0));
+let page = finance::custom_screener(query).await?;
+let symbol = &page.quotes[0].symbol;
+
+// 4.0
+let query = EquityScreenerQuery::new()
+    .size(25)?
+    .sort_by(EquityField::MarketCap, SortOrder::Descending)
+    .filter(EquityRegion.is(Region::UnitedStates))
+    .filter(EquityField::AvgVolume3M.gt(500_000.0));
+let page = finance::custom_screener(query).await?;
+let symbol = &page.rows[0].quote().symbol;
+```
+
+| 3.4 | 4.0 |
+|---|---|
+| `add_condition(c)`, `add_or_conditions(vec)` | `filter(c)`, `filter(ScreenerFilter::any(vec))` |
+| `sort_by(field, ascending)` with a `bool` | `sort_by(field, SortOrder)` |
+| `include_fields(vec)`, `add_include_field(field)` | `columns(fields)`; read a value with `row.get(field)` |
+| `size(n)`, capped at 250 | `size(n)?`; above 250 is `InvalidParameter` |
+| `top_operator(op)` | removed; nest `and` and `or` |
+| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `page_size()`, `page_offset()`, `sort_field()`, `sort_order()`, `requested_columns()`, `conditions()` |
+| `EquityField::Region`, `Sector`, `Industry`, `Exchange`, `PeerGroup` with `eq_str` | `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` with `is` and `any_of` over `Region`, `Sector`, `Industry`, `ExchangeCode` and `ScreenerPeerGroup` |
+| `FundField::CategoryName`, `FundField::Exchange` | `FundCategory`, `FundExchange` |
+| `EquityField::as_str()`, the Yahoo key | `name()`, the camelCase name every surface uses, such as `marketCap` |
+
+- `EquityField` and `FundField` hold numeric fields only, under new names.
+  `Ticker`, `CompanyShortName` and `PriceEarnings` are removed; the symbol
+  and name are on `row.quote()`, and `PeRatio` stays. Fields not listed keep
+  their name (#1016):
+
+| 3.4 | 4.0 |
+|---|---|
+| `IntradayPrice`, `EodPrice`, `IntradayPriceChange`, `PercentChange` | `Price`, `ClosePrice`, `Change`, `ChangePercent` |
+| `IntradayMarketCap`, `LastcloseMarketCap` | `MarketCap`, `MarketCapAtClose` |
+| `Lastclose52WkHigh`, `Lastclose52WkLow`, `FiftyTwoWkPctChange` | `FiftyTwoWeekHigh`, `FiftyTwoWeekLow`, `FiftyTwoWeekChangePercent` |
+| `DayVolume`, `EodVolume`, `AvgDailyVol3M` | `Volume`, `CloseVolume`, `AvgVolume3M` |
+| `PctHeldInsider`, `PctHeldInst` | `InsiderOwnershipPercent`, `InstitutionalOwnershipPercent` |
+| `ShortPctSharesOut`, `ShortPctFloat`, `ShortInterestPctChange` | `ShortPercentOfSharesOutstanding`, `ShortPercentOfFloat`, `ShortInterestChangePercent` |
+| `BookValueShare`, `PriceBookRatio`, `PriceTangibleBook`, `MarketCapToRevenue` | `BookValuePerShare`, `PriceToBook`, `PriceToTangibleBook`, `PriceToSales` |
+| `TevToRevenue`, `TevEbit`, `TevEbitda` | `EvToRevenue`, `EvToEbit`, `EvToEbitda` |
+| `Roa`, `Roe`, `ReturnOnCapital` | `ReturnOnAssets`, `ReturnOnEquity`, `ReturnOnTotalCapital` |
+| `ForwardDivPerShare`, `ForwardDivYield`, `ConsecutiveDivYears` | `ForwardDividendPerShare`, `ForwardDividendYield`, `ConsecutiveDividendGrowthYears` |
+| `NetDebtEbitda`, `TotalDebtEbitda`, `TotalDebtEquity`, `LtDebtEquity` | `NetDebtToEbitda`, `TotalDebtToEbitda`, `TotalDebtToEquity`, `LongTermDebtToEquity` |
+| `EbitInterestExp`, `EbitdaInterestExp`, `OcfToCurrentLiab` | `EbitToInterestExpense`, `EbitdaToInterestExpense`, `OperatingCashFlowToCurrentLiabilities` |
+| `TotalRevenues`, `Revenue1YrGrowth`, `QuarterlyRevGrowth` | `TotalRevenue`, `RevenueGrowth1Y`, `QuarterlyRevenueGrowth` |
+| `Ebitda1YrGrowth`, `NetIncome1YrGrowth`, `DilutedEps1YrGrowth` | `EbitdaGrowth1Y`, `NetIncomeGrowth1Y`, `EpsDilutedGrowth1Y` |
+| `NetEpsBasic`, `NetEpsDiluted`, `BasicEpsContOps`, `DilutedEpsContOps` | `EpsBasic`, `EpsDiluted`, `EpsBasicContinuingOps`, `EpsDilutedContinuingOps` |
+| `CommonSharesOut`, `TotalSharesOut`, `TotalCommonEquity` | `CommonSharesOutstanding`, `SharesOutstanding`, `CommonEquity` |
+| `CashAndStInvestments`, `TotalCurrentLiab` | `CashAndShortTermInvestments`, `TotalCurrentLiabilities` |
+| `LeveredFcf`, `UnleveredFcf`, `LeveredFcf1YrGrowth` | `LeveredFreeCashFlow`, `UnleveredFreeCashFlow`, `LeveredFreeCashFlowGrowth1Y` |
+| `Capex`, `CashFromOps`, `CashFromOps1YrGrowth` | `CapitalExpenditure`, `CashFromOperations`, `CashFromOperationsGrowth1Y` |
+| `FundField::InitialInvestment`, `FundField::AnnualReturnRank` | `MinInitialInvestment`, `AnnualReturnCategoryRank1Y` |
+
+- Predefined screeners take options and report a typed screener (#1029):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance::screener(Screener::DayGainers, 25)` | `finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25))` |
+| `ScreenerResults.screener_type`, a `String` | `screener`, a `Screener`; JSON `type` reads `most-actives` where it read `MOST_ACTIVES` |
+| `ScreenerResults.total`, an `Option<i64>` that was `None` for a predefined screener | `Option<u64>` holding Yahoo's count |
+| `Screener::parse(s)`, `Screener::valid_types()` | `s.parse::<Screener>()`, `Screener::all()` |
+
+- `ScreenerQuoteType` no longer reads the `fund` and `funds` spellings; use
+  `mutualfund` (#1029).
+- The routed screen types `ScreenerFilters` and `ScreenerMatch` are
+  `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a
+  `Sector` where it took a string (#1029).
+- Screener values were checked against the lists Yahoo publishes. The
+  changes below still compile for a variant that survived, so a screen that
+  matched nothing in 3.4 can start matching (#1014, #1024):
+  - `Industry::screener_value()` joins a two-part name with the em dash
+    Yahoo matches on, without spaces, where it wrote a spaced hyphen. This
+    changes 31 values, `Industry::BanksDiversified` among them.
+  - `Industry` drops `Coal`, `ForestProducts`, `ChemicalManufacturing`,
+    `ManufacturingDiversified`, `MarinePortsAndServices`, `DataAnalytics`,
+    `HardwareAndSoftwareDistribution`, `ClosedEndFundDebt`,
+    `ClosedEndFundEquity`, `ClosedEndFundForeign` and `ExchangeTradedFund`,
+    and their slugs no longer parse as an `Industry` or resolve on the
+    industry routes. It gains `CokingCoal`, `RecreationalVehicles`,
+    `PackagingAndContainers`, `FinancialConglomerates`,
+    `EducationAndTrainingServices`, `AdvertisingAgencies`,
+    `AirportsAndAirServices` and `Airlines`.
+  - `ScreenerFundCategory` drops 32 variants: every `Eaa*` one,
+    `UsAllocation15To30Equity` to `UsAllocation85PlusEquity`,
+    `UsTargetDate2060`, `UsTargetDate2065Plus` and others Yahoo has no
+    category for. It gains 35.
+  - `ScreenerPeerGroup` keeps 17 of its 86 variants and gains 62, the fund
+    peer groups that match equity rows among them.
+  The field listing (`ScreenerFieldInfo::all`, `GET /v2/screeners/fields`)
+  names every value that is accepted.
 
 **Serialized JSON**
 
@@ -236,6 +409,34 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   `TopHoldings.sector_weightings` deserializes from one flat object only
   (#993).
 - REST and GraphQL responses already used camelCase and do not change.
+- `Options` serializes a flat object where it serialized Yahoo's
+  `optionChain.result[].options[]` envelope. The accessors (`calls()`,
+  `puts()`, `expiration_dates()`, `strikes()`) are unchanged, and the same
+  data is in the public fields `underlying_symbol`, `expiration_dates`,
+  `strikes` and `chains`. `has_mini_options` is gone from `OptionChain` and
+  from the JSON, as are the raw `quote` and `error` values. Stored `Options`
+  JSON must be refetched. REST, GraphQL and MCP option responses keep their
+  shape (#1028).
+
+```json
+{"underlyingSymbol": "AAPL", "expirationDates": [1784505600],
+ "strikes": [215.0],
+ "chains": [{"expirationDate": 1784505600, "calls": [], "puts": []}],
+ "providerId": "yahoo"}
+```
+
+- Option contracts serialize `changePercent` where they wrote
+  `percentChange` (#1031).
+- Backtest enums change spelling. `SignalDirection` and `PositionSide`
+  serialize in snake_case, `"long"` and `"scale_in"` where they wrote
+  `"Long"` and `"ScaleIn"`, and `Display` prints the same lowercase text
+  where it printed `LONG` and `SCALE_IN`. `OrderType` and `PositionSizing`
+  carry a `type` tag, as in `{"type": "buy_limit", "limitPrice": 1.0}`,
+  where the variant name was the key (#1030).
+- Indicator summary JSON follows the renamed fields: `macd.line` for
+  `macd.macd`, `aroon.up` and `aroon.down` for `aroonUp` and `aroonDown`,
+  and `supertrend.isUptrend`, a boolean, for `supertrend.trend`.
+  `StochasticData` writes `k` and `d` where it wrote `%K` and `%D` (#1030).
 
 **Streaming**
 
@@ -311,13 +512,30 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   where it reported `Parsing` or `Other`. Yahoo auth failures are
   `Provider` errors where they were `Internal`, and an invalid proxy URL is
   `InvalidParameter` (#984).
+- `AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and
+  `Server` gain a `provider: Option<Provider>` field, which routed calls
+  fill in. Add `..` to a pattern and `provider: None` to a literal;
+  `FinanceError::provider()` reads it from any variant. `ErrorCategory`
+  gains `Network`, which `Http`, `Network`, `Stream` and `Io` report where
+  they reported `Other` (#1031).
+- A custom screener query that Yahoo rejects is
+  `InvalidParameter { param: "query", .. }`, which the server answers with
+  400. An empty `all`, `any` or `any_of`, a non-finite operand and a
+  `between` whose bounds are reversed are `InvalidParameter` when the query
+  runs (#1029).
+- `BacktestError` variants drop the `Error` suffix (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `StrategyError(msg)`, `PositionError(msg)`, `IndicatorError(e)` | `Strategy(msg)`, `Position(msg)`, `Indicator(e)` |
+| `ChartError(msg)`, a `String` | `Chart(source)`, the upstream error boxed as its `source()` |
 
 **Percent points and fractions**
 
 - Stop multiplying by 100 on these Yahoo fields, which are now percent
   points: `EarningsSurprise.surprise_percent` from Yahoo (#747); and, in
   `quoteSummary`, earnings history `surprise_percent`, institution and fund
-  `pct_held` and `pct_change`, major holders, key statistics
+  `held_percent` and `change_percent`, major holders, key statistics
   `held_percent_*`, `short_percent_of_float` and `shares_percent_shares_out`,
   net share purchase activity, top holdings, fund and equity performance
   returns, and the screener moving-average change percents. ETF holding
@@ -362,6 +580,89 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   fraction like `dividend_yield`: `0.46` becomes `0.0046`, and its `fmt`
   string reads `0.46%`. Yahoo sends this one field in percent points. REST,
   GraphQL, MCP and frames carry the new value (#949).
+- `dividend_yield` on a predefined screener's `ScreenerQuote` is a fraction
+  like `Quote.dividend_yield`: `0.78` becomes `0.0078`. REST, GraphQL, MCP
+  and frames carry the new value. Custom screener filters and columns stay
+  in percent points, so `EquityField::ForwardDividendYield.gt(3.0)` means
+  a yield above 3% (#1029).
+- The strategy refs `price_change_pct()` and `gap_pct()` are
+  `price_change_rate()` and `gap_rate()` and return fractions: write
+  `price_change_rate().above(0.02)` where it was
+  `price_change_pct().above(2.0)` (#1030).
+- ZigZag takes its reversal threshold as a fraction under the same names:
+  `zigzag(&highs, &lows, 0.05)` and `Indicator::zigzag(0.05)` where the
+  argument was `5.0`. A `5.0` still compiles and now means 500% (#1030).
+
+**Backtesting and indicators**
+
+- `Indicator` variants are `#[non_exhaustive]` struct variants built through
+  constructors, and the enum is no longer `Copy`: clone it where it was
+  copied. `Indicator::with_defaults` and the `IndicatorType` alias are
+  removed (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `Indicator::Sma(20)`, `Indicator::Rsi(14)`, `Indicator::Obv` | `Indicator::sma(20)`, `Indicator::rsi(14)`, `Indicator::obv()` |
+| `Indicator::Macd { fast: 12, slow: 26, signal: 9 }` | `Indicator::macd(12, 26, 9)` |
+| `Indicator::Bollinger { period, std_dev }` | `Indicator::bollinger_bands(period, std_dev)`, the variant `BollingerBands` |
+| `Indicator::Ichimoku { conversion, base, lagging, displacement }` | `Indicator::ichimoku(conversion, base, span_b, lagging, displacement)` |
+
+- Indicator results and their fields use one name each (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `BollingerBands` | `BollingerBandsResult` |
+| `SuperTrendResult`, `SuperTrendData`, `SuperTrendFollow` | `SupertrendResult`, `SupertrendData`, `SupertrendFollow` |
+| `IndicatorResult::Bollinger`, `Keltner`, `Donchian`, `SuperTrend` | `IndicatorResult::BollingerBands`, `KeltnerChannels`, `DonchianChannels`, `Supertrend` |
+| `MacdResult.macd_line`, `signal_line` | `line`, `signal` |
+| `AroonResult.aroon_up`, `aroon_down` | `up`, `down` |
+| `MacdData.macd` | `line` |
+| `AroonData.aroon_up`, `aroon_down` | `up`, `down` |
+| `SuperTrendData.trend`, `"up"` or `"down"` | `SupertrendData.is_uptrend`, a `bool` |
+
+- `indicators::sma` and `ema`, and `Chart::sma` and `Chart::ema`, return a
+  `Result` and reject a zero period; add `?` (#1030).
+- Ichimoku takes the Span B period as `span_b`, after `base`:
+  `ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)`. 3.4 used twice
+  `base`. `Indicator::warmup_bars` for the default Ichimoku is 78 where it
+  was 52, so a `StrategyBuilder` strategy that reads Ichimoku warms up for
+  26 more bars (#1030).
+- Strategy refs are renamed like their indicators, and one comparison
+  method takes either a ref or an `f64` (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `above_ref(r)`, `below_ref(r)`, `crosses_above_ref(r)`, `crosses_below_ref(r)` | `above(r)`, `below(r)`, `crosses_above(r)`, `crosses_below(r)` |
+| `bollinger(..)`, `donchian(..)`, `mcginley(..)` | `bollinger_bands(..)`, `donchian_channels(..)`, `mcginley_dynamic(..)` |
+| `keltner(period, multiplier, atr_period)` | `keltner_channels(period, atr_period, multiplier)` |
+| `coppock_curve(wma_period, long_roc, short_roc)` | `coppock_curve(long_roc, short_roc, wma_period)` |
+| `ichimoku_custom(conversion, base, lagging, displacement)` | `ichimoku_custom(conversion, base, span_b, lagging, displacement)` |
+| `supertrend(..).uptrend()` | `supertrend(..).is_uptrend()` |
+
+  `coppock_curve` keeps its name and its three arguments are all `usize`,
+  so a call in the 3.4 order compiles and computes a different curve. The
+  conditions `AboveRef`, `BelowRef`, `CrossesAboveRef` and `CrossesBelowRef`
+  are removed, and `Above`, `Below`, `CrossesAbove` and `CrossesBelow` take
+  two type parameters. Ref structs and their config types no longer expose
+  fields, and `AlmaConfig` and `ParabolicSarConfig` are removed.
+- `required_indicators` on `Strategy`, `Condition` and `IndicatorRef`
+  returns `Vec<Indicator>` where it returned `Vec<(String, Indicator)>`.
+  The engine stores each series under `Indicator::keys()`, so a strategy
+  that named its own series reads the fixed key, as in
+  `ctx.indicator("sma_20")`; a key no required indicator produces reads
+  `None`. Three key families changed: `supertrend_uptrend_10_3` is
+  `supertrend_is_uptrend_10_3`, Keltner keys end
+  `{period}_{atr_period}_{multiplier}` where the multiplier came second,
+  and Ichimoku keys carry `span_b` after `base`, as in
+  `ichimoku_base_9_26_52_26_26` (#1030).
+- `Strategy::setup` takes `IndicatorSeries<'_>`, read with `get(key)`,
+  where it took the `HashMap`. `StrategyContext::indicators` and
+  `indicator_index` are private; use `ctx.indicator(key)` and
+  `ctx.indicator_prev(key)` (#1030).
+- `PendingOrder`, `PositionExtremes` and `HtfIndicatorSpec` are
+  `#[non_exhaustive]`. The cost and sizing helpers on `BacktestConfig`,
+  such as `calculate_commission` and `apply_entry_slippage`, are no longer
+  public (#1030).
 
 **Statements**
 
@@ -403,7 +704,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `expiration` `Date`, and size and volume columns are `f64`. Alert frames
   lead with `symbol`, drop `update_id`, and `update_time` is
   `update_timestamp` (#900).
-- Column renames (#779, #904):
+- Column renames (#779, #904, #1030, #1031):
 
 | 3.4 | 4.0 |
 |---|---|
@@ -417,8 +718,16 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 | `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
 | `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
 | `address1` to `address3`, `sector_disp`, `industry_disp`, `volume24_hr` | `address_line1` to `address_line3`, `sector_display`, `industry_display`, `volume_24h` |
+| `pct_held`, `pct_change`, `surprise_pct` | `held_percent`, `change_percent`, `surprise_percent` |
+| Columns ending `ytd_return_pct`, `five_yr_avg_return_pct` | The same ending `ytd_return_percent`, `five_yr_avg_return_percent` |
+| `change_1d_percent`, `change_7d_percent` (`ProtocolTvl`) | `change_percent_1d`, `change_percent_7d` |
+| `macd_macd` | `macd_line` |
+| `supertrend_trend`, a string | `supertrend_is_uptrend`, a boolean |
 
   `SecFiling.epoch_date` is gone from the frame.
+- `EconomicSeriesMatch` frames type `frequency` as an `Enum` column, the
+  `DefaultKeyStatistics` columns that held JSON are `f64` or `i64`, and
+  `TopHoldings` frames add six `bond_holdings_*` columns (#1031).
 - `SparkData` frames order their columns `close`, `timestamp`, `symbol`.
   Select by name, not position (#798).
 - Batch frames follow the requested symbol order instead of sorting by
@@ -435,7 +744,54 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `changePercent24h` and `volume24h`; `intRate` and `offeringAmt` are
   `interestRate` and `offeringAmount` (#988).
 - The MCP `run_backtest` tool returns its metrics, trades and equity points
-  with camelCase keys (#991).
+  with camelCase keys (#991), and names the strategy `strategyName` where
+  the key was `strategy` (#1030).
+- `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
+  strategy as `strategy: {id, params}` and the execution settings in a
+  separate `config`, where `strategy` was the id and one `params` object
+  held both: `{"strategy": {"id": "sma_crossover", "params":
+  {"fastPeriod": 5}}, "config": {"initialCapital": 25000}}`. GraphQL
+  `GqlBacktestParams` is split into `GqlStrategyParams` and
+  `GqlBacktestConfig`. On REST a body with an unknown or misplaced field,
+  the 3.4 body included, answers 400; a body that did not parse answered
+  422. MCP keeps its flat arguments (#1030).
+- Backtest trades and signals report `side` and `direction` in lowercase
+  (`long`, `scale_in`); in GraphQL they are the enums `GqlPositionSide` and
+  `GqlSignalDirection`. The GraphQL type `GqlSuperTrendData` is
+  `GqlSupertrendData` (#1030).
+- `POST /v2/screeners/custom` takes `filter`, a tree of `and` and `or`
+  nodes over `{field, op, value}` leaves, with `sort: {field, order}` and
+  `columns`, where it took `filters`, `sortField` and `sortType`. Fields
+  use their camelCase names, and a Yahoo key such as `intradaymarketcap`
+  is a 400 that points at `GET /v2/screeners/fields`. The response is
+  `rows[].quote`, `rows[].values` and `rows[].categories` with `total`,
+  `offset`, `size` and `skipped`, where it was `quotes` (#1016, #1029).
+
+```json
+{"quoteType": "equity", "size": 25,
+ "sort": {"field": "marketCap", "order": "desc"},
+ "filter": {"and": [
+   {"field": "region", "op": "is", "value": "us"},
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
+```
+
+- GraphQL `customScreener` takes the same input: `sort` and `filter`
+  replace `sortAscending`, `sortField` and `filters`, `GqlFilterCondition`
+  is removed, and `quoteType` and `sort.order` are the enums
+  `GqlScreenerQuoteType` and `GqlSortOrder`. It returns
+  `GqlCustomScreenerResults`, which has no `pageInfo`; page with `offset`
+  and `total` (#1016, #1029).
+- The predefined screener's `type` reads `most-actives` where it read
+  `MOST_ACTIVES`. GraphQL `screener(type: ..)` is `screener(screener: ..)`,
+  and the MCP `screener` tool names its parameter `screener` where it was
+  `screener_type` (#1029).
+- Holder rows use `heldPercent` and `changePercent` for `pctHeld` and
+  `pctChange`, option contracts `changePercent` for `percentChange`, and
+  protocol TVL `changePercent1d` and `changePercent7d` for
+  `change1DPercent` and `change7DPercent`. A market time's `status` reads
+  `REGULAR` or `CLOSED` where it read `open` or `closed`. GraphQL
+  `industry` rejects a slug outside `Industry` with `Invalid industry`
+  (#1031).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
