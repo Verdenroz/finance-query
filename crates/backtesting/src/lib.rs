@@ -138,7 +138,8 @@ pub mod walk_forward;
 pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing, SizingContext};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
-pub use indicator::{CustomIndicator, SeriesSpec};
+pub use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
+pub use indicator::SeriesSpec;
 pub use position::{Position, PositionSide, Trade};
 pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetrics, SignalRecord};
 pub use signal::{

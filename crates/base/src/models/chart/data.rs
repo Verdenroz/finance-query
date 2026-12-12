@@ -129,6 +129,47 @@ impl Chart {
         self.candles.iter().map(|c| c.volume).collect()
     }
 
+    /// Compute a [`CustomIndicator`](crate::indicators::CustomIndicator) over this
+    /// chart's candles.
+    ///
+    /// The indicator sees no previously computed series, so one that reads
+    /// [`IndicatorInput::series`](crate::indicators::IndicatorInput::series)
+    /// gets `None` outside a backtest.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+    /// use finance_query::{Interval, Ticker, TimeRange};
+    ///
+    /// struct Range;
+    ///
+    /// impl CustomIndicator for Range {
+    ///     fn key(&self) -> String { "range".into() }
+    ///     fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+    ///         Ok(input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>().into())
+    ///     }
+    /// }
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let ticker = Ticker::new("AAPL").await?;
+    /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
+    ///
+    /// let range = chart.custom(&Range)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn custom(
+        &self,
+        indicator: &impl crate::indicators::CustomIndicator,
+    ) -> crate::indicators::Result<crate::indicators::IndicatorOutput> {
+        let no_series = std::collections::HashMap::new();
+        indicator.compute(&crate::indicators::IndicatorInput::new(
+            &self.candles,
+            &no_series,
+        ))
+    }
+
     /// Calculate Simple Moving Average (SMA) on close prices.
     ///
     /// # Example

@@ -3,19 +3,73 @@ use std::collections::HashMap;
 use crate::error::{BacktestError, Result};
 use crate::indicator::SeriesSpec;
 use finance_query_types::Candle;
+use finance_query_types::indicators::IndicatorOutput;
+
+type Series = Vec<Option<f64>>;
+
+/// The validated series one indicator produced.
+struct Computed {
+    primary: Option<Series>,
+    named: Vec<(String, Series)>,
+}
+
+impl Computed {
+    fn new(output: IndicatorOutput, len: usize, key: &str) -> Result<Self> {
+        let (primary, named) = output.into_parts();
+        let mut computed = Self { primary, named };
+        for values in computed
+            .primary
+            .iter_mut()
+            .chain(computed.named.iter_mut().map(|(_, v)| v))
+        {
+            if values.len() != len {
+                return Err(BacktestError::invalid_param(
+                    key,
+                    format!(
+                        "custom indicator returned {} values for {len} candles",
+                        values.len()
+                    ),
+                ));
+            }
+            for v in values {
+                *v = v.filter(|x| x.is_finite());
+            }
+        }
+        Ok(computed)
+    }
+
+    fn select(&self, spec: &SeriesSpec) -> Result<Series> {
+        let found = match spec.output_name() {
+            Some(name) => self.named.iter().find(|(n, _)| n == name).map(|(_, v)| v),
+            None => self.primary.as_ref(),
+        };
+        found.cloned().ok_or_else(|| {
+            BacktestError::invalid_param(
+                spec.map_key(),
+                match spec.output_name() {
+                    Some(name) => format!("custom indicator has no output '{name}'"),
+                    None => "custom indicator has named outputs only, pick one with output()"
+                        .to_string(),
+                },
+            )
+        })
+    }
+}
 
 /// Compute custom series in declared order and insert them into `computed`
 /// under their map keys.
 ///
 /// Specs list operands before the series derived from them, so declared order
 /// is dependency order. The first spec for a key wins, unless the repeat is a
-/// different kind of series.
+/// different kind of series. Outputs of one indicator share a single
+/// computation.
 pub(super) fn compute_custom(
     candles: &[Candle],
-    computed: &mut HashMap<String, Vec<Option<f64>>>,
+    computed: &mut HashMap<String, Series>,
     specs: &[SeriesSpec],
 ) -> Result<()> {
     let mut seen: HashMap<&str, bool> = HashMap::with_capacity(specs.len());
+    let mut outputs: HashMap<&str, Computed> = HashMap::new();
     for spec in specs {
         let key = spec.map_key();
         if let Some(&derived) = seen.get(key) {
@@ -28,26 +82,11 @@ pub(super) fn compute_custom(
             continue;
         }
         seen.insert(key, spec.is_derived());
-        if computed.contains_key(key) {
-            return Err(BacktestError::invalid_param(
-                key,
-                "custom indicator key collides with a built-in indicator",
-            ));
+        if !outputs.contains_key(spec.id()) {
+            let output = spec.compute(candles, computed)?;
+            outputs.insert(spec.id(), Computed::new(output, candles.len(), key)?);
         }
-        let mut values = spec.compute(candles, computed)?;
-        if values.len() != candles.len() {
-            return Err(BacktestError::invalid_param(
-                key,
-                format!(
-                    "custom indicator returned {} values for {} candles",
-                    values.len(),
-                    candles.len()
-                ),
-            ));
-        }
-        for v in &mut values {
-            *v = v.filter(|x| x.is_finite());
-        }
+        let values = outputs[spec.id()].select(spec)?;
         computed.insert(key.to_string(), values);
     }
     Ok(())
@@ -61,10 +100,9 @@ mod tests {
     use super::*;
     use crate::config::BacktestConfig;
     use crate::engine::{BacktestEngine, fixtures::make_candles, precompute};
-    use crate::indicator::CustomIndicator;
     use crate::signal::Signal;
     use crate::strategy::{Strategy, StrategyContext};
-    use finance_query_types::indicators::Indicator;
+    use finance_query_types::indicators::{self, CustomIndicator, Indicator, IndicatorInput};
 
     struct Fixed {
         key: &'static str,
@@ -87,9 +125,9 @@ mod tests {
             self.key.to_string()
         }
 
-        fn compute(&self, _candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+        fn compute(&self, _input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            Ok(self.values.clone())
+            Ok(self.values.clone().into())
         }
     }
 
@@ -121,7 +159,7 @@ mod tests {
         }
 
         fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            match (ctx.indicator("flag"), ctx.has_position()) {
+            match (ctx.indicator("custom:flag"), ctx.has_position()) {
                 (Some(f), false) if f > 0.0 => ctx.signal_long(),
                 (Some(f), true) if f < 0.0 => ctx.signal_exit(),
                 _ => Signal::hold(),
@@ -156,15 +194,16 @@ mod tests {
     }
 
     #[test]
-    fn custom_key_colliding_with_builtin_errors() {
+    fn custom_key_matching_builtin_key_keeps_both() {
         let strategy = Raw {
             builtins: vec![("sma_5".to_string(), Indicator::Sma(5))],
             customs: vec![SeriesSpec::new(Fixed::new("sma_5", some(&[1.0; 30])))],
         };
 
-        let err = precompute(&candles(30), &strategy).unwrap_err();
+        let map = precompute(&candles(30), &strategy).unwrap();
 
-        assert!(err.to_string().contains("sma_5"), "{err}");
+        assert_eq!(map["custom:sma_5"], some(&[1.0; 30]));
+        assert_eq!(map["sma_5"][4], Some(102.0));
     }
 
     #[test]
@@ -185,7 +224,7 @@ mod tests {
 
         let map = precompute(&candles(30), &strategy).unwrap();
 
-        assert_eq!(map["flag"], some(&[1.0; 30]));
+        assert_eq!(map["custom:flag"], some(&[1.0; 30]));
     }
 
     #[test]
@@ -199,7 +238,7 @@ mod tests {
         let map = precompute(&candles(30), &strategy).unwrap();
 
         assert_eq!(
-            &map["flag"][2..7],
+            &map["custom:flag"][2..7],
             &[Some(1.0), None, None, None, Some(1.0)]
         );
     }
@@ -218,5 +257,79 @@ mod tests {
         assert_eq!(result.trades.len(), 1);
         assert_eq!(result.trades[0].entry_timestamp, 6);
         assert_eq!(result.trades[0].exit_timestamp, 16);
+    }
+
+    struct Bands;
+
+    impl CustomIndicator for Bands {
+        fn key(&self) -> String {
+            "bands".to_string()
+        }
+
+        fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+            let n = input.candles().len();
+            Ok(IndicatorOutput::multi([
+                ("upper", vec![Some(2.0); n]),
+                ("lower", vec![Some(1.0); n]),
+            ]))
+        }
+    }
+
+    #[test]
+    fn named_outputs_are_stored_under_their_own_keys() {
+        let strategy = Raw::customs(vec![
+            SeriesSpec::new(Bands).output("upper"),
+            SeriesSpec::new(Bands).output("lower"),
+        ]);
+
+        let map = precompute(&candles(30), &strategy).unwrap();
+
+        assert_eq!(map["custom:bands:upper"], some(&[2.0; 30]));
+        assert_eq!(map["custom:bands:lower"], some(&[1.0; 30]));
+    }
+
+    #[test]
+    fn unknown_output_errors() {
+        let strategy = Raw::customs(vec![SeriesSpec::new(Bands).output("middle")]);
+
+        let err = precompute(&candles(30), &strategy).unwrap_err();
+
+        assert!(err.to_string().contains("no output 'middle'"), "{err}");
+    }
+
+    #[test]
+    fn multi_output_without_a_pick_errors() {
+        let strategy = Raw::customs(vec![SeriesSpec::new(Bands)]);
+
+        let err = precompute(&candles(30), &strategy).unwrap_err();
+
+        assert!(err.to_string().contains("named outputs only"), "{err}");
+    }
+
+    #[test]
+    fn indicator_reads_series_computed_before_it() {
+        struct Doubled;
+        impl CustomIndicator for Doubled {
+            fn key(&self) -> String {
+                "doubled".to_string()
+            }
+
+            fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+                let base = input.series("custom:flag").unwrap_or(&[]);
+                Ok(base
+                    .iter()
+                    .map(|v| v.map(|x| x * 2.0))
+                    .collect::<Vec<_>>()
+                    .into())
+            }
+        }
+        let strategy = Raw::customs(vec![
+            SeriesSpec::new(Fixed::new("flag", some(&[1.5; 30]))),
+            SeriesSpec::new(Doubled),
+        ]);
+
+        let map = precompute(&candles(30), &strategy).unwrap();
+
+        assert_eq!(map["custom:doubled"], some(&[3.0; 30]));
     }
 }

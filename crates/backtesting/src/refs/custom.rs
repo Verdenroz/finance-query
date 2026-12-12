@@ -2,14 +2,16 @@
 //!
 //! [`custom()`] wraps a closure and [`indicator()`] wraps a
 //! [`CustomIndicator`]. Both compute once per run, before the bar loop, and
-//! behave like any built-in reference afterwards.
+//! behave like any built-in reference afterwards. Their series are stored
+//! under `custom:{key}`.
 
 use finance_query_types::Candle;
-use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::{
+    CustomIndicator, Indicator, IndicatorInput, IndicatorOutput, Result,
+};
 
 use super::IndicatorRef;
-use crate::error::Result;
-use crate::indicator::{CustomIndicator, SeriesSpec};
+use crate::indicator::SeriesSpec;
 use crate::strategy::StrategyContext;
 
 /// Reference to a user-defined series.
@@ -18,6 +20,18 @@ use crate::strategy::StrategyContext;
 #[derive(Clone)]
 pub struct CustomRef {
     spec: SeriesSpec,
+}
+
+impl CustomRef {
+    /// Read one named output of a multi-output indicator, stored under
+    /// `custom:{key}:{name}`.
+    ///
+    /// The run fails if the indicator has no output of that name.
+    pub fn output(self, name: impl Into<String>) -> Self {
+        Self {
+            spec: self.spec.output(name),
+        }
+    }
 }
 
 impl IndicatorRef for CustomRef {
@@ -52,11 +66,11 @@ where
     F: Fn(&[Candle]) -> Vec<Option<f64>> + Send + Sync + 'static,
 {
     fn key(&self) -> String {
-        format!("custom:{}", self.name)
+        self.name.clone()
     }
 
-    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
-        Ok((self.compute)(candles))
+    fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput> {
+        Ok((self.compute)(input.candles()).into())
     }
 }
 
@@ -98,13 +112,13 @@ where
 ///
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
-/// use finance_query::backtesting::CustomIndicator;
+/// use finance_query::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput, Result};
 ///
 /// struct Kama { period: usize }
 ///
 /// impl CustomIndicator for Kama {
 ///     fn key(&self) -> String { format!("kama_{}", self.period) }
-///     fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> { /* ... */ }
+///     fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput> { /* ... */ }
 /// }
 ///
 /// let above_kama = price().above_ref(indicator(Kama { period: 10 }));
@@ -219,8 +233,8 @@ mod tests {
             fn key(&self) -> String {
                 "slow".into()
             }
-            fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
-                Ok(vec![Some(1.0); candles.len()])
+            fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput> {
+                Ok(vec![Some(1.0); input.candles().len()].into())
             }
             fn warmup_bars(&self) -> usize {
                 40

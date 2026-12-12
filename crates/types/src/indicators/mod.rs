@@ -55,6 +55,7 @@ mod choppiness_index;
 mod cmf;
 mod cmo;
 mod coppock_curve;
+mod custom;
 #[cfg(feature = "dataframe")]
 mod dataframe;
 mod dema;
@@ -109,6 +110,7 @@ pub use choppiness_index::choppiness_index;
 pub use cmf::cmf;
 pub use cmo::cmo;
 pub use coppock_curve::coppock_curve;
+pub use custom::{CustomIndicator, IndicatorInput, IndicatorOutput};
 pub use dema::dema;
 pub use donchian_channels::{DonchianChannelsResult, donchian_channels};
 pub use elder_ray::{ElderRayResult, elder_ray};

@@ -156,13 +156,13 @@ mod tests {
     use crate::condition::{ConditionBuilder, trailing_stop};
     use crate::config::BacktestConfig;
     use crate::engine::BacktestEngine;
-    use crate::indicator::CustomIndicator;
     use crate::refs::*;
     use crate::spec::fixtures::{assert_same_trades, daily_candles};
     use crate::strategy::StrategyBuilder;
     use finance_query_types::Candle;
     use finance_query_types::constants::Interval;
     use finance_query_types::indicators::Indicator;
+    use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
 
     #[derive(Clone)]
     struct Probe;
@@ -194,8 +194,11 @@ mod tests {
         fn key(&self) -> String {
             "probe_series".into()
         }
-        fn compute(&self, candles: &[Candle]) -> crate::error::Result<Vec<Option<f64>>> {
-            Ok(vec![None; candles.len()])
+        fn compute(
+            &self,
+            input: &IndicatorInput<'_>,
+        ) -> finance_query_types::indicators::Result<IndicatorOutput> {
+            Ok(vec![None; input.candles().len()].into())
         }
     }
 
@@ -206,7 +209,7 @@ mod tests {
         assert_eq!(IndicatorRef::required_indicators(&dynamic).len(), 1);
         assert_eq!(
             IndicatorRef::custom_indicators(&dynamic)[0].key(),
-            "probe_series"
+            "custom:probe_series"
         );
         assert_eq!(IndicatorRef::warmup_bars(&dynamic), 777);
     }

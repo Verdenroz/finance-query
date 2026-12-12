@@ -17,7 +17,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use finance_query_types::Candle;
-use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::{Indicator, IndicatorOutput};
 
 use super::IndicatorRef;
 use crate::error::{BacktestError, Result};
@@ -292,7 +292,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
         &self,
         candles: &[Candle],
         computed: &HashMap<String, Vec<Option<f64>>>,
-    ) -> Result<Vec<Option<f64>>> {
+    ) -> Result<IndicatorOutput> {
         if self.n == 0 && !matches!(self.kind, WindowKind::Lag) {
             return Err(BacktestError::invalid_param(
                 self.kind.name(),
@@ -313,7 +313,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
                 self.operand.value(&ctx).filter(|v| v.is_finite())
             })
             .collect();
-        Ok(self.kind.apply(&values, self.n))
+        Ok(self.kind.apply(&values, self.n).into())
     }
 
     fn warmup_bars(&self) -> usize {
@@ -384,9 +384,9 @@ mod tests {
     use crate::condition::Condition;
     use crate::config::BacktestConfig;
     use crate::engine::{BacktestEngine, precompute};
-    use crate::indicator::CustomIndicator;
     use crate::refs::*;
     use crate::strategy::StrategyBuilder;
+    use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
 
     fn wavy_candles(n: usize) -> Vec<Candle> {
         (0..n)
@@ -604,14 +604,17 @@ mod tests {
     }
 
     #[test]
-    fn user_key_matching_a_derived_key_errors() {
+    fn user_key_matching_a_derived_key_is_namespaced() {
         struct Named;
         impl CustomIndicator for Named {
             fn key(&self) -> String {
                 "lag(close,1)".to_string()
             }
-            fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
-                Ok(vec![Some(1.0); candles.len()])
+            fn compute(
+                &self,
+                input: &IndicatorInput<'_>,
+            ) -> finance_query_types::indicators::Result<IndicatorOutput> {
+                Ok(vec![Some(1.0); input.candles().len()].into())
             }
         }
         let strategy = StrategyBuilder::new("clash")
@@ -619,9 +622,11 @@ mod tests {
             .exit(close().below(0.0))
             .build();
 
-        let err = precompute(&wavy_candles(30), &strategy).unwrap_err();
+        let candles = wavy_candles(30);
+        let map = precompute(&candles, &strategy).unwrap();
 
-        assert!(err.to_string().contains("share this key"), "{err}");
+        assert_eq!(map["custom:lag(close,1)"][5], Some(1.0));
+        assert_eq!(map["lag(close,1)"][5], Some(candles[4].close));
     }
 
     #[test]
