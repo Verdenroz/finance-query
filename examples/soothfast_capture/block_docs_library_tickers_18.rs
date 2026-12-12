@@ -13,7 +13,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("After adding: {:?}", tickers.symbols());
 
     // Remove symbols (also clears their cached data)
-    tickers.remove_symbols(["MSFT", "TSLA"]).await;
+    tickers.remove_symbols(["MSFT", "TSLA"]);
     println!("After removing: {:?}", tickers.symbols());
 
     // Fetch quotes for current symbols
