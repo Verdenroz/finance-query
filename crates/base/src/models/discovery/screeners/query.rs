@@ -11,23 +11,15 @@ use serde::{Deserialize, Serialize};
 /// The custom screener serves equities and mutual funds. The `Fund*` types of this module
 /// screen mutual funds.
 ///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
+/// Serializes as the lowercase [`as_str`](Self::as_str) name and deserializes whatever
+/// [`FromStr`](std::str::FromStr) accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum ScreenerQuoteType {
     /// Equity (stocks), screened with [`EquityScreenerQuery`].
     #[default]
-    #[serde(rename = "EQUITY", alias = "equity", alias = "stock", alias = "stocks")]
     Equity,
     /// Mutual funds, screened with [`FundScreenerQuery`].
-    #[serde(
-        rename = "MUTUALFUND",
-        alias = "mutualfund",
-        alias = "mutual-fund",
-        alias = "mutual_fund"
-    )]
     MutualFund,
 }
 
@@ -56,18 +48,31 @@ impl std::str::FromStr for ScreenerQuoteType {
     }
 }
 
+impl Serialize for ScreenerQuoteType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ScreenerQuoteType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
 /// Sort direction for screener results.
 ///
-/// Parses `asc`, `ascending`, `desc` and `descending` in any case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
-#[serde(rename_all = "lowercase")]
+/// Parses `asc`, `ascending`, `desc` and `descending` in any case. Serializes as the
+/// lowercase [`as_str`](Self::as_str) name and deserializes whatever
+/// [`FromStr`](std::str::FromStr) accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SortOrder {
     /// Smallest first.
-    #[serde(rename = "asc")]
     Ascending,
     /// Largest first.
     #[default]
-    #[serde(rename = "desc")]
     Descending,
 }
 
@@ -81,16 +86,35 @@ impl SortOrder {
     }
 }
 
-impl<'de> Deserialize<'de> for SortOrder {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = String::deserialize(deserializer)?;
-        match raw.to_ascii_lowercase().as_str() {
+impl std::fmt::Display for SortOrder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for SortOrder {
+    type Err = finance_query_types::ParseEnumError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_ascii_lowercase().as_str() {
             "asc" | "ascending" => Ok(Self::Ascending),
             "desc" | "descending" => Ok(Self::Descending),
-            _ => Err(serde::de::Error::custom(format!(
-                "unknown sort order {raw:?}, expected \"asc\" or \"desc\""
-            ))),
+            _ => Err(finance_query_types::ParseEnumError::new("SortOrder", s)),
         }
+    }
+}
+
+impl Serialize for SortOrder {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for SortOrder {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
     }
 }
 

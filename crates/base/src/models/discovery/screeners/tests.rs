@@ -464,3 +464,46 @@ fn requested_columns_replace_quote_columns_of_the_same_name() {
     assert_eq!(value("fifty_two_week_high"), Some(199.5));
     assert_eq!(value("price_to_book"), Some(12.5));
 }
+
+#[test]
+fn quote_type_serializes_lowercase_and_deserializes_every_spelling() {
+    assert_eq!(
+        serde_json::to_value(ScreenerQuoteType::MutualFund).unwrap(),
+        json!("mutualfund")
+    );
+    assert_eq!(
+        serde_json::to_value(ScreenerQuoteType::Equity).unwrap(),
+        json!("equity")
+    );
+    for (raw, expected) in [
+        ("EQUITY", ScreenerQuoteType::Equity),
+        ("stocks", ScreenerQuoteType::Equity),
+        ("Mutual_Fund", ScreenerQuoteType::MutualFund),
+        ("mutual-fund", ScreenerQuoteType::MutualFund),
+    ] {
+        assert_eq!(
+            serde_json::from_value::<ScreenerQuoteType>(json!(raw)).unwrap(),
+            expected
+        );
+    }
+    assert!(serde_json::from_value::<ScreenerQuoteType>(json!("etf")).is_err());
+}
+
+#[test]
+fn sort_order_parses_and_displays() {
+    for (raw, expected) in [
+        ("asc", SortOrder::Ascending),
+        ("Ascending", SortOrder::Ascending),
+        ("DESC", SortOrder::Descending),
+        ("descending", SortOrder::Descending),
+    ] {
+        assert_eq!(raw.parse::<SortOrder>().unwrap(), expected);
+        assert_eq!(
+            serde_json::from_value::<SortOrder>(json!(raw)).unwrap(),
+            expected
+        );
+    }
+    assert!("up".parse::<SortOrder>().is_err());
+    assert_eq!(SortOrder::Ascending.to_string(), "asc");
+    assert_eq!(SortOrder::Descending.to_string(), "desc");
+}
