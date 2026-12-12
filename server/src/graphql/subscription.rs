@@ -27,7 +27,7 @@ impl SubscriptionRoot {
         &self,
         ctx: &Context<'_>,
         symbols: Vec<String>,
-    ) -> Result<impl Stream<Item = GqlPriceUpdate>> {
+    ) -> Result<impl Stream<Item = Result<GqlPriceUpdate>>> {
         let state = ctx.data::<AppState>()?;
         let hub = state.stream_hub.clone();
 
@@ -47,8 +47,16 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let filtered = hub_stream
-            .filter(move |t| std::future::ready(subscribed.contains(&t.update().symbol)))
-            .map(|t| GqlPriceUpdate::from(t.update().clone()));
+            .filter(move |t| {
+                std::future::ready(
+                    t.as_ref()
+                        .map_or(true, |t| subscribed.contains(&t.update().symbol)),
+                )
+            })
+            .map(|t| {
+                t.map(|t| GqlPriceUpdate::from(t.update().clone()))
+                    .map_err(|e| Error::new(e.to_string()))
+            });
 
         Ok(Guarded {
             _guard: guard,
@@ -66,7 +74,7 @@ impl SubscriptionRoot {
         &self,
         ctx: &Context<'_>,
         rules: Vec<GqlAlertRuleInput>,
-    ) -> Result<impl Stream<Item = GqlAlertEvent>> {
+    ) -> Result<impl Stream<Item = Result<GqlAlertEvent>>> {
         if rules.is_empty() {
             return Err(Error::new("at least one alert rule is required"));
         }
@@ -96,15 +104,22 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let alerts = hub_stream
-            .filter(move |t| std::future::ready(watched.contains(&t.update().symbol)))
+            .filter(move |t| {
+                std::future::ready(
+                    t.as_ref()
+                        .map_or(true, |t| watched.contains(&t.update().symbol)),
+                )
+            })
             .flat_map(move |tick| {
-                futures_util::stream::iter(
-                    evaluator
+                let events = match tick {
+                    Ok(tick) => evaluator
                         .evaluate(tick.update())
                         .into_iter()
-                        .map(GqlAlertEvent::from)
-                        .collect::<Vec<_>>(),
-                )
+                        .map(|event| Ok(GqlAlertEvent::from(event)))
+                        .collect(),
+                    Err(e) => vec![Err(Error::new(e.to_string()))],
+                };
+                futures_util::stream::iter(events)
             })
             .boxed();
 
@@ -127,7 +142,7 @@ impl SubscriptionRoot {
         ctx: &Context<'_>,
         sources: Option<Vec<String>>,
         form_type: Option<String>,
-    ) -> Result<impl Stream<Item = GqlFeedEntry>> {
+    ) -> Result<impl Stream<Item = Result<GqlFeedEntry>>> {
         let state = ctx.data::<AppState>()?;
         let hub = state.feed_hub.clone();
 
@@ -149,9 +164,18 @@ impl SubscriptionRoot {
         };
 
         let filtered = hub_stream
-            .filter_map(|entry| std::future::ready(entry.ok()))
-            .filter(move |entry| std::future::ready(subscribed.contains(&entry.source)))
-            .map(GqlFeedEntry::from);
+            .filter(move |entry| {
+                std::future::ready(
+                    entry
+                        .as_ref()
+                        .map_or(true, |entry| subscribed.contains(&entry.source)),
+                )
+            })
+            .map(|entry| {
+                entry
+                    .map(GqlFeedEntry::from)
+                    .map_err(|e| Error::new(e.to_string()))
+            });
 
         Ok(Guarded {
             _guard: guard,
