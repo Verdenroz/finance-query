@@ -178,7 +178,7 @@ pub(super) fn calculate_consecutive(trades: &[Trade]) -> (usize, usize) {
 }
 
 /// Calculate maximum drawdown duration in bars
-pub(super) fn calculate_max_drawdown_duration(equity_curve: &[EquityPoint]) -> i64 {
+pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize {
     if equity_curve.is_empty() {
         return 0;
     }
@@ -351,7 +351,7 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
 /// Calculate the longest idle period (seconds) between consecutive trades.
 ///
 /// Returns 0 if there are fewer than 2 trades.
-pub(super) fn calculate_max_idle_period(trades: &[Trade]) -> i64 {
+pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
     if trades.len() < 2 {
         return 0;
     }
@@ -481,7 +481,7 @@ mod tests {
             },
         ];
 
-        let duration = calculate_max_drawdown_duration(&equity);
+        let duration = calculate_max_drawdown_bars(&equity);
         assert_eq!(duration, 3); // 3 bars in drawdown (indices 1, 2, 3) before recovery at index 4
     }
 

@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::EquityPoint;
 use super::stats::{
-    analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_duration,
-    calculate_max_idle_period, calculate_omega_ratio, calculate_periodic_returns,
+    analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_bars,
+    calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
     calculate_ulcer_index, calculate_win_loss_durations,
 };
@@ -37,10 +37,9 @@ pub struct PerformanceMetrics {
     /// A value of `0.2` means the equity fell 20% from its peak at most.
     pub max_drawdown: f64,
 
-    /// Maximum drawdown duration measured in **bars** (not calendar time).
-    ///
-    /// Counts the number of consecutive bars from a peak until full recovery.
-    pub max_drawdown_duration: i64,
+    /// Longest drawdown in bars (not calendar time): consecutive bars from a
+    /// peak until full recovery.
+    pub max_drawdown_bars: usize,
 
     /// Win rate as a fraction (0.0-1.0): `winning_trades / total_trades`.
     ///
@@ -66,7 +65,7 @@ pub struct PerformanceMetrics {
     pub avg_loss_return: f64,
 
     /// Average trade duration in seconds
-    pub avg_trade_duration: f64,
+    pub avg_trade_duration_secs: f64,
 
     /// Total number of trades
     pub total_trades: usize,
@@ -123,16 +122,16 @@ pub struct PerformanceMetrics {
     pub executed_signals: usize,
 
     /// Average duration of winning trades in seconds
-    pub avg_win_duration: f64,
+    pub avg_win_duration_secs: f64,
 
     /// Average duration of losing trades in seconds
-    pub avg_loss_duration: f64,
+    pub avg_loss_duration_secs: f64,
 
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
 
     /// Longest idle period between trades in seconds (0 if fewer than 2 trades)
-    pub max_idle_period: i64,
+    pub max_idle_secs: i64,
 
     /// Total dividend income received across all trades
     pub total_dividend_income: f64,
@@ -248,13 +247,13 @@ impl PerformanceMetrics {
             sharpe_ratio: 0.0,
             sortino_ratio: 0.0,
             max_drawdown: 0.0,
-            max_drawdown_duration: 0,
+            max_drawdown_bars: 0,
             win_rate: 0.0,
             profit_factor: Some(0.0),
             avg_trade_return: 0.0,
             avg_win_return: 0.0,
             avg_loss_return: 0.0,
-            avg_trade_duration: 0.0,
+            avg_trade_duration_secs: 0.0,
             total_trades: 0,
             winning_trades: 0,
             losing_trades: 0,
@@ -269,10 +268,10 @@ impl PerformanceMetrics {
             short_trades: 0,
             total_signals,
             executed_signals,
-            avg_win_duration: 0.0,
-            avg_loss_duration: 0.0,
+            avg_win_duration_secs: 0.0,
+            avg_loss_duration_secs: 0.0,
             time_in_market: 0.0,
-            max_idle_period: 0,
+            max_idle_secs: 0,
             total_dividend_income: 0.0,
             kelly_criterion: 0.0,
             sqn: 0.0,
@@ -333,7 +332,7 @@ impl PerformanceMetrics {
         let total_trades = trades.len();
         let stats = analyze_trades(trades);
 
-        let max_drawdown_duration = calculate_max_drawdown_duration(equity_curve);
+        let max_drawdown_bars = calculate_max_drawdown_bars(equity_curve);
 
         let total_return = (final_equity / initial_capital) - 1.0;
 
@@ -394,13 +393,13 @@ impl PerformanceMetrics {
                 sharpe_ratio,
                 sortino_ratio,
                 max_drawdown,
-                max_drawdown_duration,
+                max_drawdown_bars,
                 win_rate: 0.0,
                 profit_factor: Some(0.0),
                 avg_trade_return: 0.0,
                 avg_win_return: 0.0,
                 avg_loss_return: 0.0,
-                avg_trade_duration: 0.0,
+                avg_trade_duration_secs: 0.0,
                 total_trades: 0,
                 winning_trades: 0,
                 losing_trades: 0,
@@ -415,10 +414,10 @@ impl PerformanceMetrics {
                 short_trades: 0,
                 total_signals,
                 executed_signals,
-                avg_win_duration: 0.0,
-                avg_loss_duration: 0.0,
+                avg_win_duration_secs: 0.0,
+                avg_loss_duration_secs: 0.0,
                 time_in_market: 0.0,
-                max_idle_period: 0,
+                max_idle_secs: 0,
                 total_dividend_income: 0.0,
                 kelly_criterion: 0.0,
                 sqn: 0.0,
@@ -455,15 +454,15 @@ impl PerformanceMetrics {
             0.0
         };
 
-        let avg_trade_duration = stats.total_duration as f64 / total_trades as f64;
+        let avg_trade_duration_secs = stats.total_duration as f64 / total_trades as f64;
 
         // Consecutive wins/losses
         let (max_consecutive_wins, max_consecutive_losses) = calculate_consecutive(trades);
 
         // Trade duration analysis
-        let (avg_win_duration, avg_loss_duration) = calculate_win_loss_durations(trades);
+        let (avg_win_duration_secs, avg_loss_duration_secs) = calculate_win_loss_durations(trades);
         let time_in_market = calculate_time_in_market(trades, equity_curve);
-        let max_idle_period = calculate_max_idle_period(trades);
+        let max_idle_secs = calculate_max_idle_secs(trades);
 
         // Extended metrics
         let decisive_trades = stats.winning_trades + stats.losing_trades;
@@ -498,13 +497,13 @@ impl PerformanceMetrics {
             sharpe_ratio,
             sortino_ratio,
             max_drawdown,
-            max_drawdown_duration,
+            max_drawdown_bars,
             win_rate,
             profit_factor,
             avg_trade_return,
             avg_win_return,
             avg_loss_return,
-            avg_trade_duration,
+            avg_trade_duration_secs,
             total_trades,
             winning_trades: stats.winning_trades,
             losing_trades: stats.losing_trades,
@@ -519,10 +518,10 @@ impl PerformanceMetrics {
             short_trades: stats.short_trades,
             total_signals,
             executed_signals,
-            avg_win_duration,
-            avg_loss_duration,
+            avg_win_duration_secs,
+            avg_loss_duration_secs,
             time_in_market,
-            max_idle_period,
+            max_idle_secs,
             total_dividend_income: stats.total_dividend_income,
             kelly_criterion,
             sqn,

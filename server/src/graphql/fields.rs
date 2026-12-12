@@ -1149,12 +1149,12 @@ pub const GQL_BACKTEST_VALID_FIELDS: &[&str] = &[
 /// is selected, matching every other composite boundary here.
 pub const GQL_BACKTEST_METRICS_FIELDS: &str = "{ \
     totalReturn annualizedReturn sharpeRatio sortinoRatio \
-    maxDrawdown maxDrawdownDuration winRate profitFactor \
-    avgTradeReturn avgWinReturn avgLossReturn avgTradeDuration totalTrades \
+    maxDrawdown maxDrawdownBars winRate profitFactor \
+    avgTradeReturn avgWinReturn avgLossReturn avgTradeDurationSecs totalTrades \
     winningTrades losingTrades largestWin largestLoss maxConsecutiveWins \
     maxConsecutiveLosses calmarRatio totalCommission totalFinancingCost \
-    longTrades shortTrades totalSignals executedSignals avgWinDuration \
-    avgLossDuration timeInMarket maxIdlePeriod totalDividendIncome \
+    longTrades shortTrades totalSignals executedSignals avgWinDurationSecs \
+    avgLossDurationSecs timeInMarket maxIdleSecs totalDividendIncome \
     kellyCriterion sqn expectancy omegaRatio tailRatio recoveryFactor \
     ulcerIndex serenityRatio \
 }";
