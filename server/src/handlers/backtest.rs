@@ -11,7 +11,7 @@ use tracing::info;
 use crate::graphql;
 use crate::graphql::fields::{BACKTEST_COMPOSITE_FIELDS, GQL_BACKTEST_VALID_FIELDS};
 use crate::graphql::pagination::unwrap_nested_connection;
-use crate::handlers::gql_bridge::{execute_gql_rest, interval_to_gql, range_to_gql};
+use crate::handlers::gql_bridge::{execute_gql_rest, gql_literal};
 use finance_query_server::params::BacktestRequest;
 use finance_query_server::responses::ApiError;
 
@@ -127,8 +127,8 @@ pub(crate) async fn run_backtest(
     };
 
     let selection = build_selection(&body);
-    let gql_interval = interval_to_gql(body.interval);
-    let gql_range = range_to_gql(body.range);
+    let gql_interval = gql_literal!(interval, body.interval);
+    let gql_range = gql_literal!(time_range, body.range);
     let strategy = gql_strategy
         .zip(body.strategy.as_ref())
         .map(|(id, strategy)| serde_json::json!({ "id": id, "params": strategy.params }));

@@ -31,9 +31,9 @@ pub struct ProtocolTvl {
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub tvl_by_chain: Vec<ChainAllocation>,
     /// Change in TVL over the last day, as a percentage.
-    pub change_1d_percent: Option<f64>,
+    pub change_percent_1d: Option<f64>,
     /// Change in TVL over the last seven days, as a percentage.
-    pub change_7d_percent: Option<f64>,
+    pub change_percent_7d: Option<f64>,
     /// Market capitalisation of the protocol's token, in USD.
     pub market_cap: Option<f64>,
     /// Chains the protocol is deployed on.

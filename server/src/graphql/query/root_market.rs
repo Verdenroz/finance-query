@@ -5,7 +5,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     enums::{GqlIndicesRegion, GqlValueFormat},
@@ -177,7 +177,7 @@ impl RootMarketQuery {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         let st: finance_query::Sector = sector.parse().map_err(|_| {
-            async_graphql::Error::new(format!(
+            bad_request(format!(
                 "Invalid sector: '{sector}'. Valid types: {}",
                 finance_query::Sector::valid_types()
             ))
@@ -201,7 +201,10 @@ impl RootMarketQuery {
     ) -> Result<GqlIndustryData> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let json = crate::services::market::get_industry(&state.cache, &industry, lang.as_deref())
+        let parsed: finance_query::Industry = industry
+            .parse()
+            .map_err(|_| bad_request(format!("Invalid industry: '{industry}'")))?;
+        let json = crate::services::market::get_industry(&state.cache, parsed, lang.as_deref())
             .await
             .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);

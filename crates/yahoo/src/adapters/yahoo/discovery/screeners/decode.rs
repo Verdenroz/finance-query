@@ -82,6 +82,7 @@ fn upstream_error(error: &Value) -> FinanceError {
         };
     }
     FinanceError::Server {
+        provider: Some(finance_query_base::Provider::Yahoo),
         status: 502,
         context: format!("Yahoo Finance error: {error}"),
     }

@@ -150,10 +150,10 @@ fn doc_block_line_281() {
     }
 }
 
-// line 307: compile-only (no_run)
+// line 311: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_307() {
+fn doc_block_line_311() {
     use finance_query::Ticker;
     use finance_query::format::{Both, Pretty, Raw};
 
@@ -168,11 +168,11 @@ fn doc_block_line_307() {
     }
 }
 
-// line 350: compile-only (no_run)
+// line 354: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_350() {
+fn doc_block_line_354() {
     use finance_query::{Capability, Fetch, Provider, Providers, Ticker};
 
     #[tokio::main]
@@ -193,10 +193,10 @@ fn doc_block_line_350() {
     }
 }
 
-// line 388: compile-only (no_run)
+// line 392: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_388() {
+fn doc_block_line_392() {
     use finance_query::{Provider, Providers, finance};
 
     #[tokio::main]
@@ -210,11 +210,11 @@ fn doc_block_line_388() {
     }
 }
 
-// line 402: compile-only (no_run)
+// line 406: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_402() {
+fn doc_block_line_406() {
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]
@@ -230,10 +230,10 @@ fn doc_block_line_402() {
     }
 }
 
-// line 427: compile-only (no_run)
+// line 431: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_427() {
+fn doc_block_line_431() {
         use finance_query::{Region, Ticker, format::Raw};
 
         #[tokio::main]
@@ -270,10 +270,10 @@ fn doc_block_line_427() {
         }
 }
 
-// line 472: compile-only (no_run)
+// line 476: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_472() {
+fn doc_block_line_476() {
         use finance_query::Ticker;
         use std::time::Duration;
 

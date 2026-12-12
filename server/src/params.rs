@@ -11,7 +11,7 @@ use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
     Frequency, IndicesRegion, Interval, LookupType, Region, StatementType, TimeRange, ValueFormat,
 };
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, de::Error as _};
 
 // -- REST-only routing enums -------------------------------------------------
 //
@@ -150,15 +150,20 @@ impl HolderType {
 ///
 /// Typing the field is what puts the enum in the generated spec, but `FromStr`
 /// is what the endpoint has always accepted: case-insensitive, with the `fmt`/
-/// `full` aliases, and an unrecognized value falling back to the default
-/// instead of rejecting the request. Going through it keeps that contract.
-fn lenient_value_format<'de, D>(de: D) -> Result<Option<ValueFormat>, D::Error>
+/// `full` aliases. An unrecognized value is a 400, an absent one the default.
+fn value_format<'de, D>(de: D) -> Result<Option<ValueFormat>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    Ok(Option::<String>::deserialize(de)?
-        .as_deref()
-        .and_then(ValueFormat::parse))
+    Option::<String>::deserialize(de)?
+        .map(|raw| {
+            ValueFormat::parse(&raw).ok_or_else(|| {
+                D::Error::custom(format!(
+                    "unrecognized value '{raw}', expected raw, pretty or both"
+                ))
+            })
+        })
+        .transpose()
 }
 
 fn default_recommendations_env_limit() -> u32 {
@@ -555,6 +560,7 @@ pub struct CryptoSearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct EdgarSearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Comma-separated form types (e.g., "10-K,10-Q")
     pub forms: Option<String>,
@@ -893,7 +899,7 @@ pub struct IndicesQuery {
     /// Region filter: americas, europe, asia-pacific, middle-east-africa, currencies
     pub region: Option<IndicesRegion>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -906,7 +912,7 @@ pub struct MarketSummaryQuery {
     /// Region code for localization (e.g., "US", "JP", "GB")
     pub region: Option<Region>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1067,7 +1073,7 @@ pub struct QuoteQuery {
     #[serde(default)]
     pub logo: bool,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1086,7 +1092,7 @@ pub struct QuotesQuery {
     #[serde(default)]
     pub logo: bool,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1131,7 +1137,7 @@ pub struct ScreenersQuery {
     #[serde(default)]
     pub offset: u32,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response. Accepts result
     /// fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`)
@@ -1158,7 +1164,7 @@ pub struct CustomScreenerRequest {
     /// Filter tree (default: match all)
     pub filter: Option<serde_json::Value>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`)
     pub fields: Option<String>,
@@ -1179,8 +1185,9 @@ pub struct ScreenerFieldsQuery {
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
-    /// Maximum number of quote results (default: 6)
+    /// Maximum number of quote results (default: 10, set by `SEARCH_HITS`)
     #[serde(default = "default_hits")]
     pub quotes: u32,
     /// Maximum number of news results (default: 0 = disabled)
@@ -1217,6 +1224,7 @@ pub struct SearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct LookupQuery {
     /// Lookup query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Asset type filter: all, equity, mutualfund, etf, index, future, currency, cryptocurrency
     #[serde(default = "default_lookup_type")]
@@ -1244,7 +1252,7 @@ pub struct LookupQuery {
 #[serde(rename_all = "camelCase")]
 pub struct SectorQuery {
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,

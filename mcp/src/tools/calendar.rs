@@ -32,7 +32,7 @@ pub async fn get_calendar(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
     let syms: Vec<String> = symbols.split(',').map(|s| s.trim().to_string()).collect();
     let syms_literal = gql_string_list_literal(&syms);
     let field_list = parse_fields(fields);

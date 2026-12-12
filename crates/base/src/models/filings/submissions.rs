@@ -295,37 +295,6 @@ pub struct EdgarFiling {
 }
 
 impl EdgarFiling {
-    /// Create a new EdgarFiling instance.
-    ///
-    /// This constructor is provided to support creating EdgarFiling instances outside
-    /// the library crate, since the struct is marked `#[non_exhaustive]`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        accession_number: String,
-        filing_date: String,
-        report_date: String,
-        acceptance_date_time: String,
-        form: String,
-        size: u64,
-        is_xbrl: bool,
-        is_inline_xbrl: bool,
-        primary_document: String,
-        primary_doc_description: String,
-    ) -> Self {
-        Self {
-            accession_number,
-            filing_date,
-            report_date,
-            acceptance_date_time,
-            form,
-            size,
-            is_xbrl,
-            is_inline_xbrl,
-            primary_document,
-            primary_doc_description,
-        }
-    }
-
     /// Get the URL to view this filing on SEC EDGAR.
     ///
     /// # Example

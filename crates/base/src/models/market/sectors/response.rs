@@ -155,12 +155,12 @@ pub struct SectorData {
     /// Sector performance metrics
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub performance: Option<SectorPerformance>,
+    pub performance: Option<SectorReturns>,
 
     /// Benchmark (S&P 500) comparison performance
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub benchmark: Option<SectorPerformance>,
+    pub benchmark: Option<SectorReturns>,
 
     /// Benchmark name (usually "S&P 500")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -174,7 +174,7 @@ pub struct SectorData {
     /// Top ETFs tracking this sector
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub top_etfs: Vec<SectorETF>,
+    pub top_etfs: Vec<SectorEtf>,
 
     /// Top mutual funds in this sector
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -189,7 +189,7 @@ pub struct SectorData {
     /// Recent research reports
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub research_reports: Vec<ResearchReport>,
+    pub research_reports: Vec<SectorResearchReport>,
 }
 
 /// Sector overview statistics
@@ -230,7 +230,7 @@ pub struct SectorOverview {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SectorPerformance {
+pub struct SectorReturns {
     /// Year-to-date change in percent (`1.23` is 1.23%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_change_percent: Option<FormattedValue<f64>>,
@@ -301,7 +301,7 @@ pub struct SectorCompany {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SectorETF {
+pub struct SectorEtf {
     /// ETF symbol
     pub symbol: String,
 
@@ -394,7 +394,7 @@ pub struct SectorIndustry {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ResearchReport {
+pub struct SectorResearchReport {
     /// Report ID
     pub id: String,
 
@@ -456,7 +456,7 @@ impl SectorData {
         });
 
         // Convert performance
-        let performance = data.performance.map(|p| SectorPerformance {
+        let performance = data.performance.map(|p| SectorReturns {
             ytd_change_percent: p
                 .ytd_change_percent
                 .map(FormattedValue::fraction_to_percent),
@@ -477,7 +477,7 @@ impl SectorData {
         // Convert benchmark
         let (benchmark, benchmark_name) = match data.performance_overview_benchmark {
             Some(b) => (
-                Some(SectorPerformance {
+                Some(SectorReturns {
                     ytd_change_percent: b
                         .ytd_change_percent
                         .map(FormattedValue::fraction_to_percent),
@@ -522,7 +522,7 @@ impl SectorData {
         let top_etfs = data
             .top_etfs
             .into_iter()
-            .map(|e| SectorETF {
+            .map(|e| SectorEtf {
                 symbol: e.symbol,
                 name: e.name,
                 net_assets: e.net_assets,
@@ -566,7 +566,7 @@ impl SectorData {
         let research_reports = data
             .research_reports
             .into_iter()
-            .map(|r| ResearchReport {
+            .map(|r| SectorResearchReport {
                 id: r.id,
                 headline: r.head_html,
                 provider: r.provider,

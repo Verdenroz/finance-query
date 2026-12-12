@@ -22,6 +22,8 @@ pub struct FilingSearchFilters {
     pub cik: Option<String>,
     /// Maximum hits to return. Providers cap this; EDGAR's ceiling is 100.
     pub limit: Option<u32>,
+    /// Hits to skip, for paging.
+    pub offset: Option<u32>,
 }
 
 impl FilingSearchFilters {
@@ -52,6 +54,12 @@ impl FilingSearchFilters {
     /// Cap the number of hits returned.
     pub fn limit(mut self, limit: u32) -> Self {
         self.limit = Some(limit);
+        self
+    }
+
+    /// Skip this many hits, for paging.
+    pub fn offset(mut self, offset: u32) -> Self {
+        self.offset = Some(offset);
         self
     }
 }

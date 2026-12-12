@@ -1,8 +1,8 @@
 use finance_query::{IndicesRegion, Industry, Region, Sector};
-use finance_query_server::graphql::FinanceSchema;
+use finance_query_server::graphql::{FinanceSchema, literals};
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
-use crate::error::ser_err;
+use crate::error::{ser_err, unmapped_variant};
 use crate::tools::gql::{
     GQL_FEAR_AND_GREED_DEFAULT_FIELDS, GQL_FEAR_AND_GREED_VALID_FIELDS,
     GQL_INDUSTRY_DEFAULT_FIELDS, GQL_INDUSTRY_VALID_FIELDS, GQL_MARKET_HOURS_VALID_FIELDS,
@@ -103,26 +103,15 @@ pub async fn get_trending(
     ]))
 }
 
-/// Maps an `IndicesRegion` to its `GqlIndicesRegion` enum literal
-/// (async-graphql renames enums SCREAMING_SNAKE_CASE).
-fn indices_region_to_gql(region: IndicesRegion) -> &'static str {
-    match region {
-        IndicesRegion::Americas => "AMERICAS",
-        IndicesRegion::Europe => "EUROPE",
-        IndicesRegion::AsiaPacific => "ASIA_PACIFIC",
-        IndicesRegion::MiddleEastAfrica => "MIDDLE_EAST_AFRICA",
-        IndicesRegion::Currencies => "CURRENCIES",
-        _ => unreachable!("IndicesRegion variant missing a GqlIndicesRegion mapping"),
-    }
-}
-
 pub async fn get_indices(
     schema: &FinanceSchema,
     region: Option<IndicesRegion>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
     let args = region
-        .map(|r| format!("(region: {})", indices_region_to_gql(r)))
+        .map(|r| literals::indices_region(r).map(|r| format!("(region: {r})")))
+        .transpose()
+        .map_err(unmapped_variant)?
         .unwrap_or_default();
     let field_list = parse_fields(fields);
     // `indices` returns `Vec<GqlQuote>` — same type as `quote`/`quotes`, so
@@ -296,24 +285,6 @@ mod tests {
         assert_eq!(
             market_summary_args(Some(Region::UnitedStates), Some("ja")),
             "(region: \"US\", lang: \"ja\")"
-        );
-    }
-
-    #[test]
-    fn indices_region_to_gql_maps_every_variant() {
-        assert_eq!(indices_region_to_gql(IndicesRegion::Americas), "AMERICAS");
-        assert_eq!(indices_region_to_gql(IndicesRegion::Europe), "EUROPE");
-        assert_eq!(
-            indices_region_to_gql(IndicesRegion::AsiaPacific),
-            "ASIA_PACIFIC"
-        );
-        assert_eq!(
-            indices_region_to_gql(IndicesRegion::MiddleEastAfrica),
-            "MIDDLE_EAST_AFRICA"
-        );
-        assert_eq!(
-            indices_region_to_gql(IndicesRegion::Currencies),
-            "CURRENCIES"
         );
     }
 }

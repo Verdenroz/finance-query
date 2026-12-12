@@ -310,6 +310,8 @@ fn rightmost_forwarded_for(headers: &HeaderMap) -> Option<IpAddr> {
 pub struct RateLimitError {
     /// Always "Rate limit exceeded".
     pub error: String,
+    /// HTTP status code, duplicated in the body (always 429).
+    pub status: u16,
     /// Human-readable message including the retry delay.
     pub message: String,
     /// Seconds until the next request would be admitted.
@@ -342,6 +344,7 @@ pub async fn rate_limit_middleware(
 
             let error_response = RateLimitError {
                 error: "Rate limit exceeded".to_string(),
+                status: StatusCode::TOO_MANY_REQUESTS.as_u16(),
                 message: format!(
                     "Too many requests. Please retry after {} seconds.",
                     retry_after

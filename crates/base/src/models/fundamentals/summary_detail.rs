@@ -34,10 +34,6 @@ where
 #[serde(rename_all = "camelCase", bound = "")]
 #[non_exhaustive]
 pub struct SummaryDetail<F: Format = Both> {
-    /// Algorithm (for crypto/special assets)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub algorithm: Option<serde_json::Value>,
-
     /// All-time high price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub all_time_high: Option<F::Value<f64>>,
@@ -87,10 +83,6 @@ pub struct SummaryDetail<F: Format = Both> {
         skip_serializing_if = "Option::is_none"
     )]
     pub circulating_supply: Option<F::Value<f64>>,
-
-    /// CoinMarketCap link (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin_market_cap_link: Option<serde_json::Value>,
 
     /// Currency code
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -40,31 +40,11 @@ pub(crate) fn snapshot_to_canonical(
             .filter(|close| *close > 0.0)
     });
     let price = init!(Price {
-        regular_market_price: close.map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_open: day.and_then(|d| d.open).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_high: day.and_then(|d| d.high).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_low: day.and_then(|d| d.low).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_volume: day.and_then(|d| d.volume).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_price: close.map(FormattedValue::new),
+        regular_market_open: day.and_then(|d| d.open).map(FormattedValue::new),
+        regular_market_day_high: day.and_then(|d| d.high).map(FormattedValue::new),
+        regular_market_day_low: day.and_then(|d| d.low).map(FormattedValue::new),
+        regular_market_volume: day.and_then(|d| d.volume).map(FormattedValue::new),
         ..Default::default()
     });
     init!(QuoteSummaryResponse {

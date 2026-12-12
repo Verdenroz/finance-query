@@ -44,7 +44,7 @@ pub use options::ProviderOptions;
 pub use page::{PageCursor, ProviderPage};
 pub use routes::{Fetch, Routes};
 pub use set::ProviderSet;
-pub use stock_bars::{SortType, StockBarsRequest};
+pub use stock_bars::StockBarsRequest;
 pub use stock_listing::StockListingRequest;
 
 #[cfg(test)]

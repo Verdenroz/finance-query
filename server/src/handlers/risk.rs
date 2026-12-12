@@ -8,7 +8,7 @@ use finance_query_server::graphql::{self, fields::unwrap_ticker_field};
 use finance_query_server::params::RiskQuery;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest, interval_to_gql, range_to_gql};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 
 /// GET /v2/risk/{symbol}
 ///
@@ -18,8 +18,8 @@ pub(crate) async fn get_risk(
     Path(symbol): Path<String>,
     Query(params): Query<RiskQuery>,
 ) -> impl IntoResponse {
-    let gql_interval = interval_to_gql(params.interval);
-    let gql_range = range_to_gql(params.range);
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
     let has_benchmark = params.benchmark.as_deref().is_some_and(|b| !b.is_empty());
     let bench_arg = if has_benchmark {
         ", benchmark: $benchmark"

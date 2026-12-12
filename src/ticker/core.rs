@@ -983,7 +983,7 @@ impl Ticker {
     /// Vantage). `quarter` and `year` narrow to a specific call; Alpha
     /// Vantage requires both, Yahoo defaults to the latest when omitted.
     /// Distinct from the Yahoo-only, richer
-    /// [`finance::earnings_transcript`](crate::finance::earnings_transcript).
+    /// [`finance::yahoo_transcript`](crate::finance::yahoo_transcript).
     pub async fn earnings_transcript(
         &self,
         quarter: Option<&str>,

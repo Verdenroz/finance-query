@@ -1,4 +1,4 @@
-use finance_query::{CalendarDetail, ChartMeta, ForexQuote, News, Spark, init};
+use finance_query::{CalendarDetail, ChartMeta, ForexQuote, Interval, News, Spark, init};
 use finance_query_derive::Init;
 
 #[derive(Debug, Default, PartialEq, Init)]
@@ -327,7 +327,7 @@ fn spark_builds_without_default() {
         }),
         timestamps: vec![1, 2],
         closes: vec![10.0, 11.0],
-        interval: Some("1d".to_string()),
+        interval: Some(Interval::OneDay),
         range: None,
     });
     assert_eq!(spark.symbol, "AAPL");

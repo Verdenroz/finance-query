@@ -49,8 +49,9 @@ pub(crate) mod options; // OPTIONS
 pub(crate) mod websocket;
 
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::support::singleton::{provider_build_client, provider_singleton_state};
-use std::time::Duration;
+use finance_query_base::support::singleton::{
+    InitOptions, provider_build_client, provider_singleton_state,
+};
 
 fn invalid_page(field: &str) -> FinanceError {
     FinanceError::ResponseStructure {
@@ -110,12 +111,16 @@ provider_build_client!(
 ///
 /// Returns [`FinanceError::InvalidParameter`] if already initialized.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
-    init_with_timeout(api_key, Duration::from_secs(30))
+    init_with(api_key, InitOptions::default())
 }
 
-/// Initialize the Massive client with a custom timeout.
-pub fn init_with_timeout(api_key: impl Into<String>, timeout: Duration) -> Result<()> {
-    set_singleton(api_key, timeout)
+/// Initialize the global client with an API key and custom settings.
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
+    set_singleton(api_key, options.request_timeout())
 }
 
 /// Internal: read the configured API key. Used by the websocket module.

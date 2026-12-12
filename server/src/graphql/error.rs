@@ -13,7 +13,24 @@ use std::future::Future;
 /// Collapses the `serde_json::from_value(json).map_err(|e| async_graphql::Error::new(e.to_string()))`
 /// tail repeated across nearly every resolver.
 pub fn from_gql_json<T: DeserializeOwned>(json: serde_json::Value) -> Result<T, Error> {
-    serde_json::from_value(json).map_err(|e| Error::new(e.to_string()))
+    serde_json::from_value(json).map_err(|e| internal_error(e.to_string()))
+}
+
+/// A resolver rejected its own input; carries the `code`/`status` extensions
+/// every other client-facing error has.
+pub fn bad_request(message: impl Into<String>) -> Error {
+    Error::new(message).extend_with(|_, e| {
+        e.set("code", "BAD_REQUEST");
+        e.set("status", 400);
+    })
+}
+
+/// A failure inside the server rather than in the request.
+pub fn internal_error(message: impl Into<String>) -> Error {
+    Error::new(message).extend_with(|_, e| {
+        e.set("code", "INTERNAL_ERROR");
+        e.set("status", 500);
+    })
 }
 
 /// Run a service-layer future, map its error via [`to_gql_error`], and
@@ -45,10 +62,7 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
     if let Some(be) = err.downcast_ref::<BacktestError>() {
         return backtest_error_to_gql(be);
     }
-    Error::new(err.to_string()).extend_with(|_, e| {
-        e.set("code", "INTERNAL_ERROR");
-        e.set("status", 500);
-    })
+    internal_error(err.to_string())
 }
 
 fn finance_error_to_gql(err: &FinanceError) -> Error {
@@ -131,6 +145,26 @@ pub fn client_message(err: &FinanceError) -> String {
 mod tests {
     use super::*;
     use finance_query::{Operation, Provider};
+
+    fn gql_status(err: &Error) -> Option<async_graphql::Value> {
+        err.extensions
+            .as_ref()
+            .and_then(|ext| ext.get("status").cloned())
+    }
+
+    #[test]
+    fn resolver_input_errors_carry_a_400_status() {
+        assert_eq!(
+            gql_status(&bad_request("Invalid sector: 'x'")),
+            Some(async_graphql::Value::from(400))
+        );
+    }
+
+    #[test]
+    fn unparseable_service_json_is_a_500() {
+        let err = from_gql_json::<u32>(serde_json::json!("nope")).unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(500)));
+    }
 
     /// A `reqwest::Error` that `is_timeout()`, from a socket that accepts and
     /// never answers.
@@ -224,6 +258,7 @@ mod tests {
     #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
         let timeout = FinanceError::Timeout {
+            provider: None,
             timeout: std::time::Duration::from_millis(5),
         };
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));

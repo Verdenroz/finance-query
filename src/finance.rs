@@ -1,4 +1,5 @@
 use crate::constants::Region;
+use crate::constants::industries::Industry;
 use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
 use crate::error::Result;
@@ -254,15 +255,15 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get the latest transcript
-/// let latest = finance::earnings_transcript("AAPL", None, None).await?;
+/// let latest = finance::yahoo_transcript("AAPL", None, None).await?;
 /// println!("Quarter: {} {}", latest.quarter(), latest.year());
 ///
 /// // Get a specific quarter
-/// let q4_2024 = finance::earnings_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+/// let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn earnings_transcript(
+pub async fn yahoo_transcript(
     symbol: &str,
     quarter: Option<&str>,
     year: Option<i32>,
@@ -294,23 +295,27 @@ pub async fn earnings_transcript(
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get all transcripts
-/// let all = finance::earnings_transcripts("AAPL", None).await?;
+/// let all = finance::yahoo_transcripts("AAPL", None).await?;
 ///
 /// // Get only the 5 most recent
-/// let recent = finance::earnings_transcripts("AAPL", Some(5)).await?;
+/// let recent = finance::yahoo_transcripts("AAPL", Some(5)).await?;
 /// for t in &recent {
 ///     println!("{}: {} {}", t.title, t.transcript.quarter(), t.transcript.year());
 /// }
 /// # Ok(())
 /// # }
 /// ```
-pub async fn earnings_transcripts(
+pub async fn yahoo_transcripts(
     symbol: &str,
-    limit: Option<usize>,
+    limit: Option<u32>,
 ) -> Result<Vec<TranscriptWithMeta>> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    let transcripts =
-        yahoo::corporate::transcripts::fetch_all_for_symbol(&client, symbol, limit).await;
+    let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
+        &client,
+        symbol,
+        limit.map(|l| l as usize),
+    )
+    .await;
     #[cfg(feature = "sentiment")]
     let transcripts = transcripts.map(|mut list| {
         for t in list.iter_mut() {
@@ -385,15 +390,15 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 ///
 /// # Arguments
 ///
-/// * `industry_key` - The industry key/slug (e.g., "semiconductors", "software-infrastructure")
+/// * `industry` - The industry to fetch, such as [`Industry::Semiconductors`]
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use finance_query::finance;
+/// use finance_query::{finance, Industry};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// let industry = finance::industry("semiconductors").await?;
+/// let industry = finance::industry(Industry::Semiconductors).await?;
 /// println!("Industry: {} ({} companies)", industry.name,
 ///     industry.overview.as_ref().map(|o| o.companies_count.unwrap_or(0)).unwrap_or(0));
 ///
@@ -403,9 +408,9 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// # Ok(())
 /// # }
 /// ```
-pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
+pub async fn industry(industry: Industry) -> Result<IndustryData> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    yahoo::market::industries::fetch(&client, industry_key.as_ref()).await
+    yahoo::market::industries::fetch(&client, industry.as_slug()).await
 }
 
 /// Get list of available currencies

@@ -16,7 +16,7 @@ use finance_query_server::lang;
 use finance_query_server::params::SectorQuery;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
+use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest, gql_literal};
 use super::support::parse_format;
 
 /// GET /v2/sectors/{sector}
@@ -30,12 +30,7 @@ pub(crate) async fn get_sector(
 ) -> impl IntoResponse {
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
-    let gql_format = match format {
-        finance_query::ValueFormat::Raw => "RAW",
-        finance_query::ValueFormat::Pretty => "PRETTY",
-        finance_query::ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    };
+    let gql_format = gql_literal!(value_format, format);
     let selection = build_rest_composite_selection(
         params.fields.as_deref(),
         GQL_SECTOR_VALID_FIELDS,
@@ -71,12 +66,7 @@ pub(crate) async fn get_industry(
 ) -> impl IntoResponse {
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
-    let gql_format = match format {
-        finance_query::ValueFormat::Raw => "RAW",
-        finance_query::ValueFormat::Pretty => "PRETTY",
-        finance_query::ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    };
+    let gql_format = gql_literal!(value_format, format);
     let selection = build_rest_composite_selection(
         params.fields.as_deref(),
         GQL_INDUSTRY_VALID_FIELDS,

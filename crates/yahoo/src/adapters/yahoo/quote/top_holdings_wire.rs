@@ -4,7 +4,7 @@
 
 use finance_query_base::init;
 use finance_query_base::models::corporate::top_holdings::{
-    BondRating, EquityHoldings, Holding, SectorWeighting, TopHoldings,
+    BondHoldings, BondRating, EquityHoldings, Holding, SectorWeighting, TopHoldings,
 };
 use finance_query_base::models::quote::FormattedValue;
 use serde::Deserialize;
@@ -34,7 +34,7 @@ pub(super) struct TopHoldingsDTO {
     #[serde(default)]
     equity_holdings: Option<EquityHoldings>,
     #[serde(default)]
-    bond_holdings: Option<serde_json::Value>,
+    bond_holdings: Option<BondHoldings>,
     #[serde(default)]
     bond_ratings: Option<Vec<BondRatingDTO>>,
     #[serde(default)]

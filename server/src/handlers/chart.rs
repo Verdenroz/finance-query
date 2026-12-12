@@ -19,7 +19,7 @@ use finance_query_server::graphql::{
 use finance_query_server::params::{BatchChartsQuery, ChartQuery, SparkQuery};
 use tracing::info;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest, interval_to_gql, range_to_gql};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 
 ///
 /// Query: `interval` (default 1d), `range` (default 1mo), `start` (opt i64),
@@ -60,8 +60,8 @@ pub(crate) async fn get_chart(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}{events_arg}{patterns_arg}) {selection} }} }}"
         )
     } else {
-        let gql_interval = interval_to_gql(params.interval);
-        let gql_range = range_to_gql(params.range);
+        let gql_interval = gql_literal!(interval, params.interval);
+        let gql_range = gql_literal!(time_range, params.range);
         let events_arg = if params.events { ", events: true" } else { "" };
         let patterns_arg = if params.patterns {
             ", patterns: true"
@@ -96,8 +96,8 @@ pub(crate) async fn get_batch_charts(
     Query(params): Query<BatchChartsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_interval = interval_to_gql(params.interval);
-    let gql_range = range_to_gql(params.range);
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
     let patterns_arg = if params.patterns {
         ", patterns: true"
     } else {
@@ -186,8 +186,8 @@ pub(crate) async fn get_spark(
     Query(params): Query<SparkQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_interval = interval_to_gql(params.interval);
-    let gql_range = range_to_gql(params.range);
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_spark_selection(params.fields.as_deref());
 

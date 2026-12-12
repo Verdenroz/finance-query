@@ -3,7 +3,6 @@
 /// Contains company profile information including address, sector, industry, and business summary.
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// Company profile information
 ///
@@ -23,23 +22,15 @@ pub struct SummaryProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub city: Option<String>,
 
-    /// Company officers (typically populated in assetProfile instead)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub company_officers: Option<Vec<Value>>,
-
     /// Country
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
-
-    /// Executive team (typically populated in assetProfile instead)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub executive_team: Option<Vec<Value>>,
 
     /// Number of full-time employees
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full_time_employees: Option<i64>,
 
-    /// Industry name (legacy)
+    /// Industry name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industry: Option<String>,
 
@@ -68,7 +59,7 @@ pub struct SummaryProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
 
-    /// Sector name (legacy)
+    /// Sector name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sector: Option<String>,
 

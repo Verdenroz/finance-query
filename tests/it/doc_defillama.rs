@@ -10,8 +10,9 @@
 
 #![cfg(feature = "defillama")]
 
-use finance_query::defillama::{ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint};
+use finance_query::defillama::{ChainTvl, StablecoinSupply};
 use finance_query::{Capability, Provider, Providers};
+use finance_query::{ProtocolTvl, TvlPoint};
 
 /// Verifies the fields documented on the page exist with the stated types.
 #[allow(dead_code)]
@@ -19,8 +20,8 @@ fn _verify_model_fields(p: ProtocolTvl, c: ChainTvl, s: StablecoinSupply, t: Tvl
     let _: String = p.slug;
     let _: Option<f64> = p.tvl;
     let _: Vec<String> = p.chains;
-    let _: Option<f64> = p.change_1d_percent;
-    let _: Option<f64> = p.change_7d_percent;
+    let _: Option<f64> = p.change_percent_1d;
+    let _: Option<f64> = p.change_percent_7d;
     let _: Option<f64> = p.market_cap;
 
     let _: String = c.name;

@@ -119,7 +119,7 @@ pub async fn fetch_options_response(
             currency: None,
             last_price: contract.last,
             change: None,
-            percent_change: None,
+            change_percent: None,
             volume: contract.volume,
             open_interest: contract.open_interest,
             bid: contract.bid,

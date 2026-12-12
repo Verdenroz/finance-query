@@ -78,8 +78,8 @@ pub struct PerformanceOverview {
     pub six_month_return: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// Year-to-date return, in percent
-    #[serde(default)]
-    pub ytd_return_pct: Option<crate::models::quote::FormattedValue<f64>>,
+    #[serde(default, alias = "ytdReturnPct")]
+    pub ytd_return_percent: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// 1-year total return as a fraction
     #[serde(default)]
@@ -109,8 +109,8 @@ pub struct PerformanceOverview {
 impl PerformanceOverview {
     fn with_percent_units(self) -> Self {
         Self {
-            ytd_return_pct: self
-                .ytd_return_pct
+            ytd_return_percent: self
+                .ytd_return_percent
                 .map(crate::models::quote::FormattedValue::fraction_to_percent),
             ..self
         }
@@ -137,7 +137,7 @@ impl EquityPerformance {
         let points = self
             .performance_overview
             .as_ref()?
-            .ytd_return_pct
+            .ytd_return_percent
             .as_ref()?;
         points.raw.map(|v| v / 100.0)
     }
@@ -147,7 +147,7 @@ impl EquityPerformance {
         let points = self
             .performance_overview_benchmark
             .as_ref()?
-            .ytd_return_pct
+            .ytd_return_percent
             .as_ref()?;
         points.raw.map(|v| v / 100.0)
     }
@@ -282,7 +282,7 @@ mod tests {
                 one_month_return: Some(FormattedValue::new(-0.06551842)),
                 three_month_return: Some(FormattedValue::new(0.092266984)),
                 six_month_return: Some(FormattedValue::new(0.30325815)),
-                ytd_return_pct: Some(FormattedValue::new(35.870054)),
+                ytd_return_percent: Some(FormattedValue::new(35.870054)),
                 one_year_total_return: Some(FormattedValue::new(0.2578236)),
                 two_year_total_return: Some(FormattedValue::new(2.919418)),
                 three_year_total_return: Some(FormattedValue::new(9.992929)),
@@ -296,7 +296,7 @@ mod tests {
                 one_month_return: Some(FormattedValue::new(0.010904458)),
                 three_month_return: Some(FormattedValue::new(0.060001526)),
                 six_month_return: Some(FormattedValue::new(0.15676934)),
-                ytd_return_pct: Some(FormattedValue::new(16.811156)),
+                ytd_return_percent: Some(FormattedValue::new(16.811156)),
                 one_year_total_return: Some(FormattedValue::new(0.13090958)),
                 two_year_total_return: Some(FormattedValue::new(0.504298)),
                 three_year_total_return: Some(FormattedValue::new(0.71809816)),

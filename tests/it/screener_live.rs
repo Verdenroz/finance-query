@@ -429,7 +429,7 @@ async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_mark
 async fn every_industry_slug_resolves_on_the_industry_endpoint() {
     let mut failures = Vec::new();
     for industry in Industry::all() {
-        if let Err(e) = finance::industry(industry.as_slug()).await {
+        if let Err(e) = finance::industry(*industry).await {
             failures.push(format!("{}: {e}", industry.as_slug()));
         }
     }

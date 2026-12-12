@@ -46,31 +46,30 @@ where
 
 #[test]
 fn roundtrip_commitments_of_traders_keeps_every_field() {
-    let cot: GqlCommitmentsOfTraders =
-        relay::<finance_query::cftc::CommitmentsOfTraders, _>(json!({
-            "symbol": "GC=F",
-            "marketAndExchangeName": "GOLD - COMMODITY EXCHANGE INC.",
-            "cftcContractMarketCode": "088691",
-            "observations": [{
-                "reportDate": "2025-01-07",
-                "openInterest": 441_234,
-                "producerMerchantLong": 100_001,
-                "producerMerchantShort": 100_002,
-                "swapDealerLong": 100_003,
-                "swapDealerShort": 100_004,
-                "swapDealerSpread": 100_005,
-                "managedMoneyLong": 100_006,
-                "managedMoneyShort": 100_007,
-                "managedMoneySpread": 100_008,
-                "otherReportableLong": 100_009,
-                "otherReportableShort": 100_010,
-                "otherReportableSpread": 100_011,
-                "totalReportableLong": 100_012,
-                "totalReportableShort": 100_013,
-                "nonreportableLong": 100_014,
-                "nonreportableShort": 100_015,
-            }],
-        }));
+    let cot: GqlCommitmentsOfTraders = relay::<finance_query::CommitmentsOfTraders, _>(json!({
+        "symbol": "GC=F",
+        "marketAndExchangeName": "GOLD - COMMODITY EXCHANGE INC.",
+        "cftcContractMarketCode": "088691",
+        "observations": [{
+            "reportDate": "2025-01-07",
+            "openInterest": 441_234,
+            "producerMerchantLong": 100_001,
+            "producerMerchantShort": 100_002,
+            "swapDealerLong": 100_003,
+            "swapDealerShort": 100_004,
+            "swapDealerSpread": 100_005,
+            "managedMoneyLong": 100_006,
+            "managedMoneyShort": 100_007,
+            "managedMoneySpread": 100_008,
+            "otherReportableLong": 100_009,
+            "otherReportableShort": 100_010,
+            "otherReportableSpread": 100_011,
+            "totalReportableLong": 100_012,
+            "totalReportableShort": 100_013,
+            "nonreportableLong": 100_014,
+            "nonreportableShort": 100_015,
+        }],
+    }));
 
     assert_eq!(cot.symbol, "GC=F");
     assert_eq!(
@@ -134,16 +133,15 @@ fn roundtrip_coin_quote_keeps_every_field() {
 
 #[test]
 fn roundtrip_global_crypto_stats_keeps_every_field() {
-    let stats: GqlGlobalCryptoStats =
-        relay::<finance_query::coingecko::GlobalCryptoStats, _>(json!({
-            "activeCryptocurrencies": 17_432,
-            "markets": 1_180,
-            "totalMarketCapUsd": 3_400_000_000_000.0_f64,
-            "totalVolumeUsd": 155_000_000_000.0_f64,
-            "btcDominance": 56.25,
-            "ethDominance": 12.5,
-            "marketCapChangePercent24hUsd": -0.85,
-        }));
+    let stats: GqlGlobalCryptoStats = relay::<finance_query::GlobalCryptoStats, _>(json!({
+        "activeCryptocurrencies": 17_432,
+        "markets": 1_180,
+        "totalMarketCapUsd": 3_400_000_000_000.0_f64,
+        "totalVolumeUsd": 155_000_000_000.0_f64,
+        "btcDominance": 56.25,
+        "ethDominance": 12.5,
+        "marketCapChangePercent24hUsd": -0.85,
+    }));
 
     assert_eq!(stats.active_cryptocurrencies, Some(17_432));
     assert_eq!(stats.markets, Some(1_180));

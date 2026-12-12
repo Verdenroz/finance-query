@@ -71,6 +71,7 @@ impl YahooAuth {
         let crumb = get_crumb(&self.http_client, &crumb_url)
             .await
             .map_err(|e| FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Yahoo),
                 context: format!("Failed to refresh crumb: {}", e),
             })?;
 
@@ -127,6 +128,7 @@ impl YahooAuth {
         let crumb = get_crumb(&client, &crumb_url).await.map_err(|e| {
             warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
             FinanceError::AuthenticationFailed {
+                provider: Some(Provider::Yahoo),
                 context: format!("Failed to fetch crumb: {}", e),
             }
         })?;

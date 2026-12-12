@@ -183,15 +183,16 @@ impl ProviderSet {
         F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
         Fut: std::future::Future<Output = Result<T>>,
     {
+        let id = p.id();
         let Some(policy) = self.retry_policy.as_ref() else {
-            return f(p).await;
+            return f(p).await.map_err(|e| e.with_provider(id));
         };
         let mut seed = crate::backoff::seed_from_time();
         let mut attempt: u32 = 0;
         loop {
-            match f(p).await {
+            match f(p).await.map_err(|e| e.with_provider(id)) {
                 Ok(v) => return Ok(v),
-                Err(FinanceError::RateLimited { retry_after })
+                Err(FinanceError::RateLimited { retry_after, .. })
                     if attempt + 1 < policy.max_attempts =>
                 {
                     let delay = policy.delay_for(attempt, retry_after, &mut seed);
@@ -310,7 +311,7 @@ impl ProviderSet {
             let id = p.id();
             let page = f(p);
             async move {
-                let mut page = page.await?;
+                let mut page = page.await.map_err(|e| e.with_provider(id))?;
                 page.provider_id = id;
                 Ok(page)
             }
