@@ -238,7 +238,7 @@ mod tests {
             diagnostics: vec![],
             max_leverage_used: 0.0,
         };
-        result.metrics.sharpe_ratio = sharpe;
+        result.metrics.sharpe_ratio = Some(sharpe);
         result.metrics.max_drawdown = max_drawdown;
 
         let mut params = BTreeMap::new();

@@ -92,18 +92,13 @@ impl YahooClient {
     /// block. Only the crumb case is retryable.
     fn map_auth_status(status: u16, body: &str) -> FinanceError {
         if status == 401 || body_blames_the_crumb(body) {
-            FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Yahoo),
-                context: format!("HTTP {status}"),
-            }
+            FinanceError::authentication_failed(format!("HTTP {status}"))
+                .with_provider(Provider::Yahoo)
         } else {
             // 403 with no mention of the crumb: an IP block or abuse throttle.
             // Refreshing would cost a handshake, a retry, and an invalidated
             // shared session per blocked request — worst exactly when throttled.
-            FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: format!("HTTP {status}"),
-            }
+            FinanceError::provider_error(Provider::Yahoo, format!("HTTP {status}"))
         }
     }
 
@@ -113,41 +108,24 @@ impl YahooClient {
             // Yahoo rejects a stale crumb with either status. Both must map to
             // `AuthenticationFailed` so the shared session refreshes instead of
             // failing every later caller on it.
-            401 | 403 => FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Yahoo),
-                context: format!("HTTP {status}"),
-            },
-            400 => FinanceError::InvalidParameter {
-                param: "request".to_string(),
-                reason: "Yahoo Finance rejected the request (HTTP 400)".to_string(),
-            },
-            404 => FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "HTTP 404 Not Found".to_string(),
-            },
-            429 => FinanceError::RateLimited {
-                provider: Some(Provider::Yahoo),
-                retry_after: None,
-            },
-            status if status >= 500 => FinanceError::Server {
-                provider: Some(Provider::Yahoo),
-                status,
-                context: format!("HTTP {}", status),
-            },
-            _ => FinanceError::Provider {
-                provider: Provider::Yahoo,
-                context: format!("HTTP {}", status),
-            },
+            401 | 403 => FinanceError::authentication_failed(format!("HTTP {status}"))
+                .with_provider(Provider::Yahoo),
+            400 => FinanceError::invalid_parameter(
+                "request",
+                "Yahoo Finance rejected the request (HTTP 400)",
+            ),
+            404 => FinanceError::not_found("HTTP 404 Not Found"),
+            429 => FinanceError::rate_limited(None).with_provider(Provider::Yahoo),
+            status if status >= 500 => FinanceError::server(status, format!("HTTP {}", status))
+                .with_provider(Provider::Yahoo),
+            _ => FinanceError::provider_error(Provider::Yahoo, format!("HTTP {}", status)),
         }
     }
 
     /// Map reqwest errors to FinanceError, using configured timeout for error messages
     fn map_request_error(&self, e: reqwest::Error) -> FinanceError {
         if e.is_timeout() {
-            FinanceError::Timeout {
-                provider: Some(Provider::Yahoo),
-                timeout: self.config.timeout,
-            }
+            FinanceError::timeout(self.config.timeout).with_provider(Provider::Yahoo)
         } else {
             FinanceError::from(e)
         }
@@ -371,16 +349,10 @@ impl YahooClient {
         let results = chart_response
             .chart
             .result
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: "no chart result".into(),
-            })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no chart result"))?;
         let result = results
             .first()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: "empty chart results".into(),
-            })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "empty chart results"))?;
 
         let meta = &result.meta;
         let candles: Vec<finance_query_base::models::chart::Candle> = result
@@ -457,16 +429,10 @@ impl YahooClient {
         let results = chart_response
             .chart
             .result
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: "no chart result".into(),
-            })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no chart result"))?;
         let result = results
             .first()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: "empty chart results".into(),
-            })?;
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "empty chart results"))?;
 
         let meta = &result.meta;
         let candles: Vec<finance_query_base::models::chart::Candle> = result
@@ -547,10 +513,10 @@ impl YahooClient {
             .map_err(|e| e.with_symbol(symbol))?;
         let json = response.json().await?;
         let recs: RecommendationResponse = serde_json::from_value(json).map_err(|e| {
-            finance_query_base::error::FinanceError::ResponseStructure {
-                field: "recommendations".to_string(),
-                context: format!("failed to parse recommendations for '{symbol}': {e}"),
-            }
+            finance_query_base::error::FinanceError::response_structure(
+                "recommendations",
+                format!("failed to parse recommendations for '{symbol}': {e}"),
+            )
         })?;
         Ok(recs
             .finance
@@ -695,12 +661,8 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::builders::sector(sector_type.as_api_path());
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        finance_query_base::models::market::sectors::SectorData::from_response(json).map_err(|e| {
-            finance_query_base::error::FinanceError::ResponseStructure {
-                field: "sector".to_string(),
-                context: e,
-            }
-        })
+        finance_query_base::models::market::sectors::SectorData::from_response(json)
+            .map_err(|e| finance_query_base::error::FinanceError::response_structure("sector", e))
     }
 
     /// Fetch detailed industry data from Yahoo Finance
@@ -718,12 +680,8 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::builders::industry(industry_key);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        finance_query_base::models::market::industries::IndustryData::from_response(json).map_err(
-            |e| finance_query_base::error::FinanceError::ResponseStructure {
-                field: "industry".to_string(),
-                context: e,
-            },
-        )
+        finance_query_base::models::market::industries::IndustryData::from_response(json)
+            .map_err(|e| finance_query_base::error::FinanceError::response_structure("industry", e))
     }
 
     /// Get market hours/time data
@@ -748,12 +706,8 @@ impl YahooClient {
             .request_with_params(crate::adapters::yahoo::endpoints::api::MARKET_TIME, &params)
             .await?;
         let json: serde_json::Value = response.json().await?;
-        finance_query_base::models::market::hours::MarketHours::from_response(json).map_err(|e| {
-            finance_query_base::error::FinanceError::ResponseStructure {
-                field: "hours".to_string(),
-                context: e,
-            }
-        })
+        finance_query_base::models::market::hours::MarketHours::from_response(json)
+            .map_err(|e| finance_query_base::error::FinanceError::response_structure("hours", e))
     }
 
     /// Get list of available currencies

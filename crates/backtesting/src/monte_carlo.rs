@@ -236,7 +236,8 @@ impl MonteCarloConfig {
             method: self.method.clone(),
             total_return_dist: PercentileStats::from_sorted(&mut sim_returns),
             max_drawdown: PercentileStats::from_sorted(&mut sim_drawdowns),
-            sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes),
+            sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes)
+                .map(|sharpe| sharpe.is_finite().then_some(sharpe)),
             profit_factor: PercentileStats::from_sorted(&mut sim_pfs)
                 .map(|pf| pf.is_finite().then_some(pf)),
         }
@@ -344,8 +345,11 @@ pub struct MonteCarloResult {
     /// simulations against each other*, not to compare against the
     /// `PerformanceMetrics` value.
     ///
+    /// A simulation whose trade returns have zero deviation and a positive
+    /// mean has an unbounded Sharpe, which sorts above every finite one.
+    ///
     /// [`PerformanceMetrics::sharpe_ratio`]: super::result::PerformanceMetrics::sharpe_ratio
-    pub sharpe_ratio: PercentileStats,
+    pub sharpe_ratio: PercentileStats<Option<f64>>,
 
     /// Distribution of profit factor across simulations. A simulation with no
     /// losing trade has an unbounded profit factor, which sorts above every
@@ -576,6 +580,8 @@ fn run_simulation(
         let std_dev = variance.sqrt();
         if std_dev > 0.0 {
             (w_mean / std_dev) * periods_per_year.sqrt()
+        } else if w_mean > 0.0 {
+            f64::INFINITY
         } else {
             0.0
         }
@@ -919,6 +925,15 @@ mod tests {
     fn test_profit_factor_all_wins_is_f64_max() {
         let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 1.0, 252.0);
         assert_eq!(pf, f64::INFINITY);
+    }
+
+    #[test]
+    fn constant_positive_returns_have_unbounded_sharpe() {
+        let (_, _, sharpe, _) = run_simulation(&[1.0, 1.0, 1.0], 10_000.0, 1.0, 252.0);
+        assert_eq!(sharpe, f64::INFINITY);
+        let stats =
+            PercentileStats::from_sorted(&mut [sharpe, sharpe]).map(|s| s.is_finite().then_some(s));
+        assert_eq!(stats.p50, None);
     }
 
     #[test]

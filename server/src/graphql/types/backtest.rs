@@ -99,8 +99,8 @@ pub struct GqlTrade {
 pub struct GqlBacktestMetrics {
     pub total_return: f64,
     pub annualized_return: f64,
-    pub sharpe_ratio: f64,
-    pub sortino_ratio: f64,
+    pub sharpe_ratio: Option<f64>,
+    pub sortino_ratio: Option<f64>,
     pub max_drawdown: f64,
     pub max_drawdown_bars: u32,
     pub win_rate: f64,
@@ -128,14 +128,14 @@ pub struct GqlBacktestMetrics {
     pub time_in_market: f64,
     pub max_idle_secs: i64,
     pub total_dividend_income: f64,
-    pub kelly_criterion: f64,
+    pub kelly_criterion: Option<f64>,
     pub sqn: f64,
     pub expectancy: f64,
     pub omega_ratio: Option<f64>,
     pub tail_ratio: Option<f64>,
-    pub recovery_factor: f64,
+    pub recovery_factor: Option<f64>,
     pub ulcer_index: f64,
-    pub serenity_ratio: f64,
+    pub serenity_ratio: Option<f64>,
 }
 
 /// A completed backtest.

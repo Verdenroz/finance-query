@@ -285,10 +285,10 @@ impl MassiveStreamBuilder {
                     "Massive WebSocket connect rejected: {e}"
                 )))
             } else {
-                FinanceError::Provider {
-                    provider: Provider::Massive,
-                    context: format!("WebSocket connect error: {e}"),
-                }
+                FinanceError::provider_error(
+                    Provider::Massive,
+                    format!("WebSocket connect error: {e}"),
+                )
             }
         })?;
 
@@ -307,9 +307,11 @@ impl MassiveStreamBuilder {
                 .await
                 .send(Message::Text(auth_msg.to_string().into()))
                 .await
-                .map_err(|e| FinanceError::Provider {
-                    provider: Provider::Massive,
-                    context: format!("WebSocket auth error: {e}"),
+                .map_err(|e| {
+                    FinanceError::provider_error(
+                        Provider::Massive,
+                        format!("WebSocket auth error: {e}"),
+                    )
                 })?;
         }
 
@@ -327,9 +329,11 @@ impl MassiveStreamBuilder {
                 .await
                 .send(Message::Text(sub_msg.to_string().into()))
                 .await
-                .map_err(|e| FinanceError::Provider {
-                    provider: Provider::Massive,
-                    context: format!("WebSocket subscribe error: {e}"),
+                .map_err(|e| {
+                    FinanceError::provider_error(
+                        Provider::Massive,
+                        format!("WebSocket subscribe error: {e}"),
+                    )
                 })?;
         }
 
@@ -397,9 +401,11 @@ impl MassiveSender {
             .await
             .send(Message::Text(msg.to_string().into()))
             .await
-            .map_err(|e| FinanceError::Provider {
-                provider: Provider::Massive,
-                context: format!("WebSocket {action} error: {e}"),
+            .map_err(|e| {
+                FinanceError::provider_error(
+                    Provider::Massive,
+                    format!("WebSocket {action} error: {e}"),
+                )
             })
     }
 }
@@ -409,10 +415,10 @@ impl MassiveStream {
     pub fn builder(api_key: impl Into<String>) -> Result<MassiveStreamBuilder> {
         let api_key = api_key.into();
         if api_key.trim().is_empty() {
-            return Err(FinanceError::InvalidParameter {
-                param: "massive".to_string(),
-                reason: "API key must not be empty".to_string(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "massive",
+                "API key must not be empty",
+            ));
         }
         Ok(MassiveStreamBuilder {
             api_key,
@@ -442,18 +448,21 @@ where
 {
     tokio::time::timeout(AUTH_TIMEOUT, async {
         while let Some(frame) = futures::StreamExt::next(read).await {
-            let frame = frame.map_err(|error| FinanceError::Provider {
-                provider: Provider::Massive,
-                context: format!("WebSocket auth error: {error}"),
+            let frame = frame.map_err(|error| {
+                FinanceError::provider_error(
+                    Provider::Massive,
+                    format!("WebSocket auth error: {error}"),
+                )
             })?;
             let Message::Text(text) = frame else {
                 continue;
             };
-            let events: Vec<serde_json::Value> =
-                serde_json::from_str(&text).map_err(|error| FinanceError::ResponseStructure {
-                    field: "massive.websocket.auth".to_string(),
-                    context: format!("Invalid authentication response: {error}"),
-                })?;
+            let events: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|error| {
+                FinanceError::response_structure(
+                    "massive.websocket.auth",
+                    format!("Invalid authentication response: {error}"),
+                )
+            })?;
             for event in events {
                 if event.get("ev").and_then(|value| value.as_str()) != Some("status") {
                     continue;
@@ -470,25 +479,27 @@ where
                     return Ok(());
                 }
                 if status == "auth_failed" || status == "not_authorized" {
-                    return Err(FinanceError::AuthenticationFailed {
-                        provider: Some(Provider::Massive),
-                        context: redact_key(message, api_key),
-                    });
+                    return Err(
+                        FinanceError::authentication_failed(redact_key(message, api_key))
+                            .with_provider(Provider::Massive),
+                    );
                 }
             }
         }
-        Err(FinanceError::Provider {
-            provider: Provider::Massive,
-            context: "WebSocket closed before authentication completed".to_string(),
-        })
+        Err(FinanceError::provider_error(
+            Provider::Massive,
+            "WebSocket closed before authentication completed",
+        ))
     })
     .await
-    .map_err(|_| FinanceError::Provider {
-        provider: Provider::Massive,
-        context: format!(
-            "WebSocket authentication timed out after {}s",
-            AUTH_TIMEOUT.as_secs()
-        ),
+    .map_err(|_| {
+        FinanceError::provider_error(
+            Provider::Massive,
+            format!(
+                "WebSocket authentication timed out after {}s",
+                AUTH_TIMEOUT.as_secs()
+            ),
+        )
     })?
 }
 

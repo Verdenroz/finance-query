@@ -54,9 +54,8 @@ impl ForexProvider for FixedRates {
             .rates
             .get(&(from.to_string(), to.to_string()))
             .copied()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(format!("{from}{to}")),
-                context: "no rate in the table".to_string(),
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(format!("{from}{to}"), "no rate in the table")
             })?;
         Ok(init!(ForexQuote {
             symbol: format!("{from}{to}"),
@@ -117,10 +116,8 @@ impl ForexProvider for Desk {
     async fn fetch_forex_quote(&self, from: &str, to: &str) -> Result<ForexQuote> {
         let options = ProviderOptions::current(self.id());
         let Some(key) = options.api_key else {
-            return Err(FinanceError::AuthenticationFailed {
-                provider: Some(self.id()),
-                context: "the desk needs an API key".to_string(),
-            });
+            return Err(FinanceError::authentication_failed("the desk needs an API key")
+                .with_provider(self.id()));
         };
         let origin = options.endpoint.as_deref().unwrap_or("https://rates.example");
         // call `{origin}/{from}{to}` with `key`, within `options.requests_per_minute`
@@ -143,6 +140,7 @@ Within a major version:
 - The capability traits, `ProviderAdapter`, `ProviderCore` and every method documented on them keep their names and signatures.
 - A minor release may add a method to a trait. It always has a default body, so existing providers keep compiling.
 - A minor release may add a field to a response model. Providers that build models with `init!` and a base keep compiling.
+- A minor release may add a field to a `FinanceError` variant. Providers that build errors with the constructors, such as `FinanceError::symbol_not_found(symbol, context)`, keep compiling.
 
 Methods hidden from the documentation exist for specific built-in providers and can change in any release. So can everything in the `finance-query-*` crates the library is built from: depend on `finance-query` only.
 

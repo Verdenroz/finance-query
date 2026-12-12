@@ -8,10 +8,10 @@ pub fn date(value: &str) -> Result<()> {
     {
         Ok(())
     } else {
-        Err(FinanceError::InvalidParameter {
-            param: "date".into(),
-            reason: "expected a valid YYYY-MM-DD date".into(),
-        })
+        Err(FinanceError::invalid_parameter(
+            "date",
+            "expected a valid YYYY-MM-DD date",
+        ))
     }
 }
 
@@ -96,10 +96,10 @@ impl StockListingRequest {
     /// Limit a page to 1–1000 directory entries.
     pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=1000).contains(&limit) {
-            return Err(FinanceError::InvalidParameter {
-                param: "page_size".into(),
-                reason: "expected 1..=1000".into(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "page_size",
+                "expected 1..=1000",
+            ));
         }
         self.limit = limit;
         Ok(self)

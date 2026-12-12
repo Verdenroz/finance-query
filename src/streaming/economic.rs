@@ -471,9 +471,8 @@ mod tests {
     #[tokio::test]
     async fn a_rejected_credential_ends_the_stream_with_its_error() {
         let source = Arc::new(FailingSource {
-            failure: || FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Fred),
-                context: "bad key".into(),
+            failure: || {
+                FinanceError::authentication_failed("bad key").with_provider(Provider::Fred)
             },
             calls: AtomicUsize::new(0),
         });
@@ -496,9 +495,8 @@ mod tests {
     #[tokio::test]
     async fn other_poll_failures_are_retried() {
         let source = Arc::new(FailingSource {
-            failure: || FinanceError::Timeout {
-                provider: Some(Provider::Fred),
-                timeout: Duration::from_millis(1),
+            failure: || {
+                FinanceError::timeout(Duration::from_millis(1)).with_provider(Provider::Fred)
             },
             calls: AtomicUsize::new(0),
         });

@@ -21,7 +21,7 @@ fn doc_block_line_28() {
         ).await?;
 
         println!("Total Return: {:.2}%", result.metrics.total_return * 100.0);
-        println!("Sharpe Ratio: {:.2}", result.metrics.sharpe_ratio);
+        println!("Sharpe Ratio: {:.2?}", result.metrics.sharpe_ratio);
         println!("Max Drawdown: {:.2}%", result.metrics.max_drawdown * 100.0);
         Ok(())
     }
@@ -358,8 +358,8 @@ fn doc_block_line_477() {
         println!("Final Equity:      ${:.2}", result.final_equity);
 
         // Risk-adjusted
-        println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
-        println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
+        println!("Sharpe Ratio:    {:.2?}", result.metrics.sharpe_ratio);
+        println!("Sortino Ratio:   {:.2?}", result.metrics.sortino_ratio);
         println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
         println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
@@ -390,14 +390,14 @@ fn doc_block_line_477() {
         println!("Dividend Income:  ${:.2}", result.metrics.total_dividend_income);
 
         // Advanced statistics
-        println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
+        println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
         println!("SQN:             {:.2}", result.metrics.sqn);
         println!("Expectancy:      {:.2}", result.metrics.expectancy);
         println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
         println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
-        println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
+        println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
         println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
-        println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
+        println!("Serenity Ratio:  {:.2?}", result.metrics.serenity_ratio);
         Ok(())
     }
 }
@@ -754,7 +754,7 @@ fn doc_block_line_970() {
             println!("Buy & hold return: {:.2}%", bench.buy_and_hold_return * 100.0);
             println!("Alpha: {:.4}", bench.jensens_alpha);
             println!("Beta:  {:.4}", bench.beta);
-            println!("Information Ratio: {:.4}", bench.information_ratio);
+            println!("Information Ratio: {:.4?}", bench.information_ratio);
         }
         Ok(())
     }
@@ -812,7 +812,7 @@ fn doc_block_line_1001() {
     assert_eq!(report.table().len(), 3);
     for row in report.table() {
         println!(
-            "#{} {} — Sharpe {:.2}, Return {:.2}%",
+            "#{} {} — Sharpe {:.2?}, Return {:.2}%",
             row.rank, row.label, row.sharpe_ratio, row.total_return * 100.0,
         );
     }
@@ -857,7 +857,7 @@ fn doc_block_line_1061() {
         }).unwrap();
 
     assert!(report.n_evaluations > 0);
-    println!("Best Sharpe: {:.2}", report.best.result.metrics.sharpe_ratio);
+    println!("Best Sharpe: {:.2?}", report.best.result.metrics.sharpe_ratio);
     println!("Best params: fast={}, slow={}",
         report.best.params["fast"].as_int(),
         report.best.params["slow"].as_int(),
@@ -1039,7 +1039,7 @@ fn doc_block_line_1265() {
     println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
     println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
     println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
-    println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
+    println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 }
 
 // line 1318
@@ -1174,7 +1174,7 @@ fn doc_block_line_1469() {
         println!("Backtest Results for AAPL");
         println!("=========================");
         println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
-        println!("Sharpe Ratio: {:.2}",   result.metrics.sharpe_ratio);
+        println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
         println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
         println!("Total Trades: {}",      result.metrics.total_trades);
         println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);

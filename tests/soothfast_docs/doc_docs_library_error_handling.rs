@@ -2,17 +2,14 @@
 // source: docs/library/error-handling.md
 #![allow(unused)]
 
-// line 47
+// line 49
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_47() {
+fn doc_block_line_49() {
     use finance_query::FinanceError;
     use std::time::Duration;
 
-    let error = FinanceError::RateLimited {
-        provider: None,
-        retry_after: Some(Duration::from_secs(2)),
-    };
+    let error = FinanceError::rate_limited(Some(Duration::from_secs(2)));
 
     match &error {
         FinanceError::RateLimited { retry_after, .. } => {
@@ -29,10 +26,10 @@ fn doc_block_line_47() {
     }
 }
 
-// line 75: compile-only (no_run)
+// line 74: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_75() {
+fn doc_block_line_74() {
     use finance_query::FinanceError;
 
     fn is_connect_failure(error: &FinanceError) -> bool {
@@ -45,10 +42,10 @@ fn doc_block_line_75() {
     }
 }
 
-// line 202: compile-only (no_run)
+// line 192: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_202() {
+fn doc_block_line_192() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -70,17 +67,13 @@ fn doc_block_line_202() {
     }
 }
 
-// line 228
+// line 218
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_228() {
+fn doc_block_line_218() {
     use finance_query::{FinanceError, Operation, Provider};
 
-    let error = FinanceError::NotSupported {
-        provider: Provider::Yahoo,
-        operation: Operation::Quote,
-        candidates: Vec::new(),
-    };
+    let error = FinanceError::not_supported(Provider::Yahoo, Operation::Quote, Vec::new());
 
     match &error {
         FinanceError::NotSupported { provider, operation, .. } => {

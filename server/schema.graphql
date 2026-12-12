@@ -114,8 +114,8 @@ Performance summary over the whole run.
 type GqlBacktestMetrics {
 	totalReturn: Float!
 	annualizedReturn: Float!
-	sharpeRatio: Float!
-	sortinoRatio: Float!
+	sharpeRatio: Float
+	sortinoRatio: Float
 	maxDrawdown: Float!
 	maxDrawdownBars: Int!
 	winRate: Float!
@@ -143,14 +143,14 @@ type GqlBacktestMetrics {
 	timeInMarket: Float!
 	maxIdleSecs: Int!
 	totalDividendIncome: Float!
-	kellyCriterion: Float!
+	kellyCriterion: Float
 	sqn: Float!
 	expectancy: Float!
 	omegaRatio: Float
 	tailRatio: Float
-	recoveryFactor: Float!
+	recoveryFactor: Float
 	ulcerIndex: Float!
-	serenityRatio: Float!
+	serenityRatio: Float
 }
 
 """
@@ -3026,8 +3026,8 @@ type GqlRiskSummary {
 	cvar95: Float!
 	cvar99: Float!
 	parametricCvar95: Float!
-	omega: Float!
-	kelly: Float!
+	omega: Float
+	kelly: Float
 	sharpe: Float
 	sortino: Float
 	calmar: Float

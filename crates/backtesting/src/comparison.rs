@@ -26,7 +26,7 @@
 //!
 //! println!("Winner: {}", report.winner());
 //! for row in report.table() {
-//!     println!("{}: sharpe={:.2} return={:.1}%", row.label, row.sharpe_ratio, row.total_return * 100.0);
+//!     println!("{}: sharpe={:.2?} return={:.1}%", row.label, row.sharpe_ratio, row.total_return * 100.0);
 //! }
 //! # Ok(())
 //! # }
@@ -64,11 +64,11 @@ pub struct ComparisonRow {
     /// Annualised return as a fraction.
     pub annualized_return: f64,
 
-    /// Sharpe ratio.
-    pub sharpe_ratio: f64,
+    /// Sharpe ratio, `None` when unbounded.
+    pub sharpe_ratio: Option<f64>,
 
-    /// Sortino ratio.
-    pub sortino_ratio: f64,
+    /// Sortino ratio, `None` when unbounded.
+    pub sortino_ratio: Option<f64>,
 
     /// Calmar ratio, `None` when unbounded.
     pub calmar_ratio: Option<f64>,
@@ -85,8 +85,9 @@ pub struct ComparisonRow {
     /// Total number of completed trades.
     pub total_trades: usize,
 
-    /// Kelly Criterion: optimal capital fraction to risk per trade.
-    pub kelly_criterion: f64,
+    /// Kelly Criterion: optimal capital fraction to risk per trade, `None`
+    /// when unbounded.
+    pub kelly_criterion: Option<f64>,
 
     /// System Quality Number.
     pub sqn: f64,
@@ -258,8 +259,8 @@ mod tests {
         PerformanceMetrics {
             total_return,
             annualized_return: total_return,
-            sharpe_ratio,
-            sortino_ratio: 0.0,
+            sharpe_ratio: Some(sharpe_ratio),
+            sortino_ratio: Some(0.0),
             calmar_ratio: Some(0.0),
             max_drawdown,
             max_drawdown_bars: 0,
@@ -287,14 +288,14 @@ mod tests {
             time_in_market: 0.5,
             max_idle_secs: 0,
             total_dividend_income: 0.0,
-            kelly_criterion: 0.0,
+            kelly_criterion: Some(0.0),
             sqn: 0.0,
             expectancy: 0.0,
             omega_ratio: Some(1.0),
             tail_ratio: Some(1.0),
-            recovery_factor: 1.0,
+            recovery_factor: Some(1.0),
             ulcer_index: 0.0,
-            serenity_ratio: 0.0,
+            serenity_ratio: Some(0.0),
         }
     }
 
@@ -433,7 +434,7 @@ mod tests {
         assert_eq!(row.strategy_name, "SMA");
         assert_eq!(row.symbol, "TEST");
         assert!((row.total_return - 0.12).abs() < 1e-10);
-        assert!((row.sharpe_ratio - 1.3).abs() < 1e-10);
+        assert!((row.sharpe_ratio.unwrap() - 1.3).abs() < 1e-10);
         assert!((row.max_drawdown - 0.07).abs() < 1e-10);
         assert_eq!(row.rank, 1);
     }
@@ -453,5 +454,21 @@ mod tests {
         assert_eq!(report.winner(), "unbounded");
         assert_eq!(report.table()[0].rank_score, None);
         assert_eq!(report.table()[1].rank_score, Some(50.0));
+    }
+
+    #[test]
+    fn unbounded_sharpe_ranks_first() {
+        let bounded = make_result("SMA", 0.2, 3.0, 0.1);
+        let mut unbounded = make_result("RSI", 0.1, 0.0, 0.0);
+        unbounded.metrics.sharpe_ratio = None;
+
+        let report = BacktestComparison::new()
+            .add("bounded", bounded)
+            .add("unbounded", unbounded)
+            .ranked_by(OptimizeMetric::SharpeRatio);
+
+        assert_eq!(report.winner(), "unbounded");
+        assert_eq!(report.table()[0].sharpe_ratio, None);
+        assert_eq!(report.table()[1].rank_score, Some(3.0));
     }
 }

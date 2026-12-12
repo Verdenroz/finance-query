@@ -23,10 +23,10 @@ pub async fn fetch(
     options: &ScreenerOptions,
 ) -> Result<ScreenerResults> {
     if options.get_count() > ScreenerOptions::MAX_COUNT {
-        return Err(FinanceError::InvalidParameter {
-            param: "count".to_string(),
-            reason: format!("must be at most {}", ScreenerOptions::MAX_COUNT),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "count",
+            format!("must be at most {}", ScreenerOptions::MAX_COUNT),
+        ));
     }
     client.get_screener(screener, options).await
 }

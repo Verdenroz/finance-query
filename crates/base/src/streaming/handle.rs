@@ -71,10 +71,10 @@ where
         match tokio::time::timeout(timeout, first_rx).await {
             Ok(Ok(Ok(()))) => Ok(stream),
             Ok(Ok(Err(e))) => Err(e),
-            Ok(Err(_)) => Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "stream ended before connecting".to_string(),
-            }),
+            Ok(Err(_)) => Err(FinanceError::stream(
+                StreamErrorKind::Connect,
+                "stream ended before connecting",
+            )),
             Err(_) => {
                 stream.close().await;
                 let cause = last_error
@@ -82,10 +82,10 @@ where
                     .as_ref()
                     .map(|e| format!(": {e}"))
                     .unwrap_or_default();
-                Err(FinanceError::Stream {
-                    kind: StreamErrorKind::Connect,
-                    context: format!("no connection within {timeout:?}{cause}"),
-                })
+                Err(FinanceError::stream(
+                    StreamErrorKind::Connect,
+                    format!("no connection within {timeout:?}{cause}"),
+                ))
             }
         }
     }
