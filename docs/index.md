@@ -25,9 +25,9 @@ You can use it in three ways:
 
 === "Library"
 
-    ### Getting Started
+    ### Getting started
 
-    For installation instructions and a quick start guide, see [Getting Started](library/getting-started.md).
+    For installation instructions and a quick start guide, see [Getting started](library/getting-started.md).
 
     ### Reference
 
@@ -50,7 +50,7 @@ You can use it in three ways:
 
 === "CLI"
 
-    ### Getting Started
+    ### Getting started
 
     The `fq` command-line tool lives in its own repository:
     [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli).
@@ -59,7 +59,7 @@ You can use it in three ways:
     curl --proto '=https' --tlsv1.2 -LsSf https://github.com/Verdenroz/fq-cli/releases/latest/download/fq-cli-installer.sh | sh
     ```
 
-    ### Quick Start
+    ### Quick start
 
     ```bash
     fq quote AAPL                              # Get a quote
@@ -76,7 +76,7 @@ You can use it in three ways:
 
 === "Server"
 
-    ### Getting Started
+    ### Getting started
 
     Run the server locally (requires [Rust](https://rustup.rs/)):
 
@@ -101,9 +101,9 @@ You can use it in three ways:
 
 ---
 
-## Example Usage
+## Example usage
 
-Each tab below gets stock data through a different interface:
+Each tab below fetches stock data through a different interface:
 
 === "Rust Library"
 

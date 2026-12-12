@@ -5,7 +5,7 @@
 
 Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 44 variants, and the summary reports 56 values, some of them composites such as MACD or Bollinger Bands.
 
-## Enable Feature
+## Enable feature
 
 Add the `indicators` feature to your `Cargo.toml`:
 
@@ -21,7 +21,7 @@ Or enable it alongside other features:
 finance-query = { version = "3", features = ["dataframe", "indicators"] }
 ```
 
-## Getting Started
+## Getting started
 
 Fetch indicators for a symbol:
 
@@ -40,11 +40,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Four Ways to Calculate Indicators
+## Four ways to calculate indicators
 
 Finance Query has four ways to calculate indicators, each for a different use case:
 
-!!! tip "Decision Matrix"
+!!! tip "Decision matrix"
 
     | Approach | Use Case | Custom Periods | Data Source | Caching |
     |----------|----------|----------------|-------------|---------|
@@ -74,7 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 2. Chart Extension Methods
+### 2. Chart extension methods
 
 Call indicators directly on chart data with custom periods. Best when you need specific periods or a few indicators.
 
@@ -133,7 +133,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 4. A Single Indicator with `Ticker::indicator`
+### 3. A single indicator with `Ticker::indicator`
 
 `Ticker::indicator` computes one `Indicator` over a chart it fetches itself and returns an `IndicatorResult`. Build the `Indicator` with its constructor, such as `Indicator::sma(20)` or `Indicator::macd(12, 26, 9)`:
 
@@ -157,7 +157,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The result is not cached; the underlying chart is.
 
-### 3. Direct Indicator Functions
+### 4. Direct indicator functions
 
 Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example needs no network and runs as a real test:
 
@@ -194,14 +194,14 @@ RSI(10): 41.41
 MACD Line: -2.1479
 ```
 
-### Working with Compound Indicators
+### Working with compound indicators
 
 Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
 ```rust capture-output feature=indicators covers=finance_query::indicators::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
-// Synthetic OHLC series — with live data: chart.close_prices() etc.
+// Synthetic OHLC series; with live data: chart.close_prices() etc.
 let closes: Vec<f64> = (0..300)
     .map(|i| 100.0 + (i as f64 / 4.0).sin() * 8.0)
     .collect();
@@ -252,7 +252,7 @@ Stochastic: %K=26.80, %D=17.53
 MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 ```
 
-### Available Result Structs
+### Available result structs
 
 Direct indicator functions return these result types:
 
@@ -273,11 +273,11 @@ Direct indicator functions return these result types:
 <!-- /soothfast:bind -->
 <!-- /soothfast:bind -->
 
-## Available Indicators
+## Available indicators
 
 The summary reports each indicator as an `Option`, which is `None` when there is insufficient data to calculate. The direct functions, the chart methods and `Ticker::indicator` return a full series instead, with `None` in every slot before the indicator is defined.
 
-### Moving Averages
+### Moving averages
 
 Simple, exponential, and specialized moving averages for trend identification.
 
@@ -299,7 +299,7 @@ Advanced Moving Averages:
 - `alma_9` - Arnaud Legoux Moving Average
 - `mcginley_dynamic_20` - McGinley Dynamic
 
-### Momentum Oscillators
+### Momentum oscillators
 
 Measure rate of change and momentum for entry/exit signals.
 
@@ -317,7 +317,7 @@ Measure rate of change and momentum for entry/exit signals.
 <!-- soothfast:claim finance_query::ind_momentum.perfcnt.instructions < 1700000 -->
 The momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under 1.7 million CPU instructions. CI checks this claim against measurements.
 
-### Trend Indicators
+### Trend indicators
 
 Identify trend direction and strength.
 
@@ -329,7 +329,7 @@ Identify trend direction and strength.
 - `parabolic_sar` - Parabolic SAR
 - `elder_ray_index` - Elder Ray Index (bull power, bear power)
 
-### Volatility Indicators
+### Volatility indicators
 
 Measure price volatility and support/resistance levels.
 
@@ -340,7 +340,7 @@ Measure price volatility and support/resistance levels.
 - `true_range` - True Range (raw)
 - `choppiness_index_14` - Choppiness Index
 
-### Volume Indicators
+### Volume indicators
 
 Analyze volume patterns and accumulation/distribution.
 
@@ -352,7 +352,7 @@ Analyze volume patterns and accumulation/distribution.
 - `vwap` - Volume Weighted Average Price
 - `balance_of_power` - Balance of Power
 
-### Price Structure
+### Price structure
 
 Support levels, swing points and transformed candles.
 
@@ -362,7 +362,7 @@ Support levels, swing points and transformed candles.
 - `zigzag_last_pivot` - The latest confirmed ZigZag swing point (5% reversal)
 - `fibonacci_retracement_50` - Fibonacci retracement levels over a 50-bar window
 
-## Candlestick Patterns
+## Candlestick patterns
 
 Detect 20 classic candlestick patterns across an entire chart in one call. On a fetched chart use the extension method `chart.patterns()`; the underlying `patterns()` function works on any candle slice, so this example runs as a real test on synthetic data:
 
@@ -370,7 +370,7 @@ Detect 20 classic candlestick patterns across an entire chart in one call. On a 
 use finance_query::indicators::patterns;
 use finance_query::{Candle, init};
 
-// Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+// Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
 // the crate, so build it with `init!`. With live data: chart.candles.
 fn synthetic_candles(n: usize) -> Vec<Candle> {
     let mut prev = 100.0_f64;
@@ -496,7 +496,7 @@ let bearish = signals
     })
     .count();
 
-// Doji is Neutral — counted in neither bucket
+// Doji is Neutral: counted in neither bucket
 assert_eq!((bullish, bearish), (1, 1));
 println!("Bull/Bear ratio: {}/{}", bullish, bearish);
 ```
@@ -505,7 +505,7 @@ println!("Bull/Bear ratio: {}/{}", bullish, bearish);
 Bull/Bear ratio: 1/1
 ```
 
-### Combining Patterns with Indicators
+### Combining patterns with indicators
 
 ```rust no_run feature=indicators
 use finance_query::indicators::PatternSentiment;
@@ -538,7 +538,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Working with Indicator Results
+## Working with indicator results
 
 Simple indicators return `Option<f64>`, and compound indicators return struct types:
 
@@ -645,7 +645,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Caching Behavior
+## Caching behavior
 
 Indicators are cached by (interval, range) combination:
 
@@ -668,9 +668,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Common Patterns
+## Common patterns
 
-### Trend Confirmation with Multiple MAs
+### Trend confirmation with multiple MAs
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -691,7 +691,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### RSI Extremes
+### RSI extremes
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -712,7 +712,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### MACD Crossover
+### MACD crossover
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -735,9 +735,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Optimize Performance and Data Usage"
+!!! tip "Optimize performance and data usage"
     - Indicators are cached per `(interval, range)`, so a repeated call within the cache TTL neither refetches nor recalculates
     - Store the result in a variable when reading several values, since each call clones the summary
     - Fetch the minimum time range your indicators need to calculate
@@ -779,7 +779,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-## Next Steps
+## Next steps
 
 - [Backtesting](backtesting.md) - Use indicators in custom trading strategies
 - [Ticker API](ticker.md) - Complete reference for fetching indicators and other data

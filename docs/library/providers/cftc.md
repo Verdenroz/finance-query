@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "CFTC serves positioning only"
     `fetch_futures_quote` reports `NotSupported`, so a `FUTURES` route that includes CFTC should also include a quoting provider, as in the example above, for `quote()` to resolve.
 
-## Symbol Resolution
+## Symbol resolution
 
 `commitments_of_traders()` resolves the handle's symbol to a CFTC `cftc_contract_market_code` through a small curated table of Yahoo-style continuous futures roots:
 
@@ -60,7 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Anything not in this table is treated as a literal CFTC contract code. That is the passthrough form, e.g. `providers.futures("067651")` for NYMEX WTI directly, or any other code from CFTC's own market list.
 
-## What the Numbers Mean
+## What the numbers mean
 
 <!-- soothfast:bind finance_query::CotObservation -->
 Each weekly `CotObservation` breaks total open interest down by trader category: commercial hedgers (producer/merchant), swap dealers, managed money (large speculators), other reportables, and the nonreportable residual below CFTC's reporting thresholds. A field the report doesn't carry for that week stays `None` rather than becoming `0`.
@@ -70,11 +70,11 @@ Observations come back oldest first, like every other history model in the libra
 
 A contract code with no rows returns `SymbolNotFound` rather than an empty series. CFTC's Socrata endpoint answers an unrecognised `cftc_contract_market_code` with zero rows, and there's no way to distinguish that from a valid but quiet code, so it's treated as not found.
 
-## Rate Limits
+## Rate limits
 
 Socrata's anonymous tier throttles by rolling-hour request count rather than per-second. The client paces at 5 requests/second to avoid looking like a burst.
 
-## Next Steps
+## Next steps
 
 - [Futures](../futures.md): the `FuturesContract` handle
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

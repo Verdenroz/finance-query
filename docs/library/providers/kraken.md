@@ -47,7 +47,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Kraken's Own Symbol Conventions
+## Kraken's own symbol conventions
 
 Kraken predates most ticker conventions and kept its own:
 
@@ -68,7 +68,7 @@ None of that reaches your call sites. Pass normal tickers, coin ids, or separate
 
 Kraken also answers with a pair name that differs from the one requested (`XBTUSD` comes back keyed as `XXBTZUSD`), so the adapter reads the response positionally rather than looking up the name it sent.
 
-## Response Notes
+## Response notes
 
 <!-- soothfast:bind finance_query::CryptoQuote -->
 `CryptoQuote`:
@@ -83,7 +83,7 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 - Kraken timestamps candles in seconds already, so no conversion is applied.
 - `adj_close` mirrors `close`, because crypto has no corporate actions.
 
-## Intervals and History Depth
+## Intervals and history depth
 
 Every library interval maps to a Kraken bucket except `ThreeMonths`, which returns `NotSupported` so sequential routing falls through. `OneMonth` maps to Kraken's longest bucket, 15 days.
 
@@ -94,11 +94,11 @@ Every library interval maps to a Kraken bucket except `ThreeMonths`, which retur
 
 Kraken answers a rejected request with HTTP 200 and a populated `error` array, so the status code alone never means success. An unknown pair surfaces as `FinanceError::SymbolNotFound`; anything else carries Kraken's own error text.
 
-## Rate Limits
+## Rate limits
 
 Kraken's public counter allows roughly one call per second sustained for unauthenticated clients, and the client paces to match. That is slower than the Binance adapter, so put Binance first in a chain if throughput matters and your region allows it.
 
-## Next Steps
+## Next steps
 
 - [Binance](binance.md): deeper history, geo-blocked in some regions
 - [CoinGecko](coingecko.md): aggregated market caps and supply

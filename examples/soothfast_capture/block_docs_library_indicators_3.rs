@@ -4,7 +4,7 @@ pub fn main() {
     use finance_query::indicators::patterns;
     use finance_query::{Candle, init};
 
-    // Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+    // Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
     // the crate, so build it with `init!`. With live data: chart.candles.
     fn synthetic_candles(n: usize) -> Vec<Candle> {
         let mut prev = 100.0_f64;

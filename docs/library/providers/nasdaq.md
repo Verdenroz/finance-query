@@ -41,7 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     always-on local holiday provider and Yahoo for the other two (see
     [Calendar Providers](index.md)).
 
-## Date-Range Fan-Out
+## Date-range fan-out
 
 Nasdaq's calendar endpoints take no date-range parameter: each of `earnings`, `dividends`, and `splits` is queried one calendar day at a time, and `ipos` one calendar month at a time. A `[from, to]` request fans out into one HTTP call per day (or month) in range internally, so:
 
@@ -49,7 +49,7 @@ Nasdaq's calendar endpoints take no date-range parameter: each of `earnings`, `d
 - `ipos` rejects ranges over 13 months for the same reason.
 - A day (or month) that fails to fetch is dropped from the result rather than failing the whole range.
 
-## Field Mapping Notes
+## Field mapping notes
 
 <!-- soothfast:bind finance_query::MarketCalendarEntry -->
 Each result is a `MarketCalendarEntry`: an optional `symbol` and `date`, plus a `detail` variant (`Earnings`, `Ipo`, `Dividend` or `Split`) that holds the kind-specific fields.
@@ -59,16 +59,16 @@ Each result is a `MarketCalendarEntry`: an optional `symbol` and `date`, plus a 
 - Dividends/Splits: dates arrive as `M/D/YYYY` and are normalized to `YYYY-MM-DD`. Split ratios arrive as `"4 : 1"` and are parsed into separate `numerator`/`denominator` values.
 - IPOs: each row is tagged with the deal-status section it came from (`"priced"`, `"expected"`, `"filed"`, `"withdrawn"`) in `actions`. `date` prefers `priced_date`, falling back through `expected_price_date`, `withdraw_date`, and `filed_date` in that order, using whichever the row carries. `market_cap` is always `None`; Nasdaq's IPO calendar doesn't report it.
 
-## Bot Detection
+## Bot detection
 
 `api.nasdaq.com` drops any request whose `User-Agent` doesn't look like a browser. Even a self-identifying agent gets the connection reset (confirmed against the live API), so this adapter sends a plain browser-shaped `User-Agent` in place of the crate's usual self-identifying one.
 
-## Rate Limits
+## Rate limits
 
 Nasdaq documents no formal quota for these endpoints. The client self-paces at 2 requests/second, conservative given that a single range request can already fan out into dozens of calls.
 
-## Next Steps
+## Next steps
 
 - [Market Calendars](index.md): `Providers::calendar()` and `Capability::CALENDAR` routing
 - [FRED](fred.md): keyed economic-calendar alternative
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

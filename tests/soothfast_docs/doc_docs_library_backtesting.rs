@@ -500,13 +500,13 @@ fn doc_block_line_625() {
     // Market (default)
     let market_entry = Signal::long(ts, px);
 
-    // Buy limit — fill only if price reaches limit_price (below current)
+    // Buy limit: fill only if price reaches limit_price (below current)
     let limit_entry  = Signal::buy_limit(ts, px, 148.0);
 
-    // Buy stop — fill when price breaks above stop_price
+    // Buy stop: fill when price breaks above stop_price
     let stop_entry   = Signal::buy_stop(ts, px, 152.0);
 
-    // Buy stop-limit — trigger at stop, fill at limit or better
+    // Buy stop-limit: trigger at stop, fill at limit or better
     let stop_limit   = Signal::buy_stop_limit(ts, px, 152.0, 153.0);
 
     // Sell limit / stop for exits
@@ -771,7 +771,7 @@ fn doc_block_line_1001() {
     };
     use finance_query::{Candle, init};
 
-    // Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+    // Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
     // the crate, so build it with `init!`. With live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<Candle> {
         (0..n)
@@ -827,7 +827,7 @@ fn doc_block_line_1061() {
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -874,7 +874,7 @@ fn doc_block_line_1108() {
         BacktestConfig, BayesianSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -947,7 +947,7 @@ fn doc_block_line_1203() {
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover, WalkForwardConfig,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -1009,7 +1009,7 @@ fn doc_block_line_1265() {
         BacktestConfig, BacktestEngine, MonteCarloConfig, MonteCarloMethod, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -1052,7 +1052,7 @@ fn doc_block_line_1318() {
     };
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize, base: f64) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {

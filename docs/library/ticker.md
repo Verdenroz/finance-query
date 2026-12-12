@@ -1,4 +1,4 @@
-# Ticker API Reference
+# Ticker API reference
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: Ticker](https://docs.rs/finance-query/latest/finance_query/struct.Ticker.html)
@@ -7,12 +7,12 @@
 The `Ticker` struct is the main handle for fetching financial data for a single symbol. It loads quotes, charts, financials and other data lazily from your configured data providers (Yahoo Finance by default) and caches what it fetches.
 <!-- /soothfast:bind -->
 
-!!! tip "Multiple Symbols"
+!!! tip "Multiple symbols"
     To fetch data for multiple symbols, use the [`Tickers`](tickers.md) struct, which runs them as batch operations.
 
 ## Creation
 
-### Simple Construction
+### Simple construction
 
 ```rust capture-output
 #[tokio::main]
@@ -29,7 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 AAPL
 ```
 
-### Builder Pattern
+### Builder pattern
 
 Use the builder to set the region, language, timeout, proxy, logo fetching or cache:
 
@@ -80,7 +80,7 @@ Builder methods:
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.
 
-### Multi-Provider Configuration
+### Multi-provider configuration
 
 Multi-provider routing (Massive, FMP, Alpha Vantage, etc.) is configured on
 [`ProvidersBuilder`](providers/index.md). `TickerBuilder` has no routing methods.
@@ -109,9 +109,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 For Yahoo-only usage, `Ticker::new` / `Ticker::builder` work without any
 `Providers` setup.
 
-## Quote Data
+## Quote data
 
-### Aggregated Quote
+### Aggregated quote
 
 Get a single quote with price, change, market cap and the other summary fields:
 
@@ -153,7 +153,7 @@ Company Logo: Some("https://s.yimg.com/lb/brands/50x50_apple.png")
 
 The `Quote` struct aggregates data from multiple `quote modules` into a single structure.
 
-### Value Formats
+### Value formats
 
 `quote()` is generic over the output format:
 
@@ -189,7 +189,7 @@ Pretty: Some("4.90T")
 Both:   raw=Some(4901757779968) fmt=Some("4.90T")
 ```
 
-### Quote Modules
+### Quote modules
 
 Access specific quote modules directly. All modules are fetched together on first access and cached:
 
@@ -286,7 +286,7 @@ Available quote modules:
 
 All methods return `Result<Option<T>>`. The `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings).
 
-### Example: Company Analysis
+### Example: company analysis
 
 ```rust capture-output
 #[tokio::main]
@@ -363,9 +363,9 @@ Analyst Recommendations:
   Strong Sell: 0
 ```
 
-## Historical Data
+## Historical data
 
-### Chart (OHLCV) Data
+### Chart (OHLCV) data
 
 Get historical candlestick data:
 
@@ -462,7 +462,7 @@ pub struct Candle {
 }
 ```
 
-### Corporate Events
+### Corporate events
 
 #### Dividends
 
@@ -493,7 +493,7 @@ timestamp=1770647400, amount=$0.2600
 timestamp=1778506200, amount=$0.2700
 ```
 
-#### Stock Splits
+#### Stock splits
 
 ```rust capture-output
 #[tokio::main]
@@ -522,7 +522,7 @@ timestamp=1402320600, ratio=7:1 (7/1)
 timestamp=1598880600, ratio=4:1 (4/1)
 ```
 
-#### Capital Gains
+#### Capital gains
 
 Distributions of capital gains (common for ETFs and mutual funds):
 
@@ -548,7 +548,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-#### Dividend Analytics
+#### Dividend analytics
 
 Compute analytics from the dividend history (pure calculation, no extra network request):
 
@@ -597,7 +597,7 @@ Most recent:     $0.2700 at timestamp 1778506200
 | `last_payment` | `Option<Dividend>` | Most recent dividend |
 | `first_payment` | `Option<Dividend>` | Earliest dividend in the range |
 
-### Technical Indicators
+### Technical indicators
 
 There are three ways to calculate technical indicators.
 
@@ -656,7 +656,7 @@ MACD: 8.9736 | Signal: 5.7113
 Bollinger: Upper=338.35, Lower=272.69
 ```
 
-#### 2. Chart Extension Methods
+#### 2. Chart extension methods
 
 Calculate specific indicators with any period:
 
@@ -692,7 +692,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Each line prints the latest value of its series, and a series that is still
 inside its warm-up window prints nothing.
 
-#### 3. Direct Functions
+#### 3. Direct functions
 
 Use indicator functions directly with custom data:
 
@@ -723,10 +723,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 one-month daily chart holds about 20, so the SMA line prints nothing here. Use
 `TimeRange::ThreeMonths` or a shorter period to see it.
 
-!!! tip "See Also"
+!!! tip "See also"
     For the full list of indicators and their documentation, see [Indicators](indicators.md).
 
-### Candlestick Patterns
+### Candlestick patterns
 
 Detect candlestick patterns from chart data (requires `indicators` feature):
 
@@ -828,7 +828,7 @@ Three-bar patterns take priority over two-bar patterns, and two-bar over one-bar
 !!! tip "Combine with indicators"
     Patterns are most useful as filters on top of indicators. For example, `RSI < 30` combined with a `Hammer` or `BullishEngulfing` gives a stronger entry signal than either alone.
 
-## Risk Analytics
+## Risk analytics
 
 !!! info "Feature flag required"
     ```toml
@@ -905,7 +905,7 @@ Similar stocks to AAPL:
   MSFT - 0.147947
 ```
 
-## Financial Statements
+## Financial statements
 
 Get income statement, balance sheet, or cash flow statement:
 
@@ -971,7 +971,7 @@ Frequencies:
 - `Frequency::Annual` - Yearly statements
 - `Frequency::Quarterly` - Quarterly statements
 
-## Options Data
+## Options data
 
 Get options chains. `options(None)` returns only the nearest expiration, while
 `expiration_dates()` lists every available one. Pass one of those timestamps to
@@ -1165,7 +1165,7 @@ Puts:
 }
 ```
 
-## Event Calendar
+## Event calendar
 
 `calendar(range)` aggregates this symbol's upcoming events into one list sorted
 ascending by timestamp: earnings (with analyst estimates), ex-dividend and
@@ -1404,7 +1404,7 @@ Apple dethrones Nvidia as world's most valuable company, ending the chipmaker's 
 Average coverage: Bullish (+0.16)
 ```
 
-## Earnings Transcripts
+## Earnings transcripts
 
 Get earnings call transcripts:
 
@@ -1635,9 +1635,9 @@ Transcript for AAPL - QQ2 2026
 2011 Q2 - Q2 2011 Earnings Call
 ```
 
-## Caching Behavior
+## Caching behavior
 
-### In-Memory Cache
+### In-memory cache
 
 Caching is on by default with a 60-second TTL. Fetched data is stored in an `Arc<RwLock<...>>` cache inside the `Ticker`.
 
@@ -1678,7 +1678,7 @@ bounded: AAPL
 no_cache: AAPL
 ```
 
-### Quote Summary Modules
+### Quote summary modules
 
 ```rust capture-output
 #[tokio::main]
@@ -1710,7 +1710,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 price=true financial_data=true asset_profile=true key_stats=true
 ```
 
-### Chart Data
+### Chart data
 
 Charts are cached separately per `(interval, range)` combination:
 
@@ -1751,7 +1751,7 @@ hourly_1mo candles: 141
 daily_3mo candles: 62
 ```
 
-### Financials and Options
+### Financials and options
 
 Financials are cached per `(statement_type, frequency)` combination:
 
@@ -1841,7 +1841,7 @@ current == current_again: true
 future contracts: 0
 ```
 
-### News and Recommendations
+### News and recommendations
 
 These follow the same cache setting as the other accessors:
 
@@ -1875,9 +1875,9 @@ recommendations: 10
 recs == recs_again: true
 ```
 
-### Best Practices
+### Best practices
 
-!!! tip "Optimize Performance with Caching"
+!!! tip "Optimize performance with caching"
     - Reuse Ticker instances across multiple queries to benefit from caching
     - Request the data you need upfront, since accessing one quote module fetches them all anyway
     - Plan chart requests ahead, since each new `(interval, range)` pair triggers a new request
@@ -1904,7 +1904,7 @@ recs == recs_again: true
     }
     ```
 
-## Next Steps
+## Next steps
 
 - [Technical Indicators](indicators.md) - Access 44 indicators + candlestick patterns for analysis
 - [Backtesting](backtesting.md) - Test trading strategies against historical data

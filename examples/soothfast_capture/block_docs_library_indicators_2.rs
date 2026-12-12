@@ -3,7 +3,7 @@
 pub fn main() {
     use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
-    // Synthetic OHLC series — with live data: chart.close_prices() etc.
+    // Synthetic OHLC series; with live data: chart.close_prices() etc.
     let closes: Vec<f64> = (0..300)
         .map(|i| 100.0 + (i as f64 / 4.0).sin() * 8.0)
         .collect();
