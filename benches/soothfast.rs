@@ -1620,7 +1620,7 @@ ref_bench!(
     close().above(0.0)
 );
 ref_bench!(
-    ref_bench_gap_rate,
+    ref_bench_gap_pct,
     "finance_query::backtesting::refs::gap_rate",
     gap_rate().above(0.0)
 );
@@ -1663,7 +1663,7 @@ ref_bench!(
     price().above(0.0)
 );
 ref_bench!(
-    ref_bench_price_change_rate,
+    ref_bench_price_change_pct,
     "finance_query::backtesting::refs::price_change_rate",
     price_change_rate().above(0.0)
 );
