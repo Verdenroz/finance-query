@@ -1,8 +1,8 @@
 //! Wire contract for the typed REST *query* and *body* parameters.
 //!
 //! `format` moved from `Option<String>` to `Option<ValueFormat>` so the generated
-//! spec regains its `raw | pretty | both` constraint; these pin that the move
-//! changed nothing a client can observe. The rest cover enum spellings that an
+//! spec regains its `raw | pretty | both` constraint; these pin the spellings it
+//! accepts and that anything else is a 400. The rest cover enum spellings that an
 //! earlier `String` → enum refactor silently dropped (`60m`, `1wk`, `q`, `asc`).
 
 mod common;
@@ -16,6 +16,7 @@ use finance_query_server::params::{
     EdgarSearchQuery, FeedsQuery, IndicesQuery, MarketSummaryQuery, QuoteQuery, QuotesQuery,
     ScreenersQuery, SectorQuery,
 };
+use finance_query_server::rejections::json_rejections;
 
 use common::{from_query, get_status, post_status, query_route};
 
@@ -45,20 +46,16 @@ async fn format_accepts_every_spelling_it_accepted_as_a_string() {
 }
 
 #[tokio::test]
-async fn an_unrecognized_format_still_falls_back_instead_of_rejecting() {
-    // Before typing, an unknown value parsed to `None` and the handler used the
-    // default — a 200, not a 400. Turning that into a rejection would break clients.
-    let (status, _) = get_status(
-        query_route::<QuoteQuery>("/v2/quote/{symbol}"),
-        "/v2/quote/AAPL?format=bogus",
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-
-    let q: QuoteQuery = from_query("format=bogus")
-        .await
-        .expect("an unknown format is tolerated");
-    assert_eq!(q.format, None, "and resolves to the default");
+async fn an_unrecognized_format_is_a_400_naming_the_parameter_and_spellings() {
+    let app = query_route::<QuoteQuery>("/v2/quote/{symbol}")
+        .layer(axum::middleware::from_fn(json_rejections));
+    let (status, body) = get_status(app, "/v2/quote/AAPL?format=bogus").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let json: serde_json::Value = serde_json::from_str(&body).expect("json envelope");
+    assert_eq!(json["status"], 400);
+    let message = json["error"].as_str().expect("error string");
+    assert!(message.contains("format"), "{message}");
+    assert!(message.contains("raw, pretty or both"), "{message}");
 }
 
 #[tokio::test]
