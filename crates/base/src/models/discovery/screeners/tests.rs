@@ -443,3 +443,24 @@ fn dataframe_has_snake_case_value_and_category_columns() {
         1
     );
 }
+
+#[cfg(feature = "dataframe")]
+#[test]
+fn requested_columns_replace_quote_columns_of_the_same_name() {
+    let results: CustomScreenerResults<EquityField> = serde_json::from_value(json!({
+        "rows": [{
+            "quote": {
+                "symbol": "AAPL", "shortName": "Apple", "quoteType": "EQUITY", "exchange": "NMS",
+                "regularMarketPrice": {"raw": 1.0}, "regularMarketChange": {"raw": 0.0},
+                "regularMarketChangePercent": {"raw": 0.0}
+            },
+            "values": {"fiftyTwoWeekHigh": {"raw": 199.5}, "priceToBook": {"raw": 12.5}}
+        }],
+        "total": 1, "offset": 0, "size": 1, "skipped": 0
+    }))
+    .unwrap();
+    let df = results.to_dataframe().unwrap();
+    let value = |name: &str| df.column(name).unwrap().f64().unwrap().get(0);
+    assert_eq!(value("fifty_two_week_high"), Some(199.5));
+    assert_eq!(value("price_to_book"), Some(12.5));
+}

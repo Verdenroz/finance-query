@@ -123,28 +123,19 @@ impl<F: ScreenerField> CustomScreenerResults<F> {
     /// Converts the rows to a polars DataFrame.
     ///
     /// One row per match with the quote columns, then one snake_case `f64` column per
-    /// requested field and one `String` column per categorical field the rows carry. A column
-    /// whose name matches a quote column, such as `market_cap`, is left to the quote column.
+    /// requested field and one `String` column per categorical field the rows carry. A requested
+    /// field replaces a quote column of the same name, such as `market_cap`; a categorical
+    /// column that matches one, such as `exchange`, is left to the quote column.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use ::polars::prelude::*;
 
         let quotes: Vec<ScreenerQuote> = self.rows.iter().map(|r| r.quote.clone()).collect();
         let mut df = ScreenerQuote::vec_to_dataframe(&quotes)?;
-        let mut add = |name: String, column: Column| -> PolarsResult<()> {
-            if df.get_column_names().iter().any(|c| c.as_str() == name) {
-                return Ok(());
-            }
-            df.with_column(column.with_name(name.into()))?;
-            Ok(())
-        };
         for field in F::all() {
             let name = field.name();
             if self.rows.iter().any(|r| r.values.contains_key(name)) {
                 let values: Vec<Option<f64>> = self.rows.iter().map(|r| r.get(*field)).collect();
-                add(
-                    snake_case(name),
-                    Column::from(Series::new("".into(), values)),
-                )?;
+                df.with_column(Column::from(Series::new(snake_case(name).into(), values)))?;
             }
         }
         let names: std::collections::BTreeSet<&String> =
@@ -155,10 +146,11 @@ impl<F: ScreenerField> CustomScreenerResults<F> {
                 .iter()
                 .map(|r| r.categories.get(name).map(String::as_str))
                 .collect();
-            add(
-                snake_case(name),
-                Column::from(Series::new("".into(), values)),
-            )?;
+            let column = snake_case(name);
+            if df.get_column_names().iter().any(|c| c.as_str() == column) {
+                continue;
+            }
+            df.with_column(Column::from(Series::new(column.into(), values)))?;
         }
         Ok(df)
     }

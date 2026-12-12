@@ -280,7 +280,7 @@ The response nests each match as `rows[].quote` with the requested `columns` und
 
 ### DataFrames
 
-With the `dataframe` feature, `CustomScreenerResults::to_dataframe` returns the quote columns, then one `f64` column per requested field and one string column per categorical field. Value and category columns are snake_case, so `returnOnEquity` becomes `return_on_equity` and `peerGroup` becomes `peer_group`. A column that shares a name with a quote column, such as `market_cap` or `exchange`, is left to the quote column.
+With the `dataframe` feature, `CustomScreenerResults::to_dataframe` returns the quote columns, then one `f64` column per requested field and one string column per categorical field. Value and category columns are snake_case, so `returnOnEquity` becomes `return_on_equity` and `peerGroup` becomes `peer_group`. A requested field replaces a quote column of the same name, such as `market_cap`, and a category column named like a quote column, such as `exchange`, is left to the quote column.
 
 ## REST, GraphQL and MCP
 
