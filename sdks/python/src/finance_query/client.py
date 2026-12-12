@@ -1612,6 +1612,19 @@ class Client:
             into=list[models.GqlRiskFactor],
         )
 
+    def get_screener_fields(
+        self,
+        *,
+        quote_type: str | None = None,
+    ) -> models.GqlScreenerFields:
+        """List the fields a custom screener accepts"""
+        return self._transport.request(
+            "GET",
+            "/v2/screeners/fields",
+            query=query_of({"quoteType": quote_type}),
+            into=models.GqlScreenerFields,
+        )
+
     def get_screeners(
         self,
         screener: models.Screener,
@@ -1881,13 +1894,13 @@ class Client:
     def post_custom_screener(
         self,
         body: models.CustomScreenerRequest,
-    ) -> models.GqlScreenerResults:
+    ) -> models.GqlCustomScreenerResults:
         """Custom screener query"""
         return self._transport.request(
             "POST",
             "/v2/screeners/custom",
             json_body=to_wire(body),
-            into=models.GqlScreenerResults,
+            into=models.GqlCustomScreenerResults,
         )
 
     def search(
@@ -3432,6 +3445,19 @@ class AsyncClient:
             into=list[models.GqlRiskFactor],
         )
 
+    async def get_screener_fields(
+        self,
+        *,
+        quote_type: str | None = None,
+    ) -> models.GqlScreenerFields:
+        """List the fields a custom screener accepts"""
+        return await self._transport.request(
+            "GET",
+            "/v2/screeners/fields",
+            query=query_of({"quoteType": quote_type}),
+            into=models.GqlScreenerFields,
+        )
+
     async def get_screeners(
         self,
         screener: models.Screener,
@@ -3701,13 +3727,13 @@ class AsyncClient:
     async def post_custom_screener(
         self,
         body: models.CustomScreenerRequest,
-    ) -> models.GqlScreenerResults:
+    ) -> models.GqlCustomScreenerResults:
         """Custom screener query"""
         return await self._transport.request(
             "POST",
             "/v2/screeners/custom",
             json_body=to_wire(body),
-            into=models.GqlScreenerResults,
+            into=models.GqlCustomScreenerResults,
         )
 
     async def search(
