@@ -704,7 +704,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         if let Some(macd) = &indicators.macd
-            && let Some(line) = macd.macd
+            && let Some(line) = macd.line
         {
             println!("  MACD: {:.2}", line);
         }

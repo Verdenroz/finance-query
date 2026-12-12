@@ -84,8 +84,8 @@ fn backtest_error_to_gql(err: &BacktestError) -> Error {
         BacktestError::InvalidParameter { .. }
         | BacktestError::InvalidSpec { .. }
         | BacktestError::InsufficientData { .. }
-        | BacktestError::IndicatorError(_) => ("BAD_REQUEST", 400),
-        BacktestError::ChartError(_) => ("BAD_GATEWAY", 502),
+        | BacktestError::Indicator(_) => ("BAD_REQUEST", 400),
+        BacktestError::Chart(_) => ("BAD_GATEWAY", 502),
         _ => ("INTERNAL_ERROR", 500),
     };
 

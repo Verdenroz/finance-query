@@ -9,14 +9,13 @@
 //! but follows the same `{items, pageInfo: {hasNextPage, endCursor}}` shape.
 
 use finance_query::Interval;
-use finance_query::backtesting::{
-    BacktestConfig, BacktestResult, BollingerMeanReversion, DonchianBreakout, MacdSignal,
-    RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
-};
+use finance_query::backtesting::{BacktestConfig, BacktestResult, Strategy};
 use finance_query_server::graphql::types::backtest::{
-    BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE,
+    BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE, GqlBacktestConfig, GqlStrategy,
+    GqlStrategyParams,
 };
 use finance_query_server::services::backtest::{
+    build_config as build_server_config, build_prebuilt as build_server_prebuilt,
     needs_one_strategy, parse_spec, reject_strategy_knobs, simulate,
 };
 use rmcp::{ErrorData as McpError, model::CallToolResult};
@@ -29,91 +28,45 @@ use crate::tools::helpers::{parse_interval, parse_range};
 
 const VALID_STRATEGIES: &str = "sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout";
 
-/// Build the named prebuilt strategy as a trait object (the engine's
-/// `Strategy` trait already has `impl Strategy for Box<dyn Strategy>`).
 fn build_prebuilt(name: &str, p: &RunBacktestParams) -> Result<Box<dyn Strategy>, McpError> {
-    let strategy: Box<dyn Strategy> = match name {
-        "sma_crossover" => Box::new(SmaCrossover::new(
-            p.fast_period.unwrap_or(10) as usize,
-            p.slow_period.unwrap_or(20) as usize,
-        )),
-        "rsi_reversal" => {
-            let mut s = RsiReversal::new(p.period.unwrap_or(14) as usize);
-            if p.oversold.is_some() || p.overbought.is_some() {
-                s = s.with_thresholds(p.oversold.unwrap_or(30.0), p.overbought.unwrap_or(70.0));
-            }
-            Box::new(s)
-        }
-        "macd_signal" => Box::new(MacdSignal::new(
-            p.fast_period.unwrap_or(12) as usize,
-            p.slow_period.unwrap_or(26) as usize,
-            p.signal_period.unwrap_or(9) as usize,
-        )),
-        "bollinger_mean_reversion" => {
-            let mut s = BollingerMeanReversion::new(
-                p.period.unwrap_or(20) as usize,
-                p.std_dev.unwrap_or(2.0),
-            );
-            if let Some(em) = p.exit_at_middle {
-                s = s.exit_at_middle(em);
-            }
-            Box::new(s)
-        }
-        "supertrend_follow" => Box::new(SuperTrendFollow::new(
-            p.period.unwrap_or(10) as usize,
-            p.multiplier.unwrap_or(3.0),
-        )),
-        "donchian_breakout" => {
-            let mut s = DonchianBreakout::new(p.period.unwrap_or(20) as usize);
-            if let Some(em) = p.exit_at_middle {
-                s = s.exit_at_middle(em);
-            }
-            Box::new(s)
-        }
-        other => {
-            return Err(invalid_params(format!(
-                "Unknown strategy '{other}'. Valid strategies: {VALID_STRATEGIES}"
-            )));
-        }
+    let id = GqlStrategy::from_id(name).ok_or_else(|| {
+        invalid_params(format!(
+            "Unknown strategy '{name}'. Valid strategies: {VALID_STRATEGIES}"
+        ))
+    })?;
+    let params = GqlStrategyParams {
+        fast_period: p.fast_period,
+        slow_period: p.slow_period,
+        period: p.period,
+        signal_period: p.signal_period,
+        std_dev: p.std_dev,
+        multiplier: p.multiplier,
+        oversold: p.oversold,
+        overbought: p.overbought,
+        exit_at_middle: p.exit_at_middle,
     };
-    Ok(strategy)
+    Ok(build_server_prebuilt(id, &params))
 }
 
-/// Build the `BacktestConfig`. Every knob defaults to the library's own
-/// `BacktestConfig::default()` value, except `bars_per_year`, which follows the
-/// requested interval so annualized metrics and financing costs match the bar
-/// size rather than assuming daily bars.
 fn build_config(
     p: &RunBacktestParams,
     interval: Interval,
     default_short: bool,
 ) -> Result<BacktestConfig, McpError> {
-    let mut builder = BacktestConfig::builder()
-        .bars_per_year(interval.bars_per_year())
-        .initial_capital(p.initial_capital.unwrap_or(10_000.0))
-        .commission_rate(p.commission_rate.unwrap_or(0.001))
-        .slippage_rate(p.slippage_rate.unwrap_or(0.001))
-        .position_size_fraction(p.position_size_fraction.unwrap_or(1.0))
-        .allow_short(p.allow_short.unwrap_or(default_short));
-    if let Some(pct) = p.stop_loss_rate {
-        builder = builder.stop_loss_rate(pct);
-    }
-    if let Some(pct) = p.take_profit_rate {
-        builder = builder.take_profit_rate(pct);
-    }
-    if let Some(leverage) = p.max_leverage {
-        builder = builder.max_leverage(leverage);
-    }
-    if let Some(pct) = p.maintenance_margin_rate {
-        builder = builder.maintenance_margin_rate(pct);
-    }
-    if let Some(rate) = p.short_borrow_rate {
-        builder = builder.short_borrow_rate(rate);
-    }
-    if let Some(rate) = p.margin_interest_rate {
-        builder = builder.margin_interest_rate(rate);
-    }
-    builder.build().map_err(lib_err)
+    let config = GqlBacktestConfig {
+        initial_capital: p.initial_capital,
+        commission_rate: p.commission_rate,
+        slippage_rate: p.slippage_rate,
+        position_size_fraction: p.position_size_fraction,
+        allow_short: p.allow_short.or(default_short.then_some(true)),
+        stop_loss_rate: p.stop_loss_rate,
+        take_profit_rate: p.take_profit_rate,
+        max_leverage: p.max_leverage,
+        maintenance_margin_rate: p.maintenance_margin_rate,
+        short_borrow_rate: p.short_borrow_rate,
+        margin_interest_rate: p.margin_interest_rate,
+    };
+    build_server_config(&config, interval).map_err(lib_err)
 }
 
 fn strategy_knobs(p: &RunBacktestParams) -> Vec<&'static str> {
@@ -184,7 +137,7 @@ fn paginate<T: Serialize>(
 fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json::Value {
     serde_json::json!({
         "symbol": result.symbol,
-        "strategy": result.strategy_name,
+        "strategyName": result.strategy_name,
         "startTimestamp": result.start_timestamp,
         "endTimestamp": result.end_timestamp,
         "initialCapital": result.initial_capital,

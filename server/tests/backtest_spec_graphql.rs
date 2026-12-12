@@ -35,7 +35,7 @@ fn rejection(response: &async_graphql::Response) -> (i64, &str) {
 
 #[tokio::test]
 async fn naming_both_strategy_and_spec_is_a_bad_request() {
-    let query = r#"{ backtest(symbol: "AAPL", strategy: SMA_CROSSOVER, spec: {entry: {above: ["close", 1]}, exit: {stopLoss: 0.05}}) { symbol } }"#;
+    let query = r#"{ backtest(symbol: "AAPL", strategy: {id: SMA_CROSSOVER}, spec: {entry: {above: ["close", 1]}, exit: {stopLoss: 0.05}}) { symbol } }"#;
     let response = run(query).await;
     let (status, message) = rejection(&response);
     assert_eq!(status, 400);

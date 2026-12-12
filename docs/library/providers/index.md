@@ -335,7 +335,7 @@ With the `indicators` / `risk` features, every chart-capable handle also exposes
 | `.indicator(Indicator, interval, range)` | `indicators` | `IndicatorResult` |
 | `.risk(interval, range)` | `risk` | `RiskSummary` |
 
-`CryptoCoin` takes a leading `vs_currency` argument on all three (e.g. `coin.indicator(Indicator::Rsi(14), "USD", interval, range)`), matching its `chart()`.
+`CryptoCoin` takes a leading `vs_currency` argument on all three (e.g. `coin.indicator(Indicator::rsi(14), "USD", interval, range)`), matching its `chart()`.
 
 `risk()` annualizes with the handle's asset-class trading calendar: 252 days for exchange-traded (index/futures/commodity), ~260 for forex, 365 for crypto (24/7). Intraday intervals scale by session length, so Sharpe/Sortino/Calmar are correct across asset classes and intervals. `beta` is always `None` on domain handles (no benchmark is fetched).
 

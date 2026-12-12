@@ -21,11 +21,11 @@ fn doc_block_line_28() {
     }
 }
 
-// line 60: compile-only (no_run)
+// line 61: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_60() {
+fn doc_block_line_61() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -41,11 +41,11 @@ fn doc_block_line_60() {
     }
 }
 
-// line 80: compile-only (no_run)
+// line 81: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_80() {
+fn doc_block_line_81() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -54,7 +54,7 @@ fn doc_block_line_80() {
         let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
         // Calculate indicators with custom periods
-        let sma_15 = chart.sma(15);           // Custom period: 15
+        let sma_15 = chart.sma(15)?;           // Custom period: 15
         let rsi_21 = chart.rsi(21)?;          // Custom period: 21
         let macd = chart.macd(12, 26, 9)?;    // Custom MACD parameters
 
@@ -69,11 +69,64 @@ fn doc_block_line_80() {
     }
 }
 
-// line 446: compile-only (no_run)
+// line 109: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_446() {
+fn doc_block_line_109() {
+    use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+    use finance_query::{Interval, Ticker, TimeRange};
+
+    struct HighLowRange;
+
+    impl CustomIndicator for HighLowRange {
+        fn key(&self) -> String {
+            "high_low_range".to_string()
+        }
+
+        fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+            let range = input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>();
+            Ok(range.into())
+        }
+    }
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let ticker = Ticker::new("AAPL").await?;
+        let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
+        let output = chart.custom(&HighLowRange)?;
+        println!("{:?}", output.primary().and_then(|series| series.last()));
+        Ok(())
+    }
+}
+
+// line 140: compile-only (no_run)
+#[cfg(feature = "indicators")]
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_140() {
+    use finance_query::indicators::{Indicator, IndicatorResult};
+    use finance_query::{Interval, Ticker, TimeRange};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let ticker = Ticker::new("AAPL").await?;
+        let result = ticker
+            .indicator(Indicator::macd(12, 26, 9), Interval::OneDay, TimeRange::ThreeMonths)
+            .await?;
+
+        if let IndicatorResult::Macd(macd) = result {
+            println!("{:?}", macd.histogram.last());
+        }
+        Ok(())
+    }
+}
+
+// line 512: compile-only (no_run)
+#[cfg(feature = "indicators")]
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_512() {
     use finance_query::indicators::PatternSentiment;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -104,11 +157,11 @@ fn doc_block_line_446() {
     }
 }
 
-// line 481: compile-only (no_run)
+// line 547: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_481() {
+fn doc_block_line_547() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -133,7 +186,7 @@ fn doc_block_line_481() {
 
         // MACD (compound - MacdData struct)
         if let Some(macd) = indicators.macd {
-            if let Some(line) = macd.macd {
+            if let Some(line) = macd.line {
                 println!("MACD Line: {:.4}", line);
             }
             if let Some(signal) = macd.signal {
@@ -169,10 +222,10 @@ fn doc_block_line_481() {
 
         // Aroon (AroonData struct)
         if let Some(aroon) = indicators.aroon {
-            if let Some(up) = aroon.aroon_up {
+            if let Some(up) = aroon.up {
                 println!("Aroon Up: {:.2}", up);
             }
-            if let Some(down) = aroon.aroon_down {
+            if let Some(down) = aroon.down {
                 println!("Aroon Down: {:.2}", down);
             }
         }
@@ -190,11 +243,11 @@ fn doc_block_line_481() {
     }
 }
 
-// line 567: compile-only (no_run)
+// line 633: compile-only (no_run)
 #[cfg(feature = "dataframe")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_567() {
+fn doc_block_line_633() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -211,11 +264,11 @@ fn doc_block_line_567() {
     }
 }
 
-// line 588: compile-only (no_run)
+// line 654: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_588() {
+fn doc_block_line_654() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -234,11 +287,11 @@ fn doc_block_line_588() {
     }
 }
 
-// line 611: compile-only (no_run)
+// line 677: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_611() {
+fn doc_block_line_677() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -257,11 +310,11 @@ fn doc_block_line_611() {
     }
 }
 
-// line 632: compile-only (no_run)
+// line 698: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_632() {
+fn doc_block_line_698() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -280,11 +333,11 @@ fn doc_block_line_632() {
     }
 }
 
-// line 653: compile-only (no_run)
+// line 719: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_653() {
+fn doc_block_line_719() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -293,7 +346,7 @@ fn doc_block_line_653() {
         let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
         if let Some(macd) = indicators.macd
-            && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+            && let (Some(line), Some(signal)) = (macd.line, macd.signal)
         {
             if line > signal {
                 println!("Bullish MACD crossover");
@@ -305,11 +358,11 @@ fn doc_block_line_653() {
     }
 }
 
-// line 689: compile-only (no_run)
+// line 755: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_689() {
+fn doc_block_line_755() {
         use finance_query::{Interval, Ticker, TimeRange};
 
         #[tokio::main]
@@ -323,18 +376,17 @@ fn doc_block_line_689() {
             {
                 // Oversold - check other indicators from same result
                 if let Some(macd) = &indicators.macd
-                    && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+                    && let (Some(line), Some(signal)) = (macd.line, macd.signal)
                     && line > signal
                 {
                     println!("Potential buy: RSI oversold + MACD bullish");
                 }
             }
 
-            // Less efficient: Multiple calls recalculate all indicators
+            // Repeated calls hit the cache, but each one clones the whole summary
             let rsi_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
             if let Some(rsi) = rsi_result.rsi_14 { /* ... */ }
             let macd_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
-            // Still wastes CPU recalculating all indicators
             Ok(())
         }
 }

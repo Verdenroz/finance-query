@@ -16,30 +16,69 @@
 //! let overbought = rsi_ref.above(70.0);
 //!
 //! // Compose conditions
-//! let entry = rsi(14).crosses_below(30.0).and(price().above_ref(sma(200)));
+//! let entry = rsi(14).crosses_below(30.0).and(price().above(sma(200)));
 //! ```
 
-// The fluent constructors (sma(), rsi(), ...) are the public surface; the ref
-// structs they return carry undocumented fields on purpose.
-#[allow(missing_docs)]
-mod ichimoku;
-#[allow(missing_docs)]
-mod moving_averages;
-#[allow(missing_docs)]
-mod oscillators;
-#[allow(missing_docs)]
-mod power;
-#[allow(missing_docs)]
-mod trend;
-#[allow(missing_docs)]
-mod volatility;
-#[allow(missing_docs)]
-mod volume;
+/// Declares a reference to one output of a built-in indicator. The key comes
+/// from [`Indicator::keys`], so the ref and the engine cannot disagree on it.
+macro_rules! indicator_ref {
+    ($(#[$meta:meta])* $name:ident($($field:ident: $ty:ty),*) = $ctor:ident[$output:expr];) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone)]
+        pub struct $name {
+            $($field: $ty,)*
+            key: String,
+        }
+
+        impl $name {
+            pub(crate) fn new($($field: $ty),*) -> Self {
+                let key = Indicator::$ctor($($field),*).key($output).unwrap_or_default();
+                Self { $($field,)* key }
+            }
+
+            $(
+                #[doc = concat!("The `", stringify!($field), "` the reference was built with.")]
+                pub fn $field(&self) -> $ty {
+                    self.$field
+                }
+            )*
+        }
+
+        impl IndicatorRef for $name {
+            fn key(&self) -> &str {
+                &self.key
+            }
+
+            fn required_indicators(&self) -> Vec<Indicator> {
+                vec![Indicator::$ctor($(self.$field),*)]
+            }
+
+            fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+                visit(self.key());
+            }
+
+            fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+                ctx.indicator(self.key())
+            }
+
+            fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+                ctx.indicator_prev(self.key())
+            }
+        }
+    };
+}
 
 mod combinators;
 mod custom;
 mod htf;
+mod ichimoku;
+mod moving_averages;
+mod oscillators;
+mod power;
 mod price;
+mod trend;
+mod volatility;
+mod volume;
 
 pub use combinators::*;
 pub use custom::*;
@@ -55,7 +94,7 @@ pub use volume::*;
 
 use finance_query_types::indicators::Indicator;
 
-use super::indicator::SeriesSpec;
+use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
 
 /// A reference to a value that can be compared in conditions.
@@ -70,7 +109,8 @@ use super::strategy::StrategyContext;
 ///
 /// Use [`custom()`] or [`indicator()`] to add a series the built-in
 /// references do not cover. The engine computes it once per run. Implement
-/// this trait directly only to wrap a built-in indicator under your own key.
+/// this trait directly only for a series the engine does not compute; use
+/// [`aliased()`] to read a built-in indicator under your own key.
 ///
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
@@ -81,22 +121,34 @@ use super::strategy::StrategyContext;
 /// let wide = spread.above(2.0);
 /// ```
 pub trait IndicatorRef: Clone + Send + Sync + 'static {
-    /// Unique key for storing computed values in the context.
+    /// Key the reference reads its values under.
     ///
-    /// This key is used to look up pre-computed indicator values
-    /// in the `StrategyContext::indicators` map.
+    /// A reference that reads a series from the engine must return one of the
+    /// keys of its required indicators ([`Indicator::keys`]) or the key of one
+    /// of its custom series. The run fails before the first bar otherwise. Use
+    /// [`aliased`] to read a built-in indicator under a name of your choosing.
     fn key(&self) -> &str;
 
-    /// Required indicators to compute this reference.
+    /// Built-in indicators the backtest engine pre-computes before the
+    /// strategy runs. Each is stored under its [`Indicator::keys`].
+    fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Calls `visit` with each key this reference reads from the engine's
+    /// series map.
     ///
-    /// Returns a list of (key, Indicator) pairs that must be
-    /// pre-computed by the backtest engine before the strategy runs.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    /// Defaults to [`key`](Self::key) when the reference requires an indicator
+    /// or custom series, and to nothing for references that read candles
+    /// directly. The engine checks each one exists before the run.
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        if !self.required_indicators().is_empty() || !self.custom_indicators().is_empty() {
+            visit(self.key());
+        }
+    }
 
     /// Custom indicator series this reference reads.
     ///
     /// Defaults to none. List a series after any series it is derived from.
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
         Vec::new()
     }
 
@@ -109,13 +161,13 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
         let built_in = self
             .required_indicators()
             .iter()
-            .map(|(_, indicator)| indicator.warmup_bars())
+            .map(Indicator::warmup_bars)
             .max()
             .unwrap_or(0);
         let custom = self
             .custom_indicators()
             .iter()
-            .map(SeriesSpec::warmup_bars)
+            .map(CustomSeries::warmup_bars)
             .max()
             .unwrap_or(0);
         built_in.max(custom)
@@ -144,108 +196,66 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
 /// let cond3 = rsi(14).crosses_above(30.0);
 /// let cond4 = rsi(14).crosses_below(70.0);
 /// let cond5 = rsi(14).between(30.0, 70.0);
-/// let cond6 = sma(10).above_ref(sma(20));
-/// let cond7 = sma(10).crosses_above_ref(sma(20));
+/// let cond6 = sma(10).above(sma(20));
+/// let cond7 = sma(10).crosses_above(sma(20));
 /// ```
 pub trait IndicatorRefExt: IndicatorRef + Sized {
-    /// Create a condition that checks if this indicator is above a threshold.
+    /// Create a condition that checks if this indicator is above another
+    /// reference or an `f64` threshold.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let overbought = rsi(14).above(70.0);
+    /// let uptrend = price().above(sma(200));
     /// ```
-    fn above(self, threshold: f64) -> super::condition::Above<Self> {
-        super::condition::Above::new(self, threshold)
+    fn above<O: IntoRef>(self, other: O) -> super::condition::Above<Self, O::Ref> {
+        super::condition::Above::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator is above another indicator.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let uptrend = price().above_ref(sma(200));
-    /// ```
-    fn above_ref<R: IndicatorRef>(self, other: R) -> super::condition::AboveRef<Self, R> {
-        super::condition::AboveRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator is below a threshold.
+    /// Create a condition that checks if this indicator is below another
+    /// reference or an `f64` threshold.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let oversold = rsi(14).below(30.0);
+    /// let downtrend = price().below(sma(200));
     /// ```
-    fn below(self, threshold: f64) -> super::condition::Below<Self> {
-        super::condition::Below::new(self, threshold)
+    fn below<O: IntoRef>(self, other: O) -> super::condition::Below<Self, O::Ref> {
+        super::condition::Below::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator is below another indicator.
+    /// Create a condition that checks if this indicator crosses above another
+    /// reference or an `f64` threshold.
     ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let downtrend = price().below_ref(sma(200));
-    /// ```
-    fn below_ref<R: IndicatorRef>(self, other: R) -> super::condition::BelowRef<Self, R> {
-        super::condition::BelowRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator crosses above a threshold.
-    ///
-    /// A crossover occurs when the previous value was at or below the threshold
-    /// and the current value is above it.
+    /// A crossover occurs when the previous value was at or below the other
+    /// side and the current value is above it.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let rsi_exit_oversold = rsi(14).crosses_above(30.0);
+    /// let golden_cross = sma(50).crosses_above(sma(200));
     /// ```
-    fn crosses_above(self, threshold: f64) -> super::condition::CrossesAbove<Self> {
-        super::condition::CrossesAbove::new(self, threshold)
+    fn crosses_above<O: IntoRef>(self, other: O) -> super::condition::CrossesAbove<Self, O::Ref> {
+        super::condition::CrossesAbove::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator crosses above another indicator.
+    /// Create a condition that checks if this indicator crosses below another
+    /// reference or an `f64` threshold.
     ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let golden_cross = sma(50).crosses_above_ref(sma(200));
-    /// ```
-    fn crosses_above_ref<R: IndicatorRef>(
-        self,
-        other: R,
-    ) -> super::condition::CrossesAboveRef<Self, R> {
-        super::condition::CrossesAboveRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator crosses below a threshold.
-    ///
-    /// A crossover occurs when the previous value was at or above the threshold
-    /// and the current value is below it.
+    /// A crossover occurs when the previous value was at or above the other
+    /// side and the current value is below it.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let rsi_enter_overbought = rsi(14).crosses_below(70.0);
+    /// let death_cross = sma(50).crosses_below(sma(200));
     /// ```
-    fn crosses_below(self, threshold: f64) -> super::condition::CrossesBelow<Self> {
-        super::condition::CrossesBelow::new(self, threshold)
-    }
-
-    /// Create a condition that checks if this indicator crosses below another indicator.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let death_cross = sma(50).crosses_below_ref(sma(200));
-    /// ```
-    fn crosses_below_ref<R: IndicatorRef>(
-        self,
-        other: R,
-    ) -> super::condition::CrossesBelowRef<Self, R> {
-        super::condition::CrossesBelowRef::new(self, other)
+    fn crosses_below<O: IntoRef>(self, other: O) -> super::condition::CrossesBelow<Self, O::Ref> {
+        super::condition::CrossesBelow::new(self, other)
     }
 
     /// Create a condition that checks if this indicator is between two thresholds.
@@ -334,7 +344,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let rising = sma(20).above_ref(sma(20).lag(5));
+    /// let rising = sma(20).above(sma(20).lag(5));
     /// ```
     fn lag(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Lag, n)
@@ -345,7 +355,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let breakout = close().above_ref(close().lag(1).highest(20));
+    /// let breakout = close().above(close().lag(1).highest(20));
     /// ```
     fn highest(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Highest, n)
@@ -356,7 +366,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let breakdown = close().below_ref(close().lag(1).lowest(20));
+    /// let breakdown = close().below(close().lag(1).lowest(20));
     /// ```
     fn lowest(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Lowest, n)
