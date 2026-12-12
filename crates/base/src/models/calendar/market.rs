@@ -8,6 +8,19 @@
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use crate::models::quote::MarketState;
+use crate::models::wire_enum::wire_enum;
+
+wire_enum! {
+    /// How a market holiday changes the trading day.
+    HolidayStatus, unknown = "UNKNOWN" {
+        /// The exchange is closed all day.
+        Closed => "CLOSED" / "closed",
+        /// The exchange closes early.
+        EarlyClose => "EARLY_CLOSE" / "early_close",
+    }
+}
+
 /// Which market-wide calendar to fetch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -130,15 +143,20 @@ pub enum CalendarDetail {
         /// Split ratio denominator (old shares).
         denominator: Option<f64>,
     },
-    /// A market holiday or early close.
+    /// A market holiday or early close, or a live market status snapshot.
+    ///
+    /// [`CalendarKind::MarketHoliday`] entries set `status`;
+    /// [`CalendarKind::MarketStatus`] entries set `market_state`.
     #[non_exhaustive]
     MarketHoliday {
-        /// Holiday name (e.g. `"Thanksgiving"`).
+        /// Holiday name (e.g. `"Thanksgiving"`), or the market's name for a status snapshot.
         name: Option<String>,
         /// Exchange the holiday applies to (e.g. `"NYSE"`).
         exchange: Option<String>,
-        /// Status (e.g. `"closed"`, `"early-close"`).
-        status: Option<String>,
+        /// Whether the holiday closes the exchange all day or early.
+        status: Option<HolidayStatus>,
+        /// The session the market is in now, for a status snapshot.
+        market_state: Option<MarketState>,
         /// Open time, when the exchange opens late or closes early.
         open: Option<String>,
         /// Close time, when the exchange closes early.
@@ -234,6 +252,7 @@ impl CalendarDetail {
             name: None,
             exchange: None,
             status: None,
+            market_state: None,
             open: None,
             close: None,
         }
@@ -373,7 +392,20 @@ impl MarketCalendarEntry {
                 payload_column!(entries, detail, CalendarDetail, numerator: f64, Split),
                 payload_column!(entries, detail, CalendarDetail, denominator: f64, Split),
                 payload_column!(entries, detail, CalendarDetail, name: String, MarketHoliday),
-                payload_column!(entries, detail, CalendarDetail, status: String, MarketHoliday),
+                crate::__dataframe::enum_column(
+                    "status".into(),
+                    entries.iter().map(|e| match &e.detail {
+                        CalendarDetail::MarketHoliday { status, .. } => status.as_ref(),
+                        _ => None,
+                    }),
+                )?,
+                crate::__dataframe::enum_column(
+                    "market_state".into(),
+                    entries.iter().map(|e| match &e.detail {
+                        CalendarDetail::MarketHoliday { market_state, .. } => market_state.as_ref(),
+                        _ => None,
+                    }),
+                )?,
                 payload_column!(entries, detail, CalendarDetail, open: String, MarketHoliday),
                 payload_column!(entries, detail, CalendarDetail, close: String, MarketHoliday),
                 payload_column!(entries, detail, CalendarDetail, event: String, Economic),
@@ -426,5 +458,17 @@ mod tests {
         };
         assert_eq!((eps, time.as_deref()), (Some(1.62), Some("amc")));
         assert_eq!((company, market_cap), (None, None));
+    }
+
+    #[test]
+    fn holiday_status_reads_upstream_spellings_and_writes_the_canonical_one() {
+        let read = |s: &str| serde_json::from_value::<HolidayStatus>(s.into()).unwrap();
+        assert_eq!(read("closed"), HolidayStatus::Closed);
+        assert_eq!(read("early-close"), HolidayStatus::EarlyClose);
+        assert_eq!(read("half-day"), HolidayStatus::Unknown);
+        assert_eq!(
+            serde_json::to_value(HolidayStatus::EarlyClose).unwrap(),
+            "EARLY_CLOSE"
+        );
     }
 }

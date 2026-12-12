@@ -9,7 +9,9 @@ use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
 use crate::kit::common::date_range::parse_date_range;
-use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
+use crate::models::calendar::market::{
+    CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
+};
 use crate::providers::Operation;
 
 #[doc(hidden)]
@@ -52,24 +54,23 @@ impl ProviderAdapter for LocalMarketCalendarProvider {
 }
 
 fn holidays_in_range(start: NaiveDate, end: NaiveDate) -> Vec<MarketCalendarEntry> {
-    let mut entries: Vec<MarketCalendarEntry> =
-        (start.year()..=end.year())
-            .flat_map(|year| {
-                let (full, early) = year_calendar(year);
-                full.into_iter()
-                    .map(|(date, name)| holiday_entry(date, name, "closed", None))
-                    .chain(early.into_iter().map(|(date, name)| {
-                        holiday_entry(date, name, "early-close", Some("13:00"))
-                    }))
-            })
-            .filter(|entry| {
-                entry
-                    .date
-                    .as_deref()
-                    .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-                    .is_some_and(|d| d >= start && d <= end)
-            })
-            .collect();
+    let mut entries: Vec<MarketCalendarEntry> = (start.year()..=end.year())
+        .flat_map(|year| {
+            let (full, early) = year_calendar(year);
+            full.into_iter()
+                .map(|(date, name)| holiday_entry(date, name, HolidayStatus::Closed, None))
+                .chain(early.into_iter().map(|(date, name)| {
+                    holiday_entry(date, name, HolidayStatus::EarlyClose, Some("13:00"))
+                }))
+        })
+        .filter(|entry| {
+            entry
+                .date
+                .as_deref()
+                .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+                .is_some_and(|d| d >= start && d <= end)
+        })
+        .collect();
     entries.sort_by(|a, b| a.date.cmp(&b.date));
     entries
 }
@@ -77,7 +78,7 @@ fn holidays_in_range(start: NaiveDate, end: NaiveDate) -> Vec<MarketCalendarEntr
 fn holiday_entry(
     date: NaiveDate,
     name: &'static str,
-    status: &'static str,
+    status: HolidayStatus,
     close: Option<&'static str>,
 ) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
@@ -86,7 +87,8 @@ fn holiday_entry(
         CalendarDetail::MarketHoliday {
             name: Some(name.to_string()),
             exchange: Some("NYSE".to_string()),
-            status: Some(status.to_string()),
+            status: Some(status),
+            market_state: None,
             open: None,
             close: close.map(str::to_string),
         },
@@ -267,7 +269,7 @@ mod tests {
         match &entries[0].detail {
             CalendarDetail::MarketHoliday { name, status, .. } => {
                 assert_eq!(name.as_deref(), Some("New Year's Day"));
-                assert_eq!(status.as_deref(), Some("closed"));
+                assert_eq!(*status, Some(HolidayStatus::Closed));
             }
             other => panic!("expected MarketHoliday detail, got {other:?}"),
         }

@@ -68,12 +68,15 @@ fn market_entry_frame() {
         columns(&df)[..4],
         ["symbol:str", "date:date", "event_type:enum", "eps:f64"]
     );
-    assert_eq!(df.width(), 38);
+    assert_eq!(df.width(), 39);
     assert_eq!(df.height(), 2);
+    let cols = columns(&df);
+    assert!(cols.contains(&"status:enum".to_string()));
+    assert!(cols.contains(&"market_state:enum".to_string()));
     assert_eq!(df.column("date").unwrap().null_count(), 1);
 
     let empty = MarketCalendarEntry::vec_to_dataframe(&[]).unwrap();
-    assert_eq!((empty.height(), empty.width()), (0, 38));
+    assert_eq!((empty.height(), empty.width()), (0, 39));
 }
 
 #[test]

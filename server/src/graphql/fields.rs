@@ -408,7 +408,7 @@ pub const MARKET_CALENDAR_DETAIL_UNION_SELECTION: &str = "{ \
     ... on GqlMarketIpoDetail { company exchange actions shares priceRange marketCap } \
     ... on GqlMarketDividendDetail { dividend adjDividend recordDate paymentDate declarationDate } \
     ... on GqlMarketSplitDetail { numerator denominator } \
-    ... on GqlMarketHolidayDetail { name exchange status open close } \
+    ... on GqlMarketHolidayDetail { name exchange status marketState open close } \
     ... on GqlMarketEconomicDetail { event country actual previous estimate change changePercent impact } \
     ... on GqlMarketUnknownDetail { raw } \
 }";

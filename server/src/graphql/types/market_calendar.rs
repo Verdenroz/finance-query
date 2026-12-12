@@ -83,8 +83,7 @@ pub struct GqlMarketSplitDetail {
     pub denominator: Option<f64>,
 }
 
-/// Also used for `MarketStatus` entries — providers report exchange
-/// open/closed status through this same shape (`status` carries "open"/"closed").
+/// Also used for `MarketStatus` entries, which set `marketState` instead of `status`.
 #[derive(SimpleObject, Debug, Clone, serde::Serialize)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +91,7 @@ pub struct GqlMarketHolidayDetail {
     pub name: Option<String>,
     pub exchange: Option<String>,
     pub status: Option<String>,
+    pub market_state: Option<String>,
     pub open: Option<String>,
     pub close: Option<String>,
 }
@@ -203,13 +203,15 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 name,
                 exchange,
                 status,
+                market_state,
                 open,
                 close,
                 ..
             } => GqlMarketCalendarDetail::MarketHoliday(GqlMarketHolidayDetail {
                 name,
                 exchange,
-                status,
+                status: status.map(|s| s.to_string()),
+                market_state: market_state.map(|s| s.to_string()),
                 open,
                 close,
             }),
