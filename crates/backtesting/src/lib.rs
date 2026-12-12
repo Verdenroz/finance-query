@@ -135,7 +135,7 @@ pub mod strategy;
 pub mod walk_forward;
 
 // Re-export main types
-pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing};
+pub use config::{BacktestConfig, BacktestConfigBuilder, CommissionFn, PositionSizing};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
 pub use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
