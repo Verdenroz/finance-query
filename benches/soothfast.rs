@@ -631,6 +631,16 @@ fn ind_parabolic_sar(s: &Series) {
     setup = series_1000,
     covers = "finance_query::indicators::elder_ray"
 )]
+fn ind_bull_bear_power(s: &Series) {
+    let (_, highs, lows, closes, _) = s;
+    keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
+}
+
+#[bench(
+    group = "indicators",
+    setup = series_1000,
+    covers = "finance_query::indicators::elder_ray"
+)]
 fn ind_elder_ray(s: &Series) {
     let (_, highs, lows, closes, _) = s;
     keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
@@ -1379,9 +1389,19 @@ ref_bench!(
     ref_balance_of_power(None).above(0.0)
 );
 ref_bench!(
+    ref_bench_bear_power,
+    "finance_query::backtesting::refs::elder_bear_power",
+    ref_elder_bear_power(13).above(0.0)
+);
+ref_bench!(
     ref_bench_bollinger,
     "finance_query::backtesting::refs::bollinger_bands",
     ref_bollinger(20, 2.0).middle().above(0.0)
+);
+ref_bench!(
+    ref_bench_bull_power,
+    "finance_query::backtesting::refs::elder_bull_power",
+    ref_elder_bull_power(13).above(0.0)
 );
 ref_bench!(
     ref_bench_cci,
