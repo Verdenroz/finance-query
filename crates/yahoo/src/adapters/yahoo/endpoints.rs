@@ -131,8 +131,8 @@ pub mod builders {
         format!(
             "{}/v1/finance/screener/predefined/saved?count={}&start={}&formatted=true&scrIds={}",
             YAHOO_FINANCE_QUERY1,
-            options.count,
-            options.offset,
+            options.get_count(),
+            options.get_offset(),
             screener.as_scr_id()
         )
     }

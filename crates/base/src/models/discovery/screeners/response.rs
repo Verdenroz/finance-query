@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// }
 /// ```
 ///
-/// This removes Yahoo Finance's nested wrapper structure and internal metadata.
+/// One page of a predefined screener: the quotes, the screener's description and the match total.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

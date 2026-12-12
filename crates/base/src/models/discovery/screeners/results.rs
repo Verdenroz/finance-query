@@ -81,7 +81,7 @@ pub struct CustomScreenerResults<F: ScreenerField> {
     pub offset: u32,
     /// Records on this page, including skipped ones.
     pub size: u32,
-    /// Records dropped because they carried no symbol.
+    /// Records dropped because they carried no symbol or failed to decode.
     pub skipped: u32,
 }
 
