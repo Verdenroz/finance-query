@@ -283,4 +283,29 @@ mod tests {
         let addr: SocketAddr = "[::1]:54321".parse().expect("parses");
         assert_eq!(reachable_url(addr), "http://[::1]:54321");
     }
+
+    #[tokio::test]
+    async fn an_unknown_v2_route_is_a_json_404() {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+
+        let app = Router::new().nest(
+            "/v2",
+            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
+        );
+        let res = app
+            .oneshot(
+                Request::get("/v2/nope")
+                    .body(Body::empty())
+                    .expect("request builds"),
+            )
+            .await
+            .expect("router responds");
+        assert_eq!(res.status(), 404);
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .expect("body reads");
+        let json: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(json["status"], 404);
+    }
 }

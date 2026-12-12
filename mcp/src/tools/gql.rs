@@ -537,38 +537,34 @@ pub fn build_union_selection(
 
 /// Map `async_graphql::Response::errors` to an `McpError`.
 ///
-/// When *any* error in the list carries a `status` extension (set by
-/// `finance_error_to_gql`), we map it to `McpError::internal_error`
-/// (message passthrough), matching today's `finance_err` behaviour.
+/// An error with a `status` extension (set by `to_gql_error` and the resolver
+/// helpers) is a caller mistake when the status is 400 and an internal error
+/// otherwise, message passthrough either way.
 ///
 /// Errors without a `status` extension (pure GraphQL-layer: parse failure,
 /// unknown field, depth/complexity limit exceeded) are mapped to
 /// `McpError::invalid_params`.
 pub fn gql_errors_to_mcp(errors: &[async_graphql::ServerError]) -> McpError {
-    // Check if any error has a `status` extension (library-level error).
-    let has_status = errors.iter().any(|e| {
-        e.extensions
-            .as_ref()
-            .and_then(|ext| ext.get("status"))
-            .is_some()
-    });
+    let statuses: Vec<i64> = errors
+        .iter()
+        .filter_map(|e| {
+            e.extensions
+                .as_ref()
+                .and_then(|ext| ext.get("status"))
+                .and_then(|v| serde_json::to_value(v).ok())
+                .and_then(|v| v.as_i64())
+        })
+        .collect();
+    let msg: String = errors
+        .iter()
+        .map(|e| e.message.as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
 
-    if has_status {
-        // Passthrough: join all error messages.
-        let msg: String = errors
-            .iter()
-            .map(|e| e.message.as_str())
-            .collect::<Vec<_>>()
-            .join("; ");
-        McpError::internal_error(msg, None)
-    } else {
-        // Pure GraphQL-layer error (parse / validation / limits).
-        let msg: String = errors
-            .iter()
-            .map(|e| e.message.as_str())
-            .collect::<Vec<_>>()
-            .join("; ");
+    if statuses.is_empty() || statuses.iter().all(|s| *s == 400) {
         invalid_params(msg)
+    } else {
+        McpError::internal_error(msg, None)
     }
 }
 
@@ -664,6 +660,35 @@ pub const GQL_RATIOS_TTM_DEFAULT_FIELDS: &[&str] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rmcp::model::ErrorCode;
+
+    fn server_error(message: &str, status: Option<i32>) -> async_graphql::ServerError {
+        let mut err = async_graphql::ServerError::new(message, None);
+        if let Some(status) = status {
+            let mut ext = async_graphql::ErrorExtensionValues::default();
+            ext.set("status", status);
+            err.extensions = Some(ext);
+        }
+        err
+    }
+
+    #[test]
+    fn a_400_status_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("Invalid sector", Some(400))]);
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn a_non_400_status_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream down", Some(502))]);
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+    }
+
+    #[test]
+    fn an_error_without_status_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("parse error", None)]);
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
 
     fn fields(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()

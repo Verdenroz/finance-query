@@ -1,5 +1,6 @@
-//! Rewrites extractor rejections (plain-text 4xx bodies) into the JSON
-//! [`ApiError`] envelope the OpenAPI spec promises.
+//! Rewrites extractor rejections (plain-text 4xx bodies) and bodiless
+//! 404/405 responses into the JSON [`ApiError`] envelope the OpenAPI spec
+//! promises.
 
 use axum::{
     Json,
@@ -32,15 +33,33 @@ fn is_plain_text(headers: &HeaderMap) -> bool {
         .is_some_and(|v| v.starts_with("text/plain"))
 }
 
-/// Converts plain-text 400/413/415/422 responses into `{"error", "status"}`
-/// JSON, keeping the status and message. JSON responses and the WebSocket
-/// upgrade routes pass through untouched.
+fn is_bodiless_routing_miss(response: &Response) -> bool {
+    matches!(
+        response.status(),
+        StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
+    ) && !response.headers().contains_key(header::CONTENT_TYPE)
+}
+
+/// Converts plain-text 400/413/415/422 responses and bodiless 404/405
+/// responses into `{"error", "status"}` JSON, keeping the status and message.
+/// JSON responses and the WebSocket upgrade routes pass through untouched.
 ///
 /// Must wrap the router before it is nested under `/v2`, since the
 /// WebSocket check matches the nested (prefix-stripped) path.
 pub async fn json_rejections(request: Request<Body>, next: Next) -> Response {
     let skip = WEBSOCKET_PATHS.contains(&request.uri().path());
     let response = next.run(request).await;
+    if !skip && is_bodiless_routing_miss(&response) {
+        let status = response.status();
+        let (mut parts, _) = response.into_parts();
+        parts.headers.remove(header::CONTENT_LENGTH);
+        let message = status.canonical_reason().unwrap_or("Not found");
+        let error = ApiError {
+            error: message.to_string(),
+            status: status.as_u16(),
+        };
+        return (status, parts.headers, Json(error)).into_response();
+    }
     if skip || !is_rewritable(response.status()) || !is_plain_text(response.headers()) {
         return response;
     }
