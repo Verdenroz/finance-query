@@ -7,6 +7,7 @@ use crate::cache::{self, Cache};
 use finance_query::finance::{self, CustomScreenerField};
 use finance_query::{
     EquityField, FinanceError, FundField, ScreenerFieldInfo, ScreenerQuery, ScreenerQuoteType,
+    SortOrder,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -41,6 +42,31 @@ fn invalid(reason: impl std::fmt::Display) -> ServiceError {
 fn quote_type_of(raw: Option<&str>) -> Result<ScreenerQuoteType, ServiceError> {
     raw.map_or(Ok(ScreenerQuoteType::Equity), |s| {
         s.parse().map_err(invalid)
+    })
+}
+
+/// Spells a quote type the way the GraphQL enum does; input the library cannot parse passes
+/// through so GraphQL rejects it.
+pub fn gql_quote_type(raw: Option<String>) -> Option<String> {
+    raw.map(|raw| {
+        raw.parse::<ScreenerQuoteType>()
+            .map_or(raw, |kind| kind.as_str().to_string())
+    })
+}
+
+/// Spells a sort order the way the GraphQL enum does, like [`gql_quote_type`].
+pub fn gql_sort(sort: Option<Value>) -> Option<Value> {
+    sort.map(|sort| {
+        let order = sort
+            .get("order")
+            .and_then(|order| serde_json::from_value::<SortOrder>(order.clone()).ok());
+        match (order, sort) {
+            (Some(order), Value::Object(mut fields)) => {
+                fields.insert("order".to_string(), order.as_str().into());
+                Value::Object(fields)
+            }
+            (_, sort) => sort,
+        }
     })
 }
 

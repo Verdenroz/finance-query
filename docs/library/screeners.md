@@ -289,7 +289,7 @@ The server exposes the same query as JSON. Every transport validates it through 
 }
 ```
 
-Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical leaves take `is` with one value or `anyOf` with an array. `filter` is optional and defaults to match-all. Results come back as `rows[].quote`, `rows[].values` and `rows[].categories`, with `total`, `offset`, `size`, `skipped` and `pageInfo`. Equal queries share one cache entry on the server.
+Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical leaves take `is` with one value or `anyOf` with an array. `filter` is optional and defaults to match-all. Results come back as `rows[].quote`, `rows[].values` and `rows[].categories`, with `total`, `offset`, `size`, and `skipped`. Equal queries share one cache entry on the server.
 
 The GraphQL input takes the same pieces as strings (`quoteType`, `columns`), `sort` as `{field, order}`, plus the `filter` tree as JSON.
 

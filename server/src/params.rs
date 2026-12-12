@@ -1160,7 +1160,7 @@ pub struct CustomScreenerRequest {
     /// Value format: raw, pretty, or both (default: raw)
     #[serde(default, deserialize_with = "lenient_value_format")]
     pub format: Option<ValueFormat>,
-    /// Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`, `pageInfo`)
+    /// Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`)
     pub fields: Option<String>,
 }
 

@@ -632,9 +632,9 @@ validated by the library; `GET /v2/screeners/fields` lists the valid ones.
 """
 input GqlCustomScreenerInput {
 	"""
-	Quote type: equity or mutualfund (default: equity).
+	Quote type (default: equity).
 	"""
-	quoteType: String
+	quoteType: GqlScreenerQuoteType
 	"""
 	Number of results (default: 25, max: 250).
 	"""
@@ -675,7 +675,6 @@ type GqlCustomScreenerResults {
 	Records dropped because they carried no symbol.
 	"""
 	skipped: Int!
-	pageInfo: GqlPageInfo
 }
 
 """
@@ -3070,10 +3069,7 @@ A field a custom screener accepts.
 """
 type GqlScreenerField {
 	name: String!
-	"""
-	`numeric` or `categorical`.
-	"""
-	kind: String!
+	kind: GqlScreenerFieldKind!
 	description: String!
 	"""
 	Unit of a numeric field.
@@ -3090,10 +3086,18 @@ type GqlScreenerField {
 }
 
 """
+Whether a custom screener field is numeric or categorical.
+"""
+enum GqlScreenerFieldKind {
+	numeric
+	categorical
+}
+
+"""
 The fields a custom screener accepts for one quote type.
 """
 type GqlScreenerFields {
-	quoteType: String!
+	quoteType: GqlScreenerQuoteType!
 	fields: [GqlScreenerField!]!
 	"""
 	Largest accepted page size.
@@ -3167,6 +3171,15 @@ type GqlScreenerQuote {
 }
 
 """
+Quote type of a custom screener. Values keep the lowercase spelling the REST body and
+MCP tools use.
+"""
+enum GqlScreenerQuoteType {
+	equity
+	mutualfund
+}
+
+"""
 Results from a predefined screener.
 """
 type GqlScreenerResults {
@@ -3204,9 +3217,9 @@ input GqlScreenerSort {
 	"""
 	field: String
 	"""
-	Sort order: asc or desc, in any case (default: desc).
+	Sort order (default: desc).
 	"""
-	order: String
+	order: GqlSortOrder
 }
 
 """
@@ -3451,6 +3464,14 @@ A single recommended/similar symbol with its similarity score.
 type GqlSimilarSymbol {
 	symbol: String!
 	score: Float!
+}
+
+"""
+Sort direction of a custom screener.
+"""
+enum GqlSortOrder {
+	asc
+	desc
 }
 
 """
@@ -4741,7 +4762,6 @@ type QueryRoot {
 		lang: String
 	): GqlLookupResults!
 	"""
-	Predefined stock screener results.
 	Reference detail for one symbol, provider-routed
 	(Capability::DISCOVERY).
 	"""
@@ -4763,6 +4783,9 @@ type QueryRoot {
 		"""
 		after: String
 	): GqlSymbolMatchConnection!
+	"""
+	Predefined stock screener results.
+	"""
 	screener(screener: GqlScreener!, count: Int! = 25, offset: Int! = 0, format: GqlValueFormat! = RAW): GqlScreenerResults!
 	"""
 	Custom stock/fund screener with a boolean filter tree.
@@ -4773,9 +4796,9 @@ type QueryRoot {
 	"""
 	screenerFields(
 		"""
-		equity or mutualfund (default: equity)
+		Default: equity
 		"""
-		quoteType: String
+		quoteType: GqlScreenerQuoteType
 	): GqlScreenerFields!
 	"""
 	Top N cryptocurrency quotes by market cap (CoinGecko).

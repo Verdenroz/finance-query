@@ -14,6 +14,7 @@ use finance_query_server::graphql::{
     },
 };
 use finance_query_server::params::{CustomScreenerRequest, ScreenerFieldsQuery, ScreenersQuery};
+use finance_query_server::services;
 use tracing::info;
 
 use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
@@ -122,8 +123,10 @@ pub(crate) async fn get_screener_fields(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<ScreenerFieldsQuery>,
 ) -> impl IntoResponse {
-    let variables = Variables::from_json(serde_json::json!({ "quoteType": params.quote_type }));
-    let query = "query($quoteType: String) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
+    let variables = Variables::from_json(
+        serde_json::json!({ "quoteType": services::screener::gql_quote_type(params.quote_type) }),
+    );
+    let query = "query($quoteType: GqlScreenerQuoteType) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
     let data = match execute_gql_rest(&schema, query, variables).await {
         Ok(d) => d,
         Err(resp) => return *resp,
@@ -166,10 +169,10 @@ pub(crate) async fn post_custom_screener(
     );
     let variables = Variables::from_json(serde_json::json!({
         "input": {
-            "quoteType": body.quote_type,
+            "quoteType": services::screener::gql_quote_type(body.quote_type),
             "size": body.size,
             "offset": body.offset,
-            "sort": body.sort,
+            "sort": services::screener::gql_sort(body.sort),
             "columns": body.columns,
             "filter": body.filter,
         }
