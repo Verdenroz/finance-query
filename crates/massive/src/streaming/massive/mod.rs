@@ -216,9 +216,12 @@ where
             ) {
                 ready.permanent();
             }
-            FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: e.to_string(),
+            match e {
+                FinanceError::AuthenticationFailed { .. } => e,
+                e => FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    context: e.to_string(),
+                },
             }
         })?;
 

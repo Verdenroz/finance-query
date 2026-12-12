@@ -617,4 +617,24 @@ mod tests {
         assert_eq!(alerts[0].update.price, 151.0);
         assert_eq!(alerts[0].update.symbol, "AAPL");
     }
+
+    #[tokio::test]
+    async fn stream_adapter_passes_the_terminal_error_through() {
+        let updates = futures::stream::iter(vec![
+            Ok(tick("AAPL", 149.0)),
+            Err(FinanceError::Stream {
+                kind: crate::error::StreamErrorKind::Closed,
+                context: "gone".into(),
+            }),
+        ]);
+
+        let items: Vec<Result<AlertEvent>> = updates
+            .alerts([AlertRule::new("AAPL", AlertCondition::PriceAbove(100.0))])
+            .collect()
+            .await;
+
+        assert_eq!(items.len(), 2);
+        assert!(items[0].is_ok());
+        assert!(matches!(items[1], Err(FinanceError::Stream { .. })));
+    }
 }

@@ -135,9 +135,14 @@ async fn connect_and_stream(
                     Ok(Message::Binary(data)) => {
                         debug!(target: log_target!(), "Received binary message: {} bytes", data.len());
                     }
-                    Ok(Message::Close(_)) => {
+                    Ok(Message::Close(frame)) => {
                         info!(target: log_target!(), "Received close frame");
-                        break;
+                        ready.permanent();
+                        let context = frame
+                            .map(|f| f.reason.to_string())
+                            .filter(|reason| !reason.is_empty())
+                            .unwrap_or_else(|| "server closed the stream".to_string());
+                        return Err(FinanceError::Stream { kind: StreamErrorKind::Closed, context });
                     }
                     Ok(Message::Ping(data)) => {
                         let _ = write.send(Message::Pong(data)).await;
@@ -181,8 +186,6 @@ async fn connect_and_stream(
             }
         }
     }
-
-    Ok(())
 }
 
 /// Handle incoming text message from Yahoo WebSocket.

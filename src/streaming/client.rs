@@ -80,7 +80,8 @@ impl PriceStream {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials, return at
     /// once. Once started, drops reconnect in the background under the
-    /// configured policy.
+    /// configured policy, and a failure the stream cannot recover from
+    /// arrives as its last item.
     pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,
