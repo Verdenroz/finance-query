@@ -1,6 +1,6 @@
 //! Options models.
 //!
-//! Contains all data structures for Yahoo Finance's options endpoint.
+//! Provider-neutral options chain models.
 
 mod chain;
 mod contract;
