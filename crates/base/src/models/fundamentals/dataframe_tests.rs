@@ -161,7 +161,7 @@ fn default_key_statistics_columns() {
         "short_percent_of_float:f64",
         "short_ratio:f64",
         "three_year_average_return:f64",
-        "total_assets:i64",
+        "total_assets:f64",
         "trailing_eps:f64",
         "yield_value:f64",
         "ytd_return:f64",

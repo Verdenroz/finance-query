@@ -710,7 +710,7 @@ pub const GQL_MAJOR_HOLDERS_VALID_FIELDS: &[&str] = &[
 
 /// Shared sub-selection for `GqlInstitutionOwner`/`GqlFundOwner` (same shape).
 pub const GQL_OWNER_FIELDS: &str =
-    "{ maxAge organization pctHeld position value pctChange reportDate }";
+    "{ maxAge organization heldPercent position value changePercent reportDate }";
 
 /// `institutionalHolders` (`GqlInstitutionOwnership`) — `ownershipList` is
 /// `[GqlInstitutionOwner]` (composite).

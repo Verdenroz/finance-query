@@ -389,7 +389,12 @@ impl FinanceError {
         | Self::NotEntitled { provider: p, .. }
         | Self::RateLimited { provider: p, .. }
         | Self::Timeout { provider: p, .. }
-        | Self::Server { provider: p, .. } = &mut self
+        | Self::Server { provider: p, .. }
+        | Self::ExternalApi {
+            provider: p,
+            service: None,
+            ..
+        } = &mut self
         {
             p.get_or_insert(provider);
         }
@@ -475,6 +480,24 @@ mod tests {
         .with_provider(Provider::Fmp)
         .with_provider(Provider::Massive);
         assert_eq!(error.provider(), Some(Provider::Fmp));
+    }
+
+    #[test]
+    fn with_provider_attributes_an_external_api_error_without_a_service() {
+        let unnamed = FinanceError::ExternalApi {
+            provider: None,
+            service: None,
+            status: 502,
+        }
+        .with_provider(Provider::Fmp);
+        assert_eq!(unnamed.provider(), Some(Provider::Fmp));
+        let named = FinanceError::ExternalApi {
+            provider: None,
+            service: Some("logo host".into()),
+            status: 502,
+        }
+        .with_provider(Provider::Fmp);
+        assert_eq!(named.provider(), None);
     }
 
     #[test]

@@ -115,7 +115,9 @@ impl FmpClient {
                 symbol: None,
                 context: "Resource not found on FMP".to_string(),
             }),
-            StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
+            StatusCode::TOO_MANY_REQUESTS => {
+                Err(rate_limited(headers).with_provider(Provider::Fmp))
+            }
             s if s.is_server_error() => Err(FinanceError::Server {
                 provider: Some(Provider::Fmp),
                 status: s.as_u16(),

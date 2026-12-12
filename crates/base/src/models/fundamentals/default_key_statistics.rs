@@ -250,7 +250,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
 
     /// Total assets (for funds)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub total_assets: Option<F::Value<i64>>,
+    pub total_assets: Option<F::Value<f64>>,
 
     /// Trailing earnings per share
     #[serde(skip_serializing_if = "Option::is_none")]

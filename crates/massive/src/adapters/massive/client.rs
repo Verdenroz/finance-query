@@ -245,7 +245,9 @@ impl MassiveClient {
                 symbol: None,
                 context: "Resource not found on Massive".to_string(),
             }),
-            StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
+            StatusCode::TOO_MANY_REQUESTS => {
+                Err(rate_limited(headers).with_provider(Provider::Massive))
+            }
             s if s.is_server_error() => Err(FinanceError::Server {
                 provider: Some(Provider::Massive),
                 status: s.as_u16(),
