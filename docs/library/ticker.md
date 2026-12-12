@@ -1906,7 +1906,7 @@ recs == recs_again: true
 
 ## Next Steps
 
-- [Technical Indicators](indicators.md) - Access 45 indicators + candlestick patterns for analysis
+- [Technical Indicators](indicators.md) - Access 44 indicators + candlestick patterns for analysis
 - [Backtesting](backtesting.md) - Test trading strategies against historical data
 - [Risk Analytics](risk.md) - VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
 - [Batch Tickers](tickers.md) - Efficient operations for multiple symbols

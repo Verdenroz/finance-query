@@ -199,11 +199,6 @@ type GqlBollingerBandsData {
 	lower: Float
 }
 
-type GqlBullBearPowerData {
-	bullPower: Float
-	bearPower: Float
-}
-
 """
 A single upcoming financial event.
 """
@@ -1716,7 +1711,6 @@ type GqlIndicatorsSummary {
 	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
-	bullBearPower: GqlBullBearPowerData
 	elderRayIndex: GqlElderRayData
 	bollingerBands: GqlBollingerBandsData
 	atr14: Float

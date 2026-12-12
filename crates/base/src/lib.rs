@@ -378,7 +378,6 @@ pub use indicators::{
     // Summary types
     AroonData,
     BollingerBandsData,
-    BullBearPowerData,
     // Candlestick pattern types
     CandlePattern,
     CustomIndicator,

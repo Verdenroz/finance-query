@@ -4,28 +4,6 @@ use finance_query_types::indicators::Indicator;
 use super::IndicatorRef;
 
 indicator_ref! {
-    /// Bull Power reference.
-    BullPowerRef(period: usize) = bull_bear_power[0];
-}
-
-/// Create a Bull Power reference.
-#[inline]
-pub fn bull_power(period: usize) -> BullPowerRef {
-    BullPowerRef::new(period)
-}
-
-indicator_ref! {
-    /// Bear Power reference.
-    BearPowerRef(period: usize) = bull_bear_power[1];
-}
-
-/// Create a Bear Power reference.
-#[inline]
-pub fn bear_power(period: usize) -> BearPowerRef {
-    BearPowerRef::new(period)
-}
-
-indicator_ref! {
     /// Elder Ray Bull Power reference.
     ElderBullPowerRef(period: usize) = elder_ray[0];
 }
@@ -53,8 +31,6 @@ mod tests {
 
     #[test]
     fn test_power_keys() {
-        assert_eq!(bull_power(13).key(), "bull_power_13");
-        assert_eq!(bear_power(13).key(), "bear_power_13");
         assert_eq!(elder_bull_power(13).key(), "elder_bull_13");
         assert_eq!(elder_bear_power(13).key(), "elder_bear_13");
     }

@@ -35,7 +35,6 @@ fn needs_high_low(indicator: &Indicator) -> bool {
             | Indicator::ChaikinOscillator { .. }
             | Indicator::AccumulationDistribution { .. }
             | Indicator::BalanceOfPower { .. }
-            | Indicator::BullBearPower { .. }
             | Indicator::ElderRay { .. }
             | Indicator::AwesomeOscillator { .. }
             | Indicator::PivotPointsStandard { .. }
@@ -223,10 +222,6 @@ fn compute_one(
         Indicator::BalanceOfPower { period, .. } => vec![indicators::balance_of_power(
             opens, highs, lows, closes, period,
         )?],
-        Indicator::BullBearPower { period, .. } => {
-            let bbp = indicators::bull_bear_power(highs, lows, closes, period)?;
-            vec![bbp.bull_power, bbp.bear_power]
-        }
         Indicator::ElderRay { period, .. } => {
             let er = indicators::elder_ray(highs, lows, closes, period)?;
             vec![er.bull_power, er.bear_power]

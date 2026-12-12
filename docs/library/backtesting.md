@@ -891,7 +891,7 @@ A number is a constant. A bare string is a reference without parameters. An obje
 |---|---|
 | Number | A constant, e.g. `30` |
 | Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
-| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
 | Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
 | Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
 | Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
@@ -1396,7 +1396,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Available Indicators
 
-Strategy conditions can reference these indicator families (the full library of 45 `Indicator` variants is documented in [Indicators](indicators.md)):
+Strategy conditions can reference these indicator families (the full library of 44 `Indicator` variants is documented in [Indicators](indicators.md)):
 
 Moving Averages:
 `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
@@ -1405,7 +1405,7 @@ Oscillators:
 `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
 Trend:
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `bull_power`, `bear_power`, `elder_bull_power`, `elder_bear_power`
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_bull_power`, `elder_bear_power`
 
 Volatility:
 `atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
@@ -1637,7 +1637,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next Steps
 
-- [Technical Indicators](indicators.md) - Complete reference for all 45 `Indicator` variants
+- [Technical Indicators](indicators.md) - Complete reference for all 44 `Indicator` variants
 - [Ticker API](ticker.md) - Fetch historical data and run single-symbol backtests
 - [Batch Tickers](tickers.md) - Portfolio backtesting across multiple symbols
 - [Risk Analytics](risk.md) - Standalone VaR, Sharpe, and drawdown metrics

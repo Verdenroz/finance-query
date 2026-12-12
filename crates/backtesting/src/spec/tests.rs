@@ -94,8 +94,6 @@ fn period_rows() -> Vec<(&'static str, String)> {
         ("choppinessIndex", choppiness_index(20).key().into()),
         ("atr", atr(20).key().into()),
         ("cmf", cmf(20).key().into()),
-        ("bullPower", bull_power(20).key().into()),
-        ("bearPower", bear_power(20).key().into()),
         ("elderBullPower", elder_bull_power(20).key().into()),
         ("elderBearPower", elder_bear_power(20).key().into()),
         ("relativeVolume", relative_volume(20).key().into()),
