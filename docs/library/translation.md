@@ -14,7 +14,7 @@ Yahoo Finance returns natural-language fields (company summaries, sector names, 
 
 Only human-readable fields are translated: names, sector/industry display strings, business summaries, news titles, officer titles, transcripts. Symbols, codes, URLs, and numbers are never touched.
 
-## Translation Tiers
+## Translation tiers
 
 1. Built-in dictionary (always available with `translation`): exact translations for the finite vocabulary of sector names, security types, and officer titles in 11 languages (German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, Simplified Chinese, Traditional Chinese, Russian). Lookups are deterministic and add no latency.
 2. Machine translation backend for free-form text (business summaries, news titles), with process-wide memoization:
@@ -80,7 +80,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `.region()` on `ProvidersBuilder` also sets the language (e.g. `Region::Japan`
 sets `ja-JP`).
 
-## Standalone Values
+## Standalone values
 
 Results from `finance::*` functions can be translated explicitly:
 
@@ -125,7 +125,7 @@ async fn main() {
   Spanish) costs under 24 thousand
   CPU instructions, cheap enough to run on every response.
 
-## Language Tags
+## Language tags
 
 <!-- soothfast:bind finance_query::translation::Lang -->
 Targets are BCP 47 language tags, parsed and normalized by `Lang`. This
@@ -157,7 +157,7 @@ pt_BR -> code="pt"
 English targets are always a no-op; structurally invalid tags return an error.
 <!-- /soothfast:bind -->
 
-## Offline Backend
+## Offline backend
 
 The `translation-offline` feature bundles a fully local CPU backend built on
 opus-mt bilingual models (one English-to-target model per language) run through
@@ -190,8 +190,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The offline backend covers ~48 languages: the major world languages with a
 published opus-mt package (Simplified and Traditional Chinese are distinct
-packages). This is narrower than a single massively multilingual model. The
-trade is deliberate: per-language bilingual models are an order of magnitude smaller
+packages). This is narrower than a single massively multilingual model, but
+per-language bilingual models are an order of magnitude smaller
 and give far tighter cross-language latency parity than one shared decoder.
 
 A target language with no package does not fail the
@@ -227,7 +227,7 @@ immutable), so the cost is paid once per symbol/quarter/language. If you need
 guaranteed-fast transcript responses, request them in English and translate
 client-side, or warm the cache ahead of time.
 
-## Custom Backend
+## Custom backend
 
 Plug any translation engine (e.g. a hosted API) by implementing `TranslationBackend` (requires the [`async-trait`](https://crates.io/crates/async-trait) crate) and registering it process-wide. A custom backend takes precedence over the built-in offline backend:
 
@@ -284,7 +284,7 @@ The other finance-query frontends use the same pipeline:
 - CLI: global `--lang` flag or `FQ_LANG` env var (e.g. `fq quote 7203.T --lang ja`).
 - MCP server: optional `lang` parameter on text-bearing tools (`get_quote`, `get_news`, `search`, ...).
 
-## Next Steps
+## Next steps
 
 - [Ticker API](ticker.md) - Full Ticker method reference
 - [Batch Tickers](tickers.md) - Multi-symbol operations

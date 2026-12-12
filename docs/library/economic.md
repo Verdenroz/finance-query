@@ -1,4 +1,4 @@
-# Economic Indicators
+# Economic indicators
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: EconomicIndicator](https://docs.rs/finance-query/latest/finance_query/struct.EconomicIndicator.html)
@@ -11,7 +11,7 @@
 
 The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), and other providers such as Alpha Vantage, Massive, BLS and the World Bank can be routed as fallbacks. It is keyed by a series ID string.
 
-## Getting a Handle
+## Getting a handle
 
 Create an `EconomicIndicator` handle from a [`Providers`](getting-started.md) instance by routing the `ECONOMIC` capability to FRED, then call `.series()` to fetch the data:
 
@@ -49,7 +49,7 @@ The series ID is a FRED series identifier such as `"GDP"`, `"FEDFUNDS"`, or `"CP
 - Deserializing a full FRED series response (`fred::series` into
   `MacroSeries`) costs under 1.7 million CPU instructions.
 
-## `EconomicSeries` Fields
+## `EconomicSeries` fields
 
 The returned [`EconomicSeries`](https://docs.rs/finance-query/latest/finance_query/struct.EconomicSeries.html) value contains:
 
@@ -115,7 +115,7 @@ title = Some("Gross Domestic Product")
 first observation = 2024-01-01 -> Some(28624.1)
 ```
 
-## Example: Inspecting GDP Data
+## Example: inspecting GDP data
 
 ```rust no_run feature=fred covers=finance_query::MacroObservation
 use finance_query::{Capability, Provider, Providers};
@@ -153,7 +153,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## See Also
+## See also
 
 - [FRED Provider Reference](providers/fred.md): low-level FRED API (`fred::series`, `fred::treasury_yields`, initialisation)
-- [Getting Started](getting-started.md): building a `Providers` instance and routing capabilities
+- [Getting started](getting-started.md): building a `Providers` instance and routing capabilities

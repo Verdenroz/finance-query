@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Yahoo Commodity Symbols
+## Yahoo commodity symbols
 
 Yahoo commodity futures use a root plus `=F` suffix:
 
@@ -167,7 +167,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `risk` takes no benchmark parameter. `beta` is always `None`, since
 commodities have no natural benchmark to compare against.
 
-## `CommodityQuote` Fields
+## `CommodityQuote` fields
 
 <!-- soothfast:bind finance_query::CommodityQuote -->
 
@@ -223,7 +223,7 @@ name = Some("Gold")
 price = Some(2387.5)
 ```
 
-## Common Commodity Symbols
+## Common commodity symbols
 
 | Yahoo (`=F`) | FMP | Alpha Vantage | Commodity |
 |--------------|-----|----------------|-----------|
@@ -236,9 +236,9 @@ price = Some(2387.5)
 
 Alpha Vantage has no precious-metals (gold/silver/platinum) commodity functions; route those to Yahoo or FMP instead.
 
-## See Also
+## See also
 
-- [Provider Configuration](providers/index.md): Routing capabilities to providers
+- [Providers overview](providers/index.md): routing capabilities to providers
 - [FMP Provider](providers/fmp.md): FMP setup and capabilities
 - [Alpha Vantage Provider](providers/alphavantage.md): Alpha Vantage setup and capabilities
 - [Chart & History](ticker.md): `Chart` and `Candle` type reference

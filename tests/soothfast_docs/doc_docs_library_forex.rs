@@ -171,7 +171,7 @@ fn doc_block_line_249() {
             .forex("EUR", "USD")
             .cache(Duration::from_secs(60));
 
-        // Or opt out entirely — every call fetches fresh.
+        // Or opt out entirely: every call fetches fresh.
         let pair = providers.forex("EUR", "USD").no_cache();
         let _fresh = pair.quote().await?;
         Ok(())

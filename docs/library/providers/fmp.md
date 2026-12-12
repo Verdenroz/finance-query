@@ -229,7 +229,7 @@ period-indexed series. FMP computes the trailing window server-side, so partial
 periods and restatements are handled there rather than by summing four quarters
 client-side.
 
-## See Also
+## See also
 
-- [Multi-Provider Architecture](index.md): Provider configuration and strategies
-- [Ticker API](../ticker.md): Single-symbol data access
+- [Multi-provider architecture](index.md): provider configuration and strategies
+- [Ticker API](../ticker.md): single-symbol data access
