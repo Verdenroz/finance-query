@@ -44,7 +44,7 @@ impl IndicatorRef for CustomRef {
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
-        vec![]
+        self.spec.required_indicators()
     }
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {

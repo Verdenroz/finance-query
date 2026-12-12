@@ -381,12 +381,13 @@ pub(crate) fn precompute<S: Strategy>(
     candles: &[Candle],
     strategy: &S,
 ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-    let mut computed = compute_for_candles(candles, strategy.required_indicators())?;
-
     let (scoped, base): (Vec<_>, Vec<_>) = strategy
         .custom_indicators()
         .into_iter()
         .partition(|spec| spec.scope().is_some());
+    let mut required = strategy.required_indicators();
+    required.extend(base.iter().flat_map(CustomSeries::required_indicators));
+    let mut computed = compute_for_candles(candles, required)?;
     computed.extend(compute_htf_indicators(
         candles,
         strategy.htf_requirements(),
