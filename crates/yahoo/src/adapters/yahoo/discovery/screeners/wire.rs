@@ -4,7 +4,7 @@ use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::discovery::screeners::{
     EquityCategoryCondition, EquityField, FundCategoryCondition, FundField, ScreenerCategory,
     ScreenerComparison, ScreenerField, ScreenerFilter, ScreenerFundCategory, ScreenerQuery,
-    ScreenerQuoteType, SortOrder,
+    SortOrder,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -12,6 +12,9 @@ use serde_json::Value;
 /// A screener field with Yahoo request and response keys.
 #[doc(hidden)]
 pub trait WireField: ScreenerField {
+    /// The `quoteType` Yahoo names this screener by.
+    const WIRE_QUOTE_TYPE: &'static str;
+
     /// Columns every query requests so rows can be mapped into quotes.
     const BASE_COLUMNS: &'static [&'static str];
 
@@ -39,6 +42,8 @@ macro_rules! wire_keys {
 }
 
 impl WireField for EquityField {
+    const WIRE_QUOTE_TYPE: &'static str = "EQUITY";
+
     const BASE_COLUMNS: &'static [&'static str] = &[
         "ticker",
         "companyshortname",
@@ -189,6 +194,8 @@ fn fund_category_value(category: ScreenerFundCategory) -> String {
 }
 
 impl WireField for FundField {
+    const WIRE_QUOTE_TYPE: &'static str = "MUTUALFUND";
+
     const BASE_COLUMNS: &'static [&'static str] = &[
         "ticker",
         "companyshortname",
@@ -303,10 +310,7 @@ impl WireQuery {
                 operator: "and",
                 operands,
             },
-            quote_type: match F::QUOTE_TYPE {
-                ScreenerQuoteType::MutualFund => "MUTUALFUND",
-                _ => "EQUITY",
-            },
+            quote_type: F::WIRE_QUOTE_TYPE,
         }
     }
 

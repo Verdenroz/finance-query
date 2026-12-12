@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 
 /// Quote type for custom screener queries.
 ///
-/// Yahoo Finance only supports `EQUITY` and `MUTUALFUND` for custom screener queries.
+/// The custom screener serves equities and mutual funds. The `Fund*` types of this module
+/// screen mutual funds.
 ///
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing a request body takes the same spellings parsing does.
@@ -25,9 +26,7 @@ pub enum ScreenerQuoteType {
         rename = "MUTUALFUND",
         alias = "mutualfund",
         alias = "mutual-fund",
-        alias = "mutual_fund",
-        alias = "fund",
-        alias = "funds"
+        alias = "mutual_fund"
     )]
     MutualFund,
 }
@@ -48,7 +47,7 @@ impl std::str::FromStr for ScreenerQuoteType {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
             "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
-            "mutualfund" | "fund" | "funds" => Ok(ScreenerQuoteType::MutualFund),
+            "mutualfund" => Ok(ScreenerQuoteType::MutualFund),
             _ => Err(finance_query_types::ParseEnumError::new(
                 "ScreenerQuoteType",
                 s,

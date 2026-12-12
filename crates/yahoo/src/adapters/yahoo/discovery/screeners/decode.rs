@@ -3,9 +3,7 @@
 use super::wire::WireField;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::models::discovery::screeners::{
-    CustomScreenerResults, ScreenerQuoteType, ScreenerRow,
-};
+use finance_query_base::models::discovery::screeners::{CustomScreenerResults, ScreenerRow};
 use finance_query_base::models::discovery::screeners::{ScreenerQuote, ScreenerResults};
 use finance_query_base::models::quote::FormattedValue;
 use serde::Deserialize;
@@ -193,11 +191,7 @@ fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<Scr
     rename(&mut record, "avgDailyVol3m", "averageDailyVolume3m");
     round_to_integer(&mut record, "marketCap");
     round_to_integer(&mut record, "sharesOutstanding");
-    let quote_type = match F::QUOTE_TYPE {
-        ScreenerQuoteType::MutualFund => "MUTUALFUND",
-        _ => "EQUITY",
-    };
-    fill(&mut record, "quoteType", Value::from(quote_type));
+    fill(&mut record, "quoteType", Value::from(F::WIRE_QUOTE_TYPE));
     fill(&mut record, "exchange", Value::from(""));
     for key in [
         "regularMarketPrice",

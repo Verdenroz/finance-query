@@ -71,8 +71,12 @@ pub async fn custom_screener(cache: &Cache, spec: CustomScreenerSpec) -> Service
     let mut query = serde_json::to_value(&spec)?;
     query["quoteType"] = kind.as_str().into();
     match kind {
+        ScreenerQuoteType::Equity => run::<EquityField>(cache, query).await,
         ScreenerQuoteType::MutualFund => run::<FundField>(cache, query).await,
-        _ => run::<EquityField>(cache, query).await,
+        other => Err(invalid(format!(
+            "quote type {} has no custom screener",
+            other.as_str()
+        ))),
     }
 }
 
