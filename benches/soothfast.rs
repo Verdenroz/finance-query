@@ -1045,11 +1045,7 @@ fn atr_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::Atr {
-            risk_fraction: 0.02,
-            atr_period: 14,
-            atr_multiple: 2.0,
-        })
+        .position_sizing(PositionSizing::atr(0.02, 14, 2.0))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -1072,10 +1068,7 @@ fn kelly_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::FractionalKelly {
-            kelly_fraction: 0.5,
-            lookback_trades: 20,
-        })
+        .position_sizing(PositionSizing::fractional_kelly(0.5, 20))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))

@@ -29,6 +29,7 @@ pub enum PositionSizing {
     ///
     /// Wider ranges produce smaller positions, holding currency risk per trade
     /// roughly constant.
+    #[non_exhaustive]
     Atr {
         /// Fraction of equity to risk if price moves `atr_multiple` ATRs against
         /// the entry (0.0 - 1.0).
@@ -40,6 +41,7 @@ pub enum PositionSizing {
     },
 
     /// Scale exposure inversely to realized volatility.
+    #[non_exhaustive]
     VolatilityTarget {
         /// Target per-bar volatility contribution as a fraction (`0.01` = 1%).
         target_vol: f64,
@@ -52,6 +54,7 @@ pub enum PositionSizing {
     /// A trade count is not a bar count, so unlike the other schemes this one
     /// cannot extend the warmup period. Entries before the window holds both a
     /// win and a loss fall back to the risk budget.
+    #[non_exhaustive]
     FractionalKelly {
         /// Multiplier on the full Kelly fraction (`0.5` = half-Kelly).
         kelly_fraction: f64,
@@ -60,6 +63,36 @@ pub enum PositionSizing {
         /// entry contributes one observation.
         lookback_trades: usize,
     },
+}
+
+impl PositionSizing {
+    /// Risk `risk_fraction` of equity across a stop `atr_multiple` ATRs from
+    /// entry, with ATR over `atr_period` bars.
+    pub fn atr(risk_fraction: f64, atr_period: usize, atr_multiple: f64) -> Self {
+        Self::Atr {
+            risk_fraction,
+            atr_period,
+            atr_multiple,
+        }
+    }
+
+    /// Scale exposure toward `target_vol` per-bar volatility, estimated over
+    /// `lookback` bars.
+    pub fn volatility_target(target_vol: f64, lookback: usize) -> Self {
+        Self::VolatilityTarget {
+            target_vol,
+            lookback,
+        }
+    }
+
+    /// Bet `kelly_fraction` of the Kelly fraction implied by the last
+    /// `lookback_trades` closed trades.
+    pub fn fractional_kelly(kelly_fraction: f64, lookback_trades: usize) -> Self {
+        Self::FractionalKelly {
+            kelly_fraction,
+            lookback_trades,
+        }
+    }
 }
 
 /// Market and trade-history inputs a [`PositionSizing`] scheme reads at entry.
@@ -532,11 +565,7 @@ mod tests {
 
     #[test]
     fn sizing_wire_shape_is_tagged_snake_case() {
-        let atr = PositionSizing::Atr {
-            risk_fraction: 0.01,
-            atr_period: 14,
-            atr_multiple: 2.0,
-        };
+        let atr = PositionSizing::atr(0.01, 14, 2.0);
         assert_eq!(
             serde_json::to_value(atr).unwrap(),
             serde_json::json!({"type": "atr", "riskFraction": 0.01, "atrPeriod": 14, "atrMultiple": 2.0})

@@ -387,9 +387,9 @@ to the budget itself.
 | Scheme | Sizes by | Needs |
 |--------|----------|-------|
 | `FixedFraction` (default) | `position_size_fraction` of equity | nothing |
-| `Atr` | risk over an ATR-derived stop distance | `atr_period` bars |
-| `VolatilityTarget` | inverse of realized volatility | `lookback` bars |
-| `FractionalKelly` | a fraction of the Kelly bet from recent trades | closed trades |
+| `atr(risk_fraction, atr_period, atr_multiple)` | risk over an ATR-derived stop distance | `atr_period` bars |
+| `volatility_target(target_vol, lookback)` | inverse of realized volatility | `lookback` bars |
+| `fractional_kelly(kelly_fraction, lookback_trades)` | a fraction of the Kelly bet from recent trades | closed trades |
 
 `Atr` and `VolatilityTarget` extend the run's warmup so an early entry cannot
 silently fall back to the budget. `FractionalKelly` measures closed trades
@@ -402,11 +402,11 @@ use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
 let config = BacktestConfig::builder()
     .position_size_fraction(0.5)         // never commit more than 50% of equity
-    .position_sizing(PositionSizing::Atr {
-        risk_fraction: 0.02,             // risk 2% of equity per trade
-        atr_period: 14,
-        atr_multiple: 2.0,          // stop sits 2 ATRs from entry
-    })
+    .position_sizing(PositionSizing::atr(
+        0.02,                            // risk_fraction: 2% of equity per trade
+        14,                              // atr_period
+        2.0,                             // atr_multiple: stop sits 2 ATRs from entry
+    ))
     .build()
     .unwrap();
 ```
@@ -1301,8 +1301,8 @@ println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
 | Method | Description |
 |--------|-------------|
 | `IidShuffle` (default) | Randomly shuffle trade returns (i.i.d. assumption) |
-| `BlockBootstrap { block_size }` | Resample contiguous blocks to preserve autocorrelation |
-| `StationaryBootstrap { mean_block_size }` | Random-length blocks (geometric distribution) |
+| `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
+| `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
 | `Parametric` | Fit normal distribution to trade returns and sample |
 
 ## Portfolio Backtesting

@@ -83,21 +83,25 @@ pub enum OrderType {
     #[default]
     Market,
     /// Limit buy — fill if `candle.low ≤ limit_price`.
+    #[non_exhaustive]
     BuyLimit {
         /// Maximum price accepted for a long entry.
         limit_price: f64,
     },
     /// Stop buy (breakout) — fill if `candle.high ≥ stop_price`.
+    #[non_exhaustive]
     BuyStop {
         /// Price level that triggers a long entry.
         stop_price: f64,
     },
     /// Limit sell — fill if `candle.high ≥ limit_price`.
+    #[non_exhaustive]
     SellLimit {
         /// Minimum price accepted for a short entry.
         limit_price: f64,
     },
     /// Stop sell (breakdown) — fill if `candle.low ≤ stop_price`.
+    #[non_exhaustive]
     SellStop {
         /// Price level that triggers a short entry.
         stop_price: f64,
@@ -106,6 +110,7 @@ pub enum OrderType {
     /// filled at the trigger price capped at `limit_price`.
     ///
     /// If the bar opens above `limit_price` the order cannot fill that bar.
+    #[non_exhaustive]
     BuyStopLimit {
         /// Price that activates the limit order.
         stop_price: f64,
@@ -115,6 +120,34 @@ pub enum OrderType {
 }
 
 impl OrderType {
+    /// Limit buy at `limit_price`.
+    pub fn buy_limit(limit_price: f64) -> Self {
+        Self::BuyLimit { limit_price }
+    }
+
+    /// Stop buy triggered at `stop_price`.
+    pub fn buy_stop(stop_price: f64) -> Self {
+        Self::BuyStop { stop_price }
+    }
+
+    /// Limit sell at `limit_price`.
+    pub fn sell_limit(limit_price: f64) -> Self {
+        Self::SellLimit { limit_price }
+    }
+
+    /// Stop sell triggered at `stop_price`.
+    pub fn sell_stop(stop_price: f64) -> Self {
+        Self::SellStop { stop_price }
+    }
+
+    /// Stop-limit buy triggered at `stop_price` and capped at `limit_price`.
+    pub fn buy_stop_limit(stop_price: f64, limit_price: f64) -> Self {
+        Self::BuyStopLimit {
+            stop_price,
+            limit_price,
+        }
+    }
+
     /// Try to fill this order type against `candle`.
     ///
     /// Returns the computed fill price if the order's price level was reached,

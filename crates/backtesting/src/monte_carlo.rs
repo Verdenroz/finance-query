@@ -10,7 +10,7 @@
 //!
 //! // `result` is a completed BacktestResult
 //! let mc = MonteCarloConfig::default()
-//!     .method(MonteCarloMethod::BlockBootstrap { block_size: 10 })
+//!     .method(MonteCarloMethod::block_bootstrap(10))
 //!     .run(&result);
 //! println!("Median return: {:.2}%", mc.total_return_dist.p50 * 100.0);
 //! println!("5th pct drawdown: {:.2}%", mc.max_drawdown.p5 * 100.0);
@@ -47,6 +47,7 @@ pub enum MonteCarloMethod {
     /// autocorrelation and regime structure better than IID shuffle. A good
     /// default block size is `sqrt(n_trades)`. More conservative than IID for
     /// trending strategies.
+    #[non_exhaustive]
     BlockBootstrap {
         /// Number of consecutive trades per block.
         block_size: usize,
@@ -58,6 +59,7 @@ pub enum MonteCarloMethod {
     /// Geometric(1 / mean_block_size) at each step. Less sensitive to the choice
     /// of block size than the fixed variant — a good default when you are
     /// uncertain about the true autocorrelation length.
+    #[non_exhaustive]
     StationaryBootstrap {
         /// Expected (average) number of trades per block.
         mean_block_size: usize,
@@ -71,6 +73,18 @@ pub enum MonteCarloMethod {
     /// resampling would produce near-identical sequences. Assumes normality,
     /// which may not hold in fat-tailed markets.
     Parametric,
+}
+
+impl MonteCarloMethod {
+    /// Fixed-size block bootstrap over blocks of `block_size` trades.
+    pub fn block_bootstrap(block_size: usize) -> Self {
+        Self::BlockBootstrap { block_size }
+    }
+
+    /// Stationary bootstrap with blocks averaging `mean_block_size` trades.
+    pub fn stationary_bootstrap(mean_block_size: usize) -> Self {
+        Self::StationaryBootstrap { mean_block_size }
+    }
 }
 
 // ── Configuration ─────────────────────────────────────────────────────────────

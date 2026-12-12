@@ -330,11 +330,11 @@ fn doc_block_line_400() {
 
     let config = BacktestConfig::builder()
         .position_size_fraction(0.5)         // never commit more than 50% of equity
-        .position_sizing(PositionSizing::Atr {
-            risk_fraction: 0.02,             // risk 2% of equity per trade
-            atr_period: 14,
-            atr_multiple: 2.0,          // stop sits 2 ATRs from entry
-        })
+        .position_sizing(PositionSizing::atr(
+            0.02,                            // risk_fraction: 2% of equity per trade
+            14,                              // atr_period
+            2.0,                             // atr_multiple: stop sits 2 ATRs from entry
+        ))
         .build()
         .unwrap();
 }
