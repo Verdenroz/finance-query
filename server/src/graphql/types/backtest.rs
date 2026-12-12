@@ -16,6 +16,26 @@ pub const BACKTEST_DEFAULT_INTERVAL: GqlInterval = GqlInterval::OneDay;
 /// A month of bars says nothing about a strategy, so this is not the chart default.
 pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 
+/// What a strategy signal asks the engine to do.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum GqlSignalDirection {
+    Long,
+    Short,
+    Exit,
+    Hold,
+    ScaleIn,
+    ScaleOut,
+}
+
+/// Direction of a position.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum GqlPositionSide {
+    Long,
+    Short,
+}
+
 /// The signal that opened or closed a trade.
 ///
 /// Carries the direction, conviction and context a trade log needs; the
@@ -25,9 +45,7 @@ pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlTradeSignal {
-    /// `SignalDirection` is `#[non_exhaustive]`, so a new library variant
-    /// must not fail deserialization here.
-    pub direction: String,
+    pub direction: GqlSignalDirection,
     pub strength: f64,
     pub timestamp: i64,
     pub price: f64,
@@ -51,7 +69,7 @@ pub struct GqlEquityPoint {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct GqlTrade {
-    pub side: String,
+    pub side: GqlPositionSide,
     pub entry_timestamp: i64,
     pub exit_timestamp: i64,
     pub entry_price: f64,

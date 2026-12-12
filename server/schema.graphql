@@ -2564,6 +2564,14 @@ type GqlPivotPointsData {
 }
 
 """
+Direction of a position.
+"""
+enum GqlPositionSide {
+	LONG
+	SHORT
+}
+
+"""
 Mirrors `finance_query::PressRelease`.
 """
 type GqlPressRelease {
@@ -3446,6 +3454,18 @@ type GqlShortVolumeEdge {
 }
 
 """
+What a strategy signal asks the engine to do.
+"""
+enum GqlSignalDirection {
+	LONG
+	SHORT
+	EXIT
+	HOLD
+	SCALE_IN
+	SCALE_OUT
+}
+
+"""
 A single recommended/similar symbol with its similarity score.
 """
 type GqlSimilarSymbol {
@@ -4056,7 +4076,7 @@ enum GqlTimeRange {
 One completed round trip.
 """
 type GqlTrade {
-	side: String!
+	side: GqlPositionSide!
 	entryTimestamp: Int!
 	exitTimestamp: Int!
 	entryPrice: Float!
@@ -4114,11 +4134,7 @@ engine-side ordering knobs on `finance_query::backtesting::Signal`
 (order type, bracket overrides, expiry) are inputs, not results.
 """
 type GqlTradeSignal {
-	"""
-	`SignalDirection` is `#[non_exhaustive]`, so a new library variant
-	must not fail deserialization here.
-	"""
-	direction: String!
+	direction: GqlSignalDirection!
 	strength: Float!
 	timestamp: Int!
 	price: Float!
