@@ -1187,7 +1187,7 @@ pub struct SearchQuery {
     /// Search query string (required)
     #[serde(alias = "query")]
     pub q: String,
-    /// Maximum number of quote results (default: 6)
+    /// Maximum number of quote results (default: 10, set by `SEARCH_HITS`)
     #[serde(default = "default_hits")]
     pub quotes: u32,
     /// Maximum number of news results (default: 0 = disabled)
