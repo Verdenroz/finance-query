@@ -1,6 +1,7 @@
 use finance_query::{
     EquityField, EquityRegion, EquityScreenerQuery, FinanceError, FundField, Interval, Provider,
-    Providers, Region, Screener, ScreenerOptions, Sector, TimeRange, finance, format::Raw,
+    Providers, Region, ScreenCriteria, Screener, ScreenerOptions, Sector, TimeRange, finance,
+    format::Raw,
 };
 use mockito::{Matcher, Mock, Server, ServerGuard};
 use serde_json::json;
@@ -258,6 +259,55 @@ async fn predefined_screener_rejects_a_count_above_the_maximum() {
         result,
         Err(FinanceError::InvalidParameter { ref param, .. }) if param == "count"
     ));
+}
+
+#[tokio::test]
+async fn routed_screen_maps_country_to_the_region_condition() {
+    let mut server = Server::new_async().await;
+    let crumb = crumb(&mut server, 1).await;
+    let screener = server
+        .mock("POST", "/v1/finance/screener")
+        .match_query(Matcher::Any)
+        .match_body(Matcher::PartialJson(json!({
+            "query": {"operator": "and", "operands": [{"operator": "eq", "operands": ["region", "gb"]}]}
+        })))
+        .with_body(CUSTOM_SCREENER)
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let matches = providers
+        .discovery()
+        .screener(&ScreenCriteria::new().country("GB"))
+        .await
+        .unwrap();
+    assert!(!matches.is_empty());
+    crumb.assert_async().await;
+    screener.assert_async().await;
+}
+
+#[tokio::test]
+async fn routed_screen_declines_criteria_yahoo_cannot_filter() {
+    let mut server = Server::new_async().await;
+    let screener = server
+        .mock("POST", "/v1/finance/screener")
+        .match_query(Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    for criteria in [
+        ScreenCriteria::new().actively_trading(true),
+        ScreenCriteria::new().is_etf(true),
+        ScreenCriteria::new().is_fund(false),
+        ScreenCriteria::new().country("Atlantis"),
+    ] {
+        let err = providers.discovery().screener(&criteria).await.unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
+    }
+    screener.assert_async().await;
 }
 
 const CUSTOM_SCREENER: &str = include_str!("../fixtures/yahoo/custom_screener_equity.json");

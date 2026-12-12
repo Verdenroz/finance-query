@@ -262,6 +262,18 @@ impl ScreenCriteria {
         self
     }
 
+    /// Restrict to ETFs, or exclude them.
+    pub fn is_etf(mut self, is_etf: bool) -> Self {
+        self.is_etf = Some(is_etf);
+        self
+    }
+
+    /// Restrict to funds, or exclude them.
+    pub fn is_fund(mut self, is_fund: bool) -> Self {
+        self.is_fund = Some(is_fund);
+        self
+    }
+
     /// Cap the number of results returned.
     pub fn limit(mut self, limit: u32) -> Self {
         self.limit = Some(limit);
