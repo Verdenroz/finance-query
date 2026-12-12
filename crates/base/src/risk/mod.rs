@@ -67,14 +67,13 @@ pub struct RiskSummary {
     /// distributed returns).
     pub parametric_cvar_95: f64,
     /// Omega Ratio at a 0.0 threshold: probability-weighted ratio of gains to
-    /// losses over the full return distribution. `f64::MAX` when there are no
-    /// negative-return periods.
-    pub omega: f64,
+    /// losses over the full return distribution. `None` when unbounded: no
+    /// negative-return periods and at least one positive.
+    pub omega: Option<f64>,
     /// Kelly Criterion: optimal fraction of capital to risk, treating each
     /// positive-return period as a "win" and each negative-return period as a
-    /// "loss". `f64::MAX` when there are no losing periods and wins are
-    /// positive (unbounded edge).
-    pub kelly: f64,
+    /// "loss". `None` when unbounded: no losing periods and positive wins.
+    pub kelly: Option<f64>,
     /// Annualised Sharpe Ratio (risk-free rate = 0, 252 trading days/year).
     /// `None` when fewer than 2 periods or zero volatility.
     pub sharpe: Option<f64>,
@@ -276,8 +275,8 @@ mod tests {
         assert_eq!(summary.cvar_95, 0.0);
         assert_eq!(summary.cvar_99, 0.0);
         assert_eq!(summary.parametric_cvar_95, 0.0);
-        assert_eq!(summary.omega, 0.0);
-        assert_eq!(summary.kelly, 0.0);
+        assert_eq!(summary.omega, Some(0.0));
+        assert_eq!(summary.kelly, Some(0.0));
         assert_eq!(summary.ulcer_index, 0.0);
         assert!(summary.information_ratio.is_none());
         assert!(summary.tracking_error.is_none());

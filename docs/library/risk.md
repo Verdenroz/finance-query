@@ -47,8 +47,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `cvar_95` | `f64` | 1-day historical Conditional VaR (Expected Shortfall) at 95%: the average loss in the worst 5% of periods |
 | `cvar_99` | `f64` | 1-day historical Conditional VaR at 99% |
 | `parametric_cvar_95` | `f64` | 1-day parametric Conditional VaR at 95% (assumes normal distribution) |
-| `omega` | `f64` | Omega ratio at a 0.0 threshold; `f64::MAX` when there are no losing periods |
-| `kelly` | `f64` | Kelly Criterion: the optimal fraction of capital to risk; `f64::MAX` on an unbounded edge |
+| `omega` | `Option<f64>` | Omega ratio at a 0.0 threshold; `None` when unbounded (no losing periods and at least one gain) |
+| `kelly` | `Option<f64>` | Kelly Criterion: the optimal fraction of capital to risk; `None` when unbounded (no losing periods and positive wins) |
 | `sharpe` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, 252 days/year); `None` if fewer than 2 periods or zero volatility |
 | `sortino` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if insufficient data |
 | `calmar` | `Option<f64>` | Calmar ratio (annualised return / max drawdown); `None` if drawdown is zero |

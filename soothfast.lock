@@ -58,7 +58,7 @@
     "finance_query::indicators::BollingerBandsResult": "7aadfdb9425e3518",
     "finance_query::indicators::MacdResult": "4fa84b3def6a5457",
     "finance_query::openfigi::SecurityMapping": "761dff9e62f60158",
-    "finance_query::risk::RiskSummary": "ce95c5249016cb91",
+    "finance_query::risk::RiskSummary": "4adfce49cdf2fb58",
     "finance_query::risk::beta": "0dfd56b8cbadb56d",
     "finance_query::risk::sharpe_ratio": "25ed949fa65a8abe",
     "finance_query::streaming::AlertEvent": "0f1f1499ac5afe4a",

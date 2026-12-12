@@ -46,7 +46,7 @@
 //!     .unwrap();
 //!
 //! println!("Best params:  {:?}", report.best.params);
-//! println!("Best Sharpe:  {:.2}", report.best.result.metrics.sharpe_ratio);
+//! println!("Best Sharpe:  {:.2?}", report.best.result.metrics.sharpe_ratio);
 //! println!("Evaluations:  {}", report.n_evaluations);
 //! # }
 //! ```

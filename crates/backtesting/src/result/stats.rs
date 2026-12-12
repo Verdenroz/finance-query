@@ -75,13 +75,17 @@ pub(super) fn analyze_trades(trades: &[Trade]) -> TradeStats {
 
 /// Kelly Criterion: `W - (1 - W) / R` where R = avg_win / abs(avg_loss).
 ///
-/// Returns `f64::MAX` when there are no losing trades and wins are positive
-/// (unbounded edge). Returns `0.0` when inputs are degenerate.
+/// `None` when unbounded: no losing trades and positive wins. `Some(0.0)` when
+/// inputs are otherwise degenerate.
 ///
 /// Delegates to the shared `perf_metrics::kelly_criterion`, which the standalone
 /// `risk` module also uses, so both compute the same formula without either
 /// feature depending on the other (see that module's doc comment).
-pub(super) fn calculate_kelly(win_rate: f64, avg_win_return: f64, avg_loss_return: f64) -> f64 {
+pub(super) fn calculate_kelly(
+    win_rate: f64,
+    avg_win_return: f64,
+    avg_loss_return: f64,
+) -> Option<f64> {
     finance_query_types::perf_metrics::kelly_criterion(win_rate, avg_win_return, avg_loss_return)
 }
 
@@ -110,9 +114,9 @@ pub(super) fn calculate_sqn(returns: &[f64]) -> f64 {
 ///
 /// Delegates to the shared `perf_metrics::omega_ratio` (see that module's doc
 /// comment for why the shared formula lives outside both `risk` and
-/// `backtesting`), which reports the unbounded case as `f64::MAX`.
+/// `backtesting`).
 pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
-    Some(finance_query_types::perf_metrics::omega_ratio(returns)).filter(|&r| r != f64::MAX)
+    finance_query_types::perf_metrics::omega_ratio(returns)
 }
 
 /// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
@@ -233,15 +237,15 @@ fn annual_to_periodic_rf(annual_rate: f64, bars_per_year: f64) -> f64 {
 ///
 /// Computes the shared `excess` vec and `mean` once, then derives both ratios.
 /// Uses sample standard deviation (n-1) and annualises by `sqrt(bars_per_year)`.
-/// Returns `f64::MAX` for the positive-mean / zero-deviation edge case so the
-/// value survives JSON round-trips (avoids `INFINITY`).
+/// Each ratio is `None` when unbounded: positive mean excess return with zero
+/// deviation.
 pub(super) fn calculate_risk_ratios(
     returns: &[f64],
     annual_risk_free_rate: f64,
     bars_per_year: f64,
-) -> (f64, f64) {
+) -> (Option<f64>, Option<f64>) {
     if returns.len() < 2 {
-        return (0.0, 0.0);
+        return (Some(0.0), Some(0.0));
     }
 
     let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
@@ -260,22 +264,22 @@ pub(super) fn calculate_risk_ratios(
     // Sharpe: sample variance (n-1) for unbiased estimation
     let std_dev = (var_sum / (n - 1.0)).sqrt();
     let sharpe = if std_dev > 0.0 {
-        (mean / std_dev) * bars_per_year.sqrt()
+        Some((mean / std_dev) * bars_per_year.sqrt())
     } else if mean > 0.0 {
-        f64::MAX
+        None
     } else {
-        0.0
+        Some(0.0)
     };
 
     // Sortino: downside deviation (only negative excess; denominator is n-1,
     // per Sortino's original definition and the `risk` module convention)
     let downside_dev = (downside_sq_sum / (n - 1.0)).sqrt();
     let sortino = if downside_dev > 0.0 {
-        (mean / downside_dev) * bars_per_year.sqrt()
+        Some((mean / downside_dev) * bars_per_year.sqrt())
     } else if mean > 0.0 {
-        f64::MAX
+        None
     } else {
-        0.0
+        Some(0.0)
     };
 
     (sharpe, sortino)
@@ -409,7 +413,7 @@ pub(super) fn partial_period_adjust(
     if periods / bpy < 0.5 {
         metrics.annualized_return = 0.0;
         metrics.calmar_ratio = Some(0.0);
-        metrics.serenity_ratio = 0.0;
+        metrics.serenity_ratio = Some(0.0);
     }
     metrics
 }
@@ -494,7 +498,7 @@ mod tests {
         //   std_dev = sqrt(0.001/3) ≈ 0.018257
         //   Sharpe = (0.0 / 0.018257) * sqrt(252) = 0.0
         let returns = vec![0.01, -0.01, 0.02, -0.02];
-        let (sharpe, _) = calculate_risk_ratios(&returns, 0.0, 252.0);
+        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).0.unwrap();
         // Mean is exactly 0 so Sharpe must be 0 regardless of std_dev
         assert!(
             (sharpe).abs() < 1e-10,
@@ -506,19 +510,19 @@ mod tests {
     #[test]
     fn test_kelly_criterion() {
         // W=0.6, avg_win=10%, avg_loss=5% => R=2.0 => Kelly=0.6 - 0.4/2 = 0.4
-        let kelly = calculate_kelly(0.6, 10.0, -5.0);
+        let kelly = calculate_kelly(0.6, 10.0, -5.0).unwrap();
         assert!(
             (kelly - 0.4).abs() < 1e-9,
             "Kelly should be 0.4, got {kelly}"
         );
 
-        // No losses with positive wins => f64::MAX (unbounded edge)
-        assert_eq!(calculate_kelly(1.0, 10.0, 0.0), f64::MAX);
+        // No losses with positive wins => unbounded
+        assert_eq!(calculate_kelly(1.0, 10.0, 0.0), None);
         // No losses, no wins => 0.0
-        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), 0.0);
+        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), Some(0.0));
 
         // Negative edge: W=0.3, R=1.0 => Kelly=0.3-0.7=-0.4
-        let kelly_neg = calculate_kelly(0.3, 5.0, -5.0);
+        let kelly_neg = calculate_kelly(0.3, 5.0, -5.0).unwrap();
         assert!(
             (kelly_neg - (-0.4)).abs() < 1e-9,
             "Kelly should be -0.4, got {kelly_neg}"
@@ -646,7 +650,7 @@ mod tests {
         let adjusted = partial_period_adjust(dummy_metrics, 10, 252.0);
         assert_eq!(adjusted.annualized_return, 0.0);
         assert_eq!(adjusted.calmar_ratio, Some(0.0));
-        assert_eq!(adjusted.serenity_ratio, 0.0);
+        assert_eq!(adjusted.serenity_ratio, Some(0.0));
     }
 
     #[test]

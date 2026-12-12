@@ -16,35 +16,34 @@
 ///
 /// `W - (1 - W) / R` where `R = avg_win_pct / abs(avg_loss_pct)`.
 ///
-/// Returns `f64::MAX` when there are no losses and wins are positive
-/// (unbounded edge), `0.0` for other degenerate inputs (no wins, or a zero
-/// win rate).
+/// `None` when unbounded: no losses and positive wins. `Some(0.0)` for other
+/// degenerate inputs (no wins, or a zero win rate).
 #[doc(hidden)]
-pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> f64 {
+pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> Option<f64> {
     let abs_loss = avg_loss_pct.abs();
     if abs_loss == 0.0 {
-        return if avg_win_pct > 0.0 { f64::MAX } else { 0.0 };
+        return if avg_win_pct > 0.0 { None } else { Some(0.0) };
     }
     if avg_win_pct == 0.0 {
-        return 0.0;
+        return Some(0.0);
     }
     let r = avg_win_pct / abs_loss;
-    win_rate - (1.0 - win_rate) / r
+    Some(win_rate - (1.0 - win_rate) / r)
 }
 
 /// Omega Ratio at a `0.0` threshold: `Σ max(r, 0) / Σ max(-r, 0)`.
 ///
 /// More general than Sharpe — considers the full return distribution rather
-/// than only mean and standard deviation. Returns `f64::MAX` when there are
-/// no negative returns, `0.0` when there are also no positive returns.
+/// than only mean and standard deviation. `None` when unbounded: no negative
+/// returns and at least one positive. `Some(0.0)` when there are neither.
 #[doc(hidden)]
-pub fn omega_ratio(returns: &[f64]) -> f64 {
+pub fn omega_ratio(returns: &[f64]) -> Option<f64> {
     let gains: f64 = returns.iter().map(|&r| r.max(0.0)).sum();
     let losses: f64 = returns.iter().map(|&r| (-r).max(0.0)).sum();
     if losses == 0.0 {
-        if gains > 0.0 { f64::MAX } else { 0.0 }
+        if gains > 0.0 { None } else { Some(0.0) }
     } else {
-        gains / losses
+        Some(gains / losses)
     }
 }
 
@@ -121,23 +120,23 @@ mod tests {
     #[test]
     fn test_kelly_criterion() {
         // W=0.6, avg_win=10%, avg_loss=5% => R=2.0 => Kelly=0.6 - 0.4/2 = 0.4
-        let kelly = kelly_criterion(0.6, 10.0, -5.0);
+        let kelly = kelly_criterion(0.6, 10.0, -5.0).unwrap();
         assert!(
             (kelly - 0.4).abs() < 1e-9,
             "Kelly should be 0.4, got {kelly}"
         );
 
         // No losses, positive wins -> unbounded edge
-        assert_eq!(kelly_criterion(1.0, 10.0, 0.0), f64::MAX);
+        assert_eq!(kelly_criterion(1.0, 10.0, 0.0), None);
         // No losses, no wins -> degenerate
-        assert_eq!(kelly_criterion(0.0, 0.0, 0.0), 0.0);
+        assert_eq!(kelly_criterion(0.0, 0.0, 0.0), Some(0.0));
     }
 
     #[test]
     fn test_omega_ratio() {
-        assert_eq!(omega_ratio(&[1.0, 2.0, 3.0]), f64::MAX);
-        assert_eq!(omega_ratio(&[-1.0, -2.0, -3.0]), 0.0);
-        let omega = omega_ratio(&[2.0, -1.0, 3.0, -2.0]);
+        assert_eq!(omega_ratio(&[1.0, 2.0, 3.0]), None);
+        assert_eq!(omega_ratio(&[-1.0, -2.0, -3.0]), Some(0.0));
+        let omega = omega_ratio(&[2.0, -1.0, 3.0, -2.0]).unwrap();
         assert!((omega - 5.0 / 3.0).abs() < 1e-9, "got {omega}");
     }
 

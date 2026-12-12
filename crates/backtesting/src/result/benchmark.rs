@@ -39,8 +39,11 @@ pub struct BenchmarkMetrics {
     /// Beta: sensitivity of strategy returns to benchmark movements
     pub beta: f64,
 
-    /// Information ratio: excess return per unit of tracking error (annualised)
-    pub information_ratio: f64,
+    /// Information ratio: excess return per unit of tracking error (annualised).
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark or tracking error
+    /// is zero.
+    pub information_ratio: Option<f64>,
 
     /// Tracking error: annualised standard deviation of (strategy − benchmark)
     /// periodic returns, as a fraction. The denominator of `information_ratio`.

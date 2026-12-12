@@ -93,7 +93,7 @@ impl MonteCarloResult {
     ///
     /// Columns are `metric` (enum: `total_return_dist`, `max_drawdown`, `sharpe_ratio`,
     /// `profit_factor`) and `p5`, `p25`, `p50`, `p75`, `p95`, `mean` (f64, null
-    /// where an unbounded profit factor makes the value unbounded).
+    /// where an unbounded Sharpe or profit factor makes the value unbounded).
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let stats = [
             (
@@ -104,10 +104,7 @@ impl MonteCarloResult {
                 SimulatedMetric::MaxDrawdown,
                 self.max_drawdown.clone().map(Some),
             ),
-            (
-                SimulatedMetric::SharpeRatio,
-                self.sharpe_ratio.clone().map(Some),
-            ),
+            (SimulatedMetric::SharpeRatio, self.sharpe_ratio.clone()),
             (SimulatedMetric::ProfitFactor, self.profit_factor.clone()),
         ];
         let stat = |get: fn(&crate::monte_carlo::PercentileStats<Option<f64>>) -> Option<f64>| {
@@ -452,7 +449,7 @@ mod tests {
             method: MonteCarloMethod::default(),
             total_return_dist: stats(1.0),
             max_drawdown: stats(2.0),
-            sharpe_ratio: stats(3.0),
+            sharpe_ratio: stats(3.0).map(Some),
             profit_factor: stats(4.0).map(Some),
         };
         let df = report.to_dataframe().unwrap();
