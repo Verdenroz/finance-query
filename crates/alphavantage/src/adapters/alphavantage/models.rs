@@ -95,7 +95,6 @@ pub struct TimeSeriesEntryDTO {
 /// A single adjusted OHLCV data point including dividend and split information.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
-#[allow(dead_code)] // unrouted: DTO for an endpoint with no capability route yet
 pub struct AdjustedTimeSeriesEntryDTO {
     /// Timestamp or date string
     pub timestamp: String,
@@ -132,7 +131,6 @@ pub struct TimeSeriesDTO {
 /// Adjusted time series response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
-#[allow(dead_code)] // unrouted: DTO for an endpoint with no capability route yet
 pub struct AdjustedTimeSeriesDTO {
     /// Symbol (e.g., `"AAPL"`)
     pub symbol: String,
@@ -601,7 +599,6 @@ pub struct SplitEventDTO {
 /// Earnings data for a single quarter.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
-#[allow(dead_code)] // unrouted: DTO for an endpoint with no capability route yet
 pub struct EarningsDataDTO {
     /// Fiscal date ending
     pub fiscal_date_ending: Option<String>,
@@ -620,7 +617,6 @@ pub struct EarningsDataDTO {
 /// Earnings history with annual and quarterly data.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
-#[allow(dead_code)] // unrouted: DTO for an endpoint with no capability route yet
 pub struct EarningsHistoryDTO {
     /// Ticker symbol
     pub symbol: String,

@@ -59,12 +59,11 @@ pub async fn stock_splits(params: &[(&str, &str)]) -> Result<PaginatedResponseDT
 }
 
 /// Helper to parse a "YYYY-MM-DD" date string into a Unix timestamp.
-fn parse_date(d: &Option<String>) -> i64 {
+fn parse_date(d: &Option<String>) -> Option<i64> {
     d.as_ref()
         .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         .and_then(|dt| dt.and_hms_opt(0, 0, 0))
         .map(|dt| dt.and_utc().timestamp())
-        .unwrap_or(0)
 }
 
 /// Fetch chart events (dividends + splits, canonical) for a stock ticker.
@@ -77,26 +76,26 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
         .results
         .into_iter()
         .flatten()
-        .map(|d| {
-            let date = parse_date(&d.pay_date);
-            (
+        .filter_map(|d| {
+            let date = parse_date(&d.pay_date)?;
+            Some((
                 date.to_string(),
                 DividendEvent {
                     amount: d.cash_amount.unwrap_or(0.0),
                     date,
                 },
-            )
+            ))
         })
         .collect();
     chart_events.splits = splits
         .results
         .into_iter()
         .flatten()
-        .map(|s| {
-            let date = parse_date(&s.execution_date);
+        .filter_map(|s| {
+            let date = parse_date(&s.execution_date)?;
             let numerator = s.split_to.unwrap_or(1.0);
             let denominator = s.split_from.unwrap_or(1.0);
-            (
+            Some((
                 date.to_string(),
                 SplitEvent {
                     date,
@@ -104,8 +103,20 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
                     denominator,
                     split_ratio: format!("{}:{}", numerator, denominator),
                 },
-            )
+            ))
         })
         .collect();
     Ok(chart_events)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_date_rejects_missing_and_garbage() {
+        assert_eq!(parse_date(&None), None);
+        assert_eq!(parse_date(&Some("not-a-date".to_string())), None);
+        assert_eq!(parse_date(&Some("1970-01-02".to_string())), Some(86_400));
+    }
 }

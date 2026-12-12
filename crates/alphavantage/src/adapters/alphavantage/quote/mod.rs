@@ -161,32 +161,6 @@ pub async fn time_series_daily(
     })
 }
 
-/// Fetch daily adjusted time series (includes dividends and splits).
-///
-/// Premium-only upstream. The chart path deliberately uses the unadjusted
-/// endpoint so a free-tier key still gets bars.
-#[allow(dead_code)] // premium-only; the chart path uses the unadjusted endpoint
-pub async fn time_series_daily_adjusted(
-    symbol: &str,
-    output_size: Option<OutputSize>,
-) -> Result<AdjustedTimeSeriesDTO> {
-    let client = build_client()?;
-    let mut params = vec![("symbol", symbol)];
-    let os_str;
-    if let Some(os) = output_size {
-        os_str = os.as_str().to_string();
-        params.push(("outputsize", &os_str));
-    }
-    let json = client.get("TIME_SERIES_DAILY_ADJUSTED", &params).await?;
-    let entries = parse_adjusted_time_series(&json, "Daily")?;
-
-    Ok(AdjustedTimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
-
 /// Fetch weekly adjusted time series.
 pub async fn time_series_weekly_adjusted(symbol: &str) -> Result<AdjustedTimeSeriesDTO> {
     let client = build_client()?;
