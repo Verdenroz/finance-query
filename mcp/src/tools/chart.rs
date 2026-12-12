@@ -141,7 +141,7 @@ fn build_chart_query(
     range: Option<TimeRange>,
     start: Option<i64>,
     end: Option<i64>,
-) -> String {
+) -> Result<String, McpError> {
     if let Some(start) = start {
         let end = end.unwrap_or_else(|| {
             std::time::SystemTime::now()
@@ -149,15 +149,15 @@ fn build_chart_query(
                 .unwrap_or_default()
                 .as_secs() as i64
         });
-        format!(
+        Ok(format!(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}) {selection} }} }}"
-        )
+        ))
     } else {
-        let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-        let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
-        format!(
+        let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+        let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
+        Ok(format!(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, range: {gql_range}) {selection} }} }}"
-        )
+        ))
     }
 }
 
@@ -189,7 +189,7 @@ async fn get_one_chart(
     );
 
     // Build query based on whether start date is set.
-    let query = build_chart_query(&selection, interval, range, start, end);
+    let query = build_chart_query(&selection, interval, range, start, end)?;
     let mut variables = async_graphql::Variables::default();
     variables.insert(async_graphql::Name::new("symbol"), symbol.into());
 
@@ -224,8 +224,8 @@ async fn get_many_charts(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
     let syms_literal = gql_string_list_literal(&syms);
 
@@ -308,8 +308,8 @@ pub async fn get_spark(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
     let syms: Vec<String> = symbols.split(',').map(|s| s.trim().to_string()).collect();
     let syms_literal = gql_string_list_literal(&syms);
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn build_chart_query_with_start_only_defaults_end_to_now() {
-        let query = build_chart_query("{ symbol }", None, None, Some(100), None);
+        let query = build_chart_query("{ symbol }", None, None, Some(100), None).unwrap();
 
         assert!(query.contains("start: 100"));
         assert!(query.contains("end:"));
@@ -413,7 +413,7 @@ mod tests {
 
     #[test]
     fn build_chart_query_with_start_and_end_uses_both_explicitly() {
-        let query = build_chart_query("{ symbol }", None, None, Some(100), Some(200));
+        let query = build_chart_query("{ symbol }", None, None, Some(100), Some(200)).unwrap();
 
         assert!(query.contains("start: 100"));
         assert!(query.contains("end: 200"));
@@ -427,7 +427,8 @@ mod tests {
             Some(TimeRange::FiveDays),
             None,
             None,
-        );
+        )
+        .unwrap();
 
         assert!(query.contains("interval: ONE_HOUR"));
         assert!(query.contains("range: FIVE_DAYS"));
@@ -436,7 +437,7 @@ mod tests {
 
     #[test]
     fn build_chart_query_without_start_defaults_interval_and_range() {
-        let query = build_chart_query("{ symbol }", None, None, None, None);
+        let query = build_chart_query("{ symbol }", None, None, None, None).unwrap();
 
         assert!(query.contains("interval: ONE_DAY"));
         assert!(query.contains("range: ONE_MONTH"));

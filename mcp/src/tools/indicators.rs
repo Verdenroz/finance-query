@@ -91,8 +91,8 @@ async fn get_one_indicators(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
     let field_list = parse_fields(fields);
     let selection = build_type_spec_selection(
         field_list.as_deref(),
@@ -121,8 +121,8 @@ async fn get_many_indicators(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
     let syms_literal = gql_string_list_literal(&syms);
     let field_list = parse_fields(fields);
     // "indicators" (`GqlIndicatorsSummary`) is composite and needs its own

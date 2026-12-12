@@ -10,6 +10,7 @@ use axum::{Json, http::StatusCode, response::IntoResponse};
 use tracing::error;
 
 use finance_query_server::graphql;
+use finance_query_server::graphql::literals::UnmappedVariant;
 use finance_query_server::graphql::pagination::{connection_nodes, connection_page_info};
 
 /// (REST path key, GraphQL field name, VALID fields, composite sub-field map).
@@ -188,43 +189,25 @@ pub(crate) fn connection_args(limit: Option<u32>, cursor: Option<&str>) -> Vec<S
     args
 }
 
-// Map an `Interval` to its GqlInterval enum literal for GraphQL query building.
-pub(crate) fn interval_to_gql(interval: finance_query::Interval) -> &'static str {
-    use finance_query::Interval;
-    match interval {
-        Interval::OneMinute => "ONE_MINUTE",
-        Interval::TwoMinutes => "TWO_MINUTES",
-        Interval::FiveMinutes => "FIVE_MINUTES",
-        Interval::FifteenMinutes => "FIFTEEN_MINUTES",
-        Interval::ThirtyMinutes => "THIRTY_MINUTES",
-        Interval::OneHour => "ONE_HOUR",
-        Interval::NinetyMinutes => "NINETY_MINUTES",
-        Interval::OneDay => "ONE_DAY",
-        Interval::FiveDays => "FIVE_DAYS",
-        Interval::OneWeek => "ONE_WEEK",
-        Interval::OneMonth => "ONE_MONTH",
-        Interval::ThreeMonths => "THREE_MONTHS",
-        _ => unreachable!("Interval variant missing a GraphQL mapping"),
-    }
+/// 500 response for a library enum variant the server has no GraphQL literal for.
+pub(crate) fn unmapped_variant_response(e: UnmappedVariant) -> axum::response::Response {
+    let status = StatusCode::INTERNAL_SERVER_ERROR;
+    error!("{e}");
+    let body = serde_json::json!({ "error": e.to_string(), "status": status.as_u16() });
+    (status, Json(body)).into_response()
 }
 
-pub(crate) fn range_to_gql(range: finance_query::TimeRange) -> &'static str {
-    use finance_query::TimeRange;
-    match range {
-        TimeRange::OneDay => "ONE_DAY",
-        TimeRange::FiveDays => "FIVE_DAYS",
-        TimeRange::OneMonth => "ONE_MONTH",
-        TimeRange::ThreeMonths => "THREE_MONTHS",
-        TimeRange::SixMonths => "SIX_MONTHS",
-        TimeRange::OneYear => "ONE_YEAR",
-        TimeRange::TwoYears => "TWO_YEARS",
-        TimeRange::FiveYears => "FIVE_YEARS",
-        TimeRange::TenYears => "TEN_YEARS",
-        TimeRange::YearToDate => "YEAR_TO_DATE",
-        TimeRange::Max => "MAX",
-        _ => unreachable!("TimeRange variant missing a GraphQL mapping"),
-    }
+/// Unwraps a `graphql::literals` mapping, returning the 500 response from the
+/// enclosing handler when the variant is unmapped.
+macro_rules! gql_literal {
+    ($literal:ident, $variant:expr) => {
+        match finance_query_server::graphql::literals::$literal($variant) {
+            Ok(literal) => literal,
+            Err(e) => return super::gql_bridge::unmapped_variant_response(e),
+        }
+    };
 }
+pub(crate) use gql_literal;
 
 #[cfg(test)]
 mod tests {
