@@ -354,7 +354,7 @@ export interface GqlCustomScreenerResults {
   rows: GqlScreenerRow[];
   /** Records on this page, including skipped ones. */
   size: number;
-  /** Records dropped because they carried no symbol. */
+  /** Records dropped because they carried no symbol or failed to decode. */
   skipped: number;
   /** Matches across all pages. */
   total: number;
