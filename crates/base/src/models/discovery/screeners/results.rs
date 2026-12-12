@@ -108,24 +108,57 @@ impl<F: ScreenerField> ScreenerQuery<F> {
 }
 
 #[cfg(feature = "dataframe")]
+fn snake_case(name: &str) -> String {
+    name.chars().fold(String::new(), |mut out, c| {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+        }
+        out.push(c.to_ascii_lowercase());
+        out
+    })
+}
+
+#[cfg(feature = "dataframe")]
 impl<F: ScreenerField> CustomScreenerResults<F> {
     /// Converts the rows to a polars DataFrame.
     ///
-    /// One row per match with the quote columns, then one `f64` column per requested field.
-    /// A requested field whose name matches a quote column is left to that column.
+    /// One row per match with the quote columns, then one snake_case `f64` column per
+    /// requested field and one `String` column per categorical field the rows carry. A column
+    /// whose name matches a quote column, such as `market_cap`, is left to the quote column.
     pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use ::polars::prelude::*;
 
         let quotes: Vec<ScreenerQuote> = self.rows.iter().map(|r| r.quote.clone()).collect();
         let mut df = ScreenerQuote::vec_to_dataframe(&quotes)?;
+        let mut add = |name: String, column: Column| -> PolarsResult<()> {
+            if df.get_column_names().iter().any(|c| c.as_str() == name) {
+                return Ok(());
+            }
+            df.with_column(column.with_name(name.into()))?;
+            Ok(())
+        };
         for field in F::all() {
             let name = field.name();
-            let present = self.rows.iter().any(|r| r.values.contains_key(name));
-            if !present || df.get_column_names().iter().any(|c| c.as_str() == name) {
-                continue;
+            if self.rows.iter().any(|r| r.values.contains_key(name)) {
+                let values: Vec<Option<f64>> = self.rows.iter().map(|r| r.get(*field)).collect();
+                add(
+                    snake_case(name),
+                    Column::from(Series::new("".into(), values)),
+                )?;
             }
-            let values: Vec<Option<f64>> = self.rows.iter().map(|r| r.get(*field)).collect();
-            df.with_column(Column::from(Series::new(name.into(), values)))?;
+        }
+        let names: std::collections::BTreeSet<&String> =
+            self.rows.iter().flat_map(|r| r.categories.keys()).collect();
+        for name in names {
+            let values: Vec<Option<&str>> = self
+                .rows
+                .iter()
+                .map(|r| r.categories.get(name).map(String::as_str))
+                .collect();
+            add(
+                snake_case(name),
+                Column::from(Series::new("".into(), values)),
+            )?;
         }
         Ok(df)
     }

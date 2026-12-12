@@ -409,7 +409,7 @@ fn row_serializes_quote_and_values() {
 
 #[cfg(feature = "dataframe")]
 #[test]
-fn dataframe_has_a_column_per_requested_field() {
+fn dataframe_has_snake_case_value_and_category_columns() {
     let results: CustomScreenerResults<EquityField> = serde_json::from_value(json!({
         "rows": [{
             "quote": {
@@ -417,12 +417,29 @@ fn dataframe_has_a_column_per_requested_field() {
                 "regularMarketPrice": {"raw": 1.0}, "regularMarketChange": {"raw": 0.0},
                 "regularMarketChangePercent": {"raw": 0.0}
             },
-            "values": {"returnOnEquity": {"raw": 142.5}}
+            "values": {"returnOnEquity": {"raw": 142.5}, "marketCap": {"raw": 1.0}},
+            "categories": {"sector": "Technology", "peerGroup": "Software & Services", "exchange": "NMS"}
         }],
         "total": 1, "offset": 0, "size": 1, "skipped": 0
     }))
     .unwrap();
     let df = results.to_dataframe().unwrap();
     assert_eq!(df.height(), 1);
-    assert!(df.column("returnOnEquity").is_ok());
+    assert_eq!(
+        df.column("return_on_equity").unwrap().f64().unwrap().get(0),
+        Some(142.5)
+    );
+    assert!(df.column("returnOnEquity").is_err());
+    assert_eq!(
+        df.column("sector").unwrap().str().unwrap().get(0),
+        Some("Technology")
+    );
+    assert!(df.column("peer_group").is_ok());
+    assert_eq!(
+        df.get_column_names()
+            .iter()
+            .filter(|c| c.as_str() == "exchange")
+            .count(),
+        1
+    );
 }
