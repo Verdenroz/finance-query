@@ -5,6 +5,18 @@
 
 The screener API lets you filter stocks and mutual funds by more than 80 typed fields. FinanceQuery supports both Yahoo Finance's predefined screeners and a typed custom screener query builder with a boolean filter tree, typed fields and typed results.
 
+## Choosing a Screener API
+
+Three APIs screen the market, and they answer different questions.
+
+| API | Use it for | Entry point |
+|---|---|---|
+| Predefined screeners | Yahoo's curated lists such as day gainers or most actives, with no filters of your own | `finance::screener(Screener, &ScreenerOptions)` |
+| Custom screener | Your own conditions over typed Yahoo fields, with sorting, extra columns and paging | `finance::custom_screener(ScreenerQuery)` |
+| Routed screen | A basic market cap, price, beta, volume and sector screen that any provider with the `Discovery` capability can answer, such as FMP | `providers.discovery().screener(&ScreenCriteria)` |
+
+The routed screen returns `ScreenMatch` values in a provider-neutral shape. `ScreenCriteria::sector` takes a `Sector`. Its industry and exchange filters stay strings because each provider spells them differently.
+
 ## Predefined Screeners
 
 Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a result count to `finance::screener`:

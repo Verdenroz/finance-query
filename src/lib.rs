@@ -331,7 +331,7 @@ pub use models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarE
 pub use models::chart::{PriceAdjustment, StockBar};
 pub use models::discovery::listings::{StockListing, StockType, TickerChange};
 pub use models::discovery::reference::{
-    ExchangeInfo, ScreenerFilters, ScreenerMatch, SymbolDetails, SymbolMatch,
+    ExchangeInfo, ScreenCriteria, ScreenMatch, SymbolDetails, SymbolMatch,
 };
 pub use models::market::performance::{
     IndustryPe, MoverDirection, MoverQuote, SectorPe, SectorPerformance, SectorPerformanceHistory,

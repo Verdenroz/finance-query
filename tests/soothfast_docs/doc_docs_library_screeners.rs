@@ -2,10 +2,10 @@
 // source: docs/library/screeners.md
 #![allow(unused)]
 
-// line 12: compile-only (no_run)
+// line 24: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_12() {
+fn doc_block_line_24() {
     use finance_query::{Screener, ScreenerOptions, finance};
 
     #[tokio::main]
@@ -26,10 +26,10 @@ fn doc_block_line_12() {
     }
 }
 
-// line 79: compile-only (no_run)
+// line 91: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_79() {
+fn doc_block_line_91() {
     use finance_query::{
         EquityField, EquityRegion, EquityScreenerQuery, Region, SortOrder, finance,
     };
@@ -58,10 +58,10 @@ fn doc_block_line_79() {
     }
 }
 
-// line 145: compile-only (no_run)
+// line 157: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_145() {
+fn doc_block_line_157() {
     use finance_query::{EquityField, EquityScreenerQuery, finance};
 
     #[tokio::main]
@@ -81,10 +81,10 @@ fn doc_block_line_145() {
     }
 }
 
-// line 167: compile-only (no_run)
+// line 179: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_167() {
+fn doc_block_line_179() {
     use finance_query::{EquityScreenerQuery, finance};
 
     #[tokio::main]
@@ -98,10 +98,10 @@ fn doc_block_line_167() {
     }
 }
 
-// line 183: compile-only (no_run)
+// line 195: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_183() {
+fn doc_block_line_195() {
     use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 
     #[tokio::main]
