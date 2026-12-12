@@ -1353,7 +1353,7 @@ fn default_backtest_range() -> TimeRange {
 
 /// A prebuilt strategy named in a backtest request.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BacktestStrategy {
     /// sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion,
     /// supertrend_follow or donchian_breakout
@@ -1365,7 +1365,7 @@ pub struct BacktestStrategy {
 
 /// Request body for `POST /v2/backtest/{symbol}`.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BacktestRequest {
     /// Prebuilt strategy and its params. Give exactly one of `strategy` or `spec`
     pub strategy: Option<BacktestStrategy>,

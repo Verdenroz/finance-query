@@ -13,6 +13,24 @@ use crate::graphql::fields::{BACKTEST_COMPOSITE_FIELDS, GQL_BACKTEST_VALID_FIELD
 use crate::graphql::pagination::unwrap_nested_connection;
 use crate::handlers::gql_bridge::{execute_gql_rest, interval_to_gql, range_to_gql};
 use finance_query_server::params::BacktestRequest;
+use finance_query_server::responses::ApiError;
+
+/// Parse the body by hand so an unknown or misplaced field answers 400, not
+/// the 422 the `Json` extractor gives a body that fails to deserialize.
+fn parse_request(body: serde_json::Value) -> Result<BacktestRequest, Box<Response>> {
+    serde_json::from_value(body).map_err(|e| {
+        Box::new(
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ApiError {
+                    error: e.to_string(),
+                    status: StatusCode::BAD_REQUEST.as_u16(),
+                }),
+            )
+                .into_response(),
+        )
+    })
+}
 
 /// Map a REST strategy id onto its GraphQL enum variant.
 fn strategy_to_gql(strategy: &str) -> Option<&'static str> {
@@ -86,8 +104,12 @@ fn build_selection(body: &BacktestRequest) -> String {
 pub(crate) async fn run_backtest(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
-    Json(body): Json<BacktestRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> Response {
+    let body = match parse_request(body) {
+        Ok(body) => body,
+        Err(resp) => return *resp,
+    };
     let gql_strategy = match body.strategy.as_ref().map(|s| strategy_to_gql(&s.id)) {
         Some(Some(variant)) => Some(variant),
         Some(None) => {
@@ -178,6 +200,27 @@ mod tests {
         assert_eq!(body.range, finance_query::TimeRange::OneYear);
         assert_eq!(body.strategy.expect("strategy").params.fast_period, None);
         assert_eq!(body.config.allow_short, None);
+    }
+
+    #[test]
+    fn the_old_top_level_params_object_is_a_400_naming_the_field() {
+        let body = serde_json::json!({"spec": {"entry": {"above": ["close", 10]}}, "params": {"initialCapital": 50000}});
+        let resp = parse_request(body).err().expect("rejected");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn an_unknown_field_error_names_the_field() {
+        for body in [
+            r#"{"strategy":{"id":"sma_crossover"},"params":{}}"#,
+            r#"{"strategy":{"id":"sma_crossover","params":{"initialCapital":1}}}"#,
+            r#"{"strategy":{"id":"sma_crossover"},"config":{"fastPeriod":5}}"#,
+        ] {
+            let err = serde_json::from_str::<BacktestRequest>(body)
+                .err()
+                .expect("rejected");
+            assert!(err.to_string().contains("unknown field"), "{body}: {err}");
+        }
     }
 
     #[test]

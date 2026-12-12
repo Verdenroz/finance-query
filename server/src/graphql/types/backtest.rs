@@ -216,7 +216,7 @@ impl GqlStrategy {
 /// Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
 #[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct GqlStrategyParams {
     pub fast_period: Option<u32>,
     pub slow_period: Option<u32>,
@@ -242,7 +242,7 @@ pub struct GqlStrategyChoice {
 /// library default.
 #[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct GqlBacktestConfig {
     pub initial_capital: Option<f64>,
     pub commission_rate: Option<f64>,
