@@ -3,7 +3,6 @@
 /// Contains company profile information including address, sector, industry, and business summary.
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// Company profile information
 ///

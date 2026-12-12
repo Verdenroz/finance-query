@@ -79,7 +79,7 @@ fn earnings_row_frames() {
             "actual:f64",
             "estimate:f64",
             "difference:f64",
-            "surprise_pct:f64",
+            "surprise_percent:f64",
             "calendar_quarter:str",
             "fiscal_quarter:str",
         ]
@@ -127,10 +127,10 @@ fn ownership_wrapper_frames() {
     let expected = [
         "max_age:i64",
         "organization:str",
-        "pct_held:f64",
+        "held_percent:f64",
         "position:i64",
         "value:i64",
-        "pct_change:f64",
+        "change_percent:f64",
         "report_date:date",
     ];
     let funds: FundOwnership = parse(owners.clone());
@@ -331,7 +331,7 @@ fn fund_performance_flattens_return_blocks() {
     let cols = columns(&df);
 
     assert!(cols.contains(&"fund_category_name:str".to_string()));
-    assert!(cols.contains(&"performance_overview_ytd_return_pct:f64".to_string()));
+    assert!(cols.contains(&"performance_overview_ytd_return_percent:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_ytd:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_nav_ytd:f64".to_string()));
     assert!(cols.contains(&"trailing_returns_cat_last_bull_mkt:f64".to_string()));

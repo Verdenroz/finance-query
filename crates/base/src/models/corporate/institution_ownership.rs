@@ -35,8 +35,8 @@ pub struct InstitutionOwner {
     pub organization: Option<String>,
 
     /// Share of the company held, in percent (`7.79` is 7.79%)
-    #[serde(default)]
-    pub pct_held: Option<crate::models::quote::FormattedValue<f64>>,
+    #[serde(default, alias = "pctHeld")]
+    pub held_percent: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// Number of shares held
     #[serde(default)]
@@ -47,8 +47,8 @@ pub struct InstitutionOwner {
     pub value: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Change in position, in percent (`-1.5` is a 1.5% reduction)
-    #[serde(default)]
-    pub pct_change: Option<crate::models::quote::FormattedValue<f64>>,
+    #[serde(default, alias = "pctChange")]
+    pub change_percent: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// Date of report
     #[serde(default)]
@@ -65,11 +65,11 @@ impl InstitutionOwnership {
                 .ownership_list
                 .into_iter()
                 .map(|o| InstitutionOwner {
-                    pct_held: o
-                        .pct_held
+                    held_percent: o
+                        .held_percent
                         .map(crate::models::quote::FormattedValue::fraction_to_percent),
-                    pct_change: o
-                        .pct_change
+                    change_percent: o
+                        .change_percent
                         .map(crate::models::quote::FormattedValue::fraction_to_percent),
                     ..o
                 })

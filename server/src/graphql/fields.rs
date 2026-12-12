@@ -1357,8 +1357,8 @@ pub const GQL_PROTOCOL_TVL_VALID_FIELDS: &[&str] = &[
     "chains",
     "tvl",
     "tvlByChain",
-    "change1DPercent",
-    "change7DPercent",
+    "changePercent1d",
+    "changePercent7d",
     "marketCap",
 ];
 
@@ -1409,8 +1409,7 @@ pub const SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS: &[(&str, &str)] =
 #[cfg(test)]
 mod valid_field_tests {
     /// async-graphql's camelCase rename is not the same transform as splitting
-    /// on `_` and capitalising, so a hand-derived name can be subtly wrong:
-    /// `change_1d_percent` becomes `change1DPercent`, not `change1dPercent`.
+    /// on `_` and capitalising, so a hand-derived name can be subtly wrong.
     /// The schema is the authority, so compare against it.
     #[test]
     fn every_valid_field_name_exists_in_the_schema() {

@@ -1441,10 +1441,10 @@ enum GqlFrequency {
 type GqlFundOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -1930,10 +1930,10 @@ type GqlInsiderTransactions {
 type GqlInstitutionOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -2649,8 +2649,8 @@ type GqlProtocolTvl {
 	chains: [String!]!
 	tvl: Float
 	tvlByChain: [GqlChainAllocation!]!
-	change1DPercent: Float
-	change7DPercent: Float
+	changePercent1d: Float
+	changePercent7d: Float
 	marketCap: Float
 }
 

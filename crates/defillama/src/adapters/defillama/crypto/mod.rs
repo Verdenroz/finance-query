@@ -237,8 +237,8 @@ pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<Protoco
         chains,
         tvl: resolved.tvl(),
         tvl_by_chain,
-        change_1d_percent: resolved.change(Period::Day),
-        change_7d_percent: resolved.change(Period::Week),
+        change_percent_1d: resolved.change(Period::Day),
+        change_percent_7d: resolved.change(Period::Week),
         market_cap: resolved.mcap,
     }))
 }

@@ -95,8 +95,10 @@ pub struct GqlProtocolTvl {
     pub chains: Vec<String>,
     pub tvl: Option<f64>,
     pub tvl_by_chain: Vec<GqlChainAllocation>,
-    pub change_1d_percent: Option<f64>,
-    pub change_7d_percent: Option<f64>,
+    #[graphql(name = "changePercent1d")]
+    pub change_percent_1d: Option<f64>,
+    #[graphql(name = "changePercent7d")]
+    pub change_percent_7d: Option<f64>,
     pub market_cap: Option<f64>,
 }
 
