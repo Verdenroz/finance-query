@@ -90,7 +90,7 @@ Response models are `#[non_exhaustive]`, so a struct literal does not compile ou
 - `init!(ForexQuote { symbol, price, ..ForexQuote::default() })` sets the named fields and takes the rest from the base.
 - Without a base, `init!` requires every field, as a struct literal would.
 
-`Options` has a constructor in place of public fields: `Options::from_contracts(symbol, expiration_dates, calls, puts)`.
+Build `Options` with `Options::from_contracts(symbol, expiration_dates, calls, puts)`, which groups the contracts into one chain per expiration and derives the strikes.
 
 `Dividend` takes `..Dividend::default()` as its base like the other models. `ChartEvents::from_parts(dividends, splits, capital_gains)` wraps the three lists a `CorporateProvider` returns from `fetch_events`.
 

@@ -10,7 +10,6 @@ use crate::models::chart::events::ChartEvents;
 use crate::models::chart::{Chart, ChartMeta};
 use crate::models::corporate::news::News;
 use crate::models::options::Options;
-use crate::models::options::response::OptionChainContainer;
 use crate::models::quote::QuoteSummaryResponse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -150,10 +149,10 @@ impl OptionsProvider for CountingProvider {
     async fn fetch_options(&self, _: &str, _: Option<i64>) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         Ok(Options {
-            option_chain: OptionChainContainer {
-                result: Vec::new(),
-                error: None,
-            },
+            underlying_symbol: None,
+            expiration_dates: Vec::new(),
+            strikes: Vec::new(),
+            chains: Vec::new(),
             provider_id: Some(Provider::Yahoo),
         })
     }

@@ -484,19 +484,14 @@ mod tests {
         const JUL_24: i64 = 1_784_851_200; // 2026-07-24 Fri (weekly)
         const AUG_21: i64 = 1_787_270_400; // 2026-08-21 Fri
         let opts: Options = serde_json::from_value(json!({
-            "optionChain": {
-                "result": [{
-                    "underlyingSymbol": "AAPL",
-                    "expirationDates": [JUL_17, JUL_24, AUG_21],
-                    "strikes": [100.0, 105.0, 110.0],
-                    "options": [{
-                        "expirationDate": JUL_17,
-                        "calls": [{"contractSymbol":"A","strike":100.0},{"contractSymbol":"B","strike":105.0}],
-                        "puts": [{"contractSymbol":"C","strike":100.0}]
-                    }]
-                }],
-                "error": null
-            }
+            "underlyingSymbol": "AAPL",
+            "expirationDates": [JUL_17, JUL_24, AUG_21],
+            "strikes": [100.0, 105.0, 110.0],
+            "chains": [{
+                "expirationDate": JUL_17,
+                "calls": [{"contractSymbol":"A","strike":100.0},{"contractSymbol":"B","strike":105.0}],
+                "puts": [{"contractSymbol":"C","strike":100.0}]
+            }]
         }))
         .unwrap();
 
@@ -527,15 +522,10 @@ mod tests {
                 .map(|i| json!({"contractSymbol": format!("C{i}"), "strike": 100.0}))
                 .collect();
             serde_json::from_value(json!({
-                "optionChain": {
-                    "result": [{
-                        "underlyingSymbol": "AAPL",
-                        "expirationDates": [JUL_17, AUG_21],
-                        "strikes": [100.0],
-                        "options": [{"expirationDate": ts, "calls": calls, "puts": []}]
-                    }],
-                    "error": null
-                }
+                "underlyingSymbol": "AAPL",
+                "expirationDates": [JUL_17, AUG_21],
+                "strikes": [100.0],
+                "chains": [{"expirationDate": ts, "calls": calls, "puts": []}]
             }))
             .unwrap()
         };

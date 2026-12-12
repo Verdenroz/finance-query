@@ -6,7 +6,6 @@ use serde_json::json;
 fn option_chain_nests_calls_and_puts() {
     let chain: OptionChain = serde_json::from_value(json!({
         "expirationDate": 1794528000,
-        "hasMiniOptions": false,
         "calls": [
             {"contractSymbol": "C1", "strike": 100.0},
             {"contractSymbol": "C2", "strike": 105.0}
@@ -16,7 +15,7 @@ fn option_chain_nests_calls_and_puts() {
     .unwrap();
     assert_eq!(
         columns(&chain.to_dataframe().unwrap()),
-        ["expiration_date:date", "has_mini_options:bool"]
+        ["expiration_date:date"]
     );
 
     let calls = chain.calls_dataframe().unwrap();
@@ -28,8 +27,8 @@ fn option_chain_nests_calls_and_puts() {
 
     let nested = chain.to_nested_dataframe().unwrap();
     let cols = columns(&nested);
-    assert!(cols[2].starts_with("calls:list[struct["));
-    assert!(cols[3].starts_with("puts:list[struct["));
+    assert!(cols[1].starts_with("calls:list[struct["));
+    assert!(cols[2].starts_with("puts:list[struct["));
     assert_eq!(nested.column("puts").unwrap().null_count(), 0);
 }
 
@@ -37,7 +36,6 @@ fn option_chain_nests_calls_and_puts() {
 fn option_epochs_are_typed() {
     let chain: OptionChain = serde_json::from_value(json!({
         "expirationDate": 1794528000,
-        "hasMiniOptions": false,
         "calls": [{
             "contractSymbol": "C1", "strike": 100.0, "expiration": 1794528000,
             "lastTradeDate": 1794603601
@@ -73,7 +71,6 @@ fn option_epochs_are_typed() {
 fn unknown_expirations_are_null() {
     let chain: OptionChain = serde_json::from_value(json!({
         "expirationDate": 0,
-        "hasMiniOptions": false,
         "calls": [{ "contractSymbol": "C1", "strike": 100.0, "expiration": 0 }],
         "puts": []
     }))
