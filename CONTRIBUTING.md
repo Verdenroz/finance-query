@@ -104,8 +104,10 @@ make docs              # serve the docs site (cargo soothfast) at localhost:8080
 Or directly with Cargo:
 
 ```bash
-cargo test -p finance-query                      # library unit tests
-cargo test -- --ignored                          # network integration tests
+cargo test -p finance-query --features full <name>            # one library test
+cargo test -p finance-query --test it --features full <name>  # one integration test (tests/it/)
+cargo test -p finance-query-yahoo <name>                      # one provider or base crate test (crates/)
+cargo test -p finance-query-server <name>                     # one server test
 cargo test --workspace --doc --features finance-query/full  # doctests
 cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings  # CI form of lint
 ```

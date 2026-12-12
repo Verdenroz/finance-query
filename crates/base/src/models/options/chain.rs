@@ -16,9 +16,6 @@ pub struct OptionChain {
     #[cfg_attr(feature = "dataframe", dataframe(date = "s", nonzero))]
     pub expiration_date: i64,
 
-    /// Whether all data is fetched
-    pub has_mini_options: Option<bool>,
-
     /// Call options
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub calls: Vec<OptionContract>,

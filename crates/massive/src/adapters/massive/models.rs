@@ -62,12 +62,6 @@ pub enum Timespan {
     Week,
     /// 1 month
     Month,
-    /// 1 quarter
-    #[allow(dead_code)] // no crate Interval maps here yet; kept for Massive API parity
-    Quarter,
-    /// 1 year
-    #[allow(dead_code)] // no crate Interval maps here yet; kept for Massive API parity
-    Year,
 }
 
 impl Timespan {
@@ -79,8 +73,6 @@ impl Timespan {
             Self::Day => "day",
             Self::Week => "week",
             Self::Month => "month",
-            Self::Quarter => "quarter",
-            Self::Year => "year",
         }
     }
 }
@@ -312,33 +304,11 @@ pub struct SnapshotsResponseDTO {
 // Optional aggregate parameters
 // ============================================================================
 
-/// Sort direction for aggregate bar requests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // consumed via AggregateParams.sort; no in-crate caller constructs a variant yet
-pub enum Sort {
-    /// Ascending (oldest first)
-    Asc,
-    /// Descending (newest first)
-    Desc,
-}
-
-impl Sort {
-    /// Convert to Massive API parameter string.
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Asc => "asc",
-            Self::Desc => "desc",
-        }
-    }
-}
-
 /// Optional parameters for aggregate bar requests.
 #[derive(Debug, Clone, Default)]
 pub struct AggregateParams {
     /// Whether results are adjusted for splits. Default: true.
     pub adjusted: Option<bool>,
-    /// Sort direction.
-    pub sort: Option<Sort>,
     /// Maximum number of results. Default: 5000, max: 50000.
     pub limit: Option<u32>,
 }

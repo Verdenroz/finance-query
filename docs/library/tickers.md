@@ -664,7 +664,7 @@ AAPL: 23 expirations
 
 `BatchOptionsResponse` contains:
 
-- `options`: `SymbolMap<Options>` - Options chains grouped by symbol, in input order
+- `options`: `SymbolMap<Options>` - Options chains grouped by symbol, in input order. Each `Options` serializes as `underlyingSymbol`, `expirationDates`, `strikes` and `chains`
 - `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
 
 ## Batch Indicators

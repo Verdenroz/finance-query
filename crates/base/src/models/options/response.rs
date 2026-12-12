@@ -1,14 +1,11 @@
+use super::chain::OptionChain;
 use super::contract::{Contracts, OptionContract};
 use crate::Provider;
 use finance_query_derive::Init;
-/// Options Response module
-///
-/// Handles parsing of Yahoo Finance options API responses.
-/// These types are internal implementation details and not exposed in the public API.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Response wrapper for options endpoint
+/// An options chain for one underlying.
 ///
 /// With Yahoo, `Ticker::options(None)` returns the chain for the nearest
 /// expiration only; [`expiration_dates`](Self::expiration_dates) lists the
@@ -21,67 +18,21 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Options {
-    /// Option chain container
-    #[doc(hidden)]
-    pub option_chain: OptionChainContainer,
+    /// Underlying symbol
+    pub underlying_symbol: Option<String>,
+
+    /// Every listed expiration (Unix timestamps), including ones with no chain loaded
+    pub expiration_dates: Vec<i64>,
+
+    /// Listed strike prices
+    pub strikes: Vec<f64>,
+
+    /// One chain per loaded expiration
+    pub chains: Vec<OptionChain>,
 
     /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
-}
-
-/// Container for option chain results
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct OptionChainContainer {
-    /// Results array
-    pub result: Vec<OptionChainResult>,
-
-    /// Error if any
-    pub error: Option<serde_json::Value>,
-}
-
-/// Single option chain result
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct OptionChainResult {
-    /// Underlying symbol
-    pub underlying_symbol: Option<String>,
-
-    /// Available expiration dates (Unix timestamps)
-    pub expiration_dates: Option<Vec<i64>>,
-
-    /// Available strike prices
-    pub strikes: Option<Vec<f64>>,
-
-    /// Whether has mini options
-    pub has_mini_options: Option<bool>,
-
-    /// Quote data
-    pub quote: Option<serde_json::Value>,
-
-    /// Options data (array of option chains)
-    pub options: Vec<OptionChainData>,
-}
-
-/// Option chain data for a specific expiration
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct OptionChainData {
-    /// Expiration date (Unix timestamp)
-    pub expiration_date: i64,
-
-    /// Whether has mini options
-    pub has_mini_options: Option<bool>,
-
-    /// Call options
-    pub calls: Option<Vec<OptionContract>>,
-
-    /// Put options
-    pub puts: Option<Vec<OptionContract>>,
 }
 
 impl Options {
@@ -138,42 +89,27 @@ impl Options {
             dates
         };
 
-        let options = by_expiration
+        let chains = by_expiration
             .into_iter()
-            .map(|(expiration_date, (calls, puts))| OptionChainData {
+            .map(|(expiration_date, (calls, puts))| OptionChain {
                 expiration_date,
-                has_mini_options: None,
-                calls: Some(calls),
-                puts: Some(puts),
+                calls,
+                puts,
             })
             .collect();
 
         Self {
-            option_chain: OptionChainContainer {
-                result: vec![OptionChainResult {
-                    underlying_symbol: Some(underlying_symbol.into()),
-                    expiration_dates: Some(expiration_dates),
-                    strikes: Some(strikes),
-                    has_mini_options: None,
-                    quote: None,
-                    options,
-                }],
-                error: None,
-            },
+            underlying_symbol: Some(underlying_symbol.into()),
+            expiration_dates,
+            strikes,
+            chains,
             provider_id: None,
         }
     }
 
-    /// Get the first result
-    pub(crate) fn first_result(&self) -> Option<&OptionChainResult> {
-        self.option_chain.result.first()
-    }
-
     /// Get available expiration dates
     pub fn expiration_dates(&self) -> Vec<i64> {
-        self.first_result()
-            .and_then(|r| r.expiration_dates.clone())
-            .unwrap_or_default()
+        self.expiration_dates.clone()
     }
 
     /// Map of expiration timestamp → loaded contract count (calls + puts).
@@ -181,25 +117,15 @@ impl Options {
     /// Yahoo only populates chains for the requested expiration, so this
     /// typically covers a single date; absent expirations are omitted.
     pub(crate) fn contract_counts(&self) -> std::collections::HashMap<i64, usize> {
-        self.first_result()
-            .map(|r| {
-                r.options
-                    .iter()
-                    .map(|chain| {
-                        let calls = chain.calls.as_ref().map_or(0, Vec::len);
-                        let puts = chain.puts.as_ref().map_or(0, Vec::len);
-                        (chain.expiration_date, calls + puts)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.chains
+            .iter()
+            .map(|chain| (chain.expiration_date, chain.calls.len() + chain.puts.len()))
+            .collect()
     }
 
     /// Get strike prices
     pub fn strikes(&self) -> Vec<f64> {
-        self.first_result()
-            .and_then(|r| r.strikes.clone())
-            .unwrap_or_default()
+        self.strikes.clone()
     }
 
     /// Earliest expiration date (Unix timestamp) with a loaded chain.
@@ -209,8 +135,7 @@ impl Options {
     /// providers that build chains from flat contract lists; that group is
     /// skipped. `None` when no dated chain is loaded.
     pub fn loaded_expiration(&self) -> Option<i64> {
-        self.first_result()?
-            .options
+        self.chains
             .iter()
             .map(|chain| chain.expiration_date)
             .filter(|&date| date != 0)
@@ -221,24 +146,21 @@ impl Options {
     ///
     /// Same contracts as [`calls`](Self::calls) without cloning them.
     pub fn calls_iter(&self) -> impl Iterator<Item = &OptionContract> {
-        self.contracts_iter(|chain| chain.calls.as_deref())
+        self.contracts_iter(|chain| &chain.calls)
     }
 
     /// Borrowing iterator over put contracts across all loaded expirations.
     ///
     /// Same contracts as [`puts`](Self::puts) without cloning them.
     pub fn puts_iter(&self) -> impl Iterator<Item = &OptionContract> {
-        self.contracts_iter(|chain| chain.puts.as_deref())
+        self.contracts_iter(|chain| &chain.puts)
     }
 
     fn contracts_iter<'a>(
         &'a self,
-        side: impl Fn(&'a OptionChainData) -> Option<&'a [OptionContract]> + 'a,
+        side: impl Fn(&'a OptionChain) -> &'a [OptionContract] + 'a,
     ) -> impl Iterator<Item = &'a OptionContract> {
-        self.first_result()
-            .into_iter()
-            .flat_map(|r| r.options.iter())
-            .flat_map(move |chain| side(chain).unwrap_or_default())
+        self.chains.iter().flat_map(side)
     }
 
     /// Get the call contracts of every expiration in this response, flattened.
@@ -260,17 +182,7 @@ impl Options {
     /// let df = options.calls().to_dataframe()?;
     /// ```
     pub fn calls(&self) -> Contracts {
-        let contracts = self
-            .first_result()
-            .map(|r| {
-                r.options
-                    .iter()
-                    .flat_map(|chain| chain.calls.as_deref().unwrap_or_default().iter())
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        Contracts(contracts)
+        Contracts(self.calls_iter().cloned().collect())
     }
 
     /// Get the put contracts of every expiration in this response, flattened.
@@ -292,17 +204,7 @@ impl Options {
     /// let df = options.puts().to_dataframe()?;
     /// ```
     pub fn puts(&self) -> Contracts {
-        let contracts = self
-            .first_result()
-            .map(|r| {
-                r.options
-                    .iter()
-                    .flat_map(|chain| chain.puts.as_deref().unwrap_or_default().iter())
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        Contracts(contracts)
+        Contracts(self.puts_iter().cloned().collect())
     }
 }
 
@@ -342,9 +244,7 @@ impl Options {
         puts_df.with_column(put_types)?;
 
         // Combine into single DataFrame
-        let underlying = self
-            .first_result()
-            .and_then(|r| r.underlying_symbol.as_deref());
+        let underlying = self.underlying_symbol.as_deref();
         let mut frame = calls_df.vstack(&puts_df)?;
         let symbol = Series::new("symbol".into(), vec![underlying; frame.height()]);
         frame.insert_column(0, symbol.into())?;
@@ -358,20 +258,17 @@ mod tests {
 
     fn options() -> Options {
         serde_json::from_value(serde_json::json!({
-            "optionChain": {
-                "result": [{
-                    "expirationDates": [100, 200],
-                    "options": [{
-                        "expirationDate": 100,
-                        "calls": [{ "contractSymbol": "C1", "strike": 10.0 }],
-                        "puts": [
-                            { "contractSymbol": "P1", "strike": 9.0 },
-                            { "contractSymbol": "P2", "strike": 8.0 }
-                        ]
-                    }]
-                }],
-                "error": null
-            }
+            "underlyingSymbol": null,
+            "expirationDates": [100, 200],
+            "strikes": [],
+            "chains": [{
+                "expirationDate": 100,
+                "calls": [{ "contractSymbol": "C1", "strike": 10.0 }],
+                "puts": [
+                    { "contractSymbol": "P1", "strike": 9.0 },
+                    { "contractSymbol": "P2", "strike": 8.0 }
+                ]
+            }]
         }))
         .unwrap()
     }
@@ -394,7 +291,7 @@ mod tests {
         assert_eq!(unnamed.column("symbol").unwrap().null_count(), 3);
 
         let mut options = options();
-        options.option_chain.result[0].underlying_symbol = Some("AAPL".into());
+        options.underlying_symbol = Some("AAPL".into());
         let df = options.to_dataframe().unwrap();
         let symbols: Vec<_> = df.column("symbol").unwrap().str().unwrap().iter().collect();
         assert_eq!(df.get_column_names()[0].as_str(), "symbol");
@@ -433,9 +330,12 @@ mod tests {
 
     #[test]
     fn empty_result_has_no_contracts_or_expiration() {
-        let options: Options = serde_json::from_value(
-            serde_json::json!({"optionChain": {"result": [], "error": null}}),
-        )
+        let options: Options = serde_json::from_value(serde_json::json!({
+            "underlyingSymbol": null,
+            "expirationDates": [],
+            "strikes": [],
+            "chains": []
+        }))
         .unwrap();
         assert_eq!(options.loaded_expiration(), None);
         assert_eq!(options.calls_iter().count(), 0);
@@ -472,10 +372,7 @@ mod tests {
         assert_eq!(calls, ["C100", "C200"]);
         assert_eq!(puts, ["P100", "P200"]);
         assert_eq!(options.provider_id, None);
-        assert_eq!(
-            options.first_result().unwrap().underlying_symbol.as_deref(),
-            Some("AAPL")
-        );
+        assert_eq!(options.underlying_symbol.as_deref(), Some("AAPL"));
     }
 
     #[test]
@@ -506,5 +403,23 @@ mod tests {
         assert_eq!(options.calls().len(), 2);
         assert_eq!(options.loaded_expiration(), Some(100));
         assert_eq!(options.expiration_dates(), [100]);
+    }
+
+    #[test]
+    fn serialized_shape_is_flat_and_round_trips() {
+        let options = Options::from_contracts(
+            "AAPL",
+            vec![100],
+            vec![dated("C100", 10.0, Some(100))],
+            vec![dated("P100", 10.0, Some(100))],
+        );
+        let json = serde_json::to_value(&options).unwrap();
+        assert!(json.get("optionChain").is_none());
+        assert_eq!(json["underlyingSymbol"], "AAPL");
+        assert_eq!(json["chains"][0]["expirationDate"], 100);
+        let back: Options = serde_json::from_value(json).unwrap();
+        assert_eq!(back.chains.len(), 1);
+        assert_eq!(back.calls().len(), 1);
+        assert_eq!(back.puts().len(), 1);
     }
 }
