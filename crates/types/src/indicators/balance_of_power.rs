@@ -52,7 +52,7 @@ pub fn balance_of_power(
     }
 
     if let Some(p) = period {
-        let smoothed = sma(&bop_raw, p);
+        let smoothed = sma(&bop_raw, p)?;
         Ok(smoothed)
     } else {
         Ok(bop_raw.into_iter().map(Some).collect())

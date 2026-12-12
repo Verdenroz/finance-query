@@ -54,7 +54,7 @@ fn doc_block_line_80() {
         let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
         // Calculate indicators with custom periods
-        let sma_15 = chart.sma(15);           // Custom period: 15
+        let sma_15 = chart.sma(15)?;           // Custom period: 15
         let rsi_21 = chart.rsi(21)?;          // Custom period: 21
         let macd = chart.macd(12, 26, 9)?;    // Custom MACD parameters
 

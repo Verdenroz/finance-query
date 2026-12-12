@@ -181,11 +181,11 @@ impl Chart {
     /// let ticker = Ticker::new("AAPL").await?;
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
-    /// let sma_20 = chart.sma(20);
+    /// let sma_20 = chart.sma(20)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn sma(&self, period: usize) -> Vec<Option<f64>> {
+    pub fn sma(&self, period: usize) -> crate::indicators::Result<Vec<Option<f64>>> {
         crate::indicators::sma(&self.close_prices(), period)
     }
 
@@ -200,11 +200,11 @@ impl Chart {
     /// let ticker = Ticker::new("AAPL").await?;
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
-    /// let ema_12 = chart.ema(12);
+    /// let ema_12 = chart.ema(12)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn ema(&self, period: usize) -> Vec<Option<f64>> {
+    pub fn ema(&self, period: usize) -> crate::indicators::Result<Vec<Option<f64>>> {
         crate::indicators::ema(&self.close_prices(), period)
     }
 

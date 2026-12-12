@@ -35,7 +35,7 @@
 //!
 //! // Or call indicators directly
 //! let closes: Vec<f64> = chart.candles.iter().map(|c| c.close).collect();
-//! let ema_12 = finance_query::indicators::ema(&closes, 12);
+//! let ema_12 = finance_query::indicators::ema(&closes, 12)?;
 //! # Ok(())
 //! # }
 //! ```

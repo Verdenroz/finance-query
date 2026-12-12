@@ -14,8 +14,8 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
     let c = chart.close_prices();
     let v = chart.volumes();
     Ok(match *indicator {
-        Indicator::Sma { period: p, .. } => IndicatorResult::Series(chart.sma(p)),
-        Indicator::Ema { period: p, .. } => IndicatorResult::Series(chart.ema(p)),
+        Indicator::Sma { period: p, .. } => IndicatorResult::Series(chart.sma(p)?),
+        Indicator::Ema { period: p, .. } => IndicatorResult::Series(chart.ema(p)?),
         Indicator::Rsi { period: p, .. } => IndicatorResult::Series(chart.rsi(p)?),
         Indicator::Macd {
             fast, slow, signal, ..

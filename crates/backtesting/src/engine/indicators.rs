@@ -73,8 +73,8 @@ fn compute_one(
     indicator: &Indicator,
 ) -> Result<Vec<Series>> {
     let out = match *indicator {
-        Indicator::Sma { period, .. } => vec![indicators::sma(closes, period)],
-        Indicator::Ema { period, .. } => vec![indicators::ema(closes, period)],
+        Indicator::Sma { period, .. } => vec![indicators::sma(closes, period)?],
+        Indicator::Ema { period, .. } => vec![indicators::ema(closes, period)?],
         Indicator::Rsi { period, .. } => vec![indicators::rsi(closes, period)?],
         Indicator::Macd {
             fast, slow, signal, ..

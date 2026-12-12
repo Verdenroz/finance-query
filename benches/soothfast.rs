@@ -212,7 +212,7 @@ fn series_sized(n: usize) -> Series {
     covers = "finance_query::indicators::sma"
 )]
 fn ind_sma(closes: &[f64]) {
-    keep(sma(keep(closes), 20));
+    keep(sma(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -225,7 +225,7 @@ fn ind_sma(closes: &[f64]) {
 )]
 fn ind_ema(s: &Series) {
     let (_, _, _, closes, _) = s;
-    keep(ema(keep(closes), 20));
+    keep(ema(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -283,10 +283,10 @@ fn ind_obv(s: &Series) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::ema")]
 fn ind_moving_averages(s: &Series) {
     let (_, _, _, closes, volumes) = s;
-    keep(sma(keep(closes), 20));
-    keep(sma(keep(closes), 200));
-    keep(ema(keep(closes), 20));
-    keep(ema(keep(closes), 200));
+    keep(sma(keep(closes), 20)).unwrap();
+    keep(sma(keep(closes), 200)).unwrap();
+    keep(ema(keep(closes), 20)).unwrap();
+    keep(ema(keep(closes), 200)).unwrap();
     keep(wma(keep(closes), 20)).unwrap();
     keep(hma(keep(closes), 20)).unwrap();
     keep(dema(keep(closes), 20)).unwrap();

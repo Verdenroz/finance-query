@@ -86,7 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     // Calculate indicators with custom periods
-    let sma_15 = chart.sma(15);           // Custom period: 15
+    let sma_15 = chart.sma(15)?;           // Custom period: 15
     let rsi_21 = chart.rsi(21)?;          // Custom period: 21
     let macd = chart.macd(12, 26, 9)?;    // Custom MACD parameters
 
@@ -115,7 +115,7 @@ let closes: Vec<f64> = (0..300)
     .collect();
 
 // Calculate indicators directly
-let sma_25 = sma(&closes, 25); // Returns Vec<Option<f64>>
+let sma_25 = sma(&closes, 25).unwrap(); // Returns Result<Vec<Option<f64>>>
 let rsi_10 = rsi(&closes, 10).unwrap(); // Returns Result<Vec<Option<f64>>>
 let macd_result = macd(&closes, 12, 26, 9).unwrap(); // Returns Result<MacdResult>
 

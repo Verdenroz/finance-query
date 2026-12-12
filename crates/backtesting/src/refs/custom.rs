@@ -151,7 +151,7 @@ mod tests {
     fn closure_sma(name: &str, period: usize) -> CustomRef {
         custom(name, move |candles| {
             let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
-            indicators::sma(&closes, period)
+            indicators::sma(&closes, period).unwrap_or_default()
         })
     }
 

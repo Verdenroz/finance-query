@@ -10,7 +10,7 @@ pub fn main() {
         .collect();
 
     // Calculate indicators directly
-    let sma_25 = sma(&closes, 25); // Returns Vec<Option<f64>>
+    let sma_25 = sma(&closes, 25).unwrap(); // Returns Result<Vec<Option<f64>>>
     let rsi_10 = rsi(&closes, 10).unwrap(); // Returns Result<Vec<Option<f64>>>
     let macd_result = macd(&closes, 12, 26, 9).unwrap(); // Returns Result<MacdResult>
 
