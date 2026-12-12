@@ -51,10 +51,9 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.left.series_keys();
-        keys.extend(self.right.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -109,10 +108,9 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.left.series_keys();
-        keys.extend(self.right.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -158,8 +156,8 @@ impl<C: Condition> Condition for Not<C> {
         self.inner.tracks_position_extremes()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.inner.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.inner.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -254,11 +252,10 @@ impl<C: Condition> Condition for All<C> {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.conditions
-            .iter()
-            .flat_map(|c| c.series_keys())
-            .collect()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        for c in &self.conditions {
+            c.series_keys(visit);
+        }
     }
 
     fn description(&self) -> String {
@@ -308,11 +305,10 @@ impl<C: Condition> Condition for Any<C> {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.conditions
-            .iter()
-            .flat_map(|c| c.series_keys())
-            .collect()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        for c in &self.conditions {
+            c.series_keys(visit);
+        }
     }
 
     fn description(&self) -> String {

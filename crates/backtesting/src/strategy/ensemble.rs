@@ -356,11 +356,10 @@ impl Strategy for EnsembleStrategy {
         )
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.strategies
-            .iter()
-            .flat_map(|(s, _)| s.series_keys())
-            .collect()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        for (strategy, _) in &self.strategies {
+            strategy.series_keys(visit);
+        }
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {

@@ -14,6 +14,17 @@ use super::Condition;
 // COMPARISONS
 // ============================================================================
 
+/// Sized exactly, since the engine builds one per signal.
+fn describe(left: &str, op: &str, right: &str) -> String {
+    let mut text = String::with_capacity(left.len() + op.len() + right.len() + 2);
+    text.push_str(left);
+    text.push(' ');
+    text.push_str(op);
+    text.push(' ');
+    text.push_str(right);
+    text
+}
+
 /// Condition: indicator is above another reference or a constant.
 #[derive(Clone)]
 pub struct Above<R1: IndicatorRef, R2: IndicatorRef> {
@@ -52,14 +63,13 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Above<R1, R2> {
         specs
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.indicator.series_keys();
-        keys.extend(self.other.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
+        self.other.series_keys(visit);
     }
 
     fn description(&self) -> String {
-        format!("{} > {}", self.indicator.key(), self.other.key())
+        describe(self.indicator.key(), ">", self.other.key())
     }
 }
 
@@ -101,14 +111,13 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
         specs
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.indicator.series_keys();
-        keys.extend(self.other.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
+        self.other.series_keys(visit);
     }
 
     fn description(&self) -> String {
-        format!("{} < {}", self.indicator.key(), self.other.key())
+        describe(self.indicator.key(), "<", self.other.key())
     }
 }
 
@@ -162,18 +171,13 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
         specs
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.indicator.series_keys();
-        keys.extend(self.other.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
+        self.other.series_keys(visit);
     }
 
     fn description(&self) -> String {
-        format!(
-            "{} crosses above {}",
-            self.indicator.key(),
-            self.other.key()
-        )
+        describe(self.indicator.key(), "crosses above", self.other.key())
     }
 }
 
@@ -227,18 +231,13 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
         specs
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.indicator.series_keys();
-        keys.extend(self.other.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
+        self.other.series_keys(visit);
     }
 
     fn description(&self) -> String {
-        format!(
-            "{} crosses below {}",
-            self.indicator.key(),
-            self.other.key()
-        )
+        describe(self.indicator.key(), "crosses below", self.other.key())
     }
 }
 
@@ -279,8 +278,8 @@ impl<R: IndicatorRef> Condition for Between<R> {
         self.indicator.custom_indicators()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.indicator.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -328,8 +327,8 @@ impl<R: IndicatorRef> Condition for Equals<R> {
         self.indicator.custom_indicators()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.indicator.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.indicator.series_keys(visit);
     }
 
     fn description(&self) -> String {

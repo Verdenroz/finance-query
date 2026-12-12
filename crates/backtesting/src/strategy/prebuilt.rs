@@ -99,8 +99,8 @@ impl SmaCrossover {
         Self {
             fast_period,
             slow_period,
-            fast_key: Indicator::sma(fast_period).keys().swap_remove(0),
-            slow_key: Indicator::sma(slow_period).keys().swap_remove(0),
+            fast_key: Indicator::sma(fast_period).key(0).unwrap_or_default(),
+            slow_key: Indicator::sma(slow_period).key(0).unwrap_or_default(),
             fast_slot: IndicatorSlot::default(),
             slow_slot: IndicatorSlot::default(),
         }
@@ -220,7 +220,7 @@ impl RsiReversal {
             period,
             oversold: 30.0,
             overbought: 70.0,
-            rsi_key: Indicator::rsi(period).keys().swap_remove(0),
+            rsi_key: Indicator::rsi(period).key(0).unwrap_or_default(),
             rsi_slot: IndicatorSlot::default(),
         }
     }
@@ -356,13 +356,13 @@ pub struct MacdSignal {
 impl MacdSignal {
     /// Create a new MACD signal strategy
     pub fn new(fast: usize, slow: usize, signal: usize) -> Self {
-        let keys = Indicator::macd(fast, slow, signal).keys();
+        let indicator = Indicator::macd(fast, slow, signal);
         Self {
             fast,
             slow,
             signal,
-            line_key: keys[0].clone(),
-            sig_key: keys[1].clone(),
+            line_key: indicator.key(0).unwrap_or_default(),
+            sig_key: indicator.key(1).unwrap_or_default(),
             line_slot: IndicatorSlot::default(),
             sig_slot: IndicatorSlot::default(),
         }
@@ -484,14 +484,14 @@ pub struct BollingerMeanReversion {
 impl BollingerMeanReversion {
     /// Create a new Bollinger mean reversion strategy
     pub fn new(period: usize, std_dev: f64) -> Self {
-        let keys = Indicator::bollinger_bands(period, std_dev).keys();
+        let indicator = Indicator::bollinger_bands(period, std_dev);
         Self {
             period,
             std_dev,
             exit_at_middle: true,
-            upper_key: keys[0].clone(),
-            middle_key: keys[1].clone(),
-            lower_key: keys[2].clone(),
+            upper_key: indicator.key(0).unwrap_or_default(),
+            middle_key: indicator.key(1).unwrap_or_default(),
+            lower_key: indicator.key(2).unwrap_or_default(),
             lower_slot: IndicatorSlot::default(),
             middle_slot: IndicatorSlot::default(),
             upper_slot: IndicatorSlot::default(),
@@ -637,8 +637,8 @@ impl SupertrendFollow {
             period,
             multiplier,
             uptrend_key: Indicator::supertrend(period, multiplier)
-                .keys()
-                .swap_remove(1),
+                .key(1)
+                .unwrap_or_default(),
             uptrend_slot: IndicatorSlot::default(),
         }
     }
@@ -738,13 +738,13 @@ pub struct DonchianBreakout {
 impl DonchianBreakout {
     /// Create a new Donchian breakout strategy
     pub fn new(period: usize) -> Self {
-        let keys = Indicator::donchian_channels(period).keys();
+        let indicator = Indicator::donchian_channels(period);
         Self {
             period,
             exit_at_middle: true,
-            upper_key: keys[0].clone(),
-            middle_key: keys[1].clone(),
-            lower_key: keys[2].clone(),
+            upper_key: indicator.key(0).unwrap_or_default(),
+            middle_key: indicator.key(1).unwrap_or_default(),
+            lower_key: indicator.key(2).unwrap_or_default(),
             upper_slot: IndicatorSlot::default(),
             middle_slot: IndicatorSlot::default(),
             lower_slot: IndicatorSlot::default(),

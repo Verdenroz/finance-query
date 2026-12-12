@@ -31,13 +31,27 @@ use finance_query_types::indicators::Indicator;
 
 use super::{Strategy, StrategyContext};
 
+trait ErasedCondition: Send + Sync {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
+}
+
+impl<C: Condition> ErasedCondition for C {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool {
+        Condition::evaluate(self, ctx)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        Condition::series_keys(self, visit);
+    }
+}
+
 /// Type-erased condition wrapper for storing heterogeneous conditions.
 struct BoxedCondition {
-    evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
+    condition: Box<dyn ErasedCondition>,
     required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
     custom_indicators: Vec<CustomSeries>,
-    series_keys: Vec<String>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -47,22 +61,20 @@ impl BoxedCondition {
         let required_indicators = cond.required_indicators();
         let htf_requirements = cond.htf_requirements();
         let custom_indicators = cond.custom_indicators();
-        let series_keys = cond.series_keys();
         let tracks_position_extremes = cond.tracks_position_extremes();
         let description = cond.description();
         Self {
-            evaluate_fn: Box::new(move |ctx| cond.evaluate(ctx)),
+            condition: Box::new(cond),
             required_indicators,
             htf_requirements,
             custom_indicators,
-            series_keys,
             tracks_position_extremes,
             description,
         }
     }
 
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        (self.evaluate_fn)(ctx)
+        self.condition.evaluate(ctx)
     }
 
     fn required_indicators(&self) -> &[Indicator] {
@@ -77,8 +89,8 @@ impl BoxedCondition {
         &self.custom_indicators
     }
 
-    fn series_keys(&self) -> &[String] {
-        &self.series_keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.condition.series_keys(visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -343,9 +355,9 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         reqs
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.entry_condition.series_keys();
-        keys.extend(self.exit_condition.series_keys());
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.entry_condition.series_keys(visit);
+        self.exit_condition.series_keys(visit);
         for c in [
             &self.short_entry_condition,
             &self.short_exit_condition,
@@ -354,9 +366,8 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         .into_iter()
         .flatten()
         {
-            keys.extend(c.series_keys().iter().cloned());
+            c.series_keys(visit);
         }
-        keys
     }
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {

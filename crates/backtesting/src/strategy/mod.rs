@@ -96,8 +96,6 @@ impl PositionExtremes {
     }
 }
 
-/// Context passed to strategy on each candle.
-///
 /// Read-only view of the engine's pre-computed indicator series, handed to
 /// [`Strategy::setup`].
 #[derive(Clone, Copy)]
@@ -115,6 +113,8 @@ impl<'a> IndicatorSeries<'a> {
     }
 }
 
+/// Context passed to strategy on each candle.
+///
 /// Provides access to historical data, current position, and pre-computed indicators.
 #[non_exhaustive]
 pub struct StrategyContext<'a> {
@@ -363,14 +363,13 @@ pub trait Strategy: Send + Sync {
     /// `None`.
     fn required_indicators(&self) -> Vec<Indicator>;
 
-    /// Keys this strategy reads from the engine's series map.
+    /// Calls `visit` with each key this strategy reads from the engine's
+    /// series map.
     ///
     /// The engine checks each one exists before the run and fails with the
     /// available keys when one does not. Defaults to none, which skips the
     /// check; `StrategyBuilder` fills it in from its conditions.
-    fn series_keys(&self) -> Vec<String> {
-        Vec::new()
-    }
+    fn series_keys(&self, _visit: &mut dyn FnMut(&str)) {}
 
     /// Higher-timeframe indicators required by this strategy.
     ///
@@ -446,8 +445,8 @@ impl Strategy for Box<dyn Strategy> {
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         (**self).custom_indicators()
     }
-    fn series_keys(&self) -> Vec<String> {
-        (**self).series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        (**self).series_keys(visit);
     }
     fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         (**self).setup(indicators)

@@ -14,7 +14,7 @@
 //! close().highest(4))` is the highest close of the last four weekly bars.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use finance_query_types::Candle;
 use finance_query_types::indicators::{Indicator, IndicatorOutput};
@@ -56,12 +56,12 @@ impl IntoRef for f64 {
 #[derive(Clone)]
 pub struct Constant {
     value: f64,
-    key: String,
+    key: OnceLock<String>,
 }
 
 impl IndicatorRef for Constant {
     fn key(&self) -> &str {
-        &self.key
+        self.key.get_or_init(|| format!("const_{}", self.value))
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
@@ -87,7 +87,7 @@ impl IndicatorRef for Constant {
 pub fn constant(value: f64) -> Constant {
     Constant {
         value,
-        key: format!("const_{value}"),
+        key: OnceLock::new(),
     }
 }
 
@@ -150,10 +150,9 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         &self.key
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        let mut keys = self.left.series_keys();
-        keys.extend(self.right.series_keys());
-        keys
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
@@ -197,8 +196,8 @@ impl<R: IndicatorRef> IndicatorRef for Abs<R> {
         &self.key
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.inner.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.inner.series_keys(visit);
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {

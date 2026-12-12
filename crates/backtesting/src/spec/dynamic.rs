@@ -14,7 +14,7 @@ pub(crate) trait ErasedRef: Send + Sync {
     fn key(&self) -> &str;
     fn required_indicators(&self) -> Vec<Indicator>;
     fn custom_indicators(&self) -> Vec<CustomSeries>;
-    fn series_keys(&self) -> Vec<String>;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn warmup_bars(&self) -> usize;
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;
     fn prev_value(&self, ctx: &StrategyContext) -> Option<f64>;
@@ -33,8 +33,8 @@ impl<R: IndicatorRef> ErasedRef for R {
         IndicatorRef::custom_indicators(self)
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        IndicatorRef::series_keys(self)
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        IndicatorRef::series_keys(self, visit);
     }
 
     fn warmup_bars(&self) -> usize {
@@ -72,8 +72,8 @@ impl IndicatorRef for DynRef {
         self.0.custom_indicators()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.0.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.0.series_keys(visit);
     }
 
     fn warmup_bars(&self) -> usize {
@@ -94,7 +94,7 @@ pub(crate) trait ErasedCondition: Send + Sync {
     fn required_indicators(&self) -> Vec<Indicator>;
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec>;
     fn custom_indicators(&self) -> Vec<CustomSeries>;
-    fn series_keys(&self) -> Vec<String>;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn tracks_position_extremes(&self) -> bool;
     fn description(&self) -> String;
 }
@@ -116,8 +116,8 @@ impl<C: Condition> ErasedCondition for C {
         Condition::custom_indicators(self)
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        Condition::series_keys(self)
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        Condition::series_keys(self, visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -155,8 +155,8 @@ impl Condition for DynCondition {
         self.0.custom_indicators()
     }
 
-    fn series_keys(&self) -> Vec<String> {
-        self.0.series_keys()
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.0.series_keys(visit);
     }
 
     fn tracks_position_extremes(&self) -> bool {

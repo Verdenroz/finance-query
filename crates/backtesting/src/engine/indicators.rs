@@ -350,7 +350,11 @@ pub(crate) fn compute_for_candles(
 
     let compute = |ind: &Indicator| -> Result<Vec<(String, Series)>> {
         let series = compute_one(&closes, &highs, &lows, &volumes, &opens, ind)?;
-        Ok(ind.keys().into_iter().zip(series).collect())
+        Ok(series
+            .into_iter()
+            .enumerate()
+            .map(|(output, values)| (ind.key(output).unwrap_or_default(), values))
+            .collect())
     };
 
     // Parallelise only when both the indicator count and candle count are large
@@ -390,11 +394,13 @@ pub(crate) fn precompute<S: Strategy>(
     if !base.is_empty() {
         compute_custom(candles, &mut computed, &base)?;
     }
-    if let Some(key) = strategy
-        .series_keys()
-        .into_iter()
-        .find(|key| !computed.contains_key(key))
-    {
+    let mut missing = None;
+    strategy.series_keys(&mut |key| {
+        if missing.is_none() && !computed.contains_key(key) {
+            missing = Some(key.to_string());
+        }
+    });
+    if let Some(key) = missing {
         let mut available: Vec<&str> = computed.keys().map(String::as_str).collect();
         available.sort_unstable();
         return Err(BacktestError::invalid_param(

@@ -147,8 +147,8 @@ impl IchimokuLaggingRef {
         displacement: usize,
     ) -> Self {
         let key = Indicator::ichimoku(conversion, base, span_b, lagging, displacement)
-            .keys()
-            .swap_remove(4);
+            .key(4)
+            .unwrap_or_default();
         Self { lagging, key }
     }
 

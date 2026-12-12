@@ -130,7 +130,7 @@ impl IndicatorRef for AliasedRef {
 /// ```
 pub fn aliased(name: impl AsRef<str>, indicator: Indicator) -> AliasedRef {
     let source = AliasSource {
-        source_key: indicator.keys().swap_remove(0),
+        source_key: indicator.key(0).unwrap_or_default(),
         warmup: indicator.warmup_bars(),
     };
     AliasedRef {

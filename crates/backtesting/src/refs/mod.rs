@@ -32,7 +32,7 @@ macro_rules! indicator_ref {
 
         impl $name {
             pub(crate) fn new($($field: $ty),*) -> Self {
-                let key = Indicator::$ctor($($field),*).keys().swap_remove($output);
+                let key = Indicator::$ctor($($field),*).key($output).unwrap_or_default();
                 Self { $($field,)* key }
             }
 
@@ -51,6 +51,10 @@ macro_rules! indicator_ref {
 
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![Indicator::$ctor($(self.$field),*)]
+            }
+
+            fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+                visit(self.key());
             }
 
             fn value(&self, ctx: &StrategyContext) -> Option<f64> {
@@ -129,16 +133,15 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
     /// strategy runs. Each is stored under its [`Indicator::keys`].
     fn required_indicators(&self) -> Vec<Indicator>;
 
-    /// Keys this reference reads from the engine's series map.
+    /// Calls `visit` with each key this reference reads from the engine's
+    /// series map.
     ///
     /// Defaults to [`key`](Self::key) when the reference requires an indicator
     /// or custom series, and to nothing for references that read candles
     /// directly. The engine checks each one exists before the run.
-    fn series_keys(&self) -> Vec<String> {
-        if self.required_indicators().is_empty() && self.custom_indicators().is_empty() {
-            Vec::new()
-        } else {
-            vec![self.key().to_string()]
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        if !self.required_indicators().is_empty() || !self.custom_indicators().is_empty() {
+            visit(self.key());
         }
     }
 
