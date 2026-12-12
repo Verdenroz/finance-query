@@ -14,7 +14,7 @@ use redis::aio::ConnectionManager;
 
 /// Cache key prefix. Bump the format segment when a cached model's
 /// serialized key names change.
-const CACHE_PREFIX: &str = "v2:f4:";
+const CACHE_PREFIX: &str = "v2:f5:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
@@ -149,19 +149,6 @@ impl Cache {
         tracing::info!("Redis cache feature not enabled. Caching disabled.");
         crate::metrics::CACHE_BACKEND_CONNECTED.set(0.0);
         Self {}
-    }
-
-    /// Check if caching is enabled
-    #[allow(dead_code)]
-    #[cfg(feature = "redis-cache")]
-    pub fn is_enabled(&self) -> bool {
-        self.conn.is_some()
-    }
-
-    #[allow(dead_code)]
-    #[cfg(not(feature = "redis-cache"))]
-    pub fn is_enabled(&self) -> bool {
-        false
     }
 
     /// Build a cache key with the v2 prefix
@@ -342,15 +329,15 @@ mod tests {
 
     #[test]
     fn test_cache_key_generation() {
-        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f4:quotes:AAPL");
+        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f5:quotes:AAPL");
         assert_eq!(
             Cache::key("quotes", &["AAPL", "NVDA"]),
-            "v2:f4:quotes:AAPL:NVDA"
+            "v2:f5:quotes:AAPL:NVDA"
         );
-        assert_eq!(Cache::key("indices", &[]), "v2:f4:indices");
+        assert_eq!(Cache::key("indices", &[]), "v2:f5:indices");
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
-            "v2:f4:chart:AAPL:1d:1mo"
+            "v2:f5:chart:AAPL:1d:1mo"
         );
     }
 

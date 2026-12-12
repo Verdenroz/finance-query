@@ -327,14 +327,6 @@ impl YahooClient {
         }
     }
 
-    /// Fetch batch quotes for multiple symbols
-    ///
-    /// This uses the /v7/finance/quote endpoint which is more efficient for batch requests.
-    #[cfg(test)]
-    pub(crate) async fn get_quotes(&self, symbols: &[&str]) -> Result<serde_json::Value> {
-        crate::adapters::yahoo::quote::quotes::fetch(self, symbols).await
-    }
-
     /// Fetch chart data for a symbol
     ///
     /// Returns a canonical [`Chart`](finance_query_base::models::chart::Chart) with OHLCV candles,
@@ -624,12 +616,6 @@ impl YahooClient {
         )
     }
 
-    /// Fetch quote type data including company ID (quartrId)
-    #[cfg(test)]
-    pub(crate) async fn get_quote_type(&self, symbol: &str) -> Result<serde_json::Value> {
-        crate::adapters::yahoo::quote::quote_type::fetch(self, symbol).await
-    }
-
     /// Get options chain for a symbol
     ///
     /// Returns a canonical [`Options`](finance_query_base::models::options::Options) model with
@@ -639,9 +625,6 @@ impl YahooClient {
         symbol: &str,
         date: Option<i64>,
     ) -> Result<finance_query_base::models::options::Options> {
-        use finance_query_base::Provider;
-        use finance_query_base::models::options::OptionContract;
-
         super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
@@ -656,85 +639,8 @@ impl YahooClient {
                 .await
                 .map_err(|e| e.with_symbol(symbol))?
         };
-        let json: serde_json::Value = response.json().await?;
-
-        let chain = json
-            .get("optionChain")
-            .and_then(|oc| oc.get("result"))
-            .and_then(|r| r.as_array())
-            .and_then(|arr| arr.first());
-
-        let expiration_dates = chain
-            .and_then(|c| c.get("expirationDates"))
-            .and_then(|d| d.as_array())
-            .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
-            .unwrap_or_default();
-
-        fn map_contracts(arr: &serde_json::Value) -> Vec<OptionContract> {
-            arr.as_array()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|c| {
-                            init!(OptionContract {
-                                contract_symbol: c["contractSymbol"]
-                                    .as_str()
-                                    .unwrap_or("")
-                                    .to_string(),
-                                strike: c["strike"].as_f64().unwrap_or(0.0),
-                                currency: c["currency"].as_str().map(String::from),
-                                last_price: c["lastPrice"].as_f64(),
-                                change: c["change"].as_f64(),
-                                percent_change: c["percentChange"].as_f64(),
-                                volume: c["volume"].as_f64(),
-                                open_interest: c["openInterest"].as_f64(),
-                                bid: c["bid"].as_f64(),
-                                ask: c["ask"].as_f64(),
-                                contract_size: c["contractSize"].as_str().map(String::from),
-                                expiration: Some(c["expiration"].as_i64().unwrap_or(0)),
-                                last_trade_date: c["lastTradeDate"].as_i64(),
-                                implied_volatility: c["impliedVolatility"].as_f64(),
-                                in_the_money: c["inTheMoney"].as_bool(),
-                            })
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-
-        // Calls/puts are nested per-expiration under `options[]`, not directly
-        // on `result[0]` (only `expirationDates`/`strikes` live there).
-        let option_chains = chain
-            .and_then(|c| c.get("options"))
-            .and_then(|o| o.as_array());
-
-        let calls = option_chains
-            .map(|chains| {
-                chains
-                    .iter()
-                    .filter_map(|c| c.get("calls"))
-                    .flat_map(map_contracts)
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        let puts = option_chains
-            .map(|chains| {
-                chains
-                    .iter()
-                    .filter_map(|c| c.get("puts"))
-                    .flat_map(map_contracts)
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        Ok(finance_query_base::providers::build_options(
-            symbol.to_string(),
-            Provider::Yahoo,
-            expiration_dates,
-            calls,
-            puts,
-        ))
+        let envelope: super::options::OptionChainEnvelope = response.json().await?;
+        Ok(envelope.into_options(symbol))
     }
 
     /// Get data from a predefined Yahoo Finance screener
@@ -1040,16 +946,6 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires network access"]
-    async fn test_get_quotes() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = client.get_quotes(&["AAPL", "GOOGL"]).await;
-        assert!(result.is_ok());
-        let json = result.unwrap();
-        assert!(json.get("quoteResponse").is_some());
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
     async fn test_get_chart() {
         let client = YahooClient::new(ClientConfig::default()).await.unwrap();
         let result = client
@@ -1081,16 +977,6 @@ mod tests {
         assert!(result.is_ok());
         let sims = result.unwrap();
         assert!(!sims.is_empty(), "Should have at least one similar symbol");
-    }
-
-    #[tokio::test]
-    #[ignore = "requires network access"]
-    async fn test_get_quote_type() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = client.get_quote_type("AAPL").await;
-        assert!(result.is_ok());
-        let json = result.unwrap();
-        assert!(json.get("quoteType").is_some());
     }
 
     #[tokio::test]

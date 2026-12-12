@@ -168,55 +168,6 @@ pub struct MarketHolidayDTO {
     pub close: Option<String>,
 }
 
-/// Currency-market statuses returned by the market-status endpoint.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[non_exhaustive]
-#[allow(dead_code)] // optional fields Massive omits per market
-pub struct CurrencyMarketStatusDTO {
-    /// Cryptocurrency market status.
-    pub crypto: Option<String>,
-    /// Foreign-exchange market status.
-    pub fx: Option<String>,
-}
-
-/// U.S. exchange statuses returned by the market-status endpoint.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[non_exhaustive]
-#[allow(dead_code)] // optional fields Massive omits per market
-pub struct ExchangeMarketStatusDTO {
-    /// Nasdaq market status.
-    pub nasdaq: Option<String>,
-    /// NYSE market status.
-    pub nyse: Option<String>,
-    /// OTC market status.
-    pub otc: Option<String>,
-}
-
-/// Current cross-asset market status.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[non_exhaustive]
-#[allow(dead_code)] // optional fields Massive omits per market
-pub struct MarketStatusDTO {
-    /// Whether U.S. equities are in after-hours trading.
-    #[serde(rename = "afterHours")]
-    pub after_hours: Option<bool>,
-    /// Currency-market statuses.
-    pub currencies: Option<CurrencyMarketStatusDTO>,
-    /// Whether U.S. equities are in pre-market trading.
-    #[serde(rename = "earlyHours")]
-    pub early_hours: Option<bool>,
-    /// U.S. exchange statuses.
-    pub exchanges: Option<ExchangeMarketStatusDTO>,
-    /// Index-group statuses.
-    #[serde(rename = "indicesGroups")]
-    pub indices_groups: Option<serde_json::Value>,
-    /// Overall market status.
-    pub market: Option<String>,
-    /// Massive server time in RFC 3339 format.
-    #[serde(rename = "serverTime")]
-    pub server_time: Option<String>,
-}
-
 /// Fetch all tickers.
 ///
 /// * `params` - Query params: `type`, `market`, `exchange`, `cusip`, `cik`, `active`, `sort`, `order`, `limit`, `search`
@@ -376,19 +327,6 @@ pub async fn market_holidays() -> Result<Vec<MarketHolidayDTO>> {
             &[],
             "market_holidays",
             "market holidays",
-        )
-        .await
-}
-
-/// Fetch the current status of U.S. equities, currencies, and index groups.
-#[allow(dead_code)] // optional fields Massive omits per market
-pub async fn market_status() -> Result<MarketStatusDTO> {
-    build_client()?
-        .get_as(
-            "/v1/marketstatus/now",
-            &[],
-            "market_status",
-            "market status response",
         )
         .await
 }

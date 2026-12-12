@@ -47,7 +47,7 @@ fn chunk_permits() -> &'static tokio::sync::Semaphore {
 /// - 5m/15m/30m: max age 58d, max span/request 8d → chunked into 7d windows
 /// - 1h:         max age 728d, single request covers full window
 /// - 1d+:        no restriction
-#[allow(dead_code)] // asserted by the interval-limit tests; the fetch path never consults it
+#[cfg(test)]
 pub(crate) fn intraday_limit(interval: Interval) -> Option<(i64, &'static [TimeRange])> {
     match interval {
         Interval::OneMinute => Some((29 * 24 * 3600, &[TimeRange::OneDay, TimeRange::FiveDays])),

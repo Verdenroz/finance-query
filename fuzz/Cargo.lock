@@ -275,9 +275,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "6d1051564d50bd034562c2205b1757823903e6bdf5f9cc4b0bb1d3d757889010"
 dependencies = [
  "percent-encoding",
  "time",
@@ -445,10 +445,8 @@ version = "3.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "const_format",
  "finance-query-base",
  "finance-query-congress",
- "finance-query-derive",
  "finance-query-edgar",
  "finance-query-types",
  "finance-query-yahoo",
@@ -491,6 +489,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "flate2",
  "futures",
  "regex",
@@ -554,7 +553,6 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
- "finance-query-edgar",
  "finance-query-types",
  "futures",
  "prost",
