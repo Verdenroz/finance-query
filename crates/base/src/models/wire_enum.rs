@@ -1,8 +1,8 @@
 //! The `wire_enum!` macro for closed string vocabularies.
 
 /// Defines an enum that reads its wire string in any case, with or without
-/// underscores, and writes the canonical spelling. A string outside the table
-/// reads as `Unknown`, so a new upstream value never fails a response.
+/// underscores or hyphens, and writes the canonical spelling. A string outside
+/// the table reads as `Unknown`, so a new upstream value never fails a response.
 macro_rules! wire_enum {
     (
         $(#[$meta:meta])*
@@ -83,8 +83,8 @@ macro_rules! wire_enum {
 }
 
 pub(crate) fn same_word(a: &str, b: &str) -> bool {
-    let mut a = a.bytes().filter(|c| *c != b'_');
-    let mut b = b.bytes().filter(|c| *c != b'_');
+    let mut a = a.bytes().filter(|c| !matches!(c, b'_' | b'-'));
+    let mut b = b.bytes().filter(|c| !matches!(c, b'_' | b'-'));
     loop {
         match (a.next(), b.next()) {
             (None, None) => return true,
