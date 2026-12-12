@@ -52,9 +52,9 @@ impl TradeStream {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
     /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
-    /// return at once. Once started, drops reconnect in the background under the
-    /// configured policy, and a failure the stream cannot recover from
-    /// arrives as its last item.
+    /// return at once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
     pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,
@@ -103,9 +103,9 @@ impl TradeStreamBuilder {
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
     /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
-    /// return at once. Once started, drops reconnect in the background under the
-    /// configured policy, and a failure the stream cannot recover from
-    /// arrives as its last item.
+    /// return at once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
     pub async fn build(self) -> Result<TradeStream> {
         let source = Arc::new(MassiveTradeSource::new(self.asset_class)?);
         let reconnect =

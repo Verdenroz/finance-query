@@ -341,8 +341,8 @@ mod tests {
         assert!(by_dow.contains_key(&Weekday::Mon));
         let s = by_dow[&Weekday::Mon].sharpe_ratio;
         assert!(
-            s.is_finite() || s == f64::MAX,
-            "Sharpe should be finite, got {s}"
+            s.is_none_or(f64::is_finite),
+            "Sharpe should be finite or unbounded, got {s:?}"
         );
     }
 }

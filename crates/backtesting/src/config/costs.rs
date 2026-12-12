@@ -38,7 +38,7 @@ impl CommissionFn {
 
     /// Call the underlying function with `(size, price)`.
     #[inline]
-    pub(crate) fn call(&self, size: f64, price: f64) -> f64 {
+    pub fn call(&self, size: f64, price: f64) -> f64 {
         (self.0)(size, price)
     }
 }

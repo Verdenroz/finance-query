@@ -78,23 +78,23 @@ pub fn sortino_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64
 ///
 /// `Σ max(r, 0) / Σ max(-r, 0)`. More general than Sharpe — considers the
 /// full return distribution rather than only mean and standard deviation.
-/// Returns `f64::MAX` when there are no negative returns, `0.0` when there
-/// are also no positive returns.
-pub fn omega_ratio(returns: &[f64]) -> f64 {
+/// `None` when unbounded: no negative returns and at least one positive.
+/// `Some(0.0)` when there are neither.
+pub fn omega_ratio(returns: &[f64]) -> Option<f64> {
     crate::perf_metrics::omega_ratio(returns)
 }
 
 /// Compute the Kelly Criterion: optimal fraction of capital to risk, given a
 /// win rate and average win/loss magnitudes (in percent).
 ///
-/// `W - (1 - W) / R` where `R = avg_win_pct / abs(avg_loss_pct)`. Returns
-/// `f64::MAX` when there are no losses and wins are positive (unbounded
-/// edge), `0.0` for other degenerate inputs.
+/// `W - (1 - W) / R` where `R = avg_win_pct / abs(avg_loss_pct)`. `None`
+/// when unbounded: no losses and positive wins. `Some(0.0)` for other
+/// degenerate inputs.
 ///
 /// Use [`win_loss_stats`] to derive `win_rate`/`avg_win_pct`/`avg_loss_pct`
 /// from a plain return series (treating each positive-return period as a
 /// "win" and each negative-return period as a "loss").
-pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> f64 {
+pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> Option<f64> {
     crate::perf_metrics::kelly_criterion(win_rate, avg_win_pct, avg_loss_pct)
 }
 

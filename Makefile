@@ -209,6 +209,8 @@ prod: ## Start production stack (docker compose -f ... -f docker-compose.prod.ym
 # Version bumping
 # =============================================================================
 
+BUMP_DOC_FILES := README.md crates/derive/README.md crates/derive/src/lib.rs $(shell find docs/library -name '*.md')
+
 bump: soothfast-cli ## Bump version for the whole workspace (usage: make bump VERSION=x.y.z)
 ifndef VERSION
 	$(error VERSION is required. Usage: make bump VERSION=x.y.z)
@@ -224,14 +226,21 @@ endif
 	@# The API specs version independently of the crates: the spec gate reads
 	@# info.version to acknowledge breaking changes. Bump it in
 	@# server/soothfast.toml instead.
+	@# Dependency snippets in the docs name the major version only
+	@sed -i -E 's/(finance-query = (\{ version = )?")[0-9][0-9.]*"/\1$(firstword $(subst ., ,$(VERSION)))"/' $(BUMP_DOC_FILES)
 	@echo "$(GREEN)Regenerating API docs HTML...$(NC)"
 	@$(SOOTHFAST) spec html -p finance-query-server --target soothfast-routes --out docs/server/api
 	@$(SOOTHFAST) spec html -p finance-query-mcp --target soothfast-routes --out docs/server/api
+	@# The SDKs take their version from the server crate, and sdk-publish runs on the tag
+	@echo "$(GREEN)Regenerating the client SDKs...$(NC)"
+	@$(SOOTHFAST) sdk gen -p finance-query-server --target soothfast-routes
 	@echo "$(GREEN)✓ Version bumped to $(VERSION)$(NC)"
 	@echo "$(YELLOW)Updated files:$(NC)"
 	@echo "  - Cargo.toml"
 	@echo "  - server.json"
 	@echo "  - soothfast.toml"
+	@echo "  - sdks/ (regenerated)"
+	@echo "  - dependency snippets in README.md, docs/library and crates/derive"
 	@echo "$(YELLOW)Remember to also hand-edit:$(NC)"
 	@echo "  - CHANGELOG.md (library)"
 	@echo "  - server/CHANGELOG.md"

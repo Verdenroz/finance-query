@@ -172,11 +172,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Errors
 
-Every stream yields `Result` items. Problems the stream recovers from by itself stay internal: a dropped connection that reconnects, a frame that cannot be decoded and is skipped, a poll that fails and is retried on the next interval. When the stream cannot continue, it yields one `Err` and then ends:
+Every stream yields `Result` items. Problems the stream recovers from by itself stay internal: a dropped or server-closed connection that reconnects, a frame that cannot be decoded and is skipped, a poll that fails and is retried on the next interval. When the stream cannot continue, it yields one `Err` and then ends:
 
 | Stream | Ends with |
 |--------|-----------|
-| `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, of kind `Closed` when Yahoo closes the connection, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect |
+| `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect. A connection the server closes is reconnected like a dropped one |
 | `NewsStream` | `FinanceError::Stream` of kind `Connect` when no HTTP client can be built for polling. A source that fails to load is skipped for that poll |
 | `EconomicStream` | The error of a poll FRED rejects for credentials or plan (`AuthenticationFailed`, `NotEntitled`, `ProviderNotConfigured`). Other failed polls are retried on the next interval |
 

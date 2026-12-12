@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ).await?;
 
     println!("Total Return: {:.2}%", result.metrics.total_return * 100.0);
-    println!("Sharpe Ratio: {:.2}", result.metrics.sharpe_ratio);
+    println!("Sharpe Ratio: {:.2?}", result.metrics.sharpe_ratio);
     println!("Max Drawdown: {:.2}%", result.metrics.max_drawdown * 100.0);
     Ok(())
 }
@@ -489,8 +489,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Final Equity:      ${:.2}", result.final_equity);
 
     // Risk-adjusted
-    println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
-    println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
+    println!("Sharpe Ratio:    {:.2?}", result.metrics.sharpe_ratio);
+    println!("Sortino Ratio:   {:.2?}", result.metrics.sortino_ratio);
     println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
     println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
@@ -521,19 +521,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Dividend Income:  ${:.2}", result.metrics.total_dividend_income);
 
     // Advanced statistics
-    println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
+    println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
     println!("SQN:             {:.2}", result.metrics.sqn);
     println!("Expectancy:      {:.2}", result.metrics.expectancy);
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
-    println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
+    println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
     println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
-    println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
+    println!("Serenity Ratio:  {:.2?}", result.metrics.serenity_ratio);
     Ok(())
 }
 ```
 
-`calmar_ratio`, `profit_factor`, `omega_ratio` and `tail_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: no drawdown with a positive return, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::profit_factor` a percentile or mean is `None` when it is unbounded.
+`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero.
 
 ## Advanced result analysis
 
@@ -988,7 +988,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Buy & hold return: {:.2}%", bench.buy_and_hold_return * 100.0);
         println!("Alpha: {:.4}", bench.jensens_alpha);
         println!("Beta:  {:.4}", bench.beta);
-        println!("Information Ratio: {:.4}", bench.information_ratio);
+        println!("Information Ratio: {:.4?}", bench.information_ratio);
     }
     Ok(())
 }
@@ -1046,7 +1046,7 @@ println!("Winner: {}", report.winner());
 assert_eq!(report.table().len(), 3);
 for row in report.table() {
     println!(
-        "#{} {} — Sharpe {:.2}, Return {:.2}%",
+        "#{} {} — Sharpe {:.2?}, Return {:.2}%",
         row.rank, row.label, row.sharpe_ratio, row.total_return * 100.0,
     );
 }
@@ -1093,7 +1093,7 @@ let report = GridSearch::new()
     }).unwrap();
 
 assert!(report.n_evaluations > 0);
-println!("Best Sharpe: {:.2}", report.best.result.metrics.sharpe_ratio);
+println!("Best Sharpe: {:.2?}", report.best.result.metrics.sharpe_ratio);
 println!("Best params: fast={}, slow={}",
     report.best.params["fast"].as_int(),
     report.best.params["slow"].as_int(),
@@ -1297,7 +1297,7 @@ println!("Return p5:  {:.2}%", mc.total_return_dist.p5 * 100.0);
 println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
 println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
 println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
-println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
+println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 ```
 
 `MonteCarloMethod` variants:
@@ -1515,7 +1515,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Backtest Results for AAPL");
     println!("=========================");
     println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
-    println!("Sharpe Ratio: {:.2}",   result.metrics.sharpe_ratio);
+    println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
     println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
     println!("Total Trades: {}",      result.metrics.total_trades);
     println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);
