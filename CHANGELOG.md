@@ -304,6 +304,25 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   variants, and add `..` to a pattern. `Economic.change_percentage` is
   `change_percent`: JSON `changePercent`, frame column `change_percent`
   (#1041).
+- `CalendarDetail::MarketHoliday.status` held two things in one string and
+  is now two typed fields. A holiday entry's `status` is
+  `Option<HolidayStatus>`, `CLOSED` or `EARLY_CLOSE` in JSON where it read
+  `closed` or `early-close`. A live market status entry leaves `status`
+  empty and fills the new `market_state: Option<MarketState>`, so Yahoo's
+  `REGULAR` moves from `status` to `marketState` and Alpha Vantage's `open`
+  and `closed` read `REGULAR` and `CLOSED` there. The frame has an `Enum`
+  column for each (#1047):
+
+```rust
+// 3.4
+let early = status.as_deref() == Some("early-close");
+let open = status.as_deref() == Some("open");
+
+// 4.0
+let early = *status == Some(HolidayStatus::EarlyClose);
+let open = *market_state == Some(MarketState::Regular);
+```
+
 - `FeedEntry.url` is `link`, and `published`, an RFC 3339 string, is
   `published_at: Option<i64>` in epoch seconds. JSON reads `link` and
   `publishedAt`, a number, and the frame columns are `link` and
@@ -806,6 +825,17 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   with `rank_score`, are `Option<f64>`, `ParetoPoint.scores` is
   `Vec<Option<f64>>`, and `MonteCarloResult.profit_factor` is
   `PercentileStats<Option<f64>>` (#1042).
+- The same holds for `sharpe_ratio`, `sortino_ratio`, `kelly_criterion`,
+  `recovery_factor` and `serenity_ratio` on `PerformanceMetrics`, and for
+  `sharpe_ratio`, `sortino_ratio` and `kelly_criterion` on `ComparisonRow`.
+  `BacktestResult::rolling_sharpe` is `Vec<Option<f64>>`,
+  `MonteCarloResult.sharpe_ratio` is `PercentileStats<Option<f64>>`, and
+  `BenchmarkMetrics.information_ratio` is `None` where it was `0.0` for a
+  zero tracking error. In the risk module, `risk::omega_ratio`,
+  `risk::kelly_criterion`, `RiskSummary.omega` and `RiskSummary.kelly` are
+  `Option<f64>`. `None` means unbounded upward, such as a positive return
+  with no volatility, so rankings and the optimizer place it first
+  (#1048).
 - Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
   (#1042):
 
@@ -965,6 +995,12 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and
   `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
+  `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
+  `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
+  summary (#1048).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
