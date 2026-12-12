@@ -27,7 +27,6 @@ pub use book::{BookLevel, OrderBookUpdate};
 pub use news::{NewsStream, NewsStreamBuilder};
 #[cfg(feature = "massive")]
 pub use options::{Greeks, OptionContractUpdate};
-pub use source::StreamResult;
 #[cfg(feature = "massive")]
 pub use trades::TradeTick;
 pub use update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};

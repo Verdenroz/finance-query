@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use finance_query::{
     Capability, Interval, PageCursor, PriceAdjustment, Provider, ProviderAdapter, ProviderCore,
-    ProviderPage, Providers, SortType, StockBar, StockBarsRequest, StockListing,
+    ProviderPage, Providers, SortOrder, StockBar, StockBarsRequest, StockListing,
     StockListingRequest, StockType, TickerChange,
 };
 
@@ -38,7 +38,7 @@ impl finance_query::ChartProvider for Paged {
         assert_eq!(request.to(), "2020-01-03");
         assert_eq!(request.interval(), Interval::OneDay);
         assert_eq!(request.adjustment(), PriceAdjustment::Unadjusted);
-        assert_eq!(request.sort(), SortType::Asc);
+        assert_eq!(request.sort(), SortOrder::Ascending);
         assert_eq!(request.page_size(), 1);
         let day: i64 = cursor.map_or(0, |c| c.target().parse().unwrap());
         let mut bar = StockBar::default();

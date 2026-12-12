@@ -253,15 +253,15 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get the latest transcript
-/// let latest = finance::earnings_transcript("AAPL", None, None).await?;
+/// let latest = finance::yahoo_transcript("AAPL", None, None).await?;
 /// println!("Quarter: {} {}", latest.quarter(), latest.year());
 ///
 /// // Get a specific quarter
-/// let q4_2024 = finance::earnings_transcript("AAPL", Some("Q4"), Some(2024)).await?;
+/// let q4_2024 = finance::yahoo_transcript("AAPL", Some("Q4"), Some(2024)).await?;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn earnings_transcript(
+pub async fn yahoo_transcript(
     symbol: &str,
     quarter: Option<&str>,
     year: Option<i32>,
@@ -293,17 +293,17 @@ pub async fn earnings_transcript(
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get all transcripts
-/// let all = finance::earnings_transcripts("AAPL", None).await?;
+/// let all = finance::yahoo_transcripts("AAPL", None).await?;
 ///
 /// // Get only the 5 most recent
-/// let recent = finance::earnings_transcripts("AAPL", Some(5)).await?;
+/// let recent = finance::yahoo_transcripts("AAPL", Some(5)).await?;
 /// for t in &recent {
 ///     println!("{}: {} {}", t.title, t.transcript.quarter(), t.transcript.year());
 /// }
 /// # Ok(())
 /// # }
 /// ```
-pub async fn earnings_transcripts(
+pub async fn yahoo_transcripts(
     symbol: &str,
     limit: Option<usize>,
 ) -> Result<Vec<TranscriptWithMeta>> {

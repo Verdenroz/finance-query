@@ -18,9 +18,9 @@ use std::time::Duration;
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use super::source::{ReconnectConfig, StreamCommand, StreamResult, StreamSource, run_stream_loop};
+use super::source::{ReconnectConfig, StreamCommand, StreamSource, run_stream_loop};
 use super::subscription::Subscription;
-use crate::error::{FinanceError, StreamErrorKind};
+use crate::error::{FinanceError, Result, StreamErrorKind};
 
 /// Command-channel depth: control messages are rare compared to data.
 const COMMAND_CAPACITY: usize = 32;
@@ -52,7 +52,7 @@ where
         symbols: Vec<String>,
         reconnect: ReconnectConfig,
         capacity: usize,
-    ) -> StreamResult<Self> {
+    ) -> Result<Self> {
         let (first_tx, first_rx) = oneshot::channel();
         let (last_error_tx, last_error) = watch::channel(None);
         let stream = Self::spawn(capacity, move |broadcast_tx, command_rx| async move {

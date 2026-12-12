@@ -1,35 +1,7 @@
 //! Lossless stock-bar download requests.
 
+use crate::models::discovery::screeners::SortOrder;
 use crate::{FinanceError, Interval, PriceAdjustment, Result};
-use serde::{Deserialize, Serialize};
-
-/// Sort direction for bar and listing downloads.
-///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum SortType {
-    /// Sort ascending (smallest first): `"ASC"`
-    #[serde(rename = "ASC", alias = "asc", alias = "ascending")]
-    Asc,
-    /// Sort descending (largest first): `"DESC"`
-    #[default]
-    #[serde(rename = "DESC", alias = "desc", alias = "descending")]
-    Desc,
-}
-
-impl std::str::FromStr for SortType {
-    type Err = finance_query_types::ParseEnumError;
-
-    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
-        match s.to_lowercase().as_str() {
-            "asc" | "ascending" => Ok(SortType::Asc),
-            "desc" | "descending" => Ok(SortType::Desc),
-            _ => Err(finance_query_types::ParseEnumError::new("SortType", s)),
-        }
-    }
-}
 
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone)]
@@ -44,7 +16,7 @@ pub struct StockBarsRequest {
     pub timespan: String,
     pub(crate) adjustment: PriceAdjustment,
     #[doc(hidden)]
-    pub sort: SortType,
+    pub sort: SortOrder,
     #[doc(hidden)]
     pub limit: u32,
 }
@@ -83,13 +55,13 @@ impl StockBarsRequest {
             to: to.into(),
             timespan: timespan.into(),
             adjustment,
-            sort: SortType::Asc,
+            sort: SortOrder::Ascending,
             limit: 50_000,
         })
     }
 
-    /// Select oldest-first ([`SortType::Asc`]) or newest-first order.
-    pub fn with_sort(mut self, order: SortType) -> Self {
+    /// Select oldest-first ([`SortOrder::Ascending`]) or newest-first order.
+    pub fn with_sort(mut self, order: SortOrder) -> Self {
         self.sort = order;
         self
     }
@@ -135,7 +107,7 @@ impl StockBarsRequest {
     }
 
     /// Requested bar order.
-    pub fn sort(&self) -> SortType {
+    pub fn sort(&self) -> SortOrder {
         self.sort
     }
 
@@ -153,8 +125,8 @@ impl StockBarsRequest {
     #[doc(hidden)]
     pub fn sort_param(&self) -> &'static str {
         match self.sort {
-            SortType::Asc => "asc",
-            SortType::Desc => "desc",
+            SortOrder::Ascending => "asc",
+            SortOrder::Descending => "desc",
         }
     }
 
@@ -196,7 +168,7 @@ mod tests {
             r#"["AAPL","2020-01-02","2020-01-03","day","unadjusted","asc",50000]"#
         );
         let changed = request
-            .with_sort(SortType::Desc)
+            .with_sort(SortOrder::Descending)
             .with_page_size(10)
             .unwrap();
         assert_eq!(

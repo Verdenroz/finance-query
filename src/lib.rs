@@ -109,7 +109,7 @@ pub mod fmp {
     //! Quotes, charts, fundamentals, corporate, and research data are served
     //! through [`Providers`](crate::Providers); the adapter's raw response
     //! types stay internal.
-    pub use crate::models::corporate::insider_trade::InsiderTransaction;
+    pub use crate::models::corporate::insider_trade::FmpInsiderTransaction;
     pub use crate::models::fundamentals::{AnalystEstimate, AnalystRecommendation};
     pub use finance_query_fmp::adapters::fmp::api::{
         analyst_estimates, analyst_recommendations, insider_trading,
@@ -268,7 +268,7 @@ pub use providers::{
 };
 pub use providers::{
     Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, SortType, StockBarsRequest, StockListingRequest,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 

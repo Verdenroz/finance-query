@@ -128,7 +128,7 @@ pub use providers::{
 };
 pub use providers::{
     Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, SortType, StockBarsRequest, StockListingRequest,
+    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
 };
 
 /// The attribute every capability trait implementation needs.

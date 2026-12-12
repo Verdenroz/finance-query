@@ -1,6 +1,6 @@
 use super::governance::{EmployeeCount, ExecutiveCompensation};
 #[cfg(feature = "fmp")]
-use super::insider_trade::InsiderTransaction;
+use super::insider_trade::FmpInsiderTransaction;
 use super::press_release::PressRelease;
 use super::transcript::*;
 use super::*;
@@ -912,7 +912,7 @@ fn missing_transcript_times_are_null() {
 #[cfg(feature = "fmp")]
 #[test]
 fn insider_transaction_columns() {
-    let row: InsiderTransaction = serde_json::from_value(json!({})).unwrap();
+    let row: FmpInsiderTransaction = serde_json::from_value(json!({})).unwrap();
     let expected = [
         "symbol:str",
         "filing_date:date",
@@ -929,7 +929,7 @@ fn insider_transaction_columns() {
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
 
-    let empty = <InsiderTransaction>::vec_to_dataframe(&[]).unwrap();
+    let empty = <FmpInsiderTransaction>::vec_to_dataframe(&[]).unwrap();
     assert_eq!(columns(&empty), expected);
     assert_eq!(empty.height(), 0);
 }
