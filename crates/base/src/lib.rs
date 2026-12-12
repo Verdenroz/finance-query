@@ -88,6 +88,7 @@ pub mod quote {
     pub use crate::models::corporate::recommendation_trend::RecommendationPeriod;
     pub use crate::models::corporate::sec_filings::SecExhibit;
     pub use crate::models::corporate::sec_filings::SecFiling;
+    pub use crate::models::corporate::top_holdings::BondHoldings;
     pub use crate::models::corporate::top_holdings::BondRating;
     pub use crate::models::corporate::top_holdings::EquityHoldings;
     pub use crate::models::corporate::top_holdings::Holding;

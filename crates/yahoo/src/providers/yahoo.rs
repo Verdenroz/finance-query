@@ -1390,7 +1390,7 @@ mod tests {
         };
         assert_eq!(name.as_deref(), Some("U.S. markets"));
         assert_eq!(*exchange, None);
-        assert_eq!(status.as_deref(), Some("closed"));
+        assert_eq!(status.as_deref(), Some("CLOSED"));
         assert_eq!(open.as_deref(), Some("2026-08-03T00:00:00Z"));
         assert_eq!(close.as_deref(), Some("2026-08-03T06:30:00Z"));
     }

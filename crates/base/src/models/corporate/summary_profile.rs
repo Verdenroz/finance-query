@@ -23,17 +23,9 @@ pub struct SummaryProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub city: Option<String>,
 
-    /// Company officers (typically populated in assetProfile instead)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub company_officers: Option<Vec<Value>>,
-
     /// Country
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
-
-    /// Executive team (typically populated in assetProfile instead)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub executive_team: Option<Vec<Value>>,
 
     /// Number of full-time employees
     #[serde(skip_serializing_if = "Option::is_none")]
