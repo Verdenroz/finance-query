@@ -2,7 +2,12 @@
 ///
 /// Fetches options chain data including calls, puts, strikes, and expirations.
 use crate::adapters::yahoo::client::YahooClient;
+use finance_query_base::Provider;
 use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::options::{OptionContract, Options};
+use finance_query_base::providers::build_options;
+use serde::Deserialize;
 
 /// Fetch options chain and return a canonical `Options` model.
 ///
@@ -15,10 +20,159 @@ pub async fn fetch(
     client.get_options(symbol, date).await
 }
 
+#[derive(Deserialize)]
+pub(super) struct OptionChainEnvelope {
+    #[serde(rename = "optionChain", default)]
+    option_chain: OptionChainContainer,
+}
+
+#[derive(Deserialize, Default)]
+struct OptionChainContainer {
+    #[serde(default)]
+    result: Vec<OptionChainResult>,
+}
+
+#[derive(Deserialize)]
+struct OptionChainResult {
+    #[serde(rename = "expirationDates", default)]
+    expiration_dates: Vec<i64>,
+    #[serde(default)]
+    options: Vec<OptionChainData>,
+}
+
+#[derive(Deserialize)]
+struct OptionChainData {
+    #[serde(default)]
+    calls: Vec<ContractDto>,
+    #[serde(default)]
+    puts: Vec<ContractDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ContractDto {
+    #[serde(default)]
+    contract_symbol: String,
+    #[serde(default)]
+    strike: f64,
+    currency: Option<String>,
+    last_price: Option<f64>,
+    change: Option<f64>,
+    percent_change: Option<f64>,
+    volume: Option<f64>,
+    open_interest: Option<f64>,
+    bid: Option<f64>,
+    ask: Option<f64>,
+    contract_size: Option<String>,
+    #[serde(default)]
+    expiration: i64,
+    last_trade_date: Option<i64>,
+    implied_volatility: Option<f64>,
+    in_the_money: Option<bool>,
+}
+
+impl From<ContractDto> for OptionContract {
+    fn from(c: ContractDto) -> Self {
+        init!(OptionContract {
+            contract_symbol: c.contract_symbol,
+            strike: c.strike,
+            currency: c.currency,
+            last_price: c.last_price,
+            change: c.change,
+            percent_change: c.percent_change,
+            volume: c.volume,
+            open_interest: c.open_interest,
+            bid: c.bid,
+            ask: c.ask,
+            contract_size: c.contract_size,
+            expiration: Some(c.expiration),
+            last_trade_date: c.last_trade_date,
+            implied_volatility: c.implied_volatility,
+            in_the_money: c.in_the_money,
+        })
+    }
+}
+
+impl OptionChainEnvelope {
+    pub(super) fn into_options(self, symbol: &str) -> Options {
+        let Some(result) = self.option_chain.result.into_iter().next() else {
+            return build_options(
+                symbol.to_string(),
+                Provider::Yahoo,
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            );
+        };
+        let (mut calls, mut puts) = (Vec::new(), Vec::new());
+        for chain in result.options {
+            calls.extend(chain.calls.into_iter().map(OptionContract::from));
+            puts.extend(chain.puts.into_iter().map(OptionContract::from));
+        }
+        build_options(
+            symbol.to_string(),
+            Provider::Yahoo,
+            result.expiration_dates,
+            calls,
+            puts,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use finance_query_base::config::ClientConfig;
+
+    #[test]
+    fn envelope_converts_to_a_flat_options_model() {
+        let envelope: OptionChainEnvelope = serde_json::from_value(serde_json::json!({
+            "optionChain": {
+                "result": [{
+                    "underlyingSymbol": "AAPL",
+                    "expirationDates": [200, 100],
+                    "strikes": [10.0],
+                    "hasMiniOptions": false,
+                    "quote": {"symbol": "AAPL"},
+                    "options": [{
+                        "expirationDate": 100,
+                        "hasMiniOptions": false,
+                        "calls": [{
+                            "contractSymbol": "C1",
+                            "strike": 10.0,
+                            "expiration": 100,
+                            "inTheMoney": true
+                        }],
+                        "puts": [{"contractSymbol": "P1", "strike": 9.0, "expiration": 100}]
+                    }]
+                }],
+                "error": null
+            }
+        }))
+        .unwrap();
+        let options = envelope.into_options("AAPL");
+        let json = serde_json::to_value(&options).unwrap();
+        assert!(json.get("optionChain").is_none());
+        assert_eq!(options.underlying_symbol.as_deref(), Some("AAPL"));
+        assert_eq!(options.expiration_dates, [100, 200]);
+        assert_eq!(options.strikes, [9.0, 10.0]);
+        assert_eq!(options.chains.len(), 1);
+        assert_eq!(options.chains[0].expiration_date, 100);
+        assert_eq!(options.calls()[0].in_the_money, Some(true));
+        assert_eq!(options.puts().len(), 1);
+        assert_eq!(options.provider_id, Some(Provider::Yahoo));
+    }
+
+    #[test]
+    fn empty_result_converts_to_an_empty_chain() {
+        let envelope: OptionChainEnvelope = serde_json::from_value(serde_json::json!({
+            "optionChain": {"result": [], "error": null}
+        }))
+        .unwrap();
+        let options = envelope.into_options("AAPL");
+        assert!(options.chains.is_empty());
+        assert!(options.expiration_dates.is_empty());
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

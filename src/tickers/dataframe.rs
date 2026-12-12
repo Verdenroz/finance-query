@@ -510,11 +510,16 @@ mod tests {
             |symbol: &str| serde_json::json!({"contractSymbol": symbol, "strike": 100.0});
         let batch: BatchOptionsResponse = response(serde_json::json!({
             "options": {
-                "AAPL": {"optionChain": {"result": [{"options": [{
-                    "expirationDate": 1,
-                    "calls": [contract("AAPL1C")],
-                    "puts": [contract("AAPL1P")]
-                }]}]}}
+                "AAPL": {
+                    "underlyingSymbol": "AAPL",
+                    "expirationDates": [1],
+                    "strikes": [100.0],
+                    "chains": [{
+                        "expirationDate": 1,
+                        "calls": [contract("AAPL1C")],
+                        "puts": [contract("AAPL1P")]
+                    }]
+                }
             },
             "errors": {}
         }));
