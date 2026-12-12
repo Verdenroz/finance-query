@@ -121,7 +121,7 @@ Repeated `.filter` calls combine with AND. Each row carries the usual `quote` pl
 
 ### Conditions
 
-Numeric fields take `gt`, `gte`, `lt`, `lte`, `eq` and `between`. Percent fields are percent points, so `ForwardDividendYield.gt(3.0)` means a yield above 3%.
+Numeric fields take `gt`, `gte`, `lt`, `lte`, `eq` and `between`. Percent fields are percent points, so `ForwardDividendYield.gt(3.0)` means a yield above 3%. Screener filter and result fields are percent points, while the ratio fields of `Quote` are fractions, so a `ScreenerQuote` dividend yield of `0.003` is 0.3% and a `ChangePercent` of `1.5` is +1.5%.
 
 ```rust capture-output
 use finance_query::{EquityField, EquityScreenerQuery, ScreenerFilter};

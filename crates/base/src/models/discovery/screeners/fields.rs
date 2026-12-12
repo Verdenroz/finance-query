@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 pub enum ScreenerUnit {
     /// An amount of money in the listing currency.
     Currency,
-    /// Percent points: `5.0` means 5%.
+    /// Percent points: `5.0` means 5%. Screener filters and result columns use percent
+    /// points, while the ratio fields of `Quote` are fractions.
     Percent,
     /// A dimensionless multiple, such as a price-to-earnings ratio.
     Ratio,

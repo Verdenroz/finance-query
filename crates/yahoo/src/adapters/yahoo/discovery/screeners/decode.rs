@@ -405,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn moving_average_change_percents_are_percent_points() {
+    fn predefined_units_match_quote() {
         let response = decode_predefined(
             json!({
                 "finance": {"result": [{"canonicalName": "MOST_ACTIVES", "total": 429, "quotes": [{
@@ -415,7 +415,9 @@ mod tests {
                     "regularMarketPrice": {"raw": 230.0, "fmt": "230.00"},
                     "regularMarketChange": {"raw": 1.5, "fmt": "1.50"},
                     "regularMarketChangePercent": {"raw": 0.66, "fmt": "0.66%"},
-                    "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
+                    "dividendYield": {"raw": 0.78, "fmt": "0.78%"},
+                "trailingAnnualDividendYield": {"raw": 0.0041, "fmt": "0.41%"},
+                "fiftyDayAverageChangePercent": {"raw": 0.0508, "fmt": "5.08%"},
                     "twoHundredDayAverageChangePercent": {"raw": -0.02, "fmt": "-2.00%"},
                     "fiftyTwoWeekChangePercent": {"raw": 33.2, "fmt": "33.20%"}
                 }]}]}
@@ -430,5 +432,7 @@ mod tests {
         assert!((raw(&quote.fifty_day_average_change_percent) - 5.08).abs() < 1e-9);
         assert!((raw(&quote.two_hundred_day_average_change_percent) + 2.0).abs() < 1e-9);
         assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
+        assert!((raw(&quote.dividend_yield) - 0.0078).abs() < 1e-9);
+        assert!((raw(&quote.trailing_annual_dividend_yield) - 0.0041).abs() < 1e-9);
     }
 }
