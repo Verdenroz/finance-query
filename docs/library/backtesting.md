@@ -250,7 +250,7 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`:
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 

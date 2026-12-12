@@ -1,3 +1,4 @@
+mod backtest_annualization;
 mod backtesting_margin_leverage;
 mod calendar_dispatch;
 mod custom_provider;
