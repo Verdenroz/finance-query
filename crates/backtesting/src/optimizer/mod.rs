@@ -262,8 +262,8 @@ impl OptimizeMetric {
         let m = &result.metrics;
         match self {
             OptimizeMetric::TotalReturn => Some(m.total_return),
-            OptimizeMetric::SharpeRatio => Some(m.sharpe_ratio),
-            OptimizeMetric::SortinoRatio => Some(m.sortino_ratio),
+            OptimizeMetric::SharpeRatio => m.sharpe_ratio,
+            OptimizeMetric::SortinoRatio => m.sortino_ratio,
             OptimizeMetric::CalmarRatio => m.calmar_ratio,
             OptimizeMetric::ProfitFactor => m.profit_factor,
             OptimizeMetric::WinRate => Some(m.win_rate),

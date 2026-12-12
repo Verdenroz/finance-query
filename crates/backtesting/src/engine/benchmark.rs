@@ -63,7 +63,7 @@ pub(super) fn compute_benchmark_metrics(
             buy_and_hold_return,
             jensens_alpha: 0.0,
             beta: 0.0,
-            information_ratio: 0.0,
+            information_ratio: None,
             tracking_error: 0.0,
         };
     }
@@ -110,7 +110,7 @@ pub(super) fn compute_benchmark_metrics(
             buy_and_hold_return,
             jensens_alpha: 0.0,
             beta: 0.0,
-            information_ratio: 0.0,
+            information_ratio: None,
             tracking_error: 0.0,
         };
     }
@@ -131,8 +131,7 @@ pub(super) fn compute_benchmark_metrics(
         &aligned_strategy,
         &aligned_benchmark,
         bars_per_year,
-    )
-    .unwrap_or(0.0);
+    );
     let te = finance_query_types::perf_metrics::tracking_error(
         &aligned_strategy,
         &aligned_benchmark,
@@ -354,7 +353,7 @@ mod tests {
 
         let benchmark = result.benchmark.unwrap();
         assert!((benchmark.beta - 0.0).abs() < 1e-12);
-        assert!((benchmark.information_ratio - 0.0).abs() < 1e-12);
+        assert_eq!(benchmark.information_ratio, None);
         assert!(
             (benchmark.jensens_alpha - 0.0).abs() < 1e-12,
             "alpha should be 0.0 with no timestamp overlap, got {}",

@@ -26,11 +26,15 @@ pub struct PerformanceMetrics {
     /// bars per year.
     pub annualized_return: f64,
 
-    /// Sharpe ratio (uses the configured `risk_free_rate`)
-    pub sharpe_ratio: f64,
+    /// Sharpe ratio (uses the configured `risk_free_rate`).
+    ///
+    /// `None` when unbounded: positive mean excess return with zero volatility.
+    pub sharpe_ratio: Option<f64>,
 
-    /// Sortino ratio (downside deviation)
-    pub sortino_ratio: f64,
+    /// Sortino ratio (downside deviation).
+    ///
+    /// `None` when unbounded: positive mean excess return with no downside.
+    pub sortino_ratio: Option<f64>,
 
     /// Maximum drawdown as a fraction (0.0–1.0).
     ///
@@ -143,9 +147,9 @@ pub struct PerformanceMetrics {
     /// (non-break-even) trades, unlike [`win_rate`](Self::win_rate) which is
     /// diluted by break-even trades. A positive value suggests the strategy
     /// has an edge; a negative value suggests it does not. Values above 1
-    /// indicate extreme edge (rare in practice). Returns `0.0` when there are
-    /// no losing trades to compute a ratio.
-    pub kelly_criterion: f64,
+    /// indicate extreme edge (rare in practice). `None` when unbounded: no
+    /// losing trades and a positive average win.
+    pub kelly_criterion: Option<f64>,
 
     /// Van Tharp's System Quality Number.
     ///
@@ -201,9 +205,9 @@ pub struct PerformanceMetrics {
     /// Recovery Factor: net profit relative to maximum drawdown.
     ///
     /// `total_return / max_drawdown`. Measures how
-    /// efficiently the strategy recovers from its worst drawdown. Returns
-    /// `f64::MAX` when there is no drawdown, `0.0` when unprofitable.
-    pub recovery_factor: f64,
+    /// efficiently the strategy recovers from its worst drawdown. `None` when
+    /// unbounded: no drawdown and a positive return.
+    pub recovery_factor: Option<f64>,
 
     /// Ulcer Index: root-mean-square of drawdown depth across all bars,
     /// expressed as a **percentage** (0–100), consistent with backtesting.py
@@ -223,8 +227,8 @@ pub struct PerformanceMetrics {
     /// and denominator are both in percentage units. Analogous to
     /// the Sharpe Ratio but uses the Ulcer Index as the risk measure,
     /// penalising prolonged drawdowns more heavily than short-term volatility.
-    /// Returns `f64::MAX` when Ulcer Index is zero and excess return is positive.
-    pub serenity_ratio: f64,
+    /// `None` when unbounded: Ulcer Index is zero and excess return is positive.
+    pub serenity_ratio: Option<f64>,
 }
 
 impl PerformanceMetrics {
@@ -244,8 +248,8 @@ impl PerformanceMetrics {
         Self {
             total_return,
             annualized_return: 0.0,
-            sharpe_ratio: 0.0,
-            sortino_ratio: 0.0,
+            sharpe_ratio: Some(0.0),
+            sortino_ratio: Some(0.0),
             max_drawdown: 0.0,
             max_drawdown_bars: 0,
             win_rate: 0.0,
@@ -273,14 +277,14 @@ impl PerformanceMetrics {
             time_in_market: 0.0,
             max_idle_secs: 0,
             total_dividend_income: 0.0,
-            kelly_criterion: 0.0,
+            kelly_criterion: Some(0.0),
             sqn: 0.0,
             expectancy: 0.0,
             omega_ratio: Some(0.0),
             tail_ratio: Some(0.0),
-            recovery_factor: 0.0,
+            recovery_factor: Some(0.0),
             ulcer_index: 0.0,
-            serenity_ratio: 0.0,
+            serenity_ratio: Some(0.0),
         }
     }
 
@@ -369,21 +373,21 @@ impl PerformanceMetrics {
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
         let recovery_factor = if max_drawdown > 0.0 {
-            total_return / max_drawdown
+            Some(total_return / max_drawdown)
         } else if total_return > 0.0 {
-            f64::MAX
+            None
         } else {
-            0.0
+            Some(0.0)
         };
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
         let excess_return = annualized_return - risk_free_rate;
         let serenity_ratio = if ulcer_index > 0.0 {
-            excess_return * 100.0 / ulcer_index
+            Some(excess_return * 100.0 / ulcer_index)
         } else if excess_return > 0.0 {
-            f64::MAX
+            None
         } else {
-            0.0
+            Some(0.0)
         };
 
         if total_trades == 0 {
@@ -419,7 +423,7 @@ impl PerformanceMetrics {
                 time_in_market: 0.0,
                 max_idle_secs: 0,
                 total_dividend_income: 0.0,
-                kelly_criterion: 0.0,
+                kelly_criterion: Some(0.0),
                 sqn: 0.0,
                 expectancy: 0.0,
                 omega_ratio,
@@ -633,10 +637,10 @@ mod tests {
         assert!((m.total_return - 0.1).abs() < 1e-12);
         assert!((m.annualized_return - 0.1).abs() < 1e-12);
         assert!((m.calmar_ratio.unwrap() - 2.0).abs() < 1e-9);
-        assert!((m.recovery_factor - 2.0).abs() < 1e-9);
+        assert!((m.recovery_factor.unwrap() - 2.0).abs() < 1e-9);
         let ulcer = (25.0f64 / 3.0).sqrt();
         assert!((m.ulcer_index - ulcer).abs() < 1e-9);
-        assert!((m.serenity_ratio - 8.0 / ulcer).abs() < 1e-9);
+        assert!((m.serenity_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
     }
 
     #[test]
@@ -674,7 +678,7 @@ mod tests {
         // win_rate=2/3, avg_win=(10+20)/2=15, avg_loss=-5
         // Kelly = 2/3 - (1/3)/(15/5) = 0.6667 - 0.3333/3 = 0.6667 - 0.1111 ≈ 0.5556
         assert!(
-            m.kelly_criterion > 0.0,
+            m.kelly_criterion.unwrap() > 0.0,
             "Kelly should be positive for profitable strategy"
         );
 
@@ -696,7 +700,7 @@ mod tests {
         assert!(m.ulcer_index >= 0.0);
 
         // Recovery factor: profitable with non-zero drawdown -> positive
-        assert!(m.recovery_factor > 0.0);
+        assert!(m.recovery_factor.unwrap() > 0.0);
     }
 
     #[test]
@@ -717,6 +721,27 @@ mod tests {
 
         let metrics = PerformanceMetrics::calculate(&trades, &equity, 10000.0, 2, 2, 0.0, 252.0);
         assert_eq!(metrics.profit_factor, None);
+    }
+
+    #[test]
+    fn steady_gains_without_losses_leave_ratios_unbounded() {
+        let trades = vec![make_trade(100.0, 10.0, true), make_trade(50.0, 5.0, true)];
+        let equity: Vec<EquityPoint> = [10_000.0, 20_000.0, 40_000.0]
+            .into_iter()
+            .enumerate()
+            .map(|(i, equity)| EquityPoint {
+                timestamp: i as i64,
+                equity,
+                drawdown: 0.0,
+            })
+            .collect();
+
+        let metrics = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 2, 2, 0.0, 252.0);
+        assert_eq!(metrics.sharpe_ratio, None);
+        assert_eq!(metrics.sortino_ratio, None);
+        assert_eq!(metrics.kelly_criterion, None);
+        assert_eq!(metrics.recovery_factor, None);
+        assert_eq!(metrics.serenity_ratio, None);
     }
 
     #[test]
@@ -747,8 +772,8 @@ mod tests {
 
         assert!((metrics.win_rate - 0.25).abs() < 1e-9);
         assert!(
-            (metrics.kelly_criterion - 0.25).abs() < 1e-9,
-            "expected 0.25, got {}",
+            (metrics.kelly_criterion.unwrap() - 0.25).abs() < 1e-9,
+            "expected 0.25, got {:?}",
             metrics.kelly_criterion
         );
     }

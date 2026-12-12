@@ -21,7 +21,10 @@ impl BacktestResult {
     /// sample variance (`n − 1` degrees of freedom).  Very small windows
     /// produce extreme and unreliable values — at least **30 bars** is a
     /// practical lower bound; **60–252** is typical for daily backtests.
-    pub fn rolling_sharpe(&self, window: usize) -> Vec<f64> {
+    ///
+    /// A window is `None` when its Sharpe is unbounded: positive mean excess
+    /// return with zero volatility.
+    pub fn rolling_sharpe(&self, window: usize) -> Vec<Option<f64>> {
         if window == 0 {
             return vec![];
         }
@@ -141,8 +144,8 @@ mod tests {
         assert!(!sharpes.is_empty());
         for s in &sharpes {
             assert!(
-                *s > 0.0 || *s == f64::MAX,
-                "expected positive Sharpe, got {s}"
+                s.is_none_or(|s| s > 0.0),
+                "expected positive Sharpe, got {s:?}"
             );
         }
     }
