@@ -150,12 +150,13 @@ impl HolderType {
 ///
 /// Typing the field is what puts the enum in the generated spec, but `FromStr`
 /// is what the endpoint has always accepted: case-insensitive, with the `fmt`/
-/// `full` aliases. An unrecognized value is a 400, an absent one the default.
+/// `full` aliases. An unrecognized value is a 400, an absent or empty one the default.
 fn value_format<'de, D>(de: D) -> Result<Option<ValueFormat>, D::Error>
 where
     D: Deserializer<'de>,
 {
     Option::<String>::deserialize(de)?
+        .filter(|raw| !raw.is_empty())
         .map(|raw| {
             ValueFormat::parse(&raw).ok_or_else(|| {
                 D::Error::custom(format!(

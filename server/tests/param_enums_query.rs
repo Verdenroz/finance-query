@@ -59,6 +59,12 @@ async fn an_unrecognized_format_is_a_400_naming_the_parameter_and_spellings() {
 }
 
 #[tokio::test]
+async fn an_empty_format_is_the_default() {
+    let q: QuoteQuery = from_query("format=").await.expect("empty format is absent");
+    assert_eq!(q.format, None);
+}
+
+#[tokio::test]
 async fn an_omitted_format_is_absent_rather_than_an_error() {
     let q: QuoteQuery = from_query("").await.expect("format is optional");
     assert_eq!(q.format, None);
