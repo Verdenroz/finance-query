@@ -14,6 +14,7 @@ fn doc_block_line_10() {
         let mut stream = PriceStream::subscribe(["AAPL", "NVDA", "TSLA"]).await?;
 
         while let Some(price) = stream.next().await {
+            let price = price?;
             println!("{}: ${:.2} ({:+.2}%)",
                 price.symbol,
                 price.price,
@@ -24,10 +25,10 @@ fn doc_block_line_10() {
     }
 }
 
-// line 47: compile-only (no_run)
+// line 48: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_47() {
+fn doc_block_line_48() {
     use finance_query::streaming::PriceStream;
 
     #[tokio::main]
@@ -37,10 +38,10 @@ fn doc_block_line_47() {
     }
 }
 
-// line 59: compile-only (no_run)
+// line 60: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_59() {
+fn doc_block_line_60() {
     use finance_query::streaming::PriceStreamBuilder;
     use std::time::Duration;
 
@@ -55,10 +56,10 @@ fn doc_block_line_59() {
     }
 }
 
-// line 78: compile-only (no_run)
+// line 79: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_78() {
+fn doc_block_line_79() {
     use finance_query::streaming::PriceStream;
 
     #[tokio::main]
@@ -74,10 +75,10 @@ fn doc_block_line_78() {
     }
 }
 
-// line 98: compile-only (no_run)
+// line 99: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_98() {
+fn doc_block_line_99() {
     use finance_query::streaming::PriceStream;
     use futures::StreamExt;
 
@@ -89,21 +90,25 @@ fn doc_block_line_98() {
         // Both streams receive the same updates
         tokio::spawn(async move {
             while let Some(price) = stream2.next().await {
-                println!("Consumer 2: {} ${:.2}", price.symbol, price.price);
+                match price {
+                    Ok(price) => println!("Consumer 2: {} ${:.2}", price.symbol, price.price),
+                    Err(e) => eprintln!("Consumer 2 stopped: {e}"),
+                }
             }
         });
 
         while let Some(price) = stream1.next().await {
+            let price = price?;
             println!("Consumer 1: {} ${:.2}", price.symbol, price.price);
         }
         Ok(())
     }
 }
 
-// line 149: compile-only (no_run)
+// line 154: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_149() {
+fn doc_block_line_154() {
     use finance_query::streaming::{MarketHoursType, PriceStream};
     use futures::StreamExt;
 
@@ -112,6 +117,7 @@ fn doc_block_line_149() {
         let mut stream = PriceStream::subscribe(["AAPL", "MSFT", "GOOGL"]).await?;
 
         while let Some(price) = stream.next().await {
+            let price = price?;
             // Only process regular market updates
             if price.market_hours == MarketHoursType::RegularMarket {
                 println!("{}: ${:.2}", price.symbol, price.price);
@@ -121,10 +127,10 @@ fn doc_block_line_149() {
     }
 }
 
-// line 169: compile-only (no_run)
+// line 187: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_169() {
+fn doc_block_line_187() {
     use finance_query::streaming::PriceStream;
 
     #[tokio::main]
@@ -138,29 +144,31 @@ fn doc_block_line_169() {
     }
 }
 
-// line 195: compile-only (no_run)
+// line 213: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_195() {
+fn doc_block_line_213() {
     use finance_query::streaming::NewsStream;
     use finance_query::feeds::FeedSource;
     use futures::StreamExt;
 
     #[tokio::main]
-    async fn main() {
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut stream =
             NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
 
         while let Some(entry) = stream.next().await {
+            let entry = entry?;
             println!("[{}] {}", entry.source, entry.title);
         }
+        Ok(())
     }
 }
 
-// line 216
+// line 236
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_216() {
+fn doc_block_line_236() {
     use finance_query::streaming::NewsStreamBuilder;
     use finance_query::feeds::FeedSource;
     use std::time::Duration;
@@ -180,10 +188,10 @@ fn doc_block_line_216() {
     main();
 }
 
-// line 241: compile-only (no_run)
+// line 261: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_241() {
+fn doc_block_line_261() {
     use finance_query::streaming::NewsStream;
     use finance_query::feeds::FeedSource;
 
@@ -200,10 +208,10 @@ fn doc_block_line_241() {
     }
 }
 
-// line 262: compile-only (no_run)
+// line 282: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_262() {
+fn doc_block_line_282() {
     use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
     use futures::StreamExt;
 
@@ -217,17 +225,18 @@ fn doc_block_line_262() {
             ]);
 
         while let Some(alert) = alerts.next().await {
+            let alert = alert?;
             println!("{} at {}", alert.update.symbol, alert.update.price);
         }
         Ok(())
     }
 }
 
-// line 303: compile-only (no_run)
+// line 324: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_303() {
+fn doc_block_line_324() {
     use finance_query::streaming::DepthStream;
     use futures::StreamExt;
 
@@ -236,17 +245,18 @@ fn doc_block_line_303() {
         let mut books = DepthStream::subscribe(["BTC-USD"]).await?;
 
         while let Some(book) = books.next().await {
+            let book = book?;
             println!("{} spread {:?} mid {:?}", book.symbol, book.spread(), book.mid());
         }
         Ok(())
     }
 }
 
-// line 338: compile-only (no_run)
+// line 360: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_338() {
+fn doc_block_line_360() {
     use finance_query::streaming::TradeStream;
     use futures::StreamExt;
 
@@ -255,6 +265,7 @@ fn doc_block_line_338() {
         let mut trades = TradeStream::subscribe(["AAPL"]).await?;
 
         while let Some(trade) = trades.next().await {
+            let trade = trade?;
             println!("{} {} @ {} (notional {:.2})",
                 trade.symbol, trade.size, trade.price, trade.notional());
         }
@@ -262,11 +273,11 @@ fn doc_block_line_338() {
     }
 }
 
-// line 374: compile-only (no_run)
+// line 397: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_374() {
+fn doc_block_line_397() {
     use finance_query::streaming::OptionsChainStream;
     use futures::StreamExt;
 
@@ -275,26 +286,29 @@ fn doc_block_line_374() {
         let mut stream = OptionsChainStream::subscribe(["AAPL"]).await?;
 
         while let Some(contract) = stream.next().await {
+            let contract = contract?;
             println!("{} {:?}/{:?}", contract.symbol, contract.bid, contract.ask);
         }
         Ok(())
     }
 }
 
-// line 418: compile-only (no_run)
+// line 442: compile-only (no_run)
 #[cfg(feature = "fred")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_418() {
+fn doc_block_line_442() {
     use finance_query::streaming::EconomicStream;
     use futures::StreamExt;
 
     #[tokio::main]
-    async fn main() {
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await;
 
         while let Some(release) = stream.next().await {
+            let release = release?;
             println!("{} = {:?} ({})", release.series_id, release.value, release.date);
         }
+        Ok(())
     }
 }
