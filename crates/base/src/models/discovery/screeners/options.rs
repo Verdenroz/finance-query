@@ -25,6 +25,9 @@ impl Default for ScreenerOptions {
 }
 
 impl ScreenerOptions {
+    /// Largest page the predefined screeners serve.
+    pub const MAX_COUNT: u32 = 250;
+
     /// Create new screener options with defaults.
     pub fn new() -> Self {
         Self::default()

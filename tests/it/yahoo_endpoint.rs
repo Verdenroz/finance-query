@@ -242,6 +242,24 @@ async fn scope_points_finance_functions_at_the_mock() {
     sector.assert_async().await;
 }
 
+#[tokio::test]
+async fn predefined_screener_rejects_a_count_above_the_maximum() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let providers = providers(&server).await;
+
+    let result = providers
+        .scope(finance::screener(
+            Screener::DayGainers,
+            &ScreenerOptions::new().count(251),
+        ))
+        .await;
+    assert!(matches!(
+        result,
+        Err(FinanceError::InvalidParameter { ref param, .. }) if param == "count"
+    ));
+}
+
 const CUSTOM_SCREENER: &str = include_str!("../fixtures/yahoo/custom_screener_equity.json");
 
 #[tokio::test]
