@@ -83,13 +83,13 @@ fn doc_block_line_134() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_151() {
-    use finance_query::{finance, Screener, SearchOptions};
+    use finance_query::{Screener, ScreenerOptions, SearchOptions, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Search, screeners, trending stocks
         let results = finance::search("Tesla", &SearchOptions::default()).await?;
-        let actives = finance::screener(Screener::MostActives, 25).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
         let trending = finance::trending(None).await?;
         Ok(())
     }

@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 pub enum ScreenerUnit {
     /// An amount of money in the listing currency.
     Currency,
-    /// Percent points: `5.0` means 5%.
+    /// Percent points: `5.0` means 5%. Screener filters and result columns use percent
+    /// points, while the ratio fields of `Quote` are fractions.
     Percent,
     /// A dimensionless multiple, such as a price-to-earnings ratio.
     Ratio,
@@ -24,8 +25,11 @@ pub enum ScreenerUnit {
 }
 
 /// A numeric field of a custom screener, implemented by [`EquityField`] and [`FundField`].
+///
+/// Sealed: only those two implement it.
 pub trait ScreenerField:
-    Copy
+    super::sealed::Sealed
+    + Copy
     + Eq
     + std::hash::Hash
     + std::fmt::Debug
@@ -121,6 +125,8 @@ macro_rules! screener_fields {
                 ScreenerFilter::between(self, low, high)
             }
         }
+
+        impl super::sealed::Sealed for $enum {}
 
         impl ScreenerField for $enum {
             type Category = $category;

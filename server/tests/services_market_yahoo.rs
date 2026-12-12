@@ -1,4 +1,4 @@
-use finance_query::{Capability, Provider, Providers, Screener, Sector};
+use finance_query::{Capability, Provider, Providers, Screener, ScreenerOptions, Sector};
 use finance_query_server::cache::Cache;
 use finance_query_server::services::{commodity_futures, market};
 use mockito::{Matcher, Server};
@@ -105,8 +105,7 @@ async fn market_services_reach_the_mocked_yahoo_and_map_errors() {
         .scope(market::get_screener(
             &cache,
             Screener::DayGainers,
-            "day_gainers",
-            5,
+            ScreenerOptions::new().count(5),
         ))
         .await
         .unwrap();
