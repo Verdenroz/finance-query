@@ -1,11 +1,11 @@
-# Error Handling
+# Error handling
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: FinanceError](https://docs.rs/finance-query/latest/finance_query/enum.FinanceError.html)
 
 Finance Query uses a single `FinanceError` enum for all error cases. Every library method returns `Result<T, FinanceError>`.
 
-## Error Variants
+## Error variants
 
 <!-- soothfast:bind finance_query::error::FinanceError -->
 
@@ -40,7 +40,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 `AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and `Server` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
 
-## Checking Error Types
+## Checking error types
 
 Match on the variant to react to specific failures. This example runs as a real test and needs no network:
 
@@ -68,7 +68,7 @@ match &error {
 }
 ```
 
-## Inspecting the Source
+## Inspecting the source
 
 `Http` and `Json` box the underlying error so the HTTP client's and JSON parser's types never appear in the public API. Walk `source()` or downcast when you need them:
 
@@ -85,7 +85,7 @@ fn is_connect_failure(error: &FinanceError) -> bool {
 }
 ```
 
-## Retry Logic
+## Retry logic
 
 Use `is_retriable()` and `retry_after()` to implement exponential backoff:
 
@@ -123,7 +123,7 @@ retry delay: 10s
 
 The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `Server`, plus `ExternalApi` for 5xx statuses.
 
-## Error Categorization
+## Error categorization
 
 <!-- soothfast:bind finance_query::error::ErrorCategory -->
 Use `category()` for logging and metrics: every variant maps to one of ten
@@ -163,7 +163,7 @@ category = RateLimit
 log_line = "warn: rate limited, backing off"
 ```
 
-## Adding Context
+## Adding context
 
 Enrich errors with symbol and context using the fluent API:
 
@@ -195,7 +195,7 @@ context: from batch quote fetch
 
 `with_symbol()` only sets the symbol on `SymbolNotFound` errors. `with_context()` sets context on `AuthenticationFailed`, `SymbolNotFound`, `ResponseStructure`, `Server`, `Provider` and `FeedParse`.
 
-## Batch Response Errors
+## Batch response errors
 
 When using `Tickers`, per-symbol errors are stored in the response rather than returned as `Result::Err`. Each entry is a `SymbolError` with the failure's `category` (an `ErrorCategory`) and its `message`; it implements `Display` as the message. In JSON the category is the snake_case name, such as `rate_limit` or `network`:
 
@@ -207,7 +207,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::builder(vec!["AAPL", "MSFT", "NOTREAL"]).build().await?;
     let response = tickers.quotes().await?;
 
-    // Successful fetch — but individual symbols may have failed
+    // The fetch succeeded, but individual symbols may have failed
     for (symbol, error_str) in &response.errors {
         eprintln!("{}: {}", symbol, error_str);
     }
@@ -221,7 +221,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Provider-Specific Errors
+## Provider-specific errors
 
 When using multiple providers, `NotSupported` and `NoProviderAvailable` help diagnose missing capabilities. Both carry a `candidates` list of other providers that declare the capability:
 
@@ -236,7 +236,7 @@ let error = FinanceError::NotSupported {
 
 match &error {
     FinanceError::NotSupported { provider, operation, .. } => {
-        // e.g. AlphaVantage doesn't do options — expected
+        // e.g. AlphaVantage doesn't do options: expected
         eprintln!("{} does not support {}", provider, operation);
     }
     FinanceError::NoProviderAvailable { capability, .. } => {

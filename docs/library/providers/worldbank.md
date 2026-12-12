@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Series Identifiers
+## Series identifiers
 
 The `ECONOMIC` capability addresses a series with a single string, so a World Bank series is written as `"<COUNTRY>/<INDICATOR>"`:
 
@@ -63,13 +63,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
 
-    // Equivalent to "WLD/SP.POP.TOTL" — world population
+    // Equivalent to "WLD/SP.POP.TOTL", world population
     let world_pop = providers.economic("SP.POP.TOTL").series().await?;
     Ok(())
 }
 ```
 
-### Common Indicators
+### Common indicators
 
 | Indicator code | Description |
 |----------------|-------------|
@@ -82,7 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `NE.EXP.GNFS.ZS` | Exports of goods and services (% of GDP) |
 | `GC.DOD.TOTL.GD.ZS` | Central government debt (% of GDP) |
 
-## Response Shape
+## Response shape
 
 <!-- soothfast:bind finance_query::EconomicSeries -->
 Results come back as the provider-neutral [`EconomicSeries`](../economic.md), the same type FRED, Alpha Vantage, and Massive return:
@@ -98,7 +98,7 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md), th
 
 World Bank period labels (`2023`, `2023Q1`, `2023M04`) are normalised to the `YYYY-MM-DD` start of the period so dates sort and parse like every other provider's.
 
-## Fallback Chains
+## Fallback chains
 
 Because it is keyless, World Bank makes a good last resort behind a keyed provider:
 
@@ -117,12 +117,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The two use different identifier schemes (a FRED series id is not a World Bank series id), so a chain like this helps with availability but does not retry the same identifier on the second provider.
 
-## Rate Limits
+## Rate limits
 
 The World Bank publishes no documented quota. The client paces itself at 5 requests/second, and a `429` surfaces as [`FinanceError::RateLimited`](../error-handling.md).
 
-## Next Steps
+## Next steps
 
 - [FRED](fred.md): 800k+ US macro series
 - [Economic Domain](../economic.md): the `EconomicIndicator` handle
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

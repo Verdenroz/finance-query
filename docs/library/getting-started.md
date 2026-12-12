@@ -1,4 +1,4 @@
-# Getting Started
+# Getting started
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query](https://docs.rs/finance-query/latest/finance_query/)
@@ -13,7 +13,7 @@ finance-query = "3"
 tokio = { version = "1", features = ["full"] }
 ```
 
-### Optional Features
+### Optional features
 
 ```toml
 [dependencies]
@@ -56,7 +56,7 @@ RSS/Atom feeds need no feature flag.
 
 `fuzzing`, `bench-internals` and `bench-gate` exist for the repository's own fuzz and benchmark targets. They are internal, unstable and outside semver.
 
-## Quick Example
+## Quick example
 
 ```rust no_run covers=finance_query::de_quote
 use finance_query::{Ticker, Interval, TimeRange, format::Raw};
@@ -82,7 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 <!-- soothfast:claim finance_query::de_quote.perfcnt.instructions < 11000000 -->
 The network round trip dominates each call, and deserialization is far from the bottleneck.
 
-## Multi-Provider Data Sources
+## Multi-provider data sources
 
 Finance Query supports multiple data providers through feature flags:
 
@@ -111,7 +111,7 @@ See [Multi-Provider Architecture](providers/index.md) for all providers and stra
 
 ## Features
 
-### Stock Data & Analysis
+### Stock data & analysis
 
 ```rust no_run
 use finance_query::{Ticker, format::Raw};
@@ -129,7 +129,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Ticker API](ticker.md) for complete reference.
 
-### Batch Operations
+### Batch operations
 
 ```rust no_run
 use finance_query::{Interval, Tickers, TimeRange};
@@ -146,7 +146,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Batch Tickers](tickers.md) for multi-symbol operations.
 
-### Market Discovery
+### Market discovery
 
 ```rust no_run covers=finance_query::de_search
 use finance_query::{Screener, ScreenerOptions, SearchOptions, finance};
@@ -165,7 +165,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Finance Module](finance.md) for market-wide data.
 
-### DataFrame Support
+### DataFrame support
 
 ```rust no_run feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -183,7 +183,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [DataFrame Support](dataframe.md) for data analysis.
 
-### Technical Indicators
+### Technical indicators
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -227,7 +227,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Backtesting](backtesting.md) for strategy building.
 
-### Real-time Streaming
+### Real-time streaming
 
 ```rust no_run
 use finance_query::streaming::PriceStream;
@@ -252,7 +252,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Real-time Streaming](streaming.md) for WebSocket details.
 
-### SEC EDGAR Filings
+### SEC EDGAR filings
 
 ```rust no_run
 use finance_query::edgar;
@@ -279,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [EDGAR Module](providers/edgar.md) for SEC filing data.
 
-### Risk Analytics
+### Risk analytics
 
 ```rust no_run feature=risk
 use finance_query::{Interval, Ticker, TimeRange};
@@ -300,7 +300,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 See [Risk Analytics](risk.md) for portfolio risk metrics.
 
-## Next Steps
+## Next steps
 
 Start here:
 

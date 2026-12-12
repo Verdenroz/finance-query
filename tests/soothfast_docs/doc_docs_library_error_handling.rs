@@ -56,7 +56,7 @@ fn doc_block_line_202() {
         let tickers = Tickers::builder(vec!["AAPL", "MSFT", "NOTREAL"]).build().await?;
         let response = tickers.quotes().await?;
 
-        // Successful fetch — but individual symbols may have failed
+        // The fetch succeeded, but individual symbols may have failed
         for (symbol, error_str) in &response.errors {
             eprintln!("{}: {}", symbol, error_str);
         }
@@ -84,7 +84,7 @@ fn doc_block_line_228() {
 
     match &error {
         FinanceError::NotSupported { provider, operation, .. } => {
-            // e.g. AlphaVantage doesn't do options — expected
+            // e.g. AlphaVantage doesn't do options: expected
             eprintln!("{} does not support {}", provider, operation);
         }
         FinanceError::NoProviderAvailable { capability, .. } => {

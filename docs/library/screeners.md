@@ -5,7 +5,7 @@
 
 The screener API lets you filter stocks and mutual funds by more than 80 typed fields. FinanceQuery supports both Yahoo Finance's predefined screeners and a typed custom screener query builder with a boolean filter tree, typed fields and typed results.
 
-## Choosing a Screener API
+## Choosing a screener API
 
 Three APIs screen the market, and they answer different questions.
 
@@ -17,7 +17,7 @@ Three APIs screen the market, and they answer different questions.
 
 The routed screen returns `ScreenMatch` values in a provider-neutral shape. `ScreenCriteria::sector` takes a `Sector`. Its industry and exchange filters stay strings because each provider spells them differently.
 
-## Predefined Screeners
+## Predefined screeners
 
 Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, at most 250) and an `offset`, the index of the first result:
 
@@ -75,7 +75,7 @@ Available `Screener` variants:
 
 <!-- /soothfast:bind -->
 
-## Custom Screeners
+## Custom screeners
 
 A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. A field from the wrong set or a value of the wrong type is a compile error. An empty `all`, `any` or `any_of`, a non-finite operand and a `between` whose high bound is below its low bound are rejected with `InvalidParameter` when the query runs, as is a query Yahoo rejects.
 
@@ -88,7 +88,7 @@ A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQu
 | `ScreenerFilter` | The boolean filter tree |
 | `CustomScreenerResults` | One page of `ScreenerRow`s |
 
-### Basic Example
+### Basic example
 
 ```rust no_run covers=finance_query::EquityField
 use finance_query::{
@@ -182,7 +182,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Preset Constructors
+### Preset constructors
 
 ```rust no_run
 use finance_query::{EquityScreenerQuery, finance};
@@ -198,7 +198,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Mutual Fund Screener
+### Mutual fund screener
 
 ```rust no_run covers=finance_query::FundField
 use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
@@ -219,7 +219,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Discovering Fields
+### Discovering fields
 
 `ScreenerFieldInfo::all` lists every field a screener accepts with its unit, operators and, for categorical fields, the allowed values. The server serves the same listing at `GET /v2/screeners/fields?quoteType=equity|mutualfund` and as the GraphQL query `screenerFields`.
 
@@ -317,7 +317,7 @@ The GraphQL input takes `quoteType` as the enum `GqlScreenerQuoteType` (`equity`
 
 `sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap for equities, price for funds). Any other key, or a `sort` that is not an object, is a 400. On REST and MCP, categorical values, `quoteType` and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
 
-## Field Reference
+## Field reference
 
 Percent fields are percent points.
 
@@ -430,7 +430,7 @@ Percent fields are percent points.
 
 <!-- /soothfast:bind -->
 
-## Next Steps
+## Next steps
 
 - [Finance Module](finance.md) - All market-wide functions including `screener()` and `custom_screener()`
 - [Ticker API](ticker.md) - Detailed data for individual symbols returned by a screener

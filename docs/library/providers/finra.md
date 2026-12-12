@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "FINRA serves short volume only"
     FINRA publishes no financial statements, so `fetch_financials` reports `NotSupported` and dispatch falls through. Under `Fetch::Sequential`, list a full `FUNDAMENTALS` provider after it, as in the example above, so `financials()` still resolves.
 
-## What the Numbers Mean
+## What the numbers mean
 
 FINRA reports each symbol once per reporting facility per day: the Nasdaq (`Q`), NYSE (`N`), and OTC (`B`) trade reporting facilities each file separately. A listed name therefore has three raw rows for a single trading day.
 
@@ -60,7 +60,7 @@ A field no facility reported stays `None` rather than becoming `0.0`.
 !!! info "Short volume is not short interest"
     Short *volume* is how many shares were sold short on a given day, much of it market-maker hedging that closes intraday. Short *interest* is the open short position at a settlement date. For the latter, use `Ticker::short_interest()`, which Yahoo and Massive serve.
 
-## History Depth and Ordering
+## History depth and ordering
 
 FINRA keeps roughly a rolling year online, and one call requests that whole window.
 
@@ -68,11 +68,11 @@ Results come back oldest first. That ordering is applied locally, because FINRA 
 
 A symbol with no reportable short volume returns an empty series, not an error: FINRA answers such a query with HTTP 204 and no body.
 
-## Rate Limits
+## Rate limits
 
 FINRA's anonymous tier is metered per day rather than per second. The client paces at 2 requests/second only to avoid looking abusive; a free developer account raises the quota but is not required.
 
-## Next Steps
+## Next steps
 
 - [Massive](massive.md): short interest history and short volume, keyed
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

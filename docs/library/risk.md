@@ -11,11 +11,11 @@
 
 The `risk` module computes portfolio risk metrics from historical price data: Value at Risk, Sharpe/Sortino/Calmar ratios, beta, and maximum drawdown. All metrics are available through the `Ticker` API or as standalone functions.
 
-The code blocks on this page are compiled as generated tests by
+Code blocks on this page are compiled as generated tests by
 `cargo soothfast docs gen-tests`, and the ones that need no network also run.
-The field table is bound to the source with a `soothfast:bind` marker, so CI
-fails if `RiskSummary` changes under it. The performance statements carry
-`soothfast:claim` markers that CI checks against measurements on every run.
+A `soothfast:bind` marker ties the field table to `RiskSummary`, and
+`soothfast:claim` markers tie the performance statements to measurements.
+CI checks both on every run.
 
 ## Via Ticker
 
@@ -35,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## `RiskSummary` Fields
+## `RiskSummary` fields
 
 <!-- soothfast:bind finance_query::risk::RiskSummary -->
 
@@ -61,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-## Example: Full Risk Report
+## Example: full risk report
 
 ```rust no_run feature=risk covers=finance_query::risk::RiskSummary
 use finance_query::{Interval, Ticker, TimeRange};
@@ -99,7 +99,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Standalone Functions
+## Standalone functions
 
 The individual metric functions are available in `finance_query::risk` for direct use on raw return series. This example needs no network and runs as a real test:
 
@@ -161,7 +161,7 @@ sorted working copy and the stable sort's scratch buffer), and its runtime
 grows as O(n log n), which a measured size sweep from 1,000 to 100,000
 returns verifies.
 
-## Metric Definitions
+## Metric definitions
 
 Value at Risk (VaR) is the maximum expected loss over one trading day at the given confidence level.
 
@@ -182,7 +182,7 @@ Beta is the covariance of returns with the benchmark divided by the benchmark va
 
 Maximum drawdown is the largest peak-to-trough decline in the return series, expressed as a positive fraction.
 
-## Next Steps
+## Next steps
 
 - [Ticker API](ticker.md) - Full Ticker method reference including `risk()`
 - [Backtesting](backtesting.md) - Strategy testing with built-in risk metrics
