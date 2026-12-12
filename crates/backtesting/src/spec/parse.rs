@@ -11,6 +11,7 @@ use super::table::{self, Args, Kind, Param, RefDef, Req};
 use crate::error::{BacktestError, Result};
 
 const DEFAULT_NAME: &str = "Custom Strategy";
+const SPEC_VERSION: u64 = 1;
 
 pub(crate) fn parse(value: &Value, limits: &SpecLimits) -> Result<Tree> {
     Parser {
@@ -127,8 +128,23 @@ impl Parser<'_> {
     fn tree(&mut self, v: &Value) -> Result<Tree> {
         let map = self.object(
             v,
-            &["name", "entry", "exit", "short", "regimeFilter", "warmup"],
+            &[
+                "version",
+                "name",
+                "entry",
+                "exit",
+                "short",
+                "regimeFilter",
+                "warmup",
+            ],
         )?;
+        if let Some(version) = map.get("version") {
+            if version.as_u64() != Some(SPEC_VERSION) {
+                return self.at("version", |p| {
+                    p.fail(format!("unsupported version, expected {SPEC_VERSION}"))
+                });
+            }
+        }
         let name = match map.get("name") {
             None => DEFAULT_NAME.to_string(),
             Some(Value::String(name)) => name.clone(),

@@ -333,7 +333,7 @@ pub struct IndicatorsSummary {
     /// Relative Strength Index (14-period)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rsi_14: Option<f64>,
-    /// Stochastic Oscillator (14, 3, 3)
+    /// Stochastic Oscillator (14, 1, 3)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub stochastic: Option<StochasticData>,
@@ -343,7 +343,7 @@ pub struct IndicatorsSummary {
     /// Williams %R (14-period)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub williams_r_14: Option<f64>,
-    /// Stochastic RSI (14, 14)
+    /// Stochastic RSI (14, 14, 3, 3)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub stochastic_rsi: Option<StochasticData>,
@@ -359,7 +359,7 @@ pub struct IndicatorsSummary {
     /// Awesome Oscillator (5, 34)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub awesome_oscillator: Option<f64>,
-    /// Coppock Curve (10, 11, 14)
+    /// Coppock Curve (14, 11, 10)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coppock_curve: Option<f64>,
 
@@ -379,7 +379,7 @@ pub struct IndicatorsSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub supertrend: Option<SupertrendData>,
-    /// Ichimoku Cloud (9, 26, 52, 26)
+    /// Ichimoku Cloud (9, 26, 52, 26, 26)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub ichimoku: Option<IchimokuData>,

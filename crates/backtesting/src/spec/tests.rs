@@ -686,3 +686,20 @@ fn relaxed_limits_do_not_survive_default_deserialization() {
     assert!(serde_json::from_str::<StrategySpec>(&text).is_err());
     assert!(StrategySpec::from_value_with(serde_json::from_str(&text).unwrap(), &relaxed).is_ok());
 }
+
+#[test]
+fn version_one_is_accepted_and_optional() {
+    let mut versioned = doc(json!({"above": ["close", 0]}));
+    versioned["version"] = json!(1);
+    assert!(StrategySpec::from_value(versioned).is_ok());
+    assert!(StrategySpec::from_value(doc(json!({"above": ["close", 0]}))).is_ok());
+}
+
+#[test]
+fn any_other_version_is_invalid() {
+    for version in [json!(2), json!(0), json!("1")] {
+        let mut v = doc(json!({"above": ["close", 0]}));
+        v["version"] = version;
+        assert_invalid(v, "version", "unsupported version");
+    }
+}
