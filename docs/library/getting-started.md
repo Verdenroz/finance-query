@@ -139,7 +139,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Fetch multiple symbols efficiently
     let tickers = Tickers::builder(vec!["AAPL", "MSFT", "GOOGL"]).logo().build().await?;
     let quotes = tickers.quotes().await?; // fetch quotes with logos if available
-    let sparks = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let sparks = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
     Ok(())
 }
 ```

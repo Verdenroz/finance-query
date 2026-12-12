@@ -201,7 +201,10 @@ impl RootMarketQuery {
     ) -> Result<GqlIndustryData> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let json = crate::services::market::get_industry(&state.cache, &industry, lang.as_deref())
+        let parsed: finance_query::Industry = industry
+            .parse()
+            .map_err(|_| async_graphql::Error::new(format!("Invalid industry: '{industry}'")))?;
+        let json = crate::services::market::get_industry(&state.cache, parsed, lang.as_deref())
             .await
             .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);

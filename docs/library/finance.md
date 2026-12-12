@@ -503,11 +503,11 @@ Available `Sector` variants:
 Get detailed industry data:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{Industry, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let semiconductors = finance::industry("semiconductors").await?;
+    let semiconductors = finance::industry(Industry::Semiconductors).await?;
 
     println!("Industry: {}", semiconductors.name);
     if let Some(overview) = &semiconductors.overview {

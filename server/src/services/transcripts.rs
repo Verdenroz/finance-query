@@ -45,7 +45,7 @@ pub async fn get_transcript(
 pub async fn get_transcripts(
     cache: &Cache,
     symbol: &str,
-    limit: Option<usize>,
+    limit: Option<u32>,
     lang: Option<&str>,
 ) -> ServiceResult {
     let limit_str = limit

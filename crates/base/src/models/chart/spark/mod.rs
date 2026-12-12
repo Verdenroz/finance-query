@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// Contains lightweight chart data optimized for sparkline rendering,
 /// with only timestamps and close prices.
 ///
-/// Build one with `init!`, or obtain it via `Tickers::spark()`.
+/// Build one with `init!`, or obtain it via `Tickers::sparks()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]

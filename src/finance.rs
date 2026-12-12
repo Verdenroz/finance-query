@@ -1,4 +1,5 @@
 use crate::constants::Region;
+use crate::constants::industries::Industry;
 use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
 use crate::error::Result;
@@ -305,11 +306,15 @@ pub async fn yahoo_transcript(
 /// ```
 pub async fn yahoo_transcripts(
     symbol: &str,
-    limit: Option<usize>,
+    limit: Option<u32>,
 ) -> Result<Vec<TranscriptWithMeta>> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    let transcripts =
-        yahoo::corporate::transcripts::fetch_all_for_symbol(&client, symbol, limit).await;
+    let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
+        &client,
+        symbol,
+        limit.map(|l| l as usize),
+    )
+    .await;
     #[cfg(feature = "sentiment")]
     let transcripts = transcripts.map(|mut list| {
         for t in list.iter_mut() {
@@ -384,15 +389,15 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 ///
 /// # Arguments
 ///
-/// * `industry_key` - The industry key/slug (e.g., "semiconductors", "software-infrastructure")
+/// * `industry` - The industry to fetch, such as [`Industry::Semiconductors`]
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use finance_query::finance;
+/// use finance_query::{finance, Industry};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// let industry = finance::industry("semiconductors").await?;
+/// let industry = finance::industry(Industry::Semiconductors).await?;
 /// println!("Industry: {} ({} companies)", industry.name,
 ///     industry.overview.as_ref().map(|o| o.companies_count.unwrap_or(0)).unwrap_or(0));
 ///
@@ -402,9 +407,9 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// # Ok(())
 /// # }
 /// ```
-pub async fn industry(industry_key: impl AsRef<str>) -> Result<IndustryData> {
+pub async fn industry(industry: Industry) -> Result<IndustryData> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    yahoo::market::industries::fetch(&client, industry_key.as_ref()).await
+    yahoo::market::industries::fetch(&client, industry.as_slug()).await
 }
 
 /// Get list of available currencies

@@ -154,9 +154,12 @@ pub async fn get_sector(
         .await
 }
 
-pub async fn get_industry(cache: &Cache, industry: &str, lang: Option<&str>) -> ServiceResult {
-    let cache_key = Cache::key("industry", &[industry, lang_key(lang)]);
-    let industry = industry.to_string();
+pub async fn get_industry(
+    cache: &Cache,
+    industry: finance_query::Industry,
+    lang: Option<&str>,
+) -> ServiceResult {
+    let cache_key = Cache::key("industry", &[industry.as_slug(), lang_key(lang)]);
     let lang = lang.map(str::to_string);
 
     cache
@@ -165,7 +168,7 @@ pub async fn get_industry(cache: &Cache, industry: &str, lang: Option<&str>) -> 
             cache::ttl::SECTORS,
             cache::is_market_open(),
             || async move {
-                let mut data = finance::industry(&industry).await?;
+                let mut data = finance::industry(industry).await?;
                 super::translate(&mut data, lang.as_deref()).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },

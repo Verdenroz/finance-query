@@ -361,13 +361,13 @@ let sec = providers.filings("AAPL");
 // Scoped to AAPL — the handle's symbol is resolved to a CIK filter.
 let hits = sec.search(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
+    &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
 ).await?;
 
 // Across every filer.
 let all = sec.search_all(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).limit(50),
+    &FilingSearchFilters::default().forms(["10-K"]).limit(50),
 ).await?;
 
 for hit in hits {
