@@ -3,9 +3,12 @@ use std::time::Duration;
 
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, BacktestError, BacktestResult, BollingerMeanReversion,
-    DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
+    DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover, Strategy, StrategySpec,
+    SuperTrendFollow,
 };
 use finance_query::{Candle, Dividend, FinanceError, Interval, Ticker, TimeRange};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing::{error, warn};
 
@@ -209,28 +212,113 @@ async fn simulate_bars<S: Strategy + 'static>(
     }
 }
 
+/// The caller named both a prebuilt strategy and a spec, or neither.
+pub fn needs_one_strategy() -> ServiceError {
+    Box::new(FinanceError::InvalidParameter {
+        param: "strategy, spec".into(),
+        reason: "give exactly one of `strategy` or `spec`".into(),
+    })
+}
+
+/// Validate a caller-supplied spec against the default limits.
+pub fn parse_spec(value: Value) -> Result<StrategySpec, ServiceError> {
+    StrategySpec::from_value(value).map_err(|e| Box::new(e) as ServiceError)
+}
+
+/// A spec carries its own parameters, so prebuilt-strategy knobs have no meaning with it.
+pub fn reject_strategy_knobs(set: &[&str]) -> Result<(), ServiceError> {
+    match set.is_empty() {
+        true => Ok(()),
+        false => Err(Box::new(FinanceError::InvalidParameter {
+            param: set.join(", "),
+            reason: "strategy-specific parameters cannot be combined with `spec`".into(),
+        })),
+    }
+}
+
+fn spec_digest(spec: &StrategySpec) -> String {
+    Sha256::digest(spec.to_value().to_string())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+enum Chosen {
+    Prebuilt(GqlStrategy),
+    Spec(Box<StrategySpec>),
+}
+
+impl Chosen {
+    fn key(&self) -> String {
+        match self {
+            Self::Prebuilt(strategy) => strategy.as_str().to_string(),
+            Self::Spec(spec) => format!("spec-{}", spec_digest(spec)),
+        }
+    }
+
+    fn build(&self, params: &GqlBacktestParams) -> Result<Box<dyn Strategy>, ServiceError> {
+        match self {
+            Self::Prebuilt(strategy) => Ok(build_strategy(*strategy, params)),
+            Self::Spec(spec) => Ok(spec.build()?),
+        }
+    }
+}
+
+fn choose(
+    strategy: Option<GqlStrategy>,
+    spec: Option<Value>,
+    params: GqlBacktestParams,
+) -> Result<(Chosen, GqlBacktestParams), ServiceError> {
+    let value = match (strategy, spec) {
+        (Some(strategy), None) => return Ok((Chosen::Prebuilt(strategy), params)),
+        (None, Some(value)) => value,
+        _ => return Err(needs_one_strategy()),
+    };
+    let spec = parse_spec(value)?;
+    reject_strategy_knobs(&params.strategy_knobs())?;
+    let allow_short = params.allow_short.or(spec.has_short().then_some(true));
+    Ok((
+        Chosen::Spec(Box::new(spec)),
+        GqlBacktestParams {
+            allow_short,
+            ..params
+        },
+    ))
+}
+
+fn backtest_key(
+    symbol: &str,
+    chosen: &Chosen,
+    interval: &str,
+    range: &str,
+    params: &GqlBacktestParams,
+) -> String {
+    // A run is fully determined by its inputs, so the knobs belong in the key.
+    let knobs = serde_json::to_string(params).unwrap_or_default();
+    crate::cache::Cache::key(
+        "backtest",
+        &[
+            &symbol.to_uppercase(),
+            &chosen.key(),
+            interval,
+            range,
+            &knobs,
+        ],
+    )
+}
+
 pub async fn run_backtest(
     cache: &crate::cache::Cache,
     symbol: &str,
-    strategy: GqlStrategy,
+    strategy: Option<GqlStrategy>,
+    spec: Option<Value>,
     interval: GqlInterval,
     range: GqlTimeRange,
     params: GqlBacktestParams,
 ) -> ServiceResult {
-    let (interval_str, range_str) = (interval.as_str(), range.as_str());
+    let (chosen, params) = choose(strategy, spec, params)?;
+    let cache_key = backtest_key(symbol, &chosen, interval.as_str(), range.as_str(), &params);
     let (interval, range) = (interval.into(), range.into());
-    // A run is fully determined by its inputs, so the knobs belong in the key.
-    let knobs = serde_json::to_string(&params).unwrap_or_default();
-    let cache_key = crate::cache::Cache::key(
-        "backtest",
-        &[
-            &symbol.to_uppercase(),
-            strategy.as_str(),
-            interval_str,
-            range_str,
-            &knobs,
-        ],
-    );
     let symbol = symbol.to_string();
 
     cache
@@ -240,14 +328,8 @@ pub async fn run_backtest(
             crate::cache::is_market_open(),
             || async move {
                 let config = build_config(&params, interval)?;
-                let result = simulate(
-                    &symbol,
-                    build_strategy(strategy, &params),
-                    interval,
-                    range,
-                    config,
-                )
-                .await?;
+                let result =
+                    simulate(&symbol, chosen.build(&params)?, interval, range, config).await?;
                 serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -388,6 +470,158 @@ mod tests {
 
         release_tx.send(()).unwrap();
         let _slot = permits.acquire().await.unwrap();
+    }
+
+    fn spec_value() -> Value {
+        serde_json::json!({
+            "entry": {"crossesAbove": [{"sma": 5}, {"sma": 10}]},
+            "exit": {"crossesBelow": [{"sma": 5}, {"sma": 10}]},
+        })
+    }
+
+    fn status_and_message(err: ServiceError) -> (Option<async_graphql::Value>, String) {
+        let gql = to_gql_error(err);
+        let status = gql
+            .extensions
+            .as_ref()
+            .and_then(|e| e.get("status").cloned());
+        (status, gql.message)
+    }
+
+    fn choose_with(
+        spec: Value,
+        params: GqlBacktestParams,
+    ) -> Result<(Chosen, GqlBacktestParams), ServiceError> {
+        choose(None, Some(spec), params)
+    }
+
+    fn short_spec() -> Value {
+        serde_json::json!({
+            "entry": {"above": ["close", {"sma": 5}]},
+            "exit": {"below": ["close", {"sma": 5}]},
+            "short": {
+                "entry": {"below": ["close", {"sma": 5}]},
+                "exit": {"above": ["close", {"sma": 5}]},
+            },
+        })
+    }
+
+    fn key_of(spec: Value, params: GqlBacktestParams) -> String {
+        let (chosen, params) = choose_with(spec, params).ok().unwrap();
+        backtest_key("AAPL", &chosen, "1d", "1y", &params)
+    }
+
+    #[test]
+    fn naming_both_or_neither_is_a_bad_request() {
+        for (strategy, spec) in [
+            (Some(GqlStrategy::SmaCrossover), Some(spec_value())),
+            (None, None),
+        ] {
+            let err = choose(strategy, spec, GqlBacktestParams::default())
+                .err()
+                .unwrap();
+            let (status, message) = status_and_message(err);
+            assert_eq!(status, Some(async_graphql::Value::from(400)));
+            assert!(message.contains("strategy") && message.contains("spec"));
+        }
+    }
+
+    #[test]
+    fn an_invalid_spec_is_a_bad_request_naming_its_path() {
+        let spec = serde_json::json!({"entry": {"above": ["close", {"nope": 1}]}, "exit": {"stopLoss": 0.05}});
+        let err = choose_with(spec, GqlBacktestParams::default())
+            .err()
+            .unwrap();
+        let (status, message) = status_and_message(err);
+        assert_eq!(status, Some(async_graphql::Value::from(400)));
+        assert!(message.contains("entry"), "{message}");
+    }
+
+    #[test]
+    fn prebuilt_knobs_are_rejected_with_a_spec_naming_them() {
+        let params = GqlBacktestParams {
+            fast_period: Some(5),
+            exit_at_middle: Some(true),
+            ..Default::default()
+        };
+        let err = choose_with(spec_value(), params).err().unwrap();
+        let (status, message) = status_and_message(err);
+        assert_eq!(status, Some(async_graphql::Value::from(400)));
+        assert!(
+            message.contains("params.fastPeriod") && message.contains("params.exitAtMiddle"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn two_spellings_of_one_spec_share_a_key_that_no_prebuilt_strategy_has() {
+        let long = serde_json::json!({
+            "entry": {"crossesAbove": [{"sma": {"period": 5}}, {"sma": {"period": 10}}]},
+            "exit": {"crossesBelow": [{"sma": 5}, {"sma": 10}]},
+        });
+        let params = GqlBacktestParams::default();
+        let a = key_of(spec_value(), params.clone());
+        assert_eq!(a, key_of(long, params.clone()));
+        let prebuilt = backtest_key(
+            "AAPL",
+            &Chosen::Prebuilt(GqlStrategy::SmaCrossover),
+            "1d",
+            "1y",
+            &params,
+        );
+        assert_ne!(a, prebuilt);
+        assert!(a.contains(":spec-"));
+    }
+
+    #[test]
+    fn a_spec_with_short_rules_turns_shorting_on_unless_told_otherwise() {
+        let (_, params) = choose_with(short_spec(), GqlBacktestParams::default())
+            .ok()
+            .unwrap();
+        assert_eq!(params.allow_short, Some(true));
+        let off = GqlBacktestParams {
+            allow_short: Some(false),
+            ..Default::default()
+        };
+        let (_, params) = choose_with(short_spec(), off).ok().unwrap();
+        assert_eq!(params.allow_short, Some(false));
+    }
+
+    #[test]
+    fn an_unset_and_an_explicit_allow_short_share_a_key_for_a_short_spec() {
+        let explicit = GqlBacktestParams {
+            allow_short: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(
+            key_of(short_spec(), GqlBacktestParams::default()),
+            key_of(short_spec(), explicit)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_spec_simulates_over_candles_under_its_name() {
+        let spec_value = serde_json::json!({
+            "name": "Fast cross",
+            "entry": {"crossesAbove": [{"sma": 5}, {"sma": 10}]},
+            "exit": {"crossesBelow": [{"sma": 5}, {"sma": 10}]},
+        });
+        let (chosen, params) = choose_with(spec_value, GqlBacktestParams::default())
+            .ok()
+            .unwrap();
+        let permit = Arc::new(Semaphore::new(1)).acquire_owned().await.unwrap();
+        let result = simulate_bars(
+            permit,
+            "TEST",
+            candles(200),
+            Vec::new(),
+            chosen.build(&params).ok().unwrap(),
+            BacktestConfig::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.strategy_name, "Fast cross");
+        assert!(!result.trades.is_empty());
     }
 
     #[test]

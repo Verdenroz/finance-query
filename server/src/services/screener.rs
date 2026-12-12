@@ -1,158 +1,86 @@
-//! Custom screener filter-condition building, shared by the REST
-//! `/v2/screeners/custom` handler and the GraphQL `customScreener` resolver
-//! so both transports validate/build filters identically.
+//! Custom screener execution and field discovery, shared by the REST
+//! `/v2/screeners/custom` and `/v2/screeners/fields` handlers and the GraphQL
+//! resolvers so every transport validates a query through the library alone.
 
+use super::{ServiceError, ServiceResult};
+use crate::cache::{self, Cache};
+use finance_query::finance::{self, CustomScreenerField};
 use finance_query::{
-    EquityField, EquityScreenerQuery, FinanceError, FundField, FundScreenerQuery, QueryCondition,
-    ScreenerField, ScreenerFieldExt, finance,
+    EquityField, FinanceError, FundField, ScreenerFieldInfo, ScreenerQuery, ScreenerQuoteType,
 };
+use serde::Serialize;
+use serde_json::Value;
 
-pub enum ScreenerError {
-    InvalidField(String),
-    InvalidOperator(String),
-    Finance(FinanceError),
+const DISCOVERY_HINT: &str = "GET /v2/screeners/fields?quoteType=equity|mutualfund lists the valid fields, operators and values";
+
+/// A custom screener query as every transport receives it, before the library validates it.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomScreenerSpec {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub columns: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter: Option<Value>,
 }
 
-impl From<FinanceError> for ScreenerError {
-    fn from(e: FinanceError) -> Self {
-        ScreenerError::Finance(e)
+fn invalid(reason: impl std::fmt::Display) -> ServiceError {
+    Box::new(FinanceError::InvalidParameter {
+        param: "query".to_string(),
+        reason: format!("{reason}. {DISCOVERY_HINT}"),
+    })
+}
+
+fn quote_type_of(raw: Option<&str>) -> Result<ScreenerQuoteType, ServiceError> {
+    raw.map_or(Ok(ScreenerQuoteType::Equity), |s| {
+        s.parse().map_err(invalid)
+    })
+}
+
+/// Cache key of a validated query: its canonical serialization, so equal queries share an entry.
+pub fn cache_key<F: CustomScreenerField>(query: &ScreenerQuery<F>) -> String {
+    let canonical = serde_json::to_string(query).unwrap_or_default();
+    Cache::key("screener-custom", &[&canonical])
+}
+
+async fn run<F: CustomScreenerField>(cache: &Cache, query: Value) -> ServiceResult {
+    let query: ScreenerQuery<F> = serde_json::from_value(query).map_err(invalid)?;
+    let key = cache_key(&query);
+    cache
+        .get_or_fetch(
+            &key,
+            cache::ttl::MOVERS,
+            cache::is_market_open(),
+            || async move {
+                let page = finance::custom_screener(query).await?;
+                serde_json::to_value(page).map_err(|e| Box::new(e) as ServiceError)
+            },
+        )
+        .await
+}
+
+pub async fn custom_screener(cache: &Cache, spec: CustomScreenerSpec) -> ServiceResult {
+    let kind = quote_type_of(spec.quote_type.as_deref())?;
+    let mut query = serde_json::to_value(&spec)?;
+    query["quoteType"] = kind.as_str().into();
+    match kind {
+        ScreenerQuoteType::MutualFund => run::<FundField>(cache, query).await,
+        _ => run::<EquityField>(cache, query).await,
     }
 }
 
-fn numeric_value(v: &serde_json::Value) -> Result<f64, ScreenerError> {
-    v.as_f64()
-        .ok_or_else(|| ScreenerError::InvalidField(format!("Expected a numeric value, got: {}", v)))
-}
-
-fn between_values(v: &serde_json::Value) -> Result<(f64, f64), ScreenerError> {
-    match v {
-        serde_json::Value::Array(arr) if arr.len() == 2 => {
-            let min = arr[0].as_f64().ok_or_else(|| {
-                ScreenerError::InvalidField("BTWN first value must be numeric".to_string())
-            })?;
-            let max = arr[1].as_f64().ok_or_else(|| {
-                ScreenerError::InvalidField("BTWN second value must be numeric".to_string())
-            })?;
-            Ok((min, max))
-        }
-        _ => Err(ScreenerError::InvalidField(
-            "BTWN operator requires an array of exactly 2 numeric values: [min, max]".to_string(),
-        )),
-    }
-}
-
-fn build_condition_from_filter<F: ScreenerField + ScreenerFieldExt>(
-    field: F,
-    operator: &str,
-    value: &serde_json::Value,
-) -> Result<QueryCondition<F>, ScreenerError> {
-    let op = operator.to_lowercase();
-    match op.as_str() {
-        "eq" | "=" | "==" => match value {
-            serde_json::Value::String(s) => Ok(field.eq_str(s.clone())),
-            serde_json::Value::Number(n) => Ok(field.eq_num(n.as_f64().unwrap_or(0.0))),
-            _ => Ok(field.eq_str(value.to_string())),
-        },
-        "gt" | ">" => Ok(field.gt(numeric_value(value)?)),
-        "gte" | ">=" => Ok(field.gte(numeric_value(value)?)),
-        "lt" | "<" => Ok(field.lt(numeric_value(value)?)),
-        "lte" | "<=" => Ok(field.lte(numeric_value(value)?)),
-        "btwn" | "between" => {
-            let (min, max) = between_values(value)?;
-            Ok(field.between(min, max))
-        }
-        _ => Err(ScreenerError::InvalidOperator(format!(
-            "Invalid operator: '{}'. Valid: eq, gt, gte, lt, lte, btwn",
-            operator
-        ))),
-    }
-}
-
-pub fn build_equity_condition(
-    field: &str,
-    operator: &str,
-    value: &serde_json::Value,
-) -> Result<QueryCondition<EquityField>, ScreenerError> {
-    let f = field.parse::<EquityField>().map_err(|_| {
-        ScreenerError::InvalidField(format!(
-            "Unknown equity field: '{}'. See EquityField for valid values.",
-            field
-        ))
-    })?;
-    build_condition_from_filter(f, operator, value)
-}
-
-pub fn build_fund_condition(
-    field: &str,
-    operator: &str,
-    value: &serde_json::Value,
-) -> Result<QueryCondition<FundField>, ScreenerError> {
-    let f = field.parse::<FundField>().map_err(|_| {
-        ScreenerError::InvalidField(format!(
-            "Unknown fund field: '{}'. See FundField for valid values.",
-            field
-        ))
-    })?;
-    build_condition_from_filter(f, operator, value)
-}
-
-/// A single filter condition in transport-agnostic form.
-pub struct FilterInput {
-    pub field: String,
-    pub operator: String,
-    pub value: serde_json::Value,
-}
-
-pub async fn run_custom_equity_screener(
-    size: u32,
-    offset: u32,
-    sort_field: Option<&str>,
-    sort_ascending: bool,
-    filters: &[FilterInput],
-) -> Result<finance_query::ScreenerResults, ScreenerError> {
-    let mut query = EquityScreenerQuery::new().size(size).offset(offset);
-
-    if let Some(sort_field_str) = sort_field {
-        let field = sort_field_str.parse::<EquityField>().map_err(|_| {
-            ScreenerError::InvalidField(format!(
-                "Unknown equity sort field: '{}'. Use EquityField enum values.",
-                sort_field_str
-            ))
-        })?;
-        query = query.sort_by(field, sort_ascending);
-    }
-
-    for filter in filters {
-        let condition = build_equity_condition(&filter.field, &filter.operator, &filter.value)?;
-        query = query.add_condition(condition);
-    }
-
-    Ok(finance::custom_screener(query).await?)
-}
-
-pub async fn run_custom_fund_screener(
-    size: u32,
-    offset: u32,
-    sort_field: Option<&str>,
-    sort_ascending: bool,
-    filters: &[FilterInput],
-) -> Result<finance_query::ScreenerResults, ScreenerError> {
-    let mut query = FundScreenerQuery::new().size(size).offset(offset);
-
-    if let Some(sort_field_str) = sort_field {
-        let field = sort_field_str.parse::<FundField>().map_err(|_| {
-            ScreenerError::InvalidField(format!(
-                "Unknown fund sort field: '{}'. Use FundField enum values.",
-                sort_field_str
-            ))
-        })?;
-        query = query.sort_by(field, sort_ascending);
-    }
-
-    for filter in filters {
-        let condition = build_fund_condition(&filter.field, &filter.operator, &filter.value)?;
-        query = query.add_condition(condition);
-    }
-
-    Ok(finance::custom_screener(query).await?)
+pub fn screener_fields(quote_type: Option<&str>) -> ServiceResult {
+    let kind = quote_type_of(quote_type)?;
+    Ok(serde_json::json!({
+        "quoteType": kind.as_str(),
+        "fields": ScreenerFieldInfo::all(kind),
+        "maxSize": ScreenerQuery::<EquityField>::MAX_SIZE,
+    }))
 }

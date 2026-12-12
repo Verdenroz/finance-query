@@ -26,73 +26,96 @@ fn doc_block_line_12() {
     }
 }
 
-// line 80: compile-only (no_run)
+// line 79: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_80() {
-    use finance_query::{finance, EquityScreenerQuery, EquityField, ScreenerFieldExt};
+fn doc_block_line_79() {
+    use finance_query::{
+        EquityField, EquityRegion, EquityScreenerQuery, Region, SortOrder, finance,
+    };
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Find US large-cap value stocks with healthy volume
         let query = EquityScreenerQuery::new()
-            .size(50)
-            .sort_by(EquityField::IntradayMarketCap, false)   // descending
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::AvgDailyVol3M.gt(500_000.0))
-            .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-            .add_condition(EquityField::PeRatio.between(10.0, 25.0));
+            .size(25)
+            .sort_by(EquityField::MarketCap, SortOrder::Descending)
+            .filter(EquityRegion.is(Region::UnitedStates))
+            .filter(EquityField::AvgVolume3M.gt(500_000.0))
+            .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+            .filter(EquityField::PeRatio.between(10.0, 25.0))
+            .columns([EquityField::ReturnOnEquity]);
 
-        let results = finance::custom_screener(query).await?;
-        println!("Found {} stocks", results.quotes.len());
+        let page = finance::custom_screener(query).await?;
+        for row in &page.rows {
+            println!(
+                "{}: ROE {:?}",
+                row.quote.symbol,
+                row.get(EquityField::ReturnOnEquity)
+            );
+        }
+        println!("{} matches in total", page.total);
         Ok(())
     }
 }
 
-// line 190: compile-only (no_run)
+// line 145: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_190() {
+fn doc_block_line_145() {
+    use finance_query::{EquityField, EquityScreenerQuery, finance};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let mut query = EquityScreenerQuery::new()
+            .size(100)
+            .filter(EquityField::MarketCap.gt(1_000_000_000.0));
+        loop {
+            let page = finance::custom_screener(query.clone()).await?;
+            println!("{} rows from offset {}", page.rows.len(), page.offset);
+            match query.page_after(&page) {
+                Some(next) => query = next,
+                None => break,
+            }
+        }
+        Ok(())
+    }
+}
+
+// line 167: compile-only (no_run)
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_167() {
     use finance_query::{EquityScreenerQuery, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Most shorted US stocks with average volume > 200K
-        let results = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+        let page = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+        println!("{} rows", page.rows.len());
 
-        // High-dividend US stocks (forward yield > 3%, volume > 100K)
-        let results = finance::custom_screener(EquityScreenerQuery::high_dividend()).await?;
-
-        // US large-cap growth stocks (market cap > $10B, positive EPS growth)
-        let results = finance::custom_screener(EquityScreenerQuery::large_cap_growth()).await?;
-        println!("Large-cap growth: {}", results.quotes.len());
+        let _ = EquityScreenerQuery::high_dividend();
+        let _ = EquityScreenerQuery::large_cap_growth();
         Ok(())
     }
 }
 
-// line 212: compile-only (no_run)
+// line 183: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_212() {
-    use finance_query::{finance, FundScreenerQuery, FundField, ScreenerFieldExt};
+fn doc_block_line_183() {
+    use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = FundScreenerQuery::new()
-            .size(25)
-            .sort_by(FundField::PerformanceRating, false)
-            .add_condition(FundField::RiskRating.lte(3.0))
-            .include_fields(vec![
-                FundField::Ticker,
-                FundField::CompanyShortName,
-                FundField::IntradayPrice,
-                FundField::CategoryName,
-                FundField::PerformanceRating,
-                FundField::RiskRating,
-            ]);
+            .size(10)
+            .sort_by(FundField::PerformanceRating, SortOrder::Descending)
+            .filter(FundField::RiskRating.lte(3.0))
+            .columns([FundField::PerformanceRating, FundField::RiskRating]);
 
-        let results = finance::custom_screener(query).await?;
-        println!("Funds: {}", results.quotes.len());
+        let page = finance::custom_screener(query).await?;
+        for row in &page.rows {
+            println!("{}: {:?}", row.quote.symbol, row.get(FundField::RiskRating));
+        }
         Ok(())
     }
 }

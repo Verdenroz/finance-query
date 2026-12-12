@@ -29,5 +29,7 @@ mod provider_introspection;
 mod provider_trait_types;
 mod provider_wire_format;
 mod quote_round_trip;
+mod screener_docs_tables;
+mod screener_live;
 mod stock_ingestion_api;
 mod yahoo_endpoint;

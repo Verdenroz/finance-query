@@ -25,6 +25,7 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
+use crate::indicator::SeriesSpec;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
 
@@ -35,6 +36,7 @@ struct BoxedCondition {
     evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
     required_indicators: Vec<(String, Indicator)>,
     htf_requirements: Vec<HtfIndicatorSpec>,
+    custom_indicators: Vec<SeriesSpec>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -43,12 +45,14 @@ impl BoxedCondition {
     fn new<C: Condition>(cond: C) -> Self {
         let required_indicators = cond.required_indicators();
         let htf_requirements = cond.htf_requirements();
+        let custom_indicators = cond.custom_indicators();
         let tracks_position_extremes = cond.tracks_position_extremes();
         let description = cond.description();
         Self {
             evaluate_fn: Box::new(move |ctx| cond.evaluate(ctx)),
             required_indicators,
             htf_requirements,
+            custom_indicators,
             tracks_position_extremes,
             description,
         }
@@ -64,6 +68,10 @@ impl BoxedCondition {
 
     fn htf_requirements(&self) -> &[HtfIndicatorSpec] {
         &self.htf_requirements
+    }
+
+    fn custom_indicators(&self) -> &[SeriesSpec] {
+        &self.custom_indicators
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -328,6 +336,22 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         reqs
     }
 
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.entry_condition.custom_indicators();
+        specs.extend(self.exit_condition.custom_indicators());
+
+        if let Some(ref se) = self.short_entry_condition {
+            specs.extend(se.custom_indicators().iter().cloned());
+        }
+        if let Some(ref sx) = self.short_exit_condition {
+            specs.extend(sx.custom_indicators().iter().cloned());
+        }
+        if let Some(ref rf) = self.regime_filter {
+            specs.extend(rf.custom_indicators().iter().cloned());
+        }
+        specs
+    }
+
     fn tracks_position_extremes(&self) -> bool {
         self.entry_condition.tracks_position_extremes()
             || self.exit_condition.tracks_position_extremes()
@@ -358,6 +382,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             .required_indicators()
             .iter()
             .map(|(_, indicator)| indicator.warmup_bars())
+            .chain(self.custom_indicators().iter().map(SeriesSpec::warmup_bars))
             .max()
             .unwrap_or(1);
 

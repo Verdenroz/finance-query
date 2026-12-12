@@ -223,6 +223,34 @@ pub struct SearchParams {
 }
 
 #[derive(Deserialize, JsonSchema)]
+pub struct CustomScreenerParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+    /// Number of results to return (default: 25, max: 250)
+    pub size: Option<u32>,
+    /// Pagination offset (default: 0)
+    pub offset: Option<u32>,
+    /// Sort as {"field": "marketCap", "order": "desc"}; default is the quote type's default field, descending
+    pub sort: Option<serde_json::Value>,
+    /// Extra field names to return per row in `values` (e.g. ["returnOnEquity"])
+    pub columns: Option<Vec<String>>,
+    /// Filter tree. A leaf is {"field": "peRatio", "op": "between", "value": [10, 25]}; combine leaves
+    /// with {"and": [...]} and {"or": [...]}. Numeric fields take op gt|gte|lt|lte|eq|between with
+    /// numbers (percent fields in percent points, so 3 means 3%). Categorical fields (region, sector,
+    /// industry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).
+    /// Call screener_fields for every valid field, unit and value. Omitted = match all.
+    pub filter: Option<serde_json::Value>,
+    /// Comma-separated result fields to include: rows, total, offset, size, skipped, pageInfo
+    pub fields: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct ScreenerFieldsParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 pub struct ScreenerParams {
     /// Screener type: most-actives | day-gainers | day-losers | growth-technology-stocks |
     /// undervalued-growth-stocks | undervalued-large-caps | aggressive-small-caps |
@@ -481,8 +509,11 @@ pub struct CryptoParams {
 pub struct RunBacktestParams {
     /// Stock ticker symbol (e.g., "AAPL")
     pub symbol: String,
-    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout
-    pub strategy: String,
+    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout. Give exactly one of `strategy` or `spec`
+    pub strategy: Option<String>,
+    /// Custom strategy as a JSON object; give exactly one of `strategy` or `spec`. Shape: {"name"?, "entry", "exit", "short"?: {"entry","exit"}, "regimeFilter"?, "warmup"?}. A condition is one-key object: {"and": [..]}, {"or": [..]}, {"not": c}, {"above"|"below"|"crossesAbove"|"crossesBelow": [ref, ref]}, {"stopLoss": 0.05}. A ref is a number, "close", or an indicator like {"sma": 20}, {"rsi": 14}. Strategy-specific parameters below are rejected with a spec. Full grammar: docs/library/backtesting.md, "Strategies from JSON"
+    #[schemars(with = "Option<serde_json::Map<String, serde_json::Value>>")]
+    pub spec: Option<serde_json::Value>,
     /// Candle interval: 1m|5m|15m|30m|1h|1d|1wk|1mo|3mo (default: 1d)
     pub interval: Option<String>,
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1y)
@@ -517,7 +548,7 @@ pub struct RunBacktestParams {
     pub slippage_rate: Option<f64>,
     /// Fraction of available capital used per trade (default: 1.0)
     pub position_size_fraction: Option<f64>,
-    /// Allow short selling (default: false)
+    /// Allow short selling (default: false, or true when a `spec` defines a `short` leg)
     pub allow_short: Option<bool>,
     /// Stop-loss as a fraction of entry price; auto-exit if loss exceeds this
     pub stop_loss_rate: Option<f64>,
@@ -1076,6 +1107,26 @@ impl FinanceTools {
     )]
     async fn screener(&self, p: Parameters<ScreenerParams>) -> Result<CallToolResult, McpError> {
         search::screener(&self.schema, p.0.screener_type, p.0.count, p.0.fields).await
+    }
+
+    #[tool(
+        description = "Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values."
+    )]
+    async fn custom_screener(
+        &self,
+        p: Parameters<CustomScreenerParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::custom_screener(&self.schema, p.0).await
+    }
+
+    #[tool(
+        description = "List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type."
+    )]
+    async fn screener_fields(
+        &self,
+        p: Parameters<ScreenerFieldsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::screener_fields(&self.schema, p.0.quote_type).await
     }
 
     #[tool(
@@ -1706,7 +1757,7 @@ impl FinanceTools {
 #[tool_router(router = backtest_tool_router)]
 impl FinanceTools {
     #[tool(
-        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
+        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) or a custom JSON strategy spec against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
     )]
     async fn run_backtest(
         &self,
@@ -1860,6 +1911,18 @@ mod param_tests {
     }
 
     #[test]
+    fn custom_screener_params_take_a_filter_tree_as_json() {
+        let p: CustomScreenerParams = serde_json::from_value(json!({
+            "filter": {"and": [{"field": "peRatio", "op": "lt", "value": 20}]},
+            "sort": {"field": "marketCap", "order": "desc"}
+        }))
+        .unwrap();
+        assert_eq!(p.filter.unwrap()["and"][0]["field"], "peRatio");
+        assert_eq!(p.quote_type, None);
+        assert_eq!(p.columns, None);
+    }
+
+    #[test]
     fn search_params_requires_query() {
         let err = serde_json::from_value::<SearchParams>(json!({}));
         assert!(err.is_err());
@@ -1955,8 +2018,8 @@ mod param_tests {
 
     #[cfg(feature = "backtesting")]
     #[test]
-    fn run_backtest_params_requires_symbol_and_strategy() {
-        let err = serde_json::from_value::<RunBacktestParams>(json!({"symbol": "AAPL"}));
+    fn run_backtest_params_requires_a_symbol() {
+        let err = serde_json::from_value::<RunBacktestParams>(json!({"strategy": "sma_crossover"}));
         assert!(err.is_err());
     }
 
@@ -1968,7 +2031,8 @@ mod param_tests {
         }))
         .unwrap();
         assert_eq!(p.symbol, "AAPL");
-        assert_eq!(p.strategy, "sma_crossover");
+        assert_eq!(p.strategy.as_deref(), Some("sma_crossover"));
+        assert_eq!(p.spec, None);
         assert_eq!(p.interval, None);
         assert_eq!(p.range, None);
         assert_eq!(p.fast_period, None);

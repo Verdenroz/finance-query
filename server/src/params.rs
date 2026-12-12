@@ -9,8 +9,7 @@
 
 use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
-    Frequency, IndicesRegion, Interval, LookupType, Region, ScreenerQuoteType, SortType,
-    StatementType, TimeRange, ValueFormat,
+    Frequency, IndicesRegion, Interval, LookupType, Region, StatementType, TimeRange, ValueFormat,
 };
 use serde::{Deserialize, Deserializer};
 
@@ -1137,43 +1136,37 @@ pub struct ScreenersQuery {
 }
 
 /// Request body for `POST /v2/screeners/custom`.
+///
+/// `filter` is a boolean tree: `{"and": [...]}`, `{"or": [...]}`, or a leaf
+/// `{"field", "op", "value"}`. `GET /v2/screeners/fields` lists the valid fields.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CustomScreenerRequest {
+    /// Quote type: equity or mutualfund (default: equity)
+    pub quote_type: Option<String>,
     /// Number of results (default: 25, max: 250)
-    #[serde(default = "default_screeners_count")]
-    pub size: u32,
+    pub size: Option<u32>,
     /// Pagination offset (default: 0)
-    #[serde(default)]
-    pub offset: u32,
-    /// Sort direction: "ASC" or "DESC" (default: DESC)
-    #[serde(default)]
-    pub sort_type: Option<SortType>,
-    /// Field to sort by (default: intradaymarketcap)
-    pub sort_field: Option<String>,
-    /// Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)
-    pub quote_type: Option<ScreenerQuoteType>,
-    /// Filter conditions
-    #[serde(default)]
-    pub filters: Vec<FilterCondition>,
+    pub offset: Option<u32>,
+    /// Sort as `{"field": "marketCap", "order": "desc"}` (default: the quote type's default field, descending)
+    pub sort: Option<serde_json::Value>,
+    /// Extra fields to return per row in `values`
+    pub columns: Option<Vec<String>>,
+    /// Filter tree (default: match all)
+    pub filter: Option<serde_json::Value>,
     /// Value format: raw, pretty, or both (default: raw)
     #[serde(default, deserialize_with = "lenient_value_format")]
     pub format: Option<ValueFormat>,
-    /// Comma-separated list of fields to include in response. Accepts result
-    /// fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`)
+    /// Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`, `pageInfo`)
     pub fields: Option<String>,
 }
 
-/// A single custom-screener filter condition.
+/// Query parameters for `GET /v2/screeners/fields`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FilterCondition {
-    /// Field name (e.g., "region", "avgdailyvol3m", "intradaymarketcap")
-    pub field: String,
-    /// Operator: eq, gt, gte, lt, lte, btwn
-    pub operator: String,
-    /// Value(s) for the condition
-    pub value: serde_json::Value,
+pub struct ScreenerFieldsQuery {
+    /// Quote type: equity or mutualfund (default: equity)
+    pub quote_type: Option<String>,
 }
 
 // -- search ----------------------------------------------------------------
@@ -1363,8 +1356,12 @@ fn default_backtest_range() -> TimeRange {
 #[serde(rename_all = "camelCase")]
 pub struct BacktestRequest {
     /// Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,
-    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout
-    pub strategy: String,
+    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout.
+    /// Give exactly one of `strategy` or `spec`
+    pub strategy: Option<String>,
+    /// JSON strategy spec (entry/exit conditions over indicators); see the
+    /// backtesting guide. Give exactly one of `strategy` or `spec`
+    pub spec: Option<serde_json::Value>,
     /// Candle interval (default: 1d)
     #[serde(default = "default_backtest_interval")]
     pub interval: Interval,

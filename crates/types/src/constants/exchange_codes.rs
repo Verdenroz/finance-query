@@ -48,6 +48,32 @@ pub enum ExchangeCode {
 }
 
 impl ExchangeCode {
+    /// Every variant, in declaration order.
+    pub fn all() -> &'static [ExchangeCode] {
+        &[
+            ExchangeCode::Ase,
+            ExchangeCode::Bts,
+            ExchangeCode::Ncm,
+            ExchangeCode::Ngm,
+            ExchangeCode::Nms,
+            ExchangeCode::Nyq,
+            ExchangeCode::Pcx,
+            ExchangeCode::Pnk,
+            ExchangeCode::Nas,
+            ExchangeCode::Asx,
+            ExchangeCode::Bse,
+            ExchangeCode::Hkg,
+            ExchangeCode::Krx,
+            ExchangeCode::Lse,
+            ExchangeCode::Nsi,
+            ExchangeCode::Shh,
+            ExchangeCode::Shz,
+            ExchangeCode::Tyo,
+            ExchangeCode::Tor,
+            ExchangeCode::Ger,
+        ]
+    }
+
     /// Returns the exchange code string used by Yahoo Finance.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -78,5 +104,30 @@ impl ExchangeCode {
 impl From<ExchangeCode> for String {
     fn from(v: ExchangeCode) -> Self {
         v.as_str().to_string()
+    }
+}
+
+impl std::str::FromStr for ExchangeCode {
+    type Err = crate::ParseEnumError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::all()
+            .iter()
+            .find(|code| code.as_str().eq_ignore_ascii_case(s))
+            .copied()
+            .ok_or_else(|| crate::ParseEnumError::new("ExchangeCode", s))
+    }
+}
+
+impl serde::Serialize for ExchangeCode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ExchangeCode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = <std::borrow::Cow<'de, str>>::deserialize(deserializer)?;
+        s.parse().map_err(serde::de::Error::custom)
     }
 }

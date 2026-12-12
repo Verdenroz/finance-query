@@ -747,7 +747,200 @@ let strategy = StrategyBuilder::new("HTF RSI Filter")
     .build();
 ```
 
-HTF scope applies to computed indicators (RSI, SMA, MACD, etc.). Price-action refs (`price()`, `volume()`, etc.) always stay on the base timeframe.
+HTF scope applies to computed indicators (RSI, SMA, MACD, etc.) and to [custom indicators](#custom-indicators). Price-action refs (`price()`, `volume()`, etc.) stay on the base timeframe, except under a windowed combinator such as `close().highest(4)`.
+
+## Custom Indicators
+
+A series the built-in indicators do not cover can be computed once per run instead of on every bar. `custom()` wraps a closure over the full candle history and returns one value per candle (`None` where the value is not defined yet):
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::condition::*;
+use finance_query::backtesting::refs::*;
+
+let spread = custom("spread", |candles| {
+    candles.iter().map(|c| Some(c.high - c.low)).collect()
+});
+
+let strategy = StrategyBuilder::new("Wide Bars")
+    .entry(price().above_ref(sma(20)).and(spread.clone().above(2.0)))
+    .exit(price().below_ref(sma(20)))
+    .build();
+```
+
+The name identifies the series: two refs with the same name are the same series, so the closure still runs once when entry and exit both build it. Reusing a name for a different closure is not detected and the first one built wins. Values that are NaN or infinite become `None`, and a series whose length differs from the candle count is an error with `BacktestError::InvalidParameter`.
+
+### Parameterized Indicators
+
+Implement `CustomIndicator` when the series has parameters. `key()` identifies the series, so it must include them, and a key shared with a built-in indicator that the same strategy requests, or with a `lag`/`highest`/`lowest` series, is rejected with `BacktestError::InvalidParameter`. `warmup_bars()` raises the warmup period of strategies built with `StrategyBuilder`; a hand-written `Strategy` keeps its own `warmup_period`, and a series used under `htf()` reports no warmup:
+
+```rust feature=backtesting
+use finance_query::Candle;
+use finance_query::backtesting::refs::*;
+use finance_query::backtesting::{CustomIndicator, Result, StrategyBuilder};
+
+struct Smoothed {
+    period: usize,
+}
+
+impl CustomIndicator for Smoothed {
+    fn key(&self) -> String {
+        format!("smoothed_{}", self.period)
+    }
+
+    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+        let alpha = 2.0 / (self.period as f64 + 1.0);
+        let mut prev: Option<f64> = None;
+        Ok(candles
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p| p + alpha * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect())
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.period
+    }
+}
+
+let strategy = StrategyBuilder::new("Smoothed Trend")
+    .entry(price().crosses_above_ref(indicator(Smoothed { period: 10 })))
+    .exit(price().crosses_below_ref(indicator(Smoothed { period: 10 })))
+    .build();
+```
+
+`indicator()` builds a fresh value per call, so a `GridSearch` factory can construct `indicator(Smoothed { period })` from each candidate's parameters.
+
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `SeriesSpec::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
+
+### Combining References
+
+Any reference can be combined with another reference or an `f64` using `add`, `sub`, `mul`, `div` and `abs`. These are evaluated per bar from the operands' values. A result that is not finite, including division by zero, is `None`. `lag(n)`, `highest(n)` and `lowest(n)` look back over the series and are computed once per run; `highest` and `lowest` are `None` until `n` values are available.
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::refs::*;
+
+let strategy = StrategyBuilder::new("Spread Breakout")
+    .entry(
+        sma(10)
+            .sub(sma(50))
+            .div(close())
+            .above_ref(constant(0.02)),
+    )
+    .exit(close().below_ref(close().lag(1).lowest(20)))
+    .build();
+```
+
+These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe rather than the base timeframe.
+
+## Strategies from JSON
+
+A `StrategySpec` describes a strategy as JSON that mirrors `StrategyBuilder`, so config files and other callers can run their own strategies through one validation path. Closures are not part of the format; combinators are the way to extend it. Parsing checks every name, parameter and limit and reports the failing path, such as `entry.and[1].above[1].sma: period must be 1..=500`.
+
+```rust feature=backtesting covers=finance_query::backtesting::StrategySpec::from_json
+use finance_query::backtesting::{BacktestConfig, BacktestEngine, StrategySpec};
+use finance_query::{Candle, init};
+
+let spec = StrategySpec::from_json(
+    r#"{
+        "name": "Price vs SMA",
+        "entry": {"crossesAbove": ["close", {"sma": 20}]},
+        "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+    }"#,
+)
+.unwrap();
+
+let candles: Vec<Candle> = (0..600)
+    .map(|i| {
+        let close = 100.0 + (i as f64 / 4.0).sin() * 8.0;
+        init!(Candle {
+            timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+            open: close,
+            high: close + 1.0,
+            low: close - 1.0,
+            close,
+            volume: 1_000_000.0,
+            adj_close: Some(close),
+            ..Default::default()
+        })
+    })
+    .collect();
+
+let engine = BacktestEngine::new(BacktestConfig::default());
+let result = engine.run("SYNTH", &candles, spec.build().unwrap()).unwrap();
+assert!(result.metrics.total_trades > 0);
+```
+
+Every node is a number, a string, or an object with one key that names the node. Field names are camelCase and unknown fields are rejected. The top level takes `name` (default `"Custom Strategy"`), `entry` and `exit` (required), `short` (`{"entry": ..., "exit": ...}`), `regimeFilter` and `warmup`.
+
+### References
+
+A number is a constant. A bare string is a reference without parameters. An object names a reference and gives its parameters; a reference with a single period also accepts the period itself, so `{"sma": 20}` and `{"sma": {"period": 20}}` are the same.
+
+| Form | Names |
+|---|---|
+| Number | A constant, e.g. `30` |
+| Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangePct`, `gapPct`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginley`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {wmaPeriod, longRoc, shortRoc}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollinger {period, stdDev}`, `keltner {period, multiplier, atrPeriod}`, `donchian {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `uptrend`. `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, lagging, displacement}` (defaults 9, 26, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
+
+`macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
+
+For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogram"}}` is the MACD histogram.
+
+### Conditions
+
+| Form | Meaning |
+|---|---|
+| `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
+| `{"between": {"ref": ref, "low": x, "high": y}}` | `low < value < high` |
+| `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x` |
+| `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
+| `{"not": cond}` | Negation |
+| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction |
+| `{"heldForBars": n}` | Position held for at least `n` bars |
+| `"hasPosition"`, `"noPosition"`, `"isLong"`, `"isShort"`, `"inProfit"`, `"inLoss"` | Position state |
+| `{"htf": {"interval": "1wk", "condition": cond, "region": "JP"}}` | Evaluate `cond` on a higher timeframe; `region` is optional and `htf` does not nest |
+
+### Limits
+
+`StrategySpec::from_json` and `from_value` apply `SpecLimits::default()`: nesting depth 12, 96 nodes, 16 computed series (distinct indicators, derived series and higher-timeframe series), periods, lags and windows from 1 to 500, 4 `htf` conditions and 8192 bytes of canonical JSON. `from_value_with` takes explicit limits. `Deserialize` always uses the defaults, so text written by a spec built with relaxed limits must be read back through `from_value_with` with the same limits.
+
+`to_value()` and `Serialize` produce the canonical form, in which `price` becomes `close`, whole numbers are integers, and defaulted parameters are written out. Two spellings of one strategy serialize identically.
+
+### Over REST, GraphQL and MCP
+
+The REST endpoint, GraphQL and the MCP `run_backtest` tool take a spec in place of a prebuilt strategy id. Give exactly one of `strategy` or `spec`; both or neither is a 400 (MCP: invalid params). An invalid spec is a 400 whose message carries the failing path and reason. The server always applies `SpecLimits::default()`, and a request body over 2 MiB is refused before parsing, on `POST /v2/backtest/{symbol}` and `POST /graphql` alike. Prebuilt-strategy parameters (`params.fastPeriod`, `params.period`, `params.exitAtMiddle` and the like; `fast_period` and so on in MCP) are rejected alongside a spec, and the error names them; the config knobs (`initialCapital`, `commissionRate`, `stopLossRate` and so on) apply as usual. A spec with a `short` leg turns `allowShort` on unless the request sets it. The response is the same shape as for a prebuilt strategy, with `strategyName` set to the spec's `name`.
+
+```bash
+curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
+  "interval": "1d",
+  "range": "1y",
+  "spec": {
+    "name": "Price vs SMA",
+    "entry": {"crossesAbove": ["close", {"sma": 20}]},
+    "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+  },
+  "params": {"initialCapital": 25000}
+}'
+```
+
+GraphQL takes the same document as the `spec: JSON` argument of `backtest`, with `strategy` left out:
+
+```graphql
+query($spec: JSON) {
+  backtest(symbol: "AAPL", spec: $spec, interval: ONE_DAY, range: ONE_YEAR) {
+    strategyName
+    metrics { totalReturn totalTrades }
+  }
+}
+```
 
 ## Benchmark Comparison
 
@@ -1240,11 +1433,17 @@ Strategy conditions can reference these indicator families (the full library of 
 
 Access price and indicator values in conditions:
 
-- `price()` - Close price
+- `price()` / `close()` - Close price
 - `open()` - Open price
 - `high()` - High price
 - `low()` - Low price
 - `volume()` - Volume
+- `relative_volume(period)` - Volume relative to its trailing average
+- `typical_price()`, `median_price()` - Derived bar prices
+- `price_change_pct()`, `gap_pct()`, `candle_range()`, `candle_body()` - Bar shape
+- `is_bullish()`, `is_bearish()` - Bar direction
+- `custom(name, closure)`, `indicator(CustomIndicator)` - Your own series, see [Custom Indicators](#custom-indicators)
+- `constant(value)` - A fixed value
 
 ## Example: Complete Strategy
 

@@ -558,6 +558,10 @@ impl IndicatorRef for RelativeVolume {
         vec![] // We compute from candle history directly
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.period + 1
+    }
+
     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
         let candles = &ctx.candles;
         let idx = ctx.index;

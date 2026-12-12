@@ -1,23 +1,34 @@
 //! Screener models.
 //!
-//! Types for Yahoo Finance predefined screener data (most actives, day gainers,
-//! day losers, most shorted, growth stocks, undervalued stocks, and more).
+//! Predefined screener results (most actives, day gainers, day losers, most shorted, growth
+//! stocks, undervalued stocks, and more) and the typed custom screener: numeric and
+//! categorical fields, boolean filters, queries and result pages.
 
-pub mod condition;
-pub mod fields;
+mod categories;
+mod fields;
+mod filter;
+mod info;
 mod query;
 mod quote;
 mod response;
+mod results;
 mod values;
 
-pub use condition::{
-    ConditionValue, LogicalOperator, Operator, QueryCondition, QueryGroup, QueryOperand,
-    ScreenerField, ScreenerFieldExt,
+#[cfg(test)]
+mod tests;
+
+pub use categories::{
+    EquityCategoryCondition, EquityExchange, EquityIndustry, EquityPeerGroup, EquityRegion,
+    EquitySector, FundCategory, FundCategoryCondition, FundExchange, ScreenerCategory,
+    ScreenerValue,
 };
-pub use fields::{EquityField, FundField};
+pub use fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
+pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter};
+pub use info::{ScreenerFieldInfo, ScreenerFieldKind};
 pub use query::{
-    EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortType,
+    EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortOrder,
 };
 pub use quote::ScreenerQuote;
 pub use response::ScreenerResults;
+pub use results::{CustomScreenerResults, ScreenerRow};
 pub use values::{ScreenerFundCategory, ScreenerPeerGroup};

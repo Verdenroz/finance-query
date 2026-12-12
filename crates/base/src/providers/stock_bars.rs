@@ -1,6 +1,35 @@
 //! Lossless stock-bar download requests.
 
-use crate::{FinanceError, Interval, PriceAdjustment, Result, SortType};
+use crate::{FinanceError, Interval, PriceAdjustment, Result};
+use serde::{Deserialize, Serialize};
+
+/// Sort direction for bar and listing downloads.
+///
+/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
+/// deserializing a request body takes the same spellings parsing does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum SortType {
+    /// Sort ascending (smallest first): `"ASC"`
+    #[serde(rename = "ASC", alias = "asc", alias = "ascending")]
+    Asc,
+    /// Sort descending (largest first): `"DESC"`
+    #[default]
+    #[serde(rename = "DESC", alias = "desc", alias = "descending")]
+    Desc,
+}
+
+impl std::str::FromStr for SortType {
+    type Err = finance_query_types::ParseEnumError;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "asc" | "ascending" => Ok(SortType::Asc),
+            "desc" | "descending" => Ok(SortType::Desc),
+            _ => Err(finance_query_types::ParseEnumError::new("SortType", s)),
+        }
+    }
+}
 
 /// A bounded minute or daily bar request.
 #[derive(Debug, Clone)]

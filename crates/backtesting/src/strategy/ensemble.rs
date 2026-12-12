@@ -16,9 +16,13 @@
 //!     .build();
 //! ```
 
+use std::collections::HashSet;
+
 use finance_query_types::indicators::Indicator;
 
 use super::{Signal, Strategy, StrategyContext};
+use crate::condition::HtfIndicatorSpec;
+use crate::indicator::SeriesSpec;
 use crate::signal::{SignalDirection, SignalStrength};
 
 /// Voting mode that determines how sub-strategy signals are combined.
@@ -352,6 +356,22 @@ impl Strategy for EnsembleStrategy {
         indicators.sort_by(|a, b| a.0.cmp(&b.0));
         indicators.dedup_by(|a, b| a == b);
         indicators
+    }
+
+    fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
+        let mut seen = HashSet::new();
+        self.strategies
+            .iter()
+            .flat_map(|(s, _)| s.htf_requirements())
+            .filter(|spec| seen.insert(spec.htf_key.clone()))
+            .collect()
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        self.strategies
+            .iter()
+            .flat_map(|(s, _)| s.custom_indicators())
+            .collect()
     }
 
     fn setup(&mut self, indicators: &std::collections::HashMap<String, Vec<Option<f64>>>) {

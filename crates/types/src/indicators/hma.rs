@@ -25,9 +25,9 @@ use super::{IndicatorError, Result, wma::wma_raw};
 /// let result = hma(&prices, 4).unwrap();
 /// ```
 pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
+    if period < 2 {
         return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
+            "Period must be at least 2".to_string(),
         ));
     }
     if data.len() < period {
@@ -99,5 +99,19 @@ mod tests {
         assert!(result[0].is_none());
         assert!(result[3].is_none());
         assert!(result[4].is_some());
+    }
+
+    #[test]
+    fn test_hma_rejects_periods_below_two() {
+        let prices = vec![10.0, 11.0, 12.0, 13.0];
+        assert!(matches!(
+            hma(&prices, 0),
+            Err(IndicatorError::InvalidPeriod(_))
+        ));
+        assert!(matches!(
+            hma(&prices, 1),
+            Err(IndicatorError::InvalidPeriod(_))
+        ));
+        assert!(hma(&prices, 2).is_ok());
     }
 }

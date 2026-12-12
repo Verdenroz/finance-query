@@ -1,0 +1,181 @@
+{
+ "finance": {
+  "result": [
+   {
+    "start": 0,
+    "count": 5,
+    "total": 18003,
+    "records": [
+     {
+      "ticker": "CAPEX",
+      "performanceRatingOverall": 3,
+      "eodPrice": {
+       "raw": 3007.03,
+       "fmt": "3,007.03"
+      },
+      "regularMarketChange": {
+       "raw": -89.21,
+       "fmt": "-89.21"
+      },
+      "companyName": "Eaton Vance Tx-Mgd Growth 1.0",
+      "fulldayChange": {
+       "raw": -89.21,
+       "fmt": "-89.21"
+      },
+      "annualReturnNavY1CategoryRank": 43,
+      "fulldayPrice": {
+       "raw": 2917.82,
+       "fmt": "2,917.82"
+      },
+      "regularMarketPrice": {
+       "raw": 2917.82,
+       "fmt": "2,917.82"
+      },
+      "morningstarCategoryName": "Large Blend",
+      "riskRatingOverall": 3,
+      "exchange": "NAS",
+      "initialInvestment": {
+       "raw": 0.0,
+       "fmt": "0.00"
+      }
+     },
+     {
+      "ticker": "STSEX",
+      "performanceRatingOverall": 3,
+      "eodPrice": {
+       "raw": 2909.52,
+       "fmt": "2,909.52"
+      },
+      "regularMarketChange": {
+       "raw": -72.3,
+       "fmt": "-72.30"
+      },
+      "companyName": "BlackRock Exchange BlackRock",
+      "fulldayChange": {
+       "raw": -72.3,
+       "fmt": "-72.30"
+      },
+      "annualReturnNavY1CategoryRank": 13,
+      "fulldayPrice": {
+       "raw": 2837.22,
+       "fmt": "2,837.22"
+      },
+      "regularMarketPrice": {
+       "raw": 2837.22,
+       "fmt": "2,837.22"
+      },
+      "morningstarCategoryName": "Large Blend",
+      "riskRatingOverall": 1,
+      "exchange": "NAS",
+      "initialInvestment": {
+       "raw": 0.0,
+       "fmt": "0.00"
+      }
+     },
+     {
+      "ticker": "VRGWX",
+      "performanceRatingOverall": 4,
+      "eodPrice": {
+       "raw": 864.41,
+       "fmt": "864.41"
+      },
+      "regularMarketChange": {
+       "raw": -28.46,
+       "fmt": "-28.46"
+      },
+      "companyName": "Vanguard Russell 1000 Growth Index I",
+      "fulldayChange": {
+       "raw": -28.46,
+       "fmt": "-28.46"
+      },
+      "annualReturnNavY1CategoryRank": 29,
+      "fulldayPrice": {
+       "raw": 835.95,
+       "fmt": "835.95"
+      },
+      "regularMarketPrice": {
+       "raw": 835.95,
+       "fmt": "835.95"
+      },
+      "morningstarCategoryName": "Large Growth",
+      "riskRatingOverall": 3,
+      "exchange": "NAS",
+      "initialInvestment": {
+       "raw": 0.0,
+       "fmt": "0.00"
+      }
+     },
+     {
+      "ticker": "BSPGX",
+      "performanceRatingOverall": 4,
+      "eodPrice": {
+       "raw": 845.2,
+       "fmt": "845.20"
+      },
+      "regularMarketChange": {
+       "raw": -24.7,
+       "fmt": "-24.70"
+      },
+      "companyName": "iShares S&P 500 Index G",
+      "fulldayChange": {
+       "raw": -24.7,
+       "fmt": "-24.70"
+      },
+      "annualReturnNavY1CategoryRank": 29,
+      "fulldayPrice": {
+       "raw": 820.5,
+       "fmt": "820.50"
+      },
+      "regularMarketPrice": {
+       "raw": 820.5,
+       "fmt": "820.50"
+      },
+      "morningstarCategoryName": "Large Blend",
+      "riskRatingOverall": 3,
+      "exchange": "NAS",
+      "initialInvestment": {
+       "raw": 5000.0,
+       "fmt": "5,000.00"
+      }
+     },
+     {
+      "ticker": "WFSPX",
+      "performanceRatingOverall": 4,
+      "eodPrice": {
+       "raw": 845.19,
+       "fmt": "845.19"
+      },
+      "regularMarketChange": {
+       "raw": -24.7,
+       "fmt": "-24.70"
+      },
+      "companyName": "iShares S&P 500 Index K",
+      "fulldayChange": {
+       "raw": -24.7,
+       "fmt": "-24.70"
+      },
+      "annualReturnNavY1CategoryRank": 25,
+      "fulldayPrice": {
+       "raw": 820.49,
+       "fmt": "820.49"
+      },
+      "regularMarketPrice": {
+       "raw": 820.49,
+       "fmt": "820.49"
+      },
+      "morningstarCategoryName": "Large Blend",
+      "riskRatingOverall": 3,
+      "exchange": "NAS",
+      "initialInvestment": {
+       "raw": 5000.0,
+       "fmt": "5,000.00"
+      }
+     }
+    ],
+    "userHasReadRecord": false,
+    "useRecords": true
+   }
+  ],
+  "error": null
+ }
+}

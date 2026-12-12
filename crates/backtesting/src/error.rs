@@ -39,6 +39,15 @@ pub enum BacktestError {
     /// Position management error
     #[error("Position error: {0}")]
     PositionError(String),
+
+    /// A strategy specification failed validation
+    #[error("Invalid strategy spec at '{path}': {reason}")]
+    InvalidSpec {
+        /// Location of the offending node, e.g. `entry.and[1].above[1].sma`
+        path: String,
+        /// Reason for invalidity
+        reason: String,
+    },
 }
 
 /// Result type for backtest operations
@@ -71,6 +80,14 @@ impl BacktestError {
     /// Create a position error
     pub fn position(msg: impl Into<String>) -> Self {
         Self::PositionError(msg.into())
+    }
+
+    /// Create an invalid strategy spec error
+    pub fn invalid_spec(path: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::InvalidSpec {
+            path: path.into(),
+            reason: reason.into(),
+        }
     }
 }
 

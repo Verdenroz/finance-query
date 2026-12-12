@@ -142,7 +142,7 @@ async fn an_unknown_sector_is_still_a_400() {
 
 // -- industry --------------------------------------------------------------
 
-/// The 148 slugs the hand-written spec documented, verbatim.
+/// The slugs the hand-written spec documented, verbatim.
 const INDUSTRY_SLUGS: &[&str] = &[
     "aerospace-defense",
     "agricultural-inputs",
@@ -164,12 +164,7 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "building-products-equipment",
     "business-equipment-supplies",
     "capital-markets",
-    "chemical-manufacturing",
     "chemicals",
-    "closed-end-fund-debt",
-    "closed-end-fund-equity",
-    "closed-end-fund-foreign",
-    "coal",
     "communication-equipment",
     "computer-hardware",
     "confectioners",
@@ -178,7 +173,6 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "consumer-electronics",
     "copper",
     "credit-services",
-    "data-analytics",
     "department-stores",
     "diagnostics-research",
     "discount-stores",
@@ -190,18 +184,15 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "electronics-computer-distribution",
     "engineering-construction",
     "entertainment",
-    "exchange-traded-fund",
     "farm-heavy-construction-machinery",
     "farm-products",
     "financial-data-stock-exchanges",
     "food-distribution",
     "footwear-accessories",
-    "forest-products",
     "furnishings-fixtures-appliances",
     "gambling",
     "gold",
     "grocery-stores",
-    "hardware-software-distribution",
     "health-information-services",
     "healthcare-plans",
     "home-improvement-retail",
@@ -222,8 +213,6 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "lodging",
     "lumber-wood-production",
     "luxury-goods",
-    "manufacturing-diversified",
-    "marine-ports-services",
     "marine-shipping",
     "medical-care-facilities",
     "medical-devices",
@@ -232,7 +221,7 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "metal-fabrication",
     "mortgage-finance",
     "oil-gas-drilling",
-    "oil-gas-ep",
+    "oil-gas-e-p",
     "oil-gas-equipment-services",
     "oil-gas-integrated",
     "oil-gas-midstream",
@@ -292,11 +281,19 @@ const INDUSTRY_SLUGS: &[&str] = &[
     "utilities-regulated-water",
     "utilities-renewable",
     "waste-management",
+    "coking-coal",
+    "recreational-vehicles",
+    "packaging-containers",
+    "financial-conglomerates",
+    "education-training-services",
+    "advertising-agencies",
+    "airports-air-services",
+    "airlines",
 ];
 
 #[tokio::test]
 async fn every_documented_industry_slug_round_trips() {
-    assert_eq!(INDUSTRY_SLUGS.len(), 148);
+    assert_eq!(INDUSTRY_SLUGS.len(), 145);
     let route = || {
         axum::Router::new().route(
             "/v2/industries/{industry}",

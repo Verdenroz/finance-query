@@ -31,6 +31,7 @@ pub use threshold::*;
 use finance_query_types::constants::Interval;
 use finance_query_types::indicators::Indicator;
 
+use super::indicator::SeriesSpec;
 use super::strategy::StrategyContext;
 
 /// Describes an indicator that must be pre-computed on a resampled (HTF) candle series.
@@ -94,6 +95,15 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// implements this automatically; all other conditions return `vec![]`.
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         vec![]
+    }
+
+    /// Get the custom indicator series required by this condition.
+    ///
+    /// The engine computes each series once before the simulation loop and
+    /// stores it under [`SeriesSpec::key`]. Series must be listed after any
+    /// series they are derived from.
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        Vec::new()
     }
 
     /// Whether this condition reads [`StrategyContext::extremes`].

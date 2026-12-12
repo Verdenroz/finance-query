@@ -627,33 +627,55 @@ type GqlCurrency {
 }
 
 """
-Input for the `customScreener` root field.
+A filter tree and its settings for `customScreener`. Every value is
+validated by the library; `GET /v2/screeners/fields` lists the valid ones.
 """
 input GqlCustomScreenerInput {
 	"""
-	Number of results (default: 25, max: 250).
-	"""
-	size: Int! = 25
-	"""
-	Pagination offset (default: 0).
-	"""
-	offset: Int! = 0
-	"""
-	Sort direction ascending (default: false = descending).
-	"""
-	sortAscending: Boolean! = false
-	"""
-	Field to sort by (default: intradaymarketcap).
-	"""
-	sortField: String
-	"""
-	Quote type: EQUITY or MUTUALFUND (default: EQUITY).
+	Quote type: equity or mutualfund (default: equity).
 	"""
 	quoteType: String
 	"""
-	Filter conditions.
+	Number of results (default: 25, max: 250).
 	"""
-	filters: [GqlFilterCondition!]! = []
+	size: Int
+	"""
+	Pagination offset (default: 0).
+	"""
+	offset: Int
+	"""
+	Sort field and order; each defaults to the quote type's default.
+	"""
+	sort: GqlScreenerSort
+	"""
+	Extra fields to return per row in `values`.
+	"""
+	columns: [String!]
+	"""
+	Filter tree: `{"and": [...]}`, `{"or": [...]}` or `{"field", "op", "value"}`.
+	"""
+	filter: JSON
+}
+
+"""
+One page of custom screener results.
+"""
+type GqlCustomScreenerResults {
+	rows: [GqlScreenerRow!]!
+	"""
+	Matches across all pages.
+	"""
+	total: Int!
+	offset: Int!
+	"""
+	Records on this page, including skipped ones.
+	"""
+	size: Int!
+	"""
+	Records dropped because they carried no symbol.
+	"""
+	skipped: Int!
+	pageInfo: GqlPageInfo
 }
 
 """
@@ -1289,27 +1311,6 @@ Which filing form to fetch sectioned text for.
 enum GqlFilingSectionForm {
 	TEN_K
 	EIGHT_K
-}
-
-"""
-A single filter condition for `customScreener`. `field`/`operator` are
-validated against `EquityField`/`FundField` server-side (safe to splice
-into the upstream Yahoo query only after that match succeeds) — same
-validation as the REST `/v2/screeners/custom` endpoint.
-"""
-input GqlFilterCondition {
-	"""
-	Field name (e.g. "region", "avgdailyvol3m", "intradaymarketcap").
-	"""
-	field: String!
-	"""
-	Operator: eq, gt, gte, lt, lte, btwn.
-	"""
-	operator: String!
-	"""
-	Value(s) for the condition — a number, string, or `[min, max]` array for `btwn`.
-	"""
-	value: JSON!
 }
 
 """
@@ -3065,6 +3066,42 @@ enum GqlScreener {
 }
 
 """
+A field a custom screener accepts.
+"""
+type GqlScreenerField {
+	name: String!
+	"""
+	`numeric` or `categorical`.
+	"""
+	kind: String!
+	description: String!
+	"""
+	Unit of a numeric field.
+	"""
+	unit: String
+	"""
+	Filter operators the field accepts.
+	"""
+	operators: [String!]!
+	"""
+	Allowed values of a categorical field.
+	"""
+	values: [String!]!
+}
+
+"""
+The fields a custom screener accepts for one quote type.
+"""
+type GqlScreenerFields {
+	quoteType: String!
+	fields: [GqlScreenerField!]!
+	"""
+	Largest accepted page size.
+	"""
+	maxSize: Int!
+}
+
+"""
 A single quote result from a predefined or custom screener.
 """
 type GqlScreenerQuote {
@@ -3130,7 +3167,7 @@ type GqlScreenerQuote {
 }
 
 """
-Results from a predefined or custom screener.
+Results from a predefined screener.
 """
 type GqlScreenerResults {
 	quotes: [GqlScreenerQuote!]!
@@ -3138,11 +3175,38 @@ type GqlScreenerResults {
 	description: String
 	lastUpdated: Int
 	total: Int
+}
+
+"""
+One row of a custom screener page.
+"""
+type GqlScreenerRow {
 	"""
-	Present only for `customScreener` (predefined `screener` has no
-	underlying offset support upstream, so no pagination metadata to report).
+	The row's quote.
 	"""
-	pageInfo: GqlPageInfo
+	quote: GqlScreenerQuote!
+	"""
+	Requested `columns`, keyed by field name, each a formatted number.
+	"""
+	values: JSON!
+	"""
+	Category values (sector, exchange) Yahoo returned with the row.
+	"""
+	categories: JSON
+}
+
+"""
+Sorting of a custom screener page.
+"""
+input GqlScreenerSort {
+	"""
+	Field to sort by (default: the quote type's default field).
+	"""
+	field: String
+	"""
+	Sort order: asc or desc, in any case (default: desc).
+	"""
+	order: String
 }
 
 """
@@ -4441,13 +4505,16 @@ type PageInfo {
 
 type QueryRoot {
 	"""
-	Simulate `strategy` over `symbol`'s bars and report the resulting
+	Simulate a strategy over `symbol`'s bars and report the resulting
 	trades, equity curve and performance metrics.
+	
+	Give exactly one of `strategy` (a prebuilt strategy tuned by `params`)
+	or `spec` (a JSON strategy document, see the backtesting guide).
 	
 	`equityCurve` and `trades` paginate independently; both are ordered
 	oldest first.
 	"""
-	backtest(symbol: String!, strategy: GqlStrategy!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
+	backtest(symbol: String!, strategy: GqlStrategy, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
 	"""
 	Fetch data for a single ticker symbol.
 	"""
@@ -4698,9 +4765,18 @@ type QueryRoot {
 	): GqlSymbolMatchConnection!
 	screener(type: GqlScreener!, count: Int! = 25, format: GqlValueFormat! = RAW): GqlScreenerResults!
 	"""
-	Custom stock/fund screener with flexible filter conditions.
+	Custom stock/fund screener with a boolean filter tree.
 	"""
-	customScreener(input: GqlCustomScreenerInput!, format: GqlValueFormat! = RAW): GqlScreenerResults!
+	customScreener(input: GqlCustomScreenerInput!, format: GqlValueFormat! = RAW): GqlCustomScreenerResults!
+	"""
+	Fields, operators and allowed values a custom screener accepts.
+	"""
+	screenerFields(
+		"""
+		equity or mutualfund (default: equity)
+		"""
+		quoteType: String
+	): GqlScreenerFields!
 	"""
 	Top N cryptocurrency quotes by market cap (CoinGecko).
 	"""

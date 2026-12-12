@@ -806,9 +806,7 @@ impl MarketProvider for YahooProvider {
     async fn fetch_sector_pe(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
-        use finance_query_base::models::discovery::screeners::{
-            EquityField, EquityScreenerQuery, ScreenerFieldExt,
-        };
+        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
         use finance_query_types::constants::sectors::Sector;
 
         const SAMPLE_SIZE: u32 = 50;
@@ -819,12 +817,20 @@ impl MarketProvider for YahooProvider {
             // Unfiltered, market-cap-sorted results skew toward foreign ADR/CDI
             // listings of the same mega-caps (e.g. "AAPL.BA"), which don't carry
             // trailingPE and would starve the median of real samples.
-            let query = EquityScreenerQuery::new()
-                .add_condition(EquityField::Sector.eq_str(sector))
-                .add_condition(EquityField::Region.eq_str("us"))
-                .size(SAMPLE_SIZE);
-            match crate::adapters::yahoo::discovery::screeners::fetch_custom(client, query).await {
-                Ok(results) => median_trailing_pe(&results.quotes).map(|pe| {
+            let query = WireQuery::equity(
+                [
+                    ("sector", sector.display_name().to_string()),
+                    ("region", "us".to_string()),
+                ],
+                [],
+                Some(SAMPLE_SIZE),
+            );
+            let fetched = match query {
+                Ok(query) => fetch_wire(client, &query).await,
+                Err(err) => Err(err),
+            };
+            match fetched {
+                Ok(quotes) => median_trailing_pe(&quotes).map(|pe| {
                     init!(finance_query_base::models::market::performance::SectorPe {
                         sector: sector.display_name().to_string(),
                         exchange: None,
@@ -1015,62 +1021,29 @@ impl DiscoveryProvider for YahooProvider {
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenerFilters,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenerMatch>> {
-        use finance_query_base::models::discovery::screeners::{
-            EquityField, EquityScreenerQuery, ScreenerFieldExt,
-        };
+        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
+        use finance_query_base::models::discovery::screeners::EquityField;
 
-        let mut query = EquityScreenerQuery::new();
-        query = add_range_condition(
-            query,
-            EquityField::IntradayMarketCap,
-            filters.market_cap_min,
-            filters.market_cap_max,
-        );
-        query = add_range_condition(
-            query,
-            EquityField::IntradayPrice,
-            filters.price_min,
-            filters.price_max,
-        );
-        query = add_range_condition(query, EquityField::Beta, filters.beta_min, filters.beta_max);
-        if let Some(min) = filters.volume_min {
-            query = add_range_condition(query, EquityField::DayVolume, Some(min), None);
-        }
-        if let Some(sector) = &filters.sector {
-            query = query.add_condition(EquityField::Sector.eq_str(sector.clone()));
-        }
-        if let Some(industry) = &filters.industry {
-            query = query.add_condition(EquityField::Industry.eq_str(industry.clone()));
-        }
-        if let Some(exchange) = &filters.exchange {
-            query = query.add_condition(EquityField::Exchange.eq_str(exchange.clone()));
-        }
-        if let Some(limit) = filters.limit {
-            query = query.size(limit);
-        }
-
-        let results = crate::adapters::yahoo::discovery::screeners::fetch_custom(
-            &*self.client().await?,
-            query,
-        )
-        .await?;
-        Ok(screener_quotes_to_screener_matches(results.quotes))
-    }
-}
-
-fn add_range_condition<F: finance_query_base::models::discovery::screeners::ScreenerField>(
-    query: finance_query_base::models::discovery::screeners::ScreenerQuery<F>,
-    field: F,
-    min: Option<f64>,
-    max: Option<f64>,
-) -> finance_query_base::models::discovery::screeners::ScreenerQuery<F> {
-    use finance_query_base::models::discovery::screeners::ScreenerFieldExt;
-
-    match (min, max) {
-        (Some(min), Some(max)) => query.add_condition(field.between(min, max)),
-        (Some(min), None) => query.add_condition(field.gte(min)),
-        (None, Some(max)) => query.add_condition(field.lte(max)),
-        (None, None) => query,
+        let strings = [
+            ("sector", &filters.sector),
+            ("industry", &filters.industry),
+            ("exchange", &filters.exchange),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| value.clone().map(|value| (key, value)));
+        let ranges = [
+            (
+                EquityField::MarketCap,
+                filters.market_cap_min,
+                filters.market_cap_max,
+            ),
+            (EquityField::Price, filters.price_min, filters.price_max),
+            (EquityField::Beta, filters.beta_min, filters.beta_max),
+            (EquityField::Volume, filters.volume_min, None),
+        ];
+        let query = WireQuery::equity(strings, ranges, filters.limit)?;
+        let quotes = fetch_wire(&*self.client().await?, &query).await?;
+        Ok(screener_quotes_to_screener_matches(quotes))
     }
 }
 
@@ -1390,29 +1363,6 @@ mod tests {
         assert_eq!(matches[0].volume, Some(45_000_000.0));
         assert_eq!(matches[0].exchange.as_deref(), Some("NMS"));
         assert_eq!(matches[0].is_etf, Some(false));
-    }
-
-    #[test]
-    fn range_condition_picks_between_gte_or_lte() {
-        use finance_query_base::models::discovery::screeners::{EquityField, EquityScreenerQuery};
-
-        let both = add_range_condition(
-            EquityScreenerQuery::new(),
-            EquityField::PeRatio,
-            Some(10.0),
-            Some(25.0),
-        );
-        let min_only = add_range_condition(
-            EquityScreenerQuery::new(),
-            EquityField::PeRatio,
-            Some(10.0),
-            None,
-        );
-        let neither =
-            add_range_condition(EquityScreenerQuery::new(), EquityField::PeRatio, None, None);
-        assert_eq!(both.query.operands.len(), 1);
-        assert_eq!(min_only.query.operands.len(), 1);
-        assert_eq!(neither.query.operands.len(), 0);
     }
 
     #[test]

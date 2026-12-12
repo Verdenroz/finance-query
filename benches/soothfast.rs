@@ -44,7 +44,7 @@ use finance_query::backtesting::refs::{
     bear_power as ref_bear_power, bollinger as ref_bollinger, bull_power as ref_bull_power,
     candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
     choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, dema as ref_dema, donchian as ref_donchian,
+    coppock_curve as ref_coppock_curve, custom, dema as ref_dema, donchian as ref_donchian,
     elder_bear_power as ref_elder_bear_power, elder_bull_power as ref_elder_bull_power,
     ema as ref_ema, gap_pct, high, hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku,
     ichimoku_custom as ref_ichimoku_custom, is_bearish, is_bullish, keltner as ref_keltner, low,
@@ -59,7 +59,7 @@ use finance_query::backtesting::resample::{base_to_htf_index, resample};
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, BayesianSearch, EnsembleMode, EnsembleStrategy, GridSearch,
     MonteCarloConfig, OptimizeMetric, ParamRange, PositionSizing, RsiReversal, SmaCrossover,
-    StrategyBuilder, WalkForwardConfig,
+    StrategyBuilder, StrategySpec, WalkForwardConfig,
 };
 use finance_query::coingecko::CoinQuote;
 use finance_query::fred::{MacroSeries, TreasuryYield};
@@ -913,6 +913,54 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
 }
 
+const MULTI_INDICATOR_SPEC: &str = r#"{
+    "name": "multi_indicator",
+    "entry": {"and": [
+        {"below": [{"rsi": 14}, 50]},
+        {"above": [{"sma": 50}, {"sma": 200}]},
+        {"above": [{"ema": 20}, {"sma": 50}]},
+        {"above": [{"atr": 14}, 1]},
+        {"above": [{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "line"}}, 0]}
+    ]},
+    "exit": {"above": [{"rsi": 14}, 70]}
+}"#;
+
+#[fixture]
+fn spec_backtest_inputs() -> (BacktestConfig, Vec<Candle>, StrategySpec) {
+    run_rayon_on_this_thread();
+    let (config, candles) = backtest_inputs();
+    let spec = StrategySpec::from_json(MULTI_INDICATOR_SPEC).unwrap();
+    (config, candles, spec)
+}
+
+/// `bt_strategy_builder`'s strategy from a JSON spec parsed in setup.
+#[bench(
+    group = "backtesting",
+    setup = spec_backtest_inputs,
+    alloc = 290,
+    covers = "finance_query::backtesting::StrategySpec::build"
+)]
+fn bt_strategy_spec(input: &(BacktestConfig, Vec<Candle>, StrategySpec)) {
+    let (config, candles, spec) = input;
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), spec.build().unwrap())).unwrap();
+}
+
+#[fixture]
+fn spec_json() -> &'static str {
+    MULTI_INDICATOR_SPEC
+}
+
+#[bench(
+    group = "backtesting",
+    setup = spec_json,
+    alloc = 260,
+    covers = "finance_query::backtesting::StrategySpec::from_json"
+)]
+fn bt_strategy_spec_build(json: &&str) {
+    keep(StrategySpec::from_json(keep(json)).unwrap().build()).unwrap();
+}
+
 #[bench(
     group = "backtesting",
     setup = inline_rayon_backtest_inputs,
@@ -1241,6 +1289,35 @@ fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
         .regime_filter(ref_sma(50).above_ref(ref_sma(200)))
         .entry(ref_ema(10).crosses_above_ref(ref_ema(30)))
         .exit(ref_ema(10).crosses_below_ref(ref_ema(30)))
+        .build();
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
+}
+
+#[bench(
+    group = "backtesting",
+    setup_sized = backtest_inputs_sized,
+    alloc = 5700,
+    complexity = "n",
+    covers = "finance_query::backtesting::refs::custom"
+)]
+fn bt_custom_indicator(input: &(BacktestConfig, Vec<Candle>)) {
+    let (config, candles) = input;
+    let smooth = custom("bench_smooth", |candles| {
+        let mut prev = None;
+        candles
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p: f64| p + 0.1 * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect()
+    });
+    let strategy = StrategyBuilder::new("custom")
+        .regime_filter(close().below_ref(smooth.clone().highest(20)))
+        .entry(close().above_ref(smooth.clone()))
+        .exit(close().below_ref(smooth))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();

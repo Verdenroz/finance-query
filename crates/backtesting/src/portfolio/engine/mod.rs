@@ -3,7 +3,7 @@
 use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::engine::{BacktestEngine, update_position_extremes, update_trailing_hwm};
+use crate::engine::{BacktestEngine, precompute, update_position_extremes, update_trailing_hwm};
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
@@ -89,7 +89,7 @@ impl PortfolioEngine {
 
         let mut states: HashMap<String, SymbolState<S>> = HashMap::with_capacity(n_symbols);
         for data in symbol_data {
-            let strategy = factory(&data.symbol);
+            let mut strategy = factory(&data.symbol);
             let warmup = strategy
                 .warmup_period()
                 .max(self.config.base.sizing_warmup());
@@ -98,7 +98,8 @@ impl PortfolioEngine {
                 return Err(BacktestError::insufficient_data(warmup, data.candles.len()));
             }
             let strategy_name = strategy.name().to_string();
-            let indicators = helper_engine.compute_indicators(&data.candles, &strategy)?;
+            let indicators = precompute(&data.candles, &strategy)?;
+            strategy.setup(&indicators);
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles

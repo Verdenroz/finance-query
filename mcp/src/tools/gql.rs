@@ -155,6 +155,9 @@ pub const GQL_LOOKUP_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
 /// as REST) since `ScreenerQuote` items are the whole point of the call.
 pub const GQL_SCREENER_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
 
+/// Default fields for MCP `custom_screener`: the rows and the paging counters.
+pub const GQL_CUSTOM_SCREENER_DEFAULT_FIELDS: &[&str] = &["rows", "total", "offset", "size"];
+
 /// Default fields for MCP `get_dividends`.
 pub const GQL_DIVIDENDS_DEFAULT_FIELDS: &[&str] = &["dividends", "analytics"];
 

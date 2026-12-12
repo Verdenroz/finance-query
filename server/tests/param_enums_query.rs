@@ -199,42 +199,40 @@ fn custom_screener_route() -> Router {
     Router::new().route(
         "/v2/screeners/custom",
         post(|Json(b): Json<CustomScreenerRequest>| async move {
-            format!("{:?}/{:?}/{:?}", b.sort_type, b.quote_type, b.format)
+            format!("{:?}/{:?}", b.quote_type, b.format)
         }),
     )
 }
 
 #[tokio::test]
-async fn the_custom_screener_body_takes_the_spellings_it_always_did() {
-    // The pre-typed handler lowercased `sortType` itself and handed `quoteType`
-    // to the GraphQL layer, which parsed it with `FromStr`.
+async fn the_custom_screener_body_takes_a_quote_type_and_format() {
     for (body, want) in [
         (
-            r#"{"sortType":"DESC","quoteType":"EQUITY","format":"raw"}"#,
-            "Some(Desc)/Some(Equity)/Some(Raw)",
+            r#"{"quoteType":"equity","format":"raw"}"#,
+            r#"Some("equity")/Some(Raw)"#,
         ),
         (
-            r#"{"sortType":"asc","quoteType":"equity","format":"fmt"}"#,
-            "Some(Asc)/Some(Equity)/Some(Pretty)",
+            r#"{"quoteType":"mutualfund","format":"fmt"}"#,
+            r#"Some("mutualfund")/Some(Pretty)"#,
         ),
-        (
-            r#"{"sortType":"ascending","quoteType":"fund","format":"full"}"#,
-            "Some(Asc)/Some(MutualFund)/Some(Both)",
-        ),
-        (
-            r#"{"sortType":"desc","quoteType":"mutualfund"}"#,
-            "Some(Desc)/Some(MutualFund)/None",
-        ),
-        (
-            r#"{"sortType":"descending","quoteType":"stocks"}"#,
-            "Some(Desc)/Some(Equity)/None",
-        ),
+        (r#"{"format":"full"}"#, "None/Some(Both)"),
     ] {
         let (status, got) =
             post_status(custom_screener_route(), "/v2/screeners/custom", body).await;
         assert_eq!(status, StatusCode::OK, "body {body}");
         assert_eq!(got, want, "body {body}");
     }
+}
+
+#[tokio::test]
+async fn the_custom_screener_body_rejects_the_retired_filters_shape() {
+    let (status, _) = post_status(
+        custom_screener_route(),
+        "/v2/screeners/custom",
+        r#"{"filters":[{"field":"region","operator":"eq","value":"us"}]}"#,
+    )
+    .await;
+    assert!(status.is_client_error(), "{status}");
 }
 
 // -- snake_case aliases ----------------------------------------------------

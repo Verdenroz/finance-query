@@ -128,40 +128,82 @@ pub async fn screener(screener_type: Screener, count: u32) -> Result<ScreenerRes
     yahoo::discovery::screeners::fetch(&client, screener_type, count).await
 }
 
+mod sealed {
+    /// Keeps `CustomScreenerField` implementable only in this crate.
+    pub trait Sealed {}
+}
+
+/// A custom screener field set the Yahoo screener can run: [`EquityField`](crate::EquityField)
+/// or [`FundField`](crate::FundField).
+///
+/// Sealed: only those two implement it.
+pub trait CustomScreenerField: crate::ScreenerField + sealed::Sealed {
+    #[doc(hidden)]
+    fn run(
+        query: crate::ScreenerQuery<Self>,
+    ) -> impl std::future::Future<Output = Result<crate::CustomScreenerResults<Self>>> + Send;
+}
+
+async fn run_custom_screener<F: yahoo::discovery::screeners::WireField>(
+    query: crate::ScreenerQuery<F>,
+) -> Result<crate::CustomScreenerResults<F>> {
+    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
+    yahoo::discovery::screeners::fetch_custom(&client, &query).await
+}
+
+macro_rules! custom_screener_field {
+    ($($field:ty),*) => {
+        $(
+            impl sealed::Sealed for $field {}
+
+            impl CustomScreenerField for $field {
+                fn run(
+                    query: crate::ScreenerQuery<Self>,
+                ) -> impl std::future::Future<Output = Result<crate::CustomScreenerResults<Self>>> + Send {
+                    run_custom_screener(query)
+                }
+            }
+        )*
+    };
+}
+
+custom_screener_field!(crate::EquityField, crate::FundField);
+
 /// Execute a custom screener query
 ///
-/// Allows flexible filtering of stocks/funds/ETFs based on various criteria.
 /// Use [`EquityScreenerQuery`][crate::EquityScreenerQuery] for stock screeners
 /// or [`FundScreenerQuery`][crate::FundScreenerQuery] for mutual fund screeners.
-///
-/// # Arguments
-///
-/// * `query` - The custom screener query to execute
+/// The page carries the requested columns; follow
+/// [`ScreenerQuery::page_after`][crate::ScreenerQuery::page_after] to fetch the next one.
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use finance_query::{finance, EquityField, EquityScreenerQuery, ScreenerFieldExt};
+/// use finance_query::{
+///     EquityField, EquityRegion, EquityScreenerQuery, Region, SortOrder, finance,
+/// };
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Find US large-cap stocks with high volume
 /// let query = EquityScreenerQuery::new()
 ///     .size(25)
-///     .sort_by(EquityField::IntradayMarketCap, false)
-///     .add_condition(EquityField::Region.eq_str("us"))
-///     .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0))
-///     .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0));
+///     .sort_by(EquityField::MarketCap, SortOrder::Descending)
+///     .filter(EquityRegion.is(Region::UnitedStates))
+///     .filter(EquityField::AvgVolume3M.gt(200_000.0))
+///     .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+///     .columns([EquityField::ReturnOnEquity]);
 ///
-/// let result = finance::custom_screener(query).await?;
-/// println!("Found {} stocks", result.quotes.len());
+/// let page = finance::custom_screener(query).await?;
+/// for row in &page.rows {
+///     println!("{}: ROE {:?}", row.quote.symbol, row.get(EquityField::ReturnOnEquity));
+/// }
 /// # Ok(())
 /// # }
 /// ```
-pub async fn custom_screener<F: crate::models::discovery::screeners::ScreenerField>(
-    query: crate::models::discovery::screeners::ScreenerQuery<F>,
-) -> Result<ScreenerResults> {
-    let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    yahoo::discovery::screeners::fetch_custom(&client, query).await
+pub async fn custom_screener<F: CustomScreenerField>(
+    query: crate::ScreenerQuery<F>,
+) -> Result<crate::CustomScreenerResults<F>> {
+    F::run(query).await
 }
 
 /// Get general market news

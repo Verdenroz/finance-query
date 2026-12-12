@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query — finance::screener](https://docs.rs/finance-query/latest/finance_query/finance/fn.screener.html)
 
-The screener API lets you filter stocks and mutual funds by hundreds of financial criteria. FinanceQuery supports both Yahoo Finance's **predefined screeners** and a fully **typed custom screener query builder** that gives you IDE autocomplete and compile-time field safety.
+The screener API lets you filter stocks and mutual funds by hundreds of financial criteria. FinanceQuery supports both Yahoo Finance's **predefined screeners** and a **typed custom screener query builder** with a boolean filter tree, typed fields and typed results.
 
 ## Predefined Screeners
 
@@ -61,346 +61,338 @@ Screener responses are large, but cheap to decode — a checked claim, re-verifi
 
 <!-- /soothfast:bind -->
 
-## Custom Screeners — Typed Query Builder
+## Custom Screeners
 
-The custom screener API uses typed field enums so your IDE can autocomplete field names and the compiler catches typos at build time.
+A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. The query validates at construction, so a wrong field or value is a compile error rather than a rejected request.
 
-### Core Types
-
-| Type | Description |
-|------|-------------|
-| `EquityScreenerQuery` | Query for stocks (uses `EquityField`) |
-| `FundScreenerQuery` | Query for mutual funds (uses `FundField`) |
-| `EquityField` | ~80 typed field names for equity filters |
-| `FundField` | Typed field names for fund filters |
-| `ScreenerFieldExt` | Trait providing `.gt()`, `.lt()`, `.between()`, `.eq_str()` etc. |
+| Type | Role |
+|---|---|
+| `EquityScreenerQuery` / `FundScreenerQuery` | Query for stocks / mutual funds |
+| `EquityField` / `FundField` | Numeric fields (filters, sorting, columns) |
+| `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` | Categorical equity fields, matched with `is` / `any_of` |
+| `FundCategory`, `FundExchange` | Categorical fund fields |
+| `ScreenerFilter` | The boolean filter tree |
+| `CustomScreenerResults` | One page of `ScreenerRow`s |
 
 ### Basic Example
 
 ```rust no_run covers=finance_query::EquityField
-use finance_query::{finance, EquityScreenerQuery, EquityField, ScreenerFieldExt};
+use finance_query::{
+    EquityField, EquityRegion, EquityScreenerQuery, Region, SortOrder, finance,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Find US large-cap value stocks with healthy volume
     let query = EquityScreenerQuery::new()
-        .size(50)
-        .sort_by(EquityField::IntradayMarketCap, false)   // descending
-        .add_condition(EquityField::Region.eq_str("us"))
-        .add_condition(EquityField::AvgDailyVol3M.gt(500_000.0))
-        .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-        .add_condition(EquityField::PeRatio.between(10.0, 25.0));
+        .size(25)
+        .sort_by(EquityField::MarketCap, SortOrder::Descending)
+        .filter(EquityRegion.is(Region::UnitedStates))
+        .filter(EquityField::AvgVolume3M.gt(500_000.0))
+        .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+        .filter(EquityField::PeRatio.between(10.0, 25.0))
+        .columns([EquityField::ReturnOnEquity]);
 
-    let results = finance::custom_screener(query).await?;
-    println!("Found {} stocks", results.quotes.len());
+    let page = finance::custom_screener(query).await?;
+    for row in &page.rows {
+        println!(
+            "{}: ROE {:?}",
+            row.quote.symbol,
+            row.get(EquityField::ReturnOnEquity)
+        );
+    }
+    println!("{} matches in total", page.total);
     Ok(())
 }
 ```
 
-### Condition Methods (`ScreenerFieldExt`)
+Repeated `.filter` calls combine with AND. Each row carries the usual `quote` plus the requested `columns` in `row.values`, read with `row.get(field)` or `row.formatted(field)`.
 
-Import `ScreenerFieldExt` to access the fluent condition builders on any field variant. This example runs as a real test — conditions are built offline:
+### Conditions
+
+Numeric fields take `gt`, `gte`, `lt`, `lte`, `eq` and `between`. Percent fields are percent points, so `ForwardDividendYield.gt(3.0)` means a yield above 3%.
 
 ```rust capture-output
-use finance_query::{EquityField, ScreenerFieldExt};
+use finance_query::{EquityField, EquityScreenerQuery, ScreenerFilter};
 
-// Numeric comparisons
-let _ = EquityField::PeRatio.gt(5.0); // P/E > 5
-let _ = EquityField::PeRatio.lt(30.0); // P/E < 30
-let _ = EquityField::PeRatio.gte(10.0); // P/E >= 10
-let _ = EquityField::PeRatio.lte(25.0); // P/E <= 25
-let _ = EquityField::PeRatio.eq_num(15.0); // P/E == 15 (exact)
-let cond = EquityField::PeRatio.between(10.0, 25.0); // 10 <= P/E <= 25
-assert_eq!(cond.field, EquityField::PeRatio);
-println!("numeric field = {:?}", cond.field);
+let value_stock = EquityField::PeRatio.lt(15.0).and(EquityField::PriceToBook.lt(2.0));
+let income_stock = EquityField::ForwardDividendYield.gt(3.0);
+let filter = ScreenerFilter::any([value_stock, income_stock]);
 
-// String equality (for categorical fields)
-let _ = EquityField::Region.eq_str("us");
-let _ = EquityField::Sector.eq_str("Technology");
-let cond = EquityField::Exchange.eq_str("NMS");
-assert_eq!(cond.field, EquityField::Exchange);
-println!("categorical field = {:?}", cond.field);
+let query = EquityScreenerQuery::new().filter(filter);
+println!("{}", serde_json::to_string(&query.filter).unwrap());
 ```
 
 ```text soothfast-output
-numeric field = PeRatio
-categorical field = Exchange
 ```
 
-### Controlling Results
+Categorical fields are unit structs. Their values are the library enums, so a sector cannot be passed where a region is expected.
 
 ```rust capture-output
-use finance_query::{EquityField, EquityScreenerQuery};
+use finance_query::{EquityRegion, EquitySector, Region, Sector};
 
-let query = EquityScreenerQuery::new()
-    .size(100) // number of results (max 250, default 25)
-    .offset(50) // pagination offset
-    .sort_by(EquityField::PeRatio, true) // sort field + ascending=true
-    .include_fields(vec![
-        // columns to return
-        EquityField::Ticker,
-        EquityField::CompanyShortName,
-        EquityField::IntradayPrice,
-        EquityField::PeRatio,
-        EquityField::IntradayMarketCap,
-    ]);
-
-assert_eq!(query.size, 100);
-assert_eq!(query.offset, 50);
-assert_eq!(query.include_fields.len(), 5);
-println!("size = {}", query.size);
-println!("offset = {}", query.offset);
-println!("include_fields.len() = {}", query.include_fields.len());
+let us_or_canada = EquityRegion.any_of([Region::UnitedStates, Region::Canada]);
+let tech = EquitySector.is(Sector::Technology);
+println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 ```
 
 ```text soothfast-output
-size = 100
-offset = 50
-include_fields.len() = 5
 ```
 
-### OR Logic — `add_or_conditions`
+### Pages
 
-All `add_condition` calls are AND'd together by default. Use `add_or_conditions` when you want any of several values to match:
+`size` is at most 250. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
 
-```rust capture-output
-use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
+```rust no_run
+use finance_query::{EquityField, EquityScreenerQuery, finance};
 
-// US OR Canadian equities, large-cap
-let query = EquityScreenerQuery::new()
-    .add_or_conditions(vec![
-        EquityField::Region.eq_str("us"),
-        EquityField::Region.eq_str("ca"),
-    ])
-    .add_condition(EquityField::IntradayMarketCap.gt(5_000_000_000.0));
-
-// Top level is AND: one OR sub-group plus one plain condition
-assert_eq!(query.query.operands.len(), 2);
-println!("top-level operands = {}", query.query.operands.len());
-```
-
-```text soothfast-output
-top-level operands = 2
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut query = EquityScreenerQuery::new()
+        .size(100)
+        .filter(EquityField::MarketCap.gt(1_000_000_000.0));
+    loop {
+        let page = finance::custom_screener(query.clone()).await?;
+        println!("{} rows from offset {}", page.rows.len(), page.offset);
+        match query.page_after(&page) {
+            Some(next) => query = next,
+            None => break,
+        }
+    }
+    Ok(())
+}
 ```
 
 ### Preset Constructors
-
-`EquityScreenerQuery` includes three built-in presets:
 
 ```rust no_run
 use finance_query::{EquityScreenerQuery, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Most shorted US stocks with average volume > 200K
-    let results = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+    let page = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+    println!("{} rows", page.rows.len());
 
-    // High-dividend US stocks (forward yield > 3%, volume > 100K)
-    let results = finance::custom_screener(EquityScreenerQuery::high_dividend()).await?;
-
-    // US large-cap growth stocks (market cap > $10B, positive EPS growth)
-    let results = finance::custom_screener(EquityScreenerQuery::large_cap_growth()).await?;
-    println!("Large-cap growth: {}", results.quotes.len());
+    let _ = EquityScreenerQuery::high_dividend();
+    let _ = EquityScreenerQuery::large_cap_growth();
     Ok(())
 }
 ```
 
 ### Mutual Fund Screener
 
-Use `FundScreenerQuery` with `FundField` for mutual funds:
-
 ```rust no_run covers=finance_query::FundField
-use finance_query::{finance, FundScreenerQuery, FundField, ScreenerFieldExt};
+use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let query = FundScreenerQuery::new()
-        .size(25)
-        .sort_by(FundField::PerformanceRating, false)
-        .add_condition(FundField::RiskRating.lte(3.0))
-        .include_fields(vec![
-            FundField::Ticker,
-            FundField::CompanyShortName,
-            FundField::IntradayPrice,
-            FundField::CategoryName,
-            FundField::PerformanceRating,
-            FundField::RiskRating,
-        ]);
+        .size(10)
+        .sort_by(FundField::PerformanceRating, SortOrder::Descending)
+        .filter(FundField::RiskRating.lte(3.0))
+        .columns([FundField::PerformanceRating, FundField::RiskRating]);
 
-    let results = finance::custom_screener(query).await?;
-    println!("Funds: {}", results.quotes.len());
+    let page = finance::custom_screener(query).await?;
+    for row in &page.rows {
+        println!("{}: {:?}", row.quote.symbol, row.get(FundField::RiskRating));
+    }
     Ok(())
 }
 ```
 
-**Available `FundField` variants:**
+### Discovering Fields
 
-<!-- soothfast:bind finance_query::FundField -->
+`ScreenerFieldInfo::all` lists every field a screener accepts with its unit, operators and, for categorical fields, the allowed values. The server serves the same listing at `GET /v2/screeners/fields?quoteType=equity|mutualfund` and as the GraphQL query `screenerFields`.
 
-| Variant | Yahoo Field | Description |
-|---------|------------|-------------|
-| `Ticker` | `"ticker"` | Ticker symbol (display only) |
-| `CompanyShortName` | `"companyshortname"` | Fund name (display only) |
-| `EodPrice` | `"eodprice"` | End-of-day price |
-| `IntradayPrice` | `"intradayprice"` | Intraday price |
-| `IntradayPriceChange` | `"intradaypricechange"` | Intraday price change |
-| `CategoryName` | `"categoryname"` | Morningstar category |
-| `PerformanceRating` | `"performanceratingoverall"` | Overall performance rating |
-| `InitialInvestment` | `"initialinvestment"` | Minimum initial investment |
-| `AnnualReturnRank` | `"annualreturnnavy1categoryrank"` | 1-year return rank within category |
-| `RiskRating` | `"riskratingoverall"` | Overall risk rating |
-| `Exchange` | `"exchange"` | Exchange |
+```rust capture-output
+use finance_query::{ScreenerFieldInfo, ScreenerQuoteType};
 
-<!-- /soothfast:bind -->
+let fields = ScreenerFieldInfo::all(ScreenerQuoteType::Equity);
+assert!(fields.iter().any(|f| f.name == "returnOnEquity"));
+println!("{}", fields.len());
+```
 
-## `EquityField` Reference
+```text soothfast-output
+```
+
+### Migrating from 3.x
+
+The 3.x builder took Yahoo key strings and untyped conditions.
+
+```rust ignore
+// 3.x
+let query = EquityScreenerQuery::new()
+    .sort_by(EquityField::IntradayMarketCap, false)
+    .add_condition(EquityField::Region.eq_str("us"))
+    .add_condition(EquityField::AvgDailyVol3M.gt(500_000.0));
+
+// 4.0
+let query = EquityScreenerQuery::new()
+    .sort_by(EquityField::MarketCap, SortOrder::Descending)
+    .filter(EquityRegion.is(Region::UnitedStates))
+    .filter(EquityField::AvgVolume3M.gt(500_000.0));
+```
+
+`POST /v2/screeners/custom` takes the same tree:
+
+```json
+{"quoteType": "equity", "size": 25,
+ "sort": {"field": "marketCap", "order": "desc"},
+ "filter": {"and": [
+   {"field": "region", "op": "is", "value": "us"},
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
+```
+
+Several categorical values changed with 4.0 because Yahoo matches industries, peer groups and fund categories by its own strings, and the old ones matched nothing. Industry values use the dash Yahoo reports, so `Industry::BanksDiversified` is now `"Banks—Diversified"` (an em dash, no spaces) instead of `"Banks - Diversified"`, in `screener_value()` and everywhere else a value is sent. These variants were removed because Yahoo has no such industry, and their slugs no longer resolve on the industry endpoints: `Coal`, `ForestProducts`, `ChemicalManufacturing`, `ManufacturingDiversified`, `MarinePortsAndServices`, `DataAnalytics`, `HardwareAndSoftwareDistribution`, `ClosedEndFundDebt`, `ClosedEndFundEquity`, `ClosedEndFundForeign` and `ExchangeTradedFund`. `CokingCoal`, `RecreationalVehicles`, `PackagingAndContainers`, `FinancialConglomerates`, `EducationAndTrainingServices`, `AdvertisingAgencies`, `AirportsAndAirServices` and `Airlines` were added because Yahoo lists them.
+
+`ScreenerFundCategory` lost every `Eaa*` variant, `UsAllocation15To30Equity` to `UsAllocation85PlusEquity`, `UsTargetDate2060` and the variants Yahoo has no category for. `UsDiversifiedEmergingMarkets` now sends `"US Fund Diversified Emerging Mkts"`. Yahoo's plain category names that match funds gained variants without the `Us` prefix (`WorldStock`, `JapanStock`, `MarketNeutral`, `MuniOhio`, ...); the ones that match no funds stay out. `ScreenerPeerGroup` kept 17 variants and gained 25 (`Machinery`, `Healthcare`, `Utilities`, ...); the 69 it lost matched nothing.
+
+The response nests each match as `rows[].quote` with the requested `columns` under `rows[].values`. Yahoo key strings such as `intradaymarketcap` are rejected with a 400 that points at the field listing.
+
+## REST, GraphQL and MCP
+
+The server exposes the same query as JSON. Every transport validates it through the library, so a wrong field, operator or value is a 400 that names the offending part and points at the field listing.
+
+| Surface | Custom query | Field listing |
+|---|---|---|
+| REST | `POST /v2/screeners/custom` | `GET /v2/screeners/fields?quoteType=equity\|mutualfund` |
+| GraphQL | `customScreener(input: ...)` | `screenerFields(quoteType: ...)` |
+| MCP | `custom_screener` tool | `screener_fields` tool |
+
+```json
+{
+  "quoteType": "equity",
+  "size": 25,
+  "offset": 0,
+  "sort": {"field": "marketCap", "order": "desc"},
+  "columns": ["returnOnEquity"],
+  "filter": {"and": [
+    {"field": "region", "op": "is", "value": "US"},
+    {"or": [
+      {"field": "peRatio", "op": "between", "value": [10, 25]},
+      {"field": "forwardDividendYield", "op": "gt", "value": 3}
+    ]}
+  ]},
+  "format": "raw",
+  "fields": "rows,total"
+}
+```
+
+Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical leaves take `is` with one value or `anyOf` with an array. `filter` is optional and defaults to match-all. Results come back as `rows[].quote`, `rows[].values` and `rows[].categories`, with `total`, `offset`, `size`, `skipped` and `pageInfo`. Equal queries share one cache entry on the server.
+
+The GraphQL input takes the same pieces as strings (`quoteType`, `columns`), `sort` as `{field, order}`, plus the `filter` tree as JSON.
+
+`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap). Any other key, or a `sort` that is not an object, is a 400. Categorical values and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
+
+## Field Reference
+
+Percent fields are percent points.
+
+### `EquityField`
 
 <!-- soothfast:bind finance_query::EquityField -->
 
-### Price & Market Cap
+| Variant | Name | Unit | Description |
+|---|---|---|---|
+| `Price` | `price` | currency | Last traded price. |
+| `ClosePrice` | `closePrice` | currency | Price at the previous close. |
+| `Change` | `change` | currency | Price change since the previous close. |
+| `ChangePercent` | `changePercent` | percent | Price change since the previous close, in percent. |
+| `FiftyTwoWeekHigh` | `fiftyTwoWeekHigh` | currency | 52-week high, measured at the last close. |
+| `FiftyTwoWeekLow` | `fiftyTwoWeekLow` | currency | 52-week low, measured at the last close. |
+| `FiftyTwoWeekChangePercent` | `fiftyTwoWeekChangePercent` | percent | Price change over the past 52 weeks, in percent. |
+| `MarketCap` | `marketCap` | currency | Market capitalization at the latest price. |
+| `MarketCapAtClose` | `marketCapAtClose` | currency | Market capitalization at the last close. |
+| `Beta` | `beta` | ratio | Beta against the market. |
+| `AvgVolume3M` | `avgVolume3m` | count | Average daily volume over three months. |
+| `InsiderOwnershipPercent` | `insiderOwnershipPercent` | percent | Share of shares held by insiders, in percent. |
+| `InstitutionalOwnershipPercent` | `institutionalOwnershipPercent` | percent | Share of shares held by institutions, in percent. |
+| `Volume` | `volume` | count | Volume traded in the current session. |
+| `CloseVolume` | `closeVolume` | count | Volume traded in the previous session. |
+| `ShortPercentOfSharesOutstanding` | `shortPercentOfSharesOutstanding` | percent | Short interest as a share of shares outstanding, in percent. |
+| `ShortInterest` | `shortInterest` | count | Shares sold short. |
+| `ShortPercentOfFloat` | `shortPercentOfFloat` | percent | Short interest as a share of the float, in percent. |
+| `DaysToCover` | `daysToCover` | ratio | Short interest divided by average daily volume. |
+| `ShortInterestChangePercent` | `shortInterestChangePercent` | percent | Change in short interest since the prior report, in percent. |
+| `BookValuePerShare` | `bookValuePerShare` | currency | Book value per share, trailing twelve months. |
+| `PriceToSales` | `priceToSales` | ratio | Market capitalization at close over trailing twelve month revenue. |
+| `EvToRevenue` | `evToRevenue` | ratio | Enterprise value at close over trailing twelve month revenue. |
+| `PriceToBook` | `priceToBook` | ratio | Price over book value per share, latest quarter. |
+| `PeRatio` | `peRatio` | ratio | Price over trailing twelve month earnings, at the latest price. |
+| `PriceToTangibleBook` | `priceToTangibleBook` | ratio | Price at close over tangible book value per share. |
+| `PegRatio5Y` | `pegRatio5y` | ratio | Price/earnings to growth over five years. |
+| `ConsecutiveDividendGrowthYears` | `consecutiveDividendGrowthYears` | count | Consecutive years of dividend growth. |
+| `ReturnOnAssets` | `returnOnAssets` | percent | Net income over total assets, trailing twelve months, in percent. |
+| `ReturnOnEquity` | `returnOnEquity` | percent | Net income over shareholder equity, trailing twelve months, in percent. |
+| `ForwardDividendPerShare` | `forwardDividendPerShare` | currency | Annualized forward dividend per share. |
+| `ForwardDividendYield` | `forwardDividendYield` | percent | Forward dividend over price, in percent. |
+| `ReturnOnTotalCapital` | `returnOnTotalCapital` | percent | Return on total capital, trailing twelve months, in percent. |
+| `EvToEbit` | `evToEbit` | ratio | Enterprise value at close over trailing twelve month EBIT. |
+| `NetDebtToEbitda` | `netDebtToEbitda` | ratio | Net debt over trailing twelve month EBITDA. |
+| `TotalDebtToEquity` | `totalDebtToEquity` | percent | Total debt over total equity, in percent. |
+| `LongTermDebtToEquity` | `longTermDebtToEquity` | percent | Long-term debt over total equity, in percent. |
+| `EbitToInterestExpense` | `ebitToInterestExpense` | ratio | EBIT over interest expense, trailing twelve months. |
+| `EbitdaToInterestExpense` | `ebitdaToInterestExpense` | ratio | EBITDA over interest expense, trailing twelve months. |
+| `EvToEbitda` | `evToEbitda` | ratio | Enterprise value at close over trailing twelve month EBITDA. |
+| `TotalDebtToEbitda` | `totalDebtToEbitda` | ratio | Total debt over trailing twelve month EBITDA. |
+| `QuickRatio` | `quickRatio` | ratio | Quick assets over current liabilities. |
+| `AltmanZScore` | `altmanZScore` | score | Altman Z-score, a bankruptcy-risk measure. |
+| `CurrentRatio` | `currentRatio` | ratio | Current assets over current liabilities. |
+| `OperatingCashFlowToCurrentLiabilities` | `operatingCashFlowToCurrentLiabilities` | ratio | Operating cash flow over current liabilities. |
+| `TotalRevenue` | `totalRevenue` | currency | Total revenue, trailing twelve months. |
+| `NetIncomeMargin` | `netIncomeMargin` | percent | Net income over revenue, trailing twelve months, in percent. |
+| `GrossProfit` | `grossProfit` | currency | Gross profit, trailing twelve months. |
+| `EbitdaGrowth1Y` | `ebitdaGrowth1y` | percent | One-year EBITDA growth, in percent. |
+| `EpsDilutedContinuingOps` | `epsDilutedContinuingOps` | currency | Diluted EPS from continuing operations, trailing twelve months. |
+| `QuarterlyRevenueGrowth` | `quarterlyRevenueGrowth` | percent | Revenue growth against the same quarter a year earlier, in percent. |
+| `EpsGrowth` | `epsGrowth` | percent | EPS growth, trailing twelve months, in percent. |
+| `NetIncome` | `netIncome` | currency | Net income, trailing twelve months. |
+| `Ebitda` | `ebitda` | currency | EBITDA, trailing twelve months. |
+| `EpsDilutedGrowth1Y` | `epsDilutedGrowth1y` | percent | One-year diluted EPS growth, in percent. |
+| `RevenueGrowth1Y` | `revenueGrowth1y` | percent | One-year revenue growth, in percent. |
+| `OperatingIncome` | `operatingIncome` | currency | Operating income, trailing twelve months. |
+| `NetIncomeGrowth1Y` | `netIncomeGrowth1y` | percent | One-year net income growth, in percent. |
+| `GrossProfitMargin` | `grossProfitMargin` | percent | Gross profit over revenue, trailing twelve months, in percent. |
+| `EbitdaMargin` | `ebitdaMargin` | percent | EBITDA over revenue, trailing twelve months, in percent. |
+| `Ebit` | `ebit` | currency | EBIT, trailing twelve months. |
+| `EpsBasicContinuingOps` | `epsBasicContinuingOps` | currency | Basic EPS from continuing operations, trailing twelve months. |
+| `EpsBasic` | `epsBasic` | currency | Basic EPS, trailing twelve months. |
+| `EpsDiluted` | `epsDiluted` | currency | Diluted EPS, trailing twelve months. |
+| `TotalAssets` | `totalAssets` | currency | Total assets, latest reported. |
+| `CommonSharesOutstanding` | `commonSharesOutstanding` | count | Common shares outstanding, latest reported. |
+| `TotalDebt` | `totalDebt` | currency | Total debt, latest reported. |
+| `TotalEquity` | `totalEquity` | currency | Total equity, latest reported. |
+| `TotalCurrentAssets` | `totalCurrentAssets` | currency | Total current assets, latest reported. |
+| `CashAndShortTermInvestments` | `cashAndShortTermInvestments` | currency | Cash and short-term investments, latest reported. |
+| `CommonEquity` | `commonEquity` | currency | Common equity, latest reported. |
+| `TotalCurrentLiabilities` | `totalCurrentLiabilities` | currency | Total current liabilities, latest reported. |
+| `SharesOutstanding` | `sharesOutstanding` | count | Total shares outstanding. |
+| `LeveredFreeCashFlow` | `leveredFreeCashFlow` | currency | Levered free cash flow, trailing twelve months. |
+| `CapitalExpenditure` | `capitalExpenditure` | currency | Capital expenditure, trailing twelve months. |
+| `CashFromOperations` | `cashFromOperations` | currency | Cash from operations, trailing twelve months. |
+| `LeveredFreeCashFlowGrowth1Y` | `leveredFreeCashFlowGrowth1y` | percent | One-year levered free cash flow growth, in percent. |
+| `UnleveredFreeCashFlow` | `unleveredFreeCashFlow` | currency | Unlevered free cash flow, trailing twelve months. |
+| `CashFromOperationsGrowth1Y` | `cashFromOperationsGrowth1y` | percent | One-year cash from operations growth, in percent. |
+| `EsgScore` | `esgScore` | score | Overall ESG score. |
+| `EnvironmentalScore` | `environmentalScore` | score | Environmental pillar score. |
+| `GovernanceScore` | `governanceScore` | score | Governance pillar score. |
+| `SocialScore` | `socialScore` | score | Social pillar score. |
+| `HighestControversy` | `highestControversy` | score | Highest ESG controversy level. |
 
-| Variant | Description |
-|---------|-------------|
-| `Ticker` | Ticker symbol (display only) |
-| `CompanyShortName` | Company name (display only) |
-| `EodPrice` | End-of-day price |
-| `IntradayPrice` | Current intraday price |
-| `IntradayPriceChange` | Intraday price change |
-| `PercentChange` | Percentage price change |
-| `Lastclose52WkHigh` | 52-week high at last close |
-| `Lastclose52WkLow` | 52-week low at last close |
-| `FiftyTwoWkPctChange` | 52-week percentage change |
-| `IntradayMarketCap` | Current market capitalization |
-| `LastcloseMarketCap` | Market cap at last close |
+<!-- /soothfast:bind -->
 
-### Categorical (use `eq_str`)
+### `FundField`
 
-| Variant | Example values |
-|---------|---------------|
-| `Region` | `"us"`, `"gb"`, `"jp"`, `"ca"` |
-| `Sector` | `"Technology"`, `"Healthcare"`, `"Financials"` |
-| `Industry` | `"Semiconductors"`, `"Software"` |
-| `Exchange` | `"NMS"`, `"NYQ"`, `"ASE"` |
-| `PeerGroup` | Peer group identifier |
+<!-- soothfast:bind finance_query::FundField -->
 
-### Trading & Volume
-
-| Variant | Description |
-|---------|-------------|
-| `Beta` | Stock beta vs market |
-| `AvgDailyVol3M` | 3-month average daily volume |
-| `DayVolume` | Intraday volume |
-| `EodVolume` | End-of-day volume |
-| `PctHeldInsider` | % held by insiders |
-| `PctHeldInst` | % held by institutions |
-
-### Short Interest
-
-| Variant | Description |
-|---------|-------------|
-| `ShortPctFloat` | Short % of float |
-| `ShortPctSharesOut` | Short % of shares outstanding |
-| `ShortInterest` | Short interest value |
-| `DaysToCover` | Days to cover short |
-| `ShortInterestPctChange` | Short interest % change |
-
-### Valuation
-
-| Variant | Description |
-|---------|-------------|
-| `PeRatio` | Trailing twelve-month P/E |
-| `PegRatio5Y` | 5-year PEG ratio |
-| `PriceBookRatio` | Price-to-book ratio |
-| `PriceTangibleBook` | Price to tangible book value |
-| `PriceEarnings` | Price to earnings (last close) |
-| `BookValueShare` | Book value per share |
-| `MarketCapToRevenue` | Market cap / total revenue |
-| `TevToRevenue` | TEV / total revenue |
-| `TevEbit` | TEV / EBIT |
-| `TevEbitda` | TEV / EBITDA |
-
-### Profitability & Dividends
-
-| Variant | Description |
-|---------|-------------|
-| `Roa` | Return on assets (TTM) |
-| `Roe` | Return on equity (TTM) |
-| `ReturnOnCapital` | Return on total capital (TTM) |
-| `ForwardDivYield` | Forward dividend yield |
-| `ForwardDivPerShare` | Forward dividend per share |
-| `ConsecutiveDivYears` | Consecutive years of dividend growth |
-| `NetIncomeMargin` | Net income margin (TTM) |
-| `GrossProfitMargin` | Gross profit margin (TTM) |
-| `EbitdaMargin` | EBITDA margin (TTM) |
-
-### Income Statement
-
-| Variant | Description |
-|---------|-------------|
-| `TotalRevenues` | Total revenues (TTM) |
-| `GrossProfit` | Gross profit (TTM) |
-| `Ebitda` | EBITDA (TTM) |
-| `Ebitda1YrGrowth` | EBITDA 1-year growth |
-| `NetIncome` | Net income (TTM) |
-| `NetIncome1YrGrowth` | Net income 1-year growth |
-| `Revenue1YrGrowth` | Revenue 1-year growth |
-| `QuarterlyRevGrowth` | Quarterly revenue growth |
-| `EpsGrowth` | EPS growth (TTM) |
-| `DilutedEps1YrGrowth` | Diluted EPS 1-year growth |
-| `NetEpsBasic` | Basic EPS (TTM) |
-| `NetEpsDiluted` | Diluted EPS (TTM) |
-| `OperatingIncome` | Operating income (TTM) |
-| `Ebit` | EBIT (TTM) |
-
-### Balance Sheet & Leverage
-
-| Variant | Description |
-|---------|-------------|
-| `TotalAssets` | Total assets (TTM) |
-| `TotalDebt` | Total debt (TTM) |
-| `TotalEquity` | Total equity (TTM) |
-| `TotalCommonEquity` | Total common equity (TTM) |
-| `TotalCurrentAssets` | Total current assets |
-| `TotalCurrentLiab` | Total current liabilities |
-| `CashAndStInvestments` | Cash and short-term investments |
-| `CommonSharesOut` | Common shares outstanding |
-| `TotalSharesOut` | Total shares outstanding |
-| `TotalDebtEquity` | Total debt / equity |
-| `LtDebtEquity` | Long-term debt / equity |
-| `TotalDebtEbitda` | Total debt / EBITDA |
-| `NetDebtEbitda` | Net debt / EBITDA |
-| `EbitInterestExp` | EBIT / interest expense |
-| `EbitdaInterestExp` | EBITDA / interest expense |
-
-### Liquidity
-
-| Variant | Description |
-|---------|-------------|
-| `QuickRatio` | Quick ratio (TTM) |
-| `CurrentRatio` | Current ratio (TTM) |
-| `AltmanZScore` | Altman Z-score |
-| `OcfToCurrentLiab` | Operating cash flow / current liabilities |
-
-### Cash Flow
-
-| Variant | Description |
-|---------|-------------|
-| `CashFromOps` | Cash from operations (TTM) |
-| `CashFromOps1YrGrowth` | Cash from ops 1-year growth |
-| `LeveredFcf` | Levered free cash flow (TTM) |
-| `LeveredFcf1YrGrowth` | Levered FCF 1-year growth |
-| `UnleveredFcf` | Unlevered free cash flow |
-| `Capex` | Capital expenditure (TTM) |
-
-### ESG
-
-| Variant | Description |
-|---------|-------------|
-| `EsgScore` | Overall ESG score |
-| `EnvironmentalScore` | Environmental score |
-| `GovernanceScore` | Governance score |
-| `SocialScore` | Social score |
-| `HighestControversy` | Highest controversy level |
+| Variant | Name | Unit | Description |
+|---|---|---|---|
+| `Price` | `price` | currency | Last traded price. |
+| `ClosePrice` | `closePrice` | currency | Price at the previous close. |
+| `Change` | `change` | currency | Price change since the previous close. |
+| `PerformanceRating` | `performanceRating` | score | Overall performance rating. |
+| `RiskRating` | `riskRating` | score | Overall risk rating. |
+| `MinInitialInvestment` | `minInitialInvestment` | currency | Minimum initial investment. |
+| `AnnualReturnCategoryRank1Y` | `annualReturnCategoryRank1y` | count | One-year return rank within the fund category. |
 
 <!-- /soothfast:bind -->
 

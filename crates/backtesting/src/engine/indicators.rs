@@ -1,11 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
+use crate::indicator::SeriesSpec;
+use crate::resample::{base_to_htf_index, resample};
 use crate::strategy::Strategy;
 use finance_query_types::Candle;
+use finance_query_types::constants::Interval;
 use finance_query_types::indicators::{self, Indicator};
 
-use super::BacktestEngine;
+use super::custom::compute_custom;
 
 /// Returns true if the indicator needs high/low price series.
 #[inline]
@@ -516,84 +520,120 @@ pub(crate) fn compute_for_candles(
     Ok(result)
 }
 
-impl BacktestEngine {
-    /// Pre-compute all indicators required by the strategy
-    pub(crate) fn compute_indicators<S: Strategy>(
-        &self,
-        candles: &[Candle],
-        strategy: &S,
-    ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-        compute_for_candles(candles, strategy.required_indicators())
+/// Pre-compute every series the strategy reads: built-in indicators, stretched
+/// HTF arrays, then custom series.
+///
+/// Built-ins run first on their own path, so a strategy with no custom series
+/// returns before touching anything custom.
+pub(crate) fn precompute<S: Strategy>(
+    candles: &[Candle],
+    strategy: &S,
+) -> Result<HashMap<String, Vec<Option<f64>>>> {
+    let mut computed = compute_for_candles(candles, strategy.required_indicators())?;
+
+    let (scoped, base): (Vec<_>, Vec<_>) = strategy
+        .custom_indicators()
+        .into_iter()
+        .partition(|spec| spec.scope().is_some());
+    computed.extend(compute_htf_indicators(
+        candles,
+        strategy.htf_requirements(),
+        &scoped,
+    )?);
+    if !base.is_empty() {
+        compute_custom(candles, &mut computed, &base)?;
+    }
+    Ok(computed)
+}
+
+/// Compute the indicators and custom series of one HTF candle series, keyed
+/// by the names the inner conditions read.
+pub(crate) fn compute_htf_map(
+    htf_candles: &[Candle],
+    specs: &[HtfIndicatorSpec],
+    customs: &[SeriesSpec],
+) -> Result<HashMap<String, Vec<Option<f64>>>> {
+    // De-duplicate indicators by base_key to avoid recomputing MACD/Bollinger
+    // etc. when multiple output keys (line, signal, histogram) are requested.
+    let mut required: Vec<(String, Indicator)> = Vec::new();
+    let mut seen_base_keys: HashSet<&str> = HashSet::new();
+    for spec in specs {
+        if seen_base_keys.insert(&spec.base_key) {
+            required.push((spec.base_key.clone(), spec.indicator));
+        }
     }
 
-    /// Pre-compute stretched HTF indicator arrays for all `HtfCondition`s in the strategy.
-    ///
-    /// For each unique `(interval, utc_offset_secs)` pair:
-    /// - Resample the full candle history to the HTF interval
-    /// - Compute required indicators on the resampled candles
-    /// - Build a mapping from base timeframe to HTF indices
-    /// - Stretch each HTF indicator value to base timeframe length
-    /// - Store the stretched array in the result map under the `htf_key`
-    pub(super) fn compute_htf_indicators<S: Strategy>(
-        &self,
-        candles: &[Candle],
-        strategy: &S,
-    ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-        use std::collections::HashSet;
+    let mut computed = compute_for_candles(htf_candles, required)?;
+    compute_custom(htf_candles, &mut computed, customs)?;
+    Ok(computed)
+}
 
-        use crate::condition::HtfIndicatorSpec;
-        use crate::resample::{base_to_htf_index, resample};
-        use finance_query_types::constants::Interval;
+/// Pre-compute stretched HTF indicator arrays for all `HtfCondition`s in the strategy.
+///
+/// For each unique `(interval, utc_offset_secs)` pair:
+/// - Resample the full candle history to the HTF interval
+/// - Compute required indicators and custom series on the resampled candles
+/// - Build a mapping from base timeframe to HTF indices
+/// - Stretch each HTF value to base timeframe length
+/// - Store the stretched array in the result map under the `htf_key`
+fn compute_htf_indicators(
+    candles: &[Candle],
+    specs: Vec<HtfIndicatorSpec>,
+    customs: &[SeriesSpec],
+) -> Result<HashMap<String, Vec<Option<f64>>>> {
+    if specs.is_empty() && customs.is_empty() {
+        return Ok(HashMap::new());
+    }
 
-        let specs = strategy.htf_requirements();
-        if specs.is_empty() {
-            return Ok(HashMap::new());
-        }
-
-        let mut result = HashMap::new();
-
-        // Group specs by (interval, utc_offset_secs) — one resample per unique pair.
-        let mut by_interval: HashMap<(Interval, i64), Vec<HtfIndicatorSpec>> = HashMap::new();
-        for spec in specs {
+    // Group by (interval, utc_offset_secs) — one resample per unique pair.
+    type Group = (Vec<HtfIndicatorSpec>, Vec<SeriesSpec>);
+    let mut by_interval: HashMap<(Interval, i64), Group> = HashMap::new();
+    for spec in specs {
+        by_interval
+            .entry((spec.interval, spec.utc_offset_secs))
+            .or_default()
+            .0
+            .push(spec);
+    }
+    for spec in customs {
+        if let Some(scope) = spec.scope() {
             by_interval
-                .entry((spec.interval, spec.utc_offset_secs))
+                .entry((scope.interval, scope.utc_offset_secs))
                 .or_default()
-                .push(spec);
+                .1
+                .push(spec.clone());
         }
-
-        for ((interval, utc_offset_secs), specs) in by_interval {
-            let htf_candles = resample(candles, interval, utc_offset_secs);
-            if htf_candles.is_empty() {
-                continue;
-            }
-
-            // De-duplicate indicators by base_key to avoid recomputing MACD/Bollinger
-            // etc. when multiple output keys (line, signal, histogram) are requested.
-            let mut required: Vec<(String, finance_query_types::indicators::Indicator)> =
-                Vec::new();
-            let mut seen_base_keys: HashSet<&str> = HashSet::new();
-            for spec in &specs {
-                if seen_base_keys.insert(&spec.base_key) {
-                    required.push((spec.base_key.clone(), spec.indicator));
-                }
-            }
-
-            let htf_values = compute_for_candles(&htf_candles, required)?;
-            let mapping = base_to_htf_index(candles, &htf_candles);
-
-            for spec in &specs {
-                if let Some(htf_vec) = htf_values.get(&spec.base_key) {
-                    let stretched: Vec<Option<f64>> = mapping
-                        .iter()
-                        .map(|htf_idx| htf_idx.and_then(|i| htf_vec.get(i).copied().flatten()))
-                        .collect();
-                    result.insert(spec.htf_key.clone(), stretched);
-                }
-            }
-        }
-
-        Ok(result)
     }
+
+    let mut result = HashMap::new();
+    for ((interval, utc_offset_secs), (specs, customs)) in by_interval {
+        let htf_candles = resample(candles, interval, utc_offset_secs);
+        if htf_candles.is_empty() {
+            continue;
+        }
+
+        let htf_values = compute_htf_map(&htf_candles, &specs, &customs)?;
+        let mapping = base_to_htf_index(candles, &htf_candles);
+        let stretch = |htf_vec: &[Option<f64>]| -> Vec<Option<f64>> {
+            mapping
+                .iter()
+                .map(|htf_idx| htf_idx.and_then(|i| htf_vec.get(i).copied().flatten()))
+                .collect()
+        };
+
+        for spec in &specs {
+            if let Some(htf_vec) = htf_values.get(&spec.base_key) {
+                result.insert(spec.htf_key.clone(), stretch(htf_vec));
+            }
+        }
+        for spec in &customs {
+            if let Some(htf_vec) = htf_values.get(spec.map_key()) {
+                result.insert(spec.key().to_string(), stretch(htf_vec));
+            }
+        }
+    }
+
+    Ok(result)
 }
 
 #[cfg(test)]

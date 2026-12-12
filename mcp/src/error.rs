@@ -31,6 +31,7 @@ pub fn lib_err(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> McpErr
     match e.downcast_ref::<BacktestError>() {
         Some(
             BacktestError::InvalidParameter { .. }
+            | BacktestError::InvalidSpec { .. }
             | BacktestError::InsufficientData { .. }
             | BacktestError::IndicatorError(_),
         ) => invalid_params(e.to_string()),
@@ -52,6 +53,16 @@ mod tests {
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
         let err = lib_err(BacktestError::insufficient_data(50, 10));
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn invalid_specs_are_invalid_params_naming_the_path() {
+        let err = lib_err(BacktestError::invalid_spec(
+            "entry.above[1]",
+            "unknown node",
+        ));
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("entry.above[1]"));
     }
 
     #[test]
