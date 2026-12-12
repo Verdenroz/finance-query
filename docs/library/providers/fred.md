@@ -1,4 +1,4 @@
-# FRED & Treasury Yields
+# FRED & Treasury yields
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: fred](https://docs.rs/finance-query/latest/finance_query/fred/index.html)
@@ -14,7 +14,7 @@ The `fred` module provides two macro-economic data sources:
 - FRED (Federal Reserve Economic Data): 800k+ time series including CPI, GDP, unemployment, and monetary indicators. Requires a free API key.
 - US Treasury yields: daily yield curve data from the US Treasury Department. No API key required.
 
-## FRED Setup
+## FRED setup
 
 Get a free API key at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html), then call `fred::init` once at application startup:
 
@@ -53,7 +53,7 @@ println!("second init is_err = {}", second_init.is_err());
 second init is_err = true
 ```
 
-## Fetching FRED Series
+## Fetching FRED series
 
 ```rust no_run feature=fred covers=finance_query::fred::MacroSeries
 use finance_query::fred;
@@ -122,7 +122,7 @@ Common FRED series IDs:
 
 The rate limit is 2 requests/second, enforced by the client.
 
-## Finding Series (`EconomicCatalog`)
+## Finding series (`EconomicCatalog`)
 
 `fred::series(id)` and `providers.economic(id)` both require an id you already
 know. `providers.economic_catalog()` is how you find one:
@@ -135,7 +135,7 @@ let catalog = providers.economic_catalog();
 
 // Free-text search, most popular first.
 for hit in catalog.search("real gross domestic product", 10).await? {
-    println!("{} — {:?} ({:?})", hit.id, hit.title, hit.frequency);
+    println!("{}: {:?} ({:?})", hit.id, hit.title, hit.frequency);
 }
 
 // Browse the category tree; 0 is the root.
@@ -147,7 +147,7 @@ for cat in catalog.categories(0).await? {
 let releases = catalog.releases().await?;
 ```
 
-## Point-in-Time Data (ALFRED vintages)
+## Point-in-time data (ALFRED vintages)
 
 FRED revises macro data after publication, so backtesting a rule against
 today's `GDPC1` is look-ahead bias: the values it trades on were not knowable
@@ -164,7 +164,7 @@ Both realtime bounds are pinned to `date`, so the response contains exactly the
 values in force that day rather than a range of revisions. Results are cached
 per date.
 
-## US Treasury Yields
+## US Treasury yields
 
 Treasury yields need no initialization and are fetched directly from the US Treasury Department:
 
@@ -212,7 +212,7 @@ Dates are `YYYY-MM-DD` and rows run oldest first, so `last()` is the most recent
 
 <!-- /soothfast:bind -->
 
-## Example: Yield Curve Inversion Check
+## Example: yield curve inversion check
 
 ```rust no_run feature=fred covers=finance_query::de_treasury_yields
 use finance_query::fred;
@@ -237,7 +237,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   costs under 1.1 million CPU
   instructions.
 
-## Next Steps
+## Next steps
 
-- [Finance Module](../finance.md): Market-wide data functions
-- [Getting Started](../getting-started.md): Feature flag setup
+- [Finance module](../finance.md): market-wide data functions
+- [Getting started](../getting-started.md): feature flag setup

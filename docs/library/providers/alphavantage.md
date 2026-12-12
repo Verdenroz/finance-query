@@ -103,7 +103,7 @@ rows in one response, so prefer `search` when you have a query. Alpha Vantage
 has no exchange endpoint, so `exchanges()` derives the distinct venue list from
 that same CSV and can only populate `name`.
 
-## See Also
+## See also
 
-- [Multi-Provider Architecture](index.md): Provider configuration and strategies
-- [Ticker API](../ticker.md): Single-symbol data access
+- [Multi-provider architecture](index.md): provider configuration and strategies
+- [Ticker API](../ticker.md): single-symbol data access

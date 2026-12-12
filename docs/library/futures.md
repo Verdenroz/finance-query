@@ -5,7 +5,7 @@
 
 The `FuturesContract` handle fetches quote, chart, and history data for futures contracts. Yahoo Finance serves quotes on the default route, the same way it resolves equity quotes, and needs no feature flag or API key. Massive is available as an alternate quote source, and CFTC serves Commitments of Traders positioning data (see [Commitments of Traders](#commitments-of-traders) below).
 
-## Getting a Handle
+## Getting a handle
 
 `Providers::builder().build()` with no `.route()` call already serves futures quotes, because Yahoo is the default for every capability. Yahoo resolves futures symbols the same way it resolves equities (e.g. `"ES=F"` for the E-mini S&P 500):
 
@@ -124,7 +124,7 @@ open_interest = Some(1850000.0)
 
 `history(range)` is a convenience wrapper around `chart` that picks the default interval for the given range via [`TimeRange::default_interval`](https://docs.rs/finance-query/latest/finance_query/enum.TimeRange.html#method.default_interval).
 
-## Indicators & Risk
+## Indicators & risk
 
 `indicators(interval, range)` / `indicator(kind, interval, range)` (requires
 the `indicators` feature) and `risk(interval, range)` (requires the `risk`
@@ -160,11 +160,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `risk` takes no benchmark parameter. `beta` is always `None`, since futures
 contracts have no natural benchmark to compare against.
 
-## Commitments of Traders
+## Commitments of traders
 
 `commitments_of_traders()` fetches weekly CFTC positioning data for this contract. See the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It is a separate operation from `quote()`: CFTC has no price data, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
 
-## Provider Reference
+## Provider reference
 
 - [Yahoo Finance](getting-started.md): default keyless quote source, no feature flag required.
 - [Massive](providers/massive.md): alternate quote source (`massive` feature).
