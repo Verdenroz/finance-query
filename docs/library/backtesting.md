@@ -820,7 +820,7 @@ An indicator with several lines returns `IndicatorOutput::multi([("upper", upper
 
 An indicator that reads a built-in series lists it in `required_indicators()`. The engine computes those before the custom series, so returning `vec![Indicator::sma(20)]` makes `input.series("sma_20")` available in `compute`, under `htf()` as well. Outside a backtest `input.series` is always `None`.
 
-A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("custom:smoothed_10")`.
 
 ### Combining References
 

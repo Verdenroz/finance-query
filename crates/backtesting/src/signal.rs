@@ -237,7 +237,16 @@ pub(crate) struct PendingOrder {
 
 /// Signal strength/confidence (0.0 to 1.0)
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "f64")]
 pub struct SignalStrength(f64);
+
+impl TryFrom<f64> for SignalStrength {
+    type Error = BacktestError;
+
+    fn try_from(value: f64) -> Result<Self> {
+        Self::new(value)
+    }
+}
 
 impl SignalStrength {
     /// Create a new signal strength value
@@ -1081,6 +1090,14 @@ mod tests {
         assert_eq!(SignalStrength::clamped(1.5).value(), 1.0);
         assert_eq!(SignalStrength::clamped(-0.5).value(), 0.0);
         assert_eq!(SignalStrength::clamped(0.7).value(), 0.7);
+    }
+
+    #[test]
+    fn signal_strength_deserialization_checks_bounds() {
+        let ok: SignalStrength = serde_json::from_str("0.4").unwrap();
+        assert_eq!(ok.value(), 0.4);
+        assert!(serde_json::from_str::<SignalStrength>("1.5").is_err());
+        assert_eq!(serde_json::to_string(&ok).unwrap(), "0.4");
     }
 
     #[test]
