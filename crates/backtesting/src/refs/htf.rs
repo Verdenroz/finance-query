@@ -15,7 +15,7 @@
 //! 2. Resamples the full candle history to each unique HTF interval **once**.
 //! 3. Computes the inner indicators on the resampled data.
 //! 4. Stretches results back to base-timeframe length via `base_to_htf_index`.
-//! 5. Stores stretched arrays in `StrategyContext::indicators` under `htf_key`.
+//! 5. Stores stretched arrays under `htf_key`, read with `ctx.indicator(key)`.
 //!
 //! On each bar, `evaluate()` does only O(k) work (k = # inner indicators):
 //! it reads the pre-computed values, builds a tiny 2-element indicator map, and

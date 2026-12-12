@@ -1,7 +1,7 @@
 //! Compile-time API-surface check for the market-wide factory handles
 //! documented in docs/library/providers/index.md ("Three handles are
-//! market-wide..."). Ported from the retired `tests/doc_providers.rs`; it
-//! asserts nothing at runtime — only that the `Providers` factories and the
+//! market-wide...").
+//! It asserts nothing at runtime — only that the `Providers` factories and the
 //! `Discovery` / `MarketCalendar` / `Market` handle types still exist with
 //! the documented signatures, so a rename breaks this build, not the docs.
 

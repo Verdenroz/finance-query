@@ -170,6 +170,7 @@ fn doc_block_line_232() {
         let mut stream = PriceStream::subscribe(["AAPL", "NVDA", "TSLA"]).await?;
 
         while let Some(price) = stream.next().await {
+            let price = price?;
             println!("{}: ${:.2} ({:+.2}%)",
                 price.symbol,
                 price.price,
@@ -180,10 +181,10 @@ fn doc_block_line_232() {
     }
 }
 
-// line 256: compile-only (no_run)
+// line 257: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_256() {
+fn doc_block_line_257() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -206,11 +207,11 @@ fn doc_block_line_256() {
     }
 }
 
-// line 283: compile-only (no_run)
+// line 284: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_283() {
+fn doc_block_line_284() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]

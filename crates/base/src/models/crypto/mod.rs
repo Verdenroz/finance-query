@@ -45,7 +45,7 @@ pub struct CryptoQuote {
 
 /// A cryptocurrency quote from CoinGecko.
 ///
-/// Obtain via `crypto::coins` or `crypto::coin`.
+/// Obtain via `coingecko::coins` or `coingecko::coin`.
 #[cfg(feature = "coingecko")]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]

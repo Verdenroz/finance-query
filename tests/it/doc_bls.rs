@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (period-code dating, the `"-"` sentinel, annual-aggregate
 //! rows, tier selection, error mapping) is covered by the mock + unit tests in
-//! `src/adapters/bls/mod.rs`.
+//! `crates/bls/src/adapters/bls/mod.rs`.
 
 #![cfg(feature = "bls")]
 

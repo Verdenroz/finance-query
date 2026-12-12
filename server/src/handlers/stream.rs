@@ -22,6 +22,9 @@
 //! While a rule set is active the socket emits `AlertEvent` objects rather
 //! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
 //!
+//! **Errors** arrive as `{"error": "..."}`. A failure of the upstream feed
+//! is sent the same way, and the server then closes the connection.
+//!
 //! **Receive price updates:**
 //! ```json
 //! {
@@ -274,7 +277,16 @@ async fn run_send_task(
             }
 
             maybe_tick = hub_stream.next() => {
-                let Some(tick) = maybe_tick else { break };
+                let tick = match maybe_tick {
+                    Some(Ok(tick)) => tick,
+                    Some(Err(e)) => {
+                        error!("Price stream ended: {}", e);
+                        let _ = sender.send(error_msg(e)).await;
+                        let _ = sender.close().await;
+                        break;
+                    }
+                    None => break,
+                };
                 if !client.wants(&tick.update().symbol) {
                     continue;
                 }

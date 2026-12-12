@@ -184,12 +184,4 @@ mod tests {
         let result = fetch(&client, "AAPL", None).await;
         assert!(result.is_ok());
     }
-
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_symbol() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = fetch(&client, "", None).await;
-        assert!(result.is_err());
-    }
 }

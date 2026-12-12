@@ -48,7 +48,7 @@ pub(crate) fn dedup_indicators(indicators: Vec<Indicator>) -> Vec<Indicator> {
 /// Describes an indicator that must be pre-computed on a resampled (HTF) candle series.
 ///
 /// Returned by [`Condition::htf_requirements`] and processed by the engine to build
-/// stretched arrays stored in `StrategyContext::indicators` under `htf_key`.
+/// stretched arrays stored under `htf_key`, read with `ctx.indicator(key)`.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct HtfIndicatorSpec {
@@ -110,8 +110,8 @@ pub trait Condition: Clone + Send + Sync + 'static {
     ///
     /// The engine resamples candles to each unique interval, computes the
     /// listed indicators on the resampled data, and stores stretched
-    /// (base-timeframe-length) arrays in `StrategyContext::indicators`
-    /// under the `htf_key` names.  [`HtfCondition`](crate::refs::HtfCondition)
+    /// (base-timeframe-length) arrays under the `htf_key` names, read with
+    /// `ctx.indicator(key)`.  [`HtfCondition`](crate::refs::HtfCondition)
     /// implements this automatically; all other conditions return `vec![]`.
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         vec![]
