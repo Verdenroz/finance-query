@@ -528,12 +528,12 @@ while let Some(price) = stream.next().await {
 ```
 
   The terminal errors are `Stream { kind: Connect }` once
-  `max_reconnect_attempts` reconnects have failed, `Stream { kind: Closed }`
-  when Yahoo sends a close frame, `AuthenticationFailed` when a Massive
-  reconnect is rejected, and `AuthenticationFailed`, `NotEntitled` or
-  `ProviderNotConfigured` from an `EconomicStream` poll. A dropped
-  connection that reconnects, an undecodable frame, a news source that
-  fails to load and any other failed poll are logged and not yielded.
+  `max_reconnect_attempts` reconnects have failed, `AuthenticationFailed`
+  when a Massive reconnect is rejected, and `AuthenticationFailed`,
+  `NotEntitled` or `ProviderNotConfigured` from an `EconomicStream` poll. A
+  dropped connection or a server close frame that reconnects, an
+  undecodable frame, a news source that fails to load and any other failed
+  poll are logged and not yielded (#1040, #1049).
   `AlertExt` and `StreamBatchExt` take streams of `Result` items.
 - `OptionsChainStream::add` and `remove` are `add_underlyings` and
   `remove_underlyings`. `Tickers::remove_symbols` is no longer `async`;
