@@ -1,14 +1,14 @@
 # Alpha Vantage
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Provider::AlphaVantage](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.AlphaVantage)
+    [docs.rs/finance-query: Provider::AlphaVantage](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.AlphaVantage)
 
 !!! info "Feature flag required"
     ```toml
     finance-query = { version = "...", features = ["alphavantage"] }
     ```
 
-Alpha Vantage provides financial data with best-in-class technical indicator coverage (50+ indicators), plus economic indicators, forex, crypto, and commodities. Free tier: 25 requests per day.
+Alpha Vantage provides financial data with wide technical indicator coverage (50+ indicators), plus economic indicators, forex, crypto, and commodities. Free tier: 25 requests per day.
 
 ## Setup
 
@@ -18,7 +18,7 @@ Set the API key via environment variable:
 export ALPHAVANTAGE_API_KEY="your-alphavantage-key"
 ```
 
-No manual init call needed — the provider reads the key during `TickerBuilder::build()`.
+No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
 
 ## Usage
 
@@ -51,15 +51,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Options | ✓ |
 | Market | ✓ |
 | Discovery | ✓ |
-| Indices | — |
+| Indices | ✗ |
 | Commodities | ✓ |
 | Forex | ✓ |
 | Crypto | ✓ |
-| Futures | — |
+| Futures | ✗ |
 | Technicals | ✓ |
 | Economic | ✓ |
-| Filings | — |
-| Sentiment | — |
+| Filings | ✓ |
+| Sentiment | ✗ |
 
 ## Alpha Vantage-only methods
 
@@ -98,12 +98,12 @@ let delisted = disco.listing_status(false).await?;
 | `Discovery::listing_status(active)` | `Vec<SymbolMatch>` | `LISTING_STATUS` |
 | `Discovery::exchanges()` | `Vec<ExchangeInfo>` | `LISTING_STATUS` (derived) |
 
-`listing_status` is an unfiltered dump of the whole universe — thousands of
-rows in one response — so prefer `search` when you have a query. Alpha Vantage
+`listing_status` is an unfiltered dump of the whole universe, thousands of
+rows in one response, so prefer `search` when you have a query. Alpha Vantage
 has no exchange endpoint, so `exchanges()` derives the distinct venue list from
 that same CSV and can only populate `name`.
 
 ## See Also
 
-- [Multi-Provider Architecture](index.md) — Provider configuration and strategies
-- [Ticker API](../ticker.md) — Single-symbol data access
+- [Multi-Provider Architecture](index.md): Provider configuration and strategies
+- [Ticker API](../ticker.md): Single-symbol data access

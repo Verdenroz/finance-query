@@ -2,11 +2,11 @@
 // source: docs/library/risk.md
 #![allow(unused)]
 
-// line 23: compile-only (no_run)
+// line 22: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_23() {
+fn doc_block_line_22() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -22,11 +22,11 @@ fn doc_block_line_23() {
     }
 }
 
-// line 67: compile-only (no_run)
+// line 66: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_67() {
+fn doc_block_line_66() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]

@@ -1,13 +1,13 @@
 # Futures
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — domains::FuturesContract](https://docs.rs/finance-query/latest/finance_query/struct.FuturesContract.html)
+    [docs.rs/finance-query: domains::FuturesContract](https://docs.rs/finance-query/latest/finance_query/struct.FuturesContract.html)
 
-The `FuturesContract` handle provides quote, chart, and history data for futures contracts. Quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route, the same way Yahoo resolves equity quotes. Massive remains available as an alternate quote source, and CFTC serves Commitments of Traders positioning data (see [Commitments of Traders](#commitments-of-traders) below).
+The `FuturesContract` handle fetches quote, chart, and history data for futures contracts. Yahoo Finance serves quotes on the default route, the same way it resolves equity quotes, and needs no feature flag or API key. Massive is available as an alternate quote source, and CFTC serves Commitments of Traders positioning data (see [Commitments of Traders](#commitments-of-traders) below).
 
 ## Getting a Handle
 
-`Providers::builder().build()` with no `.route()` call already serves futures quotes — Yahoo is the default for every capability. Yahoo resolves futures symbols the same way it resolves equities (e.g. `"ES=F"` for the E-mini S&P 500):
+`Providers::builder().build()` with no `.route()` call already serves futures quotes, because Yahoo is the default for every capability. Yahoo resolves futures symbols the same way it resolves equities (e.g. `"ES=F"` for the E-mini S&P 500):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};
@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Alternative: Massive
 
-Route `Capability::FUTURES` to `Provider::Massive` for an alternate quote source, or as a fallback behind Yahoo. Massive uses its own contract-ticker format (e.g. `"ES"` rather than `"ES=F"`) and set `MASSIVE_API_KEY` in your environment before calling `build()`:
+Route `Capability::FUTURES` to `Provider::Massive` for an alternate quote source, or as a fallback behind Yahoo. Massive uses its own contract-ticker format (e.g. `"ES"` rather than `"ES=F"`). Set `MASSIVE_API_KEY` in your environment before calling `build()`:
 
 ```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
@@ -48,7 +48,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `quote()` returns a [`FuturesQuote`](https://docs.rs/finance-query/latest/finance_query/struct.FuturesQuote.html) with the current contract price and metadata.
 
-**`FuturesQuote` Fields:**
+`FuturesQuote` fields:
 
 <!-- soothfast:bind finance_query::FuturesQuote -->
 
@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `change_percent` | `Option<f64>` | Price change as a percentage (e.g. `9.62` for 9.62%) |
 | `open_interest` | `Option<f64>` | Number of outstanding contracts |
 | `volume` | `Option<f64>` | Session volume in contracts |
-| `timestamp` | `Option<i64>` | Unix timestamp of the last update, in **seconds** |
+| `timestamp` | `Option<i64>` | Unix timestamp of the last update, in seconds |
 
 <!-- /soothfast:bind -->
 
@@ -122,13 +122,13 @@ open_interest = Some(1850000.0)
 
 ## History
 
-`history(range)` is a convenience wrapper around `chart` that picks a sensible default interval for the given range via [`TimeRange::default_interval`](https://docs.rs/finance-query/latest/finance_query/enum.TimeRange.html#method.default_interval).
+`history(range)` is a convenience wrapper around `chart` that picks the default interval for the given range via [`TimeRange::default_interval`](https://docs.rs/finance-query/latest/finance_query/enum.TimeRange.html#method.default_interval).
 
 ## Indicators & Risk
 
 `indicators(interval, range)` / `indicator(kind, interval, range)` (requires
 the `indicators` feature) and `risk(interval, range)` (requires the `risk`
-feature) compute directly from this handle's own chart data:
+feature) compute from this handle's own chart data:
 
 ```rust no_run feature=risk
 use finance_query::indicators::Indicator;
@@ -157,15 +157,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`risk` takes no benchmark parameter — `beta` is always `None`, since futures
+`risk` takes no benchmark parameter. `beta` is always `None`, since futures
 contracts have no natural benchmark to compare against.
 
 ## Commitments of Traders
 
-`commitments_of_traders()` fetches weekly CFTC positioning data for this contract — see the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It's a separate operation from `quote()`: CFTC has no price data at all, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
+`commitments_of_traders()` fetches weekly CFTC positioning data for this contract. See the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It is a separate operation from `quote()`: CFTC has no price data, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
 
 ## Provider Reference
 
-- [Yahoo Finance](getting-started.md) — default keyless quote source, no feature flag required.
-- [Massive](providers/massive.md) — alternate quote source (`massive` feature).
-- [CFTC](providers/cftc.md) — Commitments of Traders positioning only, not quotes (`cftc` feature).
+- [Yahoo Finance](getting-started.md): default keyless quote source, no feature flag required.
+- [Massive](providers/massive.md): alternate quote source (`massive` feature).
+- [CFTC](providers/cftc.md): Commitments of Traders positioning only, not quotes (`cftc` feature).

@@ -1,7 +1,7 @@
 # Risk Analytics
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — risk](https://docs.rs/finance-query/latest/finance_query/risk/index.html)
+    [docs.rs/finance-query: risk](https://docs.rs/finance-query/latest/finance_query/risk/index.html)
 
 !!! info "Feature flag required"
     The `risk` feature implies `indicators`.
@@ -11,12 +11,11 @@
 
 The `risk` module computes portfolio risk metrics from historical price data: Value at Risk, Sharpe/Sortino/Calmar ratios, beta, and maximum drawdown. All metrics are available through the `Ticker` API or as standalone functions.
 
-This page is a **living document**: the code blocks are compiled (and, where
-they need no network, run) as generated tests via `cargo soothfast docs
-gen-tests`, the field table below is bound to the source with an
-`soothfast:bind` marker (CI fails if `RiskSummary` changes under it), and the
-performance statements carry `soothfast:claim` markers checked against real
-measurements on every CI run.
+The code blocks on this page are compiled as generated tests by
+`cargo soothfast docs gen-tests`, and the ones that need no network also run.
+The field table is bound to the source with a `soothfast:bind` marker, so CI
+fails if `RiskSummary` changes under it. The performance statements carry
+`soothfast:claim` markers that CI checks against measurements on every run.
 
 ## Via Ticker
 
@@ -45,18 +44,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `var_95` | `f64` | 1-day historical VaR at 95% confidence (positive loss fraction) |
 | `var_99` | `f64` | 1-day historical VaR at 99% confidence |
 | `parametric_var_95` | `f64` | 1-day parametric VaR at 95% (assumes normal distribution) |
-| `cvar_95` | `f64` | 1-day historical Conditional VaR (Expected Shortfall) at 95% — average loss in the worst 5% of periods |
+| `cvar_95` | `f64` | 1-day historical Conditional VaR (Expected Shortfall) at 95%: the average loss in the worst 5% of periods |
 | `cvar_99` | `f64` | 1-day historical Conditional VaR at 99% |
 | `parametric_cvar_95` | `f64` | 1-day parametric Conditional VaR at 95% (assumes normal distribution) |
 | `omega` | `f64` | Omega ratio at a 0.0 threshold; `f64::MAX` when there are no losing periods |
-| `kelly` | `f64` | Kelly Criterion — optimal fraction of capital to risk; `f64::MAX` on an unbounded edge |
+| `kelly` | `f64` | Kelly Criterion: the optimal fraction of capital to risk; `f64::MAX` on an unbounded edge |
 | `sharpe` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, 252 days/year); `None` if fewer than 2 periods or zero volatility |
 | `sortino` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if insufficient data |
 | `calmar` | `Option<f64>` | Calmar ratio (annualised return / max drawdown); `None` if drawdown is zero |
 | `beta` | `Option<f64>` | Beta vs benchmark; `None` if no benchmark provided or insufficient data |
 | `max_drawdown` | `f64` | Maximum drawdown as a positive fraction (e.g., `0.30` = 30%) |
 | `max_drawdown_recovery_periods` | `Option<u64>` | Trading periods to recover from max drawdown; `None` if no recovery in window |
-| `ulcer_index` | `f64` | Ulcer Index — RMS drawdown depth as a percentage (0–100), penalising depth and duration |
+| `ulcer_index` | `f64` | Ulcer Index: RMS drawdown depth as a percentage (0 to 100), which penalises both depth and duration |
 | `information_ratio` | `Option<f64>` | Information ratio vs benchmark; `None` without a benchmark or with insufficient data |
 | `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark; `None` without a benchmark or with insufficient data |
 
@@ -102,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Standalone Functions
 
-The individual metric functions are available in `finance_query::risk` for direct use on raw return series. This example runs as a real test — no network needed:
+The individual metric functions are available in `finance_query::risk` for direct use on raw return series. This example needs no network and runs as a real test:
 
 ```rust capture-output feature=risk covers=finance_query::risk_sharpe,finance_query::risk_sortino,finance_query::risk_parametric_var,finance_query::risk_beta,finance_query::risk_historical_var
 use finance_query::risk::{
@@ -153,34 +152,35 @@ Max drawdown: 0.1039   Beta: 0.0059
 <!-- soothfast:claim finance_query::risk_beta.alloc.allocs <= 0 -->
 <!-- soothfast:claim finance_query::risk_beta.perfcnt.instructions < 410000 -->
 `sharpe_ratio`, `sortino_ratio`, `parametric_var`, and `beta` fold over the
-input slices without copying — zero allocations, and `beta` costs under
-410 thousand CPU instructions.
+input slices without copying, so they make zero allocations, and `beta` costs
+under 410 thousand CPU instructions.
 
 <!-- soothfast:claim finance_query::risk_historical_var.alloc.allocs <= 2 -->
 `historical_var` makes exactly two allocations regardless of input size (the
 sorted working copy and the stable sort's scratch buffer), and its runtime
-grows as O(n log n) — verified by a measured size sweep from 1,000 to
-100,000 returns.
+grows as O(n log n), which a measured size sweep from 1,000 to 100,000
+returns verifies.
 
 ## Metric Definitions
 
-**Value at Risk (VaR)** — the maximum expected loss over one trading day at the given confidence level.
-- *Historical VaR*: computed from the empirical return distribution (no distributional assumption).
-- *Parametric VaR*: assumes normally distributed returns; uses mean and standard deviation.
+Value at Risk (VaR) is the maximum expected loss over one trading day at the given confidence level.
+
+- Historical VaR is computed from the empirical return distribution, with no distributional assumption.
+- Parametric VaR assumes normally distributed returns and uses their mean and standard deviation.
 
 <!-- soothfast:bind finance_query::risk::sharpe_ratio -->
-**Sharpe Ratio** — `(mean_return - rf) / std_dev * sqrt(periods_per_year)`. Higher is better. Penalises all volatility equally.
+The Sharpe ratio is `(mean_return - rf) / std_dev * sqrt(periods_per_year)`. Higher is better, and it penalises all volatility equally.
 <!-- /soothfast:bind -->
 
-**Sortino Ratio** — like Sharpe but only penalises downside (negative) returns. More appropriate for skewed return distributions.
+The Sortino ratio is like Sharpe but penalises only downside (negative) returns, which suits skewed return distributions better.
 
-**Calmar Ratio** — `annualised_return / max_drawdown`. Measures return per unit of drawdown risk.
+The Calmar ratio is `annualised_return / max_drawdown`, the return per unit of drawdown risk.
 
 <!-- soothfast:bind finance_query::risk::beta -->
-**Beta** — covariance of returns with the benchmark divided by the benchmark variance. A beta > 1 indicates the asset amplifies market moves.
+Beta is the covariance of returns with the benchmark divided by the benchmark variance. A beta > 1 means the asset amplifies market moves.
 <!-- /soothfast:bind -->
 
-**Maximum Drawdown** — the largest peak-to-trough decline in the return series, expressed as a positive fraction.
+Maximum drawdown is the largest peak-to-trough decline in the return series, expressed as a positive fraction.
 
 ## Next Steps
 

@@ -5,11 +5,11 @@
     finance-query = { version = "...", features = ["openfigi"] }
     ```
 
-[OpenFIGI](https://www.openfigi.com/api) resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it — the missing step for any dataset that identifies holdings by CUSIP rather than ticker, 13F filings being the obvious case. No API key is required.
+[OpenFIGI](https://www.openfigi.com/api) resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it. Any dataset that identifies holdings by CUSIP instead of ticker needs that step, 13F filings being the obvious case. No API key is required.
 
 ## Where It Lives
 
-`openfigi` is a **crate-level module**, not a routed provider:
+`openfigi` is a crate-level module, not a routed provider:
 
 ```rust no_run feature=openfigi
 use finance_query::openfigi;
@@ -36,12 +36,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly — including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way.
+`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly, including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way.
 
 !!! note "One identifier, many instruments"
-    A CUSIP or ISIN identifies a *security*, which trades on many venues, so resolution returns a **list**. Entries sharing a `composite_figi` are the same security on different venues; `share_class_figi` groups share classes across countries. Filter on `exchange_code == "US"` for the country composite.
+    A CUSIP or ISIN identifies a *security*, which trades on many venues, so resolution returns a list. Entries sharing a `composite_figi` are the same security on different venues; `share_class_figi` groups share classes across countries. Filter on `exchange_code == "US"` for the country composite.
 
-An identifier that is well-formed but matches nothing returns an **empty list**. Only a malformed identifier is an error.
+An identifier that is well-formed but matches nothing returns an empty list. Only a malformed identifier is an error.
 
 ## Resolving Many
 
@@ -65,7 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The result is **positional**: element `i` answers `ids[i]`, with an empty list where nothing matched. The adapter validates that OpenFIGI returned exactly as many results as jobs sent, and errors rather than risk pairing answers to the wrong identifiers.
+The result is positional: element `i` answers `ids[i]`, with an empty list where nothing matched. The adapter validates that OpenFIGI returned exactly as many results as jobs sent, and errors rather than risk pairing answers to the wrong identifiers.
 
 ## Filtering to One Market
 
@@ -106,7 +106,7 @@ A ticker resolves to the instrument that holds it now. For a delisted company wh
 
 ## Rate Limits
 
-Keyless: **25 requests per minute**, 10 identifiers per request. The client paces itself to stay inside that.
+Keyless: 25 requests per minute, 10 identifiers per request. The client paces itself to stay inside that.
 
 A free key from [openfigi.com/api](https://www.openfigi.com/api) raises both limits substantially. Export it and it is picked up automatically, per request, with no other change:
 
@@ -116,5 +116,5 @@ export OPENFIGI_API_KEY="your-key"
 
 ## Next Steps
 
-- [EDGAR](edgar.md) — SEC filings, which identify holdings by CUSIP
-- [Providers Overview](index.md) — the routed providers
+- [EDGAR](edgar.md): SEC filings, which identify holdings by CUSIP
+- [Providers Overview](index.md): the routed providers

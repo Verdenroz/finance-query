@@ -52,7 +52,7 @@ With only `senatetrades` compiled in, `Provider::CongressTrades` serves Senate r
 The browser session is not pooled: each call to `congressional_trades()` launches its own Chromium instance and closes it at the end of that call.
 
 !!! warning "Bounded recency window, not a full historical search"
-    Only the most recent 100 Senator PTR filings are scanned per request. This is a bounded-cost recency window, not an index over the full historical archive. A symbol traded only in an older filing beyond that window won't appear.
+    Only the most recent 100 Senator PTR filings are scanned per request, which bounds the cost of a lookup. A symbol traded only in an older filing won't appear.
 
 !!! warning "Paper filings are silently skipped"
     Only filings submitted through the site's e-filing system render an HTML transaction table. Older ("paper") filings don't, and produce zero matching transactions rather than an error, since this adapter does not OCR them.

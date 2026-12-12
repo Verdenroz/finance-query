@@ -1,7 +1,7 @@
 # DataFrame Support
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — ToDataFrame](https://docs.rs/finance-query/latest/finance_query/derive.ToDataFrame.html)
+    [docs.rs/finance-query: ToDataFrame](https://docs.rs/finance-query/latest/finance_query/derive.ToDataFrame.html)
 
 Finance Query provides optional Polars DataFrame conversion for data analysis workflows.
 
@@ -23,25 +23,25 @@ Finance Query provides optional Polars DataFrame conversion for data analysis wo
 
 ## Overview
 
-The `dataframe` feature enables `.to_dataframe()` methods on many response types, converting them into Polars DataFrames for powerful data manipulation and analysis.
+The `dataframe` feature enables `.to_dataframe()` methods on many response types, which convert them into Polars DataFrames for data manipulation and analysis.
 
-**Supported Types:**
+Supported types:
 
-- **Charts** - `Chart`, `Candle`
-- **Quotes** - `Quote`, market summary quotes, trending quotes
-- **Corporate Events** - `Dividend`, `Split`, `CapitalGain`
-- **Screeners** - Screener results
-- **Search & Lookup** - Search results, lookup results
-- **Options** - Options contracts, options chains
-- **Recommendations** - Recommended symbols
-- **Sector & Industry** - Company lists, ETFs, performance data
-- **News** - News articles
-- **Indicators** - Technical indicators summary
-- **Market Data** - Exchanges, currencies, market hours
+- Charts: `Chart`, `Candle`
+- Quotes: `Quote`, market summary quotes, trending quotes
+- Corporate Events: `Dividend`, `Split`, `CapitalGain`
+- Screeners: Screener results
+- Search & Lookup: Search results, lookup results
+- Options: Options contracts, options chains
+- Recommendations: Recommended symbols
+- Sector & Industry: Company lists, ETFs, performance data
+- News: News articles
+- Indicators: Technical indicators summary
+- Market Data: Exchanges, currencies, market hours
 
-The Polars conversion path is deliberately **outside the measured performance
-gate** — DataFrame construction cost is dominated by Polars itself, not this
-crate.
+The Polars conversion path is deliberately outside the measured performance
+gate, because Polars itself accounts for most of the cost of building a
+DataFrame.
 
 ## Basic Usage
 
@@ -107,7 +107,7 @@ shape: (21, 8)
 └────────────┴────────────┴────────────┴────────────┴───────────┴──────────┴───────────┴───────────┘
 ```
 
-**Chart DataFrame Columns:**
+Chart DataFrame columns:
 
 <!-- soothfast:bind finance_query::Candle -->
 
@@ -155,14 +155,13 @@ shape: (1, 154)
 └────────┴──────────┴────────────┴────────────┴───┴────────────┴───────────┴───────────┴───────────┘
 ```
 
-**Quote DataFrame includes 30+ columns** like:
+A quote DataFrame has 30+ columns, including:
 
 - `symbol`, `short_name`, `exchange`
 - `regular_market_price`, `regular_market_change`, `regular_market_change_percent`
 - `market_cap`, `volume`, `average_volume`
 - `fifty_two_week_high`, `fifty_two_week_low`
 - `pe_ratio`, `eps`, `dividend_yield`
-- And many more...
 
 ### Corporate Events
 
@@ -668,7 +667,7 @@ hand-built or deserialized one keeps whatever keys it holds.
 
 ## Units and Names
 
-**Percent rule.** A field or column whose name contains `percent` or `pct`
+A field or column whose name contains `percent` or `pct`
 holds percent points: `6.34` is 6.34%. A fraction (`0.0634`) never carries
 `percent` or `pct` in its name. JSON and frames agree, because Yahoo's
 fractions are rescaled when the response is parsed. These fields are in
@@ -694,7 +693,7 @@ yields without `percent` in the name (`ytd_return`, `dividend_yield`,
 `one_year_total_return`) are fractions. An ETF holding's `weight` is a
 fraction of net assets.
 
-**Numbers and times.** Volume, open interest and bid/ask sizes are `f64`
+Volume, open interest and bid/ask sizes are `f64`
 everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `qtd_return`, `open_interest`, `strike_price`, `circulating_supply`,
 `max_supply`, `volume_24h` and `volume_all_currencies` as `f64` columns, and
@@ -704,7 +703,7 @@ everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
 resolved when the article is fetched, null when the text is not understood.
 
-**Quote column names.** Frame columns use plain English, and the struct
+Quote frame columns use plain English, and the struct
 fields carry the same names, so the JSON keys are their camelCase forms
 (`averageDailyVolume10d`, `gmtOffsetMs`). This holds for every model: JSON
 field names are camelCase, frame columns are snake_case.
@@ -723,7 +722,7 @@ field names are camelCase, frame columns are snake_case.
 | `sector_disp`, `industry_disp` | `sector_display`, `industry_display` |
 | `volume24_hr` | `volume_24h` |
 
-**Raw statement histories.** `BalanceSheetHistory`, `CashflowStatementHistory`,
+`BalanceSheetHistory`, `CashflowStatementHistory`,
 `IncomeStatementHistory` and their quarterly forms return the same long shape
 as `FinancialStatement`: `date`, `metric` and `value`, with canonical metric
 names such as `total_revenue` and `pretax_income`, sorted by metric then date.

@@ -160,8 +160,8 @@ fn doc_block_line_249() {
             .build()
             .await?;
 
-        // Default: the first call hits the network, every later call is served
-        // from cache for as long as this handle is alive.
+        // Default: the first call hits the network, later calls within 60 seconds
+        // are served from cache.
         let pair = providers.forex("EUR", "USD");
         let _q1 = pair.quote().await?;
         let _q2 = pair.quote().await?; // served from cache

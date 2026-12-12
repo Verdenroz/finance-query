@@ -1,6 +1,6 @@
 # Contributing to FinanceQuery
 
-Thank you for your interest in contributing to FinanceQuery. This document covers everything you need to get started.
+This document covers how to report issues, set up a development environment, and submit changes to FinanceQuery.
 
 ## Table of Contents
 
@@ -20,7 +20,7 @@ Thank you for your interest in contributing to FinanceQuery. This document cover
 
 ## Code of Conduct
 
-This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating you agree to abide by its terms. Report violations to **harveytseng2@gmail.com**.
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating you agree to abide by its terms. Report violations to harveytseng2@gmail.com.
 
 ---
 
@@ -52,19 +52,19 @@ Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose)
 - Your proposed solution and any alternatives you considered.
 - Whether you are willing to implement it (helps prioritize).
 
-For large changes (new providers, new public API surface, architectural shifts), open an issue for discussion before writing code — this avoids wasted effort if the direction does not fit the project.
+For large changes (new providers, new public API surface, architectural shifts), open an issue for discussion before writing code. This avoids wasted effort if the direction does not fit the project.
 
 ---
 
 ## Development Setup
 
-**Prerequisites:**
+Prerequisites:
 
-- Rust stable toolchain — install via [rustup](https://rustup.rs/)
+- Rust stable toolchain, installed via [rustup](https://rustup.rs/)
 - `cargo` (comes with Rust)
 - Docker (optional, for testing the server image)
 
-**Clone and build:**
+Clone and build:
 
 ```bash
 git clone https://github.com/Verdenroz/finance-query.git
@@ -72,7 +72,7 @@ cd finance-query
 cargo build
 ```
 
-**Optional API keys** (set in your shell environment for integration tests):
+Optional API keys (set in your shell environment for integration tests):
 
 | Variable | Provider |
 |----------|---------|
@@ -112,11 +112,11 @@ cargo test --workspace --doc --features finance-query/full  # doctests
 cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings  # CI form of lint
 ```
 
-**Test categories:**
+Test categories:
 
-- **Unit tests** — fast, no network, run by default.
-- **Integration tests** — marked `#[ignore = "requires network access"]`, make real API calls, require provider env vars.
-- **Doctests** — `no_run` examples in the public API; compiled with `--features finance-query/full`.
+- Unit tests are fast, need no network, and run by default.
+- Integration tests are marked `#[ignore = "requires network access"]`, make real API calls, and require provider env vars.
+- Doctests are `no_run` examples in the public API, compiled with `--features finance-query/full`.
 
 All tests must pass before a PR is merged.
 
@@ -126,9 +126,9 @@ All tests must pass before a PR is merged.
 
 Developer experience and maintainability are the two goals every change is weighed against. When they conflict, these rules decide, in order:
 
-1. **The user-facing API comes first.** Users depend on `finance-query` alone. Paths, feature flags and behavior stay stable within a major version, and internal crates are never part of the public surface.
-2. **Everyday changes stay simple.** Adding a field, a provider, or a feature should touch as few files as it does today. A change that makes this harder needs a measured benefit to justify it.
-3. **Claimed gains are measured.** Compile-time, performance, and maintainability improvements are backed by numbers (`cargo build --timings`, soothfast claims and gates), not estimates.
+1. The user-facing API comes first. Users depend on `finance-query` alone. Paths, feature flags and behavior stay stable within a major version, and internal crates are never part of the public surface.
+2. Everyday changes stay simple. Adding a field, a provider, or a feature should touch as few files as it does today. A change that makes this harder needs a measured benefit to justify it.
+3. Claimed gains are measured. Compile-time, performance, and maintainability improvements are backed by numbers (`cargo build --timings`, soothfast claims and gates).
 
 ---
 
@@ -138,14 +138,14 @@ Developer experience and maintainability are the two goals every change is weigh
 - Run `cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings`. All warnings are errors in CI. The `prek` pre-push hook runs a narrower `cargo clippy --workspace` with no features, so passing it does not mean CI passes.
 - Public API items must have doc comments (`///`). See existing items for tone and style.
 - Every `rust` code block in `docs/library/*.md` is compiled by a generated test in `tests/soothfast_docs/`. After editing Rust blocks, run `cargo soothfast docs gen-tests -p finance-query`.
-- No `unwrap()` or `expect()` in library code outside of tests — use `?` and `FinanceError`.
+- No `unwrap()` or `expect()` in library code outside of tests; use `?` and `FinanceError`.
 - Prefer small, focused commits. One logical change per commit.
 
 ---
 
 ## Submitting a Pull Request
 
-1. **Fork** the repository and create a branch from `master`:
+1. Fork the repository and create a branch from `master`:
    ```bash
    git checkout -b feat/my-feature
    ```
