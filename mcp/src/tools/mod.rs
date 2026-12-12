@@ -240,7 +240,7 @@ pub struct CustomScreenerParams {
     /// industry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).
     /// Call screener_fields for every valid field, unit and value. Omitted = match all.
     pub filter: Option<serde_json::Value>,
-    /// Comma-separated result fields to include: rows, total, offset, size, skipped, pageInfo
+    /// Comma-separated result fields to include: rows, total, offset, size, skipped
     pub fields: Option<String>,
 }
 
