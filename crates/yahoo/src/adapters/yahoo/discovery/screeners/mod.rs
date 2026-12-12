@@ -40,5 +40,9 @@ pub(crate) async fn fetch_wire(
 ) -> Result<Vec<ScreenerQuote>> {
     let body = client.custom_screener_raw(query).await?;
     let page = decode::decode_page::<EquityField>(body, &[])?;
-    Ok(page.rows.into_iter().map(|row| row.quote).collect())
+    Ok(page
+        .rows
+        .into_iter()
+        .map(|row| row.quote().clone())
+        .collect())
 }

@@ -1,7 +1,7 @@
 //! Pages of custom screener results.
 
-use super::categories::EquitySector;
-use super::fields::{EquityField, ScreenerField};
+use super::categories::{ScreenerCategoryField, parse_value};
+use super::fields::ScreenerField;
 use super::query::ScreenerQuery;
 use super::quote::ScreenerQuote;
 use crate::models::quote::FormattedValue;
@@ -17,19 +17,31 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "camelCase", bound(serialize = "", deserialize = ""))]
 #[non_exhaustive]
 pub struct ScreenerRow<F: ScreenerField> {
-    /// Quote fields every screener row carries.
-    pub quote: ScreenerQuote,
-    /// Requested columns by wire name; a column Yahoo had no value for is absent.
+    quote: ScreenerQuote,
     #[serde(default)]
-    pub values: BTreeMap<String, FormattedValue<f64>>,
-    /// Categorical fields of the row by wire name, such as `sector`.
+    values: BTreeMap<String, FormattedValue<f64>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub categories: BTreeMap<String, String>,
+    categories: BTreeMap<String, String>,
     #[serde(skip)]
     marker: std::marker::PhantomData<F>,
 }
 
 impl<F: ScreenerField> ScreenerRow<F> {
+    /// Quote fields every screener row carries.
+    pub fn quote(&self) -> &ScreenerQuote {
+        &self.quote
+    }
+
+    /// Requested columns by wire name; a column Yahoo had no value for is absent.
+    pub fn values(&self) -> &BTreeMap<String, FormattedValue<f64>> {
+        &self.values
+    }
+
+    /// Categorical fields of the row by wire name, such as `sector`.
+    pub fn categories(&self) -> &BTreeMap<String, String> {
+        &self.categories
+    }
+
     /// Raw value of a requested column, or `None` when the row has none.
     pub fn get(&self, field: F) -> Option<f64> {
         self.values.get(field.name()).and_then(|v| v.raw)
@@ -39,12 +51,18 @@ impl<F: ScreenerField> ScreenerRow<F> {
     pub fn formatted(&self, field: F) -> Option<&str> {
         self.values.get(field.name()).and_then(|v| v.fmt.as_deref())
     }
-}
 
-impl ScreenerRow<EquityField> {
-    /// Sector of the company, when Yahoo reported one.
-    pub fn category(&self, _field: EquitySector) -> Option<&str> {
-        self.categories.get("sector").map(String::as_str)
+    /// Value of a categorical field, such as `row.category(EquitySector)`.
+    ///
+    /// `None` when Yahoo reported no value, or one this library has no variant for;
+    /// [`category_str`](Self::category_str) returns the raw string.
+    pub fn category<C: ScreenerCategoryField<Field = F>>(&self, field: C) -> Option<C::Value> {
+        parse_value(self.category_str(field)?)
+    }
+
+    /// Raw string Yahoo reported for a categorical field.
+    pub fn category_str<C: ScreenerCategoryField<Field = F>>(&self, _field: C) -> Option<&str> {
+        self.categories.get(C::NAME).map(String::as_str)
     }
 }
 

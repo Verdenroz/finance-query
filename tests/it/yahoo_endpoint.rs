@@ -259,7 +259,7 @@ async fn custom_screener_returns_requested_columns_from_a_mock() {
         .scope(finance::custom_screener(query))
         .await
         .unwrap();
-    assert_eq!(page.rows[0].quote.symbol, "AAPL");
+    assert_eq!(page.rows[0].quote().symbol, "AAPL");
     assert_eq!(
         page.rows[0].get(EquityField::ReturnOnEquity),
         Some(142.2567)

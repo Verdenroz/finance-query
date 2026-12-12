@@ -212,7 +212,12 @@ fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<Scr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::models::discovery::screeners::{EquityField, FundField};
+    use finance_query_base::models::discovery::screeners::{
+        EquityExchange, EquityField, EquityIndustry, EquityPeerGroup, EquityRegion, EquitySector,
+        FundCategory, FundExchange, FundField,
+    };
+    use finance_query_types::constants::exchange_codes::ExchangeCode;
+    use finance_query_types::constants::sectors::Sector;
     use serde_json::json;
 
     const EQUITY: &str =
@@ -229,7 +234,7 @@ mod tests {
         let page = decode_page(equity_fixture(), &[EquityField::ReturnOnEquity]).unwrap();
         assert_eq!(page.rows.len(), 5);
         let apple = &page.rows[0];
-        assert_eq!(apple.quote.symbol, "AAPL");
+        assert_eq!(apple.quote().symbol, "AAPL");
         assert_eq!(apple.get(EquityField::ReturnOnEquity), Some(142.2567));
         assert_eq!(
             apple.formatted(EquityField::ReturnOnEquity),
@@ -240,7 +245,7 @@ mod tests {
     #[test]
     fn columns_not_requested_stay_out_of_values() {
         let page = decode_page(equity_fixture(), &[EquityField::ReturnOnEquity]).unwrap();
-        assert_eq!(page.rows[0].values.len(), 1);
+        assert_eq!(page.rows[0].values().len(), 1);
         assert_eq!(page.rows[0].get(EquityField::Beta), None);
     }
 
@@ -256,20 +261,65 @@ mod tests {
     fn quote_fields_and_sector_are_mapped() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         let apple = &page.rows[0];
-        assert_eq!(apple.quote.short_name, "Apple Inc.");
-        assert!(apple.quote.market_cap.as_ref().and_then(|v| v.raw).unwrap() > 1_000_000_000_000);
+        assert_eq!(apple.quote().short_name, "Apple Inc.");
         assert!(
             apple
-                .quote
+                .quote()
+                .market_cap
+                .as_ref()
+                .and_then(|v| v.raw)
+                .unwrap()
+                > 1_000_000_000_000
+        );
+        assert!(
+            apple
+                .quote()
                 .trailing_pe
                 .as_ref()
                 .and_then(|v| v.raw)
                 .is_some()
         );
         assert_eq!(
-            apple.category(finance_query_base::models::discovery::screeners::EquitySector),
+            apple.category_str(finance_query_base::models::discovery::screeners::EquitySector),
             Some("Technology")
         );
+    }
+
+    #[test]
+    fn every_equity_category_is_typed() {
+        let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
+        for row in &page.rows {
+            assert!(row.category(EquitySector).is_some());
+            assert!(row.category(EquityRegion).is_some());
+            assert!(row.category(EquityIndustry).is_some());
+            assert!(row.category(EquityExchange).is_some());
+            assert_eq!(
+                row.category(EquityPeerGroup).is_some(),
+                row.category_str(EquityPeerGroup).is_some()
+            );
+        }
+        assert_eq!(
+            page.rows[0].category(EquitySector),
+            Some(Sector::Technology)
+        );
+        assert_eq!(
+            page.rows[0].category(EquityExchange),
+            Some(ExchangeCode::Nms)
+        );
+    }
+
+    #[test]
+    fn every_fund_category_is_typed() {
+        let body: Value = serde_json::from_str(FUND).unwrap();
+        let page = decode_page::<FundField>(body, &[]).unwrap();
+        for row in &page.rows {
+            assert!(
+                row.category(FundCategory).is_some(),
+                "{:?}",
+                row.category_str(FundCategory)
+            );
+            assert!(row.category(FundExchange).is_some());
+        }
     }
 
     #[test]
@@ -303,8 +353,8 @@ mod tests {
             {"ticker": "ABC", "companyName": null, "exchange": null}
         ]}], "error": null}});
         let page = decode_page::<EquityField>(body, &[]).unwrap();
-        assert_eq!(page.rows[0].quote.short_name, "ABC");
-        assert_eq!(page.rows[0].quote.exchange, "");
+        assert_eq!(page.rows[0].quote().short_name, "ABC");
+        assert_eq!(page.rows[0].quote().exchange, "");
     }
 
     #[test]
@@ -355,7 +405,7 @@ mod tests {
             page.rows[3].get(FundField::MinInitialInvestment),
             Some(5000.0)
         );
-        assert_eq!(page.rows[0].quote.exchange, "NAS");
+        assert_eq!(page.rows[0].quote().exchange, "NAS");
     }
 
     #[test]

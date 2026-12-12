@@ -96,7 +96,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for row in &page.rows {
         println!(
             "{}: ROE {:?}",
-            row.quote.symbol,
+            row.quote().symbol,
             row.get(EquityField::ReturnOnEquity)
         );
     }
@@ -105,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Repeated `.filter` calls combine with AND. Each row carries the usual `quote` plus the requested `columns` in `row.values`, read with `row.get(field)` or `row.formatted(field)`.
+Repeated `.filter` calls combine with AND. Each row carries the usual `quote` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
 
 ### Conditions
 
@@ -193,7 +193,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let page = finance::custom_screener(query).await?;
     for row in &page.rows {
-        println!("{}: {:?}", row.quote.symbol, row.get(FundField::RiskRating));
+        println!("{}: {:?}", row.quote().symbol, row.get(FundField::RiskRating));
     }
     Ok(())
 }

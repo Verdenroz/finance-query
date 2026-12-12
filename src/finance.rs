@@ -195,7 +195,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 ///
 /// let page = finance::custom_screener(query).await?;
 /// for row in &page.rows {
-///     println!("{}: ROE {:?}", row.quote.symbol, row.get(EquityField::ReturnOnEquity));
+///     println!("{}: ROE {:?}", row.quote().symbol, row.get(EquityField::ReturnOnEquity));
 /// }
 /// # Ok(())
 /// # }

@@ -1,6 +1,6 @@
 //! Categorical screener fields, each filtered by values of its own type.
 
-use super::fields::{EquityField, FundField};
+use super::fields::{EquityField, FundField, ScreenerField};
 use super::filter::ScreenerFilter;
 use super::info::ScreenerFieldInfo;
 use super::values::{ScreenerFundCategory, ScreenerPeerGroup};
@@ -105,6 +105,22 @@ pub trait ScreenerCategory:
     fn describe() -> Vec<ScreenerFieldInfo>;
 }
 
+/// A categorical field of one screener, such as [`EquitySector`].
+///
+/// Sealed: only the unit structs of this module implement it. Pass one to
+/// [`ScreenerRow::category`](super::results::ScreenerRow::category) to read the row's value.
+pub trait ScreenerCategoryField: super::sealed::Sealed + Copy {
+    /// The numeric field set the screener belongs to.
+    type Field: ScreenerField;
+
+    /// The type of value the field holds.
+    type Value: ScreenerValue;
+
+    /// Wire name of the field.
+    #[doc(hidden)]
+    const NAME: &'static str;
+}
+
 fn decode_values<V: ScreenerValue>(
     field: &str,
     operator: &str,
@@ -162,6 +178,14 @@ macro_rules! screener_categories {
             /// Matches a value of its own type only; values of other fields do not compile.
             #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
             pub struct $unit;
+
+            impl super::sealed::Sealed for $unit {}
+
+            impl ScreenerCategoryField for $unit {
+                type Field = $fields;
+                type Value = $value;
+                const NAME: &'static str = $name;
+            }
 
             impl $unit {
                 /// Matches records whose field equals `value`.

@@ -453,9 +453,9 @@ pub use models::discovery::screeners::{
     CustomScreenerResults, EquityCategoryCondition, EquityExchange, EquityField, EquityFilter,
     EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector, FundCategory,
     FundCategoryCondition, FundExchange, FundField, FundFilter, FundScreenerQuery,
-    ScreenerCategory, ScreenerComparison, ScreenerField, ScreenerFieldInfo, ScreenerFieldKind,
-    ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery, ScreenerQuoteType,
-    ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
+    ScreenerCategory, ScreenerCategoryField, ScreenerComparison, ScreenerField, ScreenerFieldInfo,
+    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery,
+    ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
 };
 
 // ============================================================================

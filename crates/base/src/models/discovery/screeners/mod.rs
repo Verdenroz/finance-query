@@ -25,7 +25,7 @@ mod tests;
 pub use categories::{
     EquityCategoryCondition, EquityExchange, EquityIndustry, EquityPeerGroup, EquityRegion,
     EquitySector, FundCategory, FundCategoryCondition, FundExchange, ScreenerCategory,
-    ScreenerValue,
+    ScreenerCategoryField, ScreenerValue,
 };
 pub use fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
 pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter};

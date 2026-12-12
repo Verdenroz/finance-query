@@ -49,7 +49,7 @@ fn doc_block_line_79() {
         for row in &page.rows {
             println!(
                 "{}: ROE {:?}",
-                row.quote.symbol,
+                row.quote().symbol,
                 row.get(EquityField::ReturnOnEquity)
             );
         }
@@ -114,7 +114,7 @@ fn doc_block_line_183() {
 
         let page = finance::custom_screener(query).await?;
         for row in &page.rows {
-            println!("{}: {:?}", row.quote.symbol, row.get(FundField::RiskRating));
+            println!("{}: {:?}", row.quote().symbol, row.get(FundField::RiskRating));
         }
         Ok(())
     }

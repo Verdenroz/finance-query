@@ -100,10 +100,10 @@ async fn category_matches<F: CustomScreenerField>(
         assert!(!p.rows.is_empty(), "{label} {mode}: no rows");
         for row in &p.rows {
             assert!(
-                matches(&row.categories, key, want),
+                matches(row.categories(), key, want),
                 "{label} {mode}: {} has {:?}, want one of {want:?}",
-                row.quote.symbol,
-                row.categories.get(key)
+                row.quote().symbol,
+                row.categories().get(key)
             );
         }
     }
@@ -215,8 +215,9 @@ async fn a_nested_tree_returns_only_rows_that_satisfy_it() {
     for row in &p.rows {
         let cap = row.get(EquityField::MarketCap).unwrap();
         let sector = row.category(EquitySector).unwrap();
-        let ok = (sector == "Technology" && cap > 1e11) || (sector == "Energy" && cap > 5e10);
-        assert!(ok, "{} {sector} {cap}", row.quote.symbol);
+        let ok = (sector == Sector::Technology && cap > 1e11)
+            || (sector == Sector::Energy && cap > 5e10);
+        assert!(ok, "{} {sector:?} {cap}", row.quote().symbol);
     }
 }
 
@@ -233,7 +234,7 @@ async fn percent_fields_filter_in_percent_points() {
     assert!(!p.rows.is_empty());
     for row in &p.rows {
         let yld = row.get(EquityField::ForwardDividendYield).unwrap();
-        assert!(yld > 3.0, "{} yields {yld}", row.quote.symbol);
+        assert!(yld > 3.0, "{} yields {yld}", row.quote().symbol);
     }
 }
 
@@ -284,8 +285,13 @@ async fn page_after_returns_a_disjoint_consistent_next_page() {
     assert_eq!(second.skipped, 0);
     assert_eq!(second.offset, 10);
     assert!(second.total.abs_diff(first.total) <= first.total / 100);
-    let seen: std::collections::HashSet<_> = first.rows.iter().map(|r| &r.quote.symbol).collect();
-    assert!(second.rows.iter().all(|r| !seen.contains(&r.quote.symbol)));
+    let seen: std::collections::HashSet<_> = first.rows.iter().map(|r| &r.quote().symbol).collect();
+    assert!(
+        second
+            .rows
+            .iter()
+            .all(|r| !seen.contains(&r.quote().symbol))
+    );
 }
 
 #[tokio::test]
@@ -367,7 +373,7 @@ async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>, req
     let rows = page(fresh().size(250).unwrap()).await.rows;
     let mut seen = std::collections::BTreeMap::<String, usize>::new();
     let mut failures = Vec::new();
-    for (name, value) in rows.iter().flat_map(|r| r.categories.iter()) {
+    for (name, value) in rows.iter().flat_map(|r| r.categories().iter()) {
         let filter: Result<ScreenerFilter<F>, _> =
             serde_json::from_value(serde_json::json!({"field": name, "op": "is", "value": value}));
         let Ok(filter) = filter else { continue };
