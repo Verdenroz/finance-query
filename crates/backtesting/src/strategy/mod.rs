@@ -375,8 +375,8 @@ pub trait Strategy: Send + Sync {
     ///
     /// The engine resamples candles to each unique interval, computes the
     /// listed indicators on the resampled data, and stores stretched
-    /// (base-timeframe-length) arrays in `StrategyContext::indicators` under
-    /// the `htf_key` names. Strategies built with [`StrategyBuilder`] implement
+    /// (base-timeframe-length) arrays under the `htf_key` names, read with
+    /// `ctx.indicator(key)`. Strategies built with [`StrategyBuilder`] implement
     /// this automatically; raw [`Strategy`] implementations that use HTF
     /// conditions should override this to avoid the O(n²) dynamic fallback.
     ///

@@ -663,7 +663,7 @@ type GqlCustomScreenerResults {
 	"""
 	size: Int!
 	"""
-	Records dropped because they carried no symbol.
+	Records dropped because they carried no symbol or failed to decode.
 	"""
 	skipped: Int!
 }

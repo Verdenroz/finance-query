@@ -517,7 +517,7 @@ mod tests {
         assert!(!Provider::VARIANTS.contains(&custom.frame_value()));
     }
 
-    /// Companion to `tests/provider_wire_format.rs`, which can only name the
+    /// Companion to `tests/it/provider_wire_format.rs`, which can only name the
     /// variants it hard-codes. The match has no wildcard, so a new variant fails
     /// to compile until it is pinned here.
     fn id_for(provider: Provider) -> &'static str {

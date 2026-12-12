@@ -1013,13 +1013,32 @@ impl DiscoveryProvider for YahooProvider {
 
     /// Derived from Yahoo's custom equity screener. Sector, industry, beta,
     /// country, and actively-trading status stay unset: Yahoo's screener
-    /// response carries none of them as a result column.
+    /// response carries none of them as a result column. A country must be a
+    /// supported region code; `actively_trading`, `is_etf` and `is_fund` have
+    /// no Yahoo filter, so setting one falls through to the next provider.
     async fn fetch_screener(
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
         use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
         use finance_query_base::models::discovery::screeners::EquityField;
+
+        let region = filters
+            .country
+            .as_deref()
+            .map(|country| {
+                country
+                    .parse::<finance_query_types::constants::Region>()
+                    .map(String::from)
+                    .map_err(|_| self.not_supported(Operation::Screener))
+            })
+            .transpose()?;
+        if filters.actively_trading.is_some()
+            || filters.is_etf.is_some()
+            || filters.is_fund.is_some()
+        {
+            return Err(self.not_supported(Operation::Screener));
+        }
 
         let strings = [
             (
@@ -1030,6 +1049,7 @@ impl DiscoveryProvider for YahooProvider {
             ),
             ("industry", filters.industry.clone()),
             ("exchange", filters.exchange.clone()),
+            ("region", region),
         ]
         .into_iter()
         .filter_map(|(key, value)| value.map(|value| (key, value)));

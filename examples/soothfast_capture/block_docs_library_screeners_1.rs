@@ -8,5 +8,5 @@ pub fn main() {
     let filter = ScreenerFilter::any([value_stock, income_stock]);
 
     let query = EquityScreenerQuery::new().filter(filter);
-    println!("{}", serde_json::to_string(&query.conditions()).unwrap());
+    println!("{}", serde_json::to_string(&query.get_filter()).unwrap());
 }

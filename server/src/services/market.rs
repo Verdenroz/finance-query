@@ -121,8 +121,8 @@ pub async fn get_screener(
         "screener",
         &[
             screener.as_str(),
-            &options.count.to_string(),
-            &options.offset.to_string(),
+            &options.get_count().to_string(),
+            &options.get_offset().to_string(),
         ],
     );
 
