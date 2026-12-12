@@ -30,7 +30,7 @@ pub struct SummaryProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full_time_employees: Option<i64>,
 
-    /// Industry name (legacy)
+    /// Industry name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industry: Option<String>,
 
@@ -59,7 +59,7 @@ pub struct SummaryProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
 
-    /// Sector name (legacy)
+    /// Sector name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sector: Option<String>,
 

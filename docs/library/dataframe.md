@@ -15,9 +15,10 @@ Finance Query provides optional Polars DataFrame conversion for data analysis wo
     ```
 
     The `finance_query::polars` re-export exists so type names in public
-    signatures resolve to the same version. It enables only `lazy`,
-    `polars-ops`, `fmt`, `dtype-struct` and `dtype-categorical`, so add `polars` yourself for the
-    features your code needs. Cargo unifies the two into one build. Drop
+    signatures resolve to the same version. It enables `lazy`, `polars-ops`,
+    `fmt`, `dtype-struct`, `dtype-datetime`, `dtype-date`, `dtype-categorical`,
+    `dtype-u8`, `timezones` and `streaming`, so add `polars` yourself for the
+    other features your code needs. Cargo unifies the two into one build. Drop
     `csv`, `parquet`, `json` and `rolling_window` from the line above if you
     don't use them.
 

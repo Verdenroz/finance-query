@@ -137,10 +137,10 @@ pub mod fred {
     //! FRED economic data API (requires `fred` feature).
     //!
     //! Access 800k+ macroeconomic time series and US Treasury yield curve data.
-    pub use crate::models::economic::{MacroObservation, MacroSeries, TreasuryYield};
+    pub use crate::models::economic::{MacroSeries, TreasuryYield};
     pub use finance_query_base::support::singleton::InitOptions;
     pub use finance_query_fred::adapters::fred::{
-        ReleaseDate, init, init_with, release_dates, series, treasury_yields,
+        init, init_with, release_dates, series, treasury_yields,
     };
 }
 
@@ -152,8 +152,6 @@ pub mod coingecko {
     //! [`Market::crypto_trending`](crate::domains::Market::crypto_trending) and
     //! [`crypto_global`](crate::domains::Market::crypto_global) reach the same
     //! data through provider routing when other CRYPTO providers are configured.
-    pub use crate::models::crypto::{GlobalCryptoStats, TrendingCoin};
-    pub use crate::models::discovery::reference::SymbolMatch;
     pub use finance_query_coingecko::adapters::coingecko::{
         CoinQuote, coin, coins, fetch_crypto_global_response as global,
         fetch_crypto_trending_response as trending, fetch_symbol_search_response as search,
@@ -167,7 +165,6 @@ pub mod gdelt {
     //! Keyless shortcut for callers that want GDELT specifically;
     //! [`Ticker::news`](crate::Ticker::news) reaches the same data through
     //! `Capability::CORPORATE` when GDELT is routed.
-    pub use crate::models::corporate::news::News;
     pub use finance_query_gdelt::adapters::gdelt::fetch_news_response as news;
 }
 
@@ -178,7 +175,6 @@ pub mod cftc {
     //! Keyless shortcut;
     //! [`FuturesContract::commitments_of_traders`](crate::FuturesContract::commitments_of_traders)
     //! reaches the same data through `Capability::FUTURES` when CFTC is routed.
-    pub use crate::models::futures::cot::{CommitmentsOfTraders, CotObservation};
     pub use finance_query_cftc::adapters::cftc::fetch_commitments_of_traders_response as commitments_of_traders;
 }
 
@@ -240,9 +236,7 @@ pub mod defillama {
     //! # }
     //! ```
 
-    pub use crate::models::crypto::defi::{
-        ChainAllocation, ChainTvl, ProtocolTvl, StablecoinSupply, TvlPoint,
-    };
+    pub use crate::models::crypto::defi::{ChainAllocation, ChainTvl, StablecoinSupply};
     pub use finance_query_defillama::adapters::defillama::api::{chains, stablecoins};
 }
 
@@ -495,8 +489,9 @@ pub use finance_query_base::prelude;
 /// The polars version used in this crate's public signatures.
 ///
 /// Use it to name polars types in code that touches this crate's signatures.
-/// It enables only `lazy`, `polars-ops`, `fmt` and `dtype-struct`, so add
-/// `polars` with `default-features = false` and the features you need
+/// It enables `lazy`, `polars-ops`, `fmt`, `dtype-struct`, `dtype-datetime`,
+/// `dtype-date`, `dtype-categorical`, `dtype-u8`, `timezones` and `streaming`,
+/// so add `polars` with `default-features = false` and the features you need
 /// (for example `csv` or `parquet`) to your own dependencies. polars is
 /// bumped only in a semver-major release of finance-query.
 #[cfg(feature = "dataframe")]

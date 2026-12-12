@@ -29,4 +29,4 @@ pub use news::{NewsStream, NewsStreamBuilder};
 pub use options::{Greeks, OptionContractUpdate};
 #[cfg(feature = "massive")]
 pub use trades::TradeTick;
-pub use update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
+pub use update::{MarketHoursType, OptionType, PriceUpdate};

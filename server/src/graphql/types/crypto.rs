@@ -26,7 +26,7 @@ pub struct GqlCoinQuote {
     pub market_cap_rank: Option<u32>,
 }
 
-/// Mirrors `finance_query::coingecko::TrendingCoin`.
+/// Mirrors `finance_query::TrendingCoin`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -39,7 +39,7 @@ pub struct GqlTrendingCoin {
     pub score: Option<u32>,
 }
 
-/// Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
+/// Mirrors `finance_query::SymbolMatch` — the provider-neutral
 /// discovery shape, here populated from CoinGecko's coin universe.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
@@ -59,7 +59,7 @@ pub struct GqlSymbolMatch {
     pub delisted_date: Option<String>,
 }
 
-/// Mirrors `finance_query::coingecko::GlobalCryptoStats`.
+/// Mirrors `finance_query::GlobalCryptoStats`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]

@@ -356,8 +356,9 @@ pub mod prelude {
 /// The polars version used in this crate's public signatures.
 ///
 /// Use it to name polars types in code that touches this crate's signatures.
-/// It enables only `lazy`, `polars-ops`, `fmt` and `dtype-struct`, so add
-/// `polars` with `default-features = false` and the features you need
+/// It enables `lazy`, `polars-ops`, `fmt`, `dtype-struct`, `dtype-datetime`,
+/// `dtype-date`, `dtype-categorical`, `dtype-u8`, `timezones` and `streaming`,
+/// so add `polars` with `default-features = false` and the features you need
 /// (for example `csv` or `parquet`) to your own dependencies. polars is
 /// bumped only in a semver-major release of finance-query.
 #[cfg(feature = "dataframe")]

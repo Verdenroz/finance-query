@@ -49,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `fetch_crypto_quote` reports `NotSupported`, so a `CRYPTO` route that includes DefiLlama should also include an exchange or aggregator for `quote()` to resolve:
     `.route(Capability::CRYPTO, [Provider::DefiLlama, Provider::CoinGecko])`
 
-<!-- soothfast:bind finance_query::defillama::ProtocolTvl -->
+<!-- soothfast:bind finance_query::ProtocolTvl -->
 ### Per-chain allocations
 
 DefiLlama's `currentChainTvls` mixes genuine chain keys (`"Ethereum"`) with breakdown keys of the *same* capital (`"Ethereum-borrowed"`, `"pool2"`, `"staking"`). Summing everything would double-count, so `tvl_by_chain` keeps only keys naming a chain the protocol reports, sorted largest first.

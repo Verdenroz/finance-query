@@ -111,7 +111,7 @@ Common FRED series IDs:
 
 <!-- /soothfast:bind -->
 
-<!-- soothfast:bind finance_query::fred::MacroObservation -->
+<!-- soothfast:bind finance_query::MacroObservation -->
 
 `MacroObservation` fields:
 
