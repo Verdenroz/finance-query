@@ -38,7 +38,9 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 <!-- /soothfast:bind -->
 
-`AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and `Server` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
+`AuthenticationFailed`, `NotEntitled`, `SymbolNotFound`, `RateLimited`, `ResponseStructure`, `Timeout` and `Server` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
+
+Every variant with named fields is `#[non_exhaustive]`, so fields can be added in a minor release. Build one with its constructor, the variant name in snake_case, such as `FinanceError::symbol_not_found(symbol, context)` or `FinanceError::invalid_parameter(param, reason)`; the `Provider` variant's constructor is `provider_error`. A pattern on one of these variants needs `..`.
 
 ## Checking Error Types
 
@@ -48,10 +50,7 @@ Match on the variant to react to specific failures. This example runs as a real 
 use finance_query::FinanceError;
 use std::time::Duration;
 
-let error = FinanceError::RateLimited {
-    provider: None,
-    retry_after: Some(Duration::from_secs(2)),
-};
+let error = FinanceError::rate_limited(Some(Duration::from_secs(2)));
 
 match &error {
     FinanceError::RateLimited { retry_after, .. } => {
@@ -70,7 +69,7 @@ match &error {
 
 ## Inspecting the Source
 
-`Http` and `Json` box the underlying error so the HTTP client's and JSON parser's types never appear in the public API. Walk `source()` or downcast when you need them:
+`Http` and `Json` box the underlying error. Walk `source()` or downcast when you need it:
 
 ```rust no_run
 use finance_query::FinanceError;
@@ -101,10 +100,7 @@ fn retry_delay(error: &FinanceError) -> std::time::Duration {
     std::time::Duration::from_secs(base)
 }
 
-let rate_limited = FinanceError::RateLimited {
-    provider: None,
-    retry_after: Some(std::time::Duration::from_secs(10)),
-};
+let rate_limited = FinanceError::rate_limited(Some(std::time::Duration::from_secs(10)));
 println!("attempt 1 retriable: {}", should_retry(&rate_limited, 1));
 println!("attempt 4 retriable: {}", should_retry(&rate_limited, 4)); // give up after 3 attempts
 println!("retry delay: {:?}", retry_delay(&rate_limited));
@@ -135,10 +131,7 @@ a `match` on it needs a wildcard arm.
 ```rust capture-output covers=finance_query::error::ErrorCategory
 use finance_query::{ErrorCategory, FinanceError};
 
-let error = FinanceError::RateLimited {
-    provider: None,
-    retry_after: None,
-};
+let error = FinanceError::rate_limited(None);
 
 let log_line = match error.category() {
     ErrorCategory::Auth => "warn: auth failure",
@@ -169,15 +162,12 @@ Enrich errors with symbol and context using the fluent API:
 ```rust capture-output
 use finance_query::FinanceError;
 
-let error = FinanceError::SymbolNotFound {
-    symbol: None,
-    context: String::new(),
-}
-.with_symbol("AAPL")
-.with_context("from batch quote fetch");
+let error = FinanceError::symbol_not_found(None, "")
+    .with_symbol("AAPL")
+    .with_context("from batch quote fetch");
 
 match &error {
-    FinanceError::SymbolNotFound { symbol, context } => {
+    FinanceError::SymbolNotFound { symbol, context, .. } => {
         println!("symbol: {:?}", symbol);
         println!("context: {}", context);
         assert_eq!(symbol.as_deref(), Some("AAPL"));
@@ -227,11 +217,7 @@ When using multiple providers, `NotSupported` and `NoProviderAvailable` help dia
 ```rust
 use finance_query::{FinanceError, Operation, Provider};
 
-let error = FinanceError::NotSupported {
-    provider: Provider::Yahoo,
-    operation: Operation::Quote,
-    candidates: Vec::new(),
-};
+let error = FinanceError::not_supported(Provider::Yahoo, Operation::Quote, Vec::new());
 
 match &error {
     FinanceError::NotSupported { provider, operation, .. } => {
