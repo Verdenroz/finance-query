@@ -32,7 +32,7 @@ pub async fn fetch_custom<F: WireField>(
     let body = client
         .custom_screener_raw(&WireQuery::from_query(query)?)
         .await?;
-    decode::decode_page(body, query.requested_columns())
+    decode::decode_page(body, query.get_columns())
 }
 
 pub(crate) async fn fetch_wire(

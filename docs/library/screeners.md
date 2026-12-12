@@ -135,7 +135,7 @@ let income_stock = EquityField::ForwardDividendYield.gt(3.0);
 let filter = ScreenerFilter::any([value_stock, income_stock]);
 
 let query = EquityScreenerQuery::new().filter(filter);
-println!("{}", serde_json::to_string(&query.conditions()).unwrap());
+println!("{}", serde_json::to_string(&query.get_filter()).unwrap());
 ```
 
 ```text soothfast-output
@@ -255,7 +255,7 @@ let query = EquityScreenerQuery::new()
 The rest of the screener API changed with it:
 
 - `finance::screener(screener, count)` is `finance::screener(screener, &ScreenerOptions)`, and `ScreenerResults::screener_type` is `ScreenerResults::screener`, a `Screener`.
-- `ScreenerQuery` fields are private. Read them with `page_size`, `page_offset`, `sort_field`, `sort_order`, `requested_columns` and `conditions`. `size` returns a `Result`.
+- `ScreenerQuery` fields are private. Read them with `get_size`, `get_offset`, `get_sort_field`, `get_sort_order`, `get_columns` and `get_filter`. `size` returns a `Result`.
 - `ScreenerRow` fields are private. Use `quote()`, `values()`, `categories()` and the typed `category(EquitySector)`.
 - `Screener::parse` and `Screener::valid_types` are gone. Use `str::parse` and `Screener::all`.
 - `ScreenerFilters` and `ScreenerMatch`, the routed screen types, are `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a `Sector`.

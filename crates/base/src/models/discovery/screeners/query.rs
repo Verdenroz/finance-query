@@ -198,32 +198,32 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     }
 
     /// Rows per page.
-    pub fn page_size(&self) -> u32 {
+    pub fn get_size(&self) -> u32 {
         self.size
     }
 
     /// Index of the first row.
-    pub fn page_offset(&self) -> u32 {
+    pub fn get_offset(&self) -> u32 {
         self.offset
     }
 
     /// Field rows are sorted by.
-    pub fn sort_field(&self) -> F {
+    pub fn get_sort_field(&self) -> F {
         self.sort_field
     }
 
     /// Direction rows are sorted in.
-    pub fn sort_order(&self) -> SortOrder {
+    pub fn get_sort_order(&self) -> SortOrder {
         self.sort_order
     }
 
     /// Fields returned for every row, beyond the quote.
-    pub fn requested_columns(&self) -> &[F] {
+    pub fn get_columns(&self) -> &[F] {
         &self.columns
     }
 
     /// Conditions every row must satisfy.
-    pub fn conditions(&self) -> Option<&ScreenerFilter<F>> {
+    pub fn get_filter(&self) -> Option<&ScreenerFilter<F>> {
         self.filter.as_ref()
     }
 }
