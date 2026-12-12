@@ -32,8 +32,8 @@ impl Ready {
     }
 
     /// Mark the failure being returned as one a retry cannot fix (bad
-    /// certificate, rejected credentials, a server that closed the stream for
-    /// good). A pending start fails at once; a started stream ends with it.
+    /// certificate, rejected credentials). A pending start fails at once; a
+    /// started stream ends with it.
     pub fn permanent(&mut self) {
         self.permanent = true;
     }

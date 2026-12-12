@@ -79,9 +79,9 @@ impl PriceStream {
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials, return at
-    /// once. Once started, drops reconnect in the background under the
-    /// configured policy, and a failure the stream cannot recover from
-    /// arrives as its last item.
+    /// once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
     pub async fn subscribe<S, I>(symbols: I) -> Result<Self>
     where
         S: Into<String>,

@@ -48,12 +48,13 @@ impl StreamSource<PriceUpdate> for YahooStreamSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
-        connect_and_stream(subscriptions, broadcast_tx, command_rx, ready).await
+        connect_and_stream(YAHOO_WS_URL, subscriptions, broadcast_tx, command_rx, ready).await
     }
 }
 
 /// Connect to Yahoo WebSocket and stream data until close/disconnect.
 async fn connect_and_stream(
+    url: &str,
     subscriptions: &Arc<RwLock<HashSet<String>>>,
     broadcast_tx: &broadcast::Sender<PriceUpdate>,
     command_rx: &mut mpsc::Receiver<StreamCommand>,
@@ -63,7 +64,7 @@ async fn connect_and_stream(
 
     info!(target: log_target!(), "Connecting to Yahoo Finance WebSocket...");
 
-    let (ws_stream, _) = ws_tls::connect(YAHOO_WS_URL).await.map_err(|e| {
+    let (ws_stream, _) = ws_tls::connect(url).await.map_err(|e| {
         if ws_tls::is_permanent(&e) {
             ready.permanent();
         }
@@ -137,7 +138,6 @@ async fn connect_and_stream(
                     }
                     Ok(Message::Close(frame)) => {
                         info!(target: log_target!(), "Received close frame");
-                        ready.permanent();
                         let context = frame
                             .map(|f| f.reason.to_string())
                             .filter(|reason| !reason.is_empty())
@@ -258,5 +258,136 @@ mod tests {
     fn handle_text_message_rejects_non_json() {
         let (tx, _rx) = broadcast::channel(4);
         assert!(handle_text_message("not json", &tx).is_err());
+    }
+
+    mod reconnect {
+        use super::*;
+        use finance_query_base::support::streaming::handle::SourceStream;
+        use finance_query_base::support::streaming::source::ReconnectConfig;
+        use futures::StreamExt;
+        use tokio::net::{TcpListener, TcpStream};
+        use tokio_tungstenite::WebSocketStream;
+        use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+        use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+
+        struct LocalSource(String);
+
+        #[async_trait::async_trait]
+        impl StreamSource<PriceUpdate> for LocalSource {
+            fn id(&self) -> &'static str {
+                "local"
+            }
+
+            async fn run_session(
+                &self,
+                subscriptions: &Arc<RwLock<HashSet<String>>>,
+                broadcast_tx: &broadcast::Sender<PriceUpdate>,
+                command_rx: &mut mpsc::Receiver<StreamCommand>,
+                ready: &mut Ready,
+            ) -> Result<()> {
+                connect_and_stream(&self.0, subscriptions, broadcast_tx, command_rx, ready).await
+            }
+        }
+
+        async fn listen() -> (TcpListener, String) {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("ws://{}", listener.local_addr().unwrap());
+            (listener, url)
+        }
+
+        async fn accept(listener: &TcpListener) -> WebSocketStream<TcpStream> {
+            let (tcp, _) = listener.accept().await.unwrap();
+            tokio_tungstenite::accept_async(tcp).await.unwrap()
+        }
+
+        /// Read the client's subscribe message, then close the socket from
+        /// the server side.
+        async fn close_after_subscribe(ws: &mut WebSocketStream<TcpStream>) {
+            ws.next().await;
+            ws.send(Message::Close(Some(CloseFrame {
+                code: CloseCode::Away,
+                reason: "idle".into(),
+            })))
+            .await
+            .unwrap();
+        }
+
+        fn tick(symbol: &str) -> Message {
+            let data = PricingData {
+                id: symbol.into(),
+                price: 101.5,
+                quote_type: 8,
+                ..Default::default()
+            };
+            let encoded = base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                prost::Message::encode_to_vec(&data),
+            );
+            Message::Text(frame(&encoded).into())
+        }
+
+        async fn start(url: String, max_attempts: u32) -> SourceStream<PriceUpdate> {
+            SourceStream::start(
+                Arc::new(LocalSource(url)),
+                vec!["AAPL".to_string()],
+                ReconnectConfig::new(Duration::from_millis(10)).max_attempts(Some(max_attempts)),
+                16,
+            )
+            .await
+            .unwrap()
+        }
+
+        #[tokio::test]
+        async fn a_server_close_frame_reconnects_and_resubscribes() {
+            let (listener, url) = listen().await;
+            let server = tokio::spawn(async move {
+                close_after_subscribe(&mut accept(&listener).await).await;
+                let mut second = accept(&listener).await;
+                let Some(Ok(Message::Text(subscribe))) = second.next().await else {
+                    panic!("no subscribe after reconnect");
+                };
+                second.send(tick("AAPL")).await.unwrap();
+                while second.next().await.is_some() {}
+                subscribe.to_string()
+            });
+
+            let mut stream = start(url, 3).await;
+            let update = tokio::time::timeout(Duration::from_secs(5), stream.next())
+                .await
+                .expect("timed out waiting for a tick")
+                .expect("stream ended")
+                .expect("stream yielded an error");
+            assert_eq!(update.symbol, "AAPL");
+
+            stream.close().await;
+            let rest: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+                .await
+                .expect("stream did not end");
+            assert!(rest.iter().all(Result::is_ok), "{rest:?}");
+            assert!(server.await.unwrap().contains("AAPL"));
+        }
+
+        #[tokio::test]
+        async fn refused_reconnects_end_the_stream_with_a_connect_error() {
+            let (listener, url) = listen().await;
+            let server = tokio::spawn(async move {
+                let mut first = accept(&listener).await;
+                drop(listener);
+                close_after_subscribe(&mut first).await;
+            });
+
+            let stream = start(url, 2).await;
+            let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+                .await
+                .expect("stream did not end");
+            server.await.unwrap();
+
+            assert_eq!(items.len(), 1, "{items:?}");
+            assert!(matches!(
+                &items[0],
+                Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context })
+                    if context.starts_with("gave up after 2 reconnect attempts")
+            ));
+        }
     }
 }
