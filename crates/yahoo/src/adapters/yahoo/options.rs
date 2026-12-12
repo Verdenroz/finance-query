@@ -41,7 +41,9 @@ struct OptionChainResult {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct OptionChainData {
+    expiration_date: Option<i64>,
     #[serde(default)]
     calls: Vec<ContractDto>,
     #[serde(default)]
@@ -64,15 +66,15 @@ struct ContractDto {
     bid: Option<f64>,
     ask: Option<f64>,
     contract_size: Option<String>,
-    #[serde(default)]
-    expiration: i64,
+    expiration: Option<i64>,
     last_trade_date: Option<i64>,
     implied_volatility: Option<f64>,
     in_the_money: Option<bool>,
 }
 
-impl From<ContractDto> for OptionContract {
-    fn from(c: ContractDto) -> Self {
+impl ContractDto {
+    fn into_contract(self, chain_expiration: Option<i64>) -> OptionContract {
+        let c = self;
         init!(OptionContract {
             contract_symbol: c.contract_symbol,
             strike: c.strike,
@@ -85,7 +87,7 @@ impl From<ContractDto> for OptionContract {
             bid: c.bid,
             ask: c.ask,
             contract_size: c.contract_size,
-            expiration: Some(c.expiration),
+            expiration: c.expiration.or(chain_expiration),
             last_trade_date: c.last_trade_date,
             implied_volatility: c.implied_volatility,
             in_the_money: c.in_the_money,
@@ -106,8 +108,9 @@ impl OptionChainEnvelope {
         };
         let (mut calls, mut puts) = (Vec::new(), Vec::new());
         for chain in result.options {
-            calls.extend(chain.calls.into_iter().map(OptionContract::from));
-            puts.extend(chain.puts.into_iter().map(OptionContract::from));
+            let expiration = chain.expiration_date;
+            calls.extend(chain.calls.into_iter().map(|c| c.into_contract(expiration)));
+            puts.extend(chain.puts.into_iter().map(|c| c.into_contract(expiration)));
         }
         build_options(
             symbol.to_string(),
@@ -143,7 +146,7 @@ mod tests {
                             "expiration": 100,
                             "inTheMoney": true
                         }],
-                        "puts": [{"contractSymbol": "P1", "strike": 9.0, "expiration": 100}]
+                        "puts": [{"contractSymbol": "P1", "strike": 9.0}]
                     }]
                 }],
                 "error": null
@@ -159,7 +162,7 @@ mod tests {
         assert_eq!(options.chains.len(), 1);
         assert_eq!(options.chains[0].expiration_date, 100);
         assert_eq!(options.calls()[0].in_the_money, Some(true));
-        assert_eq!(options.puts().len(), 1);
+        assert_eq!(options.puts()[0].expiration, Some(100));
         assert_eq!(options.provider_id, Some(Provider::Yahoo));
     }
 
