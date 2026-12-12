@@ -105,23 +105,24 @@ pub(super) fn calculate_sqn(returns: &[f64]) -> f64 {
 
 /// Omega Ratio using a threshold of 0.0.
 ///
-/// `Σ max(r, 0) / Σ max(-r, 0)`. Returns `f64::MAX` when the denominator
-/// is zero (no negative returns), `0.0` when the numerator is also zero.
+/// `Σ max(r, 0) / Σ max(-r, 0)`. `None` when the denominator is zero and the
+/// numerator is not, `Some(0.0)` when both are zero.
 ///
 /// Delegates to the shared `perf_metrics::omega_ratio` (see that module's doc
 /// comment for why the shared formula lives outside both `risk` and
-/// `backtesting`).
-pub(super) fn calculate_omega_ratio(returns: &[f64]) -> f64 {
-    finance_query_types::perf_metrics::omega_ratio(returns)
+/// `backtesting`), which reports the unbounded case as `f64::MAX`.
+pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
+    Some(finance_query_types::perf_metrics::omega_ratio(returns)).filter(|&r| r != f64::MAX)
 }
 
 /// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
 ///
-/// Returns `0.0` for fewer than 2 trades, `f64::MAX` when `p5 == 0`.
-pub(super) fn calculate_tail_ratio(returns: &[f64]) -> f64 {
+/// Returns `Some(0.0)` for fewer than 2 trades, `None` when `p5 == 0` and
+/// `p95 != 0`.
+pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
     let n = returns.len();
     if n < 2 {
-        return 0.0;
+        return Some(0.0);
     }
     let mut sorted = returns.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -133,9 +134,9 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> f64 {
     let p95 = sorted[p95_idx].abs();
 
     if p5 == 0.0 {
-        if p95 > 0.0 { f64::MAX } else { 0.0 }
+        if p95 > 0.0 { None } else { Some(0.0) }
     } else {
-        p95 / p5
+        Some(p95 / p5)
     }
 }
 
@@ -407,7 +408,7 @@ pub(super) fn partial_period_adjust(
     let periods = slice_len.saturating_sub(1) as f64;
     if periods / bpy < 0.5 {
         metrics.annualized_return = 0.0;
-        metrics.calmar_ratio = 0.0;
+        metrics.calmar_ratio = Some(0.0);
         metrics.serenity_ratio = 0.0;
     }
     metrics
@@ -547,14 +548,14 @@ mod tests {
 
     #[test]
     fn test_omega_ratio() {
-        // All positive: gains=6, losses=0 -> f64::MAX
-        assert_eq!(calculate_omega_ratio(&[1.0, 2.0, 3.0]), f64::MAX);
+        // All positive: gains=6, losses=0 -> unbounded
+        assert_eq!(calculate_omega_ratio(&[1.0, 2.0, 3.0]), None);
 
         // All negative: gains=0, losses=6 -> 0.0
-        assert_eq!(calculate_omega_ratio(&[-1.0, -2.0, -3.0]), 0.0);
+        assert_eq!(calculate_omega_ratio(&[-1.0, -2.0, -3.0]), Some(0.0));
 
         // Mixed: [2, -1, 3, -2] -> gains=5, losses=3 -> omega=5/3
-        let omega = calculate_omega_ratio(&[2.0, -1.0, 3.0, -2.0]);
+        let omega = calculate_omega_ratio(&[2.0, -1.0, 3.0, -2.0]).unwrap();
         assert!(
             (omega - 5.0 / 3.0).abs() < 1e-9,
             "Omega should be 5/3, got {omega}"
@@ -564,7 +565,7 @@ mod tests {
     #[test]
     fn test_tail_ratio() {
         // Fewer than 2 -> 0
-        assert_eq!(calculate_tail_ratio(&[1.0]), 0.0);
+        assert_eq!(calculate_tail_ratio(&[1.0]), Some(0.0));
 
         // 20 values: p5 at idx 1, p95 at idx 19
         // sorted: -10, -5, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 10
@@ -574,18 +575,18 @@ mod tests {
         // n=20, p5_idx=floor(0.05*20)=1 -> sorted[1]=-5 -> abs=5
         //        p95_idx=floor(0.95*20)=19 -> sorted[19]=10 -> abs=10
         // tail_ratio = 10/5 = 2.0
-        let tr = calculate_tail_ratio(&vals);
+        let tr = calculate_tail_ratio(&vals).unwrap();
         assert!(
             (tr - 2.0).abs() < 1e-9,
             "Tail ratio should be 2.0, got {tr}"
         );
 
-        // p5 = 0 -> f64::MAX when p95 > 0
+        // p5 = 0 -> unbounded when p95 > 0
         let zeros_with_win = vec![
             0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             0.0, 0.0, 5.0,
         ];
-        assert_eq!(calculate_tail_ratio(&zeros_with_win), f64::MAX);
+        assert_eq!(calculate_tail_ratio(&zeros_with_win), None);
     }
 
     #[test]
@@ -644,7 +645,7 @@ mod tests {
         assert!(dummy_metrics.annualized_return != 0.0);
         let adjusted = partial_period_adjust(dummy_metrics, 10, 252.0);
         assert_eq!(adjusted.annualized_return, 0.0);
-        assert_eq!(adjusted.calmar_ratio, 0.0);
+        assert_eq!(adjusted.calmar_ratio, Some(0.0));
         assert_eq!(adjusted.serenity_ratio, 0.0);
     }
 

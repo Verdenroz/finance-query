@@ -491,7 +491,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Risk-adjusted
     println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
     println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
-    println!("Calmar Ratio:    {:.2}", result.metrics.calmar_ratio);
+    println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
     println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
     // Trade statistics
@@ -499,7 +499,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Winning Trades:  {}", result.metrics.winning_trades);
     println!("Losing Trades:   {}", result.metrics.losing_trades);
     println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
-    println!("Profit Factor:   {:.2}", result.metrics.profit_factor);
+    println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
     println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
     println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
     println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
@@ -524,14 +524,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
     println!("SQN:             {:.2}", result.metrics.sqn);
     println!("Expectancy:      {:.2}", result.metrics.expectancy);
-    println!("Omega Ratio:     {:.2}", result.metrics.omega_ratio);
-    println!("Tail Ratio:      {:.2}", result.metrics.tail_ratio);
+    println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
+    println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
     println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
     println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
     println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
     Ok(())
 }
 ```
+
+`calmar_ratio`, `profit_factor`, `omega_ratio` and `tail_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: no drawdown with a positive return, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::profit_factor` a percentile or mean is `None` when it is unbounded.
 
 ## Advanced Result Analysis
 

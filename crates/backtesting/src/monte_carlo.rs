@@ -165,21 +165,13 @@ impl MonteCarloConfig {
             let obs_dd = result.metrics.max_drawdown;
             let obs_sharpe = result.metrics.sharpe_ratio;
             let obs_pf = result.metrics.profit_factor;
-            let trivial = |v: f64| PercentileStats {
-                p5: v,
-                p25: v,
-                p50: v,
-                p75: v,
-                p95: v,
-                mean: v,
-            };
             return MonteCarloResult {
                 num_simulations: self.num_simulations,
                 method: self.method.clone(),
-                total_return_dist: trivial(obs_return),
-                max_drawdown: trivial(obs_dd),
-                sharpe_ratio: trivial(obs_sharpe),
-                profit_factor: trivial(obs_pf),
+                total_return_dist: PercentileStats::constant(obs_return),
+                max_drawdown: PercentileStats::constant(obs_dd),
+                sharpe_ratio: PercentileStats::constant(obs_sharpe),
+                profit_factor: PercentileStats::constant(obs_pf),
             };
         }
 
@@ -245,7 +237,8 @@ impl MonteCarloConfig {
             total_return_dist: PercentileStats::from_sorted(&mut sim_returns),
             max_drawdown: PercentileStats::from_sorted(&mut sim_drawdowns),
             sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes),
-            profit_factor: PercentileStats::from_sorted(&mut sim_pfs),
+            profit_factor: PercentileStats::from_sorted(&mut sim_pfs)
+                .map(|pf| pf.is_finite().then_some(pf)),
         }
     }
 }
@@ -253,22 +246,49 @@ impl MonteCarloConfig {
 // ── Output types ──────────────────────────────────────────────────────────────
 
 /// Percentile summary over the Monte Carlo simulations for a single metric.
+///
+/// `T` is `Option<f64>` for a metric that can be unbounded, with `None` where
+/// the percentile or mean is unbounded.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PercentileStats {
+pub struct PercentileStats<T = f64> {
     /// 5th percentile (worst-case tail)
-    pub p5: f64,
+    pub p5: T,
     /// 25th percentile (lower quartile)
-    pub p25: f64,
+    pub p25: T,
     /// 50th percentile (median)
-    pub p50: f64,
+    pub p50: T,
     /// 75th percentile (upper quartile)
-    pub p75: f64,
+    pub p75: T,
     /// 95th percentile (best-case tail)
-    pub p95: f64,
+    pub p95: T,
     /// Mean across all simulations
-    pub mean: f64,
+    pub mean: T,
+}
+
+impl<T: Copy> PercentileStats<T> {
+    fn constant(v: T) -> Self {
+        Self {
+            p5: v,
+            p25: v,
+            p50: v,
+            p75: v,
+            p95: v,
+            mean: v,
+        }
+    }
+
+    pub(crate) fn map<U>(self, f: impl Fn(T) -> U) -> PercentileStats<U> {
+        PercentileStats {
+            p5: f(self.p5),
+            p25: f(self.p25),
+            p50: f(self.p50),
+            p75: f(self.p75),
+            p95: f(self.p95),
+            mean: f(self.mean),
+        }
+    }
 }
 
 impl PercentileStats {
@@ -327,8 +347,10 @@ pub struct MonteCarloResult {
     /// [`PerformanceMetrics::sharpe_ratio`]: super::result::PerformanceMetrics::sharpe_ratio
     pub sharpe_ratio: PercentileStats,
 
-    /// Distribution of profit factor across simulations
-    pub profit_factor: PercentileStats,
+    /// Distribution of profit factor across simulations. A simulation with no
+    /// losing trade has an unbounded profit factor, which sorts above every
+    /// finite one.
+    pub profit_factor: PercentileStats<Option<f64>>,
 }
 
 // ── PRNG: xorshift64 ──────────────────────────────────────────────────────────
@@ -564,7 +586,7 @@ fn run_simulation(
     let pf = if gross_loss > 0.0 {
         gross_profit / gross_loss
     } else if gross_profit > 0.0 {
-        f64::MAX
+        f64::INFINITY
     } else {
         0.0
     };
@@ -896,7 +918,7 @@ mod tests {
     #[test]
     fn test_profit_factor_all_wins_is_f64_max() {
         let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 1.0, 252.0);
-        assert_eq!(pf, f64::MAX);
+        assert_eq!(pf, f64::INFINITY);
     }
 
     #[test]

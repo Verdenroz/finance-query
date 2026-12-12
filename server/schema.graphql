@@ -119,7 +119,7 @@ type GqlBacktestMetrics {
 	maxDrawdown: Float!
 	maxDrawdownDuration: Int!
 	winRate: Float!
-	profitFactor: Float!
+	profitFactor: Float
 	avgTradeReturn: Float!
 	avgWinReturn: Float!
 	avgLossReturn: Float!
@@ -131,7 +131,7 @@ type GqlBacktestMetrics {
 	largestLoss: Float!
 	maxConsecutiveWins: Int!
 	maxConsecutiveLosses: Int!
-	calmarRatio: Float!
+	calmarRatio: Float
 	totalCommission: Float!
 	totalFinancingCost: Float!
 	longTrades: Int!
@@ -146,8 +146,8 @@ type GqlBacktestMetrics {
 	kellyCriterion: Float!
 	sqn: Float!
 	expectancy: Float!
-	omegaRatio: Float!
-	tailRatio: Float!
+	omegaRatio: Float
+	tailRatio: Float
 	recoveryFactor: Float!
 	ulcerIndex: Float!
 	serenityRatio: Float!

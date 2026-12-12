@@ -52,10 +52,9 @@ pub struct PerformanceMetrics {
 
     /// Profit factor: `gross_profit / gross_loss`.
     ///
-    /// Returns `f64::MAX` when there are no losing trades (zero denominator)
-    /// and at least one profitable trade.  This avoids `f64::INFINITY`, which
-    /// is not representable in JSON.
-    pub profit_factor: f64,
+    /// `None` when unbounded: no losing trades and at least one profitable
+    /// trade.
+    pub profit_factor: Option<f64>,
 
     /// Average trade return as a fraction (see `Trade::net_return`)
     pub avg_trade_return: f64,
@@ -98,9 +97,9 @@ pub struct PerformanceMetrics {
 
     /// Calmar ratio: `annualized_return / max_drawdown`.
     ///
-    /// Returns `f64::MAX` when max drawdown is zero and the strategy is
-    /// profitable (avoids `f64::INFINITY` which cannot be serialized to JSON).
-    pub calmar_ratio: f64,
+    /// `None` when unbounded: max drawdown is zero and the annualized return
+    /// is positive.
+    pub calmar_ratio: Option<f64>,
 
     /// Total commission paid
     pub total_commission: f64,
@@ -182,21 +181,23 @@ pub struct PerformanceMetrics {
     /// returns** from the equity curve (consistent with Sharpe/Sortino),
     /// using a threshold of `0.0`. More general than Sharpe — considers the
     /// full return distribution rather than only mean and standard deviation.
-    /// Returns `f64::MAX` when there are no negative-return bars.
-    pub omega_ratio: f64,
+    /// `None` when unbounded: no negative-return bars and at least one
+    /// positive one.
+    pub omega_ratio: Option<f64>,
 
     /// Tail Ratio: ratio of right tail to left tail of trade returns.
     ///
     /// `abs(p95) / abs(p5)` of the trade return distribution using the
     /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
     /// A value `>1` means large wins are more extreme than large losses
-    /// (favourable asymmetry). Returns `f64::MAX` when the 5th-percentile
-    /// return is zero. Returns `0.0` when fewer than 2 trades exist.
+    /// (favourable asymmetry). `None` when unbounded: the 5th-percentile
+    /// return is zero and the 95th is not. `0.0` when fewer than 2 trades
+    /// exist.
     ///
     /// **Note:** Reliable interpretation requires at least ~20 trades;
     /// with fewer trades the percentile estimates are dominated by
     /// individual outliers.
-    pub tail_ratio: f64,
+    pub tail_ratio: Option<f64>,
 
     /// Recovery Factor: net profit relative to maximum drawdown.
     ///
@@ -249,7 +250,7 @@ impl PerformanceMetrics {
             max_drawdown: 0.0,
             max_drawdown_duration: 0,
             win_rate: 0.0,
-            profit_factor: 0.0,
+            profit_factor: Some(0.0),
             avg_trade_return: 0.0,
             avg_win_return: 0.0,
             avg_loss_return: 0.0,
@@ -261,7 +262,7 @@ impl PerformanceMetrics {
             largest_loss: 0.0,
             max_consecutive_wins: 0,
             max_consecutive_losses: 0,
-            calmar_ratio: 0.0,
+            calmar_ratio: Some(0.0),
             total_commission: 0.0,
             total_financing_cost: 0.0,
             long_trades: 0,
@@ -276,8 +277,8 @@ impl PerformanceMetrics {
             kelly_criterion: 0.0,
             sqn: 0.0,
             expectancy: 0.0,
-            omega_ratio: 0.0,
-            tail_ratio: 0.0,
+            omega_ratio: Some(0.0),
+            tail_ratio: Some(0.0),
             recovery_factor: 0.0,
             ulcer_index: 0.0,
             serenity_ratio: 0.0,
@@ -357,15 +358,12 @@ impl PerformanceMetrics {
         let (sharpe_ratio, sortino_ratio) =
             calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
 
-        // Calmar ratio = annualised return / max drawdown.
-        // Use f64::MAX instead of INFINITY when drawdown is zero to keep the
-        // value JSON-serializable.
         let calmar_ratio = if max_drawdown > 0.0 {
-            annualized_return / max_drawdown
+            Some(annualized_return / max_drawdown)
         } else if annualized_return > 0.0 {
-            f64::MAX
+            None
         } else {
-            0.0
+            Some(0.0)
         };
 
         // Omega uses the same bar-by-bar returns as Sharpe/Sortino; per-trade
@@ -398,7 +396,7 @@ impl PerformanceMetrics {
                 max_drawdown,
                 max_drawdown_duration,
                 win_rate: 0.0,
-                profit_factor: 0.0,
+                profit_factor: Some(0.0),
                 avg_trade_return: 0.0,
                 avg_win_return: 0.0,
                 avg_loss_return: 0.0,
@@ -426,7 +424,7 @@ impl PerformanceMetrics {
                 sqn: 0.0,
                 expectancy: 0.0,
                 omega_ratio,
-                tail_ratio: 0.0,
+                tail_ratio: Some(0.0),
                 recovery_factor,
                 ulcer_index,
                 serenity_ratio,
@@ -436,11 +434,11 @@ impl PerformanceMetrics {
         let win_rate = stats.winning_trades as f64 / total_trades as f64;
 
         let profit_factor = if stats.gross_loss > 0.0 {
-            stats.gross_profit / stats.gross_loss
+            Some(stats.gross_profit / stats.gross_loss)
         } else if stats.gross_profit > 0.0 {
-            f64::MAX
+            None
         } else {
-            0.0
+            Some(0.0)
         };
 
         let avg_trade_return = stats.total_return_sum / total_trades as f64;
@@ -635,7 +633,7 @@ mod tests {
         assert!((m.max_drawdown - 0.05).abs() < 1e-12);
         assert!((m.total_return - 0.1).abs() < 1e-12);
         assert!((m.annualized_return - 0.1).abs() < 1e-12);
-        assert!((m.calmar_ratio - 2.0).abs() < 1e-9);
+        assert!((m.calmar_ratio.unwrap() - 2.0).abs() < 1e-9);
         assert!((m.recovery_factor - 2.0).abs() < 1e-9);
         let ulcer = (25.0f64 / 3.0).sqrt();
         assert!((m.ulcer_index - ulcer).abs() < 1e-9);
@@ -692,8 +690,8 @@ mod tests {
         );
 
         // Omega ratio is computed on periodic equity curve returns, not
-        // trade returns — just verify it is positive and finite.
-        assert!(m.omega_ratio > 0.0 && m.omega_ratio.is_finite() || m.omega_ratio == f64::MAX);
+        // trade returns, so only check that it is positive or unbounded.
+        assert!(m.omega_ratio.is_none_or(|o| o > 0.0 && o.is_finite()));
 
         // Ulcer index from equity curve (max_drawdown=0.5%)
         assert!(m.ulcer_index >= 0.0);
@@ -703,7 +701,7 @@ mod tests {
     }
 
     #[test]
-    fn test_profit_factor_all_wins_is_f64_max() {
+    fn profit_factor_with_no_losses_is_unbounded() {
         let trades = vec![make_trade(100.0, 10.0, true), make_trade(50.0, 5.0, true)];
         let equity = vec![
             EquityPoint {
@@ -719,7 +717,7 @@ mod tests {
         ];
 
         let metrics = PerformanceMetrics::calculate(&trades, &equity, 10000.0, 2, 2, 0.0, 252.0);
-        assert_eq!(metrics.profit_factor, f64::MAX);
+        assert_eq!(metrics.profit_factor, None);
     }
 
     #[test]
