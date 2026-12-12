@@ -20,8 +20,8 @@ fn spark_columns() {
         "symbol:str",
         "timestamp:datetime[μs, UTC]",
         "close:f64",
-        "interval:str",
-        "range:str",
+        "interval:enum",
+        "range:enum",
     ];
     let df = spark(&[1, 2], &[1.5, 2.5]).to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);

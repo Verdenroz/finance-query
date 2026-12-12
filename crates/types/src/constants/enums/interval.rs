@@ -140,6 +140,21 @@ impl std::str::FromStr for Interval {
     }
 }
 
+crate::impl_frame_enum!(Interval {
+    OneMinute => "1m",
+    TwoMinutes => "2m",
+    FiveMinutes => "5m",
+    FifteenMinutes => "15m",
+    ThirtyMinutes => "30m",
+    OneHour => "1h",
+    NinetyMinutes => "90m",
+    OneDay => "1d",
+    FiveDays => "5d",
+    OneWeek => "1wk",
+    OneMonth => "1mo",
+    ThreeMonths => "3mo",
+});
+
 #[cfg(test)]
 mod tests {
     use super::*;

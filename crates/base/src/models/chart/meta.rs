@@ -11,7 +11,33 @@ where
     D: serde::Deserializer<'de>,
     T: FromStr,
 {
-    Ok(Option::<String>::deserialize(deserializer)?.and_then(|s| s.parse().ok()))
+    struct Known<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: FromStr> serde::de::Visitor<'de> for Known<T> {
+        type Value = Option<T>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a string or null")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(value.parse().ok())
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D: serde::Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+            d.deserialize_str(self)
+        }
+    }
+
+    deserializer.deserialize_option(Known(std::marker::PhantomData))
 }
 
 /// Metadata for chart data
