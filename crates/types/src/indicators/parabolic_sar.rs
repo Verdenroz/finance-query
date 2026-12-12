@@ -33,9 +33,7 @@ pub fn parabolic_sar(
 ) -> Result<Vec<Option<f64>>> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < 2 {
         return Err(IndicatorError::InsufficientData { need: 2, got: len });

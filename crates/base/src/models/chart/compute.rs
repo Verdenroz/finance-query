@@ -162,9 +162,10 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
             indicators::fibonacci_retracement(&h, &l, period)?,
         ),
         _ => {
-            return Err(indicators::IndicatorError::InvalidPeriod(format!(
-                "unsupported indicator {indicator:?}"
-            )));
+            return Err(indicators::IndicatorError::InvalidParameter {
+                param: "indicator".to_string(),
+                reason: format!("unsupported {indicator:?}"),
+            });
         }
     })
 }

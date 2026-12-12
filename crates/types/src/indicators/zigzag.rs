@@ -52,14 +52,13 @@ pub struct ZigZagPoint {
 /// ```
 pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
     if deviation_rate <= 0.0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "deviation_rate must be greater than 0".to_string(),
-        ));
+        return Err(IndicatorError::InvalidParameter {
+            param: "deviation_rate".to_string(),
+            reason: "must be greater than 0".to_string(),
+        });
     }
     if highs.len() != lows.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "highs and lows must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if highs.is_empty() {
         return Err(IndicatorError::InsufficientData {

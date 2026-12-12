@@ -22,7 +22,8 @@ pub trait CustomIndicator: Send + Sync + 'static {
     /// Compute the indicator over `input`.
     ///
     /// Every series returned must have exactly `input.candles().len()` entries,
-    /// `None` where the value is not yet defined.
+    /// `None` where the value is not yet defined. Report a failure of your own
+    /// with [`IndicatorError::custom`](super::IndicatorError::custom).
     fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput>;
 
     /// Bars needed before the indicator produces its first value.

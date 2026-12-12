@@ -43,9 +43,7 @@ pub fn heikin_ashi_raw(
 ) -> Result<HeikinAshiSeries> {
     let len = opens.len();
     if highs.len() != len || lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "opens, highs, lows, and closes must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len == 0 {
         return Err(IndicatorError::InsufficientData { need: 1, got: 0 });

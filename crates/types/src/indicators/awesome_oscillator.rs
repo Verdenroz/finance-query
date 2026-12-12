@@ -41,9 +41,7 @@ pub fn awesome_oscillator(
     }
     let len = highs.len();
     if lows.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < slow {
         return Err(IndicatorError::InsufficientData {

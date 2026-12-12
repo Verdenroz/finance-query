@@ -40,9 +40,7 @@ pub fn cmf(
     }
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

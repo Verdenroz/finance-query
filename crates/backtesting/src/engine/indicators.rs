@@ -270,9 +270,10 @@ fn compute_one(
             ]
         }
         _ => {
-            return Err(indicators::IndicatorError::InvalidPeriod(format!(
-                "unsupported indicator {indicator:?}"
-            ))
+            return Err(indicators::IndicatorError::InvalidParameter {
+                param: "indicator".to_string(),
+                reason: format!("unsupported {indicator:?}"),
+            }
             .into());
         }
     };

@@ -407,3 +407,36 @@ fn nested_htf_resolves_inner_series_without_falling_back() {
         alone.trades[0].entry_timestamp
     );
 }
+
+#[derive(Clone)]
+struct Failing;
+
+impl CustomIndicator for Failing {
+    fn key(&self) -> String {
+        "failing".to_string()
+    }
+
+    fn compute(&self, _: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        Err(indicators::IndicatorError::custom("feed closed"))
+    }
+}
+
+#[test]
+fn a_custom_indicator_error_reaches_the_caller() {
+    let candles = daily_candles(30);
+    let err = BacktestEngine::new(BacktestConfig::default())
+        .run(
+            "TEST",
+            &candles,
+            hold_strategy(indicator(Failing).above(0.0)),
+        )
+        .err()
+        .unwrap();
+
+    match err {
+        crate::BacktestError::Indicator(indicators::IndicatorError::Custom(source)) => {
+            assert_eq!(source.to_string(), "feed closed");
+        }
+        other => panic!("expected a custom indicator error, got {other:?}"),
+    }
+}

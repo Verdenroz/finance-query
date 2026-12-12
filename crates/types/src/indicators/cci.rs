@@ -34,9 +34,7 @@ pub fn cci(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
     }
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

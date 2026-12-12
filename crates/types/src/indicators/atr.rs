@@ -16,9 +16,7 @@ pub(crate) fn atr_raw(
         ));
     }
     if highs.len() != lows.len() || highs.len() != closes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "All arrays must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if highs.len() <= period {
         return Err(IndicatorError::InsufficientData {

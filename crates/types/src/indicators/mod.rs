@@ -167,6 +167,30 @@ pub enum IndicatorError {
     /// Invalid period parameter provided
     #[error("Invalid period: {0}")]
     InvalidPeriod(String),
+
+    /// Input series passed to one calculation have different lengths
+    #[error("Input series lengths must match")]
+    LengthMismatch,
+
+    /// A parameter other than a period is out of range or unsupported
+    #[error("Invalid parameter '{param}': {reason}")]
+    InvalidParameter {
+        /// Parameter name
+        param: String,
+        /// Why the value was rejected
+        reason: String,
+    },
+
+    /// Failure reported by a [`CustomIndicator`] implementation
+    #[error("Custom indicator failed: {0}")]
+    Custom(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl IndicatorError {
+    /// Wrap a [`CustomIndicator`] author's own error, or a message string.
+    pub fn custom(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Custom(error.into())
+    }
 }
 
 /// Result type for indicator calculations
