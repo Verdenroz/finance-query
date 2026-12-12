@@ -26,12 +26,4 @@ mod tests {
         let sims = result.unwrap();
         assert!(!sims.is_empty(), "Should have at least one similar symbol");
     }
-
-    #[tokio::test]
-    #[ignore = "requires network access - validation tested in common::tests"]
-    async fn test_empty_symbol() {
-        let client = YahooClient::new(ClientConfig::default()).await.unwrap();
-        let result = fetch(&client, "", 5).await;
-        assert!(result.is_err());
-    }
 }

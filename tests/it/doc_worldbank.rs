@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour of the series path (envelope parsing, error messages,
 //! period normalisation, chronological ordering) is covered by the mock +
-//! unit tests in `src/adapters/worldbank/mod.rs`.
+//! unit tests in `crates/worldbank/src/adapters/worldbank/mod.rs`.
 
 #![cfg(feature = "worldbank")]
 
