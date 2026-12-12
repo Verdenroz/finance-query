@@ -7,7 +7,7 @@
 use async_graphql::{Context, Json, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::exec_gql;
+use crate::graphql::error::{from_gql_json, to_gql_error};
 use crate::graphql::types::backtest::{
     BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE, GqlBacktestConfig, GqlBacktestResult,
     GqlStrategyChoice,
@@ -40,7 +40,7 @@ impl RootBacktestQuery {
         #[graphql(default)] config: GqlBacktestConfig,
     ) -> Result<GqlBacktestResult> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::backtest::run_backtest(
+        let json = crate::services::backtest::run_backtest(
             &state.cache,
             &symbol,
             strategy,
@@ -48,7 +48,11 @@ impl RootBacktestQuery {
             interval,
             range,
             config,
-        ))
+        )
         .await
+        .map_err(to_gql_error)?;
+        from_gql_json(json).map_err(|e| {
+            async_graphql::Error::new(format!("unsupported backtest result: {}", e.message))
+        })
     }
 }

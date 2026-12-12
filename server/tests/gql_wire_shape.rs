@@ -246,3 +246,40 @@ fn price_update_carries_timestamp_ms_as_epoch_millis() {
         Some(EpochMillis(1_774_040_720_000))
     );
 }
+
+#[tokio::test]
+async fn backtest_trade_side_and_signal_direction_are_snake_case_on_the_wire() {
+    use async_graphql::{EmptyMutation, EmptySubscription, Object, Schema};
+    use finance_query_server::graphql::types::backtest::GqlTrade;
+
+    struct Root;
+    #[Object]
+    impl Root {
+        async fn trade(&self) -> GqlTrade {
+            let signal = |direction: &str| json!({"direction": direction, "strength": 1.0, "timestamp": 0, "price": 1.0});
+            serde_json::from_value(json!({
+                "side": "short", "entryTimestamp": 0, "exitTimestamp": 1,
+                "entryPrice": 1.0, "exitPrice": 1.0, "quantity": 1.0, "entryQuantity": 1.0,
+                "commission": 0.0, "transactionTax": 0.0, "pnl": 0.0, "netReturn": 0.0,
+                "dividendIncome": 0.0, "unreinvestedDividends": 0.0, "financingCost": 0.0,
+                "entrySignal": signal("scale_in"), "exitSignal": signal("exit"),
+                "tags": [], "isPartial": false, "scaleSequence": 0,
+            }))
+            .expect("a library-shaped trade parses")
+        }
+    }
+
+    let schema = Schema::build(Root, EmptyMutation, EmptySubscription).finish();
+    let response = schema
+        .execute("{ trade { side entrySignal { direction } exitSignal { direction } } }")
+        .await;
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    assert_eq!(
+        response.data.into_json().expect("data"),
+        json!({"trade": {
+            "side": "short",
+            "entrySignal": {"direction": "scale_in"},
+            "exitSignal": {"direction": "exit"},
+        }})
+    );
+}

@@ -18,6 +18,7 @@ pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 
 /// What a strategy signal asks the engine to do.
 #[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum GqlSignalDirection {
     Long,
@@ -30,6 +31,7 @@ pub enum GqlSignalDirection {
 
 /// Direction of a position.
 #[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum GqlPositionSide {
     Long,
@@ -255,4 +257,31 @@ pub struct GqlBacktestConfig {
     pub maintenance_margin_rate: Option<f64>,
     pub short_borrow_rate: Option<f64>,
     pub margin_interest_rate: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_graphql::{InputType, Name, Value};
+
+    #[test]
+    fn enum_values_use_the_library_snake_case_names() {
+        assert_eq!(
+            GqlSignalDirection::ScaleIn.to_value(),
+            Value::Enum(Name::new("scale_in"))
+        );
+        assert_eq!(
+            GqlPositionSide::Long.to_value(),
+            Value::Enum(Name::new("long"))
+        );
+    }
+
+    #[test]
+    fn a_direction_the_server_does_not_know_is_an_error_naming_it() {
+        let signal = serde_json::json!({
+            "direction": "flip", "strength": 1.0, "timestamp": 0, "price": 1.0,
+        });
+        let err = serde_json::from_value::<GqlTradeSignal>(signal).unwrap_err();
+        assert!(err.to_string().contains("flip"), "{err}");
+    }
 }

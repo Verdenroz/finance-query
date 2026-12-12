@@ -2559,8 +2559,8 @@ type GqlPivotPointsData {
 Direction of a position.
 """
 enum GqlPositionSide {
-	LONG
-	SHORT
+	long
+	short
 }
 
 """
@@ -3449,12 +3449,12 @@ type GqlShortVolumeEdge {
 What a strategy signal asks the engine to do.
 """
 enum GqlSignalDirection {
-	LONG
-	SHORT
-	EXIT
-	HOLD
-	SCALE_IN
-	SCALE_OUT
+	long
+	short
+	exit
+	hold
+	scale_in
+	scale_out
 }
 
 """
