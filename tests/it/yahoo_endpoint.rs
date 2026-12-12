@@ -326,6 +326,7 @@ async fn probe_custom_screener_percent_filter_units() {
     for threshold in [3.0, 0.03] {
         let query = EquityScreenerQuery::new()
             .size(1)
+            .unwrap()
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::ForwardDividendYield.gt(threshold));
         let page = finance::custom_screener(query).await.unwrap();

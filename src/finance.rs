@@ -186,7 +186,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Find US large-cap stocks with high volume
 /// let query = EquityScreenerQuery::new()
-///     .size(25)
+///     .size(25)?
 ///     .sort_by(EquityField::MarketCap, SortOrder::Descending)
 ///     .filter(EquityRegion.is(Region::UnitedStates))
 ///     .filter(EquityField::AvgVolume3M.gt(200_000.0))

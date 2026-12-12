@@ -1,5 +1,6 @@
 use super::categories::parse_value;
 use super::*;
+use crate::error::FinanceError;
 use crate::models::discovery::screeners::{ScreenerFundCategory, ScreenerPeerGroup};
 use finance_query_types::constants::Region;
 use finance_query_types::constants::exchange_codes::ExchangeCode;
@@ -154,7 +155,7 @@ fn query_filter_ands_onto_the_root() {
         .filter(EquityField::Beta.gt(1.0))
         .filter(EquityField::Beta.lt(2.0));
     let expected = ScreenerFilter::all([EquityField::Beta.gt(1.0), EquityField::Beta.lt(2.0)]);
-    assert_eq!(query.filter, Some(expected));
+    assert_eq!(query.conditions(), Some(&expected));
 }
 
 #[test]
@@ -174,6 +175,7 @@ fn query_deserializes_the_documented_body() {
     let query: EquityScreenerQuery = serde_json::from_value(body).unwrap();
     let expected = EquityScreenerQuery::new()
         .size(50)
+        .unwrap()
         .columns([EquityField::ReturnOnEquity])
         .filter(nested());
     assert_eq!(query, expected);
@@ -208,8 +210,15 @@ fn query_rejects_oversized_pages_and_other_quote_types() {
 }
 
 #[test]
-fn query_size_is_capped() {
-    assert_eq!(EquityScreenerQuery::new().size(9999).size, 250);
+fn query_size_above_the_maximum_is_invalid() {
+    assert!(matches!(
+        EquityScreenerQuery::new().size(251),
+        Err(FinanceError::InvalidParameter { .. })
+    ));
+    assert_eq!(
+        EquityScreenerQuery::new().size(250).unwrap().page_size(),
+        250
+    );
 }
 
 #[test]
@@ -331,15 +340,15 @@ fn sort_takes_a_partial_object_and_rejects_everything_else() {
     let sorted = |sort: serde_json::Value| {
         serde_json::from_value::<EquityScreenerQuery>(json!({"sort": sort}))
     };
-    let default_field = EquityScreenerQuery::new().sort_field;
+    let default_field = EquityScreenerQuery::new().sort_field();
     let q = sorted(json!({"order": "ASC"})).unwrap();
     assert_eq!(
-        (q.sort_field, q.sort_order),
+        (q.sort_field(), q.sort_order()),
         (default_field, SortOrder::Ascending)
     );
     let q = sorted(json!({"field": "peRatio"})).unwrap();
     assert_eq!(
-        (q.sort_field, q.sort_order),
+        (q.sort_field(), q.sort_order()),
         (EquityField::PeRatio, SortOrder::Descending)
     );
     for bad in [
@@ -369,10 +378,10 @@ fn pages_know_whether_more_follow() {
 
 #[test]
 fn page_after_moves_the_offset_and_keeps_the_rest() {
-    let query = EquityScreenerQuery::most_shorted().size(25);
+    let query = EquityScreenerQuery::most_shorted().size(25).unwrap();
     let next = query.page_after(&page(0, 25, 60)).unwrap();
-    assert_eq!(next.offset, 25);
-    assert_eq!(next.filter, query.filter);
+    assert_eq!(next.page_offset(), 25);
+    assert_eq!(next.conditions(), query.conditions());
     assert!(query.page_after(&page(50, 10, 60)).is_none());
 }
 

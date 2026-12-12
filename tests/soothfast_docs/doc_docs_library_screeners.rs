@@ -37,7 +37,7 @@ fn doc_block_line_79() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = EquityScreenerQuery::new()
-            .size(25)
+            .size(25)?
             .sort_by(EquityField::MarketCap, SortOrder::Descending)
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -67,7 +67,7 @@ fn doc_block_line_145() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut query = EquityScreenerQuery::new()
-            .size(100)
+            .size(100)?
             .filter(EquityField::MarketCap.gt(1_000_000_000.0));
         loop {
             let page = finance::custom_screener(query.clone()).await?;
@@ -107,7 +107,7 @@ fn doc_block_line_183() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = FundScreenerQuery::new()
-            .size(10)
+            .size(10)?
             .sort_by(FundField::PerformanceRating, SortOrder::Descending)
             .filter(FundField::RiskRating.lte(3.0))
             .columns([FundField::PerformanceRating, FundField::RiskRating]);

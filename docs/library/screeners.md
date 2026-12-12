@@ -84,7 +84,7 @@ use finance_query::{
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let query = EquityScreenerQuery::new()
-        .size(25)
+        .size(25)?
         .sort_by(EquityField::MarketCap, SortOrder::Descending)
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -119,7 +119,7 @@ let income_stock = EquityField::ForwardDividendYield.gt(3.0);
 let filter = ScreenerFilter::any([value_stock, income_stock]);
 
 let query = EquityScreenerQuery::new().filter(filter);
-println!("{}", serde_json::to_string(&query.filter).unwrap());
+println!("{}", serde_json::to_string(&query.conditions()).unwrap());
 ```
 
 ```text soothfast-output
@@ -140,7 +140,7 @@ println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 
 ### Pages
 
-`size` is at most 250. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
+A `size` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
 
 ```rust no_run
 use finance_query::{EquityField, EquityScreenerQuery, finance};
@@ -148,7 +148,7 @@ use finance_query::{EquityField, EquityScreenerQuery, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut query = EquityScreenerQuery::new()
-        .size(100)
+        .size(100)?
         .filter(EquityField::MarketCap.gt(1_000_000_000.0));
     loop {
         let page = finance::custom_screener(query.clone()).await?;
@@ -186,7 +186,7 @@ use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let query = FundScreenerQuery::new()
-        .size(10)
+        .size(10)?
         .sort_by(FundField::PerformanceRating, SortOrder::Descending)
         .filter(FundField::RiskRating.lte(3.0))
         .columns([FundField::PerformanceRating, FundField::RiskRating]);
