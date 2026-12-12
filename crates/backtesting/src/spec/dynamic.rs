@@ -12,7 +12,7 @@ use crate::strategy::StrategyContext;
 
 pub(crate) trait ErasedRef: Send + Sync {
     fn key(&self) -> &str;
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
     fn custom_indicators(&self) -> Vec<SeriesSpec>;
     fn warmup_bars(&self) -> usize;
     fn value(&self, ctx: &StrategyContext) -> Option<f64>;
@@ -24,7 +24,7 @@ impl<R: IndicatorRef> ErasedRef for R {
         IndicatorRef::key(self)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         IndicatorRef::required_indicators(self)
     }
 
@@ -59,7 +59,7 @@ impl IndicatorRef for DynRef {
         self.0.key()
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.0.required_indicators()
     }
 
@@ -82,7 +82,7 @@ impl IndicatorRef for DynRef {
 
 pub(crate) trait ErasedCondition: Send + Sync {
     fn evaluate(&self, ctx: &StrategyContext) -> bool;
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec>;
     fn custom_indicators(&self) -> Vec<SeriesSpec>;
     fn tracks_position_extremes(&self) -> bool;
@@ -94,7 +94,7 @@ impl<C: Condition> ErasedCondition for C {
         Condition::evaluate(self, ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         Condition::required_indicators(self)
     }
 
@@ -129,7 +129,7 @@ impl Condition for DynCondition {
         self.0.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.0.required_indicators()
     }
 
@@ -171,8 +171,8 @@ mod tests {
         fn key(&self) -> &str {
             "probe"
         }
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
-            vec![("probe".into(), Indicator::Sma(3))]
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(3)]
         }
         fn custom_indicators(&self) -> Vec<SeriesSpec> {
             vec![SeriesSpec::new(ProbeSeries)]

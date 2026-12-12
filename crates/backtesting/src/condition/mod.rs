@@ -34,6 +34,17 @@ use finance_query_types::indicators::Indicator;
 use super::indicator::SeriesSpec;
 use super::strategy::StrategyContext;
 
+/// Drop repeated indicators, keeping the first occurrence of each.
+pub(crate) fn dedup_indicators(indicators: Vec<Indicator>) -> Vec<Indicator> {
+    let mut unique: Vec<Indicator> = Vec::with_capacity(indicators.len());
+    for indicator in indicators {
+        if !unique.contains(&indicator) {
+            unique.push(indicator);
+        }
+    }
+    unique
+}
+
 /// Describes an indicator that must be pre-computed on a resampled (HTF) candle series.
 ///
 /// Returned by [`Condition::htf_requirements`] and processed by the engine to build
@@ -84,7 +95,7 @@ pub trait Condition: Clone + Send + Sync + 'static {
     ///
     /// The backtest engine will pre-compute these indicators
     /// before running the strategy.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
 
     /// Get any higher-timeframe indicators required by this condition.
     ///
@@ -196,7 +207,7 @@ impl Condition for ConstantCondition {
         self.0
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

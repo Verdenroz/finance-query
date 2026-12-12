@@ -13,7 +13,7 @@ impl Strategy for EnterShortHold {
         "Enter Short Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -37,7 +37,7 @@ impl Strategy for TimedLongStrategy {
         "Timed Long"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -107,7 +107,7 @@ impl Strategy for FirstBarDirectionalEntry {
         "First Bar Directional Entry"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -250,7 +250,7 @@ impl Strategy for FirstBarLongElseHold {
         "First Bar Long"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

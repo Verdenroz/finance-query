@@ -323,6 +323,7 @@ fn ind_trend(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -602,6 +603,7 @@ fn ind_ichimoku(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -1477,7 +1479,7 @@ ref_bench!(
 ref_bench!(
     ref_bench_ichimoku_custom,
     "finance_query::backtesting::refs::ichimoku_custom",
-    ref_ichimoku_custom(9, 26, 52, 26)
+    ref_ichimoku_custom(9, 26, 52, 26, 26)
         .conversion_line()
         .above(0.0)
 );
@@ -1489,7 +1491,7 @@ ref_bench!(
 fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
         input,
-        ref_keltner(20, 2.0, 10).middle().above(0.0),
+        ref_keltner(20, 10, 2.0).middle().above(0.0),
         always_true(),
     );
 }

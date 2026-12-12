@@ -64,7 +64,7 @@ impl IndicatorRef for Constant {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -150,7 +150,7 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
         indicators
@@ -191,7 +191,7 @@ impl<R: IndicatorRef> IndicatorRef for Abs<R> {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.inner.required_indicators()
     }
 
@@ -359,7 +359,7 @@ impl<R: IndicatorRef> IndicatorRef for Derived<R> {
         self.spec.key()
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.operand.required_indicators()
     }
 

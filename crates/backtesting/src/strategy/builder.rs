@@ -34,7 +34,7 @@ use super::{Strategy, StrategyContext};
 /// Type-erased condition wrapper for storing heterogeneous conditions.
 struct BoxedCondition {
     evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
-    required_indicators: Vec<(String, Indicator)>,
+    required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
     custom_indicators: Vec<SeriesSpec>,
     tracks_position_extremes: bool,
@@ -62,7 +62,7 @@ impl BoxedCondition {
         (self.evaluate_fn)(ctx)
     }
 
-    fn required_indicators(&self) -> &[(String, Indicator)] {
+    fn required_indicators(&self) -> &[Indicator] {
         &self.required_indicators
     }
 
@@ -288,7 +288,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         &self.name
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.entry_condition.required_indicators();
         indicators.extend(self.exit_condition.required_indicators());
 
@@ -304,7 +304,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
 
         // Deduplicate by (key, Indicator) pair: same-family strategies with
         // different params share a key but must both survive.
-        let mut seen: Vec<(String, Indicator)> = Vec::new();
+        let mut seen: Vec<Indicator> = Vec::new();
         indicators.retain(|item| {
             let is_new = !seen.contains(item);
             if is_new {
@@ -381,7 +381,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         let max_warmup = self
             .required_indicators()
             .iter()
-            .map(|(_, indicator)| indicator.warmup_bars())
+            .map(Indicator::warmup_bars)
             .chain(self.custom_indicators().iter().map(SeriesSpec::warmup_bars))
             .max()
             .unwrap_or(1);
@@ -500,7 +500,7 @@ mod tests {
         let indicators = strategy.required_indicators();
         // Should be deduplicated to just one rsi_14
         assert_eq!(indicators.len(), 1);
-        assert_eq!(indicators[0].0, "rsi_14");
+        assert_eq!(indicators[0].keys(), ["rsi_14"]);
     }
 
     // ── Regime filter tests ────────────────────────────────────────────
@@ -599,20 +599,15 @@ mod tests {
             .build();
 
         let indicators = strategy.required_indicators();
-        let keys: Vec<&str> = indicators.iter().map(|(k, _)| k.as_str()).collect();
 
         assert!(
-            keys.contains(&"sma_200"),
+            indicators.contains(&Indicator::sma(200)),
             "sma_200 must be in required_indicators"
         );
         assert!(
-            keys.contains(&"sma_400"),
+            indicators.contains(&Indicator::sma(400)),
             "sma_400 must be in required_indicators"
         );
-
-        // Verify correct Indicator variants
-        let sma_200 = indicators.iter().find(|(k, _)| k == "sma_200").unwrap();
-        assert!(matches!(sma_200.1, Indicator::Sma(200)));
     }
 
     #[test]

@@ -67,6 +67,7 @@ mod heikin_ashi;
 mod hma;
 mod ichimoku;
 mod keltner_channels;
+mod keys;
 #[cfg(test)]
 mod loop_identity;
 mod macd;
@@ -150,9 +151,6 @@ pub use summary::{
     IchimokuData, IndicatorsSummary, KeltnerChannelsData, MacdData, StochasticData, SuperTrendData,
 };
 
-// Re-export Indicator enum for easy access
-pub use Indicator as IndicatorType;
-
 /// Error type for indicator calculations
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -216,18 +214,32 @@ pub enum IndicatorResult {
 
 /// Enum representing all available technical indicators.
 ///
-/// This enum is used with `Ticker::indicator()` to calculate specific indicators
-/// over a given interval and time range.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Build one with its constructor (`Indicator::sma(20)`, `Indicator::macd(12, 26, 9)`).
+/// Use it with `Ticker::indicator()` to calculate an indicator over a given
+/// interval and time range.
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Indicator {
-    /// Simple Moving Average with custom period
-    Sma(usize),
-    /// Exponential Moving Average with custom period
-    Ema(usize),
-    /// Relative Strength Index with custom period
-    Rsi(usize),
-    /// Moving Average Convergence Divergence (fast, slow, signal periods)
+    /// Simple Moving Average
+    #[non_exhaustive]
+    Sma {
+        /// Averaging window
+        period: usize,
+    },
+    /// Exponential Moving Average
+    #[non_exhaustive]
+    Ema {
+        /// Smoothing period
+        period: usize,
+    },
+    /// Relative Strength Index
+    #[non_exhaustive]
+    Rsi {
+        /// Lookback period
+        period: usize,
+    },
+    /// Moving Average Convergence Divergence
+    #[non_exhaustive]
     Macd {
         /// Fast EMA period
         fast: usize,
@@ -236,30 +248,58 @@ pub enum Indicator {
         /// Signal line EMA period
         signal: usize,
     },
-    /// Bollinger Bands (period, standard deviation multiplier)
-    Bollinger {
+    /// Bollinger Bands
+    #[non_exhaustive]
+    BollingerBands {
         /// SMA period
         period: usize,
         /// Standard deviation multiplier
         std_dev: f64,
     },
-    /// Average True Range with custom period
-    Atr(usize),
+    /// Average True Range
+    #[non_exhaustive]
+    Atr {
+        /// Lookback period
+        period: usize,
+    },
     /// On-Balance Volume
-    Obv,
+    #[non_exhaustive]
+    Obv {},
     /// Volume Weighted Average Price
-    Vwap,
+    #[non_exhaustive]
+    Vwap {},
     /// Weighted Moving Average
-    Wma(usize),
+    #[non_exhaustive]
+    Wma {
+        /// Lookback period
+        period: usize,
+    },
     /// Double Exponential Moving Average
-    Dema(usize),
+    #[non_exhaustive]
+    Dema {
+        /// Lookback period
+        period: usize,
+    },
     /// Triple Exponential Moving Average
-    Tema(usize),
+    #[non_exhaustive]
+    Tema {
+        /// Lookback period
+        period: usize,
+    },
     /// Hull Moving Average
-    Hma(usize),
+    #[non_exhaustive]
+    Hma {
+        /// Lookback period
+        period: usize,
+    },
     /// Volume Weighted Moving Average
-    Vwma(usize),
+    #[non_exhaustive]
+    Vwma {
+        /// Lookback period
+        period: usize,
+    },
     /// Arnaud Legoux Moving Average
+    #[non_exhaustive]
     Alma {
         /// Window period
         period: usize,
@@ -269,8 +309,13 @@ pub enum Indicator {
         sigma: f64,
     },
     /// McGinley Dynamic
-    McginleyDynamic(usize),
+    #[non_exhaustive]
+    McginleyDynamic {
+        /// Lookback period
+        period: usize,
+    },
     /// Stochastic Oscillator
+    #[non_exhaustive]
     Stochastic {
         /// %K period
         k_period: usize,
@@ -280,6 +325,7 @@ pub enum Indicator {
         d_period: usize,
     },
     /// Stochastic RSI
+    #[non_exhaustive]
     StochasticRsi {
         /// RSI period
         rsi_period: usize,
@@ -291,16 +337,37 @@ pub enum Indicator {
         d_period: usize,
     },
     /// Commodity Channel Index
-    Cci(usize),
+    #[non_exhaustive]
+    Cci {
+        /// Lookback period
+        period: usize,
+    },
     /// Williams %R
-    WilliamsR(usize),
+    #[non_exhaustive]
+    WilliamsR {
+        /// Lookback period
+        period: usize,
+    },
     /// Rate of Change
-    Roc(usize),
+    #[non_exhaustive]
+    Roc {
+        /// Lookback period
+        period: usize,
+    },
     /// Momentum
-    Momentum(usize),
+    #[non_exhaustive]
+    Momentum {
+        /// Lookback period
+        period: usize,
+    },
     /// Chande Momentum Oscillator
-    Cmo(usize),
+    #[non_exhaustive]
+    Cmo {
+        /// Lookback period
+        period: usize,
+    },
     /// Awesome Oscillator
+    #[non_exhaustive]
     AwesomeOscillator {
         /// Fast SMA period
         fast: usize,
@@ -308,19 +375,29 @@ pub enum Indicator {
         slow: usize,
     },
     /// Coppock Curve
+    #[non_exhaustive]
     CoppockCurve {
-        /// WMA smoothing period
-        wma_period: usize,
         /// Long ROC period
         long_roc: usize,
         /// Short ROC period
         short_roc: usize,
+        /// WMA smoothing period
+        wma_period: usize,
     },
     /// Average Directional Index
-    Adx(usize),
+    #[non_exhaustive]
+    Adx {
+        /// Lookback period
+        period: usize,
+    },
     /// Aroon
-    Aroon(usize),
-    /// SuperTrend
+    #[non_exhaustive]
+    Aroon {
+        /// Lookback period
+        period: usize,
+    },
+    /// Supertrend
+    #[non_exhaustive]
     Supertrend {
         /// ATR period
         period: usize,
@@ -328,17 +405,21 @@ pub enum Indicator {
         multiplier: f64,
     },
     /// Ichimoku Cloud
+    #[non_exhaustive]
     Ichimoku {
         /// Conversion line period (Tenkan-sen)
         conversion: usize,
         /// Base line period (Kijun-sen)
         base: usize,
-        /// Lagging span period (Chikou Span)
+        /// Leading span B period (Senkou Span B)
+        span_b: usize,
+        /// Lagging span back-displacement (Chikou Span)
         lagging: usize,
-        /// Displacement for leading spans
+        /// Forward displacement of the leading spans
         displacement: usize,
     },
     /// Parabolic SAR
+    #[non_exhaustive]
     ParabolicSar {
         /// Acceleration factor step
         step: f64,
@@ -346,170 +427,436 @@ pub enum Indicator {
         max: f64,
     },
     /// Bull/Bear Power
-    BullBearPower(usize),
-    /// Elder Ray Index
-    ElderRay(usize),
-    /// Keltner Channels
-    KeltnerChannels {
-        /// EMA period for middle line
+    #[non_exhaustive]
+    BullBearPower {
+        /// Lookback period
         period: usize,
-        /// ATR multiplier for bands
-        multiplier: f64,
+    },
+    /// Elder Ray Index
+    #[non_exhaustive]
+    ElderRay {
+        /// Lookback period
+        period: usize,
+    },
+    /// Keltner Channels
+    #[non_exhaustive]
+    KeltnerChannels {
+        /// EMA period for the middle line
+        period: usize,
         /// ATR period
         atr_period: usize,
+        /// ATR multiplier for the bands
+        multiplier: f64,
     },
     /// Donchian Channels
-    DonchianChannels(usize),
+    #[non_exhaustive]
+    DonchianChannels {
+        /// Lookback period
+        period: usize,
+    },
     /// True Range
-    TrueRange,
+    #[non_exhaustive]
+    TrueRange {},
     /// Choppiness Index
-    ChoppinessIndex(usize),
+    #[non_exhaustive]
+    ChoppinessIndex {
+        /// Lookback period
+        period: usize,
+    },
     /// Money Flow Index
-    Mfi(usize),
+    #[non_exhaustive]
+    Mfi {
+        /// Lookback period
+        period: usize,
+    },
     /// Chaikin Money Flow
-    Cmf(usize),
+    #[non_exhaustive]
+    Cmf {
+        /// Lookback period
+        period: usize,
+    },
     /// Chaikin Oscillator
-    ChaikinOscillator,
+    #[non_exhaustive]
+    ChaikinOscillator {},
     /// Accumulation/Distribution
-    AccumulationDistribution,
+    #[non_exhaustive]
+    AccumulationDistribution {},
     /// Balance of Power
-    BalanceOfPower(Option<usize>),
+    #[non_exhaustive]
+    BalanceOfPower {
+        /// Smoothing period, or `None` for the raw per-bar value
+        period: Option<usize>,
+    },
     /// Standard (classic) Pivot Points, derived from the previous bar's high/low/close
-    PivotPointsStandard,
+    #[non_exhaustive]
+    PivotPointsStandard {},
     /// Fibonacci Pivot Points, derived from the previous bar's high/low/close
-    PivotPointsFibonacci,
+    #[non_exhaustive]
+    PivotPointsFibonacci {},
     /// Heikin-Ashi candle transform
-    HeikinAshi,
-    /// ZigZag with a percentage reversal threshold
-    ZigZag(f64),
+    #[non_exhaustive]
+    HeikinAshi {},
+    /// ZigZag with a reversal threshold
+    #[non_exhaustive]
+    ZigZag {
+        /// Reversal threshold in percent
+        deviation_pct: f64,
+    },
     /// Fibonacci Retracement over a rolling lookback window
-    FibonacciRetracement(usize),
+    #[non_exhaustive]
+    FibonacciRetracement {
+        /// Rolling window for the swing high and low
+        period: usize,
+    },
 }
 
 impl Indicator {
-    /// Get a default instance with standard parameters
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use finance_query::indicators::Indicator;
-    ///
-    /// let rsi = Indicator::Rsi(14);  // 14-period RSI
-    /// let macd = Indicator::Macd { fast: 12, slow: 26, signal: 9 };
-    /// ```
-    pub fn with_defaults(self) -> Self {
-        match self {
-            Indicator::Sma(_) => Indicator::Sma(20),
-            Indicator::Ema(_) => Indicator::Ema(12),
-            Indicator::Rsi(_) => Indicator::Rsi(14),
-            Indicator::Macd { .. } => Indicator::Macd {
-                fast: 12,
-                slow: 26,
-                signal: 9,
-            },
-            Indicator::Bollinger { .. } => Indicator::Bollinger {
-                period: 20,
-                std_dev: 2.0,
-            },
-            Indicator::Atr(_) => Indicator::Atr(14),
-            ind => ind,
+    /// Simple Moving Average.
+    pub fn sma(period: usize) -> Self {
+        Self::Sma { period }
+    }
+
+    /// Exponential Moving Average.
+    pub fn ema(period: usize) -> Self {
+        Self::Ema { period }
+    }
+
+    /// Relative Strength Index.
+    pub fn rsi(period: usize) -> Self {
+        Self::Rsi { period }
+    }
+
+    /// Moving Average Convergence Divergence.
+    pub fn macd(fast: usize, slow: usize, signal: usize) -> Self {
+        Self::Macd { fast, slow, signal }
+    }
+
+    /// Bollinger Bands.
+    pub fn bollinger_bands(period: usize, std_dev: f64) -> Self {
+        Self::BollingerBands { period, std_dev }
+    }
+
+    /// Average True Range.
+    pub fn atr(period: usize) -> Self {
+        Self::Atr { period }
+    }
+
+    /// On-Balance Volume.
+    pub fn obv() -> Self {
+        Self::Obv {}
+    }
+
+    /// Volume Weighted Average Price.
+    pub fn vwap() -> Self {
+        Self::Vwap {}
+    }
+
+    /// Weighted Moving Average.
+    pub fn wma(period: usize) -> Self {
+        Self::Wma { period }
+    }
+
+    /// Double Exponential Moving Average.
+    pub fn dema(period: usize) -> Self {
+        Self::Dema { period }
+    }
+
+    /// Triple Exponential Moving Average.
+    pub fn tema(period: usize) -> Self {
+        Self::Tema { period }
+    }
+
+    /// Hull Moving Average.
+    pub fn hma(period: usize) -> Self {
+        Self::Hma { period }
+    }
+
+    /// Volume Weighted Moving Average.
+    pub fn vwma(period: usize) -> Self {
+        Self::Vwma { period }
+    }
+
+    /// Arnaud Legoux Moving Average.
+    pub fn alma(period: usize, offset: f64, sigma: f64) -> Self {
+        Self::Alma {
+            period,
+            offset,
+            sigma,
         }
+    }
+
+    /// McGinley Dynamic.
+    pub fn mcginley_dynamic(period: usize) -> Self {
+        Self::McginleyDynamic { period }
+    }
+
+    /// Stochastic Oscillator.
+    pub fn stochastic(k_period: usize, k_slow: usize, d_period: usize) -> Self {
+        Self::Stochastic {
+            k_period,
+            k_slow,
+            d_period,
+        }
+    }
+
+    /// Stochastic RSI.
+    pub fn stochastic_rsi(
+        rsi_period: usize,
+        stoch_period: usize,
+        k_period: usize,
+        d_period: usize,
+    ) -> Self {
+        Self::StochasticRsi {
+            rsi_period,
+            stoch_period,
+            k_period,
+            d_period,
+        }
+    }
+
+    /// Commodity Channel Index.
+    pub fn cci(period: usize) -> Self {
+        Self::Cci { period }
+    }
+
+    /// Williams %R.
+    pub fn williams_r(period: usize) -> Self {
+        Self::WilliamsR { period }
+    }
+
+    /// Rate of Change.
+    pub fn roc(period: usize) -> Self {
+        Self::Roc { period }
+    }
+
+    /// Momentum.
+    pub fn momentum(period: usize) -> Self {
+        Self::Momentum { period }
+    }
+
+    /// Chande Momentum Oscillator.
+    pub fn cmo(period: usize) -> Self {
+        Self::Cmo { period }
+    }
+
+    /// Awesome Oscillator.
+    pub fn awesome_oscillator(fast: usize, slow: usize) -> Self {
+        Self::AwesomeOscillator { fast, slow }
+    }
+
+    /// Coppock Curve.
+    pub fn coppock_curve(long_roc: usize, short_roc: usize, wma_period: usize) -> Self {
+        Self::CoppockCurve {
+            long_roc,
+            short_roc,
+            wma_period,
+        }
+    }
+
+    /// Average Directional Index.
+    pub fn adx(period: usize) -> Self {
+        Self::Adx { period }
+    }
+
+    /// Aroon.
+    pub fn aroon(period: usize) -> Self {
+        Self::Aroon { period }
+    }
+
+    /// Supertrend.
+    pub fn supertrend(period: usize, multiplier: f64) -> Self {
+        Self::Supertrend { period, multiplier }
+    }
+
+    /// Ichimoku Cloud.
+    pub fn ichimoku(
+        conversion: usize,
+        base: usize,
+        span_b: usize,
+        lagging: usize,
+        displacement: usize,
+    ) -> Self {
+        Self::Ichimoku {
+            conversion,
+            base,
+            span_b,
+            lagging,
+            displacement,
+        }
+    }
+
+    /// Parabolic SAR.
+    pub fn parabolic_sar(step: f64, max: f64) -> Self {
+        Self::ParabolicSar { step, max }
+    }
+
+    /// Bull/Bear Power.
+    pub fn bull_bear_power(period: usize) -> Self {
+        Self::BullBearPower { period }
+    }
+
+    /// Elder Ray Index.
+    pub fn elder_ray(period: usize) -> Self {
+        Self::ElderRay { period }
+    }
+
+    /// Keltner Channels.
+    pub fn keltner_channels(period: usize, atr_period: usize, multiplier: f64) -> Self {
+        Self::KeltnerChannels {
+            period,
+            atr_period,
+            multiplier,
+        }
+    }
+
+    /// Donchian Channels.
+    pub fn donchian_channels(period: usize) -> Self {
+        Self::DonchianChannels { period }
+    }
+
+    /// True Range.
+    pub fn true_range() -> Self {
+        Self::TrueRange {}
+    }
+
+    /// Choppiness Index.
+    pub fn choppiness_index(period: usize) -> Self {
+        Self::ChoppinessIndex { period }
+    }
+
+    /// Money Flow Index.
+    pub fn mfi(period: usize) -> Self {
+        Self::Mfi { period }
+    }
+
+    /// Chaikin Money Flow.
+    pub fn cmf(period: usize) -> Self {
+        Self::Cmf { period }
+    }
+
+    /// Chaikin Oscillator.
+    pub fn chaikin_oscillator() -> Self {
+        Self::ChaikinOscillator {}
+    }
+
+    /// Accumulation/Distribution.
+    pub fn accumulation_distribution() -> Self {
+        Self::AccumulationDistribution {}
+    }
+
+    /// Balance of Power.
+    pub fn balance_of_power(period: Option<usize>) -> Self {
+        Self::BalanceOfPower { period }
+    }
+
+    /// Standard (classic) Pivot Points, derived from the previous bar's high/low/close.
+    pub fn pivot_points_standard() -> Self {
+        Self::PivotPointsStandard {}
+    }
+
+    /// Fibonacci Pivot Points, derived from the previous bar's high/low/close.
+    pub fn pivot_points_fibonacci() -> Self {
+        Self::PivotPointsFibonacci {}
+    }
+
+    /// Heikin-Ashi candle transform.
+    pub fn heikin_ashi() -> Self {
+        Self::HeikinAshi {}
+    }
+
+    /// ZigZag with a reversal threshold.
+    pub fn zigzag(deviation_pct: f64) -> Self {
+        Self::ZigZag { deviation_pct }
+    }
+
+    /// Fibonacci Retracement over a rolling lookback window.
+    pub fn fibonacci_retracement(period: usize) -> Self {
+        Self::FibonacciRetracement { period }
     }
 
     /// Get the human-readable name of the indicator
     pub fn name(&self) -> &'static str {
         match self {
-            Indicator::Sma(_) => "Simple Moving Average",
-            Indicator::Ema(_) => "Exponential Moving Average",
-            Indicator::Rsi(_) => "Relative Strength Index",
-            Indicator::Macd { .. } => "MACD",
-            Indicator::Bollinger { .. } => "Bollinger Bands",
-            Indicator::Atr(_) => "Average True Range",
-            Indicator::Obv => "On-Balance Volume",
-            Indicator::Vwap => "VWAP",
-            Indicator::Wma(_) => "Weighted Moving Average",
-            Indicator::Dema(_) => "Double Exponential Moving Average",
-            Indicator::Tema(_) => "Triple Exponential Moving Average",
-            Indicator::Hma(_) => "Hull Moving Average",
-            Indicator::Vwma(_) => "Volume Weighted Moving Average",
-            Indicator::Alma { .. } => "Arnaud Legoux Moving Average",
-            Indicator::McginleyDynamic(_) => "McGinley Dynamic",
-            Indicator::Stochastic { .. } => "Stochastic Oscillator",
-            Indicator::StochasticRsi { .. } => "Stochastic RSI",
-            Indicator::Cci(_) => "Commodity Channel Index",
-            Indicator::WilliamsR(_) => "Williams %R",
-            Indicator::Roc(_) => "Rate of Change",
-            Indicator::Momentum(_) => "Momentum",
-            Indicator::Cmo(_) => "Chande Momentum Oscillator",
-            Indicator::AwesomeOscillator { .. } => "Awesome Oscillator",
-            Indicator::CoppockCurve { .. } => "Coppock Curve",
-            Indicator::Adx(_) => "Average Directional Index",
-            Indicator::Aroon(_) => "Aroon",
-            Indicator::Supertrend { .. } => "SuperTrend",
-            Indicator::Ichimoku { .. } => "Ichimoku Cloud",
-            Indicator::ParabolicSar { .. } => "Parabolic SAR",
-            Indicator::BullBearPower(_) => "Bull/Bear Power",
-            Indicator::ElderRay(_) => "Elder Ray Index",
-            Indicator::KeltnerChannels { .. } => "Keltner Channels",
-            Indicator::DonchianChannels(_) => "Donchian Channels",
-            Indicator::TrueRange => "True Range",
-            Indicator::ChoppinessIndex(_) => "Choppiness Index",
-            Indicator::Mfi(_) => "Money Flow Index",
-            Indicator::Cmf(_) => "Chaikin Money Flow",
-            Indicator::ChaikinOscillator => "Chaikin Oscillator",
-            Indicator::AccumulationDistribution => "Accumulation/Distribution",
-            Indicator::BalanceOfPower(_) => "Balance of Power",
-            Indicator::PivotPointsStandard => "Pivot Points (Standard)",
-            Indicator::PivotPointsFibonacci => "Pivot Points (Fibonacci)",
-            Indicator::HeikinAshi => "Heikin-Ashi",
-            Indicator::ZigZag(_) => "ZigZag",
-            Indicator::FibonacciRetracement(_) => "Fibonacci Retracement",
+            Self::Sma { .. } => "Simple Moving Average",
+            Self::Ema { .. } => "Exponential Moving Average",
+            Self::Rsi { .. } => "Relative Strength Index",
+            Self::Macd { .. } => "MACD",
+            Self::BollingerBands { .. } => "Bollinger Bands",
+            Self::Atr { .. } => "Average True Range",
+            Self::Obv { .. } => "On-Balance Volume",
+            Self::Vwap { .. } => "VWAP",
+            Self::Wma { .. } => "Weighted Moving Average",
+            Self::Dema { .. } => "Double Exponential Moving Average",
+            Self::Tema { .. } => "Triple Exponential Moving Average",
+            Self::Hma { .. } => "Hull Moving Average",
+            Self::Vwma { .. } => "Volume Weighted Moving Average",
+            Self::Alma { .. } => "Arnaud Legoux Moving Average",
+            Self::McginleyDynamic { .. } => "McGinley Dynamic",
+            Self::Stochastic { .. } => "Stochastic Oscillator",
+            Self::StochasticRsi { .. } => "Stochastic RSI",
+            Self::Cci { .. } => "Commodity Channel Index",
+            Self::WilliamsR { .. } => "Williams %R",
+            Self::Roc { .. } => "Rate of Change",
+            Self::Momentum { .. } => "Momentum",
+            Self::Cmo { .. } => "Chande Momentum Oscillator",
+            Self::AwesomeOscillator { .. } => "Awesome Oscillator",
+            Self::CoppockCurve { .. } => "Coppock Curve",
+            Self::Adx { .. } => "Average Directional Index",
+            Self::Aroon { .. } => "Aroon",
+            Self::Supertrend { .. } => "Supertrend",
+            Self::Ichimoku { .. } => "Ichimoku Cloud",
+            Self::ParabolicSar { .. } => "Parabolic SAR",
+            Self::BullBearPower { .. } => "Bull/Bear Power",
+            Self::ElderRay { .. } => "Elder Ray Index",
+            Self::KeltnerChannels { .. } => "Keltner Channels",
+            Self::DonchianChannels { .. } => "Donchian Channels",
+            Self::TrueRange { .. } => "True Range",
+            Self::ChoppinessIndex { .. } => "Choppiness Index",
+            Self::Mfi { .. } => "Money Flow Index",
+            Self::Cmf { .. } => "Chaikin Money Flow",
+            Self::ChaikinOscillator { .. } => "Chaikin Oscillator",
+            Self::AccumulationDistribution { .. } => "Accumulation/Distribution",
+            Self::BalanceOfPower { .. } => "Balance of Power",
+            Self::PivotPointsStandard { .. } => "Pivot Points (Standard)",
+            Self::PivotPointsFibonacci { .. } => "Pivot Points (Fibonacci)",
+            Self::HeikinAshi { .. } => "Heikin-Ashi",
+            Self::ZigZag { .. } => "ZigZag",
+            Self::FibonacciRetracement { .. } => "Fibonacci Retracement",
         }
     }
 
     /// Minimum number of data bars required before this indicator produces
     /// meaningful output.
     ///
-    /// Used by the backtesting engine's `CustomStrategy` to automatically
-    /// compute the warmup period instead of parsing key-name suffixes.
+    /// Used by the backtesting engine to compute the warmup period of a
+    /// strategy from the indicators it requests.
     ///
     /// # Examples
     ///
     /// ```
     /// use finance_query::indicators::Indicator;
     ///
-    /// assert_eq!(Indicator::Sma(20).warmup_bars(), 20);
-    /// assert_eq!(Indicator::Macd { fast: 12, slow: 26, signal: 9 }.warmup_bars(), 35);
-    /// assert_eq!(Indicator::Bollinger { period: 20, std_dev: 2.0 }.warmup_bars(), 20);
+    /// assert_eq!(Indicator::sma(20).warmup_bars(), 20);
+    /// assert_eq!(Indicator::macd(12, 26, 9).warmup_bars(), 35);
+    /// assert_eq!(Indicator::bollinger_bands(20, 2.0).warmup_bars(), 20);
     /// ```
     pub fn warmup_bars(&self) -> usize {
-        match self {
-            Self::Sma(p)
-            | Self::Ema(p)
-            | Self::Rsi(p)
-            | Self::Atr(p)
-            | Self::Wma(p)
-            | Self::Dema(p)
-            | Self::Tema(p)
-            | Self::Hma(p)
-            | Self::Vwma(p)
-            | Self::McginleyDynamic(p)
-            | Self::Cci(p)
-            | Self::WilliamsR(p)
-            | Self::Roc(p)
-            | Self::Momentum(p)
-            | Self::Cmo(p)
-            | Self::Adx(p)
-            | Self::Aroon(p)
-            | Self::DonchianChannels(p)
-            | Self::ChoppinessIndex(p)
-            | Self::Mfi(p)
-            | Self::Cmf(p)
-            | Self::BullBearPower(p)
-            | Self::ElderRay(p) => *p,
-            Self::Macd { fast, slow, signal } => *slow.max(fast) + signal,
-            Self::Bollinger { period, .. } => *period,
-            Self::Alma { period, .. } => *period,
+        match *self {
+            Self::Sma { period } => period,
+            Self::Ema { period } => period,
+            Self::Rsi { period } => period,
+            Self::Macd { fast, slow, signal } => slow.max(fast) + signal,
+            Self::BollingerBands { period, .. } => period,
+            Self::Atr { period } => period,
+            Self::Obv { .. } => 1,
+            Self::Vwap { .. } => 1,
+            Self::Wma { period } => period,
+            Self::Dema { period } => period,
+            Self::Tema { period } => period,
+            Self::Hma { period } => period,
+            Self::Vwma { period } => period,
+            Self::Alma { period, .. } => period,
+            Self::McginleyDynamic { period } => period,
             Self::Stochastic {
                 k_period,
                 k_slow,
@@ -521,33 +868,42 @@ impl Indicator {
                 k_period,
                 d_period,
             } => rsi_period + stoch_period + k_period.max(d_period),
-            Self::AwesomeOscillator { slow, .. } => *slow,
+            Self::Cci { period } => period,
+            Self::WilliamsR { period } => period,
+            Self::Roc { period } => period,
+            Self::Momentum { period } => period,
+            Self::Cmo { period } => period,
+            Self::AwesomeOscillator { slow, .. } => slow,
             Self::CoppockCurve {
                 long_roc,
                 wma_period,
                 ..
             } => long_roc + wma_period,
+            Self::Adx { period } => period,
+            Self::Aroon { period } => period,
+            Self::Supertrend { period, .. } => period,
             Self::Ichimoku {
-                base, displacement, ..
-            } => base + displacement,
-            Self::Supertrend { period, .. } => *period,
+                span_b, lagging, ..
+            } => span_b.max(lagging),
             Self::ParabolicSar { .. } => 2,
+            Self::BullBearPower { period } => period,
+            Self::ElderRay { period } => period,
             Self::KeltnerChannels {
                 period, atr_period, ..
-            } => *period.max(atr_period),
-            Self::BalanceOfPower(Some(p)) => *p,
-            Self::FibonacciRetracement(p) => *p,
-            // Both pivot-point variants only need the single prior bar.
-            Self::PivotPointsStandard | Self::PivotPointsFibonacci => 2,
-            Self::ZigZag(_) => 2,
-            // Volume/price indicators with no meaningful lookback
-            Self::Obv
-            | Self::Vwap
-            | Self::TrueRange
-            | Self::ChaikinOscillator
-            | Self::AccumulationDistribution
-            | Self::BalanceOfPower(None)
-            | Self::HeikinAshi => 1,
+            } => period.max(atr_period),
+            Self::DonchianChannels { period } => period,
+            Self::TrueRange { .. } => 1,
+            Self::ChoppinessIndex { period } => period,
+            Self::Mfi { period } => period,
+            Self::Cmf { period } => period,
+            Self::ChaikinOscillator { .. } => 1,
+            Self::AccumulationDistribution { .. } => 1,
+            Self::BalanceOfPower { period } => period.unwrap_or(1),
+            Self::PivotPointsStandard { .. } => 2,
+            Self::PivotPointsFibonacci { .. } => 2,
+            Self::HeikinAshi { .. } => 1,
+            Self::ZigZag { .. } => 2,
+            Self::FibonacciRetracement { period } => period,
         }
     }
 }

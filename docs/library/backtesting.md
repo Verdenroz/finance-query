@@ -772,12 +772,12 @@ The name identifies the series: two refs with the same name are the same series,
 
 ### Parameterized Indicators
 
-Implement `CustomIndicator` when the series has parameters. `key()` identifies the series, so it must include them, and a key shared with a built-in indicator that the same strategy requests, or with a `lag`/`highest`/`lowest` series, is rejected with `BacktestError::InvalidParameter`. `warmup_bars()` raises the warmup period of strategies built with `StrategyBuilder`; a hand-written `Strategy` keeps its own `warmup_period`, and a series used under `htf()` reports no warmup:
+Implement `CustomIndicator` when the series has parameters. `key()` identifies the series, so it must include them. The engine stores every custom series under `custom:{key}`, so a key cannot shadow a built-in indicator. `warmup_bars()` raises the warmup period of strategies built with `StrategyBuilder`; a hand-written `Strategy` keeps its own `warmup_period`, and a series used under `htf()` reports no warmup:
 
 ```rust feature=backtesting
-use finance_query::Candle;
 use finance_query::backtesting::refs::*;
-use finance_query::backtesting::{CustomIndicator, Result, StrategyBuilder};
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
 
 struct Smoothed {
     period: usize,
@@ -788,17 +788,19 @@ impl CustomIndicator for Smoothed {
         format!("smoothed_{}", self.period)
     }
 
-    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
         let alpha = 2.0 / (self.period as f64 + 1.0);
         let mut prev: Option<f64> = None;
-        Ok(candles
+        let series: Vec<Option<f64>> = input
+            .candles()
             .iter()
             .map(|c| {
                 let next = prev.map_or(c.close, |p| p + alpha * (c.close - p));
                 prev = Some(next);
                 Some(next)
             })
-            .collect())
+            .collect();
+        Ok(series.into())
     }
 
     fn warmup_bars(&self) -> usize {

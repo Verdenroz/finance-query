@@ -76,7 +76,7 @@ impl Strategy for SmoothStrategy {
         "smooth"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -288,7 +288,7 @@ impl<C: Condition> Strategy for UnforwardedHtf<C> {
         "unforwarded"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

@@ -317,10 +317,8 @@ impl<'a> StrategyContext<'a> {
 ///         "My Custom Strategy"
 ///     }
 ///
-///     fn required_indicators(&self) -> Vec<(String, Indicator)> {
-///         vec![
-///             (format!("sma_{}", self.sma_period), Indicator::Sma(self.sma_period)),
-///         ]
+///     fn required_indicators(&self) -> Vec<Indicator> {
+///         vec![Indicator::sma(self.sma_period)]
 ///     }
 ///
 ///     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -347,7 +345,7 @@ pub trait Strategy: Send + Sync {
     ///
     /// Returns list of (indicator_name, Indicator) pairs.
     /// The engine will pre-compute these and make them available via `StrategyContext::indicator()`.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
 
     /// Higher-timeframe indicators required by this strategy.
     ///
@@ -414,7 +412,7 @@ impl Strategy for Box<dyn Strategy> {
     fn name(&self) -> &str {
         (**self).name()
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         (**self).required_indicators()
     }
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -448,8 +446,8 @@ mod tests {
             "Test Strategy"
         }
 
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
-            vec![("sma_10".to_string(), Indicator::Sma(10))]
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(10)]
         }
 
         fn on_candle(&self, ctx: &StrategyContext) -> Signal {

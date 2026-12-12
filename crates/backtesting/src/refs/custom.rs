@@ -39,7 +39,7 @@ impl IndicatorRef for CustomRef {
         self.spec.key()
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

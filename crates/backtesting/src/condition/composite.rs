@@ -6,7 +6,7 @@ use crate::indicator::SeriesSpec;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
 
-use super::{Condition, HtfIndicatorSpec};
+use super::{Condition, HtfIndicatorSpec, dedup_indicators};
 
 /// Condition: both conditions must be true (AND logic).
 #[derive(Clone)]
@@ -27,13 +27,10 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         self.left.evaluate(ctx) && self.right.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
@@ -82,13 +79,10 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.left.evaluate(ctx) || self.right.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
@@ -136,7 +130,7 @@ impl<C: Condition> Condition for Not<C> {
         !self.inner.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.inner.required_indicators()
     }
 
@@ -214,15 +208,12 @@ impl<C: Condition> Condition for All<C> {
         self.conditions.iter().all(|c| c.evaluate(ctx))
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = Vec::new();
         for c in &self.conditions {
             indicators.extend(c.required_indicators());
         }
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
@@ -264,15 +255,12 @@ impl<C: Condition> Condition for Any<C> {
         self.conditions.iter().any(|c| c.evaluate(ctx))
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = Vec::new();
         for c in &self.conditions {
             indicators.extend(c.required_indicators());
         }
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {

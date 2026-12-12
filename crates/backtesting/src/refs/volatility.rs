@@ -3,66 +3,26 @@ use finance_query_types::indicators::Indicator;
 
 use super::IndicatorRef;
 
-/// Average True Range reference.
-#[derive(Debug, Clone)]
-pub struct AtrRef {
-    pub period: usize,
-    key: String,
-}
-
-impl IndicatorRef for AtrRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::Atr(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Average True Range reference.
+    AtrRef(period: usize) = atr[0];
 }
 
 /// Create an Average True Range reference.
 #[inline]
 pub fn atr(period: usize) -> AtrRef {
-    AtrRef {
-        period,
-        key: format!("atr_{period}"),
-    }
+    AtrRef::new(period)
 }
 
-/// True Range reference.
-#[derive(Debug, Clone, Copy)]
-pub struct TrueRangeRef;
+indicator_ref! {
+    /// True Range reference.
+    TrueRangeRef() = true_range[0];
+}
 
 /// Create a True Range reference.
 #[inline]
 pub fn true_range() -> TrueRangeRef {
-    TrueRangeRef
-}
-
-impl IndicatorRef for TrueRangeRef {
-    fn key(&self) -> &str {
-        "true_range"
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![("true_range".to_string(), Indicator::TrueRange)]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+    TrueRangeRef::new()
 }
 
 /// Bollinger Bands configuration.
@@ -107,136 +67,19 @@ pub fn bollinger(period: usize, std_dev: f64) -> BollingerConfig {
     BollingerConfig { period, std_dev }
 }
 
-/// Bollinger upper band reference.
-#[derive(Debug, Clone)]
-pub struct BollingerUpperRef {
-    /// Moving average period.
-    pub period: usize,
-    /// Standard deviation multiplier.
-    pub std_dev: f64,
-    key: String,
+indicator_ref! {
+    /// Bollinger upper band reference.
+    BollingerUpperRef(period: usize, std_dev: f64) = bollinger_bands[0];
 }
 
-impl BollingerUpperRef {
-    fn new(period: usize, std_dev: f64) -> Self {
-        Self {
-            period,
-            std_dev,
-            key: format!("bollinger_upper_{period}_{std_dev}"),
-        }
-    }
+indicator_ref! {
+    /// Bollinger middle band reference.
+    BollingerMiddleRef(period: usize, std_dev: f64) = bollinger_bands[1];
 }
 
-impl IndicatorRef for BollingerUpperRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Bollinger {
-                period: self.period,
-                std_dev: self.std_dev,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Bollinger middle band reference.
-#[derive(Debug, Clone)]
-pub struct BollingerMiddleRef {
-    /// Moving average period.
-    pub period: usize,
-    /// Standard deviation multiplier.
-    pub std_dev: f64,
-    key: String,
-}
-
-impl BollingerMiddleRef {
-    fn new(period: usize, std_dev: f64) -> Self {
-        Self {
-            period,
-            std_dev,
-            key: format!("bollinger_middle_{period}_{std_dev}"),
-        }
-    }
-}
-
-impl IndicatorRef for BollingerMiddleRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Bollinger {
-                period: self.period,
-                std_dev: self.std_dev,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Bollinger lower band reference.
-#[derive(Debug, Clone)]
-pub struct BollingerLowerRef {
-    /// Moving average period.
-    pub period: usize,
-    /// Standard deviation multiplier.
-    pub std_dev: f64,
-    key: String,
-}
-
-impl BollingerLowerRef {
-    fn new(period: usize, std_dev: f64) -> Self {
-        Self {
-            period,
-            std_dev,
-            key: format!("bollinger_lower_{period}_{std_dev}"),
-        }
-    }
-}
-
-impl IndicatorRef for BollingerLowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::Bollinger {
-                period: self.period,
-                std_dev: self.std_dev,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Bollinger lower band reference.
+    BollingerLowerRef(period: usize, std_dev: f64) = bollinger_bands[2];
 }
 
 /// Donchian Channels configuration.
@@ -268,276 +111,69 @@ pub fn donchian(period: usize) -> DonchianConfig {
     DonchianConfig { period }
 }
 
-/// Donchian upper channel reference.
-#[derive(Debug, Clone)]
-pub struct DonchianUpperRef {
-    pub period: usize,
-    key: String,
+indicator_ref! {
+    /// Donchian upper channel reference.
+    DonchianUpperRef(period: usize) = donchian_channels[0];
 }
 
-impl DonchianUpperRef {
-    fn new(period: usize) -> Self {
-        Self {
-            period,
-            key: format!("donchian_upper_{period}"),
-        }
-    }
+indicator_ref! {
+    /// Donchian middle channel reference.
+    DonchianMiddleRef(period: usize) = donchian_channels[1];
 }
 
-impl IndicatorRef for DonchianUpperRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::DonchianChannels(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Donchian middle channel reference.
-#[derive(Debug, Clone)]
-pub struct DonchianMiddleRef {
-    pub period: usize,
-    key: String,
-}
-
-impl DonchianMiddleRef {
-    fn new(period: usize) -> Self {
-        Self {
-            period,
-            key: format!("donchian_middle_{period}"),
-        }
-    }
-}
-
-impl IndicatorRef for DonchianMiddleRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::DonchianChannels(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Donchian lower channel reference.
-#[derive(Debug, Clone)]
-pub struct DonchianLowerRef {
-    pub period: usize,
-    key: String,
-}
-
-impl DonchianLowerRef {
-    fn new(period: usize) -> Self {
-        Self {
-            period,
-            key: format!("donchian_lower_{period}"),
-        }
-    }
-}
-
-impl IndicatorRef for DonchianLowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::DonchianChannels(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Donchian lower channel reference.
+    DonchianLowerRef(period: usize) = donchian_channels[2];
 }
 
 /// Keltner Channels configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct KeltnerConfig {
     pub period: usize,
-    pub multiplier: f64,
     pub atr_period: usize,
+    pub multiplier: f64,
 }
 
 impl KeltnerConfig {
     /// Get the upper channel reference.
     pub fn upper(&self) -> KeltnerUpperRef {
-        KeltnerUpperRef::new(self.period, self.multiplier, self.atr_period)
+        KeltnerUpperRef::new(self.period, self.atr_period, self.multiplier)
     }
 
     /// Get the middle channel (EMA) reference.
     pub fn middle(&self) -> KeltnerMiddleRef {
-        KeltnerMiddleRef::new(self.period, self.multiplier, self.atr_period)
+        KeltnerMiddleRef::new(self.period, self.atr_period, self.multiplier)
     }
 
     /// Get the lower channel reference.
     pub fn lower(&self) -> KeltnerLowerRef {
-        KeltnerLowerRef::new(self.period, self.multiplier, self.atr_period)
+        KeltnerLowerRef::new(self.period, self.atr_period, self.multiplier)
     }
 }
 
 /// Create a Keltner Channels configuration.
 #[inline]
-pub fn keltner(period: usize, multiplier: f64, atr_period: usize) -> KeltnerConfig {
+pub fn keltner(period: usize, atr_period: usize, multiplier: f64) -> KeltnerConfig {
     KeltnerConfig {
         period,
-        multiplier,
         atr_period,
+        multiplier,
     }
 }
 
-/// Keltner upper channel reference.
-#[derive(Debug, Clone)]
-pub struct KeltnerUpperRef {
-    pub period: usize,
-    pub multiplier: f64,
-    pub atr_period: usize,
-    key: String,
+indicator_ref! {
+    /// Keltner upper channel reference.
+    KeltnerUpperRef(period: usize, atr_period: usize, multiplier: f64) = keltner_channels[0];
 }
 
-impl KeltnerUpperRef {
-    fn new(period: usize, multiplier: f64, atr_period: usize) -> Self {
-        Self {
-            period,
-            multiplier,
-            atr_period,
-            key: format!("keltner_upper_{period}_{multiplier}_{atr_period}"),
-        }
-    }
+indicator_ref! {
+    /// Keltner middle channel reference.
+    KeltnerMiddleRef(period: usize, atr_period: usize, multiplier: f64) = keltner_channels[1];
 }
 
-impl IndicatorRef for KeltnerUpperRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::KeltnerChannels {
-                period: self.period,
-                multiplier: self.multiplier,
-                atr_period: self.atr_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Keltner middle channel reference.
-#[derive(Debug, Clone)]
-pub struct KeltnerMiddleRef {
-    pub period: usize,
-    pub multiplier: f64,
-    pub atr_period: usize,
-    key: String,
-}
-
-impl KeltnerMiddleRef {
-    fn new(period: usize, multiplier: f64, atr_period: usize) -> Self {
-        Self {
-            period,
-            multiplier,
-            atr_period,
-            key: format!("keltner_middle_{period}_{multiplier}_{atr_period}"),
-        }
-    }
-}
-
-impl IndicatorRef for KeltnerMiddleRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::KeltnerChannels {
-                period: self.period,
-                multiplier: self.multiplier,
-                atr_period: self.atr_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Keltner lower channel reference.
-#[derive(Debug, Clone)]
-pub struct KeltnerLowerRef {
-    pub period: usize,
-    pub multiplier: f64,
-    pub atr_period: usize,
-    key: String,
-}
-
-impl KeltnerLowerRef {
-    fn new(period: usize, multiplier: f64, atr_period: usize) -> Self {
-        Self {
-            period,
-            multiplier,
-            atr_period,
-            key: format!("keltner_lower_{period}_{multiplier}_{atr_period}"),
-        }
-    }
-}
-
-impl IndicatorRef for KeltnerLowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(
-            self.key.clone(),
-            Indicator::KeltnerChannels {
-                period: self.period,
-                multiplier: self.multiplier,
-                atr_period: self.atr_period,
-            },
-        )]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Keltner lower channel reference.
+    KeltnerLowerRef(period: usize, atr_period: usize, multiplier: f64) = keltner_channels[2];
 }
 
 #[cfg(test)]
@@ -562,9 +198,9 @@ mod tests {
 
     #[test]
     fn test_keltner_keys() {
-        let kc = keltner(20, 2.0, 10);
-        assert_eq!(kc.upper().key(), "keltner_upper_20_2_10");
-        assert_eq!(kc.middle().key(), "keltner_middle_20_2_10");
-        assert_eq!(kc.lower().key(), "keltner_lower_20_2_10");
+        let kc = keltner(20, 10, 2.0);
+        assert_eq!(kc.upper().key(), "keltner_upper_20_10_2");
+        assert_eq!(kc.middle().key(), "keltner_middle_20_10_2");
+        assert_eq!(kc.lower().key(), "keltner_lower_20_10_2");
     }
 }

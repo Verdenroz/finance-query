@@ -11,7 +11,7 @@ impl Strategy for EnterLongHold {
         "Enter Long Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -32,7 +32,7 @@ impl Strategy for EnterShortHold {
         "Enter Short Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -53,7 +53,7 @@ impl Strategy for EnterLongAt {
         "Enter Long At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -74,7 +74,7 @@ impl Strategy for BuyStopAt {
         "Buy Stop At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -99,7 +99,7 @@ impl Strategy for BuyLimitAt {
         "Buy Limit At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -179,7 +179,7 @@ impl Strategy for EnterLongBar0 {
     fn name(&self) -> &str {
         "Enter Long Bar 0"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -200,7 +200,7 @@ impl Strategy for EnterScaleInExit {
         "EnterScaleInExit"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -223,7 +223,7 @@ impl Strategy for EnterShortScaleIn {
         "EnterShortScaleIn"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -245,7 +245,7 @@ impl Strategy for EnterScaleOutExit {
         "EnterScaleOutExit"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -268,7 +268,7 @@ impl Strategy for BracketLongStopLossStrategy {
     fn name(&self) -> &str {
         "BracketLongStopLoss"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -289,7 +289,7 @@ impl Strategy for BracketShortStopLossStrategy {
     fn name(&self) -> &str {
         "BracketShortStopLoss"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -310,7 +310,7 @@ impl Strategy for BracketLongTakeProfitStrategy {
     fn name(&self) -> &str {
         "BracketLongTakeProfit"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -331,7 +331,7 @@ impl Strategy for BracketShortTakeProfitStrategy {
     fn name(&self) -> &str {
         "BracketShortTakeProfit"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -352,7 +352,7 @@ impl Strategy for BracketLongTrailingStopStrategy {
     fn name(&self) -> &str {
         "BracketLongTrailingStop"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -373,7 +373,7 @@ impl Strategy for BracketShortTrailingStopStrategy {
     fn name(&self) -> &str {
         "BracketShortTrailingStop"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {

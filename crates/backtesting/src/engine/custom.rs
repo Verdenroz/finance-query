@@ -132,7 +132,7 @@ mod tests {
     }
 
     struct Raw {
-        builtins: Vec<(String, Indicator)>,
+        builtins: Vec<Indicator>,
         customs: Vec<SeriesSpec>,
     }
 
@@ -150,7 +150,7 @@ mod tests {
             "raw"
         }
 
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
+        fn required_indicators(&self) -> Vec<Indicator> {
             self.builtins.clone()
         }
 
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn custom_key_matching_builtin_key_keeps_both() {
         let strategy = Raw {
-            builtins: vec![("sma_5".to_string(), Indicator::Sma(5))],
+            builtins: vec![Indicator::sma(5)],
             customs: vec![SeriesSpec::new(Fixed::new("sma_5", some(&[1.0; 30])))],
         };
 

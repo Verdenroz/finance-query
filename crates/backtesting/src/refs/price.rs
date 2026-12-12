@@ -25,7 +25,7 @@ impl IndicatorRef for ClosePrice {
         "close"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![] // Price doesn't need pre-computation
     }
 
@@ -47,7 +47,7 @@ impl IndicatorRef for OpenPrice {
         "open"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -69,7 +69,7 @@ impl IndicatorRef for HighPrice {
         "high"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -91,7 +91,7 @@ impl IndicatorRef for LowPrice {
         "low"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -113,7 +113,7 @@ impl IndicatorRef for VolumeRef {
         "volume"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -135,7 +135,7 @@ impl IndicatorRef for TypicalPrice {
         "typical_price"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -159,7 +159,7 @@ impl IndicatorRef for MedianPrice {
         "median_price"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -199,7 +199,7 @@ impl IndicatorRef for PriceChangePct {
         "price_change_pct"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -254,7 +254,7 @@ impl IndicatorRef for GapPct {
         "gap_pct"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -304,7 +304,7 @@ impl IndicatorRef for CandleRange {
         "candle_range"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -336,7 +336,7 @@ impl IndicatorRef for CandleBody {
         "candle_body"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -370,7 +370,7 @@ impl IndicatorRef for IsBullish {
         "is_bullish"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -396,7 +396,7 @@ impl IndicatorRef for IsBearish {
         "is_bearish"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
@@ -554,7 +554,7 @@ impl IndicatorRef for RelativeVolume {
         &self.key
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![] // We compute from candle history directly
     }
 

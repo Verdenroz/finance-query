@@ -240,7 +240,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let rsi_21 = btc
-        .indicator(Indicator::Rsi(21), "usd", Interval::OneDay, TimeRange::ThreeMonths)
+        .indicator(Indicator::rsi(21), "usd", Interval::OneDay, TimeRange::ThreeMonths)
         .await?;
 
     let risk = btc.risk("usd", Interval::OneDay, TimeRange::OneYear).await?;

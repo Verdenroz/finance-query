@@ -106,7 +106,7 @@ fn period_rows() -> Vec<(&'static str, String)> {
 fn object_rows() -> Vec<(Value, String)> {
     let m = macd(12, 26, 9);
     let b = bollinger(20, 2.0);
-    let k = keltner(20, 1.5, 10);
+    let k = keltner(20, 10, 1.5);
     let d = donchian(20);
     let s = stochastic(14, 3, 3);
     let sr = stochastic_rsi(14, 14, 3, 3);
@@ -134,7 +134,7 @@ fn object_rows() -> Vec<(Value, String)> {
         ),
         (
             json!({"coppockCurve": {"wmaPeriod": 10, "longRoc": 14, "shortRoc": 11}}),
-            coppock_curve(10, 14, 11).key().into(),
+            coppock_curve(14, 11, 10).key().into(),
         ),
         (
             json!({"parabolicSar": {"step": 0.02, "max": 0.2}}),

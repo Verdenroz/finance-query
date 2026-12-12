@@ -19,27 +19,62 @@
 //! let entry = rsi(14).crosses_below(30.0).and(price().above_ref(sma(200)));
 //! ```
 
-// The fluent constructors (sma(), rsi(), ...) are the public surface; the ref
-// structs they return carry undocumented fields on purpose.
-#[allow(missing_docs)]
-mod ichimoku;
-#[allow(missing_docs)]
-mod moving_averages;
-#[allow(missing_docs)]
-mod oscillators;
-#[allow(missing_docs)]
-mod power;
-#[allow(missing_docs)]
-mod trend;
-#[allow(missing_docs)]
-mod volatility;
-#[allow(missing_docs)]
-mod volume;
+/// Declares a reference to one output of a built-in indicator. The key comes
+/// from [`Indicator::keys`], so the ref and the engine cannot disagree on it.
+macro_rules! indicator_ref {
+    ($(#[$meta:meta])* $name:ident($($field:ident: $ty:ty),*) = $ctor:ident[$output:expr];) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone)]
+        pub struct $name {
+            $($field: $ty,)*
+            key: String,
+        }
+
+        impl $name {
+            pub(crate) fn new($($field: $ty),*) -> Self {
+                let key = Indicator::$ctor($($field),*).keys().swap_remove($output);
+                Self { $($field,)* key }
+            }
+
+            $(
+                #[doc = concat!("The `", stringify!($field), "` the reference was built with.")]
+                pub fn $field(&self) -> $ty {
+                    self.$field
+                }
+            )*
+        }
+
+        impl IndicatorRef for $name {
+            fn key(&self) -> &str {
+                &self.key
+            }
+
+            fn required_indicators(&self) -> Vec<Indicator> {
+                vec![Indicator::$ctor($(self.$field),*)]
+            }
+
+            fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+                ctx.indicator(self.key())
+            }
+
+            fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+                ctx.indicator_prev(self.key())
+            }
+        }
+    };
+}
 
 mod combinators;
 mod custom;
 mod htf;
+mod ichimoku;
+mod moving_averages;
+mod oscillators;
+mod power;
 mod price;
+mod trend;
+mod volatility;
+mod volume;
 
 pub use combinators::*;
 pub use custom::*;
@@ -91,7 +126,7 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
     ///
     /// Returns a list of (key, Indicator) pairs that must be
     /// pre-computed by the backtest engine before the strategy runs.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
 
     /// Custom indicator series this reference reads.
     ///
@@ -109,7 +144,7 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
         let built_in = self
             .required_indicators()
             .iter()
-            .map(|(_, indicator)| indicator.warmup_bars())
+            .map(Indicator::warmup_bars)
             .max()
             .unwrap_or(0);
         let custom = self

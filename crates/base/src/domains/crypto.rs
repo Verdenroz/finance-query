@@ -125,7 +125,7 @@ impl CryptoCoin {
     ) -> Result<crate::indicators::IndicatorResult> {
         let chart = self.chart(vs_currency, interval, range).await?;
         Ok(crate::models::chart::compute::compute_indicator(
-            indicator, &chart,
+            &indicator, &chart,
         )?)
     }
 

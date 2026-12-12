@@ -21,7 +21,7 @@ use std::collections::HashSet;
 use finance_query_types::indicators::Indicator;
 
 use super::{Signal, Strategy, StrategyContext};
-use crate::condition::HtfIndicatorSpec;
+use crate::condition::{HtfIndicatorSpec, dedup_indicators};
 use crate::indicator::SeriesSpec;
 use crate::signal::{SignalDirection, SignalStrength};
 
@@ -347,15 +347,13 @@ impl Strategy for EnsembleStrategy {
         &self.name
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        let mut indicators: Vec<(String, Indicator)> = self
-            .strategies
-            .iter()
-            .flat_map(|(s, _)| s.required_indicators())
-            .collect();
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a == b);
-        indicators
+    fn required_indicators(&self) -> Vec<Indicator> {
+        dedup_indicators(
+            self.strategies
+                .iter()
+                .flat_map(|(s, _)| s.required_indicators())
+                .collect(),
+        )
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -445,7 +443,7 @@ mod tests {
         fn name(&self) -> &str {
             "Fixed"
         }
-        fn required_indicators(&self) -> Vec<(String, Indicator)> {
+        fn required_indicators(&self) -> Vec<Indicator> {
             vec![]
         }
         fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -700,7 +698,7 @@ mod tests {
             fn name(&self) -> &str {
                 "Warmup"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, _ctx: &StrategyContext) -> Signal {
@@ -824,7 +822,7 @@ mod tests {
             fn name(&self) -> &str {
                 "ScaleOut"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -878,12 +876,12 @@ mod tests {
 
     #[test]
     fn test_required_indicators_deduplication() {
-        struct IndStrategy(Vec<(String, Indicator)>);
+        struct IndStrategy(Vec<Indicator>);
         impl Strategy for IndStrategy {
             fn name(&self) -> &str {
                 "Ind"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 self.0.clone()
             }
             fn on_candle(&self, _ctx: &StrategyContext) -> Signal {
@@ -893,26 +891,20 @@ mod tests {
 
         let ensemble = EnsembleStrategy::new("test")
             .add(
-                IndStrategy(vec![
-                    ("sma_10".to_string(), Indicator::Sma(10)),
-                    ("sma_20".to_string(), Indicator::Sma(20)),
-                ]),
+                IndStrategy(vec![Indicator::sma(10), Indicator::sma(20)]),
                 1.0,
             )
             .add(
-                IndStrategy(vec![
-                    ("sma_20".to_string(), Indicator::Sma(20)), // duplicate
-                    ("rsi_14".to_string(), Indicator::Rsi(14)),
-                ]),
+                IndStrategy(vec![Indicator::sma(20), Indicator::rsi(14)]),
                 1.0,
             )
             .build();
 
         let indicators = ensemble.required_indicators();
-        assert_eq!(indicators.len(), 3);
-        assert!(indicators.iter().any(|(k, _)| k == "sma_10"));
-        assert!(indicators.iter().any(|(k, _)| k == "sma_20"));
-        assert!(indicators.iter().any(|(k, _)| k == "rsi_14"));
+        assert_eq!(
+            indicators,
+            [Indicator::sma(10), Indicator::sma(20), Indicator::rsi(14)]
+        );
     }
 
     #[test]
@@ -925,15 +917,10 @@ mod tests {
             .build();
 
         let indicators = ensemble.required_indicators();
-        let macd_indicators: Vec<&Indicator> = indicators
-            .iter()
-            .filter(|(k, _)| k == "macd")
-            .map(|(_, ind)| ind)
-            .collect();
         assert_eq!(
-            macd_indicators.len(),
+            indicators.len(),
             2,
-            "both MacdSignal variants must survive dedup: {macd_indicators:?}"
+            "both MacdSignal variants must survive dedup: {indicators:?}"
         );
     }
 }

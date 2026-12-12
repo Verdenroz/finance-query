@@ -1010,7 +1010,7 @@ impl Ticker {
     ) -> Result<indicators::IndicatorResult> {
         let chart = self.chart(interval, range).await?;
         Ok(crate::models::chart::compute::compute_indicator(
-            indicator, &chart,
+            &indicator, &chart,
         )?)
     }
 

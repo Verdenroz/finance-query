@@ -226,7 +226,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let rsi_21 = pair
-        .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+        .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
         .await?;
 
     let risk = pair.risk(Interval::OneDay, TimeRange::OneYear).await?;

@@ -148,7 +148,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             })
         },
         ichimoku: {
-            ichimoku(&highs, &lows, &closes, 9, 26, 26, 26)
+            ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)
                 .ok()
                 .map(|result| IchimokuData {
                     conversion_line: last_value(&result.conversion_line),

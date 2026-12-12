@@ -163,7 +163,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.evaluate_dynamic(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         // HtfCondition resolves its own indicators on resampled data.
         // The main engine must NOT pre-compute these on the base-TF candles.
         vec![]
@@ -193,20 +193,24 @@ impl<C: Condition> Condition for HtfCondition<C> {
 impl<C: Condition> HtfCondition<C> {
     fn new(interval: Interval, inner: C, utc_offset_secs: i64) -> Self {
         let interval_str = interval.as_str();
-        let specs = inner
-            .required_indicators()
-            .into_iter()
-            .map(|(base_key, indicator)| HtfIndicatorSpec {
-                interval,
-                htf_key: match utc_offset_secs {
-                    0 => format!("htf_{}_{}", interval_str, base_key),
-                    offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
-                },
-                base_key,
-                indicator,
-                utc_offset_secs,
-            })
-            .collect();
+        let mut specs: Vec<HtfIndicatorSpec> = Vec::new();
+        for indicator in inner.required_indicators() {
+            for base_key in indicator.keys() {
+                if specs.iter().any(|spec| spec.base_key == base_key) {
+                    continue;
+                }
+                specs.push(HtfIndicatorSpec {
+                    interval,
+                    htf_key: match utc_offset_secs {
+                        0 => format!("htf_{}_{}", interval_str, base_key),
+                        offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
+                    },
+                    base_key,
+                    indicator: indicator.clone(),
+                    utc_offset_secs,
+                });
+            }
+        }
         let (inherited, own): (Vec<_>, Vec<_>) = inner
             .custom_indicators()
             .into_iter()

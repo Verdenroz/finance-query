@@ -39,7 +39,7 @@ impl<R: IndicatorRef> Condition for Above<R> {
             .unwrap_or(false)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -77,7 +77,7 @@ impl<R: IndicatorRef> Condition for Below<R> {
             .unwrap_or(false)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -123,7 +123,7 @@ impl<R: IndicatorRef> Condition for CrossesAbove<R> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -173,7 +173,7 @@ impl<R: IndicatorRef> Condition for CrossesBelow<R> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -219,7 +219,7 @@ impl<R: IndicatorRef> Condition for Between<R> {
             .unwrap_or(false)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -264,7 +264,7 @@ impl<R: IndicatorRef> Condition for Equals<R> {
             .unwrap_or(false)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.indicator.required_indicators()
     }
 
@@ -311,7 +311,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for AboveRef<R1, R2> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.indicator.required_indicators();
         indicators.extend(self.other.required_indicators());
         indicators
@@ -353,7 +353,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for BelowRef<R1, R2> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.indicator.required_indicators();
         indicators.extend(self.other.required_indicators());
         indicators
@@ -408,7 +408,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAboveRef<R1, R2> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.fast.required_indicators();
         indicators.extend(self.slow.required_indicators());
         indicators
@@ -461,7 +461,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelowRef<R1, R2> {
         }
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.fast.required_indicators();
         indicators.extend(self.slow.required_indicators());
         indicators
@@ -530,7 +530,7 @@ mod tests {
         let cond = Above::new(rsi(14), 70.0);
         let indicators = cond.required_indicators();
         assert_eq!(indicators.len(), 1);
-        assert_eq!(indicators[0].0, "rsi_14");
+        assert_eq!(indicators[0].keys(), ["rsi_14"]);
     }
 
     #[test]

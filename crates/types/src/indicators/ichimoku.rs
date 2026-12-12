@@ -24,7 +24,8 @@ pub struct IchimokuResult {
 
 /// Calculate Ichimoku Cloud.
 ///
-/// Returns all five Ichimoku lines. Leading Span B uses `2 * base` bars.
+/// Returns all five Ichimoku lines. The conventional parameters are
+/// (9, 26, 52, 26, 26).
 ///
 /// # Arguments
 ///
@@ -32,7 +33,8 @@ pub struct IchimokuResult {
 /// * `lows` - Low prices
 /// * `closes` - Close prices
 /// * `conversion` - Conversion line (Tenkan-sen) period (default: 9)
-/// * `base` - Base line (Kijun-sen) period; also controls cloud displacement (default: 26)
+/// * `base` - Base line (Kijun-sen) period (default: 26)
+/// * `span_b` - Leading Span B (Senkou Span B) period (default: 52)
 /// * `lagging` - Lagging span (Chikou Span) back-displacement in bars (default: 26)
 /// * `displacement` - Cloud forward displacement in bars (default: 26)
 ///
@@ -44,7 +46,7 @@ pub struct IchimokuResult {
 /// let highs = vec![10.0; 100];
 /// let lows = vec![8.0; 100];
 /// let closes = vec![9.0; 100];
-/// let result = ichimoku(&highs, &lows, &closes, 9, 26, 26, 26).unwrap();
+/// let result = ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26).unwrap();
 /// ```
 #[inline]
 pub fn ichimoku(
@@ -53,10 +55,11 @@ pub fn ichimoku(
     closes: &[f64],
     conversion: usize,
     base: usize,
+    span_b: usize,
     lagging: usize,
     displacement: usize,
 ) -> Result<IchimokuResult> {
-    if conversion == 0 || base == 0 || lagging == 0 || displacement == 0 {
+    if conversion == 0 || base == 0 || span_b == 0 || lagging == 0 || displacement == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "All periods must be greater than 0".to_string(),
         ));
@@ -67,7 +70,7 @@ pub fn ichimoku(
             "Data lengths must match".to_string(),
         ));
     }
-    let span_b_period = 2 * base;
+    let span_b_period = span_b;
     let need = span_b_period.max(lagging);
     if len < need {
         return Err(IndicatorError::InsufficientData { need, got: len });
@@ -187,7 +190,7 @@ mod tests {
         let highs = vec![10.0; 100];
         let lows = vec![8.0; 100];
         let closes = vec![9.0; 100];
-        let result = ichimoku(&highs, &lows, &closes, 9, 26, 26, 26).unwrap();
+        let result = ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26).unwrap();
 
         assert_eq!(result.conversion_line.len(), 100);
         assert!(result.conversion_line[8].is_some());
@@ -203,7 +206,7 @@ mod tests {
         let lows = vec![8.0; 100];
         let closes = vec![9.0; 100];
         // Custom: conversion=5, base=13, lagging=13, displacement=13
-        let result = ichimoku(&highs, &lows, &closes, 5, 13, 13, 13).unwrap();
+        let result = ichimoku(&highs, &lows, &closes, 5, 13, 26, 13, 13).unwrap();
         assert!(result.conversion_line[4].is_some());
         assert!(result.base_line[12].is_some());
     }
@@ -213,8 +216,8 @@ mod tests {
         let highs: Vec<f64> = (1..=100).map(|i| i as f64 + 1.0).collect();
         let lows: Vec<f64> = (1..=100).map(|i| i as f64 - 1.0).collect();
         let closes: Vec<f64> = (1..=100).map(|i| i as f64).collect();
-        let default = ichimoku(&highs, &lows, &closes, 9, 26, 26, 26).unwrap();
-        let custom = ichimoku(&highs, &lows, &closes, 5, 13, 13, 13).unwrap();
+        let default = ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26).unwrap();
+        let custom = ichimoku(&highs, &lows, &closes, 5, 13, 26, 13, 13).unwrap();
         let idx = 30;
         assert!(default.conversion_line[idx].is_some());
         assert!(custom.conversion_line[idx].is_some());

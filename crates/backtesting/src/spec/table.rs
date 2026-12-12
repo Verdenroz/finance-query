@@ -228,7 +228,7 @@ pub(crate) static REFS: &[RefDef] = &[
     },
     RefDef {
         name: "coppockCurve",
-        params: &[period("wmaPeriod"), period("longRoc"), period("shortRoc")],
+        params: &[period("longRoc"), period("shortRoc"), period("wmaPeriod")],
         outputs: &[],
         check: None,
         build: |a, _| DynRef::new(coppock_curve(a.n(0), a.n(1), a.n(2))),
@@ -272,13 +272,13 @@ pub(crate) static REFS: &[RefDef] = &[
         name: "keltner",
         params: &[
             period("period"),
-            positive("multiplier"),
             period("atrPeriod"),
+            positive("multiplier"),
         ],
         outputs: &["upper", "middle", "lower"],
         check: None,
         build: |a, o| {
-            let k = keltner(a.n(0), a.x(1), a.n(2));
+            let k = keltner(a.n(0), a.n(1), a.x(2));
             match o {
                 0 => DynRef::new(k.upper()),
                 1 => DynRef::new(k.middle()),
@@ -362,6 +362,7 @@ pub(crate) static REFS: &[RefDef] = &[
         params: &[
             period_or("conversion", 9.0),
             period_or("base", 26.0),
+            period_or("spanB", 52.0),
             period_or("lagging", 26.0),
             period_or("displacement", 26.0),
         ],
@@ -374,7 +375,7 @@ pub(crate) static REFS: &[RefDef] = &[
         ],
         check: None,
         build: |a, o| {
-            let i = ichimoku_custom(a.n(0), a.n(1), a.n(2), a.n(3));
+            let i = ichimoku_custom(a.n(0), a.n(1), a.n(2), a.n(3), a.n(4));
             match o {
                 0 => DynRef::new(i.conversion_line()),
                 1 => DynRef::new(i.base_line()),

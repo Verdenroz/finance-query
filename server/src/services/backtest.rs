@@ -4,7 +4,7 @@ use std::time::Duration;
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, BacktestError, BacktestResult, BollingerMeanReversion,
     DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover, Strategy, StrategySpec,
-    SuperTrendFollow,
+    SupertrendFollow,
 };
 use finance_query::{Candle, Dividend, FinanceError, Interval, Ticker, TimeRange};
 use serde_json::Value;
@@ -93,7 +93,7 @@ fn build_strategy(strategy: GqlStrategy, p: &GqlBacktestParams) -> Box<dyn Strat
             }
             Box::new(s)
         }
-        GqlStrategy::SupertrendFollow => Box::new(SuperTrendFollow::new(
+        GqlStrategy::SupertrendFollow => Box::new(SupertrendFollow::new(
             p.period.unwrap_or(10) as usize,
             p.multiplier.unwrap_or(3.0),
         )),
@@ -389,7 +389,7 @@ mod tests {
             self.inner.name()
         }
 
-        fn required_indicators(&self) -> Vec<(String, finance_query::indicators::Indicator)> {
+        fn required_indicators(&self) -> Vec<finance_query::indicators::Indicator> {
             self.inner.required_indicators()
         }
 
