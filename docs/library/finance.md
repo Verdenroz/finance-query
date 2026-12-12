@@ -63,7 +63,7 @@ SearchOptions methods:
 - `.enable_research_reports(bool)` - Include research reports (default: false)
 - `.enable_cultural_assets(bool)` - Include cultural assets (default: false)
 - `.recommend_count(u32)` - Number of recommendations (default: 5)
-- `.region(Region)` - Search region (default: US)
+- `.region(Region)` - Search region (default: the client's region)
 
 <!-- /soothfast:bind -->
 

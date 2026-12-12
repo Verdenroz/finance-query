@@ -298,8 +298,8 @@ Each `Spark` contains:
 - `meta`: Chart metadata (currency, exchange, timezone)
 - `timestamps`: Vec of Unix timestamps
 - `closes`: Vec of close prices
-- `interval`: Time interval (e.g., `"1d"`, `"1h"`)
-- `range`: Time range (e.g., `"5d"`, `"1mo"`)
+- `interval`: `Option<Interval>`, the candle interval (e.g., `Interval::OneDay`)
+- `range`: `Option<TimeRange>`, the requested range (e.g., `TimeRange::FiveDays`)
 
 ### Available Methods
 
