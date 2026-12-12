@@ -10,15 +10,15 @@ The screener API lets you filter stocks and mutual funds by more than 80 typed f
 Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a result count to `finance::screener`:
 
 ```rust no_run covers=finance_query::Screener
-use finance_query::{finance, Screener};
+use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top 25 day gainers
-    let gainers = finance::screener(Screener::DayGainers, 25).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
 
     // Most actively traded stocks
-    let actives = finance::screener(Screener::MostActives, 50).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)).await?;
     println!("Most actives returned: {}", actives.quotes.len());
 
     // Process results

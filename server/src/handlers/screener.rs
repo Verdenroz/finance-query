@@ -86,7 +86,7 @@ fn build_screener_selection(fields: Option<&str>) -> String {
 ///   - Fund: conservative-foreign-funds, high-yield-bond, portfolio-anchors,
 ///     solid-large-growth-funds, solid-midcap-growth-funds, top-mutual-funds
 ///
-/// Query: `count` (u32, default 25, max 250), `format` (raw|pretty|both), `fields` (comma-separated)
+/// Query: `count` (u32, default 25, max 250), `offset` (u32, default 0), `format` (raw|pretty|both), `fields` (comma-separated)
 pub(crate) async fn get_screeners(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(screener): Path<Screener>,
@@ -97,13 +97,13 @@ pub(crate) async fn get_screeners(
     let selection = build_screener_selection(params.fields.as_deref());
 
     let query = format!(
-        "query {{ screener(type: {}, count: {}, format: {}) {} }}",
-        gql_type, params.count, gql_format, selection
+        "query {{ screener(screener: {}, count: {}, offset: {}, format: {}) {} }}",
+        gql_type, params.count, params.offset, gql_format, selection
     );
 
     info!(
-        "Fetching {:?} screener (count={}, format={:?}, fields={:?})",
-        screener, params.count, params.format, params.fields
+        "Fetching {:?} screener (count={}, offset={}, format={:?}, fields={:?})",
+        screener, params.count, params.offset, params.format, params.fields
     );
 
     let data = match execute_gql_rest(&schema, &query, Variables::default()).await {

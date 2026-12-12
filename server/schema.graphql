@@ -4763,7 +4763,7 @@ type QueryRoot {
 		"""
 		after: String
 	): GqlSymbolMatchConnection!
-	screener(type: GqlScreener!, count: Int! = 25, format: GqlValueFormat! = RAW): GqlScreenerResults!
+	screener(screener: GqlScreener!, count: Int! = 25, offset: Int! = 0, format: GqlValueFormat! = RAW): GqlScreenerResults!
 	"""
 	Custom stock/fund screener with a boolean filter tree.
 	"""

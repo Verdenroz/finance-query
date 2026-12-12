@@ -8,6 +8,7 @@ mod categories;
 mod fields;
 mod filter;
 mod info;
+mod options;
 mod query;
 mod quote;
 mod response;
@@ -30,6 +31,7 @@ pub use categories::{
 pub use fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
 pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter};
 pub use info::{ScreenerFieldInfo, ScreenerFieldKind};
+pub use options::ScreenerOptions;
 pub use query::{
     EquityScreenerQuery, FundScreenerQuery, ScreenerQuery, ScreenerQuoteType, SortOrder,
 };

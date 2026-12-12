@@ -752,7 +752,7 @@ impl MarketProvider for YahooProvider {
         let results = crate::adapters::yahoo::discovery::screeners::fetch(
             &*self.client().await?,
             screener,
-            25,
+            &finance_query_base::models::discovery::screeners::ScreenerOptions::default(),
         )
         .await?;
         Ok(screener_quotes_to_movers(results))

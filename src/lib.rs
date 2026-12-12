@@ -343,6 +343,7 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // Options - Configure API requests
 // ============================================================================
 pub use finance::{LookupOptions, LookupType, SearchOptions};
+pub use models::discovery::screeners::ScreenerOptions;
 
 // ============================================================================
 // Parameter enums - Used with Ticker and finance methods

@@ -177,6 +177,7 @@ pub use error::{ErrorCategory, FinanceError, Result, StreamErrorKind};
 // Options - Configure API requests
 // ============================================================================
 pub use models::discovery::lookup::{LookupOptions, LookupType};
+pub use models::discovery::screeners::ScreenerOptions;
 pub use models::discovery::search::SearchOptions;
 
 // ============================================================================

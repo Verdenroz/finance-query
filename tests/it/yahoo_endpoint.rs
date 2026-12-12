@@ -1,6 +1,6 @@
 use finance_query::{
     EquityField, EquityRegion, EquityScreenerQuery, FinanceError, FundField, Interval, Provider,
-    Providers, Region, Screener, Sector, TimeRange, finance, format::Raw,
+    Providers, Region, Screener, ScreenerOptions, Sector, TimeRange, finance, format::Raw,
 };
 use mockito::{Matcher, Mock, Server, ServerGuard};
 use serde_json::json;
@@ -195,9 +195,13 @@ async fn scope_points_finance_functions_at_the_mock() {
         .await;
     let screener = server
         .mock("GET", "/v1/finance/screener/predefined/saved")
-        .match_query(Matcher::Any)
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("count".into(), "5".into()),
+            Matcher::UrlEncoded("start".into(), "10".into()),
+            Matcher::UrlEncoded("scrIds".into(), "day_gainers".into()),
+        ]))
         .with_body(
-            json!({"finance": {"result": [{"canonicalName": "DAY_GAINERS", "quotes": []}]}})
+            json!({"finance": {"result": [{"canonicalName": "DAY_GAINERS", "total": 3, "quotes": []}]}})
                 .to_string(),
         )
         .expect(1)
@@ -218,10 +222,15 @@ async fn scope_points_finance_functions_at_the_mock() {
         .scope(finance::market_summary(None))
         .await
         .unwrap();
-    providers
-        .scope(finance::screener(Screener::DayGainers, 5))
+    let gainers = providers
+        .scope(finance::screener(
+            Screener::DayGainers,
+            &ScreenerOptions::new().count(5).offset(10),
+        ))
         .await
         .unwrap();
+    assert_eq!(gainers.screener, Screener::DayGainers);
+    assert_eq!(gainers.total, Some(3));
     let data = providers
         .scope(finance::sector(Sector::Technology))
         .await

@@ -744,17 +744,17 @@ impl YahooClient {
     ///
     /// # Arguments
     ///
-    /// * `screener_type` - The predefined screener type to use
-    /// * `count` - Number of results to return (max 250)
+    /// * `screener` - The predefined screener to use
+    /// * `options` - Page size (max 250) and the index of the first result
     pub async fn get_screener(
         &self,
-        screener_type: finance_query_types::constants::screeners::Screener,
-        count: u32,
+        screener: finance_query_types::constants::screeners::Screener,
+        options: &finance_query_base::models::discovery::screeners::ScreenerOptions,
     ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
-        let url = crate::adapters::yahoo::endpoints::builders::screener(screener_type, count);
+        let url = crate::adapters::yahoo::endpoints::builders::screener(screener, options);
         let response = self.request_with_crumb(&url).await?;
         let json: serde_json::Value = response.json().await?;
-        crate::adapters::yahoo::discovery::screeners::decode_predefined(json, screener_type)
+        crate::adapters::yahoo::discovery::screeners::decode_predefined(json, screener)
     }
 
     /// POST a custom screener request body and return Yahoo's JSON response

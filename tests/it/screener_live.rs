@@ -3,7 +3,7 @@ use finance_query::{
     CustomScreenerResults, EquityExchange, EquityField, EquityIndustry, EquityPeerGroup,
     EquityRegion, EquityScreenerQuery, EquitySector, ExchangeCode, FundCategory, FundExchange,
     FundField, FundScreenerQuery, Industry, Region, Screener, ScreenerFilter, ScreenerFundCategory,
-    ScreenerPeerGroup, ScreenerQuery, Sector, SortOrder, finance,
+    ScreenerOptions, ScreenerPeerGroup, ScreenerQuery, Sector, SortOrder, finance,
 };
 
 const NO_BOUND: f64 = -1.0;
@@ -313,7 +313,7 @@ async fn the_presets_return_rows() {
 async fn every_predefined_screener_returns_rows() {
     let mut empty = Vec::new();
     for &screener in Screener::all() {
-        match finance::screener(screener, 5).await {
+        match finance::screener(screener, &ScreenerOptions::new().count(5)).await {
             Ok(r) if !r.quotes.is_empty() => {}
             Ok(_) => empty.push(format!("{screener:?}: no rows")),
             Err(e) => empty.push(format!("{screener:?}: {e}")),

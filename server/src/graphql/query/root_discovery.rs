@@ -128,17 +128,18 @@ impl RootDiscoveryQuery {
     async fn screener(
         &self,
         ctx: &Context<'_>,
-        #[graphql(name = "type")] r#type: GqlScreener,
+        screener: GqlScreener,
         #[graphql(default = 25)] count: u32,
+        #[graphql(default = 0)] offset: u32,
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<GqlScreenerResults> {
         let state = ctx.data::<AppState>()?;
-        let lib_screener: finance_query::Screener = r#type.into();
         let json = crate::services::market::get_screener(
             &state.cache,
-            lib_screener,
-            r#type.as_scr_id(),
-            count,
+            screener.into(),
+            finance_query::ScreenerOptions::new()
+                .count(count)
+                .offset(offset),
         )
         .await
         .map_err(to_gql_error)?;

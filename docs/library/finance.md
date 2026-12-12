@@ -326,19 +326,19 @@ Available regions:
 Use Yahoo Finance's predefined screeners:
 
 ```rust capture-output covers=finance_query::de_screener
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top gainers
-    let gainers = finance::screener(Screener::DayGainers, 25).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
 
     // Most actives
-    let actives = finance::screener(Screener::MostActives, 25).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
     println!("Fetched {} most actives", actives.quotes.len());
 
     // Day losers
-    let losers = finance::screener(Screener::DayLosers, 25).await?;
+    let losers = finance::screener(Screener::DayLosers, &ScreenerOptions::new().count(25)).await?;
     println!("Fetched {} day losers", losers.quotes.len());
 
     // Process results

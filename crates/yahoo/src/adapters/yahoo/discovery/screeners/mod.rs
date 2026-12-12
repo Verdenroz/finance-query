@@ -1,7 +1,8 @@
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
 use finance_query_base::models::discovery::screeners::{
-    CustomScreenerResults, EquityField, ScreenerQuery, ScreenerQuote, ScreenerResults,
+    CustomScreenerResults, EquityField, ScreenerOptions, ScreenerQuery, ScreenerQuote,
+    ScreenerResults,
 };
 use finance_query_types::constants::screeners::Screener;
 
@@ -17,10 +18,10 @@ pub(crate) use wire::WireQuery;
 /// Delegates to [`YahooClient::get_screener`] for the typed result.
 pub async fn fetch(
     client: &YahooClient,
-    screener_type: Screener,
-    count: u32,
+    screener: Screener,
+    options: &ScreenerOptions,
 ) -> Result<ScreenerResults> {
-    client.get_screener(screener_type, count).await
+    client.get_screener(screener, options).await
 }
 
 /// Runs a custom screener query and returns one page of rows.

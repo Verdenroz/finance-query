@@ -73,12 +73,14 @@ pub async fn search(
 
 pub async fn screener(
     schema: &FinanceSchema,
-    screener_type: Screener,
+    screener: Screener,
     count: Option<u32>,
+    offset: Option<u32>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_type = screener_type.as_scr_id().to_uppercase();
+    let gql_type = screener.as_scr_id().to_uppercase();
     let n = count.unwrap_or(25);
+    let start = offset.unwrap_or(0);
     let field_list = parse_fields(fields);
     let selection = build_type_spec_selection(
         field_list.as_deref(),
@@ -86,7 +88,9 @@ pub async fn screener(
         GQL_SCREENER_RESULTS_DEFAULT_FIELDS,
         SCREENER_RESULTS_COMPOSITE_FIELDS,
     );
-    let query = format!("query {{ screener(type: {gql_type}, count: {n}) {selection} }}");
+    let query = format!(
+        "query {{ screener(screener: {gql_type}, count: {n}, offset: {start}) {selection} }}"
+    );
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "screener");
     Ok(CallToolResult::success(vec![
