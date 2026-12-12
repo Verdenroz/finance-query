@@ -33,6 +33,7 @@ stream_handle! {
     /// let mut stream = OptionsChainStream::subscribe(["AAPL"]).await?;
     ///
     /// while let Some(contract) = stream.next().await {
+    ///     let contract = contract?;
     ///     println!("{} {:?}/{:?}", contract.symbol, contract.bid, contract.ask);
     /// }
     /// # Ok(())

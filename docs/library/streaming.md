@@ -16,6 +16,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = PriceStream::subscribe(["AAPL", "NVDA", "TSLA"]).await?;
 
     while let Some(price) = stream.next().await {
+        let price = price?;
         println!("{}: ${:.2} ({:+.2}%)",
             price.symbol,
             price.price,
@@ -107,11 +108,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Both streams receive the same updates
     tokio::spawn(async move {
         while let Some(price) = stream2.next().await {
-            println!("Consumer 2: {} ${:.2}", price.symbol, price.price);
+            match price {
+                Ok(price) => println!("Consumer 2: {} ${:.2}", price.symbol, price.price),
+                Err(e) => eprintln!("Consumer 2 stopped: {e}"),
+            }
         }
     });
 
     while let Some(price) = stream1.next().await {
+        let price = price?;
         println!("Consumer 1: {} ${:.2}", price.symbol, price.price);
     }
     Ok(())
@@ -155,6 +160,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = PriceStream::subscribe(["AAPL", "MSFT", "GOOGL"]).await?;
 
     while let Some(price) = stream.next().await {
+        let price = price?;
         // Only process regular market updates
         if price.market_hours == MarketHoursType::RegularMarket {
             println!("{}: ${:.2}", price.symbol, price.price);
@@ -163,6 +169,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+## Errors
+
+Every stream yields `Result` items. Problems the stream recovers from by itself stay internal: a dropped connection that reconnects, a frame that cannot be decoded and is skipped, a poll that fails and is retried on the next interval. When the stream cannot continue, it yields one `Err` and then ends:
+
+| Stream | Ends with |
+|--------|-----------|
+| `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, of kind `Closed` when Yahoo closes the connection, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect |
+| `NewsStream` | `FinanceError::Stream` of kind `Connect` when no HTTP client can be built for polling. A source that fails to load is skipped for that poll |
+| `EconomicStream` | The error of a poll FRED rejects for credentials or plan (`AuthenticationFailed`, `NotEntitled`, `ProviderNotConfigured`). Other failed polls are retried on the next interval |
+
+A stream ended by `close()` ends without an error. A consumer that falls more than the channel capacity behind skips the updates it missed rather than failing.
 
 ## Closing the Stream
 
@@ -198,13 +216,15 @@ use finance_query::feeds::FeedSource;
 use futures::StreamExt;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream =
         NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
 
     while let Some(entry) = stream.next().await {
+        let entry = entry?;
         println!("[{}] {}", entry.source, entry.title);
     }
+    Ok(())
 }
 ```
 
@@ -273,6 +293,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ]);
 
     while let Some(alert) = alerts.next().await {
+        let alert = alert?;
         println!("{} at {}", alert.update.symbol, alert.update.price);
     }
     Ok(())
@@ -309,6 +330,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut books = DepthStream::subscribe(["BTC-USD"]).await?;
 
     while let Some(book) = books.next().await {
+        let book = book?;
         println!("{} spread {:?} mid {:?}", book.symbol, book.spread(), book.mid());
     }
     Ok(())
@@ -344,6 +366,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut trades = TradeStream::subscribe(["AAPL"]).await?;
 
     while let Some(trade) = trades.next().await {
+        let trade = trade?;
         println!("{} {} @ {} (notional {:.2})",
             trade.symbol, trade.size, trade.price, trade.notional());
     }
@@ -380,6 +403,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = OptionsChainStream::subscribe(["AAPL"]).await?;
 
     while let Some(contract) = stream.next().await {
+        let contract = contract?;
         println!("{} {:?}/{:?}", contract.symbol, contract.bid, contract.ask);
     }
     Ok(())
@@ -420,12 +444,14 @@ use finance_query::streaming::EconomicStream;
 use futures::StreamExt;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await;
 
     while let Some(release) = stream.next().await {
+        let release = release?;
         println!("{} = {:?} ({})", release.series_id, release.value, release.date);
     }
+    Ok(())
 }
 ```
 

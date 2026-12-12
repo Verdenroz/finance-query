@@ -79,6 +79,7 @@ stream_handle! {
     /// let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await;
     ///
     /// while let Some(release) = stream.next().await {
+    ///     let release = release?;
     ///     println!("{} = {:?} ({})", release.series_id, release.value, release.date);
     /// }
     /// # Ok(())
@@ -231,7 +232,7 @@ async fn run_economic_loop(
     poll_interval: Duration,
     broadcast_tx: broadcast::Sender<SeriesUpdate>,
     mut command_rx: mpsc::Receiver<StreamCommand>,
-) {
+) -> crate::error::Result<()> {
     let mut series: Vec<String> = initial_series;
     let mut seen: HashMap<String, LastSeen> = HashMap::new();
 
@@ -267,7 +268,7 @@ async fn run_economic_loop(
                             seen.remove(&id);
                         }
                     }
-                    Some(StreamCommand::Close) | None => break,
+                    Some(StreamCommand::Close) | None => return Ok(()),
                     Some(_) => {}
                 }
             }
@@ -406,7 +407,8 @@ mod tests {
         let release = tokio::time::timeout(Duration::from_secs(5), stream.next())
             .await
             .expect("timed out")
-            .expect("stream ended");
+            .expect("stream ended")
+            .unwrap();
         assert_eq!(release.date, "2026-02-01");
         assert_eq!(release.previous_value, Some(5.0));
         stream.close().await;

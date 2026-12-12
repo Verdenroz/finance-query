@@ -30,6 +30,7 @@ stream_handle! {
     /// let mut trades = TradeStream::subscribe(["AAPL"]).await?;
     ///
     /// while let Some(trade) = trades.next().await {
+    ///     let trade = trade?;
     ///     println!("{} {} @ {}", trade.symbol, trade.size, trade.price);
     /// }
     /// # Ok(())

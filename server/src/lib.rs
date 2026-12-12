@@ -593,7 +593,7 @@ struct StreamHubInner {
 
 /// Read the upstream stream once and hand every client the same tick.
 async fn pump_ticks(mut upstream: PriceStream, fanout: broadcast::Sender<Arc<SharedTick>>) {
-    while let Some(update) = upstream.next().await {
+    while let Some(Ok(update)) = upstream.next().await {
         let _ = fanout.send(Arc::new(SharedTick::new(update)));
     }
 }

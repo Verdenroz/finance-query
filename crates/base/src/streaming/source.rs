@@ -387,7 +387,8 @@ mod tests {
         let update = tokio::time::timeout(Duration::from_secs(2), stream.next())
             .await
             .expect("timed out waiting for update")
-            .expect("stream ended without an update");
+            .expect("stream ended without an update")
+            .unwrap();
 
         assert_eq!(update.symbol, "AAPL");
         assert_eq!(update.price, 42.0);

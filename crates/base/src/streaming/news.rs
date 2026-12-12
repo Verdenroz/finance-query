@@ -13,6 +13,7 @@ use tokio::sync::{broadcast, mpsc};
 use tracing::warn;
 
 use super::subscription::Subscription;
+use crate::error::Result;
 use crate::feeds::{FeedEntry, FeedSource, fetch_all};
 
 /// Default interval between polls of all subscribed sources.
@@ -53,6 +54,7 @@ enum FeedCommand {
 ///     NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
 ///
 /// while let Some(entry) = stream.next().await {
+///     let entry = entry?;
 ///     println!("[{}] {}", entry.source, entry.title);
 /// }
 /// # Ok(())
@@ -132,7 +134,7 @@ impl NewsStream {
 }
 
 impl Stream for NewsStream {
-    type Item = FeedEntry;
+    type Item = Result<FeedEntry>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Pin::new(&mut self.inner).poll_next(cx)
@@ -183,7 +185,7 @@ async fn run_feed_loop(
     poll_interval: Duration,
     broadcast_tx: broadcast::Sender<FeedEntry>,
     mut command_rx: mpsc::Receiver<FeedCommand>,
-) {
+) -> Result<()> {
     let mut sources: Vec<(String, FeedSource)> =
         initial_sources.into_iter().map(|s| (s.url(), s)).collect();
     let mut seen: HashSet<String> = HashSet::new();
@@ -231,7 +233,7 @@ async fn run_feed_loop(
                     Some(FeedCommand::RemoveSources(urls)) => {
                         sources.retain(|(u, _)| !urls.contains(u));
                     }
-                    Some(FeedCommand::Close) | None => break,
+                    Some(FeedCommand::Close) | None => return Ok(()),
                 }
             }
         }

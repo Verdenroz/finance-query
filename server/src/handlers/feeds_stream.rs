@@ -143,7 +143,7 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
                 maybe_entry = hub_stream.next() => {
                     match maybe_entry {
-                        Some(entry) => {
+                        Some(Ok(entry)) => {
                             let should_send = {
                                 let names = names_for_send.read().await;
                                 names.contains(&entry.source)
@@ -157,7 +157,7 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
                                 metrics::WEBSOCKET_MESSAGES_SENT.inc();
                             }
                         }
-                        None => break,
+                        Some(Err(_)) | None => break,
                     }
                 }
             }

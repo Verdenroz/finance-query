@@ -29,6 +29,7 @@ stream_handle! {
     /// let mut books = DepthStream::subscribe(["BTC-USD"]).await?;
     ///
     /// while let Some(book) = books.next().await {
+    ///     let book = book?;
     ///     println!("{} spread {:?}", book.symbol, book.spread());
     /// }
     /// # Ok(())

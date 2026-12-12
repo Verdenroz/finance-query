@@ -149,6 +149,7 @@ impl SubscriptionRoot {
         };
 
         let filtered = hub_stream
+            .filter_map(|entry| std::future::ready(entry.ok()))
             .filter(move |entry| std::future::ready(subscribed.contains(&entry.source)))
             .map(GqlFeedEntry::from);
 

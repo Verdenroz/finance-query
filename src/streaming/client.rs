@@ -40,6 +40,7 @@ const CHANNEL_CAPACITY: usize = 1024;
 ///
 /// // Receive price updates
 /// while let Some(price) = stream.next().await {
+///     let price = price?;
 ///     println!("{}: ${:.2} ({:+.2}%)",
 ///         price.symbol,
 ///         price.price,
@@ -173,7 +174,7 @@ impl PriceStream {
 }
 
 impl Stream for PriceStream {
-    type Item = PriceUpdate;
+    type Item = Result<PriceUpdate>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Pin::new(&mut self.inner).poll_next(cx)
