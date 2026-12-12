@@ -120,7 +120,7 @@ pub struct GqlCustomScreenerResults {
     pub offset: i64,
     /// Records on this page, including skipped ones.
     pub size: i64,
-    /// Records dropped because they carried no symbol.
+    /// Records dropped because they carried no symbol or failed to decode.
     pub skipped: i64,
 }
 
