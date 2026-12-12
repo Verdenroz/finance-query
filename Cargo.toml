@@ -61,18 +61,12 @@ documentation = "https://docs.rs/finance-query"
 readme = "README.md"
 keywords = ["finance", "yahoo", "stocks", "quotes", "market-data"]
 categories = ["api-bindings", "finance"]
-exclude = [
-    "server/",
-    ".github/",
-    "v1/",
-    "docs/",
-    "fuzz/",
-    "*.md",
-    "!README.md",
-    ".env*",
-    "Makefile",
-    "docker-compose*.yml",
-    "soothfast.toml",
+include = [
+    "src/**",
+    "benches/**",
+    "tests/**",
+    "/README.md",
+    "/LICENSE",
 ]
 
 [lib]
