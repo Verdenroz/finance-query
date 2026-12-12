@@ -143,7 +143,7 @@ pub async fn earnings_call_transcript(
 /// omitted for providers that do support one.
 pub(crate) async fn fetch_earnings_transcript_response(
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<finance_query_base::FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript> {
     let (quarter, year) = match (quarter, year) {
@@ -155,12 +155,12 @@ pub(crate) async fn fetch_earnings_transcript_response(
             });
         }
     };
-    let av_quarter = format!("{year}Q{}", quarter.trim_start_matches(['Q', 'q']));
+    let av_quarter = format!("{year}{quarter}");
     let dto = earnings_call_transcript(symbol, &av_quarter).await?;
     Ok(init!(
         finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
             symbol: Some(dto.symbol),
-            quarter: Some(quarter.to_string()),
+            quarter: Some(quarter),
             year: Some(year),
             date: None,
             text: dto.transcript,

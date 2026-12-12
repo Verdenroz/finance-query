@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use finance_query_base::Provider;
 use finance_query_base::error::Result;
 use finance_query_base::models::corporate::news::News;
+use finance_query_base::models::sentiment::SentimentLabel;
 
 use super::super::build_client;
 use super::super::models::PaginatedResponseDTO;
@@ -122,16 +123,16 @@ pub async fn fetch_symbol_sentiment_response(
         }
     }
 
-    let (score, label): (Option<f64>, Option<String>) = if total > 0.0 {
+    let (score, label) = if total > 0.0 {
         let s = (positive as f64 - negative as f64) / total;
         let l = if s > 0.2 {
-            "positive"
+            SentimentLabel::Bullish
         } else if s < -0.2 {
-            "negative"
+            SentimentLabel::Bearish
         } else {
-            "neutral"
+            SentimentLabel::Neutral
         };
-        (Some(s), Some(l.to_string()))
+        (Some(s), Some(l))
     } else {
         (None, None)
     };

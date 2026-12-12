@@ -128,7 +128,7 @@ pub const GQL_CANDLE_DEFAULT_FIELDS: &[&str] =
 pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] = &["title", "link", "source", "time", "sentiment"];
 
 /// Curated default field set for MCP `get_feeds` when `fields` is omitted.
-pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "url", "published", "source"];
+pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "link", "publishedAt", "source"];
 
 /// Default field set for MCP `get_trending` — all 4 fields, since the type is
 /// already tiny (unlike quote/chart there's no bloat to curate away).

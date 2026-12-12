@@ -40,7 +40,7 @@ pub async fn search(
             cache::ttl::SEARCH,
             cache::is_market_open(),
             || async move {
-                let mut options = finance::SearchOptions::new()
+                let mut options = finance_query::SearchOptions::new()
                     .quotes_count(quotes)
                     .news_count(news)
                     .enable_fuzzy_query(flags.fuzzy)
@@ -63,7 +63,7 @@ pub async fn search(
 pub async fn lookup(
     cache: &Cache,
     query: &str,
-    lookup_type: finance::LookupType,
+    lookup_type: finance_query::LookupType,
     count: u32,
     logo: bool,
     region: Option<Region>,
@@ -89,7 +89,7 @@ pub async fn lookup(
             cache::ttl::SEARCH,
             cache::is_market_open(),
             || async move {
-                let mut options = finance::LookupOptions::new()
+                let mut options = finance_query::LookupOptions::new()
                     .lookup_type(lookup_type)
                     .count(count)
                     .include_logo(logo);

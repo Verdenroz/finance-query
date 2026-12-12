@@ -14,8 +14,8 @@ fn doc_block_line_15() {
         let fed_news = feeds::fetch(FeedSource::FederalReserve).await?;
 
         for entry in fed_news.iter().take(5) {
-            println!("{}: {}", entry.published.as_deref().unwrap_or("?"), entry.title);
-            println!("  {}", entry.url);
+            println!("{:?}: {}", entry.published_at, entry.title);
+            println!("  {}", entry.link);
         }
         Ok(())
     }
@@ -40,7 +40,7 @@ fn doc_block_line_33() {
 
         println!("Total entries (deduplicated): {}", news.len());
         for entry in news.iter().take(10) {
-            println!("[{}] {}: {}", entry.source, entry.published.as_deref().unwrap_or("?"), entry.title);
+            println!("[{}] {:?}: {}", entry.source, entry.published_at, entry.title);
         }
         Ok(())
     }
@@ -74,8 +74,8 @@ fn doc_block_line_185() {
         let filings = feeds::fetch(FeedSource::SecFilings("10-K".to_string())).await?;
 
         for f in &filings {
-            println!("{}: {}", f.published.as_deref().unwrap_or("?"), f.title);
-            println!("  {}", f.url);
+            println!("{:?}: {}", f.published_at, f.title);
+            println!("  {}", f.link);
         }
         Ok(())
     }

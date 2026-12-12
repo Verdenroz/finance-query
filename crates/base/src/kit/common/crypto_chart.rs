@@ -7,6 +7,7 @@
 use crate::constants::{Interval, TimeRange};
 use crate::init;
 use crate::models::chart::{Candle, Chart, ChartMeta};
+use crate::models::quote::QuoteType;
 use crate::providers::Provider;
 
 /// How an exchange names itself in canonical chart metadata.
@@ -38,7 +39,7 @@ pub fn crypto_chart(
             currency: quote_currency,
             exchange_name: Some(exchange.code.to_string()),
             full_exchange_name: Some(exchange.name.to_string()),
-            instrument_type: Some("CRYPTOCURRENCY".to_string()),
+            instrument_type: Some(QuoteType::Cryptocurrency),
             first_trade_date: candles.first().map(|c| c.timestamp),
             regular_market_time: candles.last().map(|c| c.timestamp),
             regular_market_price: candles.last().map(|c| c.close),

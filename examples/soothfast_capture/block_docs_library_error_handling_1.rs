@@ -8,8 +8,9 @@ pub fn main() {
     }
 
     fn retry_delay(error: &FinanceError) -> std::time::Duration {
-        let base = error.retry_after_secs().unwrap_or(1);
-        std::time::Duration::from_secs(base)
+        error
+            .retry_after()
+            .unwrap_or(std::time::Duration::from_secs(1))
     }
 
     let rate_limited = FinanceError::RateLimited {

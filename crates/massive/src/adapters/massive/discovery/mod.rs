@@ -349,13 +349,13 @@ fn holiday_to_canonical(
     MarketCalendarEntry::new(
         None,
         h.date,
-        CalendarDetail::MarketHoliday {
+        init!(<CalendarDetail>::MarketHoliday {
             name: h.name,
             exchange: h.exchange,
             status: h.status,
             open: h.open,
             close: h.close,
-        },
+        }),
     )
 }
 
@@ -384,6 +384,7 @@ mod tests {
                 status,
                 open,
                 close,
+                ..
             } => {
                 assert_eq!(name.as_deref(), Some("Thanksgiving"));
                 assert_eq!(exchange.as_deref(), Some("NYSE"));

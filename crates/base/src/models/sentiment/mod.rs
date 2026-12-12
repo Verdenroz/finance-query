@@ -31,8 +31,8 @@ use serde::{Deserialize, Serialize};
 pub struct SymbolSentiment {
     /// Sentiment score (-1.0 = very negative, 0.0 = neutral, 1.0 = very positive).
     pub score: Option<f64>,
-    /// Human-readable label (e.g., "Bullish", "Bearish", "Neutral").
-    pub label: Option<String>,
+    /// Directional classification of the score.
+    pub label: Option<SentimentLabel>,
 }
 
 #[cfg(all(test, feature = "dataframe"))]

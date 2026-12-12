@@ -6,7 +6,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
     analysis::{
         GqlEarningsHistory, GqlEarningsSurpriseHistory, GqlEarningsTranscript, GqlEarningsTrend,
@@ -98,7 +98,7 @@ impl TickerAnalysisQuery {
             &state.cache,
             &state.providers,
             &self.symbol,
-            quarter.as_deref(),
+            parse_quarter(quarter)?,
             year,
         ))
         .await
@@ -245,7 +245,7 @@ impl TickerAnalysisQuery {
         exec_gql(crate::services::transcripts::get_transcript(
             &state.cache,
             &self.symbol,
-            quarter.as_deref(),
+            parse_quarter(quarter)?,
             year,
             lang.as_deref(),
         ))
@@ -271,4 +271,13 @@ impl TickerAnalysisQuery {
         ))
         .await
     }
+}
+
+fn parse_quarter(quarter: Option<String>) -> Result<Option<finance_query::FiscalQuarter>> {
+    quarter
+        .map(|q| {
+            q.parse()
+                .map_err(|e: finance_query::ParseEnumError| bad_request(e.to_string()))
+        })
+        .transpose()
 }

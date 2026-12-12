@@ -55,7 +55,7 @@ enum FeedCommand {
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let mut stream =
-///     NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
+///     NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await?;
 ///
 /// while let Some(entry) = stream.next().await {
 ///     let entry = entry?;
@@ -72,11 +72,11 @@ impl NewsStream {
     /// Subscribe to a continuous stream of new entries from the given
     /// sources, polling every 5 minutes. Use [`NewsStreamBuilder`] to
     /// customize the poll interval.
-    pub async fn subscribe(sources: impl IntoIterator<Item = FeedSource>) -> Self {
+    pub async fn subscribe(sources: impl IntoIterator<Item = FeedSource>) -> Result<Self> {
         NewsStreamBuilder::new().sources(sources).build().await
     }
 
-    async fn start(sources: Vec<FeedSource>, poll_interval: Duration) -> Self {
+    fn start(sources: Vec<FeedSource>, poll_interval: Duration) -> Self {
         let inner = Subscription::start(CHANNEL_CAPACITY, 32, move |broadcast_tx, command_rx| {
             run_feed_loop(sources, poll_interval, fetch_all, broadcast_tx, command_rx)
         });
@@ -101,9 +101,10 @@ impl NewsStream {
     /// use finance_query::streaming::NewsStream;
     /// use finance_query::feeds::FeedSource;
     ///
-    /// # async fn example() {
-    /// let stream = NewsStream::subscribe([FeedSource::Bloomberg]).await;
+    /// # async fn example() -> finance_query::Result<()> {
+    /// let stream = NewsStream::subscribe([FeedSource::Bloomberg]).await?;
     /// stream.add_sources([FeedSource::MarketWatch, FeedSource::WsjMarkets]).await;
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn add_sources(&self, sources: impl IntoIterator<Item = FeedSource>) {
@@ -121,9 +122,10 @@ impl NewsStream {
     /// use finance_query::streaming::NewsStream;
     /// use finance_query::feeds::FeedSource;
     ///
-    /// # async fn example() {
-    /// let stream = NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await;
+    /// # async fn example() -> finance_query::Result<()> {
+    /// let stream = NewsStream::subscribe([FeedSource::Bloomberg, FeedSource::MarketWatch]).await?;
     /// stream.remove_sources([FeedSource::MarketWatch]).await;
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn remove_sources(&self, sources: impl IntoIterator<Item = FeedSource>) {
@@ -173,8 +175,8 @@ impl NewsStreamBuilder {
     }
 
     /// Start the news stream.
-    pub async fn build(self) -> NewsStream {
-        NewsStream::start(self.sources, self.poll_interval).await
+    pub async fn build(self) -> Result<NewsStream> {
+        Ok(NewsStream::start(self.sources, self.poll_interval))
     }
 }
 
@@ -213,8 +215,8 @@ where
                 match fetch(batch).await {
                     Ok(entries) => {
                         for entry in entries {
-                            if seen.insert(entry.url.clone()) {
-                                seen_order.push_back(entry.url.clone());
+                            if seen.insert(entry.link.clone()) {
+                                seen_order.push_back(entry.link.clone());
                                 if seen_order.len() > SEEN_CAP
                                     && let Some(old) = seen_order.pop_front()
                                 {
@@ -263,7 +265,7 @@ mod tests {
     async fn add_and_remove_sources_are_accepted() {
         // No network: sources list is empty so the poll tick is a no-op;
         // this only exercises the command channel plumbing.
-        let stream = NewsStream::subscribe([]).await;
+        let stream = NewsStream::subscribe([]).await.unwrap();
         stream.add_sources([FeedSource::Bloomberg]).await;
         stream.remove_sources([FeedSource::Bloomberg]).await;
         stream.close().await;
@@ -271,7 +273,7 @@ mod tests {
 
     #[tokio::test]
     async fn resubscribe_gives_an_independent_receiver() {
-        let stream = NewsStream::subscribe([]).await;
+        let stream = NewsStream::subscribe([]).await.unwrap();
         let other = stream.resubscribe();
         drop(other);
         stream.close().await;
@@ -282,7 +284,8 @@ mod tests {
         let mut stream = NewsStreamBuilder::new()
             .poll_interval(Duration::from_millis(20))
             .build()
-            .await;
+            .await
+            .unwrap();
         stream.close().await;
         let timeout = tokio::time::timeout(Duration::from_secs(2), stream.next()).await;
         assert!(matches!(timeout, Ok(None)));

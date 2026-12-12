@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 pub struct EarningsTranscript {
     /// Ticker symbol.
     pub symbol: Option<String>,
-    /// Fiscal quarter (e.g. `"Q4"`).
-    pub quarter: Option<String>,
+    /// Fiscal quarter.
+    pub quarter: Option<crate::FiscalQuarter>,
     /// Fiscal year.
     pub year: Option<i32>,
     /// Call date (`YYYY-MM-DD`), when the provider reports one.

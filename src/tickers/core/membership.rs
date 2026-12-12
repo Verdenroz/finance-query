@@ -51,12 +51,12 @@ impl Tickers {
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut tickers = Tickers::new(["AAPL", "MSFT", "GOOGL"]).await?;
-    /// tickers.remove_symbols(["MSFT"]).await;
+    /// tickers.remove_symbols(["MSFT"]);
     /// assert_eq!(tickers.len(), 2);
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn remove_symbols<S, I>(&mut self, symbols: I)
+    pub fn remove_symbols<S, I>(&mut self, symbols: I)
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -65,61 +65,33 @@ impl Tickers {
         let owned: Vec<String> = symbols.into_iter().map(Into::into).collect();
         let to_remove: HashSet<&str> = owned.iter().map(|s| s.as_str()).collect();
 
-        // Remove from symbol list — O(1) lookup per element
         self.symbols.retain(|s| !to_remove.contains(&**s));
 
-        // Acquire all independent write locks in parallel
-        let (
-            mut quote_cache,
-            mut chart_cache,
-            mut events_cache,
-            mut financials_cache,
-            mut news_cache,
-            mut recommendations_cache,
-            mut options_cache,
-            mut spark_cache,
-        ) = tokio::join!(
-            self.quote_cache.write(),
-            self.chart_cache.write(),
-            self.events_cache.write(),
-            self.financials_cache.write(),
-            self.news_cache.write(),
-            self.recommendations_cache.write(),
-            self.options_cache.write(),
-            self.spark_cache.write(),
-        );
-
-        // Simple key caches — O(1) per removal
         for symbol in &to_remove {
             let key: Arc<str> = (*symbol).into();
-            quote_cache.remove(&key);
-            events_cache.remove(&key);
-            news_cache.remove(&key);
+            self.quote_cache.get_mut().remove(&key);
+            self.events_cache.get_mut().remove(&key);
+            self.news_cache.get_mut().remove(&key);
         }
 
-        // Composite key caches — O(n) retain but O(1) contains check
-        chart_cache.retain(|(sym, _, _), _| !to_remove.contains(&**sym));
-        financials_cache.retain(|(sym, _, _), _| !to_remove.contains(&**sym));
-        recommendations_cache.retain(|(sym, _), _| !to_remove.contains(&**sym));
-        options_cache.retain(|(sym, _), _| !to_remove.contains(&**sym));
-        spark_cache.retain(|(sym, _, _), _| !to_remove.contains(&**sym));
-
-        // Drop all guards before cfg-gated lock
-        drop((
-            quote_cache,
-            chart_cache,
-            events_cache,
-            financials_cache,
-            news_cache,
-            recommendations_cache,
-            options_cache,
-            spark_cache,
-        ));
-
+        self.chart_cache
+            .get_mut()
+            .retain(|(sym, _, _), _| !to_remove.contains(&**sym));
+        self.financials_cache
+            .get_mut()
+            .retain(|(sym, _, _), _| !to_remove.contains(&**sym));
+        self.recommendations_cache
+            .get_mut()
+            .retain(|(sym, _), _| !to_remove.contains(&**sym));
+        self.options_cache
+            .get_mut()
+            .retain(|(sym, _), _| !to_remove.contains(&**sym));
+        self.spark_cache
+            .get_mut()
+            .retain(|(sym, _, _), _| !to_remove.contains(&**sym));
         #[cfg(feature = "indicators")]
         self.indicators_cache
-            .write()
-            .await
+            .get_mut()
             .retain(|(sym, _, _), _| !to_remove.contains(&**sym));
     }
 
@@ -210,7 +182,7 @@ mod tests {
         let _ = tickers.quotes().await;
 
         // Remove one symbol
-        tickers.remove_symbols(["MSFT"]).await;
+        tickers.remove_symbols(["MSFT"]);
         assert_eq!(tickers.len(), 2);
         assert!(tickers.symbols().contains(&"AAPL"));
         assert!(!tickers.symbols().contains(&"MSFT"));

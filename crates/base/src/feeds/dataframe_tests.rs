@@ -5,11 +5,11 @@ use serde_json::json;
 #[test]
 fn feed_entry_columns() {
     let row: FeedEntry =
-        serde_json::from_value(json!({"title": "x", "url": "x", "source": "x"})).unwrap();
+        serde_json::from_value(json!({"title": "x", "link": "x", "source": "x"})).unwrap();
     let expected = [
         "title:str",
-        "url:str",
-        "published:datetime[μs, UTC]",
+        "link:str",
+        "published_at:datetime[μs, UTC]",
         "summary:str",
         "source:str",
     ];

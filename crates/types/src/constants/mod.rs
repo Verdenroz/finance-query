@@ -59,4 +59,6 @@ pub mod sectors;
 
 mod enums;
 
-pub use enums::{Frequency, Interval, Region, StatementType, TimeRange, ValueFormat};
+pub use enums::{
+    FiscalQuarter, Frequency, Interval, Region, StatementType, TimeRange, ValueFormat,
+};

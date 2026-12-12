@@ -236,16 +236,11 @@ fn release_dates_to_calendar_entries(
             MarketCalendarEntry::new(
                 None,
                 Some(rd.date),
-                CalendarDetail::Economic {
+                finance_query_base::init!(<CalendarDetail>::Economic {
                     event: Some(rd.release_name),
                     country: Some("US".to_string()),
-                    actual: None,
-                    previous: None,
-                    estimate: None,
-                    change: None,
-                    change_percentage: None,
-                    impact: None,
-                },
+                    ..CalendarDetail::economic()
+                }),
             )
         })
         .collect()

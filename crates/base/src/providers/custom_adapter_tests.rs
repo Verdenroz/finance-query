@@ -14,7 +14,7 @@ use crate::models::economic::{
 };
 use crate::models::futures::FuturesQuote;
 use crate::models::futures::cot::CommitmentsOfTraders;
-use crate::models::sentiment::SymbolSentiment;
+use crate::models::sentiment::{SentimentLabel, SymbolSentiment};
 
 struct Acme;
 
@@ -37,7 +37,7 @@ impl CorporateProvider for Acme {
     async fn fetch_symbol_sentiment(&self, symbol: &str) -> Result<SymbolSentiment> {
         Ok(init!(SymbolSentiment {
             score: Some(0.5),
-            label: Some(symbol.to_string()),
+            label: (symbol == "AAPL").then_some(SentimentLabel::Bullish),
         }))
     }
 }
@@ -173,7 +173,7 @@ async fn symbol_sentiment_reaches_a_custom_provider() {
         .await
         .unwrap();
 
-    assert_eq!(sentiment.label.as_deref(), Some("AAPL"));
+    assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
 }
 
 #[tokio::test]

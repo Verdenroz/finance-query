@@ -2,7 +2,7 @@
 // source: docs/library/ticker.md line 1411
 #[tokio::main]
 pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use finance_query::{Ticker, finance};
+    use finance_query::{FiscalQuarter, Ticker, finance};
 
     let ticker = Ticker::new("AAPL").await?;
 
@@ -24,7 +24,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get a specific quarter transcript
-    let _q1 = finance::yahoo_transcript(ticker.symbol(), Some("Q1"), Some(2024)).await?;
+    let _q1 = finance::yahoo_transcript(ticker.symbol(), Some(FiscalQuarter::Q1), Some(2024)).await?;
 
     // Get all available transcripts (metadata only)
     let all_transcripts = finance::yahoo_transcripts(ticker.symbol(), None).await?;
