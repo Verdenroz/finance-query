@@ -72,7 +72,7 @@ pub struct TvlPoint {
 
 /// Aggregate value locked on one blockchain.
 ///
-/// Obtain via `defi::chains`.
+/// Obtain via `defillama::chains`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -93,7 +93,7 @@ pub struct ChainTvl {
 
 /// Circulating supply of one stablecoin.
 ///
-/// Obtain via `defi::stablecoins`.
+/// Obtain via `defillama::stablecoins`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

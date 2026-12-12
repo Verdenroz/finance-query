@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (symbol normalisation, kline parsing, millisecond
 //! conversion, error mapping) is covered by the mock + unit tests in
-//! `src/adapters/binance/`.
+//! `crates/binance/src/adapters/binance/`.
 //!
 //! The network tests are additionally skipped by CI runners in a region
 //! Binance geo-blocks — they will fail with an HTTP 451 there, which is the

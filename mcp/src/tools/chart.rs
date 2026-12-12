@@ -11,7 +11,7 @@ use crate::tools::gql::{
     gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
     wrap_nested_connection,
 };
-use crate::tools::helpers::{interval_to_gql, range_to_gql};
+use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
 /// `limit`/`cursor` are `None` for batch callers (which don't expose
 /// pagination params for the nested candles list).
@@ -85,15 +85,6 @@ fn build_chart_selection(
     }
     sel.push('}');
     sel
-}
-
-/// Split a comma-separated symbols param into a trimmed, non-empty list.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
 }
 
 /// Accepts one or more comma-separated symbols: a single symbol returns the
@@ -380,26 +371,6 @@ mod tests {
         let selection = build_chart_selection(Some(&requested), None, None);
 
         assert_eq!(selection, "{ }");
-    }
-
-    #[test]
-    fn split_symbols_trims_and_filters_empty_entries() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-        assert_eq!(
-            split_symbols("AAPL, MSFT ,GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-        assert_eq!(split_symbols(","), Vec::<String>::new());
     }
 
     #[test]
