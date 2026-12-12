@@ -100,7 +100,7 @@ pub fn init(api_key: impl Into<String>) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`finance_query_base::FinanceError::InvalidParameter`] if already initialized.
 pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
     set_singleton(api_key, options.request_timeout())
 }
