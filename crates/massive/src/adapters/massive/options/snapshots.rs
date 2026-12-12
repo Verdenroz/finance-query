@@ -142,11 +142,11 @@ pub async fn options_chain_snapshot(
 }
 
 /// Helper: parse a "YYYY-MM-DD" date string into a Unix timestamp.
-fn parse_date(d: Option<&str>) -> i64 {
-    d.and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+fn parse_date(d: &str) -> Option<i64> {
+    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+        .ok()
         .and_then(|dt| dt.and_hms_opt(0, 0, 0))
         .map(|dt| dt.and_utc().timestamp())
-        .unwrap_or(0)
 }
 
 /// Helper: convert a Unix timestamp to "YYYY-MM-DD" date string.
@@ -182,7 +182,7 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> OptionContract {
         expiration: details
             .as_ref()
             .and_then(|d| d.expiration_date.as_deref())
-            .map(|s| parse_date(Some(s))),
+            .and_then(parse_date),
         last_trade_date: None,
         implied_volatility: s.implied_volatility,
         in_the_money: None,
@@ -204,12 +204,10 @@ pub async fn fetch_options_response(symbol: &str, date: Option<i64>) -> Result<O
     let expiration_dates: Vec<i64> = snapshots
         .iter()
         .filter_map(|s| {
-            let ts = parse_date(
-                s.details
-                    .as_ref()
-                    .and_then(|d| d.expiration_date.as_deref()),
-            );
-            if ts > 0 { Some(ts) } else { None }
+            s.details
+                .as_ref()
+                .and_then(|d| d.expiration_date.as_deref())
+                .and_then(parse_date)
         })
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
@@ -241,9 +239,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_date_handles_none_and_garbage() {
-        assert_eq!(parse_date(None), 0);
-        assert_eq!(parse_date(Some("not-a-date")), 0);
+    fn parse_date_rejects_garbage() {
+        assert_eq!(parse_date("not-a-date"), None);
 
         let expected = chrono::NaiveDate::from_ymd_opt(2026, 1, 15)
             .unwrap()
@@ -251,7 +248,7 @@ mod tests {
             .unwrap()
             .and_utc()
             .timestamp();
-        assert_eq!(parse_date(Some("2026-01-15")), expected);
+        assert_eq!(parse_date("2026-01-15"), Some(expected));
     }
 
     #[tokio::test]

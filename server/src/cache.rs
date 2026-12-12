@@ -151,19 +151,6 @@ impl Cache {
         Self {}
     }
 
-    /// Check if caching is enabled
-    #[allow(dead_code)]
-    #[cfg(feature = "redis-cache")]
-    pub fn is_enabled(&self) -> bool {
-        self.conn.is_some()
-    }
-
-    #[allow(dead_code)]
-    #[cfg(not(feature = "redis-cache"))]
-    pub fn is_enabled(&self) -> bool {
-        false
-    }
-
     /// Build a cache key with the v2 prefix
     pub fn key(endpoint: &str, params: &[&str]) -> String {
         if params.is_empty() {

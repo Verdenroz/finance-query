@@ -1,11 +1,12 @@
 //! Route/spec reconciliation manifest (`cargo soothfast spec check`).
 
+#![allow(dead_code)]
+
 soothfast::bench_main!();
 
 /// Get current quote and company data (price, market cap, PE ratio, 52-week range, etc.) for one or more stock symbols (comma-separated). A single symbol returns one quote object; multiple symbols return a paginated batch of quotes plus per-symbol errors.
 ///
 /// Implements `tools::FinanceTools::get_quote`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_quote",
@@ -18,7 +19,6 @@ fn route_mcp_get_quote() {}
 /// Get similar stock recommendations and analyst ratings for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_recommendations`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_recommendations",
@@ -31,7 +31,6 @@ fn route_mcp_get_recommendations() {}
 /// Get historical stock split history for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_splits`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_splits",
@@ -44,7 +43,6 @@ fn route_mcp_get_splits() {}
 /// Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end).
 ///
 /// Implements `tools::FinanceTools::get_chart`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_chart",
@@ -57,7 +55,6 @@ fn route_mcp_get_chart() {}
 /// Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.
 ///
 /// Implements `tools::FinanceTools::get_calendar`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_calendar",
@@ -70,7 +67,6 @@ fn route_mcp_get_calendar() {}
 /// Get a market-wide event calendar over a date range: earnings, IPOs, dividends, splits, economic releases, market holidays, or live exchange open/closed status. Unlike get_calendar (per-symbol), this spans the whole market.
 ///
 /// Implements `tools::FinanceTools::get_market_calendar`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_market_calendar",
@@ -83,7 +79,6 @@ fn route_mcp_get_market_calendar() {}
 /// Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols.
 ///
 /// Implements `tools::FinanceTools::get_spark`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_spark",
@@ -96,7 +91,6 @@ fn route_mcp_get_spark() {}
 /// Get income statement, balance sheet, or cash flow statement for one or more stock symbols (comma-separated). A single symbol returns one statement; multiple symbols return a batch plus per-symbol errors.
 ///
 /// Implements `tools::FinanceTools::get_financials`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_financials",
@@ -109,7 +103,6 @@ fn route_mcp_get_financials() {}
 /// Get all 42 technical analysis indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.
 ///
 /// Implements `tools::FinanceTools::get_indicators`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_indicators",
@@ -122,7 +115,6 @@ fn route_mcp_get_indicators() {}
 /// Search for stocks, ETFs, and companies by name or ticker symbol.
 ///
 /// Implements `tools::FinanceTools::search`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "search",
@@ -135,7 +127,6 @@ fn route_mcp_search() {}
 /// Discover tickers filtered by type (equity, ETF, mutual fund, index, future, currency, cryptocurrency).
 ///
 /// Implements `tools::FinanceTools::lookup`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "lookup",
@@ -148,7 +139,6 @@ fn route_mcp_lookup() {}
 /// Get results from a predefined stock screener (e.g., most-actives, day-gainers, undervalued-growth-stocks).
 ///
 /// Implements `tools::FinanceTools::screener`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "screener",
@@ -161,7 +151,6 @@ fn route_mcp_screener() {}
 /// Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values.
 ///
 /// Implements `tools::FinanceTools::custom_screener`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "custom_screener",
@@ -174,7 +163,6 @@ fn route_mcp_custom_screener() {}
 /// List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type.
 ///
 /// Implements `tools::FinanceTools::screener_fields`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "screener_fields",
@@ -187,7 +175,6 @@ fn route_mcp_screener_fields() {}
 /// Get recent news. If a symbol is provided, returns news for that stock; otherwise returns general market news.
 ///
 /// Implements `tools::FinanceTools::get_news`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_news",
@@ -200,7 +187,6 @@ fn route_mcp_get_news() {}
 /// Fetch RSS/Atom news from financial publishers (Bloomberg, WSJ, MarketWatch, FT, SEC, etc.).
 ///
 /// Implements `tools::FinanceTools::get_feeds`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_feeds",
@@ -213,7 +199,6 @@ fn route_mcp_get_feeds() {}
 /// Get market overview with major indices and currencies for a region.
 ///
 /// Implements `tools::FinanceTools::get_market_summary`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_market_summary",
@@ -226,7 +211,6 @@ fn route_mcp_get_market_summary() {}
 /// Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100).
 ///
 /// Implements `tools::FinanceTools::get_fear_and_greed`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_fear_and_greed",
@@ -239,7 +223,6 @@ fn route_mcp_get_fear_and_greed() {}
 /// Get currently trending stock tickers for a region.
 ///
 /// Implements `tools::FinanceTools::get_trending`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_trending",
@@ -252,7 +235,6 @@ fn route_mcp_get_trending() {}
 /// Get world market indices (S&P 500, DAX, Nikkei, etc.), optionally filtered by region.
 ///
 /// Implements `tools::FinanceTools::get_indices`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_indices",
@@ -265,7 +247,6 @@ fn route_mcp_get_indices() {}
 /// Get a commodity's current quote (e.g. gold, silver, crude oil), provider-routed (Yahoo, keyless).
 ///
 /// Implements `tools::FinanceTools::get_commodity`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_commodity",
@@ -278,7 +259,6 @@ fn route_mcp_get_commodity() {}
 /// Get a futures contract's current quote, provider-routed (Yahoo, keyless).
 ///
 /// Implements `tools::FinanceTools::get_futures`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_futures",
@@ -291,7 +271,6 @@ fn route_mcp_get_futures() {}
 /// A currency pair's current exchange rate, provider-routed (Capability::FOREX).
 ///
 /// Implements `tools::FinanceTools::get_forex`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_forex",
@@ -304,7 +283,6 @@ fn route_mcp_get_forex() {}
 /// A company's identity/classification profile (name, description, asset type, exchange, currency, country, sector, industry, market capitalization).
 ///
 /// Implements `tools::FinanceTools::get_company_profile`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_company_profile",
@@ -317,7 +295,6 @@ fn route_mcp_get_company_profile() {}
 /// Congressional trading disclosures for a symbol, FMP when keyed and keyless House PTR filings otherwise.
 ///
 /// Implements `tools::FinanceTools::get_congressional_trades`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_congressional_trades",
@@ -330,7 +307,6 @@ fn route_mcp_get_congressional_trades() {}
 /// Market-wide crypto news (currently FMP only, requires FMP_API_KEY).
 ///
 /// Implements `tools::FinanceTools::get_crypto_news`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_crypto_news",
@@ -343,7 +319,6 @@ fn route_mcp_get_crypto_news() {}
 /// A stock's earnings-surprise history (actual vs. estimated EPS).
 ///
 /// Implements `tools::FinanceTools::get_earnings_surprises`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_earnings_surprises",
@@ -356,7 +331,6 @@ fn route_mcp_get_earnings_surprises() {}
 /// An earnings call transcript for a symbol, latest when quarter and year are omitted.
 ///
 /// Implements `tools::FinanceTools::get_earnings_transcript`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_earnings_transcript",
@@ -369,7 +343,6 @@ fn route_mcp_get_earnings_transcript() {}
 /// Fails-to-deliver records for a symbol, FMP when keyed and keyless EDGAR otherwise.
 ///
 /// Implements `tools::FinanceTools::get_fails_to_deliver`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_fails_to_deliver",
@@ -382,7 +355,6 @@ fn route_mcp_get_fails_to_deliver() {}
 /// Market-wide forex news (currently FMP only, requires FMP_API_KEY).
 ///
 /// Implements `tools::FinanceTools::get_forex_news`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_forex_news",
@@ -395,7 +367,6 @@ fn route_mcp_get_forex_news() {}
 /// Daily FINRA short-sale volume for a symbol, keyless.
 ///
 /// Implements `tools::FinanceTools::get_short_volume`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_short_volume",
@@ -408,7 +379,6 @@ fn route_mcp_get_short_volume() {}
 /// A DeFi protocol's total value locked and per-chain split.
 ///
 /// Implements `tools::FinanceTools::get_protocol_tvl`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_protocol_tvl",
@@ -421,7 +391,6 @@ fn route_mcp_get_protocol_tvl() {}
 /// A DeFi protocol's TVL history, oldest first.
 ///
 /// Implements `tools::FinanceTools::get_protocol_tvl_history`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_protocol_tvl_history",
@@ -434,7 +403,6 @@ fn route_mcp_get_protocol_tvl_history() {}
 /// Reference detail for one symbol.
 ///
 /// Implements `tools::FinanceTools::get_symbol_details`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_symbol_details",
@@ -447,7 +415,6 @@ fn route_mcp_get_symbol_details() {}
 /// Additions and removals from an index's constituent list.
 ///
 /// Implements `tools::FinanceTools::get_index_constituent_changes`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_index_constituent_changes",
@@ -460,7 +427,6 @@ fn route_mcp_get_index_constituent_changes() {}
 /// Sector performance per session.
 ///
 /// Implements `tools::FinanceTools::get_sector_performance_history`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_sector_performance_history",
@@ -473,7 +439,6 @@ fn route_mcp_get_sector_performance_history() {}
 /// Provider-routed analyst upgrades and downgrades.
 ///
 /// Implements `tools::FinanceTools::get_grading_actions`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_grading_actions",
@@ -486,7 +451,6 @@ fn route_mcp_get_grading_actions() {}
 /// Disclosed executive compensation by year.
 ///
 /// Implements `tools::FinanceTools::get_executive_compensation`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_executive_compensation",
@@ -499,7 +463,6 @@ fn route_mcp_get_executive_compensation() {}
 /// Analyst price-target counts and averages per window.
 ///
 /// Implements `tools::FinanceTools::get_price_target_summary`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_price_target_summary",
@@ -512,7 +475,6 @@ fn route_mcp_get_price_target_summary() {}
 /// Trailing-twelve-month key metrics.
 ///
 /// Implements `tools::FinanceTools::get_key_metrics_ttm`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_key_metrics_ttm",
@@ -525,7 +487,6 @@ fn route_mcp_get_key_metrics_ttm() {}
 /// Trailing-twelve-month financial ratios.
 ///
 /// Implements `tools::FinanceTools::get_ratios_ttm`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_ratios_ttm",
@@ -538,7 +499,6 @@ fn route_mcp_get_ratios_ttm() {}
 /// Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only).
 ///
 /// Implements `tools::FinanceTools::get_index_constituents`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_index_constituents",
@@ -551,7 +511,6 @@ fn route_mcp_get_index_constituents() {}
 /// Get current market hours and open/closed status for a region.
 ///
 /// Implements `tools::FinanceTools::get_market_hours`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_market_hours",
@@ -564,7 +523,6 @@ fn route_mcp_get_market_hours() {}
 /// Get comprehensive sector data (overview, performance, top companies, ETFs) for one of the 11 GICS sectors.
 ///
 /// Implements `tools::FinanceTools::get_sector`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_sector",
@@ -577,7 +535,6 @@ fn route_mcp_get_sector() {}
 /// Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).
 ///
 /// Implements `tools::FinanceTools::get_sector_performance`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_sector_performance",
@@ -590,7 +547,6 @@ fn route_mcp_get_sector_performance() {}
 /// Get price/earnings ratios by market sector, provider-routed (Yahoo screener fan-out, keyless).
 ///
 /// Implements `tools::FinanceTools::get_sector_pe`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_sector_pe",
@@ -603,7 +559,6 @@ fn route_mcp_get_sector_pe() {}
 /// Get comprehensive industry data (overview, performance, top companies) for a specific industry slug.
 ///
 /// Implements `tools::FinanceTools::get_industry`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_industry",
@@ -616,7 +571,6 @@ fn route_mcp_get_industry() {}
 /// Get ownership data for a stock: major holders, institutional/fund ownership, or insider activity.
 ///
 /// Implements `tools::FinanceTools::get_holders`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_holders",
@@ -629,7 +583,6 @@ fn route_mcp_get_holders() {}
 /// Get analyst data for a stock: recommendation trends, upgrades/downgrades, earnings estimates, or earnings history.
 ///
 /// Implements `tools::FinanceTools::get_analysis`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_analysis",
@@ -642,7 +595,6 @@ fn route_mcp_get_analysis() {}
 /// Get a stock's consensus analyst rating rollup (strong buy/buy/hold/sell/strong sell counts and a headline consensus label).
 ///
 /// Implements `tools::FinanceTools::get_rating_consensus`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_rating_consensus",
@@ -655,7 +607,6 @@ fn route_mcp_get_rating_consensus() {}
 /// Get a stock's consensus analyst price target (high/low/mean/median).
 ///
 /// Implements `tools::FinanceTools::get_price_target_consensus`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_price_target_consensus",
@@ -668,7 +619,6 @@ fn route_mcp_get_price_target_consensus() {}
 /// Get an ETF's profile and holdings (net assets, expense ratio, sector/country weightings, top holdings).
 ///
 /// Implements `tools::FinanceTools::get_etf_profile`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_etf_profile",
@@ -681,7 +631,6 @@ fn route_mcp_get_etf_profile() {}
 /// Get dividend history for one or more dividend-paying stocks (comma-separated symbols). A single symbol returns paginated dividend history plus analytics (CAGR, average payment, payout count); multiple symbols return a batch of dividend histories plus per-symbol errors (no analytics for batch).
 ///
 /// Implements `tools::FinanceTools::get_dividends`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_dividends",
@@ -694,7 +643,6 @@ fn route_mcp_get_dividends() {}
 /// Get risk analytics: VaR (95/99%), Sharpe/Sortino/Calmar ratios, beta, and maximum drawdown for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_risk`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_risk",
@@ -707,7 +655,6 @@ fn route_mcp_get_risk() {}
 /// Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured.
 ///
 /// Implements `tools::FinanceTools::get_filing_sections`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_filing_sections",
@@ -720,7 +667,6 @@ fn route_mcp_get_filing_sections() {}
 /// Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured.
 ///
 /// Implements `tools::FinanceTools::get_risk_factors`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_risk_factors",
@@ -733,7 +679,6 @@ fn route_mcp_get_risk_factors() {}
 /// Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured.
 ///
 /// Implements `tools::FinanceTools::get_press_releases`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_press_releases",
@@ -746,7 +691,6 @@ fn route_mcp_get_press_releases() {}
 /// Get the options chain for a symbol. Provide an expiration timestamp to get a specific expiry, or omit for the nearest expiration.
 ///
 /// Implements `tools::FinanceTools::get_options`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_options",
@@ -759,7 +703,6 @@ fn route_mcp_get_options() {}
 /// Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var.
 ///
 /// Implements `tools::FinanceTools::get_edgar_facts`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_edgar_facts",
@@ -772,7 +715,6 @@ fn route_mcp_get_edgar_facts() {}
 /// Get SEC filing history and company metadata from EDGAR (up to 1000 most recent filings). Requires EDGAR_EMAIL env var.
 ///
 /// Implements `tools::FinanceTools::get_edgar_submissions`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_edgar_submissions",
@@ -785,7 +727,6 @@ fn route_mcp_get_edgar_submissions() {}
 /// Full-text search across SEC EDGAR filings with optional form type and date filters. Requires EDGAR_EMAIL env var.
 ///
 /// Implements `tools::FinanceTools::get_edgar_search`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_edgar_search",
@@ -798,7 +739,6 @@ fn route_mcp_get_edgar_search() {}
 /// Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker, timestamp, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.
 ///
 /// Implements `tools::FinanceTools::get_transcripts`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_transcripts",
@@ -811,7 +751,6 @@ fn route_mcp_get_transcripts() {}
 /// Get FRED macroeconomic time series data (e.g., FEDFUNDS, CPIAUCSL, GDP, UNRATE). Requires FRED_API_KEY env var.
 ///
 /// Implements `tools::FinanceTools::get_fred_series`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_fred_series",
@@ -824,7 +763,6 @@ fn route_mcp_get_fred_series() {}
 /// Get US Treasury yield curve data (1m through 30y) for a given year. No API key required.
 ///
 /// Implements `tools::FinanceTools::get_treasury_yields`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_treasury_yields",
@@ -837,7 +775,6 @@ fn route_mcp_get_treasury_yields() {}
 /// Get US Treasury securities auction results (bid-to-cover ratio, high yield or discount rate, and the primary-dealer/direct/indirect bidder split), newest first. Set upcoming=true for the announced schedule of auctions not yet held. No API key required.
 ///
 /// Implements `tools::FinanceTools::get_treasury_auctions`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_treasury_auctions",
@@ -850,7 +787,6 @@ fn route_mcp_get_treasury_auctions() {}
 /// Get top cryptocurrency coins by market cap from CoinGecko (no API key required).
 ///
 /// Implements `tools::FinanceTools::get_crypto`.
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "get_crypto",
@@ -864,7 +800,6 @@ fn route_mcp_get_crypto() {}
 ///
 /// Implements `tools::FinanceTools::run_backtest`.
 #[cfg(feature = "backtesting")]
-#[allow(dead_code)]
 #[soothfast::route(
     spec = "mcp-tools.json",
     operation = "run_backtest",

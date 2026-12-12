@@ -24,7 +24,6 @@ dependencies:
           - "Cargo.toml"
           - "Cargo.lock"
           - "**/Cargo.toml"
-          - "docs/requirements.txt"
 
 performance:
   - changed-files:
