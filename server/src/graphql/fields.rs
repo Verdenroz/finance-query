@@ -330,7 +330,7 @@ pub const COT_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
 )];
 
 /// Valid GraphQL field names for `GqlFeedEntry` (top-level `feeds` root field).
-pub const GQL_FEEDS_VALID_FIELDS: &[&str] = &["title", "url", "published", "summary", "source"];
+pub const GQL_FEEDS_VALID_FIELDS: &[&str] = &["title", "link", "publishedAt", "summary", "source"];
 
 /// Valid GraphQL field names for `GqlTrendingQuote` (top-level `trending` root field).
 pub const GQL_TRENDING_VALID_FIELDS: &[&str] = &[

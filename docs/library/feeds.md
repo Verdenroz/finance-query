@@ -21,8 +21,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fed_news = feeds::fetch(FeedSource::FederalReserve).await?;
 
     for entry in fed_news.iter().take(5) {
-        println!("{}: {}", entry.published.as_deref().unwrap_or("?"), entry.title);
-        println!("  {}", entry.url);
+        println!("{:?}: {}", entry.published_at, entry.title);
+        println!("  {}", entry.link);
     }
     Ok(())
 }
@@ -46,13 +46,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Total entries (deduplicated): {}", news.len());
     for entry in news.iter().take(10) {
-        println!("[{}] {}: {}", entry.source, entry.published.as_deref().unwrap_or("?"), entry.title);
+        println!("[{}] {:?}: {}", entry.source, entry.published_at, entry.title);
     }
     Ok(())
 }
 ```
 
-`fetch_all` fetches all sources concurrently, deduplicates by URL, and sorts newest-first where dates are available. Individual feed failures are silently skipped.
+`fetch_all` fetches all sources concurrently, deduplicates by link, and sorts newest-first where dates are available. Individual feed failures are silently skipped.
 
 ## Custom Feed URLs
 
@@ -91,17 +91,17 @@ let xml = br#"<?xml version="1.0"?>
 let entries = feeds::parse_bytes(xml, "Example").unwrap();
 assert_eq!(entries.len(), 1);
 assert_eq!(entries[0].title, "Markets rally");
-assert_eq!(entries[0].url, "https://example.com/a");
+assert_eq!(entries[0].link, "https://example.com/a");
 assert_eq!(entries[0].source, "Example");
 println!("parsed {} entr(y/ies)", entries.len());
 println!("title  = {:?}", entries[0].title);
-println!("url    = {:?}", entries[0].url);
+println!("link   = {:?}", entries[0].link);
 ```
 
 ```text soothfast-output
 parsed 1 entr(y/ies)
 title  = "Markets rally"
-url    = "https://example.com/a"
+link   = "https://example.com/a"
 ```
 
 <!-- soothfast:claim finance_query::rss_parse.perfcnt.instructions < 92000 -->
@@ -114,8 +114,8 @@ A feed is cheap enough to re-parse on every poll.
 | Field | Type | Description |
 |-------|------|-------------|
 | `title` | `String` | Article or item title |
-| `url` | `String` | Canonical link to the article |
-| `published` | `Option<String>` | Publication date/time as RFC 3339 string |
+| `link` | `String` | Canonical link to the article |
+| `published_at` | `Option<i64>` | Publication time in epoch seconds (UTC) |
 | `summary` | `Option<String>` | Short summary or description |
 | `source` | `String` | Human-readable source name (e.g., `"Federal Reserve"`) |
 
@@ -191,8 +191,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let filings = feeds::fetch(FeedSource::SecFilings("10-K".to_string())).await?;
 
     for f in &filings {
-        println!("{}: {}", f.published.as_deref().unwrap_or("?"), f.title);
-        println!("  {}", f.url);
+        println!("{:?}: {}", f.published_at, f.title);
+        println!("  {}", f.link);
     }
     Ok(())
 }

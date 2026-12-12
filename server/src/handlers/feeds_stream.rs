@@ -22,8 +22,8 @@
 //! ```json
 //! {
 //!   "title": "...",
-//!   "url": "https://...",
-//!   "published": "2026-07-03T12:00:00Z",
+//!   "link": "https://...",
+//!   "publishedAt": 1783080000,
 //!   "summary": "...",
 //!   "source": "Bloomberg"
 //! }

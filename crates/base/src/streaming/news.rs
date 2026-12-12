@@ -205,8 +205,8 @@ async fn run_feed_loop(
                 match fetch_all(batch).await {
                     Ok(entries) => {
                         for entry in entries {
-                            if seen.insert(entry.url.clone()) {
-                                seen_order.push_back(entry.url.clone());
+                            if seen.insert(entry.link.clone()) {
+                                seen_order.push_back(entry.link.clone());
                                 if seen_order.len() > SEEN_CAP
                                     && let Some(old) = seen_order.pop_front()
                                 {
