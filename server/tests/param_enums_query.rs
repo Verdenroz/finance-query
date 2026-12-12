@@ -13,8 +13,8 @@ use axum::{Json, Router};
 use finance_query::{Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat};
 use finance_query_server::params::{
     BatchFinancialsQuery, ChartQuery, CryptoCoinQuery, CryptoCoinsQuery, CustomScreenerRequest,
-    EdgarSearchQuery, FeedsQuery, IndicesQuery, MarketSummaryQuery, QuoteQuery, QuotesQuery,
-    ScreenersQuery, SectorQuery,
+    EdgarSearchQuery, FeedsQuery, IndicesQuery, LookupQuery, MarketSummaryQuery, QuoteQuery,
+    QuotesQuery, ScreenersQuery, SearchQuery, SectorQuery,
 };
 use finance_query_server::rejections::json_rejections;
 
@@ -273,4 +273,16 @@ async fn feeds_form_type_accepts_camel_and_snake_spellings() {
             .unwrap_or_else(|e| panic!("{spelling}: {e}"));
         assert_eq!(q.form_type.as_deref(), Some("8-K"), "{spelling}");
     }
+}
+
+#[tokio::test]
+async fn query_is_an_alias_of_q_on_every_text_search() {
+    let q: SearchQuery = from_query("query=apple").await.expect("SearchQuery");
+    assert_eq!(q.q, "apple");
+    let q: LookupQuery = from_query("query=apple").await.expect("LookupQuery");
+    assert_eq!(q.q, "apple");
+    let q: EdgarSearchQuery = from_query("query=apple").await.expect("EdgarSearchQuery");
+    assert_eq!(q.q, "apple");
+    let q: SearchQuery = from_query("q=apple").await.expect("q still works");
+    assert_eq!(q.q, "apple");
 }

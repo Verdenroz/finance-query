@@ -560,6 +560,7 @@ pub struct CryptoSearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct EdgarSearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Comma-separated form types (e.g., "10-K,10-Q")
     pub forms: Option<String>,
@@ -1184,6 +1185,7 @@ pub struct ScreenerFieldsQuery {
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Maximum number of quote results (default: 6)
     #[serde(default = "default_hits")]
@@ -1222,6 +1224,7 @@ pub struct SearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct LookupQuery {
     /// Lookup query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Asset type filter: all, equity, mutualfund, etf, index, future, currency, cryptocurrency
     #[serde(default = "default_lookup_type")]
