@@ -23,9 +23,8 @@ fn parse_time_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Time Series".to_string(),
-            context: "Missing time series data in response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("Time Series", "Missing time series data in response")
         })?;
 
     let mut entries: Vec<TimeSeriesEntryDTO> = series
@@ -59,9 +58,11 @@ fn parse_adjusted_time_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Time Series".to_string(),
-            context: "Missing adjusted time series data in response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "Time Series",
+                "Missing adjusted time series data in response",
+            )
         })?;
 
     let mut entries: Vec<AdjustedTimeSeriesEntryDTO> = series
@@ -196,12 +197,9 @@ pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
     let client = build_client()?;
     let json = client.get("GLOBAL_QUOTE", &[("symbol", symbol)]).await?;
 
-    let q = json
-        .get("Global Quote")
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Global Quote".to_string(),
-            context: "Missing Global Quote in response".to_string(),
-        })?;
+    let q = json.get("Global Quote").ok_or_else(|| {
+        FinanceError::response_structure("Global Quote", "Missing Global Quote in response")
+    })?;
 
     Ok(GlobalQuoteDTO {
         symbol: q
@@ -262,10 +260,7 @@ pub async fn realtime_bulk_quotes(symbols: &str) -> Result<Vec<BulkQuoteDTO>> {
         .await?;
 
     let data = json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in bulk quotes response".to_string(),
-        }
+        FinanceError::response_structure("data", "Missing data array in bulk quotes response")
     })?;
 
     Ok(data
@@ -305,9 +300,11 @@ pub async fn symbol_search(keywords: &str) -> Result<Vec<SymbolMatchDTO>> {
     let matches = json
         .get("bestMatches")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "bestMatches".to_string(),
-            context: "Missing bestMatches in search response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "bestMatches",
+                "Missing bestMatches in search response",
+            )
         })?;
 
     Ok(matches
@@ -379,9 +376,8 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
     let markets = json
         .get("markets")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "markets".to_string(),
-            context: "Missing markets array in response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("markets", "Missing markets array in response")
         })?;
 
     Ok(markets

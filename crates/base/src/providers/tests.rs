@@ -390,10 +390,9 @@ impl ChartProvider for FlakyChartProvider {
     ) -> Result<crate::models::chart::Chart> {
         let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if n < self.fail_times {
-            return Err(FinanceError::RateLimited {
-                provider: None,
-                retry_after: Some(std::time::Duration::from_secs(0)),
-            });
+            return Err(FinanceError::rate_limited(Some(
+                std::time::Duration::from_secs(0),
+            )));
         }
         Ok(init!(crate::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -549,10 +548,7 @@ impl ChartProvider for UnknownSymbolProvider {
         _: crate::Interval,
         _: crate::TimeRange,
     ) -> Result<crate::models::chart::Chart> {
-        Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "no such ticker".into(),
-        })
+        Err(FinanceError::symbol_not_found(symbol, "no such ticker"))
     }
 }
 

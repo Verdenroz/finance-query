@@ -40,14 +40,9 @@ struct FearAndGreedEntry {
 }
 
 fn parse_current(resp: FearAndGreedApiResponse) -> Result<FearAndGreed> {
-    let entry = resp
-        .data
-        .into_iter()
-        .next()
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Alternative.me API returned empty data array".to_string(),
-        })?;
+    let entry = resp.data.into_iter().next().ok_or_else(|| {
+        FinanceError::response_structure("data", "Alternative.me API returned empty data array")
+    })?;
 
     parse_entry(entry)
 }
@@ -58,10 +53,10 @@ fn parse_current(resp: FearAndGreedApiResponse) -> Result<FearAndGreed> {
 /// to parse; unparseable historical entries are skipped.
 fn parse_history(resp: FearAndGreedApiResponse) -> Result<Vec<FearAndGreed>> {
     if resp.data.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Alternative.me API returned empty data array".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "data",
+            "Alternative.me API returned empty data array",
+        ));
     }
 
     let mut entries = Vec::with_capacity(resp.data.len());
@@ -78,24 +73,18 @@ fn parse_history(resp: FearAndGreedApiResponse) -> Result<Vec<FearAndGreed>> {
 }
 
 fn parse_entry(entry: FearAndGreedEntry) -> Result<FearAndGreed> {
-    let value = entry
-        .value
-        .parse::<u8>()
-        .map_err(|_| FinanceError::ResponseStructure {
-            field: "value".to_string(),
-            context: format!("Cannot parse '{}' as u8", entry.value),
-        })?;
+    let value = entry.value.parse::<u8>().map_err(|_| {
+        FinanceError::response_structure("value", format!("Cannot parse '{}' as u8", entry.value))
+    })?;
 
     let classification = parse_classification(&entry.value_classification)?;
 
-    let timestamp =
-        entry
-            .timestamp
-            .parse::<i64>()
-            .map_err(|_| FinanceError::ResponseStructure {
-                field: "timestamp".to_string(),
-                context: format!("Cannot parse '{}' as i64", entry.timestamp),
-            })?;
+    let timestamp = entry.timestamp.parse::<i64>().map_err(|_| {
+        FinanceError::response_structure(
+            "timestamp",
+            format!("Cannot parse '{}' as i64", entry.timestamp),
+        )
+    })?;
 
     Ok(init!(FearAndGreed {
         value,
@@ -111,10 +100,10 @@ fn parse_classification(s: &str) -> Result<FearGreedLabel> {
         "Neutral" => Ok(FearGreedLabel::Neutral),
         "Greed" => Ok(FearGreedLabel::Greed),
         "Extreme Greed" => Ok(FearGreedLabel::ExtremeGreed),
-        other => Err(FinanceError::ResponseStructure {
-            field: "value_classification".to_string(),
-            context: format!("Unknown classification '{other}'"),
-        }),
+        other => Err(FinanceError::response_structure(
+            "value_classification",
+            format!("Unknown classification '{other}'"),
+        )),
     }
 }
 
@@ -136,11 +125,7 @@ async fn fetch_raw(limit: u32, base_url: &str) -> Result<FearAndGreedApiResponse
 
     let status = response.status().as_u16();
     if !response.status().is_success() {
-        return Err(FinanceError::ExternalApi {
-            provider: None,
-            service: Some("alternative.me".to_string()),
-            status,
-        });
+        return Err(FinanceError::external_api(status).with_service("alternative.me"));
     }
 
     Ok(response.json().await?)

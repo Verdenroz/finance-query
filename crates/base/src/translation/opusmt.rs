@@ -131,9 +131,7 @@ fn package_for(lang: &Lang) -> Option<&'static str> {
 }
 
 fn translation_error(context: impl std::fmt::Display) -> FinanceError {
-    FinanceError::Translation {
-        context: context.to_string(),
-    }
+    FinanceError::translation(context.to_string())
 }
 
 fn threads() -> usize {
@@ -279,12 +277,14 @@ fn load_translator(primary: &str, stem: &'static str) -> Result<OpusTranslator> 
 
 impl OpusMtBackend {
     async fn translator(&self, target: &Lang) -> Result<Arc<OpusTranslator>> {
-        let stem = package_for(target).ok_or_else(|| FinanceError::InvalidParameter {
-            param: "lang".into(),
-            reason: format!(
-                "language '{}' is not supported by the offline translation model",
-                target.code()
-            ),
+        let stem = package_for(target).ok_or_else(|| {
+            FinanceError::invalid_parameter(
+                "lang",
+                format!(
+                    "language '{}' is not supported by the offline translation model",
+                    target.code()
+                ),
+            )
         })?;
         let primary = target.primary().to_string();
 

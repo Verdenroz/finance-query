@@ -88,11 +88,10 @@ fn to_observation(row: &CotRow) -> CotObservation {
 /// every other history-shaped model in the library.
 pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<CommitmentsOfTraders> {
     if rows.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "CFTC reported no Commitments of Traders rows for this contract code/symbol"
-                .to_string(),
-        });
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "CFTC reported no Commitments of Traders rows for this contract code/symbol",
+        ));
     }
     rows.reverse();
 

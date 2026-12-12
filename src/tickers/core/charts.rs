@@ -147,17 +147,15 @@ impl Tickers {
 
         let response = self.charts(interval, range).await?;
 
-        response
-            .charts
-            .get(symbol)
-            .cloned()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: response
+        response.charts.get(symbol).cloned().ok_or_else(|| {
+            FinanceError::symbol_not_found(
+                symbol,
+                response
                     .errors
                     .get(symbol)
                     .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
-            })
+            )
+        })
     }
 
     /// Batch fetch chart data for a custom date range for all symbols concurrently.

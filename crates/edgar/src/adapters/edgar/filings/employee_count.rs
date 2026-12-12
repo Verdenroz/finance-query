@@ -39,9 +39,11 @@ fn dei_employee_counts(facts: &CompanyFacts, symbol: &str) -> Result<Vec<Employe
         .dei()
         .and_then(|dei| dei.0.get("EntityNumberOfEmployees"))
         .and_then(|concept| concept.units.get("pure"))
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "facts.dei.EntityNumberOfEmployees".to_string(),
-            context: format!("{symbol} does not report this tag"),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "facts.dei.EntityNumberOfEmployees",
+                format!("{symbol} does not report this tag"),
+            )
         })?;
 
     let mut out: Vec<EmployeeCount> = units

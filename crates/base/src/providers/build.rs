@@ -33,17 +33,19 @@ fn find_factory(registry: &[(Provider, Factory)], id: Provider) -> Option<Factor
 
 #[doc(hidden)]
 pub fn factory_for(registry: &[(Provider, Factory)], id: Provider) -> Result<Factory> {
-    find_factory(registry, id).ok_or_else(|| FinanceError::InvalidParameter {
-        param: "provider".to_string(),
-        reason: match id {
-            Provider::Custom(id) => {
-                format!(
-                    "no adapter registered for custom provider `{}`",
-                    id.as_str()
-                )
-            }
-            other => format!("no adapter registered for provider `{other}`"),
-        },
+    find_factory(registry, id).ok_or_else(|| {
+        FinanceError::invalid_parameter(
+            "provider",
+            match id {
+                Provider::Custom(id) => {
+                    format!(
+                        "no adapter registered for custom provider `{}`",
+                        id.as_str()
+                    )
+                }
+                other => format!("no adapter registered for provider `{other}`"),
+            },
+        )
     })
 }
 
@@ -82,9 +84,7 @@ pub async fn build_providers(
     for routed in routes.map.values() {
         for provider in &routed.providers {
             if !providers.iter().any(|p| p.id() == *provider) {
-                return Err(FinanceError::ProviderNotRegistered {
-                    provider: *provider,
-                });
+                return Err(FinanceError::provider_not_registered(*provider));
             }
         }
     }

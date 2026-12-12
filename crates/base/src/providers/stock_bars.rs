@@ -35,19 +35,19 @@ impl StockBarsRequest {
         super::stock_listing::date(from)?;
         super::stock_listing::date(to)?;
         if symbol.trim().is_empty() || symbol == "." || symbol == ".." || from > to {
-            return Err(FinanceError::InvalidParameter {
-                param: "stock_bars".into(),
-                reason: "symbol and ordered date bounds are required".into(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "stock_bars",
+                "symbol and ordered date bounds are required",
+            ));
         }
         let timespan = match interval {
             Interval::OneMinute => "minute",
             Interval::OneDay => "day",
             _ => {
-                return Err(FinanceError::InvalidParameter {
-                    param: "interval".into(),
-                    reason: "stock pages support OneMinute and OneDay".into(),
-                });
+                return Err(FinanceError::invalid_parameter(
+                    "interval",
+                    "stock pages support OneMinute and OneDay",
+                ));
             }
         };
         Ok(Self {
@@ -69,10 +69,10 @@ impl StockBarsRequest {
     /// Set the provider page size in 1–50000.
     pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=50_000).contains(&limit) {
-            return Err(FinanceError::InvalidParameter {
-                param: "page_size".into(),
-                reason: "expected 1..=50000".into(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "page_size",
+                "expected 1..=50000",
+            ));
         }
         self.limit = limit;
         Ok(self)

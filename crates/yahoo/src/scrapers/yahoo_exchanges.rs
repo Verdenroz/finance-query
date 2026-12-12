@@ -24,11 +24,11 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     let response = client.get(EXCHANGES_URL).send().await?;
 
     if !response.status().is_success() {
-        return Err(FinanceError::Server {
-            provider: Some(finance_query_base::Provider::Yahoo),
-            status: response.status().as_u16(),
-            context: "Failed to fetch exchanges page".to_string(),
-        });
+        return Err(FinanceError::server(
+            response.status().as_u16(),
+            "Failed to fetch exchanges page",
+        )
+        .with_provider(finance_query_base::Provider::Yahoo));
     }
 
     let html = response.text().await?;
@@ -38,11 +38,9 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
 
 /// Parse the exchanges HTML table.
 fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
-    let table =
-        html::find_first(document, "table").ok_or_else(|| FinanceError::ResponseStructure {
-            field: "table".to_string(),
-            context: "No table found in exchanges page".to_string(),
-        })?;
+    let table = html::find_first(document, "table").ok_or_else(|| {
+        FinanceError::response_structure("table", "No table found in exchanges page")
+    })?;
 
     let mut exchanges = Vec::new();
 
@@ -70,10 +68,10 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
     }
 
     if exchanges.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "exchanges".to_string(),
-            context: "No exchanges found in table".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "exchanges",
+            "No exchanges found in table",
+        ));
     }
 
     info!(target: log_target!(), "Found {} exchanges", exchanges.len());

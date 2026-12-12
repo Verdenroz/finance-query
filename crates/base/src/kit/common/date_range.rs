@@ -7,21 +7,16 @@ use crate::error::{FinanceError, Result};
 /// Parse and validate a `from`/`to` date-range pair as `YYYY-MM-DD`.
 pub fn parse_date_range(from: &str, to: &str) -> Result<(NaiveDate, NaiveDate)> {
     let start = NaiveDate::parse_from_str(from, "%Y-%m-%d").map_err(|_| {
-        FinanceError::InvalidParameter {
-            param: "from".to_string(),
-            reason: format!("expected YYYY-MM-DD, got {from:?}"),
-        }
+        FinanceError::invalid_parameter("from", format!("expected YYYY-MM-DD, got {from:?}"))
     })?;
-    let end =
-        NaiveDate::parse_from_str(to, "%Y-%m-%d").map_err(|_| FinanceError::InvalidParameter {
-            param: "to".to_string(),
-            reason: format!("expected YYYY-MM-DD, got {to:?}"),
-        })?;
+    let end = NaiveDate::parse_from_str(to, "%Y-%m-%d").map_err(|_| {
+        FinanceError::invalid_parameter("to", format!("expected YYYY-MM-DD, got {to:?}"))
+    })?;
     if start > end {
-        return Err(FinanceError::InvalidParameter {
-            param: "to".to_string(),
-            reason: "must not be before `from`".to_string(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            "must not be before `from`",
+        ));
     }
     Ok((start, end))
 }

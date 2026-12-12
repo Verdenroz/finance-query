@@ -43,10 +43,10 @@ const UPCOMING_PAGE_SIZE: u32 = 1_000;
 /// clauses in FiscalData's filter grammar and `:` separates their parts.
 fn check_value(param: &str, value: &str) -> Result<()> {
     if value.contains([',', ':']) {
-        return Err(FinanceError::InvalidParameter {
-            param: param.to_string(),
-            reason: format!("'{value}' may not contain ',' or ':'"),
-        });
+        return Err(FinanceError::invalid_parameter(
+            param.to_string(),
+            format!("'{value}' may not contain ',' or ':'"),
+        ));
     }
     Ok(())
 }
@@ -61,10 +61,10 @@ fn check_date(param: &str, value: &str) -> Result<()> {
             .enumerate()
             .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
     if !well_formed {
-        return Err(FinanceError::InvalidParameter {
-            param: param.to_string(),
-            reason: format!("'{value}' is not a YYYY-MM-DD date"),
-        });
+        return Err(FinanceError::invalid_parameter(
+            param.to_string(),
+            format!("'{value}' is not a YYYY-MM-DD date"),
+        ));
     }
     Ok(())
 }
@@ -76,10 +76,10 @@ fn build_filter(query: &TreasuryAuctionQuery) -> Result<Option<String>> {
         .security_types
         .contains(&TreasurySecurityType::Unknown)
     {
-        return Err(FinanceError::InvalidParameter {
-            param: "security_type".to_string(),
-            reason: "unrecognised security type".to_string(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "security_type",
+            "unrecognised security type",
+        ));
     }
     match query.security_types.as_slice() {
         [] => {}
@@ -515,7 +515,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::FiscalData);
                 assert!(context.contains("does not exist"), "got {context}");
             }

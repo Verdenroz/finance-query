@@ -257,14 +257,9 @@ mod tests {
 
     #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
-        let timeout = FinanceError::Timeout {
-            provider: None,
-            timeout: std::time::Duration::from_millis(5),
-        };
+        let timeout = FinanceError::timeout(std::time::Duration::from_millis(5));
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));
-        let net = FinanceError::Network {
-            provider: Provider::Fmp,
-        };
+        let net = FinanceError::network(Provider::Fmp);
         assert_eq!(status_of(&net), Some(async_graphql::Value::from(502)));
     }
 
@@ -278,15 +273,15 @@ mod tests {
 
     #[test]
     fn rest_clients_never_see_the_library_routing_hint() {
-        let not_supported = FinanceError::NotSupported {
-            provider: Provider::Finra,
-            operation: Operation::PriceTargetSummary,
-            candidates: vec![Provider::Finra, Provider::Fmp],
-        };
-        let all = FinanceError::NoProviderSupports {
-            operation: Operation::PriceTargetSummary,
-            tried: vec![Provider::Finra, Provider::Fmp],
-        };
+        let not_supported = FinanceError::not_supported(
+            Provider::Finra,
+            Operation::PriceTargetSummary,
+            vec![Provider::Finra, Provider::Fmp],
+        );
+        let all = FinanceError::no_provider_supports(
+            Operation::PriceTargetSummary,
+            vec![Provider::Finra, Provider::Fmp],
+        );
         assert!(not_supported.to_string().contains("Providers::builder"));
         for err in [not_supported, all] {
             let msg = client_message(&err);

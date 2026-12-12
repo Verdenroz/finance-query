@@ -14,12 +14,9 @@ pub async fn company_overview(symbol: &str) -> Result<CompanyOverviewDTO> {
     let client = build_client()?;
     let json = client.get("OVERVIEW", &[("symbol", symbol)]).await?;
 
-    let obj = json
-        .as_object()
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "overview".to_string(),
-            context: "Expected object in OVERVIEW response".to_string(),
-        })?;
+    let obj = json.as_object().ok_or_else(|| {
+        FinanceError::response_structure("overview", "Expected object in OVERVIEW response")
+    })?;
 
     fn str_val(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Option<String> {
         let v = obj.get(key)?.as_str()?;
@@ -429,10 +426,10 @@ pub async fn fetch_financials_response(
         finance_query_base::StatementType::Balance => balance_sheet(symbol).await?,
         finance_query_base::StatementType::CashFlow => cash_flow(symbol).await?,
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "stmt_type".to_string(),
-                reason: format!("{stmt_type:?} is not supported by Alpha Vantage"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "stmt_type",
+                format!("{stmt_type:?} is not supported by Alpha Vantage"),
+            ));
         }
     };
 
@@ -440,10 +437,10 @@ pub async fn fetch_financials_response(
         finance_query_base::Frequency::Annual => &stmts.annual_reports,
         finance_query_base::Frequency::Quarterly => &stmts.quarterly_reports,
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "frequency".to_string(),
-                reason: format!("{frequency:?} is not supported by Alpha Vantage"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "frequency",
+                format!("{frequency:?} is not supported by Alpha Vantage"),
+            ));
         }
     };
 

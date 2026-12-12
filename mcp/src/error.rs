@@ -72,33 +72,23 @@ mod tests {
 
     #[test]
     fn library_parameter_errors_are_invalid_params() {
-        let err = lib_err(FinanceError::InvalidParameter {
-            param: "range".into(),
-            reason: "too many bars".into(),
-        });
+        let err = lib_err(FinanceError::invalid_parameter("range", "too many bars"));
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
     }
 
     #[test]
     fn an_unknown_symbol_is_invalid_params() {
-        let err = lib_err(FinanceError::SymbolNotFound {
-            symbol: Some("ZZZZ".into()),
-            context: String::new(),
-        });
+        let err = lib_err(FinanceError::symbol_not_found("ZZZZ", ""));
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
     }
 
     #[test]
     fn upstream_failures_are_internal_and_sanitized() {
-        let err = lib_err(FinanceError::Network {
-            provider: finance_query::Provider::Fmp,
-        });
+        let err = lib_err(FinanceError::network(finance_query::Provider::Fmp));
         assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
         assert_eq!(
             err.message,
-            client_message(&FinanceError::Network {
-                provider: finance_query::Provider::Fmp,
-            })
+            client_message(&FinanceError::network(finance_query::Provider::Fmp))
         );
     }
 

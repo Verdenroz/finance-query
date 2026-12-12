@@ -175,13 +175,13 @@ pub async fn fetch_unified_snapshot_response(symbols: &[&str]) -> Result<Vec<Mar
         return Ok(Vec::new());
     }
     if symbols.len() > MAX_SYMBOLS {
-        return Err(FinanceError::InvalidParameter {
-            param: "symbols".to_string(),
-            reason: format!(
+        return Err(FinanceError::invalid_parameter(
+            "symbols",
+            format!(
                 "Massive's unified snapshot accepts at most {MAX_SYMBOLS} symbols per request, got {}",
                 symbols.len()
             ),
-        });
+        ));
     }
 
     let resp = unified_snapshot(symbols).await?;

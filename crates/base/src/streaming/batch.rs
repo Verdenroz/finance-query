@@ -197,12 +197,9 @@ mod tests {
         let (tx, rx) = mpsc::channel(16);
         let mut batched = ReceiverStream::new(rx).batched(Duration::from_millis(60));
         tx.send(Ok(1)).await.unwrap();
-        tx.send(Err(FinanceError::Stream {
-            kind: StreamErrorKind::Closed,
-            context: "gone".into(),
-        }))
-        .await
-        .unwrap();
+        tx.send(Err(FinanceError::stream(StreamErrorKind::Closed, "gone")))
+            .await
+            .unwrap();
         drop(tx);
 
         assert_eq!(batched.next().await.unwrap().unwrap(), vec![1]);

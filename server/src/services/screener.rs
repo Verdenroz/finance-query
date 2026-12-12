@@ -33,10 +33,10 @@ pub struct CustomScreenerSpec {
 }
 
 fn invalid(reason: impl std::fmt::Display) -> ServiceError {
-    Box::new(FinanceError::InvalidParameter {
-        param: "query".to_string(),
-        reason: format!("{reason}. {DISCOVERY_HINT}"),
-    })
+    Box::new(FinanceError::invalid_parameter(
+        "query",
+        format!("{reason}. {DISCOVERY_HINT}"),
+    ))
 }
 
 fn quote_type_of(raw: Option<&str>) -> Result<ScreenerQuoteType, ServiceError> {
