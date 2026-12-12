@@ -883,8 +883,12 @@ impl Indicator {
             Self::Aroon { period } => period,
             Self::Supertrend { period, .. } => period,
             Self::Ichimoku {
-                span_b, lagging, ..
-            } => span_b.max(lagging),
+                conversion,
+                base,
+                span_b,
+                lagging,
+                displacement,
+            } => (conversion.max(base).max(span_b) + displacement).max(lagging),
             Self::ParabolicSar { .. } => 2,
             Self::BullBearPower { period } => period,
             Self::ElderRay { period } => period,
@@ -927,6 +931,33 @@ pub fn last_value(values: &[Option<f64>]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ichimoku_warmup_covers_every_output() {
+        let highs: Vec<f64> = (0..200).map(|i| 100.0 + (i % 13) as f64).collect();
+        let lows: Vec<f64> = highs.iter().map(|h| h - 2.0).collect();
+        let closes: Vec<f64> = highs.iter().map(|h| h - 1.0).collect();
+        let indicator = Indicator::ichimoku(9, 60, 52, 26, 26);
+
+        let result = ichimoku(&highs, &lows, &closes, 9, 60, 52, 26, 26).unwrap();
+        let first_defined = |series: &[Option<f64>]| series.iter().position(Option::is_some);
+
+        let warmup = indicator.warmup_bars();
+        assert_eq!(warmup, 86);
+        assert_eq!(first_defined(&result.base_line), Some(59));
+        assert_eq!(first_defined(&result.leading_span_a), Some(85));
+        assert_eq!(first_defined(&result.leading_span_b), Some(77));
+        assert!(
+            [
+                &result.conversion_line,
+                &result.base_line,
+                &result.leading_span_a,
+                &result.leading_span_b,
+            ]
+            .into_iter()
+            .all(|series| first_defined(series).is_some_and(|i| i < warmup))
+        );
+    }
 
     #[test]
     fn test_last_value() {
