@@ -36,8 +36,8 @@ pub async fn get_risk(
     benchmark: Option<String>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
     let (_, bench_arg, benchmark_decl) = benchmark_query_parts(benchmark.as_deref());
 
     let field_list = parse_fields(fields);

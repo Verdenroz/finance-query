@@ -2,10 +2,15 @@
 use finance_query::{FinanceError, backtesting::BacktestError};
 #[cfg(feature = "backtesting")]
 use finance_query_server::graphql::error::client_message;
+use finance_query_server::graphql::literals::UnmappedVariant;
 use rmcp::ErrorData as McpError;
 
 pub fn ser_err(e: serde_json::Error) -> McpError {
     McpError::internal_error(format!("Serialization error: {e}"), None)
+}
+
+pub fn unmapped_variant(e: UnmappedVariant) -> McpError {
+    McpError::internal_error(e.to_string(), None)
 }
 
 pub fn invalid_params(msg: impl Into<String>) -> McpError {

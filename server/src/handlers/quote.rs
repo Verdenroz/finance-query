@@ -4,7 +4,6 @@ use axum::{
     http::HeaderMap,
     response::{IntoResponse, Json},
 };
-use finance_query::ValueFormat;
 use finance_query_server::params::{QuoteQuery, QuotesQuery};
 use tracing::info;
 
@@ -16,7 +15,7 @@ use finance_query_server::graphql::{
 };
 use finance_query_server::lang;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 use super::support::parse_format;
 
 /// GET /v2/quote/{symbol}
@@ -30,14 +29,7 @@ pub(crate) async fn get_quote(
 ) -> impl IntoResponse {
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
-
-    // Map REST format to GraphQL enum value string.
-    let gql_format = match format {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    };
+    let gql_format = gql_literal!(value_format, format);
 
     let selection = build_rest_selection(params.fields.as_deref(), GQL_QUOTE_VALID_FIELDS);
 
@@ -85,12 +77,7 @@ pub(crate) async fn get_quotes(
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
 
-    let gql_format = match format {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    };
+    let gql_format = gql_literal!(value_format, format);
     let lang_arg = match &lang {
         Some(l) => format!(", lang: \"{}\"", l),
         None => String::new(),

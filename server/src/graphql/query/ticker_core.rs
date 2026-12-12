@@ -5,7 +5,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::{build_gql_options, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     chart::GqlChart,
@@ -67,9 +67,7 @@ impl TickerCoreQuery {
     ) -> Result<GqlChart> {
         let state = ctx.data::<AppState>()?;
         if start.is_none() && end.is_some() {
-            return Err(async_graphql::Error::new(
-                "`end` requires `start` to be set",
-            ));
+            return Err(bad_request("`end` requires `start` to be set"));
         }
 
         exec_gql(crate::services::chart::get_chart(

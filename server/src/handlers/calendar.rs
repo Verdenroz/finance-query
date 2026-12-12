@@ -14,7 +14,7 @@ use finance_query_server::graphql::{
 use finance_query_server::params::CalendarQuery;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_union_selection, execute_gql_rest, range_to_gql};
+use super::gql_bridge::{build_rest_union_selection, execute_gql_rest, gql_literal};
 
 /// Build the `calendar { ... }` selection set, expanding `event` with its
 /// full union inline-fragment selection (see `CALENDAR_EVENT_UNION_SELECTION`).
@@ -35,7 +35,7 @@ pub(crate) async fn get_calendar(
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
     let syms_literal = gql_string_list_literal(&symbols);
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let selection = build_rest_calendar_selection(params.fields.as_deref());
 
     let query = format!(

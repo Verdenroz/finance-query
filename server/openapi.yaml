@@ -4955,7 +4955,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Maximum number of quote results (default: 6)"
+            description: "Maximum number of quote results (default: 10, set by `SEARCH_HITS`)"
             type: integer
             format: int32
             minimum: 0
@@ -5899,6 +5899,9 @@ components:
       description: "Request body for `POST /v2/backtest/{symbol}`."
       type: object
       properties:
+        config:
+          description: Execution settings; each falls back to the library default
+          $ref: "#/components/schemas/GqlBacktestConfig"
         equityCursor:
           description: Equity-curve cursor
           type: string
@@ -5912,17 +5915,14 @@ components:
         interval:
           description: "Candle interval (default: 1d)"
           $ref: "#/components/schemas/Interval"
-        params:
-          description: Strategy and execution knobs; each falls back to the library default
-          $ref: "#/components/schemas/GqlBacktestParams"
         range:
           description: "History window (default: 1y)"
           $ref: "#/components/schemas/TimeRange"
         spec:
           description: "JSON strategy spec (entry/exit conditions over indicators); see the\nbacktesting guide. Give exactly one of `strategy` or `spec`"
         strategy:
-          description: "Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,\nbollinger_mean_reversion, supertrend_follow, donchian_breakout.\nGive exactly one of `strategy` or `spec`"
-          type: string
+          description: "Prebuilt strategy and its params. Give exactly one of `strategy` or `spec`"
+          $ref: "#/components/schemas/BacktestStrategy"
         tradesCursor:
           description: Trade-log cursor
           type: string
@@ -5930,6 +5930,20 @@ components:
           description: Trade-log page size
           type: integer
           format: int32
+      additionalProperties: false
+    BacktestStrategy:
+      description: A prebuilt strategy named in a backtest request.
+      type: object
+      properties:
+        id:
+          description: "sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion,\nsupertrend_follow or donchian_breakout"
+          type: string
+        params:
+          description: "Strategy knobs; each falls back to the strategy's default"
+          $ref: "#/components/schemas/GqlStrategyParams"
+      required:
+        - id
+      additionalProperties: false
     BatchCapitalGainsQuery:
       description: "Query parameters for `GET /v2/capital-gains`."
       type: object
@@ -6575,12 +6589,49 @@ components:
     GqlAroonData:
       type: object
       properties:
-        aroonDown:
+        down:
           type: number
           format: double
-        aroonUp:
+        up:
           type: number
           format: double
+    GqlBacktestConfig:
+      description: "Execution settings shared by every strategy. Each falls back to the\nlibrary default."
+      type: object
+      properties:
+        allowShort:
+          type: boolean
+        commissionRate:
+          type: number
+          format: double
+        initialCapital:
+          type: number
+          format: double
+        maintenanceMarginRate:
+          type: number
+          format: double
+        marginInterestRate:
+          type: number
+          format: double
+        maxLeverage:
+          type: number
+          format: double
+        positionSizeFraction:
+          type: number
+          format: double
+        shortBorrowRate:
+          type: number
+          format: double
+        slippageRate:
+          type: number
+          format: double
+        stopLossRate:
+          type: number
+          format: double
+        takeProfitRate:
+          type: number
+          format: double
+      additionalProperties: false
     GqlBacktestMetrics:
       description: Performance summary over the whole run.
       type: object
@@ -6751,72 +6802,6 @@ components:
         - recoveryFactor
         - ulcerIndex
         - serenityRatio
-    GqlBacktestParams:
-      description: Strategy and execution knobs. Every field falls back to the library default.
-      type: object
-      properties:
-        allowShort:
-          type: boolean
-        commissionRate:
-          type: number
-          format: double
-        exitAtMiddle:
-          type: boolean
-        fastPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        initialCapital:
-          type: number
-          format: double
-        maintenanceMarginRate:
-          type: number
-          format: double
-        marginInterestRate:
-          type: number
-          format: double
-        maxLeverage:
-          type: number
-          format: double
-        multiplier:
-          type: number
-          format: double
-        overbought:
-          type: number
-          format: double
-        oversold:
-          type: number
-          format: double
-        period:
-          type: integer
-          format: int32
-          minimum: 0
-        positionSizeFraction:
-          type: number
-          format: double
-        shortBorrowRate:
-          type: number
-          format: double
-        signalPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        slippageRate:
-          type: number
-          format: double
-        slowPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        stdDev:
-          type: number
-          format: double
-        stopLossRate:
-          type: number
-          format: double
-        takeProfitRate:
-          type: number
-          format: double
     GqlBacktestResult:
       description: A completed backtest.
       type: object
@@ -7137,7 +7122,7 @@ components:
         - symbol
         - name
     GqlCommitmentsOfTraders:
-      description: "Mirrors `finance_query::cftc::CommitmentsOfTraders`."
+      description: "Mirrors `finance_query::CommitmentsOfTraders`."
       type: object
       properties:
         cftcContractMarketCode:
@@ -7257,7 +7242,7 @@ components:
         transactionDate:
           type: string
     GqlCotObservation:
-      description: "Mirrors `finance_query::cftc::CotObservation` — one weekly report row,\nbroken down by trader category."
+      description: "Mirrors `finance_query::CotObservation`: one weekly report row by trader category."
       type: object
       properties:
         managedMoneyLong:
@@ -8280,7 +8265,7 @@ components:
       required:
         - symbol
     GqlGlobalCryptoStats:
-      description: "Mirrors `finance_query::coingecko::GlobalCryptoStats`."
+      description: "Mirrors `finance_query::GlobalCryptoStats`."
       type: object
       properties:
         activeCryptocurrencies:
@@ -8559,7 +8544,7 @@ components:
         stochasticRsi:
           $ref: "#/components/schemas/GqlStochasticData"
         supertrend:
-          $ref: "#/components/schemas/GqlSuperTrendData"
+          $ref: "#/components/schemas/GqlSupertrendData"
         tema20:
           type: number
           format: double
@@ -8924,7 +8909,7 @@ components:
         histogram:
           type: number
           format: double
-        macd:
+        line:
           type: number
           format: double
         signal:
@@ -9263,6 +9248,9 @@ components:
         change:
           type: number
           format: double
+        changePercent:
+          type: number
+          format: double
         contractSize:
           type: string
         contractSymbol:
@@ -9284,9 +9272,6 @@ components:
           type: integer
           format: int64
         openInterest:
-          type: number
-          format: double
-        percentChange:
           type: number
           format: double
         strike:
@@ -9427,6 +9412,12 @@ components:
         s3:
           type: number
           format: double
+    GqlPositionSide:
+      description: Direction of a position.
+      type: string
+      enum:
+        - long
+        - short
     GqlPressRelease:
       description: "Mirrors `finance_query::PressRelease`."
       type: object
@@ -9495,10 +9486,10 @@ components:
           type: array
           items:
             type: string
-        change1DPercent:
+        changePercent1d:
           type: number
           format: double
-        change7DPercent:
+        changePercent7d:
           type: number
           format: double
         marketCap:
@@ -10592,6 +10583,16 @@ components:
         totalVolume:
           type: number
           format: double
+    GqlSignalDirection:
+      description: What a strategy signal asks the engine to do.
+      type: string
+      enum:
+        - long
+        - short
+        - exit
+        - hold
+        - scale_in
+        - scale_out
     GqlSimilarSymbol:
       description: A single recommended/similar symbol with its similarity score.
       type: object
@@ -10704,7 +10705,6 @@ components:
         - splits
         - errors
     GqlStochasticData:
-      description: "Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`\nfields serialize as `\"%K\"`/`\"%D\"` (a custom per-field rename, not plain\ncamelCase) — must match exactly for deserialization to find them."
       type: object
       properties:
         d:
@@ -10713,11 +10713,46 @@ components:
         k:
           type: number
           format: double
-    GqlSuperTrendData:
+    GqlStrategyParams:
+      description: "Knobs of a prebuilt strategy. Each falls back to the strategy's own default."
       type: object
       properties:
-        trend:
-          type: string
+        exitAtMiddle:
+          type: boolean
+        fastPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        multiplier:
+          type: number
+          format: double
+        overbought:
+          type: number
+          format: double
+        oversold:
+          type: number
+          format: double
+        period:
+          type: integer
+          format: int32
+          minimum: 0
+        signalPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        slowPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        stdDev:
+          type: number
+          format: double
+      additionalProperties: false
+    GqlSupertrendData:
+      type: object
+      properties:
+        isUptrend:
+          type: boolean
         value:
           type: number
           format: double
@@ -10829,7 +10864,7 @@ components:
         - symbol
         - indicators
     GqlSymbolMatch:
-      description: "Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
+      description: "Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe."
       type: object
       properties:
         active:
@@ -10932,7 +10967,7 @@ components:
           format: int32
           minimum: 0
         side:
-          type: string
+          $ref: "#/components/schemas/GqlPositionSide"
         tags:
           type: array
           items:
@@ -10968,8 +11003,7 @@ components:
       type: object
       properties:
         direction:
-          description: "`SignalDirection` is `#[non_exhaustive]`, so a new library variant\nmust not fail deserialization here."
-          type: string
+          $ref: "#/components/schemas/GqlSignalDirection"
         price:
           type: number
           format: double
@@ -11222,7 +11256,7 @@ components:
       required:
         - date
     GqlTrendingCoin:
-      description: "Mirrors `finance_query::coingecko::TrendingCoin`."
+      description: "Mirrors `finance_query::TrendingCoin`."
       type: object
       properties:
         id:
@@ -12552,8 +12586,14 @@ components:
           type: integer
           format: int64
           minimum: 0
+        status:
+          description: "HTTP status code, duplicated in the body (always 429)."
+          type: integer
+          format: int32
+          minimum: 0
       required:
         - error
+        - status
         - message
         - retryAfterSeconds
     RecommendationsQuery:
@@ -12709,7 +12749,7 @@ components:
           description: Search query string (required)
           type: string
         quotes:
-          description: "Maximum number of quote results (default: 6)"
+          description: "Maximum number of quote results (default: 10, set by `SEARCH_HITS`)"
           type: integer
           format: int32
           minimum: 0

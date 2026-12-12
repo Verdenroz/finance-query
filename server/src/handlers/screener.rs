@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json},
 };
-use finance_query::{Screener, ValueFormat};
+use finance_query::Screener;
 use finance_query_server::graphql::{
     self,
     fields::{
@@ -17,19 +17,10 @@ use finance_query_server::params::{CustomScreenerRequest, ScreenerFieldsQuery, S
 use finance_query_server::services;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
+use super::gql_bridge::{
+    build_rest_composite_selection, execute_gql_rest, gql_literal, parse_body,
+};
 use super::support::parse_format;
-
-// Delegates to the shared `parse_format` so an omitted `format` resolves to the
-// same default every other endpoint uses.
-fn format_to_gql(format: Option<ValueFormat>) -> &'static str {
-    match parse_format(format) {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-        _ => unreachable!("ValueFormat variant missing a GraphQL mapping"),
-    }
-}
 
 /// Names usable in `fields` to narrow each quote, taken from the quote selection.
 fn quote_field_names() -> impl Iterator<Item = &'static str> {
@@ -94,7 +85,7 @@ pub(crate) async fn get_screeners(
     Query(params): Query<ScreenersQuery>,
 ) -> impl IntoResponse {
     let gql_type = screener.as_scr_id().to_uppercase();
-    let gql_format = format_to_gql(params.format);
+    let gql_format = gql_literal!(value_format, parse_format(params.format));
     let selection = build_screener_selection(params.fields.as_deref());
 
     let query = format!(
@@ -159,9 +150,13 @@ pub(crate) async fn get_screener_fields(
 /// ```
 pub(crate) async fn post_custom_screener(
     Extension(schema): Extension<graphql::FinanceSchema>,
-    Json(body): Json<CustomScreenerRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> impl IntoResponse {
-    let gql_format = format_to_gql(body.format);
+    let body: CustomScreenerRequest = match parse_body(body) {
+        Ok(body) => body,
+        Err(resp) => return *resp,
+    };
+    let gql_format = gql_literal!(value_format, parse_format(body.format));
     let selection = build_rest_composite_selection(
         body.fields.as_deref(),
         GQL_CUSTOM_SCREENER_VALID_FIELDS,
@@ -194,6 +189,14 @@ pub(crate) async fn post_custom_screener(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bad_body_format_is_a_400_naming_the_field() {
+        let resp = parse_body::<CustomScreenerRequest>(serde_json::json!({"format": "bogus"}))
+            .err()
+            .expect("rejected");
+        assert_eq!(resp.status(), axum::http::StatusCode::BAD_REQUEST);
+    }
 
     #[test]
     fn omitted_fields_select_the_whole_result() {
