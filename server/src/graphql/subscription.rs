@@ -135,7 +135,9 @@ impl SubscriptionRoot {
             crate::services::feeds::parse_sources(sources.as_deref(), form_type.as_deref())
                 .map_err(Error::new)?;
 
-        hub.subscribe_sources(&parsed).await;
+        hub.subscribe_sources(&parsed)
+            .await
+            .map_err(|e| Error::new(e.to_string()))?;
 
         let hub_stream = hub
             .resubscribe()

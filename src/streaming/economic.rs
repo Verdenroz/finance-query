@@ -16,7 +16,8 @@ use tracing::warn;
 
 use super::handle::{SourceStream, stream_handle};
 use super::source::StreamCommand;
-use crate::providers::{Capability, Operation, Provider, solo_set};
+use crate::Result;
+use crate::providers::{Capability, Operation, Provider, ProviderSet, solo_set};
 
 /// Default interval between polls of all subscribed series.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(900);
@@ -67,7 +68,7 @@ stream_handle! {
     /// Polls each subscribed series on an interval (15 minutes by default) and
     /// yields a [`SeriesUpdate`] only when the latest observation is new or
     /// revised. Requires the `fred` feature and
-    /// [`fred::init`](crate::fred::init).
+    /// [`fred::init`](crate::fred::init) or `FRED_API_KEY`.
     ///
     /// # Example
     ///
@@ -76,7 +77,7 @@ stream_handle! {
     /// use futures::StreamExt;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await;
+    /// let mut stream = EconomicStream::subscribe(["FEDFUNDS", "CPIAUCSL"]).await?;
     ///
     /// while let Some(release) = stream.next().await {
     ///     println!("{} = {:?} ({})", release.series_id, release.value, release.date);
@@ -91,7 +92,12 @@ stream_handle! {
 
 impl EconomicStream {
     /// Subscribe to the given series, polling every 15 minutes.
-    pub async fn subscribe<S, I>(series: I) -> Self
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::ProviderNotConfigured`](crate::FinanceError::ProviderNotConfigured)
+    /// if no FRED API key is configured.
+    pub async fn subscribe<S, I>(series: I) -> Result<Self>
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
@@ -144,12 +150,21 @@ impl EconomicStreamBuilder {
     }
 
     /// Start the stream.
-    pub async fn build(self) -> EconomicStream {
-        EconomicStream::start(
-            Arc::new(DefaultReleaseSource),
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::ProviderNotConfigured`](crate::FinanceError::ProviderNotConfigured)
+    /// if no FRED API key is configured.
+    pub async fn build(self) -> Result<EconomicStream> {
+        let providers = solo_set(Provider::Fred, Capability::ECONOMIC)?;
+        if let Some(fred) = providers.adapter(Provider::Fred) {
+            fred.initialize().await?;
+        }
+        Ok(EconomicStream::start(
+            Arc::new(DefaultReleaseSource { providers }),
             self.series,
             self.poll_interval,
-        )
+        ))
     }
 }
 
@@ -160,27 +175,27 @@ impl Default for EconomicStreamBuilder {
 }
 
 /// FRED-backed release source.
-struct DefaultReleaseSource;
+struct DefaultReleaseSource {
+    providers: ProviderSet,
+}
 
 #[async_trait::async_trait]
 impl ReleaseSource for DefaultReleaseSource {
     async fn latest(&self, series_id: &str) -> Option<(String, Option<f64>)> {
         // Only the newest observation matters here; the full series is decades
         // of rows to discard.
-        let observation = async {
-            solo_set(Provider::Fred, Capability::ECONOMIC)?
-                .fetch(Capability::ECONOMIC, |p| {
-                    let p = p.clone();
-                    async move {
-                        p.as_economic()
-                            .ok_or_else(|| p.not_supported(Operation::EconomicLatestObservation))?
-                            .fetch_economic_latest_observation(series_id)
-                            .await
-                    }
-                })
-                .await
-        }
-        .await;
+        let observation = self
+            .providers
+            .fetch(Capability::ECONOMIC, |p| {
+                let p = p.clone();
+                async move {
+                    p.as_economic()
+                        .ok_or_else(|| p.not_supported(Operation::EconomicLatestObservation))?
+                        .fetch_economic_latest_observation(series_id)
+                        .await
+                }
+            })
+            .await;
         match observation {
             Ok(observation) => observation.map(|o| (o.date, o.value)),
             Err(e) => {

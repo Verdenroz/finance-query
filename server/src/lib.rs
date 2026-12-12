@@ -797,12 +797,17 @@ impl FeedHub {
         inner.upstream.as_ref().map(|s| s.resubscribe())
     }
 
-    pub async fn subscribe_sources(&self, sources: &[FeedSource]) {
+    pub async fn subscribe_sources(&self, sources: &[FeedSource]) -> Result<(), FinanceError> {
         if sources.is_empty() {
-            return;
+            return Ok(());
         }
 
         let mut inner = self.inner.lock().await;
+
+        let creates_upstream = inner.upstream.is_none();
+        if creates_upstream {
+            inner.upstream = Some(NewsStream::subscribe(sources.iter().cloned()).await?);
+        }
 
         // Track which sources are newly needed upstream.
         let mut newly_needed: Vec<FeedSource> = Vec::new();
@@ -815,19 +820,13 @@ impl FeedHub {
         }
         metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
 
-        // Create upstream stream if this is the first active subscription.
-        if inner.upstream.is_none() {
-            let stream = NewsStream::subscribe(sources.iter().cloned()).await;
-            inner.upstream = Some(stream);
-            return;
-        }
-
-        // Add newly needed sources to upstream.
-        if !newly_needed.is_empty()
+        if !creates_upstream
+            && !newly_needed.is_empty()
             && let Some(upstream) = inner.upstream.as_ref()
         {
             upstream.add_sources(newly_needed).await;
         }
+        Ok(())
     }
 
     pub async fn unsubscribe_sources(&self, sources: &[FeedSource]) {
