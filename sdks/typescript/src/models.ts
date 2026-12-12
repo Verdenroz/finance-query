@@ -15,8 +15,10 @@ export interface BacktestRequest {
   params?: GqlBacktestParams;
   /** History window (default: 1y) */
   range?: TimeRange;
-  /** Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout */
-  strategy: string;
+  /** JSON strategy spec (entry/exit conditions over indicators); see the backtesting guide. Give exactly one of `strategy` or `spec` */
+  spec?: unknown;
+  /** Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout. Give exactly one of `strategy` or `spec` */
+  strategy?: string;
   /** Trade-log cursor */
   tradesCursor?: string;
   /** Trade-log page size */

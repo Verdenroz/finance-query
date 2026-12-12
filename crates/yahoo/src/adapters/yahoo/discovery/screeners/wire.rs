@@ -475,13 +475,14 @@ mod tests {
             .iter()
             .map(|p| equity_wire(EquityPeerGroup.is(*p)))
             .collect();
+        let empty = live_values("peerGroupEmpty");
         for wire in &peer_wires {
             assert!(peers.contains(wire), "{wire}");
+            assert!(!empty.contains(wire), "{wire} matches no rows");
         }
-        let fund_like = live_values("peerGroupFundLike");
         let missing: Vec<_> = peers
             .iter()
-            .filter(|p| !peer_wires.contains(p) && !fund_like.contains(p))
+            .filter(|p| !peer_wires.contains(p) && !empty.contains(p))
             .collect();
         assert!(
             missing.is_empty(),

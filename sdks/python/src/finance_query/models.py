@@ -12,13 +12,14 @@ from ._runtime import Tagged as _Tagged
 class BacktestRequest:
     """Request body for `POST /v2/backtest/{symbol}`."""
 
-    strategy: str
     equity_cursor: str | None = None
     equity_limit: int | None = None
     fields: str | None = None
     interval: Interval | None = None
     params: GqlBacktestParams | None = None
     range: TimeRange | None = None
+    spec: typing.Any | None = None
+    strategy: str | None = None
     trades_cursor: str | None = None
     trades_limit: int | None = None
 
