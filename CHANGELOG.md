@@ -282,9 +282,9 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - `StockBarsRequest` and `StockListingRequest` setters drop the `with_`
   prefix: `sort`, `page_size`, `stock_type` and `locale`. The getters that
   had those names are `get_sort`, `get_page_size`, `get_stock_type` and
-  `get_locale`. `LookupOptions` and `SearchOptions` fields are private;
-  read them with `get_count()`, `get_region()` and the other `get_*`
-  methods (#1031).
+  `get_locale`. Both requests are `#[non_exhaustive]`, so build them with
+  `new`. `LookupOptions` and `SearchOptions` fields are private; read them
+  with `get_count()`, `get_region()` and the other `get_*` methods (#1031).
 
 **Screeners**
 
@@ -727,7 +727,9 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `SecFiling.epoch_date` is gone from the frame.
 - `EconomicSeriesMatch` frames type `frequency` as an `Enum` column, the
   `DefaultKeyStatistics` columns that held JSON are `f64` or `i64`, and
-  `TopHoldings` frames add six `bond_holdings_*` columns (#1031).
+  `TopHoldings` frames add six `bond_holdings_*` columns. `Spark` frames
+  and chart metadata frames type `interval`, `range` and
+  `data_granularity` as `Enum` columns where they were strings (#1031).
 - `SparkData` frames order their columns `close`, `timestamp`, `symbol`.
   Select by name, not position (#798).
 - Batch frames follow the requested symbol order instead of sorting by
