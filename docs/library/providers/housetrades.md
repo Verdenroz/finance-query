@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["housetrades"] }
     ```
 
-The STOCK Act of 2012 requires members of Congress to disclose trades over $1,000 within 45 days via a Periodic Transaction Report (PTR). The House Clerk publishes these free of charge and without credentials at `disclosures-clerk.house.gov`. This adapter reads directly from that primary source: no third-party aggregator, no API key.
+The STOCK Act of 2012 requires members of Congress to disclose trades over $1,000 within 45 days via a Periodic Transaction Report (PTR). The House Clerk publishes these free of charge and without credentials at `disclosures-clerk.house.gov`. This adapter reads directly from that primary source, with no third-party aggregator or API key.
 
 Senate PTRs are a separate adapter, [`senatetrades`](senatetrades.md): `efdsearch.senate.gov` renders everything client-side behind Akamai bot protection, so it needs a real browser rather than a plain HTTP client. `Provider::CongressTrades` merges both when the corresponding features are compiled in; see [Providers Overview](index.md).
 
@@ -47,7 +47,7 @@ There is no per-symbol or per-filing-type query endpoint on `disclosures-clerk.h
 3. Fetching each filing's PDF, extracting its text, and keeping only the transaction rows whose ticker matches the requested symbol.
 
 !!! warning "Bounded recency window, not a full historical search"
-    Only the most recent 120 PTR filings across all members of the House are scanned per request. This is a bounded-cost recency window, not an index over the full historical archive. A symbol traded only in an older filing beyond that window won't appear.
+    Only the most recent 120 PTR filings across all members of the House are scanned per request, which bounds the cost of a lookup. A symbol traded only in an older filing won't appear.
 
 !!! warning "Scanned filings are silently skipped"
     Only filings typed through fd.house.gov's e-filing system carry a text layer this adapter can read. Older or hand-signed PTRs are scanned images; those produce zero matching transactions rather than an error, since this adapter does not OCR them. Across a 240-filing sample spanning 2021-2026, 12.5% had no text layer and the rest extracted without error; the ignored `measure_scanned_filing_rate` test reproduces the figure.
@@ -56,7 +56,7 @@ There is no per-symbol or per-filing-type query endpoint on `disclosures-clerk.h
     Text comes out of a purpose-built extractor covering the slice fd.house.gov emits: PDF 1.4, a classic cross-reference table, RC4-128 encryption under an empty user password, and CIDFontType2 subsets carrying `ToUnicode` CMaps. Column positions come from the text and graphics matrices plus the `/W` glyph advances the font already declares, so no font program is parsed. A filing outside that shape is reported rather than read as empty, since zero rows would otherwise be indistinguishable from a member disclosing no trades.
 
 <!-- soothfast:claim finance_query::parse_house_ptr.perfcnt.instructions < 13000000 -->
-Extracting the transaction lines from one encrypted filing PDF takes **under 13 million CPU instructions**.
+Extracting the transaction lines from one encrypted filing PDF takes under 13 million CPU instructions.
 
 ## What the Fields Mean
 

@@ -1,17 +1,17 @@
 # Configuration
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — TickerBuilder](https://docs.rs/finance-query/latest/finance_query/struct.TickerBuilder.html)
+    [docs.rs/finance-query: TickerBuilder](https://docs.rs/finance-query/latest/finance_query/struct.TickerBuilder.html)
 
-This guide explains how to configure `Ticker` and `Tickers` for different regions, languages, network settings, and more.
+This guide covers configuring `Ticker` and `Tickers`: regions, languages, network settings, intervals and providers.
 
 ## Regional Settings
 
-Yahoo Finance provides different data based on regional settings. Finance Query makes it easy to configure the correct language and region for your use case.
+Yahoo Finance returns different data depending on the language and region a request carries.
 
 ### Using Regions (Recommended)
 
-The easiest way to set regional settings is using the `Region` enum, which automatically pairs the correct language and region codes:
+The `Region` enum sets the language and region codes as a matching pair:
 
 ```rust no_run covers=finance_query::Region
 use finance_query::{Ticker, Region};
@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Supported Regions:**
+Supported regions:
 
 <!-- soothfast:bind finance_query::Region -->
 
@@ -98,7 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Important**: Language and region should match. Using mismatched pairs (e.g., `de-DE` with `US` region) may produce inconsistent results.
+Language and region should match. A mismatched pair (e.g., `de-DE` with `US` region) may produce inconsistent results.
 
 ## Network Settings
 
@@ -181,8 +181,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Chart Intervals
 
 <!-- soothfast:bind finance_query::Interval -->
-When fetching chart data, choose an appropriate interval. This block runs as a
-real test — every variant below exists on `Interval`:
+When fetching chart data, choose an interval. This block runs as a
+real test, so every variant below exists on `Interval`:
 <!-- /soothfast:bind -->
 
 ```rust capture-output covers=finance_query::Interval
@@ -213,7 +213,7 @@ OneDay.as_str()    = "1d"
 ### Time Ranges
 
 <!-- soothfast:bind finance_query::TimeRange -->
-Time ranges span from a single day to the full available history — this block
+Time ranges span from a single day to the full available history. This block
 also runs as a real test against the `TimeRange` enum:
 <!-- /soothfast:bind -->
 
@@ -255,7 +255,7 @@ Not all interval/range combinations are valid. Yahoo Finance enforces these rest
 | 1h | 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y (max ~2 years) |
 | 1d, 1wk, 1mo, 3mo | All ranges |
 
-**Example:**
+Example:
 
 ```rust no_run
 use finance_query::{Ticker, Interval, TimeRange};
@@ -276,7 +276,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Financial Statement Frequencies
 
-When fetching financial statements:
+Financial statements take a frequency:
 
 ```rust no_run
 use finance_query::{Frequency, StatementType, Ticker};
@@ -335,10 +335,10 @@ API keys for each provider are read from environment variables:
 | FMP | `FMP_API_KEY` | `fmp` |
 | Alpha Vantage | `ALPHAVANTAGE_API_KEY` | `alphavantage` |
 | FRED | `FRED_API_KEY` | `fred` |
-| CoinGecko | *(keyless)* | `crypto` |
+| CoinGecko | *(keyless)* | `coingecko` |
 | Yahoo Finance | *(keyless, automatic)* | *(always available)* |
 
-No manual init calls are needed — `TickerBuilder::build()` reads keys automatically.
+`TickerBuilder::build()` reads the keys itself, so no manual init call is needed.
 
 ```bash
 export MASSIVE_API_KEY="your-massive-key"
@@ -418,8 +418,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Best Practices
 
 !!! tip "Match Symbols to Regions"
-    - **Use `Region` enum when possible** - Ensures correct lang/region pairing
-    - **Match symbols to regions** - Use appropriate regional settings for each symbol:
+    - Use the `Region` enum when possible. It pairs the lang and region codes correctly.
+    - Match symbols to regions. Use the regional settings that fit each symbol:
         - US stocks (`AAPL`, `MSFT`): `Region::UnitedStates`
         - Taiwan stocks (`2330.TW`): `Region::Taiwan`
         - UK stocks (`HSBA.L`): `Region::UnitedKingdom`
@@ -462,9 +462,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ```
 
 !!! tip "Configure Timeouts and Proxies"
-    - **Set reasonable timeouts** - Default is 30s, increase for slow connections
-    - **Share configuration** - Create one config and reuse it across tickers
-    - **Choose appropriate intervals**:
+    - Set timeouts to fit the network. The default is 30s; increase it for slow connections.
+    - Share configuration. Create one config and reuse it across tickers.
+    - Choose an interval that fits the analysis:
         - Intraday analysis: 1m, 5m, 15m
         - Daily charts: 1d
         - Long-term trends: 1wk, 1mo

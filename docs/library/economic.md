@@ -1,15 +1,15 @@
 # Economic Indicators
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — EconomicIndicator](https://docs.rs/finance-query/latest/finance_query/struct.EconomicIndicator.html)
+    [docs.rs/finance-query: EconomicIndicator](https://docs.rs/finance-query/latest/finance_query/struct.EconomicIndicator.html)
 
 !!! info "Feature flag required"
-    The `economic` domain requires at least one provider feature. FRED is the primary recommended provider:
+    The `economic` domain requires at least one provider feature. FRED is the recommended provider:
     ```toml
     finance-query = { version = "...", features = ["fred"] }
     ```
 
-The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Massive fallbacks, and is keyed by a series ID string.
+The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), and other providers such as Alpha Vantage, Massive, BLS and the World Bank can be routed as fallbacks. It is keyed by a series ID string.
 
 ## Getting a Handle
 
@@ -46,8 +46,8 @@ The series ID is a FRED series identifier such as `"GDP"`, `"FEDFUNDS"`, or `"CP
     See [FRED Provider Reference](providers/fred.md) for setup details.
 
 <!-- soothfast:claim finance_query::de_fred_series.perfcnt.instructions < 1700000 -->
-- Deserializing a full FRED series response (`fred::series` →
-  `MacroSeries`) costs **under 1.7 million CPU instructions**.
+- Deserializing a full FRED series response (`fred::series` into
+  `MacroSeries`) costs under 1.7 million CPU instructions.
 
 ## `EconomicSeries` Fields
 
@@ -76,7 +76,7 @@ Each `MacroObservation` has:
 
 <!-- /soothfast:bind -->
 
-Both tables are backed by a compiled, real value — `EconomicSeries` and
+Both tables are backed by a compiled value. `EconomicSeries` and
 `MacroObservation` are `#[non_exhaustive]`, so a fixture value is built from
 outside the crate with `init!`:
 
@@ -155,5 +155,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## See Also
 
-- [FRED Provider Reference](providers/fred.md) — low-level FRED API (`fred::series`, `fred::treasury_yields`, initialisation)
-- [Getting Started](getting-started.md) — building a `Providers` instance and routing capabilities
+- [FRED Provider Reference](providers/fred.md): low-level FRED API (`fred::series`, `fred::treasury_yields`, initialisation)
+- [Getting Started](getting-started.md): building a `Providers` instance and routing capabilities

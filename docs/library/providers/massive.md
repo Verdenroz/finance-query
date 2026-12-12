@@ -1,7 +1,7 @@
 # Massive
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Provider::Massive](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Massive)
+    [docs.rs/finance-query: Provider::Massive](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Massive)
 
 !!! info "Feature flag required"
     ```toml
@@ -20,7 +20,7 @@ export MASSIVE_API_KEY="your-massive-api-key"
 
 `POLYGON_API_KEY`, the name from before the rename, is read when `MASSIVE_API_KEY` is unset. The `polygon` feature and the `"polygon"` provider id are accepted as aliases of `massive`.
 
-No manual init call needed — the provider reads the key during `TickerBuilder::build()`.
+No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
 
 ## Usage
 
@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Market | ✓ |
 | Discovery | ✓ |
 | Indices | ✓ |
-| Commodities | — |
+| Commodities | ✗ |
 | Forex | ✓ |
 | Crypto | ✓ |
 | Futures | ✓ |
@@ -124,5 +124,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## See Also
 
-- [Multi-Provider Architecture](index.md) — Provider configuration and strategies
-- [Ticker API](../ticker.md) — Single-symbol data access
+- [Multi-Provider Architecture](index.md): Provider configuration and strategies
+- [Ticker API](../ticker.md): Single-symbol data access

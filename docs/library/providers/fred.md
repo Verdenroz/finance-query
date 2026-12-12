@@ -1,18 +1,18 @@
 # FRED & Treasury Yields
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — fred](https://docs.rs/finance-query/latest/finance_query/fred/index.html)
+    [docs.rs/finance-query: fred](https://docs.rs/finance-query/latest/finance_query/fred/index.html)
 
 !!! info "Feature flag required"
-    Add `fred = ["dep:csv"]` to your `Cargo.toml` features to enable this module.
+    Enable the `fred` feature to use this module.
     ```toml
     finance-query = { version = "...", features = ["fred"] }
     ```
 
 The `fred` module provides two macro-economic data sources:
 
-- **FRED** (Federal Reserve Economic Data) — 800k+ time series including CPI, GDP, unemployment, and monetary indicators. Requires a free API key.
-- **US Treasury yields** — Daily yield curve data from the US Treasury Department. No API key required.
+- FRED (Federal Reserve Economic Data): 800k+ time series including CPI, GDP, unemployment, and monetary indicators. Requires a free API key.
+- US Treasury yields: daily yield curve data from the US Treasury Department. No API key required.
 
 ## FRED Setup
 
@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! warning
     Calling `init` more than once returns an error. Call it exactly once per process, typically at startup.
 
-The client is a process-wide singleton, so the second call always fails. This example runs as a real test:
+The client is a process-wide singleton, so the second call always fails. This example runs as a test:
 
 ```rust capture-output feature=fred
 use finance_query::fred;
@@ -78,10 +78,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_fred_series.perfcnt.instructions < 1700000 -->
 - Parsing a full FRED series response (decades of observations) into
-  `MacroSeries` costs **under 1.7 million CPU
-  instructions**.
+  `MacroSeries` costs under 1.7 million CPU
+  instructions.
 
-**Common FRED Series IDs:**
+Common FRED series IDs:
 
 | Series ID | Description |
 |-----------|-------------|
@@ -101,23 +101,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:bind finance_query::fred::MacroSeries -->
 
-**`MacroSeries` fields:**
+`MacroSeries` fields:
 
-- `id: String` — the FRED series ID
-- `observations: Vec<MacroObservation>` — chronologically ordered data points
+- `id: String`: the FRED series ID
+- `observations: Vec<MacroObservation>`: chronologically ordered data points
 
 <!-- /soothfast:bind -->
 
 <!-- soothfast:bind finance_query::fred::MacroObservation -->
 
-**`MacroObservation` fields:**
+`MacroObservation` fields:
 
-- `date: String` — date as `YYYY-MM-DD`
-- `value: Option<f64>` — `None` when FRED reports a missing value
+- `date: String`: date as `YYYY-MM-DD`
+- `value: Option<f64>`: `None` when FRED reports a missing value
 
 <!-- /soothfast:bind -->
 
-**Rate limit:** 2 requests/second (enforced automatically).
+The rate limit is 2 requests/second, enforced by the client.
 
 ## Finding Series (`EconomicCatalog`)
 
@@ -147,8 +147,8 @@ let releases = catalog.releases().await?;
 ## Point-in-Time Data (ALFRED vintages)
 
 FRED revises macro data after publication, so backtesting a rule against
-today's `GDPC1` is look-ahead bias — the values it trades on were not knowable
-at the time. `.as_of(date)` asks for the vintage that was actually published:
+today's `GDPC1` is look-ahead bias: the values it trades on were not knowable
+at the time. `.as_of(date)` asks for the vintage published as of that date:
 
 ```rust,ignore
 let gdp = providers.economic("GDPC1");
@@ -163,7 +163,7 @@ per date.
 
 ## US Treasury Yields
 
-No initialization required. Fetches directly from the US Treasury Department:
+Treasury yields need no initialization and are fetched directly from the US Treasury Department:
 
 ```rust no_run feature=fred covers=finance_query::fred::TreasuryYield
 use finance_query::fred;
@@ -187,7 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:bind finance_query::fred::TreasuryYield -->
 
-**`TreasuryYield` fields** (all yields are `Option<f64>` in %):
+`TreasuryYield` fields (all yields are `Option<f64>` in %):
 
 | Field | Maturity |
 |-------|---------|
@@ -231,10 +231,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_treasury_yields.perfcnt.instructions < 1100000 -->
 - Parsing a daily Treasury yield-curve payload (`fred::treasury_yields`)
-  costs **under 1.1 million CPU
-  instructions**.
+  costs under 1.1 million CPU
+  instructions.
 
 ## Next Steps
 
-- [Finance Module](../finance.md) - Market-wide data functions
-- [Getting Started](../getting-started.md) - Feature flag setup
+- [Finance Module](../finance.md): Market-wide data functions
+- [Getting Started](../getting-started.md): Feature flag setup

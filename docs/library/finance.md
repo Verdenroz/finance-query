@@ -1,7 +1,7 @@
 # Finance Module
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — finance](https://docs.rs/finance-query/latest/finance_query/finance/index.html)
+    [docs.rs/finance-query: finance](https://docs.rs/finance-query/latest/finance_query/finance/index.html)
 
 The `finance` module provides market-wide operations that don't require a specific stock symbol. Use these functions to search for symbols, get market data, fetch screeners, and more.
 
@@ -52,13 +52,13 @@ AAPL34.SA (SAO): N/A
 Found 15 results
 ```
 
-**SearchOptions Methods:**
+SearchOptions methods:
 
 <!-- soothfast:bind finance_query::SearchOptions -->
 
-- `.quotes_count(u32)` - Number of quote results (default: 6)
-- `.news_count(u32)` - Number of news results (default: 4)
-- `.enable_fuzzy_query(bool)` - Enable fuzzy matching (default: true)
+- `.quotes_count(u32)` - Number of quote results (default: 10)
+- `.news_count(u32)` - Number of news results (default: 0)
+- `.enable_fuzzy_query(bool)` - Enable fuzzy matching (default: false)
 - `.enable_logo_url(bool)` - Include logo URLs (default: true)
 - `.enable_research_reports(bool)` - Include research reports (default: false)
 - `.enable_cultural_assets(bool)` - Include cultural assets (default: false)
@@ -67,7 +67,7 @@ Found 15 results
 
 <!-- /soothfast:bind -->
 
-**SearchResults Fields:**
+SearchResults fields:
 
 - `quotes` - Vec of matching quotes
 - `news` - Vec of related news articles
@@ -75,8 +75,8 @@ Found 15 results
 - `recommendations` - Recommended symbols
 
 <!-- soothfast:claim finance_query::de_search.perfcnt.instructions < 72000 -->
-- Deserializing a search response costs **under 72 thousand CPU
-  instructions** — a measured claim, checked against real benchmarks in CI.
+- Deserializing a search response costs under 72 thousand CPU
+  instructions. CI checks this claim against real benchmarks.
 
 ### Lookup
 
@@ -120,7 +120,7 @@ MRVL: Marvell Technology, Inc. - None
 DELL: Dell Technologies Inc. - Some("https://s.yimg.com/lb/brands/50x50_delltechnologies.png")
 ```
 
-**Available LookupTypes:**
+Available LookupTypes:
 
 <!-- soothfast:bind finance_query::LookupType -->
 
@@ -311,7 +311,7 @@ Fetched 41 indices
 Fetched 9 Europe, 12 Asia-Pacific indices
 ```
 
-**Available Regions:**
+Available regions:
 
 - `Americas` - ^DJI, ^GSPC, ^IXIC, ^RUT, etc.
 - `Europe` - ^FTSE, ^GDAXI, ^FCHI, etc.
@@ -415,13 +415,13 @@ Found 50 stocks
 ```
 
 !!! tip "Full Screener Reference"
-    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, field discovery, preset constructors, and more.
+    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, field discovery and preset constructors.
 
 ## Sector & Industry Data
 
 ### Sectors
 
-Get comprehensive sector data:
+Get sector data:
 
 ```rust capture-output covers=finance_query::Sector
 use finance_query::{Sector, finance};
@@ -480,7 +480,7 @@ Sector ETFs: 10
 Industries: 13
 ```
 
-**Available `Sector` variants:**
+Available `Sector` variants:
 
 <!-- soothfast:bind finance_query::Sector -->
 
@@ -538,7 +538,7 @@ Industry: Semiconductors
   AMD - Advanced Micro Devices, Inc.
 ```
 
-**Common Industry Keys:**
+Common industry keys:
 
 - `"semiconductors"` - Semiconductor manufacturers
 - `"software-infrastructure"` - Software infrastructure
@@ -678,7 +678,7 @@ Q1 2026 Earnings Call: Q1 2026
 
 With the `sentiment` feature enabled, news titles and transcript paragraphs are
 scored automatically using an offline [VADER](https://github.com/cjhutto/vaderSentiment)
-lexicon — no API key and no network call. Each `News` article carries an optional
+lexicon, with no API key and no network call. Each `News` article carries an optional
 `sentiment: Option<Sentiment>`, and every transcript paragraph is scored in place
 when the transcript is fetched:
 
@@ -713,7 +713,7 @@ The Week That Was, The Week Ahead: Macro and Markets, August 9 → Neutral (+0.0
 The Week Ahead, CPI and Earnings Test the Stock Market Rally Near Record Highs → Neutral (+0.00)
 ```
 
-You can also score arbitrary text directly — the scoring itself is fully
+You can also score arbitrary text directly. The scoring itself is fully
 offline, so this example runs as a real test:
 
 ```rust capture-output feature=sentiment
@@ -734,11 +734,11 @@ score = 0.791
 confidence = 0.791
 ```
 
-**`Sentiment` fields:**
+`Sentiment` fields:
 
-- `label: SentimentLabel` — `Bullish`, `Neutral`, or `Bearish` (VADER threshold ±0.05)
-- `score: f64` — Compound score from -1.0 (most bearish) to +1.0 (most bullish)
-- `confidence: f64` — Magnitude of the score, 0.0 to 1.0
+- `label: SentimentLabel`: `Bullish`, `Neutral`, or `Bearish` (VADER threshold ±0.05)
+- `score: f64`: Compound score from -1.0 (most bearish) to +1.0 (most bullish)
+- `confidence: f64`: Magnitude of the score, 0.0 to 1.0
 
 ## Market Sentiment
 
@@ -765,13 +765,13 @@ Fear & Greed: 31 / 100
 Classification: Fear
 ```
 
-**`FearAndGreed` fields:**
+`FearAndGreed` fields:
 
 <!-- soothfast:bind finance_query::FearAndGreed -->
 
-- `value: u8` — Index value from 0 (Extreme Fear) to 100 (Extreme Greed)
-- `classification: FearGreedLabel` — One of `ExtremeFear`, `Fear`, `Neutral`, `Greed`, `ExtremeGreed`
-- `timestamp: i64` — Unix timestamp when the reading was recorded
+- `value: u8`: Index value from 0 (Extreme Fear) to 100 (Extreme Greed)
+- `classification: FearGreedLabel`: One of `ExtremeFear`, `Fear`, `Neutral`, `Greed`, `ExtremeGreed`
+- `timestamp: i64`: Unix timestamp when the reading was recorded
 
 <!-- /soothfast:bind -->
 
@@ -898,7 +898,7 @@ Venezuela - Caracas Stock Exchange (suffix: .CR)
 Vietnam - Ho Chi Minh City Stock Exchange (suffix: .VN)
 ```
 
-**Example Output:**
+Example output:
 ```
 United States - NYSE (suffix: )
 United States - NASDAQ (suffix: )

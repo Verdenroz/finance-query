@@ -9,15 +9,15 @@
 [![Build Status](https://github.com/Verdenroz/finance-query/workflows/CI/badge.svg)](https://github.com/Verdenroz/finance-query/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Finance Query** is a Rust library, CLI, and server for financial data, inspired by the popular `yfinance` Python library. It provides access to real-time quotes, historical charts, technical analysis, and financial statements from Yahoo Finance (default) and additional providers via a multi-provider architecture.
+Finance Query is a Rust library, CLI, and server for financial data, inspired by the `yfinance` Python library. It fetches real-time quotes, historical charts, technical analysis, and financial statements from Yahoo Finance by default, and can route requests to additional providers.
 
-A free hosted API is available at **[finance-query.com](https://finance-query.com)** — no setup required!
+A free hosted API is available at [finance-query.com](https://finance-query.com) and needs no setup.
 
-It is designed to be used in three ways:
+You can use it in three ways:
 
-*   **Rust Library**: A type-safe crate for direct integration into your Rust projects.
-*   **Command-Line Tool**: Interactive `fq` tool for market data, analysis, and trading.
-*   **REST & WebSocket Server**: A standalone service that exposes the library's functionality over HTTP.
+*   Rust library: a type-safe crate you add to your Rust projects.
+*   Command-line tool: the interactive `fq` tool for market data, analysis, and trading.
+*   REST and WebSocket server: a standalone service that exposes the library's functionality over HTTP.
 
 ---
 
@@ -96,14 +96,14 @@ It is designed to be used in three ways:
 
     *   [REST API Reference](server/api-reference.md)
     *   [WebSocket API Reference](server/websocket-api-reference.md)
-    *   [OpenAPI Specification](https://github.com/Verdenroz/finance-query/blob/main/server/openapi.yaml)
-    *   [AsyncAPI Specification](https://github.com/Verdenroz/finance-query/blob/main/server/asyncapi.yaml)
+    *   [OpenAPI Specification](https://github.com/Verdenroz/finance-query/blob/master/server/openapi.yaml)
+    *   [AsyncAPI Specification](https://github.com/Verdenroz/finance-query/blob/master/server/asyncapi.yaml)
 
 ---
 
 ## Example Usage
 
-Finance Query is ready to use out of the box. Here's how to get stock data:
+Each tab below gets stock data through a different interface:
 
 === "Rust Library"
 

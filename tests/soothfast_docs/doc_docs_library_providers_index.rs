@@ -84,11 +84,11 @@ fn doc_block_line_264() {
     }
 }
 
-// line 347: compile-only (no_run)
+// line 346: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_347() {
+fn doc_block_line_346() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]

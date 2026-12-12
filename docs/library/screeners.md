@@ -1,9 +1,9 @@
 # Screeners
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — finance::screener](https://docs.rs/finance-query/latest/finance_query/finance/fn.screener.html)
+    [docs.rs/finance-query: finance::screener](https://docs.rs/finance-query/latest/finance_query/finance/fn.screener.html)
 
-The screener API lets you filter stocks and mutual funds by hundreds of financial criteria. FinanceQuery supports both Yahoo Finance's **predefined screeners** and a **typed custom screener query builder** with a boolean filter tree, typed fields and typed results.
+The screener API lets you filter stocks and mutual funds by more than 80 typed fields. FinanceQuery supports both Yahoo Finance's predefined screeners and a typed custom screener query builder with a boolean filter tree, typed fields and typed results.
 
 ## Predefined Screeners
 
@@ -30,14 +30,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Screener responses are large, but cheap to decode — a checked claim, re-verified against real measurements in CI:
+Screener responses are large but cheap to decode. CI checks this claim against real measurements:
 
 <!-- soothfast:claim finance_query::de_screener.perfcnt.instructions < 5400000 -->
 - Deserializing a real full screener response page (measured in
-  `benches/soothfast.rs`) costs fewer than **5.4 million
-  CPU instructions** — the network round-trip dominates, not the parsing.
+  `benches/soothfast.rs`) costs fewer than 5.4 million
+  CPU instructions, so the network round trip dominates the call.
 
-**Available `Screener` variants:**
+Available `Screener` variants:
 
 <!-- soothfast:bind finance_query::Screener -->
 
@@ -51,11 +51,11 @@ Screener responses are large, but cheap to decode — a checked claim, re-verifi
 | `GrowthTechnologyStocks` | High-growth technology companies |
 | `HighYieldBond` | High-yield bond funds |
 | `MostShortedStocks` | Most heavily shorted stocks |
-| `PortfolioAnchors` | Stable, large-cap anchor stocks |
+| `PortfolioAnchors` | Large blend core funds (4-5 star) |
 | `SmallCapGainers` | Top small-cap gainers |
 | `SolidLargeGrowthFunds` | Large-cap growth mutual funds (4-5 star) |
 | `SolidMidcapGrowthFunds` | Mid-cap growth mutual funds (4-5 star) |
-| `TopMutualFunds` | Highest-rated mutual funds |
+| `TopMutualFunds` | Top performing mutual funds by % change |
 | `UndervaluedGrowthStocks` | Undervalued growth opportunities |
 | `UndervaluedLargeCaps` | Undervalued large-cap companies |
 
@@ -63,7 +63,7 @@ Screener responses are large, but cheap to decode — a checked claim, re-verifi
 
 ## Custom Screeners
 
-A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. The query validates at construction, so a wrong field or value is a compile error rather than a rejected request.
+A custom screener is a `ScreenerQuery` over a typed field set: `EquityScreenerQuery` with `EquityField` for stocks, `FundScreenerQuery` with `FundField` for mutual funds. Numeric fields are enum variants with comparison methods, categorical fields (region, sector, industry, exchange, peer group, fund category) are typed values, and conditions combine with `.and()` / `.or()` into a tree. The query validates at construction, so a field from the wrong set or a value of the wrong type is a compile error.
 
 | Type | Role |
 |---|---|
@@ -281,7 +281,7 @@ Numeric leaves take `gt`, `gte`, `lt`, `lte`, `eq` and `between`; categorical le
 
 The GraphQL input takes the same pieces as strings (`quoteType`, `columns`), `sort` as `{field, order}`, plus the `filter` tree as JSON.
 
-`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap). Any other key, or a `sort` that is not an object, is a 400. Categorical values and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
+`sort` takes `field` and `order`, each optional; an `order` without a `field` applies to the default sort field (market cap for equities, price for funds). Any other key, or a `sort` that is not an object, is a 400. Categorical values and `order` match in any case, and a value parses in the spelling a row reports in `rows[].categories` (`US`, `Technology`, `Banks—Regional`) as well as the canonical one listed by the field listing. Without a `filter` the query matches every priced record, so records without a value for the sort field still appear.
 
 ## Field Reference
 
@@ -399,5 +399,5 @@ Percent fields are percent points.
 ## Next Steps
 
 - [Finance Module](finance.md) - All market-wide functions including `screener()` and `custom_screener()`
-- [Ticker API](ticker.md) - Deep-dive into individual symbols returned by a screener
+- [Ticker API](ticker.md) - Detailed data for individual symbols returned by a screener
 - [Batch Tickers](tickers.md) - Fetch quotes, charts, and indicators for screener results in bulk

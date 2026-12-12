@@ -1,7 +1,7 @@
 # Crypto
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
+    [docs.rs/finance-query: coingecko](https://docs.rs/finance-query/latest/finance_query/coingecko/index.html)
 
 !!! note "Feature flag required"
     The CoinGecko functions (`coingecko::coins`, `coingecko::coin`) require the `coingecko` feature:
@@ -11,7 +11,7 @@
     ```
     The `CryptoCoin` handle (`providers.crypto(id)`) is also gated on the `coingecko` feature when
     using the CoinGecko provider, but the handle type itself is available with other provider
-    features (`alphavantage`, `fmp`, `massive`).
+    features such as `alphavantage`, `fmp` and `massive`.
 
 ## Top Coins
 
@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::de_crypto_coins.perfcnt.instructions < 480000 -->
-Cheap enough to re-fetch and re-parse on every poll.
+The response is cheap enough to re-fetch and re-parse on every poll.
 
 ## Single Coin
 
@@ -131,10 +131,10 @@ market_cap_rank = Some(1)
 
 ## Coin Handle
 
-The `CryptoCoin` handle provides a domain-oriented interface for quote, chart, and history
-queries backed by your configured providers. Construct it via `Providers::crypto`.
+The `CryptoCoin` handle runs quote, chart, and history
+queries against your configured providers. Construct it via `Providers::crypto`.
 
-`quote` is keyed by the **CoinGecko coin id** (e.g. `"bitcoin"`) and is keyless via CoinGecko:
+`quote` is keyed by the CoinGecko coin id (e.g. `"bitcoin"`) and needs no API key on CoinGecko:
 
 ```rust no_run feature=coingecko
 use finance_query::{Capability, Provider, Providers};
@@ -154,8 +154,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 !!! note "Chart vs. quote identifiers"
     `chart`/`history` route through `Capability::CHART`, not `CRYPTO`. On the default
-    Yahoo route the handle id must be the coin's **ticker** (e.g. `"BTC"`, which Yahoo
-    resolves as `"BTC-USD"`) — *not* the CoinGecko id. To use the CoinGecko id for charts
+    Yahoo route the handle id must be the coin's ticker (e.g. `"BTC"`, which Yahoo
+    resolves as `"BTC-USD"`), not the CoinGecko id. To use the CoinGecko id for charts
     too, route `Capability::CHART` to a crypto-aware provider (Massive, FMP, or Alpha Vantage).
 
 ```rust no_run feature=coingecko
@@ -217,7 +217,7 @@ price = Some(67234.5)
 
 `indicators`/`indicator` (requires the `indicators` feature) and `risk`
 (requires the `risk` feature) compute from the same `vs_currency`-priced
-chart data as `chart`/`history` above — annualised with a 24/7 (365-day)
+chart data as `chart`/`history` above, annualised with a 24/7 (365-day)
 calendar, since crypto trades every day of the year:
 
 ```rust no_run feature=risk
@@ -250,5 +250,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`risk` takes no benchmark parameter — `beta` is always `None`, since crypto
+`risk` takes no benchmark parameter. `beta` is always `None`, since crypto
 has no natural benchmark to compare against.

@@ -1,13 +1,13 @@
 # Indices
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Index](https://docs.rs/finance-query/latest/finance_query/struct.Index.html)
+    [docs.rs/finance-query: Index](https://docs.rs/finance-query/latest/finance_query/struct.Index.html)
 
-The `Index` handle provides access to stock market index data (quotes, charts, constituents) for major indices like the S&P 500, Nasdaq-100, and Dow Jones. Index quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route. Massive and FMP remain available as alternate quote providers, and FMP/Wikipedia serve constituent data.
+The `Index` handle fetches quotes, charts, and constituents for major stock market indices such as the S&P 500, Nasdaq-100, and Dow Jones. Yahoo Finance serves index quotes on the default route and needs no feature flag or API key. Massive and FMP are available as alternate quote providers, and FMP and Wikipedia serve constituent data.
 
 ## Setup
 
-`Providers::builder().build()` with no `.route()` call already serves index quotes — Yahoo is the default for every capability. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
+`Providers::builder().build()` with no `.route()` call already serves index quotes, because Yahoo is the default for every capability. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};
@@ -130,10 +130,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituents()`
 
-Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones — derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
+Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones, derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
 
-- **Wikipedia** (`wikipedia` feature, keyless) — S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template rather than a proper table, a thinner shape not worth a bespoke parser for, so those two stay `NotSupported` on this provider.
-- **FMP** (`fmp` feature, keyed) — all three major indices, plus [`constituent_changes()`](#constituent_changes) history that Wikipedia doesn't serve at all.
+- Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template with no table, which this provider does not parse, so those two stay `NotSupported` on it.
+- FMP (`fmp` feature, keyed) serves all three major indices, plus [`constituent_changes()`](#constituent_changes) history, which Wikipedia does not serve.
 
 ```rust no_run feature=wikipedia covers=finance_query::IndexConstituent
 use finance_query::{Capability, Provider, Providers};
@@ -172,7 +172,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituent_changes()`
 
-Fetch historical additions/removals for a major index. FMP only (`fmp` feature) — Wikipedia carries no constituent-change history table for any index in this set.
+Fetch historical additions and removals for a major index. Only FMP (`fmp` feature) serves this: Wikipedia carries no constituent-change history table for any index in this set.
 
 ```rust no_run feature=fmp covers=finance_query::IndexConstituentChange
 use finance_query::{Capability, Provider, Providers};
@@ -225,7 +225,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`risk` takes no benchmark parameter — `beta` is always `None`, since indices
+`risk` takes no benchmark parameter. `beta` is always `None`, since indices
 have no natural benchmark to compare against.
 
 ## `IndexQuote` Fields
@@ -338,7 +338,7 @@ See [`Interval`](configuration.md) and [`TimeRange`](configuration.md) for avail
 
 ## See Also
 
-- [Provider Configuration](providers/index.md) — Routing capabilities to providers
-- [Wikipedia Provider](providers/wikipedia.md) — keyless S&P 500 constituents
-- [FMP Provider](providers/fmp.md) — constituents for all three major indices, plus constituent-change history
-- [Massive Provider](providers/massive.md) — alternate index quote source
+- [Provider Configuration](providers/index.md): Routing capabilities to providers
+- [Wikipedia Provider](providers/wikipedia.md): keyless S&P 500 constituents
+- [FMP Provider](providers/fmp.md): constituents for all three major indices, plus constituent-change history
+- [Massive Provider](providers/massive.md): alternate index quote source

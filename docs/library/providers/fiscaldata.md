@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["fiscaldata"] }
     ```
 
-[FiscalData](https://fiscaldata.treasury.gov/) is the US Treasury's own publishing platform for federal debt, interest rates, and the Daily Treasury Statement. It is **keyless** — no registration, no API key, no environment variable.
+[FiscalData](https://fiscaldata.treasury.gov/) is the US Treasury's own publishing platform for federal debt, interest rates, and the Daily Treasury Statement. It is keyless: there is no registration, API key or environment variable.
 
 FRED mirrors part of this data with a lag and needs a key; FiscalData is the primary source.
 
@@ -46,10 +46,10 @@ FiscalData organises its data as ~50 datasets with dozens of columns each, so th
 
 Series ids are matched case-insensitively.
 
-The two `AVG_INTEREST_RATE*` entries read the same column with different row filters — `Total Interest-bearing Debt` and `Total Marketable` respectively — because that dataset stacks one series per security type.
+The two `AVG_INTEREST_RATE*` entries read the same column with different row filters (`Total Interest-bearing Debt` and `Total Marketable` respectively), because that dataset stacks one series per security type.
 
 !!! warning "Units differ per dataset"
-    FiscalData's own metadata reports only `CURRENCY` / `PERCENTAGE`, which cannot distinguish dollars from millions of dollars. The curated table above states the real unit; Daily Treasury Statement figures (`OPERATING_CASH_BALANCE`) are in **millions**.
+    FiscalData's own metadata reports only `CURRENCY` / `PERCENTAGE`, which cannot distinguish dollars from millions of dollars. The curated table above states the real unit; Daily Treasury Statement figures (`OPERATING_CASH_BALANCE`) are in millions.
 
 ## Any Other Dataset
 
@@ -73,7 +73,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Dataset paths and column names come from the [FiscalData dataset catalogue](https://fiscaldata.treasury.gov/datasets/). Passthrough series report `units` from the column's declared type and leave `frequency` as `None` — the adapter will not guess.
+Dataset paths and column names come from the [FiscalData dataset catalogue](https://fiscaldata.treasury.gov/datasets/). Passthrough series report `units` from the column's declared type and leave `frequency` as `None`, since the adapter does not guess it.
 
 Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue.
 
@@ -156,7 +156,7 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md):
 | `observations` | Chronological (oldest first), keyed by `record_date` |
 <!-- /soothfast:bind -->
 
-FiscalData encodes every column as a string, including numbers, and marks a missing figure with the literal string `"null"` — both are normalised, so `value` is a real `Option<f64>`.
+FiscalData encodes every column as a string, including numbers, and marks a missing figure with the literal string `"null"`. Both are normalised, so `value` is a real `Option<f64>`.
 
 ## Pagination
 
@@ -170,6 +170,6 @@ FiscalData publishes no documented quota. The client paces itself at 5 requests/
 
 ## Next Steps
 
-- [FRED](fred.md) — 800k+ US macro series, including Treasury yield curves
-- [World Bank](worldbank.md) — keyless global macro indicators
-- [Providers Overview](index.md) — routing and fallback
+- [FRED](fred.md): 800k+ US macro series, including Treasury yield curves
+- [World Bank](worldbank.md): keyless global macro indicators
+- [Providers Overview](index.md): routing and fallback

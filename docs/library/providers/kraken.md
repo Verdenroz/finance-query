@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["kraken"] }
     ```
 
-Kraken's public endpoints (`api.kraken.com/0/public/*`) need no API key and impose **no geo-block** — which is the reason this provider exists alongside [Binance](binance.md), whose data is richer but unavailable to US retail users.
+Kraken's public endpoints (`api.kraken.com/0/public/*`) need no API key and impose no geo-block. That is why this provider exists alongside [Binance](binance.md), whose data is richer but unavailable to US retail users.
 
 Two exchanges also give `Capability::CRYPTO` a real fallback chain:
 
@@ -73,33 +73,33 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 <!-- soothfast:bind finance_query::CryptoQuote -->
 `CryptoQuote`:
 
-- `volume_24h`, `high_24h`, `low_24h` come from the **rolling 24-hour** half of Kraken's `[today, last 24 hours]` arrays, not today's figures.
-- `change_24h` and `change_percent_24h` are measured against **today's opening price** (00:00 UTC). Kraken publishes no price from exactly 24 hours ago, so early in the UTC day this is a shorter-window change than the field name suggests.
-- `market_cap` and `circulating_supply` are always `None` — an exchange knows flow, not supply. Route `CRYPTO` to CoinGecko for those.
+- `volume_24h`, `high_24h`, `low_24h` come from the rolling 24-hour half of Kraken's `[today, last 24 hours]` arrays, not today's figures.
+- `change_24h` and `change_percent_24h` are measured against today's opening price (00:00 UTC). Kraken publishes no price from exactly 24 hours ago, so early in the UTC day this is a shorter-window change than the field name suggests.
+- `market_cap` and `circulating_supply` are always `None`. An exchange sees its own trades and has no figure for how much of an asset exists; route `CRYPTO` to CoinGecko for supply-side figures.
 <!-- /soothfast:bind -->
 
 `Chart`:
 
 - Kraken timestamps candles in seconds already, so no conversion is applied.
-- `adj_close` mirrors `close` — crypto has no corporate actions.
+- `adj_close` mirrors `close`, because crypto has no corporate actions.
 
 ## Intervals and History Depth
 
 Every library interval maps to a Kraken bucket except `ThreeMonths`, which returns `NotSupported` so sequential routing falls through. `OneMonth` maps to Kraken's longest bucket, 15 days.
 
 !!! warning "Roughly 720 candles maximum"
-    Kraken's `/OHLC` endpoint returns at most ~720 candles ending at the present, and its `since` parameter only moves the window's *start* forward — there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
+    Kraken's `/OHLC` endpoint returns at most ~720 candles ending at the present, and its `since` parameter only moves the window's *start* forward, so there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
 
 ## Errors
 
-Kraken answers a rejected request with **HTTP 200** and a populated `error` array, so the status code alone never means success. An unknown pair surfaces as `FinanceError::SymbolNotFound`; anything else carries Kraken's own error text.
+Kraken answers a rejected request with HTTP 200 and a populated `error` array, so the status code alone never means success. An unknown pair surfaces as `FinanceError::SymbolNotFound`; anything else carries Kraken's own error text.
 
 ## Rate Limits
 
-Kraken's public counter allows roughly one call per second sustained for unauthenticated clients, and the client paces to match. That is deliberately slower than the Binance adapter — put Binance first in a chain if throughput matters and your region allows it.
+Kraken's public counter allows roughly one call per second sustained for unauthenticated clients, and the client paces to match. That is slower than the Binance adapter, so put Binance first in a chain if throughput matters and your region allows it.
 
 ## Next Steps
 
-- [Binance](binance.md) — deeper history, geo-blocked in some regions
-- [CoinGecko](coingecko.md) — aggregated market caps and supply
-- [Crypto Domain](../crypto.md) — the `CryptoCoin` handle
+- [Binance](binance.md): deeper history, geo-blocked in some regions
+- [CoinGecko](coingecko.md): aggregated market caps and supply
+- [Crypto Domain](../crypto.md): the `CryptoCoin` handle

@@ -1,9 +1,9 @@
 # Filings API Reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Filings](https://docs.rs/finance-query/latest/finance_query/struct.Filings.html)
+    [docs.rs/finance-query: Filings](https://docs.rs/finance-query/latest/finance_query/struct.Filings.html)
 
-The `Filings` domain handle fetches SEC filings for a given symbol. It is backed by [EDGAR](providers/edgar.md) (keyless — no API key required) with an optional Massive fallback, and is always available with no feature gate.
+The `Filings` domain handle fetches SEC filings for a given symbol. It is backed by [EDGAR](providers/edgar.md), which needs no API key, with an optional Massive fallback, and is always available with no feature gate.
 
 ## Getting a Handle
 
@@ -35,9 +35,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::de_edgar_submissions.perfcnt.instructions < 7000000 -->
-- Parsing a company's full submissions index (`edgar::submissions` →
-  `EdgarSubmissions`, roughly a thousand filings) costs **under 7 million
-  CPU instructions**.
+- Parsing a company's full submissions index (`edgar::submissions` into
+  `EdgarSubmissions`, roughly a thousand filings) costs under 7 million
+  CPU instructions.
 
 !!! note "EDGAR requires a contact email"
     EDGAR needs no API key, but SEC's fair-access policy requires a contact email
@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `office` field says which chamber it came from, `"House"` or `"Senate"`. If the Senate source fails (a network error, or Akamai bot protection blocking the request; see the Senate PTR page for why that happens), the merge drops just those rows and returns House-only results rather than failing the whole call. Only both sources failing (or the single compiled source failing, when just one is enabled) surfaces an error.
+Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `office` field says which chamber it came from, `"House"` or `"Senate"`. If the Senate source fails (a network error, or Akamai bot protection blocking the request; see the Senate PTR page for why that happens), the merge drops those rows and returns House-only results, and the call still succeeds. The call returns an error only when both sources fail (or when the single compiled source fails, if just one is enabled).
 
 <!-- soothfast:bind finance_query::CongressionalTrade -->
 
@@ -145,9 +145,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-This is served by keyless EDGAR (best-effort heading detection over the filing's own HTML — see the module's [recall caveat](#recall-caveat) below) or Massive, whichever the `FILINGS` route resolves to first; the default route already puts EDGAR ahead of nothing else, so no explicit `.route()` call is required.
+Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [Risk Factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required.
 
-Massive returns Massive's parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
+Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
 <!-- soothfast:bind finance_query::FilingSection -->
 
@@ -188,10 +188,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-Massive classifies each factor with Massive's risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
+Massive classifies each factor with its own risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
 
 !!! note "Recall caveat"
-    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML rather than using a structured index, so malformed or unusually formatted filings can yield partial or empty results. It returns best-effort output rather than erroring on those filings.
+    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error.
 
 ## Fails to Deliver
 
@@ -219,7 +219,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-This is served by keyless EDGAR (`secftd` feature), which the default `FILINGS` route already puts ahead of Yahoo, so no explicit `.route()` call is required once `secftd` is compiled in. FMP also serves this operation for callers who route `Capability::FILINGS` to it instead.
+Keyless EDGAR (`secftd` feature) serves this, and the default `FILINGS` route already puts EDGAR ahead of Yahoo, so no explicit `.route()` call is required once `secftd` is compiled in. FMP also serves this operation for callers who route `Capability::FILINGS` to it.
 
 <!-- soothfast:bind finance_query::FailToDeliver -->
 

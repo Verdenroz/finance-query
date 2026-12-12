@@ -1,14 +1,14 @@
 # RSS / Atom Feeds
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — feeds](https://docs.rs/finance-query/latest/finance_query/feeds/index.html)
+    [docs.rs/finance-query: feeds](https://docs.rs/finance-query/latest/finance_query/feeds/index.html)
 
-The `feeds` module aggregates RSS and Atom news from over 30 named financial sources, or any custom URL. Multiple feeds can be fetched concurrently in a single call with automatic deduplication and chronological sorting.
+The `feeds` module aggregates RSS and Atom news from over 30 named financial sources, or any custom URL. A single call can fetch several feeds concurrently, deduplicate the entries, and sort them chronologically.
 
-This page is a **living document**: every code block is compiled as a
+Every code block on this page is compiled as a
 generated test (`cargo soothfast docs gen-tests`), the offline parsing example
-actually runs, and the performance statements are `soothfast:claim` markers
-checked against real measurements in CI.
+runs as a test, and the performance statements are `soothfast:claim` markers
+checked against measurements in CI.
 
 ## Fetching a Single Feed
 
@@ -71,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Offline Parsing
 
-The extractor behind every fetch is `feeds::parse_bytes` — a hand-rolled,
+The extractor behind every fetch is `feeds::parse_bytes`, a hand-rolled,
 dependency-free RSS/Atom parser. It works on raw bytes, so you can use it on
 feeds obtained by other means. This example runs as a real test:
 
@@ -105,7 +105,7 @@ url    = "https://example.com/a"
 ```
 
 <!-- soothfast:claim finance_query::rss_parse.perfcnt.instructions < 92000 -->
-Cheap enough to re-parse on every poll.
+A feed is cheap enough to re-parse on every poll.
 
 ## `FeedEntry` Fields
 
@@ -143,36 +143,36 @@ Cheap enough to re-parse on every poll.
 | `WsjMarkets` | Wall Street Journal Markets |
 | `Bloomberg` | Bloomberg Markets news |
 | `FinancialTimes` | Financial Times Markets section |
-| `FtLex` | FT Lex — daily market commentary column |
+| `FtLex` | FT Lex: daily market commentary column |
 | `Cnbc` | CNBC Markets |
 | `NytBusiness` | New York Times Business section |
 | `GuardianBusiness` | The Guardian Business section |
 | `Investing` | Investing.com all news |
-| `Fortune` | Fortune — business and finance news |
-| `BusinessWire` | Business Wire — corporate press releases (earnings, dividends, M&A) |
-| `TheEconomist` | The Economist — global economics |
-| `FinancialPost` | Financial Post — Canadian markets |
-| `RitholtzBigPicture` | The Big Picture (Ritholtz) — macro commentary |
-| `CalculatedRisk` | Calculated Risk — housing, mortgage, macro data |
+| `Fortune` | Fortune: business and finance news |
+| `BusinessWire` | Business Wire: corporate press releases (earnings, dividends, M&A) |
+| `TheEconomist` | The Economist: global economics |
+| `FinancialPost` | Financial Post: Canadian markets |
+| `RitholtzBigPicture` | The Big Picture (Ritholtz): macro commentary |
+| `CalculatedRisk` | Calculated Risk: housing, mortgage, macro data |
 
 ### Crypto & Tech
 
 | Variant | Source |
 |---------|--------|
-| `CoinDesk` | CoinDesk — cryptocurrency and blockchain news |
-| `CoinTelegraph` | CoinTelegraph — crypto news and analysis |
-| `TechCrunch` | TechCrunch — startup, VC, and tech news |
-| `HackerNews` | Hacker News — curated tech posts (100+ points) |
-| `VentureBeat` | VentureBeat — AI and enterprise technology |
-| `YCombinator` | Y Combinator blog — startup ecosystem |
+| `CoinDesk` | CoinDesk: cryptocurrency and blockchain news |
+| `CoinTelegraph` | CoinTelegraph: crypto news and analysis |
+| `TechCrunch` | TechCrunch: startup, VC, and tech news |
+| `HackerNews` | Hacker News: curated tech posts (100+ points) |
+| `VentureBeat` | VentureBeat: AI and enterprise technology |
+| `YCombinator` | Y Combinator blog: startup ecosystem |
 
 ### International
 
 | Variant | Source |
 |---------|--------|
-| `Scmp` | South China Morning Post — China business and trade |
-| `NikkeiAsia` | Nikkei Asia — Japanese and Asian business news |
-| `OilPrice` | OilPrice.com — energy geopolitics |
+| `Scmp` | South China Morning Post: China business and trade |
+| `NikkeiAsia` | Nikkei Asia: Japanese and Asian business news |
+| `OilPrice` | OilPrice.com: energy geopolitics |
 
 ### Custom
 
@@ -200,6 +200,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next Steps
 
-- [Finance Module](finance.md) - Financial news via Yahoo Finance
-- [EDGAR](providers/edgar.md) - Structured SEC filing data with XBRL facts
-- [Getting Started](getting-started.md) - Feature flag setup
+- [Finance Module](finance.md): Financial news via Yahoo Finance
+- [EDGAR](providers/edgar.md): Structured SEC filing data with XBRL facts
+- [Getting Started](getting-started.md): Feature flag setup

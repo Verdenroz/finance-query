@@ -5,9 +5,9 @@
     finance-query = { version = "...", features = ["frankfurter"] }
     ```
 
-[Frankfurter](https://frankfurter.dev/) publishes the European Central Bank's daily reference exchange rates over a keyless JSON API — no registration, no API key.
+[Frankfurter](https://frankfurter.dev/) publishes the European Central Bank's daily reference exchange rates over a keyless JSON API, with no registration or API key.
 
-It is the **only keyless `FOREX` route** in the library. Massive, FMP, and Alpha Vantage all require a key, which meant `providers.forex()` did nothing out of the box; Frankfurter closes the same gap for forex that Yahoo covers for quotes, CoinGecko for crypto, and EDGAR for filings.
+It is the only keyless source of forex rates in the library. Massive, FMP, and Alpha Vantage all require a key, so without Frankfurter `providers.forex()` needs one too. Frankfurter fills the role for forex that Yahoo fills for quotes, CoinGecko for crypto, and EDGAR for filings.
 
 ## Setup
 
@@ -30,19 +30,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## What ECB Reference Rates Are
 
 !!! warning "A daily fix, not a live feed"
-    The ECB publishes one set of reference rates per TARGET working day, around 16:00 CET. They are indicative — a reference for accounting and statistics, not a tradable price.
+    The ECB publishes one set of reference rates per TARGET working day, around 16:00 CET. They are indicative: a reference for accounting and statistics, not a tradable price.
 
 <!-- soothfast:bind finance_query::ForexQuote -->
 That shapes the response:
 
 | Field | Value from Frankfurter |
 |-------|-----------------------|
-| `symbol` | `"USDEUR"` — base and quote concatenated |
+| `symbol` | `"USDEUR"`, base and quote concatenated |
 | `base_currency` / `quote_currency` | The pair you asked for, uppercased |
 | `price` | The most recently published rate |
-| `bid` / `ask` | Always `None` — a reference fix has no two-way price, and inventing a spread would misrepresent it |
+| `bid` / `ask` | Always `None`: a reference fix has no two-way price, and inventing a spread would misrepresent it |
 | `change` / `change_percent` | Against the previously published rate, which is the prior *working* day, not necessarily yesterday |
-| `timestamp` | Midnight UTC of the publication date — the ECB fix carries no intraday time |
+| `timestamp` | Midnight UTC of the publication date; the ECB fix carries no intraday time |
 <!-- /soothfast:bind -->
 
 If you need intraday rates or a real bid/ask, route `FOREX` to a keyed provider first and leave Frankfurter as the fallback:
@@ -62,13 +62,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Coverage
 
-Roughly 30 currencies — the set the ECB publishes against the euro, with any pair among them derivable. Notably **not** included: most emerging-market currencies, and cryptocurrencies. Requesting a currency the ECB does not publish returns `FinanceError::SymbolNotFound`.
+Roughly 30 currencies: the set the ECB publishes against the euro, with any pair among them derivable. Most emerging-market currencies are not included, and neither are cryptocurrencies. Requesting a currency the ECB does not publish returns `FinanceError::SymbolNotFound`.
 
 Passing the same currency twice (`forex("USD", "USD")`) is answered locally with a rate of `1.0`; Frankfurter itself rejects that pair with HTTP 422.
 
 ## Historical Rates
 
-`ForexPair::chart()` and `history()` route through `Capability::CHART`, which Frankfurter does not serve — those still resolve on the Yahoo default route (or whichever provider you route `CHART` to). Frankfurter contributes the current-rate path only.
+`ForexPair::chart()` and `history()` route through `Capability::CHART`, which Frankfurter does not serve. Those still resolve on the Yahoo default route (or whichever provider you route `CHART` to); Frankfurter serves the current rate only.
 
 ## Rate Limits
 
@@ -78,5 +78,5 @@ Each quote costs exactly one request: the adapter asks for a short date range ra
 
 ## Next Steps
 
-- [Forex Domain](../forex.md) — the `ForexPair` handle
-- [Providers Overview](index.md) — routing and fallback
+- [Forex Domain](../forex.md): the `ForexPair` handle
+- [Providers Overview](index.md): routing and fallback

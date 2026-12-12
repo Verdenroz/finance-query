@@ -1,7 +1,7 @@
 # Forex
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — ForexPair](https://docs.rs/finance-query/latest/finance_query/struct.ForexPair.html)
+    [docs.rs/finance-query: ForexPair](https://docs.rs/finance-query/latest/finance_query/struct.ForexPair.html)
 
 !!! info "Feature flag required"
     ```toml
@@ -9,8 +9,8 @@
     ```
 
 The `ForexPair` struct provides real-time quotes and historical OHLCV data for
-foreign-exchange currency pairs. It requires a keyed provider — Alpha Vantage is
-the canonical choice. See [Alpha Vantage](providers/alphavantage.md) for setup.
+foreign-exchange currency pairs. [Frankfurter](providers/frankfurter.md) serves daily
+reference rates without a key; for intraday quotes route a keyed provider such as [Alpha Vantage](providers/alphavantage.md).
 
 !!! note "API key required"
     Set your Alpha Vantage key in the environment before calling any method:
@@ -73,7 +73,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**`ForexQuote` fields:**
+`ForexQuote` fields:
 
 <!-- soothfast:bind finance_query::ForexQuote -->
 
@@ -166,11 +166,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 The symbol used internally follows the Yahoo FX convention `"{FROM}{TO}=X"`
-(e.g., `"EURUSD=X"`), but `chart.symbol` reflects this mapped form.
+(e.g., `"EURUSD=X"`), and `chart.symbol` holds this mapped form.
 
 ## History
 
-Fetch historical candles over a range using the sensible default interval for
+Fetch historical candles over a range using the default interval for
 that range:
 
 ```rust no_run feature=alphavantage
@@ -204,7 +204,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     finance-query = { version = "...", features = ["indicators", "risk"] }
     ```
 
-Compute technical indicators or a risk summary directly from the pair's chart data:
+Compute technical indicators or a risk summary from the pair's chart data:
 
 ```rust no_run feature=risk,alphavantage
 use finance_query::indicators::Indicator;
@@ -237,13 +237,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 `indicators`/`indicator` mirror [`Ticker`](ticker.md)'s API but compute from this
-handle's own chart data. `risk` takes no benchmark parameter — `beta` is always
+handle's own chart data. `risk` takes no benchmark parameter. `beta` is always
 `None`, since non-equity handles have no natural benchmark to compare against.
 
 ## Caching
 
-Caching is **on by default** and lasts as long as the handle lives. Use
-`.cache(Duration)` to bound how long a response is reused, or `.no_cache()` to
+Caching is on by default with a 60-second TTL. Use
+`.cache(Duration)` to change how long a response is reused, or `.no_cache()` to
 fetch fresh on every call.
 
 ```rust no_run feature=alphavantage
@@ -257,8 +257,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
 
-    // Default: the first call hits the network, every later call is served
-    // from cache for as long as this handle is alive.
+    // Default: the first call hits the network, later calls within 60 seconds
+    // are served from cache.
     let pair = providers.forex("EUR", "USD");
     let _q1 = pair.quote().await?;
     let _q2 = pair.quote().await?; // served from cache
@@ -277,5 +277,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## See Also
 
-- [Alpha Vantage](providers/alphavantage.md) — provider setup and capabilities
-- [Ticker API](ticker.md) — single-symbol equity data
+- [Alpha Vantage](providers/alphavantage.md): provider setup and capabilities
+- [Ticker API](ticker.md): single-symbol equity data
