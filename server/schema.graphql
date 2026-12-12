@@ -2195,13 +2195,13 @@ type GqlMarketEconomicDetail {
 }
 
 """
-Also used for `MarketStatus` entries — providers report exchange
-open/closed status through this same shape (`status` carries "open"/"closed").
+Also used for `MarketStatus` entries, which set `marketState` instead of `status`.
 """
 type GqlMarketHolidayDetail {
 	name: String
 	exchange: String
 	status: String
+	marketState: String
 	open: String
 	close: String
 }

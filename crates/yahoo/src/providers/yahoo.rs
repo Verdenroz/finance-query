@@ -1157,7 +1157,8 @@ fn market_times_to_calendar_entries(
                     <finance_query_base::models::calendar::market::CalendarDetail>::MarketHoliday {
                         name: Some(m.name),
                         exchange: None,
-                        status: Some(m.status.to_string()),
+                        status: None,
+                        market_state: Some(m.status),
                         open: m.open,
                         close: m.close,
                     }
@@ -1409,6 +1410,7 @@ mod tests {
             name,
             exchange,
             status,
+            market_state,
             open,
             close,
             ..
@@ -1418,7 +1420,11 @@ mod tests {
         };
         assert_eq!(name.as_deref(), Some("U.S. markets"));
         assert_eq!(*exchange, None);
-        assert_eq!(status.as_deref(), Some("CLOSED"));
+        assert_eq!(*status, None);
+        assert_eq!(
+            *market_state,
+            Some(finance_query_base::models::quote::MarketState::Closed)
+        );
         assert_eq!(open.as_deref(), Some("2026-08-03T00:00:00Z"));
         assert_eq!(close.as_deref(), Some("2026-08-03T06:30:00Z"));
     }
