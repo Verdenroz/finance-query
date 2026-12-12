@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use crate::error::{BacktestError, Result};
 use crate::indicator::CustomSeries;
@@ -38,12 +39,18 @@ impl Computed {
         Ok(computed)
     }
 
-    fn select(&self, spec: &CustomSeries) -> Result<Series> {
+    /// Moves the series out; each output is selected once, since specs
+    /// sharing a map key are skipped before they get here.
+    fn select(&mut self, spec: &CustomSeries) -> Result<Series> {
         let found = match spec.output_name() {
-            Some(name) => self.named.iter().find(|(n, _)| n == name).map(|(_, v)| v),
-            None => self.primary.as_ref(),
+            Some(name) => self
+                .named
+                .iter()
+                .position(|(n, _)| n == name)
+                .map(|i| self.named.swap_remove(i).1),
+            None => self.primary.take(),
         };
-        found.cloned().ok_or_else(|| {
+        found.ok_or_else(|| {
             BacktestError::invalid_param(
                 spec.map_key(),
                 match spec.output_name() {
@@ -82,11 +89,14 @@ pub(super) fn compute_custom(
             continue;
         }
         seen.insert(key, spec.is_derived());
-        if !outputs.contains_key(spec.id()) {
-            let output = spec.compute(candles, computed)?;
-            outputs.insert(spec.id(), Computed::new(output, candles.len(), key)?);
-        }
-        let values = outputs[spec.id()].select(spec)?;
+        let output = match outputs.entry(spec.id()) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let output = spec.compute(candles, computed)?;
+                entry.insert(Computed::new(output, candles.len(), key)?)
+            }
+        };
+        let values = output.select(spec)?;
         computed.insert(key.to_string(), values);
     }
     Ok(())
