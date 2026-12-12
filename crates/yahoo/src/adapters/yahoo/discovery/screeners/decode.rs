@@ -92,10 +92,10 @@ pub(super) fn decode_page<F: WireField>(
     let response: CustomResponse =
         serde_json::from_value(raw).map_err(|e| structure_error("custom_screener", e))?;
     if let Some(error) = response.finance.error {
-        return Err(structure_error(
-            "custom_screener",
-            format!("Yahoo Finance error: {error}"),
-        ));
+        return Err(FinanceError::InvalidParameter {
+            param: "query".to_string(),
+            reason: format!("Yahoo Finance rejected the query: {error}"),
+        });
     }
     let result = response
         .finance
@@ -321,7 +321,6 @@ mod tests {
     fn structural_failures_are_response_structure_errors() {
         for body in [
             json!({"finance": {"result": [], "error": null}}),
-            json!({"finance": {"result": null, "error": {"code": "Bad Request"}}}),
             json!({"nope": 1}),
             json!({"finance": {"result": [{"records": [5]}], "error": null}}),
         ] {
@@ -331,6 +330,16 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    #[test]
+    fn upstream_rejection_is_an_invalid_query() {
+        let body = json!({"finance": {"result": null, "error": {"code": "Bad Request"}}});
+        let err = decode_page::<EquityField>(body, &[]).unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "query"),
+            "{err}"
+        );
     }
 
     #[test]
