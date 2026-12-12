@@ -42,7 +42,8 @@
 ///
 /// These are Yahoo Finance's proprietary peer group classifications used to group
 /// stocks for comparison purposes. Values are broader than [`Industry`](finance_query_types::constants::industries::Industry)
-/// names.
+/// names. Yahoo also files some listings under fund peer groups ("US Fund Large Blend",
+/// "EAA Fund China Equity"); those are the variants named after a fund family.
 ///
 /// # Example
 ///
@@ -155,6 +156,81 @@ pub enum ScreenerPeerGroup {
     PaperAndForestry,
     /// "Homebuilders"
     Homebuilders,
+    // ── Fund peer groups ─────────────────────────────────────────────────────
+    /// "China Fund Aggressive Allocation Fund"
+    ChinaFundAggressiveAllocationFund,
+    /// "China Fund Equity Funds"
+    ChinaFundEquityFunds,
+    /// "China Fund QDII Greater China Equity"
+    ChinaFundQdiiGreaterChinaEquity,
+    /// "China Fund QDII Sector Equity"
+    ChinaFundQdiiSectorEquity,
+    /// "China Fund Sector Equity Financial and Real Estate"
+    ChinaFundSectorEquityFinancialAndRealEstate,
+    /// "EAA CE Global Large-Cap Blend Equity"
+    EaaCeGlobalLargeCapBlendEquity,
+    /// "EAA CE Sector Equity Biotechnology"
+    EaaCeSectorEquityBiotechnology,
+    /// "EAA CE UK Small-Cap Equity"
+    EaaCeUkSmallCapEquity,
+    /// "EAA Fund Asia ex-Japan Equity"
+    EaaFundAsiaExJapanEquity,
+    /// "EAA Fund China Equity"
+    EaaFundChinaEquity,
+    /// "EAA Fund Denmark Equity"
+    EaaFundDenmarkEquity,
+    /// "EAA Fund EUR Aggressive Allocation - Global"
+    EaaFundEurAggressiveAllocationGlobal,
+    /// "EAA Fund EUR Corporate Bond"
+    EaaFundEurCorporateBond,
+    /// "EAA Fund EUR Moderate Allocation - Global"
+    EaaFundEurModerateAllocationGlobal,
+    /// "EAA Fund Europe Large-Cap Blend Equity"
+    EaaFundEuropeLargeCapBlendEquity,
+    /// "EAA Fund Eurozone Large-Cap Equity"
+    EaaFundEurozoneLargeCapEquity,
+    /// "EAA Fund Global Emerging Markets Equity"
+    EaaFundGlobalEmergingMarketsEquity,
+    /// "EAA Fund Global Flex-Cap Equity"
+    EaaFundGlobalFlexCapEquity,
+    /// "EAA Fund Global Large-Cap Blend Equity"
+    EaaFundGlobalLargeCapBlendEquity,
+    /// "EAA Fund Global Large-Cap Growth Equity"
+    EaaFundGlobalLargeCapGrowthEquity,
+    /// "EAA Fund Japan Large-Cap Equity"
+    EaaFundJapanLargeCapEquity,
+    /// "EAA Fund Other Equity"
+    EaaFundOtherEquity,
+    /// "EAA Fund Sector Equity Technology"
+    EaaFundSectorEquityTechnology,
+    /// "EAA Fund South Africa & Namibia Equity"
+    EaaFundSouthAfricaNamibiaEquity,
+    /// "EAA Fund US Large-Cap Blend Equity"
+    EaaFundUsLargeCapBlendEquity,
+    /// "EAA Fund USD Corporate Bond"
+    EaaFundUsdCorporateBond,
+    /// "Europe Equity Large Cap"
+    EuropeEquityLargeCap,
+    /// "Global Equity Large Cap"
+    GlobalEquityLargeCap,
+    /// "Greater China Equity"
+    GreaterChinaEquity,
+    /// "India Fund Large-Cap"
+    IndiaFundLargeCap,
+    /// "Mexico Fund Mexico Equity"
+    MexicoFundMexicoEquity,
+    /// "US CE Convertibles"
+    UsCeConvertibles,
+    /// "US CE Options-based"
+    UsCeOptionsBased,
+    /// "US CE Preferred Stock"
+    UsCePreferredStock,
+    /// "US Equity Large Cap Blend"
+    UsEquityLargeCapBlend,
+    /// "US Fund Large Blend"
+    UsFundLargeBlend,
+    /// "US Fund Technology"
+    UsFundTechnology,
 }
 
 impl ScreenerPeerGroup {
@@ -203,6 +279,43 @@ impl ScreenerPeerGroup {
             ScreenerPeerGroup::ConstructionMaterials,
             ScreenerPeerGroup::PaperAndForestry,
             ScreenerPeerGroup::Homebuilders,
+            ScreenerPeerGroup::ChinaFundAggressiveAllocationFund,
+            ScreenerPeerGroup::ChinaFundEquityFunds,
+            ScreenerPeerGroup::ChinaFundQdiiGreaterChinaEquity,
+            ScreenerPeerGroup::ChinaFundQdiiSectorEquity,
+            ScreenerPeerGroup::ChinaFundSectorEquityFinancialAndRealEstate,
+            ScreenerPeerGroup::EaaCeGlobalLargeCapBlendEquity,
+            ScreenerPeerGroup::EaaCeSectorEquityBiotechnology,
+            ScreenerPeerGroup::EaaCeUkSmallCapEquity,
+            ScreenerPeerGroup::EaaFundAsiaExJapanEquity,
+            ScreenerPeerGroup::EaaFundChinaEquity,
+            ScreenerPeerGroup::EaaFundDenmarkEquity,
+            ScreenerPeerGroup::EaaFundEurAggressiveAllocationGlobal,
+            ScreenerPeerGroup::EaaFundEurCorporateBond,
+            ScreenerPeerGroup::EaaFundEurModerateAllocationGlobal,
+            ScreenerPeerGroup::EaaFundEuropeLargeCapBlendEquity,
+            ScreenerPeerGroup::EaaFundEurozoneLargeCapEquity,
+            ScreenerPeerGroup::EaaFundGlobalEmergingMarketsEquity,
+            ScreenerPeerGroup::EaaFundGlobalFlexCapEquity,
+            ScreenerPeerGroup::EaaFundGlobalLargeCapBlendEquity,
+            ScreenerPeerGroup::EaaFundGlobalLargeCapGrowthEquity,
+            ScreenerPeerGroup::EaaFundJapanLargeCapEquity,
+            ScreenerPeerGroup::EaaFundOtherEquity,
+            ScreenerPeerGroup::EaaFundSectorEquityTechnology,
+            ScreenerPeerGroup::EaaFundSouthAfricaNamibiaEquity,
+            ScreenerPeerGroup::EaaFundUsLargeCapBlendEquity,
+            ScreenerPeerGroup::EaaFundUsdCorporateBond,
+            ScreenerPeerGroup::EuropeEquityLargeCap,
+            ScreenerPeerGroup::GlobalEquityLargeCap,
+            ScreenerPeerGroup::GreaterChinaEquity,
+            ScreenerPeerGroup::IndiaFundLargeCap,
+            ScreenerPeerGroup::MexicoFundMexicoEquity,
+            ScreenerPeerGroup::UsCeConvertibles,
+            ScreenerPeerGroup::UsCeOptionsBased,
+            ScreenerPeerGroup::UsCePreferredStock,
+            ScreenerPeerGroup::UsEquityLargeCapBlend,
+            ScreenerPeerGroup::UsFundLargeBlend,
+            ScreenerPeerGroup::UsFundTechnology,
         ]
     }
 
@@ -251,6 +364,69 @@ impl ScreenerPeerGroup {
             ScreenerPeerGroup::ConstructionMaterials => "Construction Materials",
             ScreenerPeerGroup::PaperAndForestry => "Paper & Forestry",
             ScreenerPeerGroup::Homebuilders => "Homebuilders",
+            ScreenerPeerGroup::ChinaFundAggressiveAllocationFund => {
+                "China Fund Aggressive Allocation Fund"
+            }
+            ScreenerPeerGroup::ChinaFundEquityFunds => "China Fund Equity Funds",
+            ScreenerPeerGroup::ChinaFundQdiiGreaterChinaEquity => {
+                "China Fund QDII Greater China Equity"
+            }
+            ScreenerPeerGroup::ChinaFundQdiiSectorEquity => "China Fund QDII Sector Equity",
+            ScreenerPeerGroup::ChinaFundSectorEquityFinancialAndRealEstate => {
+                "China Fund Sector Equity Financial and Real Estate"
+            }
+            ScreenerPeerGroup::EaaCeGlobalLargeCapBlendEquity => {
+                "EAA CE Global Large-Cap Blend Equity"
+            }
+            ScreenerPeerGroup::EaaCeSectorEquityBiotechnology => {
+                "EAA CE Sector Equity Biotechnology"
+            }
+            ScreenerPeerGroup::EaaCeUkSmallCapEquity => "EAA CE UK Small-Cap Equity",
+            ScreenerPeerGroup::EaaFundAsiaExJapanEquity => "EAA Fund Asia ex-Japan Equity",
+            ScreenerPeerGroup::EaaFundChinaEquity => "EAA Fund China Equity",
+            ScreenerPeerGroup::EaaFundDenmarkEquity => "EAA Fund Denmark Equity",
+            ScreenerPeerGroup::EaaFundEurAggressiveAllocationGlobal => {
+                "EAA Fund EUR Aggressive Allocation - Global"
+            }
+            ScreenerPeerGroup::EaaFundEurCorporateBond => "EAA Fund EUR Corporate Bond",
+            ScreenerPeerGroup::EaaFundEurModerateAllocationGlobal => {
+                "EAA Fund EUR Moderate Allocation - Global"
+            }
+            ScreenerPeerGroup::EaaFundEuropeLargeCapBlendEquity => {
+                "EAA Fund Europe Large-Cap Blend Equity"
+            }
+            ScreenerPeerGroup::EaaFundEurozoneLargeCapEquity => {
+                "EAA Fund Eurozone Large-Cap Equity"
+            }
+            ScreenerPeerGroup::EaaFundGlobalEmergingMarketsEquity => {
+                "EAA Fund Global Emerging Markets Equity"
+            }
+            ScreenerPeerGroup::EaaFundGlobalFlexCapEquity => "EAA Fund Global Flex-Cap Equity",
+            ScreenerPeerGroup::EaaFundGlobalLargeCapBlendEquity => {
+                "EAA Fund Global Large-Cap Blend Equity"
+            }
+            ScreenerPeerGroup::EaaFundGlobalLargeCapGrowthEquity => {
+                "EAA Fund Global Large-Cap Growth Equity"
+            }
+            ScreenerPeerGroup::EaaFundJapanLargeCapEquity => "EAA Fund Japan Large-Cap Equity",
+            ScreenerPeerGroup::EaaFundOtherEquity => "EAA Fund Other Equity",
+            ScreenerPeerGroup::EaaFundSectorEquityTechnology => "EAA Fund Sector Equity Technology",
+            ScreenerPeerGroup::EaaFundSouthAfricaNamibiaEquity => {
+                "EAA Fund South Africa & Namibia Equity"
+            }
+            ScreenerPeerGroup::EaaFundUsLargeCapBlendEquity => "EAA Fund US Large-Cap Blend Equity",
+            ScreenerPeerGroup::EaaFundUsdCorporateBond => "EAA Fund USD Corporate Bond",
+            ScreenerPeerGroup::EuropeEquityLargeCap => "Europe Equity Large Cap",
+            ScreenerPeerGroup::GlobalEquityLargeCap => "Global Equity Large Cap",
+            ScreenerPeerGroup::GreaterChinaEquity => "Greater China Equity",
+            ScreenerPeerGroup::IndiaFundLargeCap => "India Fund Large-Cap",
+            ScreenerPeerGroup::MexicoFundMexicoEquity => "Mexico Fund Mexico Equity",
+            ScreenerPeerGroup::UsCeConvertibles => "US CE Convertibles",
+            ScreenerPeerGroup::UsCeOptionsBased => "US CE Options-based",
+            ScreenerPeerGroup::UsCePreferredStock => "US CE Preferred Stock",
+            ScreenerPeerGroup::UsEquityLargeCapBlend => "US Equity Large Cap Blend",
+            ScreenerPeerGroup::UsFundLargeBlend => "US Fund Large Blend",
+            ScreenerPeerGroup::UsFundTechnology => "US Fund Technology",
         }
     }
 }
