@@ -279,11 +279,11 @@ pub async fn fetch_market_calendar_response(
         // (Massive for holidays, Alpha Vantage for live status).
         _ => {
             let operation = Operation::from_calendar(kind);
-            return Err(finance_query_base::error::FinanceError::NotSupported {
-                provider: finance_query_base::Provider::Fmp,
+            return Err(finance_query_base::error::FinanceError::not_supported(
+                finance_query_base::Provider::Fmp,
                 operation,
-                candidates: operation.capability().candidate_providers(),
-            });
+                operation.capability().candidate_providers(),
+            ));
         }
     })
 }

@@ -73,36 +73,32 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
     //   }
     // }
 
-    let quote_summary =
-        json.get("quoteSummary")
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "quoteSummary".to_string(),
-                context: "Missing quoteSummary field".to_string(),
-            })?;
+    let quote_summary = json.get("quoteSummary").ok_or_else(|| {
+        FinanceError::response_structure("quoteSummary", "Missing quoteSummary field")
+    })?;
 
     // Check for errors
     if let Some(error) = quote_summary.get("error")
         && !error.is_null()
     {
-        return Err(FinanceError::Provider {
-            provider: Provider::Yahoo,
-            context: error.to_string(),
-        });
+        return Err(FinanceError::provider_error(
+            Provider::Yahoo,
+            error.to_string(),
+        ));
     }
 
     let result = quote_summary
         .get("result")
         .and_then(|r| r.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "result".to_string(),
-            context: "Missing or invalid result field".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("result", "Missing or invalid result field")
         })?;
 
     if result.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "No quote summary data found".to_string(),
-        });
+        return Err(FinanceError::symbol_not_found(
+            symbol.to_string(),
+            "No quote summary data found",
+        ));
     }
 
     let data = &result[0];

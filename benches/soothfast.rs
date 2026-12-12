@@ -2545,10 +2545,9 @@ impl finance_query::ProviderCore for FlakyProvider {
 impl finance_query::QuoteProvider for FlakyProvider {
     async fn fetch_quote(&self, symbol: &str) -> finance_query::Result<QuoteSummaryResponse> {
         if self.calls.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
-            return Err(FinanceError::RateLimited {
-                provider: None,
-                retry_after: Some(std::time::Duration::from_secs(0)),
-            });
+            return Err(FinanceError::rate_limited(Some(
+                std::time::Duration::from_secs(0),
+            )));
         }
         Ok(canned_quote(symbol))
     }

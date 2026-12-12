@@ -120,46 +120,45 @@ impl BlsClient {
 
         check_status(Provider::Bls, status)?;
 
-        let parsed: BlsResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "bls.response".to_string(),
-                context: format!("unrecognised BLS envelope: {e}"),
-            })?;
+        let parsed: BlsResponse = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "bls.response",
+                format!("unrecognised BLS envelope: {e}"),
+            )
+        })?;
 
         if parsed.status != "REQUEST_SUCCEEDED" {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
             if normalized.contains("registration key") || normalized.contains("registrationkey") {
-                return Err(FinanceError::AuthenticationFailed {
-                    provider: Some(Provider::Bls),
-                    context,
-                });
+                return Err(
+                    FinanceError::authentication_failed(context).with_provider(Provider::Bls)
+                );
             }
-            return Err(FinanceError::Provider {
-                provider: Provider::Bls,
-                context,
-            });
+            return Err(FinanceError::provider_error(Provider::Bls, context));
         }
 
         let series = parsed
             .results
             .and_then(|r| r.series.into_iter().next())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "bls.Results.series".to_string(),
-                context: "BLS returned no series block".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "bls.Results.series",
+                    "BLS returned no series block",
+                )
             })?;
 
         // An unknown series id still reports REQUEST_SUCCEEDED, with the
         // complaint in `message` and an empty data array.
         if series.data.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(series_id.to_string()),
-                context: if parsed.message.is_empty() {
+            return Err(FinanceError::symbol_not_found(
+                series_id.to_string(),
+                if parsed.message.is_empty() {
                     "BLS returned no observations for this series".to_string()
                 } else {
                     self.scrub(&parsed.message.join("; "))
                 },
-            });
+            ));
         }
         Ok(series)
     }

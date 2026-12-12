@@ -27,10 +27,7 @@ impl finance_query::FilingsProvider for Canned {
             "symbol": symbol,
             "filings": [],
         }))
-        .map_err(|e| FinanceError::ResponseStructure {
-            field: "filings".to_string(),
-            context: e.to_string(),
-        })
+        .map_err(|e| FinanceError::response_structure("filings", e.to_string()))
     }
 }
 
@@ -88,7 +85,7 @@ async fn routing_to_an_unregistered_id_fails_at_build() {
         .await
         .expect_err("an unregistered route is a build error");
     assert!(
-        matches!(err, FinanceError::ProviderNotRegistered { provider } if provider == Provider::custom("absent")),
+        matches!(err, FinanceError::ProviderNotRegistered { provider, .. } if provider == Provider::custom("absent")),
         "got {err:?}"
     );
 }
@@ -186,10 +183,7 @@ impl finance_query::ForexProvider for CannedForex {
             "symbol": format!("{from}{to}=X"),
             "price": 1.25,
         }))
-        .map_err(|e| FinanceError::ResponseStructure {
-            field: "forex".to_string(),
-            context: e.to_string(),
-        })
+        .map_err(|e| FinanceError::response_structure("forex", e.to_string()))
     }
 }
 

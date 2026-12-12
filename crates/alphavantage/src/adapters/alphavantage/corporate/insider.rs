@@ -22,17 +22,19 @@ pub async fn insider_transactions(symbol: &str) -> Result<Vec<InsiderTransaction
         .await?;
 
     let data = json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in insider transactions response".to_string(),
-        }
+        FinanceError::response_structure(
+            "data",
+            "Missing data array in insider transactions response",
+        )
     })?;
 
     data.iter()
         .map(|v| {
-            serde_json::from_value(v.clone()).map_err(|e| FinanceError::ResponseStructure {
-                field: "data[]".to_string(),
-                context: format!("Failed to parse insider transaction record: {e}"),
+            serde_json::from_value(v.clone()).map_err(|e| {
+                FinanceError::response_structure(
+                    "data[]",
+                    format!("Failed to parse insider transaction record: {e}"),
+                )
             })
         })
         .collect()

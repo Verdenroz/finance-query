@@ -536,10 +536,10 @@ pub async fn fetch_financials_data(
             pivot_financials(stmts)
         }
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "stmt_type".to_string(),
-                reason: format!("{stmt_type:?} is not supported by FMP"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "stmt_type",
+                format!("{stmt_type:?} is not supported by FMP"),
+            ));
         }
     };
     Ok(data)

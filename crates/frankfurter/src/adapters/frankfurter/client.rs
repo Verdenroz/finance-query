@@ -65,11 +65,12 @@ impl FrankfurterClient {
             return Err(Self::map_error(status, &bytes, base, quote));
         }
 
-        let parsed: FrankfurterTimeSeries =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "frankfurter.rates".to_string(),
-                context: format!("unrecognised Frankfurter envelope: {e}"),
-            })?;
+        let parsed: FrankfurterTimeSeries = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "frankfurter.rates",
+                format!("unrecognised Frankfurter envelope: {e}"),
+            )
+        })?;
 
         // `BTreeMap` keys are ISO dates, so iteration is already chronological.
         let series: Vec<(String, f64)> = parsed
@@ -79,13 +80,13 @@ impl FrankfurterClient {
             .collect();
 
         if series.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(format!("{base}{quote}")),
-                context: format!(
+            return Err(FinanceError::symbol_not_found(
+                format!("{base}{quote}"),
+                format!(
                     "Frankfurter published no {} rate against {} in the last {LOOKBACK_DAYS} days",
                     quote, parsed.base
                 ),
-            });
+            ));
         }
         Ok(series)
     }
@@ -99,16 +100,16 @@ impl FrankfurterClient {
             .ok()
             .and_then(|e| e.message);
         match status {
-            StatusCode::NOT_FOUND => FinanceError::SymbolNotFound {
-                symbol: Some(format!("{base}{quote}")),
-                context: detail.unwrap_or_else(|| {
+            StatusCode::NOT_FOUND => FinanceError::symbol_not_found(
+                format!("{base}{quote}"),
+                detail.unwrap_or_else(|| {
                     "Frankfurter does not publish one of these currencies".to_string()
                 }),
-            },
-            StatusCode::UNPROCESSABLE_ENTITY => FinanceError::InvalidParameter {
-                param: "currency pair".to_string(),
-                reason: detail.unwrap_or_else(|| format!("{base}/{quote} is not a valid pair")),
-            },
+            ),
+            StatusCode::UNPROCESSABLE_ENTITY => FinanceError::invalid_parameter(
+                "currency pair",
+                detail.unwrap_or_else(|| format!("{base}/{quote} is not a valid pair")),
+            ),
             s => status_error(Provider::Frankfurter, s),
         }
     }

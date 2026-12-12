@@ -100,12 +100,9 @@ impl LazySession {
 }
 
 pub fn session_of(providers: &ProviderSet) -> Result<Arc<LazySession>> {
-    providers
-        .extension::<LazySession>()
-        .ok_or_else(|| FinanceError::NoProviderAvailable {
-            capability: Capability::QUOTE,
-            candidates: vec![Provider::Yahoo],
-        })
+    providers.extension::<LazySession>().ok_or_else(|| {
+        FinanceError::no_provider_available(Capability::QUOTE, vec![Provider::Yahoo])
+    })
 }
 
 pub async fn client_of(providers: &ProviderSet) -> Result<Arc<YahooClient>> {

@@ -105,10 +105,7 @@ pub async fn series(series_id: &str) -> Result<MacroSeries> {
 }
 
 fn not_configured() -> FinanceError {
-    FinanceError::ProviderNotConfigured {
-        provider: Provider::Fred,
-        env_var: "FRED_API_KEY".to_string(),
-    }
+    FinanceError::provider_not_configured(Provider::Fred, "FRED_API_KEY")
 }
 
 /// Keeps a candidate `FRED_API_KEY` value only if it is non-blank.

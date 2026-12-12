@@ -205,18 +205,22 @@ fn extract_earliest_timestamp(data: &serde_json::Value) -> Result<i64> {
         .and_then(|arr| arr.first())
         .and_then(|result| result.get("timestamp"))
         .and_then(|t| t.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "chart.result[0].timestamp".to_string(),
-            context: "Missing timestamp array in chart response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "chart.result[0].timestamp",
+                "Missing timestamp array in chart response",
+            )
         })?;
 
     timestamps
         .iter()
         .filter_map(|v| v.as_i64())
         .min()
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "timestamp".to_string(),
-            context: "No valid timestamps found in chart response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "timestamp",
+                "No valid timestamps found in chart response",
+            )
         })
 }
 
@@ -253,9 +257,8 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
         .and_then(|c| c.get("result"))
         .and_then(|r| r.as_array())
         .and_then(|arr| arr.first())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "chart.result".to_string(),
-            context: "Missing chart result in chunk".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("chart.result", "Missing chart result in chunk")
         })?;
 
     let merged_result = merged
@@ -263,9 +266,8 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
         .and_then(|c| c.get_mut("result"))
         .and_then(|r| r.as_array_mut())
         .and_then(|arr| arr.first_mut())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "chart.result".to_string(),
-            context: "Invalid merged result structure".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("chart.result", "Invalid merged result structure")
         })?;
 
     // Copy meta from first chunk
@@ -282,10 +284,7 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
     // Merge timestamps
     if let Some(chunk_timestamps) = chunk_result.get("timestamp").and_then(|t| t.as_array()) {
         let merged_timestamps = merged_result["timestamp"].as_array_mut().ok_or_else(|| {
-            FinanceError::ResponseStructure {
-                field: "timestamp".to_string(),
-                context: "Invalid timestamp array".to_string(),
-            }
+            FinanceError::response_structure("timestamp", "Invalid timestamp array")
         })?;
         merged_timestamps.extend_from_slice(chunk_timestamps);
     }
@@ -302,18 +301,14 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
             .and_then(|i| i.get_mut("quote"))
             .and_then(|q| q.as_array_mut())
             .and_then(|arr| arr.first_mut())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "indicators.quote".to_string(),
-                context: "Invalid quote structure".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure("indicators.quote", "Invalid quote structure")
             })?;
 
         for field in &["open", "high", "low", "close", "volume"] {
             if let Some(chunk_values) = chunk_quote.get(field).and_then(|v| v.as_array()) {
                 let merged_values = merged_quote[field].as_array_mut().ok_or_else(|| {
-                    FinanceError::ResponseStructure {
-                        field: field.to_string(),
-                        context: "Invalid field array".to_string(),
-                    }
+                    FinanceError::response_structure(field.to_string(), "Invalid field array")
                 })?;
                 merged_values.extend_from_slice(chunk_values);
             }
@@ -336,31 +331,25 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
             .and_then(|arr| arr.first_mut())
             .and_then(|ac| ac.get_mut("adjclose"))
             .and_then(|v| v.as_array_mut())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "indicators.adjclose".to_string(),
-                context: "Invalid adjclose structure".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "indicators.adjclose",
+                    "Invalid adjclose structure",
+                )
             })?;
         merged_adjclose.extend_from_slice(chunk_adjclose);
     }
 
     // Merge events (dividends, splits, capitalGains)
     if let Some(chunk_events) = chunk_result.get("events") {
-        let merged_events =
-            merged_result
-                .get_mut("events")
-                .ok_or_else(|| FinanceError::ResponseStructure {
-                    field: "events".to_string(),
-                    context: "Invalid events structure".to_string(),
-                })?;
+        let merged_events = merged_result.get_mut("events").ok_or_else(|| {
+            FinanceError::response_structure("events", "Invalid events structure")
+        })?;
 
         if let Some(chunk_events_obj) = chunk_events.as_object() {
-            let merged_events_obj =
-                merged_events
-                    .as_object_mut()
-                    .ok_or_else(|| FinanceError::ResponseStructure {
-                        field: "events".to_string(),
-                        context: "Events is not an object".to_string(),
-                    })?;
+            let merged_events_obj = merged_events.as_object_mut().ok_or_else(|| {
+                FinanceError::response_structure("events", "Events is not an object")
+            })?;
 
             for (event_type, event_data) in chunk_events_obj {
                 if let Some(event_map) = event_data.as_object() {
@@ -368,9 +357,11 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
                         .entry(event_type)
                         .or_insert_with(|| serde_json::json!({}))
                         .as_object_mut()
-                        .ok_or_else(|| FinanceError::ResponseStructure {
-                            field: format!("events.{}", event_type),
-                            context: "Event type is not an object".to_string(),
+                        .ok_or_else(|| {
+                            FinanceError::response_structure(
+                                format!("events.{}", event_type),
+                                "Event type is not an object",
+                            )
                         })?;
 
                     for (key, value) in event_map {
@@ -394,9 +385,11 @@ fn dedup_timestamps_in_place(merged: &mut serde_json::Value) -> Result<()> {
         .and_then(|c| c.get_mut("result"))
         .and_then(|r| r.as_array_mut())
         .and_then(|arr| arr.first_mut())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "chart.result[0]".to_string(),
-            context: "merged structure missing chart.result[0]".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "chart.result[0]",
+                "merged structure missing chart.result[0]",
+            )
         })?;
 
     let timestamps_owned: Vec<i64> = result
@@ -515,16 +508,10 @@ pub(crate) fn parse_chart_data(
     let results = chart_response
         .chart
         .result
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "no chart result".into(),
-        })?;
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "no chart result"))?;
     let result = results
         .first()
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "empty chart results".into(),
-        })?;
+        .ok_or_else(|| FinanceError::symbol_not_found(symbol.to_string(), "empty chart results"))?;
 
     let meta = &result.meta;
     let candles: Vec<finance_query_base::models::chart::Candle> = result

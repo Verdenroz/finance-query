@@ -74,41 +74,35 @@ impl OpenFigiClient {
         if !status.is_success() {
             return Err(match status {
                 // OpenFIGI rejects an oversized batch with 413.
-                StatusCode::PAYLOAD_TOO_LARGE => FinanceError::InvalidParameter {
-                    param: "identifiers".to_string(),
-                    reason: format!(
+                StatusCode::PAYLOAD_TOO_LARGE => FinanceError::invalid_parameter(
+                    "identifiers",
+                    format!(
                         "OpenFIGI accepts at most {} identifiers per request for this tier",
                         self.max_jobs_per_request()
                     ),
-                },
-                StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited {
-                    provider: None,
-                    retry_after: None,
-                },
-                s => FinanceError::ExternalApi {
-                    provider: None,
-                    service: Some("OpenFIGI".to_string()),
-                    status: s.as_u16(),
-                },
+                ),
+                StatusCode::TOO_MANY_REQUESTS => FinanceError::rate_limited(None),
+                s => FinanceError::external_api(s.as_u16()).with_service("OpenFIGI"),
             });
         }
 
-        let results: Vec<MappingResult> =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "openfigi.mapping".to_string(),
-                context: format!("unrecognised OpenFIGI payload: {e}"),
-            })?;
+        let results: Vec<MappingResult> = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "openfigi.mapping",
+                format!("unrecognised OpenFIGI payload: {e}"),
+            )
+        })?;
 
         if results.len() != jobs.len() {
-            return Err(FinanceError::ResponseStructure {
-                field: "openfigi.mapping".to_string(),
-                context: format!(
+            return Err(FinanceError::response_structure(
+                "openfigi.mapping",
+                format!(
                     "OpenFIGI returned {} results for {} jobs; results are positional and \
                      cannot be paired back",
                     results.len(),
                     jobs.len()
                 ),
-            });
+            ));
         }
         Ok(results)
     }

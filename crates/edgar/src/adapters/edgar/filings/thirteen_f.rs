@@ -97,9 +97,11 @@ pub async fn fetch_institutional_holdings_response(
         .unwrap_or_default()
         .into_iter()
         .find(|f| HOLDINGS_FORMS.contains(&f.form.as_str()))
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!("{symbol} has no 13F-HR filing on EDGAR"),
+        .ok_or_else(|| {
+            FinanceError::symbol_not_found(
+                symbol.to_string(),
+                format!("{symbol} has no 13F-HR filing on EDGAR"),
+            )
         })?;
 
     let accession = filing.accession_number.clone();
@@ -110,11 +112,12 @@ pub async fn fetch_institutional_holdings_response(
         .into_iter()
         .map(|item| item.name)
         .collect();
-    let doc_name =
-        pick_information_table(&names).ok_or_else(|| FinanceError::ResponseStructure {
-            field: "informationTable".to_string(),
-            context: format!("13F filing {accession} has no information table document"),
-        })?;
+    let doc_name = pick_information_table(&names).ok_or_else(|| {
+        FinanceError::response_structure(
+            "informationTable",
+            format!("13F filing {accession} has no information table document"),
+        )
+    })?;
 
     let url = format!(
         "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",

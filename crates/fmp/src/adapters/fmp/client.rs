@@ -103,31 +103,26 @@ impl FmpClient {
     fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
         match status {
             StatusCode::OK => Ok(()),
-            StatusCode::UNAUTHORIZED => Err(FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Fmp),
-                context: "FMP API key invalid or missing. Call fmp::init(key) first.".to_string(),
-            }),
-            StatusCode::FORBIDDEN => Err(FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Fmp),
-                context: "FMP access denied for this endpoint (HTTP 403)".into(),
-            }),
-            StatusCode::NOT_FOUND => Err(FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "Resource not found on FMP".to_string(),
-            }),
+            StatusCode::UNAUTHORIZED => Err(FinanceError::authentication_failed(
+                "FMP API key invalid or missing. Call fmp::init(key) first.",
+            )
+            .with_provider(Provider::Fmp)),
+            StatusCode::FORBIDDEN => Err(FinanceError::authentication_failed(
+                "FMP access denied for this endpoint (HTTP 403)",
+            )
+            .with_provider(Provider::Fmp)),
+            StatusCode::NOT_FOUND => Err(FinanceError::symbol_not_found(
+                None,
+                "Resource not found on FMP",
+            )),
             StatusCode::TOO_MANY_REQUESTS => {
                 Err(rate_limited(headers).with_provider(Provider::Fmp))
             }
-            s if s.is_server_error() => Err(FinanceError::Server {
-                provider: Some(Provider::Fmp),
-                status: s.as_u16(),
-                context: "FMP server error".to_string(),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::Fmp),
-                service: None,
-                status: s.as_u16(),
-            }),
+            s if s.is_server_error() => {
+                Err(FinanceError::server(s.as_u16(), "FMP server error")
+                    .with_provider(Provider::Fmp))
+            }
+            s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::Fmp)),
         }
     }
 
@@ -135,15 +130,9 @@ impl FmpClient {
         if let Some(msg) = &env.error_message {
             let msg = redact_key(msg, api_key);
             if is_auth_error(&msg.to_ascii_lowercase()) {
-                return Err(FinanceError::AuthenticationFailed {
-                    provider: Some(Provider::Fmp),
-                    context: msg,
-                });
+                return Err(FinanceError::authentication_failed(msg).with_provider(Provider::Fmp));
             }
-            return Err(FinanceError::InvalidParameter {
-                param: "request".to_string(),
-                reason: msg,
-            });
+            return Err(FinanceError::invalid_parameter("request", msg));
         }
         Ok(())
     }
@@ -209,12 +198,14 @@ impl FmpClient {
         limits: Option<ResponseLimits>,
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params, limits).await?;
-        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
-            field: "response".to_string(),
-            context: format!(
-                "Failed to deserialize FMP response: {}",
-                redact_key(&e.to_string(), &self.api_key)
-            ),
+        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
+            FinanceError::response_structure(
+                "response",
+                format!(
+                    "Failed to deserialize FMP response: {}",
+                    redact_key(&e.to_string(), &self.api_key)
+                ),
+            )
         })
     }
 }
@@ -283,7 +274,7 @@ mod tests {
             };
             match (expected, checked) {
                 (None, Ok(())) => {}
-                (Some(msg), Err(FinanceError::InvalidParameter { param, reason })) => {
+                (Some(msg), Err(FinanceError::InvalidParameter { param, reason, .. })) => {
                     assert_eq!(param, "request", "body {body}");
                     assert_eq!(reason, msg, "body {body}");
                 }

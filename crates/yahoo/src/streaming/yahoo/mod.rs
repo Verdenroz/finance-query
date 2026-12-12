@@ -67,10 +67,7 @@ async fn connect_and_stream(
         if ws_tls::is_permanent(&e) {
             ready.permanent();
         }
-        FinanceError::Stream {
-            kind: StreamErrorKind::Connect,
-            context: e.to_string(),
-        }
+        FinanceError::stream(StreamErrorKind::Connect, e.to_string())
     })?;
 
     info!(target: log_target!(), "Connected to Yahoo Finance WebSocket");
@@ -87,10 +84,7 @@ async fn connect_and_stream(
             write
                 .send(Message::Text(msg.to_string().into()))
                 .await
-                .map_err(|e| FinanceError::Stream {
-                    kind: StreamErrorKind::Protocol,
-                    context: e.to_string(),
-                })?;
+                .map_err(|e| FinanceError::stream(StreamErrorKind::Protocol, e.to_string()))?;
             info!(target: log_target!(), "Subscribed to {} symbols", symbols.len());
         }
     }
@@ -124,7 +118,7 @@ async fn connect_and_stream(
             // Handle incoming WebSocket messages
             msg = read.next() => {
                 let Some(msg) = msg else {
-                    return Err(FinanceError::Stream { kind: StreamErrorKind::Closed, context: "WebSocket stream ended".to_string() });
+                    return Err(FinanceError::stream(StreamErrorKind::Closed, "WebSocket stream ended"));
                 };
                 match msg {
                     Ok(Message::Text(text)) => {
@@ -145,7 +139,7 @@ async fn connect_and_stream(
                     Ok(_) => {}
                     Err(e) => {
                         error!(target: log_target!(), "WebSocket read error: {}", e);
-                        return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
+                        return Err(FinanceError::stream(StreamErrorKind::Protocol, e.to_string()));
                     }
                 }
             }
@@ -154,7 +148,7 @@ async fn connect_and_stream(
             Some(msg) = heartbeat_rx.recv() => {
                 if let Err(e) = write.send(msg).await {
                     error!(target: log_target!(), "Failed to send heartbeat: {}", e);
-                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
+                    return Err(FinanceError::stream(StreamErrorKind::Protocol, e.to_string()));
                 }
             }
 

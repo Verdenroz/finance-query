@@ -256,13 +256,12 @@ pub(super) fn details_to_canonical(
     resp: TickerDetailsResponseDTO,
 ) -> Result<finance_query_base::SymbolDetails> {
     use finance_query_base::SymbolDetails;
-    let d =
-        resp.results.ok_or_else(
-            || finance_query_base::error::FinanceError::ResponseStructure {
-                field: "results".to_string(),
-                context: format!("No ticker details returned for {symbol}"),
-            },
-        )?;
+    let d = resp.results.ok_or_else(|| {
+        finance_query_base::error::FinanceError::response_structure(
+            "results",
+            format!("No ticker details returned for {symbol}"),
+        )
+    })?;
     Ok(init!(SymbolDetails {
         symbol: d.ticker.unwrap_or_else(|| symbol.to_string()),
         name: d.name,

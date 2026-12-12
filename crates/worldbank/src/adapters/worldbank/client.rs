@@ -74,11 +74,12 @@ impl WorldBankClient {
         check_status(Provider::WorldBank, resp.status())?;
 
         let bytes = resp.bytes().await?;
-        let parsed: WorldBankResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "worldbank.response".to_string(),
-                context: format!("unrecognised World Bank envelope: {e}"),
-            })?;
+        let parsed: WorldBankResponse = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "worldbank.response",
+                format!("unrecognised World Bank envelope: {e}"),
+            )
+        })?;
 
         if let Some(messages) = parsed.0.message {
             let detail = messages
@@ -86,19 +87,18 @@ impl WorldBankClient {
                 .map(|m| m.describe())
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(FinanceError::Provider {
-                provider: Provider::WorldBank,
-                context: format!("{country}/{indicator}: {detail}"),
-            });
+            return Err(FinanceError::provider_error(
+                Provider::WorldBank,
+                format!("{country}/{indicator}: {detail}"),
+            ));
         }
 
         let observations = parsed.1.unwrap_or_default();
         if observations.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(format!("{country}/{indicator}")),
-                context: "World Bank returned no observations for this country/indicator pair"
-                    .to_string(),
-            });
+            return Err(FinanceError::symbol_not_found(
+                format!("{country}/{indicator}"),
+                "World Bank returned no observations for this country/indicator pair",
+            ));
         }
         Ok(observations)
     }

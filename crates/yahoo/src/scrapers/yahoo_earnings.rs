@@ -90,18 +90,18 @@ pub(crate) async fn scrape_earnings_calls(
     let response = builder.build()?.get(&*url).send().await?;
 
     if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "Quote page not found".to_string(),
-        });
+        return Err(FinanceError::symbol_not_found(
+            symbol.to_string(),
+            "Quote page not found",
+        ));
     }
 
     if !response.status().is_success() {
-        return Err(FinanceError::Server {
-            provider: Some(finance_query_base::Provider::Yahoo),
-            status: response.status().as_u16(),
-            context: format!("Failed to fetch quote page for {}", symbol),
-        });
+        return Err(FinanceError::server(
+            response.status().as_u16(),
+            format!("Failed to fetch quote page for {}", symbol),
+        )
+        .with_provider(finance_query_base::Provider::Yahoo));
     }
 
     let html = response.text().await?;
@@ -155,10 +155,10 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
     }
 
     if calls.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "earnings_calls".to_string(),
-            context: format!("No earnings calls found for {}", symbol),
-        });
+        return Err(FinanceError::response_structure(
+            "earnings_calls",
+            format!("No earnings calls found for {}", symbol),
+        ));
     }
 
     // Sort by year (descending) then quarter (descending: Q4 > Q3 > Q2 > Q1)

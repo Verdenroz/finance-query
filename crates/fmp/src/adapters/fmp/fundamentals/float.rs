@@ -62,9 +62,11 @@ pub async fn fetch_share_float_response(symbol: &str) -> Result<ShareFloat> {
         .await?
         .into_iter()
         .next()
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!("FMP returned no share float for {symbol}"),
+        .ok_or_else(|| {
+            FinanceError::symbol_not_found(
+                symbol.to_string(),
+                format!("FMP returned no share float for {symbol}"),
+            )
         })?;
     Ok(to_share_float(dto, symbol))
 }

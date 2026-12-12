@@ -385,10 +385,10 @@ impl Ticker {
     /// Get chart data for a custom start/end timestamp range.
     pub async fn chart_range(&self, interval: Interval, start: i64, end: i64) -> Result<Chart> {
         if start >= end {
-            return Err(FinanceError::InvalidParameter {
-                param: "end".into(),
-                reason: format!("end ({end}) must be > start ({start})"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "end",
+                format!("end ({end}) must be > start ({start})"),
+            ));
         }
         let data = ticker_fetch!(
             self,
@@ -462,10 +462,10 @@ impl Ticker {
     /// Get symbols similar to this one.
     pub async fn recommendations(&self, limit: u32) -> Result<Recommendation> {
         if limit == 0 {
-            return Err(FinanceError::InvalidParameter {
-                param: "limit".into(),
-                reason: "limit must be > 0".into(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "limit must be > 0",
+            ));
         }
         let sym = self.symbol.clone();
         let (provider_id, items) = self

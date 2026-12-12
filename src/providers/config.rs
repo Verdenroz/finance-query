@@ -356,10 +356,10 @@ fn check_scoped_options(
     for key in providers {
         let adapter = Provider::from_id_str(key).and_then(|id| set.adapter(id));
         if !adapter.is_some_and(|p| accepts(p.as_ref())) {
-            return Err(crate::FinanceError::InvalidParameter {
-                param: option.into(),
-                reason: format!("provider `{key}` is not configured or does not support {option}"),
-            });
+            return Err(crate::FinanceError::invalid_parameter(
+                option,
+                format!("provider `{key}` is not configured or does not support {option}"),
+            ));
         }
     }
     Ok(())
@@ -587,19 +587,19 @@ impl ProvidersBuilder {
             .filter(|provider| !custom_ids.contains(provider));
         for provider in needs_key {
             if !self.api_keys.contains_key(provider) {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "provider_options".into(),
-                    reason: format!("options for `{provider}` require an explicit API key"),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "provider_options",
+                    format!("options for `{provider}` require an explicit API key"),
+                ));
             }
         }
         let budgets: Vec<&'static str> = self.request_limits.keys().copied().collect();
         let endpoints: Vec<&'static str> = self.endpoints.keys().copied().collect();
         if self.request_limits.values().any(|limit| *limit == 0) {
-            return Err(crate::FinanceError::InvalidParameter {
-                param: "requests_per_minute".into(),
-                reason: "limit must be positive".into(),
-            });
+            return Err(crate::FinanceError::invalid_parameter(
+                "requests_per_minute",
+                "limit must be positive",
+            ));
         }
         for endpoint in self.endpoints.values() {
             let valid = reqwest::Url::parse(endpoint).is_ok_and(|url| {
@@ -614,10 +614,10 @@ impl ProvidersBuilder {
                     && url.path() == "/"
             });
             if !valid {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "endpoint".into(),
-                    reason: "expected an HTTPS or loopback HTTP origin without credentials".into(),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "endpoint",
+                    "expected an HTTPS or loopback HTTP origin without credentials",
+                ));
             }
         }
         #[cfg(feature = "translation")]
@@ -631,21 +631,21 @@ impl ProvidersBuilder {
                     .iter()
                     .any(|p| p.as_str() == custom.as_str())
             {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "adapter".to_string(),
-                    reason: format!(
+                return Err(crate::FinanceError::invalid_parameter(
+                    "adapter",
+                    format!(
                         "custom provider id `{}` collides with a built-in",
                         custom.as_str()
                     ),
-                });
+                ));
             }
             let duplicate = self.provider_ids.contains(&id)
                 || self.adapters.iter().filter(|a| a.id() == id).count() > 1;
             if duplicate {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "adapter".to_string(),
-                    reason: format!("provider id `{id}` is already configured"),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "adapter",
+                    format!("provider id `{id}` is already configured"),
+                ));
             }
         }
         self.config.origin = self
@@ -656,10 +656,10 @@ impl ProvidersBuilder {
         let mut keys = finance_query_base::support::keys::KeyMap::new();
         for (provider_key, api_key) in self.api_keys {
             if api_key.trim().is_empty() {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: provider_key.to_string(),
-                    reason: "API key must not be empty".to_string(),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    provider_key.to_string(),
+                    "API key must not be empty",
+                ));
             }
             let key =
                 finance_query_base::support::keys::ScopedKey::new(api_key, self.config.timeout);

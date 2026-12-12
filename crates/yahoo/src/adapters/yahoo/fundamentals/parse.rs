@@ -43,21 +43,22 @@ pub(crate) fn parse_statement(
     statement_type: StatementType,
     frequency: Frequency,
 ) -> Result<FinancialStatement> {
-    let raw_response: RawTimeseriesResponse =
-        serde_json::from_value(raw).map_err(|e| FinanceError::ResponseStructure {
-            field: "timeseries".to_string(),
-            context: format!("Failed to parse financials response: {}", e),
-        })?;
+    let raw_response: RawTimeseriesResponse = serde_json::from_value(raw).map_err(|e| {
+        FinanceError::response_structure(
+            "timeseries",
+            format!("Failed to parse financials response: {}", e),
+        )
+    })?;
 
     if raw_response.timeseries.result.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!(
+        return Err(FinanceError::symbol_not_found(
+            symbol.to_string(),
+            format!(
                 "No {} {} data found",
                 frequency.as_str(),
                 statement_type.as_str()
             ),
-        });
+        ));
     }
 
     let mut statement: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
@@ -125,14 +126,14 @@ pub(crate) fn parse_statement(
     }
 
     if statement.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!(
+        return Err(FinanceError::symbol_not_found(
+            symbol.to_string(),
+            format!(
                 "No {} {} data found",
                 frequency.as_str(),
                 statement_type.as_str()
             ),
-        });
+        ));
     }
 
     Ok(init!(FinancialStatement {

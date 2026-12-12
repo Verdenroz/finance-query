@@ -60,10 +60,10 @@ impl HouseTradesClient {
         let resp = self.http.get(url).send().await?;
         let status = resp.status();
         if status == StatusCode::NOT_FOUND {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: None,
-                context: format!("no House filing at {url}"),
-            });
+            return Err(FinanceError::symbol_not_found(
+                None,
+                format!("no House filing at {url}"),
+            ));
         }
         if !status.is_success() {
             return Err(status_error(Provider::CongressTrades, status));

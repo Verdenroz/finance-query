@@ -80,36 +80,21 @@ impl FredClient {
             .map(|message| redact_key(&message, api_key))
             .unwrap_or_else(|| format!("FRED returned HTTP {status}"));
         if is_auth_error(&message.to_ascii_lowercase()) {
-            return FinanceError::AuthenticationFailed {
-                provider: Some(Provider::Fred),
-                context: message,
-            };
+            return FinanceError::authentication_failed(message).with_provider(Provider::Fred);
         }
         match status {
-            StatusCode::BAD_REQUEST => FinanceError::InvalidParameter {
-                param: "request".to_string(),
-                reason: message,
-            },
+            StatusCode::BAD_REQUEST => FinanceError::invalid_parameter("request", message),
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                FinanceError::AuthenticationFailed {
-                    provider: Some(Provider::Fred),
-                    context: message,
-                }
+                FinanceError::authentication_failed(message).with_provider(Provider::Fred)
             }
-            StatusCode::TOO_MANY_REQUESTS | StatusCode::LOCKED => FinanceError::RateLimited {
-                provider: Some(Provider::Fred),
-                retry_after: Some(Duration::from_secs(60)),
-            },
-            s if s.is_server_error() => FinanceError::Server {
-                provider: Some(Provider::Fred),
-                status: s.as_u16(),
-                context: message,
-            },
-            s => FinanceError::ExternalApi {
-                provider: Some(Provider::Fred),
-                service: None,
-                status: s.as_u16(),
-            },
+            StatusCode::TOO_MANY_REQUESTS | StatusCode::LOCKED => {
+                FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::Fred)
+            }
+            s if s.is_server_error() => {
+                FinanceError::server(s.as_u16(), message).with_provider(Provider::Fred)
+            }
+            s => FinanceError::external_api(s.as_u16()).with_provider(Provider::Fred),
         }
     }
 
@@ -126,9 +111,11 @@ impl FredClient {
         if !status.is_success() {
             return Err(Self::response_error(status, &bytes, &self.api_key));
         }
-        serde_json::from_slice(&bytes).map_err(|error| FinanceError::ResponseStructure {
-            field: field.to_string(),
-            context: format!("Failed to deserialize FRED response: {error}"),
+        serde_json::from_slice(&bytes).map_err(|error| {
+            FinanceError::response_structure(
+                field.to_string(),
+                format!("Failed to deserialize FRED response: {error}"),
+            )
         })
     }
 
@@ -182,9 +169,11 @@ impl FredClient {
         let observations = json
             .get("observations")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "observations".to_string(),
-                context: "FRED response missing observations array".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "observations",
+                    "FRED response missing observations array",
+                )
             })?
             .iter()
             .filter_map(|obs| {
@@ -222,9 +211,11 @@ impl FredClient {
         let dates = json
             .get("release_dates")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "release_dates".to_string(),
-                context: "FRED response missing release_dates array".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "release_dates",
+                    "FRED response missing release_dates array",
+                )
             })?
             .iter()
             .filter_map(|rd| {

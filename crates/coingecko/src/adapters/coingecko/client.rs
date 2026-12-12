@@ -74,12 +74,12 @@ impl CoinGeckoClient {
         CoinGeckoClient::check_status(&resp)?;
         let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
-        list.pop()
-            .map(CoinQuote::from)
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(id.to_string()),
-                context: format!("CoinGecko returned no coin for id '{id}'"),
-            })
+        list.pop().map(CoinQuote::from).ok_or_else(|| {
+            FinanceError::symbol_not_found(
+                id.to_string(),
+                format!("CoinGecko returned no coin for id '{id}'"),
+            )
+        })
     }
 
     /// Fetch OHLC candles for a coin.
@@ -147,15 +147,11 @@ impl CoinGeckoClient {
     fn check_status(resp: &reqwest::Response) -> Result<()> {
         match resp.status() {
             StatusCode::OK => Ok(()),
-            StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
-                provider: Some(Provider::CoinGecko),
-                retry_after: Some(Duration::from_secs(60)),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::CoinGecko),
-                service: None,
-                status: s.as_u16(),
-            }),
+            StatusCode::TOO_MANY_REQUESTS => {
+                Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::CoinGecko))
+            }
+            s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::CoinGecko)),
         }
     }
 }

@@ -60,10 +60,10 @@ impl AssetClassExt for AssetClass {
             Self::Crypto => Ok(ClusterDTO::Crypto),
             Self::Futures => Ok(ClusterDTO::Futures),
             Self::Indices => Ok(ClusterDTO::Indices),
-            _ => Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: format!("{self:?} has no Massive cluster"),
-            }),
+            _ => Err(FinanceError::stream(
+                StreamErrorKind::Connect,
+                format!("{self:?} has no Massive cluster"),
+            )),
         }
     }
 
@@ -200,10 +200,7 @@ where
     let mut stream = MassiveStream::from_singleton()
         .map_err(|e| {
             ready.permanent();
-            FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: e.to_string(),
-            }
+            FinanceError::stream(StreamErrorKind::Connect, e.to_string())
         })?
         .cluster(cluster)
         .subscribe(&channel_refs)
@@ -216,10 +213,7 @@ where
             ) {
                 ready.permanent();
             }
-            FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: e.to_string(),
-            }
+            FinanceError::stream(StreamErrorKind::Connect, e.to_string())
         })?;
 
     let sender = stream.sender();
@@ -230,10 +224,10 @@ where
         tokio::select! {
             msg = stream.next() => {
                 let Some(msg) = msg else {
-                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: format!(
+                    return Err(FinanceError::stream(StreamErrorKind::Protocol, format!(
                         "{} connection closed",
                         class.label()
-                    ) });
+                    )));
                 };
                 match msg {
                     MassiveMessage::Status(status) => debug!(target: log_target!(), "massive status: {status}"),
@@ -265,7 +259,7 @@ where
                     sender.unsubscribe_channels(&channels).await
                 };
                 if let Err(e) = result {
-                    return Err(FinanceError::Stream { kind: StreamErrorKind::Protocol, context: e.to_string() });
+                    return Err(FinanceError::stream(StreamErrorKind::Protocol, e.to_string()));
                 }
             }
         }

@@ -45,13 +45,12 @@ impl KrakenClient {
     /// entry is taken positionally rather than looked up.
     pub(super) async fn ticker(&self, pair: &str) -> Result<KrakenTicker> {
         let result: TickerResult = self.get("Ticker", &[("pair", pair)], pair).await?;
-        result
-            .into_values()
-            .next()
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(pair.to_string()),
-                context: "Kraken returned no ticker for this pair".to_string(),
-            })
+        result.into_values().next().ok_or_else(|| {
+            FinanceError::symbol_not_found(
+                pair.to_string(),
+                "Kraken returned no ticker for this pair",
+            )
+        })
     }
 
     /// Fetch OHLC candles for one pair at `interval_minutes`, starting after
@@ -79,9 +78,11 @@ impl KrakenClient {
                 OhlcEntry::Candles(candles) => Some(candles),
                 OhlcEntry::Cursor(_) => None,
             })
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(pair.to_string()),
-                context: "Kraken returned no candles for this pair".to_string(),
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(
+                    pair.to_string(),
+                    "Kraken returned no candles for this pair",
+                )
             })
     }
 
@@ -102,39 +103,31 @@ impl KrakenClient {
 
         check_status(Provider::Kraken, status)?;
 
-        let envelope: KrakenEnvelope<T> =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: format!("kraken.{endpoint}"),
-                context: format!("unrecognised Kraken envelope: {e}"),
-            })?;
+        let envelope: KrakenEnvelope<T> = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                format!("kraken.{endpoint}"),
+                format!("unrecognised Kraken envelope: {e}"),
+            )
+        })?;
 
         // Kraken answers a rejected request with HTTP 200 and a populated
         // `error` array, so the status code alone never means success.
         if !envelope.error.is_empty() {
             let detail = envelope.error.join("; ");
             return Err(if detail.contains("Unknown asset pair") {
-                FinanceError::SymbolNotFound {
-                    symbol: Some(pair.to_string()),
-                    context: detail,
-                }
+                FinanceError::symbol_not_found(pair.to_string(), detail)
             } else if detail.contains("Rate limit") {
-                FinanceError::RateLimited {
-                    provider: Some(Provider::Kraken),
-                    retry_after: None,
-                }
+                FinanceError::rate_limited(None).with_provider(Provider::Kraken)
             } else {
-                FinanceError::Provider {
-                    provider: Provider::Kraken,
-                    context: detail,
-                }
+                FinanceError::provider_error(Provider::Kraken, detail)
             });
         }
 
-        envelope
-            .result
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: format!("kraken.{endpoint}.result"),
-                context: "Kraken reported no error but returned no result".to_string(),
-            })
+        envelope.result.ok_or_else(|| {
+            FinanceError::response_structure(
+                format!("kraken.{endpoint}.result"),
+                "Kraken reported no error but returned no result",
+            )
+        })
     }
 }

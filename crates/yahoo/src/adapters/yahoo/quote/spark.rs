@@ -28,10 +28,10 @@ pub async fn fetch(
     range: TimeRange,
 ) -> Result<serde_json::Value> {
     if symbols.is_empty() {
-        return Err(finance_query_base::error::FinanceError::InvalidParameter {
-            param: "symbols".to_string(),
-            reason: "At least one symbol is required".to_string(),
-        });
+        return Err(finance_query_base::error::FinanceError::invalid_parameter(
+            "symbols",
+            "At least one symbol is required",
+        ));
     }
 
     // Validate all symbols

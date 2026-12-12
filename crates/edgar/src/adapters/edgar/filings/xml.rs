@@ -81,10 +81,7 @@ fn local_name(raw: &[u8]) -> String {
 /// drift degrades to missing fields rather than a hard failure.
 pub(crate) fn parse(bytes: &[u8]) -> Result<XmlNode> {
     let err = |context: &str| -> FinanceError {
-        FinanceError::ResponseStructure {
-            field: "xml".to_string(),
-            context: context.to_string(),
-        }
+        FinanceError::response_structure("xml", context.to_string())
     };
 
     let mut stack: Vec<XmlNode> = Vec::new();

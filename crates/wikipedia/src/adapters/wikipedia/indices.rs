@@ -48,9 +48,11 @@ pub(crate) async fn fetch_index_constituent_changes_response(
 }
 
 fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
-    let table = html::find_first(page, "table").ok_or_else(|| FinanceError::ResponseStructure {
-        field: "table".to_string(),
-        context: "no constituents table found on the S&P 500 Wikipedia page".to_string(),
+    let table = html::find_first(page, "table").ok_or_else(|| {
+        FinanceError::response_structure(
+            "table",
+            "no constituents table found on the S&P 500 Wikipedia page",
+        )
     })?;
 
     let constituents: Vec<IndexConstituent> = html::find_all(table.inner, "tr")
@@ -74,10 +76,10 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
         .collect();
 
     if constituents.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "table.rows".to_string(),
-            context: "S&P 500 constituents table had no data rows".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table.rows",
+            "S&P 500 constituents table had no data rows",
+        ));
     }
     Ok(constituents)
 }
@@ -86,10 +88,11 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
     let table = html::find_all(page, "table")
         .into_iter()
         .find(|t| t.attr("id").as_deref() == Some("changes"))
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "table#changes".to_string(),
-            context: "no constituent-changes table found on the historical S&P 500 Wikipedia page"
-                .to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "table#changes",
+                "no constituent-changes table found on the historical S&P 500 Wikipedia page",
+            )
         })?;
 
     let changes: Vec<IndexConstituentChange> = html::find_all(table.inner, "tr")
@@ -111,10 +114,10 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
         .collect();
 
     if changes.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "table#changes.rows".to_string(),
-            context: "S&P 500 changes table had no data rows".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table#changes.rows",
+            "S&P 500 changes table had no data rows",
+        ));
     }
     Ok(changes)
 }

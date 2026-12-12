@@ -31,15 +31,9 @@ const MISSING_KEY: &str = "Massive API key invalid or missing. Call massive::ini
 fn refusal(message: String) -> FinanceError {
     let lower = message.to_ascii_lowercase();
     if lower.contains("entitled") || lower.contains("plan") {
-        FinanceError::NotEntitled {
-            provider: Some(Provider::Massive),
-            context: message,
-        }
+        FinanceError::not_entitled(message).with_provider(Provider::Massive)
     } else {
-        FinanceError::AuthenticationFailed {
-            provider: Some(Provider::Massive),
-            context: message,
-        }
+        FinanceError::authentication_failed(message).with_provider(Provider::Massive)
     }
 }
 
@@ -104,9 +98,11 @@ impl MassiveClient {
         params: &[(&str, &str)],
         rule: PathRule,
     ) -> Result<reqwest::Url> {
-        let invalid = || FinanceError::InvalidParameter {
-            param: "cursor".into(),
-            reason: "invalid continuation origin, path or request options".into(),
+        let invalid = || {
+            FinanceError::invalid_parameter(
+                "cursor",
+                "invalid continuation origin, path or request options",
+            )
         };
         let base = reqwest::Url::parse(&self.base_url).map_err(|_| invalid())?;
         let mut url = base.join(target).map_err(|_| invalid())?;
@@ -168,21 +164,17 @@ impl MassiveClient {
         let response = self.check_response(response).await?;
         let bytes =
             bounded_body(response, PAGE_BYTE_LIMIT, Provider::Massive, self.timeout).await?;
-        let envelope: ErrorEnvelope =
-            serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
-                field: "response".into(),
-                context: "invalid Massive page".into(),
-            })?;
+        let envelope: ErrorEnvelope = serde_json::from_slice(&bytes)
+            .map_err(|_| FinanceError::response_structure("response", "invalid Massive page"))?;
         Self::check_error_envelope(&envelope, &self.api_key)?;
         if !matches!(envelope.status.as_deref(), Some("OK" | "DELAYED")) {
-            return Err(FinanceError::ResponseStructure {
-                field: "status".into(),
-                context: "missing successful Massive page status".into(),
-            });
+            return Err(FinanceError::response_structure(
+                "status",
+                "missing successful Massive page status",
+            ));
         }
-        let body = serde_json::from_slice(&bytes).map_err(|_| FinanceError::ResponseStructure {
-            field: "response".into(),
-            context: "invalid Massive page fields".into(),
+        let body = serde_json::from_slice(&bytes).map_err(|_| {
+            FinanceError::response_structure("response", "invalid Massive page fields")
         })?;
         Ok((body, url.to_string()))
     }
@@ -198,10 +190,10 @@ impl MassiveClient {
         next.map(|target| {
             let target = self.page_url(&target, path, params, rule)?.to_string();
             if target == current || !rule.advances(&target, current) {
-                return Err(FinanceError::ResponseStructure {
-                    field: "next_url".into(),
-                    context: "provider repeated its continuation".into(),
-                });
+                return Err(FinanceError::response_structure(
+                    "next_url",
+                    "provider repeated its continuation",
+                ));
             }
             Ok(finance_query_base::PageCursor::continuation(
                 finance_query_base::Provider::Massive,
@@ -228,10 +220,8 @@ impl MassiveClient {
                 .and_then(|env| env.text().map(|text| redact_key(text, &self.api_key)));
             return Err(match message {
                 Some(message) => refusal(message),
-                None => FinanceError::AuthenticationFailed {
-                    provider: Some(Provider::Massive),
-                    context: MISSING_KEY.to_string(),
-                },
+                None => FinanceError::authentication_failed(MISSING_KEY.to_string())
+                    .with_provider(Provider::Massive),
             });
         }
         Self::check_status(status, response.headers())?;
@@ -241,23 +231,18 @@ impl MassiveClient {
     fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
         match status {
             StatusCode::OK => Ok(()),
-            StatusCode::NOT_FOUND => Err(FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "Resource not found on Massive".to_string(),
-            }),
+            StatusCode::NOT_FOUND => Err(FinanceError::symbol_not_found(
+                None,
+                "Resource not found on Massive",
+            )),
             StatusCode::TOO_MANY_REQUESTS => {
                 Err(rate_limited(headers).with_provider(Provider::Massive))
             }
-            s if s.is_server_error() => Err(FinanceError::Server {
-                provider: Some(Provider::Massive),
-                status: s.as_u16(),
-                context: "Massive server error".to_string(),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::Massive),
-                service: None,
-                status: s.as_u16(),
-            }),
+            s if s.is_server_error() => {
+                Err(FinanceError::server(s.as_u16(), "Massive server error")
+                    .with_provider(Provider::Massive))
+            }
+            s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::Massive)),
         }
     }
 
@@ -270,10 +255,7 @@ impl MassiveClient {
         }
         let msg = redact_key(env.text().unwrap_or("Unknown error"), api_key);
         if status == "NOT_FOUND" {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: None,
-                context: msg,
-            });
+            return Err(FinanceError::symbol_not_found(None, msg));
         }
         let normalized = msg.to_ascii_lowercase();
         if status == "NOT_AUTHORIZED"
@@ -284,11 +266,7 @@ impl MassiveClient {
         {
             return Err(refusal(msg));
         }
-        Err(FinanceError::ExternalApi {
-            provider: Some(Provider::Massive),
-            service: None,
-            status: 400,
-        })
+        Err(FinanceError::external_api(400).with_provider(Provider::Massive))
     }
 
     /// Execute a GET request to a Massive REST path and return the raw response bytes.
@@ -337,9 +315,11 @@ impl MassiveClient {
     ) -> Result<PaginatedResponseDTO<T>> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
-            field: "response".to_string(),
-            context: format!("Failed to deserialize Massive response: {e}"),
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| {
+            FinanceError::response_structure(
+                "response",
+                format!("Failed to deserialize Massive response: {e}"),
+            )
         })
     }
 
@@ -354,9 +334,11 @@ impl MassiveClient {
     ) -> Result<T> {
         let bytes = self.get_bytes(path, params).await?;
 
-        serde_json::from_slice(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
-            field: field.to_string(),
-            context: format!("Failed to parse {desc}: {e}"),
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| {
+            FinanceError::response_structure(
+                field.to_string(),
+                format!("Failed to parse {desc}: {e}"),
+            )
         })
     }
 }
@@ -502,7 +484,12 @@ mod tests {
             };
             match (want, checked) {
                 (Want::Ok, Ok(())) => {}
-                (Want::NotFound(ctx), Err(FinanceError::SymbolNotFound { symbol, context })) => {
+                (
+                    Want::NotFound(ctx),
+                    Err(FinanceError::SymbolNotFound {
+                        symbol, context, ..
+                    }),
+                ) => {
                     assert_eq!(symbol, None, "body {body}");
                     assert_eq!(context, ctx, "body {body}");
                 }

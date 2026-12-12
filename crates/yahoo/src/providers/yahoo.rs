@@ -164,10 +164,10 @@ impl FundamentalsProvider for YahooProvider {
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            finance_query_base::error::FinanceError::ResponseStructure {
-                field: "defaultKeyStatistics".into(),
-                context: format!("no key statistics returned for {symbol}"),
-            }
+            finance_query_base::error::FinanceError::response_structure(
+                "defaultKeyStatistics",
+                format!("no key statistics returned for {symbol}"),
+            )
         })?;
 
         let mut out = Vec::new();
@@ -212,10 +212,10 @@ impl FundamentalsProvider for YahooProvider {
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
         let stats = resp.default_key_statistics.ok_or_else(|| {
-            finance_query_base::error::FinanceError::ResponseStructure {
-                field: "defaultKeyStatistics".into(),
-                context: format!("no key statistics returned for {symbol}"),
-            }
+            finance_query_base::error::FinanceError::response_structure(
+                "defaultKeyStatistics",
+                format!("no key statistics returned for {symbol}"),
+            )
         })?;
         Ok(init!(
             finance_query_base::models::fundamentals::ShareFloat {

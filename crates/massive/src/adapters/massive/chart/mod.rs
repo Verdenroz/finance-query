@@ -76,10 +76,10 @@ fn interval_to_massive(interval: Interval) -> Result<(u32, Timespan)> {
         Interval::OneMonth => (1, Timespan::Month),
         Interval::ThreeMonths => (3, Timespan::Month),
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "interval".to_string(),
-                reason: format!("{interval:?} is not supported by Massive"),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "interval",
+                format!("{interval:?} is not supported by Massive"),
+            ));
         }
     })
 }

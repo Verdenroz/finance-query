@@ -25,9 +25,11 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
         .find_map(|host| url.strip_prefix(host))
         .filter(|rest| matches!(rest.chars().next(), None | Some('/' | '?')))
         .map(|rest| Cow::Owned(format!("{origin}{rest}")))
-        .ok_or_else(|| FinanceError::InvalidParameter {
-            param: "endpoint".into(),
-            reason: format!("`{url}` is not a Yahoo URL the endpoint override can serve"),
+        .ok_or_else(|| {
+            FinanceError::invalid_parameter(
+                "endpoint",
+                format!("`{url}` is not a Yahoo URL the endpoint override can serve"),
+            )
         })
 }
 

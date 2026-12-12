@@ -211,11 +211,9 @@ async fn rows_for_accession<T: DeserializeOwned>(
     accession_number: &str,
     matches: impl Fn(&T) -> bool,
 ) -> Result<Vec<T>> {
-    let (filer_cik, from, to) =
-        accession_window(accession_number).ok_or_else(|| FinanceError::InvalidParameter {
-            param: "accession_number".into(),
-            reason: "expected ##########-YY-######".into(),
-        })?;
+    let (filer_cik, from, to) = accession_window(accession_number).ok_or_else(|| {
+        FinanceError::invalid_parameter("accession_number", "expected ##########-YY-######")
+    })?;
     let issuers = ticker
         .map(|ticker| ("ticker", ticker))
         .into_iter()
@@ -280,10 +278,10 @@ pub async fn fetch_filing_sections_response(
         _ => Vec::new(),
     };
     if sections.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: None,
-            context: format!("Massive has no parsed text for filing {accession_number}"),
-        });
+        return Err(FinanceError::symbol_not_found(
+            None,
+            format!("Massive has no parsed text for filing {accession_number}"),
+        ));
     }
     Ok(sections)
 }

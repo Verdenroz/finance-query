@@ -27,9 +27,8 @@ fn parse_commodity_series(json: &serde_json::Value) -> Result<CommoditySeriesDTO
     let data = json
         .get("data")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in commodity response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("data", "Missing data array in commodity response")
         })?
         .iter()
         .filter_map(|d| {

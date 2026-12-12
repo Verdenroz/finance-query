@@ -23,9 +23,11 @@ impl MassiveTradeSource {
     /// Fails fast for asset classes that publish no per-trade prints.
     pub(crate) fn new(class: AssetClass) -> Result<Self> {
         class.cluster()?;
-        let channel = class.trade_channel().ok_or_else(|| FinanceError::Stream {
-            kind: StreamErrorKind::Connect,
-            context: format!("{} publishes no trade prints", class.label()),
+        let channel = class.trade_channel().ok_or_else(|| {
+            FinanceError::stream(
+                StreamErrorKind::Connect,
+                format!("{} publishes no trade prints", class.label()),
+            )
         })?;
         Ok(Self { class, channel })
     }

@@ -343,12 +343,14 @@ impl Tickers {
             .get(symbol)
             .cloned()
             .map(Into::into)
-            .ok_or_else(|| FinanceError::SymbolNotFound {
-                symbol: Some(symbol.to_string()),
-                context: response
-                    .errors
-                    .get(symbol)
-                    .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(
+                    symbol.to_string(),
+                    response
+                        .errors
+                        .get(symbol)
+                        .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
+                )
             })
     }
 }

@@ -85,19 +85,21 @@ impl DefiLlamaClient {
                 // DefiLlama answers an unknown protocol slug with a 400 and a
                 // plain-text body, not a structured error.
                 StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => match subject {
-                    Some(slug) => FinanceError::SymbolNotFound {
-                        symbol: Some(slug.to_string()),
-                        context: "DefiLlama knows no protocol by this slug".to_string(),
-                    },
+                    Some(slug) => FinanceError::symbol_not_found(
+                        slug.to_string(),
+                        "DefiLlama knows no protocol by this slug",
+                    ),
                     None => status_error(Provider::DefiLlama, status),
                 },
                 s => status_error(Provider::DefiLlama, s),
             });
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "defillama.response".to_string(),
-            context: format!("unrecognised DefiLlama payload: {e}"),
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "defillama.response",
+                format!("unrecognised DefiLlama payload: {e}"),
+            )
         })
     }
 }

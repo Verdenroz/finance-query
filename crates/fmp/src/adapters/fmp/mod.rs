@@ -65,12 +65,12 @@ where
 /// FMP wraps per-symbol rollups in a single-element array; an empty one means
 /// the symbol is absent from FMP's universe rather than that the call failed.
 pub(crate) fn first_or_missing<T>(rows: Vec<T>, symbol: &str, field: &str) -> Result<T> {
-    rows.into_iter()
-        .next()
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!("FMP returned no {field} for {symbol}"),
-        })
+    rows.into_iter().next().ok_or_else(|| {
+        FinanceError::symbol_not_found(
+            symbol.to_string(),
+            format!("FMP returned no {field} for {symbol}"),
+        )
+    })
 }
 
 /// FMP default rate limit: 5 req/sec.
