@@ -34,29 +34,18 @@ class BacktestRequest:
 class CustomScreenerRequest:
     """Request body for `POST /v2/screeners/custom`."""
 
+    columns: list[str] | None = None
     fields: str | None = None
-    filters: list[FilterCondition] | None = None
+    filter: typing.Any | None = None
     format: ValueFormat | None = None
     offset: int | None = None
-    quote_type: ScreenerQuoteType | None = None
+    quote_type: str | None = None
     size: int | None = None
-    sort_field: str | None = None
-    sort_type: SortType | None = None
+    sort: typing.Any | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "quote_type": "quoteType",
-        "sort_field": "sortField",
-        "sort_type": "sortType",
     }
-
-
-@dataclasses.dataclass(frozen=True)
-class FilterCondition:
-    """A single custom-screener filter condition."""
-
-    field: str
-    operator: str
-    value: typing.Any
 
 
 @dataclasses.dataclass(frozen=True)
@@ -573,6 +562,22 @@ class GqlCurrency:
         "local_long_name": "localLongName",
         "long_name": "longName",
         "short_name": "shortName",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlCustomScreenerResults:
+    """One page of custom screener results."""
+
+    offset: int
+    rows: list[GqlScreenerRow]
+    size: int
+    skipped: int
+    total: int
+    page_info: GqlPageInfo | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
     }
 
 
@@ -2581,6 +2586,32 @@ class GqlRiskSummary:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlScreenerField:
+    """A field a custom screener accepts."""
+
+    description: str
+    kind: str
+    name: str
+    operators: list[str]
+    values: list[str]
+    unit: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlScreenerFields:
+    """The fields a custom screener accepts for one quote type."""
+
+    fields: list[GqlScreenerField]
+    max_size: int
+    quote_type: str
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "max_size": "maxSize",
+        "quote_type": "quoteType",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlScreenerQuote:
     """A single quote result from a predefined or custom screener."""
 
@@ -2704,19 +2735,26 @@ class GqlScreenerQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlScreenerResults:
-    """Results from a predefined or custom screener."""
+    """Results from a predefined screener."""
 
     quotes: list[GqlScreenerQuote]
     type: str
     description: str | None = None
     last_updated: int | None = None
-    page_info: GqlPageInfo | None = None
     total: int | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "last_updated": "lastUpdated",
-        "page_info": "pageInfo",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlScreenerRow:
+    """One row of a custom screener page."""
+
+    quote: GqlScreenerQuote
+    values: typing.Any
+    categories: typing.Any | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3736,7 +3774,7 @@ HolderType = typing.Literal["major", "institutional", "mutualfund", "insider-tra
 
 HoldersResponse = typing.Any
 
-Industry = typing.Literal["agricultural-inputs", "aluminum", "coal", "copper", "farm-products", "forest-products", "gold", "lumber-wood-production", "other-industrial-metals-mining", "other-precious-metals-mining", "silver", "steel", "thermal-coal", "uranium", "apparel-manufacturing", "apparel-retail", "auto-truck-dealerships", "auto-manufacturers", "auto-parts", "beverages-brewers", "beverages-non-alcoholic", "beverages-wineries-distilleries", "confectioners", "department-stores", "discount-stores", "electronic-gaming-multimedia", "food-distribution", "footwear-accessories", "furnishings-fixtures-appliances", "gambling", "grocery-stores", "home-improvement-retail", "household-personal-products", "internet-retail", "leisure", "lodging", "luxury-goods", "packaged-foods", "personal-services", "residential-construction", "resorts-casinos", "restaurants", "specialty-retail", "textile-manufacturing", "tobacco", "travel-services", "oil-gas-drilling", "oil-gas-ep", "oil-gas-equipment-services", "oil-gas-integrated", "oil-gas-midstream", "oil-gas-refining-marketing", "solar", "asset-management", "banks-diversified", "banks-regional", "capital-markets", "credit-services", "financial-data-stock-exchanges", "insurance-brokers", "insurance-diversified", "insurance-life", "insurance-property-casualty", "insurance-reinsurance", "insurance-specialty", "mortgage-finance", "shell-companies", "biotechnology", "diagnostics-research", "drug-manufacturers-general", "drug-manufacturers-specialty-generic", "health-information-services", "healthcare-plans", "medical-care-facilities", "medical-devices", "medical-distribution", "medical-instruments-supplies", "pharmaceutical-retailers", "aerospace-defense", "building-materials", "building-products-equipment", "business-equipment-supplies", "chemical-manufacturing", "chemicals", "conglomerates", "consulting-services", "electrical-equipment-parts", "engineering-construction", "farm-heavy-construction-machinery", "industrial-distribution", "infrastructure-operations", "integrated-freight-logistics", "manufacturing-diversified", "marine-ports-services", "marine-shipping", "metal-fabrication", "paper-paper-products", "pollution-treatment-controls", "railroads", "rental-leasing-services", "security-protection-services", "specialty-business-services", "specialty-chemicals", "specialty-industrial-machinery", "staffing-employment-services", "tools-accessories", "trucking", "waste-management", "real-estate-development", "real-estate-diversified", "real-estate-services", "reit-diversified", "reit-healthcare-facilities", "reit-hotel-motel", "reit-industrial", "reit-mortgage", "reit-office", "reit-residential", "reit-retail", "reit-specialty", "communication-equipment", "computer-hardware", "consumer-electronics", "data-analytics", "electronic-components", "electronics-computer-distribution", "hardware-software-distribution", "information-technology-services", "internet-content-information", "scientific-technical-instruments", "semiconductor-equipment-materials", "semiconductors", "software-application", "software-infrastructure", "broadcasting", "entertainment", "publishing", "telecom-services", "utilities-diversified", "utilities-independent-power-producers", "utilities-regulated-electric", "utilities-regulated-gas", "utilities-regulated-water", "utilities-renewable", "closed-end-fund-debt", "closed-end-fund-equity", "closed-end-fund-foreign", "exchange-traded-fund"]
+Industry = typing.Literal["agricultural-inputs", "aluminum", "copper", "farm-products", "gold", "lumber-wood-production", "other-industrial-metals-mining", "other-precious-metals-mining", "silver", "steel", "thermal-coal", "uranium", "coking-coal", "apparel-manufacturing", "apparel-retail", "auto-truck-dealerships", "auto-manufacturers", "auto-parts", "beverages-brewers", "beverages-non-alcoholic", "beverages-wineries-distilleries", "confectioners", "department-stores", "discount-stores", "electronic-gaming-multimedia", "food-distribution", "footwear-accessories", "furnishings-fixtures-appliances", "gambling", "grocery-stores", "home-improvement-retail", "household-personal-products", "internet-retail", "leisure", "lodging", "luxury-goods", "packaged-foods", "personal-services", "residential-construction", "resorts-casinos", "restaurants", "specialty-retail", "textile-manufacturing", "tobacco", "travel-services", "education-training-services", "packaging-containers", "recreational-vehicles", "oil-gas-drilling", "oil-gas-e-p", "oil-gas-equipment-services", "oil-gas-integrated", "oil-gas-midstream", "oil-gas-refining-marketing", "solar", "asset-management", "banks-diversified", "banks-regional", "capital-markets", "credit-services", "financial-data-stock-exchanges", "insurance-brokers", "insurance-diversified", "insurance-life", "insurance-property-casualty", "insurance-reinsurance", "insurance-specialty", "mortgage-finance", "shell-companies", "financial-conglomerates", "biotechnology", "diagnostics-research", "drug-manufacturers-general", "drug-manufacturers-specialty-generic", "health-information-services", "healthcare-plans", "medical-care-facilities", "medical-devices", "medical-distribution", "medical-instruments-supplies", "pharmaceutical-retailers", "aerospace-defense", "building-materials", "building-products-equipment", "business-equipment-supplies", "chemicals", "conglomerates", "consulting-services", "electrical-equipment-parts", "engineering-construction", "farm-heavy-construction-machinery", "industrial-distribution", "infrastructure-operations", "integrated-freight-logistics", "marine-shipping", "metal-fabrication", "paper-paper-products", "pollution-treatment-controls", "railroads", "rental-leasing-services", "security-protection-services", "specialty-business-services", "specialty-chemicals", "specialty-industrial-machinery", "staffing-employment-services", "tools-accessories", "trucking", "waste-management", "airlines", "airports-air-services", "real-estate-development", "real-estate-diversified", "real-estate-services", "reit-diversified", "reit-healthcare-facilities", "reit-hotel-motel", "reit-industrial", "reit-mortgage", "reit-office", "reit-residential", "reit-retail", "reit-specialty", "communication-equipment", "computer-hardware", "consumer-electronics", "electronic-components", "electronics-computer-distribution", "information-technology-services", "internet-content-information", "scientific-technical-instruments", "semiconductor-equipment-materials", "semiconductors", "software-application", "software-infrastructure", "broadcasting", "entertainment", "publishing", "telecom-services", "advertising-agencies", "utilities-diversified", "utilities-independent-power-producers", "utilities-regulated-electric", "utilities-regulated-gas", "utilities-regulated-water", "utilities-renewable"]
 
 Interval = typing.Literal["1m", "2m", "5m", "15m", "30m", "1h", "90m", "1d", "5d", "1wk", "1mo", "3mo"]
 
@@ -3752,11 +3790,7 @@ Region = typing.Literal["AR", "AU", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "G
 
 Screener = typing.Literal["aggressive-small-caps", "day-gainers", "day-losers", "growth-technology-stocks", "most-actives", "most-shorted-stocks", "small-cap-gainers", "undervalued-growth-stocks", "undervalued-large-caps", "conservative-foreign-funds", "high-yield-bond", "portfolio-anchors", "solid-large-growth-funds", "solid-midcap-growth-funds", "top-mutual-funds"]
 
-ScreenerQuoteType = typing.Literal["EQUITY", "MUTUALFUND"]
-
 Sector = typing.Literal["technology", "financial-services", "consumer-cyclical", "communication-services", "healthcare", "industrials", "consumer-defensive", "energy", "basic-materials", "real-estate", "utilities"]
-
-SortType = typing.Literal["ASC", "DESC"]
 
 StatementType = typing.Literal["income", "balance", "cashflow"]
 

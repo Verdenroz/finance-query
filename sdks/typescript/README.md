@@ -138,6 +138,7 @@ Requires Node 18+.
 - `getRecommendations` — `GET /v2/recommendations/{symbol}`: Get similar stock recommendations
 - `getRisk` — `GET /v2/risk/{symbol}`: Risk analytics
 - `getRiskFactors` — `GET /v2/filings/{symbol}/risk-factors`: Get risk factors extracted from SEC filings
+- `getScreenerFields` — `GET /v2/screeners/fields`: List the fields a custom screener accepts
 - `getScreeners` — `GET /v2/screeners/{screener}`: Get screener results
 - `getSector` — `GET /v2/sectors/{sector}`: Get sector data
 - `getSectorPe` — `GET /v2/sector-pe`: Get price/earnings ratios by sector

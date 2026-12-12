@@ -134,6 +134,7 @@ Those values win over the ambient environment; anything left out falls back to w
 - `get_recommendations` — `GET /v2/recommendations/{symbol}`: Get similar stock recommendations
 - `get_risk` — `GET /v2/risk/{symbol}`: Risk analytics
 - `get_risk_factors` — `GET /v2/filings/{symbol}/risk-factors`: Get risk factors extracted from SEC filings
+- `get_screener_fields` — `GET /v2/screeners/fields`: List the fields a custom screener accepts
 - `get_screeners` — `GET /v2/screeners/{screener}`: Get screener results
 - `get_sector` — `GET /v2/sectors/{sector}`: Get sector data
 - `get_sector_pe` — `GET /v2/sector-pe`: Get price/earnings ratios by sector
