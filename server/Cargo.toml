@@ -30,6 +30,7 @@ async-graphql-axum = "7"
 # Web framework
 axum = { version = "0.8.9", features = ["ws", "macros"] }
 tokio = { workspace = true, features = ["full"] }
+sha2 = "0.11"
 tower-http = { version = "0.6.11", features = ["fs", "trace", "cors", "timeout", "limit"] }
 
 # Reads the transport error behind `FinanceError::Http`

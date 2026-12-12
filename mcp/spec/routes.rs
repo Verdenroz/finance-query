@@ -860,7 +860,7 @@ fn route_mcp_get_treasury_auctions() {}
 )]
 fn route_mcp_get_crypto() {}
 
-/// Run a backtest of a prebuilt trading strategy against a symbol's historical data.
+/// Run a backtest of a prebuilt or custom JSON-spec trading strategy against a symbol's historical data.
 ///
 /// Implements `tools::FinanceTools::run_backtest`.
 #[cfg(feature = "backtesting")]

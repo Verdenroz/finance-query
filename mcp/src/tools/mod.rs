@@ -509,8 +509,11 @@ pub struct CryptoParams {
 pub struct RunBacktestParams {
     /// Stock ticker symbol (e.g., "AAPL")
     pub symbol: String,
-    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout
-    pub strategy: String,
+    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout. Give exactly one of `strategy` or `spec`
+    pub strategy: Option<String>,
+    /// Custom strategy as a JSON object; give exactly one of `strategy` or `spec`. Shape: {"name"?, "entry", "exit", "short"?: {"entry","exit"}, "regimeFilter"?, "warmup"?}. A condition is one-key object: {"and": [..]}, {"or": [..]}, {"not": c}, {"above"|"below"|"crossesAbove"|"crossesBelow": [ref, ref]}, {"stopLoss": 0.05}. A ref is a number, "close", or an indicator like {"sma": 20}, {"rsi": 14}. Strategy-specific parameters below are rejected with a spec. Full grammar: docs/library/backtesting.md, "Strategies from JSON"
+    #[schemars(with = "Option<serde_json::Map<String, serde_json::Value>>")]
+    pub spec: Option<serde_json::Value>,
     /// Candle interval: 1m|5m|15m|30m|1h|1d|1wk|1mo|3mo (default: 1d)
     pub interval: Option<String>,
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1y)
@@ -545,7 +548,7 @@ pub struct RunBacktestParams {
     pub slippage_rate: Option<f64>,
     /// Fraction of available capital used per trade (default: 1.0)
     pub position_size_fraction: Option<f64>,
-    /// Allow short selling (default: false)
+    /// Allow short selling (default: false, or true when a `spec` defines a `short` leg)
     pub allow_short: Option<bool>,
     /// Stop-loss as a fraction of entry price; auto-exit if loss exceeds this
     pub stop_loss_rate: Option<f64>,
@@ -1754,7 +1757,7 @@ impl FinanceTools {
 #[tool_router(router = backtest_tool_router)]
 impl FinanceTools {
     #[tool(
-        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
+        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) or a custom JSON strategy spec against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
     )]
     async fn run_backtest(
         &self,
@@ -2015,8 +2018,8 @@ mod param_tests {
 
     #[cfg(feature = "backtesting")]
     #[test]
-    fn run_backtest_params_requires_symbol_and_strategy() {
-        let err = serde_json::from_value::<RunBacktestParams>(json!({"symbol": "AAPL"}));
+    fn run_backtest_params_requires_a_symbol() {
+        let err = serde_json::from_value::<RunBacktestParams>(json!({"strategy": "sma_crossover"}));
         assert!(err.is_err());
     }
 
@@ -2028,7 +2031,8 @@ mod param_tests {
         }))
         .unwrap();
         assert_eq!(p.symbol, "AAPL");
-        assert_eq!(p.strategy, "sma_crossover");
+        assert_eq!(p.strategy.as_deref(), Some("sma_crossover"));
+        assert_eq!(p.spec, None);
         assert_eq!(p.interval, None);
         assert_eq!(p.range, None);
         assert_eq!(p.fast_period, None);

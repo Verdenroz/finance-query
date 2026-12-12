@@ -4505,13 +4505,16 @@ type PageInfo {
 
 type QueryRoot {
 	"""
-	Simulate `strategy` over `symbol`'s bars and report the resulting
+	Simulate a strategy over `symbol`'s bars and report the resulting
 	trades, equity curve and performance metrics.
+	
+	Give exactly one of `strategy` (a prebuilt strategy tuned by `params`)
+	or `spec` (a JSON strategy document, see the backtesting guide).
 	
 	`equityCurve` and `trades` paginate independently; both are ordered
 	oldest first.
 	"""
-	backtest(symbol: String!, strategy: GqlStrategy!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
+	backtest(symbol: String!, strategy: GqlStrategy, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
 	"""
 	Fetch data for a single ticker symbol.
 	"""

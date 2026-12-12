@@ -21,6 +21,7 @@ use axum::{
 };
 
 use futures_util::future::BoxFuture;
+use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::AppState;
 use query::QueryRoot;
@@ -81,10 +82,18 @@ async fn graphql_playground() -> impl IntoResponse {
     )
 }
 
+/// Largest request body `/graphql` reads, matching axum's default for the REST routes.
+const MAX_REQUEST_BODY: usize = 2 * 1024 * 1024;
+
 /// Build the `/graphql` sub-router. The `FinanceSchema` extension must already
 /// be present on the parent router (added in `create_app`).
 pub fn graphql_routes(schema: FinanceSchema) -> Router {
     Router::new()
-        .route("/graphql", post(graphql_handler).get(graphql_playground))
+        .route(
+            "/graphql",
+            post(graphql_handler)
+                .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY))
+                .get(graphql_playground),
+        )
         .route_service("/graphql/ws", GraphQLSubscription::new(schema))
 }

@@ -1356,8 +1356,12 @@ fn default_backtest_range() -> TimeRange {
 #[serde(rename_all = "camelCase")]
 pub struct BacktestRequest {
     /// Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,
-    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout
-    pub strategy: String,
+    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout.
+    /// Give exactly one of `strategy` or `spec`
+    pub strategy: Option<String>,
+    /// JSON strategy spec (entry/exit conditions over indicators); see the
+    /// backtesting guide. Give exactly one of `strategy` or `spec`
+    pub spec: Option<serde_json::Value>,
     /// Candle interval (default: 1d)
     #[serde(default = "default_backtest_interval")]
     pub interval: Interval,

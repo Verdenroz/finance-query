@@ -88,16 +88,20 @@ pub(crate) async fn run_backtest(
     Path(symbol): Path<String>,
     Json(body): Json<BacktestRequest>,
 ) -> Response {
-    let Some(gql_strategy) = strategy_to_gql(&body.strategy) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({
-                "error": format!("Unknown strategy '{}'", body.strategy),
-                "valid": ["sma_crossover", "rsi_reversal", "macd_signal",
-                          "bollinger_mean_reversion", "supertrend_follow", "donchian_breakout"],
-            })),
-        )
-            .into_response();
+    let gql_strategy = match body.strategy.as_deref().map(strategy_to_gql) {
+        Some(Some(variant)) => Some(variant),
+        Some(None) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "error": format!("Unknown strategy '{}'", body.strategy.as_deref().unwrap_or_default()),
+                    "valid": ["sma_crossover", "rsi_reversal", "macd_signal",
+                              "bollinger_mean_reversion", "supertrend_follow", "donchian_breakout"],
+                })),
+            )
+                .into_response();
+        }
+        None => None,
     };
 
     let selection = build_selection(&body);
@@ -105,13 +109,26 @@ pub(crate) async fn run_backtest(
     let gql_range = range_to_gql(body.range);
     let vars = async_graphql::Variables::from_json(serde_json::json!({
         "params": body.params,
+        "spec": body.spec,
     }));
+    let strategy_arg = gql_strategy
+        .map(|variant| format!("strategy: {variant}, "))
+        .unwrap_or_default();
     let query = format!(
-        "query Backtest($params: GqlBacktestParams!) {{ backtest(symbol: \"{}\", strategy: {gql_strategy}, interval: {gql_interval}, range: {gql_range}, params: $params) {selection} }}",
+        "query Backtest($params: GqlBacktestParams!, $spec: JSON) {{ backtest(symbol: \"{}\", {strategy_arg}spec: $spec, interval: {gql_interval}, range: {gql_range}, params: $params) {selection} }}",
         crate::graphql::fields::escape_gql_string(&symbol)
     );
 
-    info!("Backtesting {} with {}", symbol, body.strategy);
+    let label = body
+        .strategy
+        .as_deref()
+        .or_else(|| {
+            body.spec
+                .as_ref()
+                .map(|spec| spec.get("name").and_then(|n| n.as_str()).unwrap_or("spec"))
+        })
+        .unwrap_or("none");
+    info!("Backtesting {} with {}", symbol, label);
 
     let data = match execute_gql_rest(&schema, &query, vars).await {
         Ok(d) => d,
@@ -158,6 +175,14 @@ mod tests {
         assert_eq!(body.interval, finance_query::Interval::OneDay);
         assert_eq!(body.range, finance_query::TimeRange::OneYear);
         assert_eq!(body.params.fast_period, None);
+    }
+
+    #[test]
+    fn a_body_may_carry_a_spec_instead_of_a_strategy() {
+        let body: BacktestRequest =
+            serde_json::from_str(r#"{"spec":{"entry":{"above":["close",10]}}}"#).expect("parses");
+        assert!(body.strategy.is_none());
+        assert!(body.spec.is_some());
     }
 
     #[test]

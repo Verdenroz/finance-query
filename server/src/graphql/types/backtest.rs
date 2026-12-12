@@ -208,3 +208,23 @@ pub struct GqlBacktestParams {
     pub short_borrow_rate: Option<f64>,
     pub margin_interest_rate: Option<f64>,
 }
+
+impl GqlBacktestParams {
+    /// Wire names of the knobs only a prebuilt strategy reads that are set.
+    pub fn strategy_knobs(&self) -> Vec<&'static str> {
+        [
+            ("params.fastPeriod", self.fast_period.is_some()),
+            ("params.slowPeriod", self.slow_period.is_some()),
+            ("params.period", self.period.is_some()),
+            ("params.signalPeriod", self.signal_period.is_some()),
+            ("params.stdDev", self.std_dev.is_some()),
+            ("params.multiplier", self.multiplier.is_some()),
+            ("params.oversold", self.oversold.is_some()),
+            ("params.overbought", self.overbought.is_some()),
+            ("params.exitAtMiddle", self.exit_at_middle.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(name, set)| set.then_some(name))
+        .collect()
+    }
+}

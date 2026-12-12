@@ -2112,6 +2112,7 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
+ "sha2",
  "soothfast",
  "tokio",
  "tokio-stream",
