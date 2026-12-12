@@ -51,6 +51,7 @@ pub use prebuilt::{
 /// the engine tracks it once per bar and every trailing condition reads the same
 /// value instead of each keeping its own running scan.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PositionExtremes {
     /// Highest bar high since entry.
     pub high: f64,
@@ -97,6 +98,23 @@ impl PositionExtremes {
 
 /// Context passed to strategy on each candle.
 ///
+/// Read-only view of the engine's pre-computed indicator series, handed to
+/// [`Strategy::setup`].
+#[derive(Clone, Copy)]
+pub struct IndicatorSeries<'a>(&'a HashMap<String, Vec<Option<f64>>>);
+
+impl<'a> IndicatorSeries<'a> {
+    pub(crate) fn new(series: &'a HashMap<String, Vec<Option<f64>>>) -> Self {
+        Self(series)
+    }
+
+    /// Series stored under `key`, as produced by `Indicator::keys()` or a
+    /// custom series key.
+    pub fn get(&self, key: &str) -> Option<&'a Vec<Option<f64>>> {
+        self.0.get(key)
+    }
+}
+
 /// Provides access to historical data, current position, and pre-computed indicators.
 #[non_exhaustive]
 pub struct StrategyContext<'a> {
@@ -112,8 +130,7 @@ pub struct StrategyContext<'a> {
     /// Current portfolio equity
     pub equity: f64,
 
-    /// Pre-computed indicator values (keyed by indicator name)
-    pub indicators: &'a HashMap<String, Vec<Option<f64>>>,
+    pub(crate) indicators: &'a HashMap<String, Vec<Option<f64>>>,
 
     /// Price extremes since the open position was entered.
     ///
@@ -122,13 +139,10 @@ pub struct StrategyContext<'a> {
     /// conditions that need it fall back to scanning from the entry bar.
     pub extremes: Option<&'a PositionExtremes>,
 
-    /// Index override for [`indicator`](Self::indicator) /
-    /// [`indicator_prev`](Self::indicator_prev) lookups; `None` means `index`.
-    ///
-    /// [`htf()`](crate::refs::htf) keeps candles in base-bar index
-    /// space while its indicator map holds a per-bar `[prev, curr]` pair, so
-    /// indicator lookups address slot 1 while candle lookups keep `index`.
-    pub indicator_index: Option<usize>,
+    // Index override for indicator lookups; `None` means `index`. `htf()`
+    // keeps candles in base-bar index space while its indicator map holds a
+    // per-bar `[prev, curr]` pair, so lookups address slot 1.
+    pub(crate) indicator_index: Option<usize>,
 }
 
 impl<'a> StrategyContext<'a> {
@@ -377,7 +391,7 @@ pub trait Strategy: Send + Sync {
     /// simulation loop.  Strategies may cache references into the indicator
     /// map here to avoid per-bar HashMap lookups.  The default implementation
     /// does nothing; pre-built strategies override this for performance.
-    fn setup(&mut self, _indicators: &HashMap<String, Vec<Option<f64>>>) {}
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) {}
 
     /// Called on each candle to generate a signal.
     ///
@@ -421,7 +435,7 @@ impl Strategy for Box<dyn Strategy> {
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
         (**self).custom_indicators()
     }
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         (**self).setup(indicators)
     }
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {

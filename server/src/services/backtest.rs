@@ -393,7 +393,7 @@ mod tests {
             self.inner.required_indicators()
         }
 
-        fn setup(&mut self, indicators: &std::collections::HashMap<String, Vec<Option<f64>>>) {
+        fn setup(&mut self, indicators: finance_query::backtesting::IndicatorSeries<'_>) {
             self.started.lock().unwrap().send(()).unwrap();
             self.release.lock().unwrap().recv().unwrap();
             self.inner.setup(indicators);

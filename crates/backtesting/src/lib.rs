@@ -148,7 +148,7 @@ pub use signal::{
 pub use spec::{SpecLimits, StrategySpec};
 
 // Re-export strategy types
-pub use strategy::{PositionExtremes, Strategy, StrategyContext};
+pub use strategy::{IndicatorSeries, PositionExtremes, Strategy, StrategyContext};
 
 // Re-export strategy builder
 pub use strategy::StrategyBuilder;

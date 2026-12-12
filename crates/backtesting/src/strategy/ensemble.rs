@@ -20,7 +20,7 @@ use std::collections::HashSet;
 
 use finance_query_types::indicators::Indicator;
 
-use super::{Signal, Strategy, StrategyContext};
+use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
 use crate::condition::{HtfIndicatorSpec, dedup_indicators};
 use crate::indicator::SeriesSpec;
 use crate::signal::{SignalDirection, SignalStrength};
@@ -372,7 +372,7 @@ impl Strategy for EnsembleStrategy {
             .collect()
     }
 
-    fn setup(&mut self, indicators: &std::collections::HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         for (strategy, _) in &mut self.strategies {
             strategy.setup(indicators);
         }

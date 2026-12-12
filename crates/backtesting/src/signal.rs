@@ -184,6 +184,7 @@ impl OrderType {
 /// the order each subsequent bar until it fills or expires.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PendingOrder {
     /// The original signal returned by the strategy.
     pub signal: Signal,

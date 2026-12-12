@@ -88,7 +88,7 @@ impl BacktestConfig {
     /// remaining over-allocation.
     ///
     /// [`commission_fn`]: Self::commission_fn
-    pub fn calculate_position_size(&self, available_capital: f64, price: f64) -> f64 {
+    pub(crate) fn calculate_position_size(&self, available_capital: f64, price: f64) -> f64 {
         self.size_from_fraction(
             available_capital,
             price,
@@ -107,7 +107,7 @@ impl BacktestConfig {
     /// [`position_size_fraction`]: Self::position_size_fraction
     /// [`max_leverage`]: Self::max_leverage
     /// [`calculate_position_size`]: Self::calculate_position_size
-    pub fn calculate_position_size_with_context(
+    pub(crate) fn calculate_position_size_with_context(
         &self,
         available_capital: f64,
         price: f64,
@@ -158,7 +158,7 @@ impl BacktestConfig {
     /// closed trades, which no number of bars guarantees.
     ///
     /// [`position_size_fraction`]: Self::position_size_fraction
-    pub fn sizing_warmup(&self) -> usize {
+    pub(crate) fn sizing_warmup(&self) -> usize {
         match self.position_sizing {
             PositionSizing::Atr { atr_period, .. } => atr_period + 1,
             PositionSizing::VolatilityTarget { lookback, .. } => lookback + 1,

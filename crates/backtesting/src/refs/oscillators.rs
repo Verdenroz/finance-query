@@ -82,9 +82,9 @@ pub fn roc(period: usize) -> RocRef {
 /// Stochastic Oscillator configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct StochasticConfig {
-    pub k_period: usize,
-    pub k_slow: usize,
-    pub d_period: usize,
+    k_period: usize,
+    k_slow: usize,
+    d_period: usize,
 }
 
 impl StochasticConfig {
@@ -138,10 +138,10 @@ indicator_ref! {
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct StochasticRsiConfig {
-    pub rsi_period: usize,
-    pub stoch_period: usize,
-    pub k_period: usize,
-    pub d_period: usize,
+    rsi_period: usize,
+    stoch_period: usize,
+    k_period: usize,
+    d_period: usize,
 }
 
 impl StochasticRsiConfig {

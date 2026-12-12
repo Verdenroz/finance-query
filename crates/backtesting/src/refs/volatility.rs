@@ -29,9 +29,9 @@ pub fn true_range() -> TrueRangeRef {
 #[derive(Debug, Clone, Copy)]
 pub struct BollingerBandsConfig {
     /// SMA period
-    pub period: usize,
+    period: usize,
     /// Standard deviation multiplier
-    pub std_dev: f64,
+    std_dev: f64,
 }
 
 impl BollingerBandsConfig {
@@ -85,7 +85,7 @@ indicator_ref! {
 /// Donchian Channels configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct DonchianChannelsConfig {
-    pub period: usize,
+    period: usize,
 }
 
 impl DonchianChannelsConfig {
@@ -129,9 +129,9 @@ indicator_ref! {
 /// Keltner Channels configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct KeltnerChannelsConfig {
-    pub period: usize,
-    pub atr_period: usize,
-    pub multiplier: f64,
+    period: usize,
+    atr_period: usize,
+    multiplier: f64,
 }
 
 impl KeltnerChannelsConfig {

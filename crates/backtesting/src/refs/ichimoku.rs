@@ -6,11 +6,11 @@ use super::IndicatorRef;
 /// Ichimoku Cloud configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct IchimokuConfig {
-    pub conversion: usize,
-    pub base: usize,
-    pub span_b: usize,
-    pub lagging: usize,
-    pub displacement: usize,
+    conversion: usize,
+    base: usize,
+    span_b: usize,
+    lagging: usize,
+    displacement: usize,
 }
 
 impl IchimokuConfig {

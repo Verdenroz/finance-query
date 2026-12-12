@@ -30,7 +30,7 @@ use std::collections::HashMap;
 
 use finance_query_types::indicators::Indicator;
 
-use super::{Signal, Strategy, StrategyContext};
+use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
 use crate::signal::SignalStrength;
 
 // ── Per-key pointer cache ─────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ impl Strategy for SmaCrossover {
         ]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.fast_key) {
             self.fast_slot.set(v);
         }
@@ -250,7 +250,7 @@ impl Strategy for RsiReversal {
         vec![Indicator::rsi(self.period)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.rsi_key) {
             self.rsi_slot.set(v);
         }
@@ -386,7 +386,7 @@ impl Strategy for MacdSignal {
         vec![Indicator::macd(self.fast, self.slow, self.signal)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.line_key) {
             self.line_slot.set(v);
         }
@@ -522,7 +522,7 @@ impl Strategy for BollingerMeanReversion {
         vec![Indicator::bollinger_bands(self.period, self.std_dev)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.lower_key) {
             self.lower_slot.set(v);
         }
@@ -661,7 +661,7 @@ impl Strategy for SupertrendFollow {
         vec![Indicator::supertrend(self.period, self.multiplier)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.uptrend_key) {
             self.uptrend_slot.set(v);
         }
@@ -775,7 +775,7 @@ impl Strategy for DonchianBreakout {
         vec![Indicator::donchian_channels(self.period)]
     }
 
-    fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
         if let Some(v) = indicators.get(&self.upper_key) {
             self.upper_slot.set(v);
         }

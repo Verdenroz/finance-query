@@ -27,11 +27,11 @@ pub fn adx(period: usize) -> AdxRef {
 #[derive(Debug, Clone, Copy)]
 pub struct MacdConfig {
     /// Fast EMA period
-    pub fast: usize,
+    fast: usize,
     /// Slow EMA period
-    pub slow: usize,
+    slow: usize,
     /// Signal line period
-    pub signal: usize,
+    signal: usize,
 }
 
 impl MacdConfig {
@@ -85,8 +85,8 @@ indicator_ref! {
 /// SuperTrend configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct SupertrendConfig {
-    pub period: usize,
-    pub multiplier: f64,
+    period: usize,
+    multiplier: f64,
 }
 
 impl SupertrendConfig {
@@ -121,7 +121,7 @@ indicator_ref! {
 /// Aroon indicator configuration.
 #[derive(Debug, Clone, Copy)]
 pub struct AroonConfig {
-    pub period: usize,
+    period: usize,
 }
 
 impl AroonConfig {
@@ -152,14 +152,7 @@ indicator_ref! {
     AroonDownRef(period: usize) = aroon[1];
 }
 
-/// Parabolic SAR configuration.
-#[derive(Debug, Clone, Copy)]
-pub struct ParabolicSarConfig {
-    pub step: f64,
-    pub max: f64,
-}
-
-/// Create a Parabolic SAR configuration.
+/// Create a Parabolic SAR reference.
 #[inline]
 pub fn parabolic_sar(step: f64, max: f64) -> ParabolicSarRef {
     ParabolicSarRef::new(step, max)

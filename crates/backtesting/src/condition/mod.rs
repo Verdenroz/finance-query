@@ -50,6 +50,7 @@ pub(crate) fn dedup_indicators(indicators: Vec<Indicator>) -> Vec<Indicator> {
 /// Returned by [`Condition::htf_requirements`] and processed by the engine to build
 /// stretched arrays stored in `StrategyContext::indicators` under `htf_key`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct HtfIndicatorSpec {
     /// Target higher timeframe interval.
     pub interval: Interval,

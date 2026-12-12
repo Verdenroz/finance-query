@@ -100,15 +100,7 @@ pub fn mcginley_dynamic(period: usize) -> McginleyDynamicRef {
     McginleyDynamicRef::new(period)
 }
 
-/// ALMA (Arnaud Legoux Moving Average) configuration.
-#[derive(Debug, Clone, Copy)]
-pub struct AlmaConfig {
-    pub period: usize,
-    pub offset: f64,
-    pub sigma: f64,
-}
-
-/// Create an ALMA configuration.
+/// Create an ALMA reference.
 #[inline]
 pub fn alma(period: usize, offset: f64, sigma: f64) -> AlmaRef {
     AlmaRef::new(period, offset, sigma)
