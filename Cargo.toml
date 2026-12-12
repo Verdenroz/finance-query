@@ -240,35 +240,7 @@ bench-gate = ["risk", "backtesting", "translation", "fred", "coingecko", "sentim
 # Everything except `translation-offline`: docs.rs cannot afford the
 # CTranslate2 native build. The offline backend adds no public API beyond
 # `translation::preload`.
-features = [
-    "dataframe",
-    "indicators",
-    "backtesting",
-    "fred",
-    "coingecko",
-    "alphavantage",
-    "massive",
-    "fmp",
-    "risk",
-    "translation",
-    "sentiment",
-    "worldbank",
-    "fiscaldata",
-    "bls",
-    "frankfurter",
-    "binance",
-    "kraken",
-    "finra",
-    "openfigi",
-    "defillama",
-    "gdelt",
-    "cftc",
-    "nasdaq",
-    "wikipedia",
-    "secftd",
-    "housetrades",
-    "senatetrades",
-]
+features = ["full"]
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
