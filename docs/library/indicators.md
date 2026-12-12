@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
 
-Access 42 technical indicators and 20 candlestick patterns calculated from historical price data.
+Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 45 variants, and the summary reports 57 values, some of them composites such as MACD or Bollinger Bands.
 
 ## Enable Feature
 
@@ -40,9 +40,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Three Ways to Calculate Indicators
+## Four Ways to Calculate Indicators
 
-Finance Query has three ways to calculate indicators, each for a different use case:
+Finance Query has four ways to calculate indicators, each for a different use case:
 
 !!! tip "Decision Matrix"
 
@@ -50,6 +50,7 @@ Finance Query has three ways to calculate indicators, each for a different use c
     |----------|----------|----------------|-------------|---------|
     | Summary API | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
     | Chart Methods | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
+    | `Ticker::indicator` | One indicator of any kind, custom parameters | ✓ Yes | Automatic | ✗ No |
     | Direct Functions | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
 
 
@@ -100,6 +101,61 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+`Chart` has a method for `sma`, `ema`, `rsi`, `macd`, `bollinger_bands` and `atr`, plus `patterns`, the pivot, Heikin-Ashi, ZigZag and Fibonacci helpers, and `custom` for your own `CustomIndicator`. `sma` and `ema` return an error for a zero period. Any other indicator goes through `Ticker::indicator`.
+
+`Chart::custom` runs a `CustomIndicator` over the chart's candles. A single series comes back as `output.primary()`, and a multi-output indicator built with `IndicatorOutput::multi` exposes each series through `output.output("name")`:
+
+```rust no_run feature=indicators
+use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+use finance_query::{Interval, Ticker, TimeRange};
+
+struct HighLowRange;
+
+impl CustomIndicator for HighLowRange {
+    fn key(&self) -> String {
+        "high_low_range".to_string()
+    }
+
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let range = input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>();
+        Ok(range.into())
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
+    let output = chart.custom(&HighLowRange)?;
+    println!("{:?}", output.primary().and_then(|series| series.last()));
+    Ok(())
+}
+```
+
+### 4. A Single Indicator with `Ticker::indicator`
+
+`Ticker::indicator` computes one `Indicator` over a chart it fetches itself and returns an `IndicatorResult`. Build the `Indicator` with its constructor, such as `Indicator::sma(20)` or `Indicator::macd(12, 26, 9)`:
+
+```rust no_run feature=indicators
+use finance_query::indicators::{Indicator, IndicatorResult};
+use finance_query::{Interval, Ticker, TimeRange};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let result = ticker
+        .indicator(Indicator::macd(12, 26, 9), Interval::OneDay, TimeRange::ThreeMonths)
+        .await?;
+
+    if let IndicatorResult::Macd(macd) = result {
+        println!("{:?}", macd.histogram.last());
+    }
+    Ok(())
+}
+```
+
+The result is not cached; the underlying chart is.
 
 ### 3. Direct Indicator Functions
 
@@ -220,7 +276,7 @@ Direct indicator functions return these result types:
 
 ## Available Indicators
 
-All indicators return `Option<T>`, which is `None` when there is insufficient data to calculate.
+The summary reports each indicator as an `Option`, which is `None` when there is insufficient data to calculate. The direct functions, the chart methods and `Ticker::indicator` return a full series instead, with `None` in every slot before the indicator is defined.
 
 ### Moving Averages
 
@@ -297,6 +353,16 @@ Analyze volume patterns and accumulation/distribution.
 - `accumulation_distribution` - Accumulation/Distribution Line
 - `vwap` - Volume Weighted Average Price
 - `balance_of_power` - Balance of Power
+
+### Price Structure
+
+Support levels, swing points and transformed candles.
+
+- `pivot_points` - Classic pivot, resistance and support levels
+- `fibonacci_pivot_points` - Pivot points on Fibonacci ratios
+- `heikin_ashi` - The latest Heikin-Ashi candle
+- `zigzag_last_pivot` - The latest confirmed ZigZag swing point (5% reversal)
+- `fibonacci_retracement_50` - Fibonacci retracement levels over a 50-bar window
 
 ## Candlestick Patterns
 
@@ -680,8 +746,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Pattern match on `Option<T>` before using indicator values
     - Indicators need a minimum number of data points to calculate:
         - Most 14-period indicators need 14+ candles
-        - MACD needs ~26+ candles (slow EMA period)
-        - Ichimoku needs ~26+ candles
+        - MACD needs 35 candles (26 for the slow EMA, then 9 for the signal)
+        - Ichimoku needs 52 candles (the Senkou Span B period)
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
         - With insufficient data, the indicator returns `None`
@@ -707,11 +773,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        // Less efficient: Multiple calls recalculate all indicators
+        // Repeated calls hit the cache, but each one clones the whole summary
         let rsi_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
         if let Some(rsi) = rsi_result.rsi_14 { /* ... */ }
         let macd_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
-        // Still wastes CPU recalculating all indicators
         Ok(())
     }
     ```

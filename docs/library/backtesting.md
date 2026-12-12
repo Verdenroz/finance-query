@@ -162,7 +162,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Custom Strategies
 
-Build custom strategies with `StrategyBuilder`. Entry conditions are combined with AND; exit conditions with OR (any exit triggers):
+Build custom strategies with `StrategyBuilder`. `entry` and `exit` each take one condition; combine several with `and`, `or` and `not`:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::StrategyBuilder;
@@ -816,6 +816,8 @@ let strategy = StrategyBuilder::new("Smoothed Trend")
 
 `indicator()` builds a fresh value per call, so a `GridSearch` factory can construct `indicator(Smoothed { period })` from each candidate's parameters.
 
+An indicator with several lines returns `IndicatorOutput::multi([("upper", upper), ("lower", lower)])` instead of a single series. Pick a line with `CustomRef::output`, as in `indicator(Channel { period: 20 }).output("upper")`; a ref over a multi-output indicator without `output` is an error. `Chart::custom` runs the same indicator outside a backtest, see [Indicators](indicators.md).
+
 A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("smoothed_10")`.
 
 ### Combining References
@@ -877,7 +879,7 @@ let result = engine.run("SYNTH", &candles, spec.build().unwrap()).unwrap();
 assert!(result.metrics.total_trades > 0);
 ```
 
-Every node is a number, a string, or an object with one key that names the node. Field names are camelCase and unknown fields are rejected. The top level takes `name` (default `"Custom Strategy"`), `entry` and `exit` (required), `short` (`{"entry": ..., "exit": ...}`), `regimeFilter` and `warmup`.
+Every node is a number, a string, or an object with one key that names the node. Field names are camelCase and unknown fields are rejected. The top level takes `version` (optional, `1` is the only value), `name` (default `"Custom Strategy"`), `entry` and `exit` (required), `short` (`{"entry": ..., "exit": ...}`), `regimeFilter` and `warmup`.
 
 ### References
 
@@ -887,9 +889,9 @@ A number is a constant. A bare string is a reference without parameters. An obje
 |---|---|
 | Number | A constant, e.g. `30` |
 | Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
-| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginley`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
-| Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {wmaPeriod, longRoc, shortRoc}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
-| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollinger {period, stdDev}`, `keltner {period, multiplier, atrPeriod}`, `donchian {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `uptrend`. `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, lagging, displacement}` (defaults 9, 26, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
 | Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
 
 `macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
@@ -902,7 +904,7 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 |---|---|
 | `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
 | `{"between": {"ref": ref, "low": x, "high": y}}` | `low < value < high` |
-| `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x` |
+| `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x`; `tolerance` is required and not negative |
 | `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
 | `{"not": cond}` | Negation |
 | `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction |
@@ -918,7 +920,11 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 
 ### Over REST, GraphQL and MCP
 
-The REST endpoint, GraphQL and the MCP `run_backtest` tool take a spec in place of a prebuilt strategy id. Give exactly one of `strategy` or `spec`; both or neither is a 400 (MCP: invalid params). An invalid spec is a 400 whose message carries the failing path and reason. The server always applies `SpecLimits::default()`, and a request body over 2 MiB is refused before parsing, on `POST /v2/backtest/{symbol}` and `POST /graphql` alike. Prebuilt-strategy parameters (`params.fastPeriod`, `params.period`, `params.exitAtMiddle` and the like; `fast_period` and so on in MCP) are rejected alongside a spec, and the error names them; the config knobs (`initialCapital`, `commissionRate`, `stopLossRate` and so on) apply as usual. A spec with a `short` leg turns `allowShort` on unless the request sets it. The response is the same shape as for a prebuilt strategy, with `strategyName` set to the spec's `name`.
+The REST endpoint, GraphQL and the MCP `run_backtest` tool take a spec in place of a prebuilt strategy. Give exactly one of `strategy` or `spec`; both or neither is a 400 (MCP: invalid params). An invalid spec is a 400 whose message carries the failing path and reason. The server always applies `SpecLimits::default()`, and a request body over 2 MiB is refused before parsing, on `POST /v2/backtest/{symbol}` and `POST /graphql` alike.
+
+A prebuilt strategy is `strategy: {"id": ..., "params": {...}}`, where `params` holds the strategy's own knobs (`fastPeriod`, `period`, `exitAtMiddle` and the like). Execution settings (`initialCapital`, `commissionRate`, `stopLossRate` and so on) live in a separate `config` object that applies to both kinds. The MCP tool keeps flat arguments (`strategy`, `fast_period`, `initial_capital` and so on), and strategy knobs sent alongside a `spec` are rejected there with an error that names them. A spec with a `short` leg turns `allowShort` on unless the request sets it.
+
+The response has the same fields as for a prebuilt strategy, with `strategyName` set to the spec's `name`. The MCP tool also returns `openPosition`, which the REST and GraphQL results do not carry.
 
 ```bash
 curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
@@ -929,11 +935,20 @@ curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json'
     "entry": {"crossesAbove": ["close", {"sma": 20}]},
     "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
   },
-  "params": {"initialCapital": 25000}
+  "config": {"initialCapital": 25000}
 }'
 ```
 
-GraphQL takes the same document as the `spec: JSON` argument of `backtest`, with `strategy` left out:
+A prebuilt strategy over REST:
+
+```bash
+curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
+  "strategy": {"id": "sma_crossover", "params": {"fastPeriod": 5, "slowPeriod": 30}},
+  "config": {"commissionRate": 0.001}
+}'
+```
+
+GraphQL takes the same spec document as the `spec: JSON` argument of `backtest`, with `strategy` left out:
 
 ```graphql
 query($spec: JSON) {
@@ -1379,35 +1394,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Available Indicators
 
-Strategy conditions can reference these indicator families (the full library of 42 indicators is documented in [Indicators](indicators.md)):
+Strategy conditions can reference these indicator families (the full library of 45 `Indicator` variants is documented in [Indicators](indicators.md)):
 
 Moving Averages:
-`sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley`
+`sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
 
 Oscillators:
-`rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
+`rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
 Trend:
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `bull_power`, `bear_power`, `elder_bull_power`, `elder_bear_power`
 
 Volatility:
-`atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
+`atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
 
 Volume:
-`obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+`obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`, `relative_volume`
 
 ## Available Conditions
 
 Comparisons:
 
-- `above(threshold)` - Value above threshold
-- `below(threshold)` - Value below threshold
-- `crosses_above(threshold)` - Crosses from below to above
-- `crosses_below(threshold)` - Crosses from above to below
-- `above(indicator)` - Value above another indicator
-- `crosses_above(indicator)` - Crosses above another indicator
+- `above(other)` - Value above a threshold or another reference
+- `below(other)` - Value below a threshold or another reference
+- `crosses_above(other)` - Crosses from below to above a threshold or reference
+- `crosses_below(other)` - Crosses from above to below a threshold or reference
 - `between(lower, upper)` - Value between two thresholds
-- `equals(value)` - Value equals threshold
+- `equals(value, tolerance)` - Value within `tolerance` of `value`
 
 Composites:
 
@@ -1518,6 +1531,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `total_return`, `annualized_return` | fraction |
 | `avg_trade_return`, `avg_win_return`, `avg_loss_return` | fraction |
 | `Trade::net_return` | fraction |
+| `price_change_rate()`, `gap_rate()` | fraction |
 | `BenchmarkMetrics::benchmark_return`, `buy_and_hold_return`, `jensens_alpha`, `tracking_error` | fraction |
 | `max_drawdown`, `EquityPoint::drawdown` | fraction |
 | `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
@@ -1621,7 +1635,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next Steps
 
-- [Technical Indicators](indicators.md) - Complete reference for all 42 available indicators
+- [Technical Indicators](indicators.md) - Complete reference for all 45 `Indicator` variants
 - [Ticker API](ticker.md) - Fetch historical data and run single-symbol backtests
 - [Batch Tickers](tickers.md) - Portfolio backtesting across multiple symbols
 - [Risk Analytics](risk.md) - Standalone VaR, Sharpe, and drawdown metrics

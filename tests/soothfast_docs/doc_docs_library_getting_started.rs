@@ -122,7 +122,7 @@ fn doc_block_line_188() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // 42 indicators: RSI, MACD, Bollinger Bands, etc.
+        // 57 indicator values: RSI, MACD, Bollinger Bands, etc.
         let ticker = Ticker::new("AAPL").await?;
         let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
