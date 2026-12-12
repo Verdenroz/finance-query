@@ -5,7 +5,7 @@
 
 Subscribe to live price updates via WebSocket. The streaming API uses a Flow-like `Stream` interface compatible with Rust's `futures` ecosystem.
 
-## Quick Start
+## Quick start
 
 ```rust no_run covers=finance_query::streaming::PriceUpdate
 use finance_query::streaming::PriceStream;
@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Subscribing
 
-### Simple Subscribe
+### Simple subscribe
 
 ```rust no_run
 use finance_query::streaming::PriceStream;
@@ -55,7 +55,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Builder Pattern
+### Builder pattern
 
 ```rust no_run
 use finance_query::streaming::PriceStreamBuilder;
@@ -72,7 +72,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Dynamic Subscriptions
+## Dynamic subscriptions
 
 Add or remove symbols after the stream is created:
 
@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Multiple Consumers
+## Multiple consumers
 
 Use `resubscribe()` to create additional receivers sharing the same WebSocket connection:
 
@@ -123,7 +123,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## PriceUpdate Fields
+## PriceUpdate fields
 
 Each update yielded by the stream contains:
 
@@ -149,7 +149,7 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-## Filtering Updates
+## Filtering updates
 
 ```rust no_run
 use finance_query::streaming::{MarketHoursType, PriceStream};
@@ -182,7 +182,7 @@ Every stream yields `Result` items. Problems the stream recovers from by itself 
 
 A stream ended by `close()` ends without an error. A consumer that falls more than the channel capacity behind skips the updates it missed rather than failing.
 
-## Closing the Stream
+## Closing the stream
 
 ```rust no_run
 use finance_query::streaming::PriceStream;
@@ -204,7 +204,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Updates are sent during pre-market, regular, and post-market sessions.
     - Not all fields are populated for every update, because Yahoo only sends changed values.
 
-## News Streaming
+## News streaming
 
 <!-- soothfast:bind finance_query::streaming::NewsStream -->
 `NewsStream` gives RSS/Atom feeds (see [Feeds](feeds.md)) the same `Stream` interface as `PriceStream`. Since RSS/Atom has no server push, it polls the configured sources on an interval instead of holding a WebSocket connection. It yields an initial batch of entries on subscribe, then only newly seen ones (deduplicated by URL) on each subsequent poll.
@@ -228,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Custom Poll Interval
+### Custom poll interval
 
 Building a stream never blocks on the network by itself (the poll loop runs in
 the background), so this example runs as a real test:
@@ -254,7 +254,7 @@ async fn main() {
 
 The default poll interval is 5 minutes.
 
-### Dynamic Sources and Multiple Consumers
+### Dynamic sources and multiple consumers
 
 `add_sources`, `remove_sources`, `resubscribe`, and `close` work the same way as on `PriceStream`:
 
@@ -317,7 +317,7 @@ If you already own a stream, `AlertEvaluator` applies the same rules to one tick
 
 <!-- /soothfast:bind -->
 
-## Order Book Streaming
+## Order book streaming
 
 `DepthStream` pushes level-2 order-book depth: the full ladder of price levels on each side, where `PriceUpdate` carries only the top of book. It is backed by Massive's crypto level-2 feed, so pairs are crypto pairs such as `"BTC-USD"`. It needs the `massive` feature and `MASSIVE_API_KEY` in the environment.
 
@@ -353,7 +353,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Each `BookLevel` has a `price` and the total `size` resting at it. `best_bid`, `best_ask`, `spread`, `mid` and `depth` read the top of book and the total size per side.
 
-## Trade Streaming
+## Trade streaming
 
 `TradeStream` pushes every executed trade print for the symbols you subscribe to, where `PriceStream` coalesces activity into a last-price tick. Use it for execution-quality and microstructure work. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
@@ -390,7 +390,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-## Options Chain Streaming
+## Options chain streaming
 
 `OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
@@ -435,7 +435,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-## Economic Series Streaming
+## Economic series streaming
 
 `EconomicStream` polls FRED series on an interval (15 minutes by default) and yields a `SeriesUpdate` only when a series' latest observation is new or revised. Macro data has no push transport, so this is a poll loop. It needs the `fred` feature and [`fred::init`](providers/fred.md).
 
@@ -470,7 +470,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-## Next Steps
+## Next steps
 
 - [Ticker API](ticker.md) - Fetch snapshot quotes and historical data for the same symbols
 - [Feeds](feeds.md) - The one-shot `fetch`/`fetch_all` API that `NewsStream` polls under the hood

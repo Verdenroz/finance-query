@@ -61,7 +61,7 @@ CoinGecko-style coin ids are recognised for about 25 majors so a route swap betw
 !!! warning "USD means USDT"
     Binance spot lists no USD markets: dollar pairs are quoted in the USDT stablecoin, so `"usd"` is mapped to `USDT`. That is what callers mean in practice, but USDT is not the US dollar and can trade off its peg.
 
-## Response Notes
+## Response notes
 
 <!-- soothfast:bind finance_query::CryptoQuote -->
 `CryptoQuote`:
@@ -83,11 +83,11 @@ Every library interval maps to a Binance kline code except `ThreeMonths`, which 
 
 Binance caps a single kline response at 1000 candles. Longer windows are walked forward automatically, up to 10 requests (10,000 candles) per chart, which is enough for five years of daily or a year of hourly data.
 
-## Rate Limits
+## Rate limits
 
 Binance meters by request weight (6000 per minute per IP); the endpoints used here are weight 1 to 2. The client paces at 10 requests/second, well inside that. A `429` or a `418` (Binance's "you ignored a 429" ban) surfaces as [`FinanceError::RateLimited`](../error-handling.md).
 
-## Next Steps
+## Next steps
 
 - [Kraken](kraken.md): the US-accessible sibling
 - [CoinGecko](coingecko.md): aggregated market caps and supply

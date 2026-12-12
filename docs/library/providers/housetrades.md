@@ -7,7 +7,7 @@
 
 The STOCK Act of 2012 requires members of Congress to disclose trades over $1,000 within 45 days via a Periodic Transaction Report (PTR). The House Clerk publishes these free of charge and without credentials at `disclosures-clerk.house.gov`. This adapter reads directly from that primary source, with no third-party aggregator or API key.
 
-Senate PTRs are a separate adapter, [`senatetrades`](senatetrades.md): `efdsearch.senate.gov` renders everything client-side behind Akamai bot protection, so it needs a real browser rather than a plain HTTP client. `Provider::CongressTrades` merges both when the corresponding features are compiled in; see [Providers Overview](index.md).
+Senate PTRs are a separate adapter, [`senatetrades`](senatetrades.md): `efdsearch.senate.gov` renders everything client-side behind Akamai bot protection, so it needs a real browser rather than a plain HTTP client. `Provider::CongressTrades` merges both when the corresponding features are compiled in; see [Providers overview](index.md).
 
 ## Setup
 
@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 With only `housetrades` compiled in, `Provider::CongressTrades` serves House rows exclusively, and every `CongressionalTrade.office` reads `"House"`. Enable `senatetrades` alongside it to merge in Senate rows too.
 
-## How Symbol Lookup Works
+## How symbol lookup works
 
 There is no per-symbol or per-filing-type query endpoint on `disclosures-clerk.house.gov`; every individual disclosure is its own PDF. A symbol lookup works by:
 
@@ -58,7 +58,7 @@ There is no per-symbol or per-filing-type query endpoint on `disclosures-clerk.h
 <!-- soothfast:claim finance_query::parse_house_ptr.perfcnt.instructions < 13000000 -->
 Extracting the transaction lines from one encrypted filing PDF takes under 13 million CPU instructions.
 
-## What the Fields Mean
+## What the fields mean
 
 <!-- soothfast:bind finance_query::CongressionalTrade -->
 | `CongressionalTrade` field | Source |
@@ -74,12 +74,12 @@ Extracting the transaction lines from one encrypted filing PDF takes under 13 mi
 | `link` | Direct URL to the source PDF |
 <!-- /soothfast:bind -->
 
-## Rate Limits
+## Rate limits
 
 The House Clerk site publishes no documented rate limit. The client self-paces at 5 requests/second just to keep a symbol lookup's burst of PDF fetches polite.
 
-## Next Steps
+## Next steps
 
 - [Senate PTR](senatetrades.md): the Senate-side counterpart
 - [Filings](../filings.md): `Filings::congressional_trades()`
-- [Providers Overview](index.md): routing and fallback
+- [Providers overview](index.md): routing and fallback

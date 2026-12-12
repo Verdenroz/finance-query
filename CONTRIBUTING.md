@@ -2,29 +2,29 @@
 
 This document covers how to report issues, set up a development environment, and submit changes to FinanceQuery.
 
-## Table of Contents
+## Table of contents
 
-- [Code of Conduct](#code-of-conduct)
-- [Reporting Bugs](#reporting-bugs)
-- [Reporting Security Vulnerabilities](#reporting-security-vulnerabilities)
-- [Suggesting Features](#suggesting-features)
-- [Development Setup](#development-setup)
-- [Building and Testing](#building-and-testing)
-- [Design Principles](#design-principles)
-- [Code Style](#code-style)
-- [Submitting a Pull Request](#submitting-a-pull-request)
-- [Commit Message Format](#commit-message-format)
-- [Release Process](#release-process)
+- [Code of conduct](#code-of-conduct)
+- [Reporting bugs](#reporting-bugs)
+- [Reporting security vulnerabilities](#reporting-security-vulnerabilities)
+- [Suggesting features](#suggesting-features)
+- [Development setup](#development-setup)
+- [Building and testing](#building-and-testing)
+- [Design principles](#design-principles)
+- [Code style](#code-style)
+- [Submitting a pull request](#submitting-a-pull-request)
+- [Commit message format](#commit-message-format)
+- [Release process](#release-process)
 
 ---
 
-## Code of Conduct
+## Code of conduct
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating you agree to abide by its terms. Report violations to harveytseng2@gmail.com.
 
 ---
 
-## Reporting Bugs
+## Reporting bugs
 
 Before filing a bug, search [existing issues](https://github.com/Verdenroz/finance-query/issues) to avoid duplicates.
 
@@ -38,13 +38,13 @@ Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose)
 
 ---
 
-## Reporting Security Vulnerabilities
+## Reporting security vulnerabilities
 
-**Do not open a public issue for security vulnerabilities.** See [SECURITY.md](SECURITY.md) for the private disclosure process.
+Do not open a public issue for security vulnerabilities. See [SECURITY.md](SECURITY.md) for the private disclosure process.
 
 ---
 
-## Suggesting Features
+## Suggesting features
 
 Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose) with the `enhancement` label. Describe:
 
@@ -52,11 +52,11 @@ Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose)
 - Your proposed solution and any alternatives you considered.
 - Whether you are willing to implement it (helps prioritize).
 
-For large changes (new providers, new public API surface, architectural shifts), open an issue for discussion before writing code. This avoids wasted effort if the direction does not fit the project.
+For large changes (new providers, new public API surface, architectural shifts), open an issue for discussion before writing code. That avoids wasted effort if the direction does not fit the project.
 
 ---
 
-## Development Setup
+## Development setup
 
 Prerequisites:
 
@@ -86,7 +86,7 @@ Yahoo Finance and CoinGecko require no keys.
 
 ---
 
-## Building and Testing
+## Building and testing
 
 ```bash
 make help              # list all available targets
@@ -122,9 +122,9 @@ All tests must pass before a PR is merged.
 
 ---
 
-## Design Principles
+## Design principles
 
-Developer experience and maintainability are the two goals every change is weighed against. When they conflict, these rules decide, in order:
+Every change is weighed on developer experience and maintainability. When they conflict, these rules decide, in order:
 
 1. The user-facing API comes first. Users depend on `finance-query` alone. Paths, feature flags and behavior stay stable within a major version, and internal crates are never part of the public surface.
 2. Everyday changes stay simple. Adding a field, a provider, or a feature should touch as few files as it does today. A change that makes this harder needs a measured benefit to justify it.
@@ -132,7 +132,7 @@ Developer experience and maintainability are the two goals every change is weigh
 
 ---
 
-## Code Style
+## Code style
 
 - Run `cargo fmt --all` before committing. CI enforces formatting.
 - Run `cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings`. All warnings are errors in CI. The `prek` pre-push hook runs a narrower `cargo clippy --workspace` with no features, so passing it does not mean CI passes.
@@ -143,7 +143,7 @@ Developer experience and maintainability are the two goals every change is weigh
 
 ---
 
-## Submitting a Pull Request
+## Submitting a pull request
 
 1. Fork the repository and create a branch from `master`:
    ```bash
@@ -161,12 +161,12 @@ For the `finance-query` library, breaking API changes require a semver major bum
 
 ---
 
-## Commit Message Format
+## Commit message format
 
 ```
 <type>: <short description>
 
-<optional body — explain the why, not the what>
+<optional body: the why, not the what>
 ```
 
 Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`, `security`
@@ -180,7 +180,7 @@ security: pin GitHub Actions to commit SHAs
 
 ---
 
-## Release Process
+## Release process
 
 Releases are managed by the project maintainer. If you believe a bug fix warrants a release, comment on the relevant issue.
 
