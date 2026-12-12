@@ -121,7 +121,7 @@ where
 ///     fn compute(&self, input: &IndicatorInput<'_>) -> Result<IndicatorOutput> { /* ... */ }
 /// }
 ///
-/// let above_kama = price().above_ref(indicator(Kama { period: 10 }));
+/// let above_kama = price().above(indicator(Kama { period: 10 }));
 /// ```
 pub fn indicator(indicator: impl CustomIndicator) -> CustomRef {
     CustomRef {
@@ -161,12 +161,12 @@ mod tests {
         let engine = BacktestEngine::new(BacktestConfig::default());
 
         let builtin = StrategyBuilder::new("builtin")
-            .entry(price().crosses_above_ref(sma(20)))
-            .exit(price().crosses_below_ref(sma(20)))
+            .entry(price().crosses_above(sma(20)))
+            .exit(price().crosses_below(sma(20)))
             .build();
         let custom = StrategyBuilder::new("custom")
-            .entry(price().crosses_above_ref(closure_sma("my_sma", 20)))
-            .exit(price().crosses_below_ref(closure_sma("my_sma", 20)))
+            .entry(price().crosses_above(closure_sma("my_sma", 20)))
+            .exit(price().crosses_below(closure_sma("my_sma", 20)))
             .build();
 
         let expected = engine.run("TEST", &candles, builtin).unwrap();
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn conditions_forward_custom_series() {
         let cond = closure_sma("fast", 5)
-            .crosses_above_ref(closure_sma("slow", 10))
+            .crosses_above(closure_sma("slow", 10))
             .and(closure_sma("gate", 3).above(0.0).not());
 
         let keys: Vec<String> = cond

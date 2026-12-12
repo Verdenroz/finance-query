@@ -253,8 +253,8 @@ mod tests {
 
         let ich = ichimoku_custom(9, 26, 52, lagging, 26);
         let strategy = StrategyBuilder::new("Chikou Cross")
-            .entry(price().above_ref(ich.lagging_span()))
-            .exit(price().below_ref(ich.lagging_span()))
+            .entry(price().above(ich.lagging_span()))
+            .exit(price().below(ich.lagging_span()))
             .warmup(lagging + 1)
             .build();
 

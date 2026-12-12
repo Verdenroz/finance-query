@@ -49,10 +49,10 @@
 //! // Enter only when daily EMA10 crosses EMA30 AND weekly price > SMA20
 //! let strategy = StrategyBuilder::new("MTF Confirmation")
 //!     .entry(
-//!         ema(10).crosses_above_ref(ema(30))
-//!             .and(htf(Interval::OneWeek, price().above_ref(sma(20))))
+//!         ema(10).crosses_above(ema(30))
+//!             .and(htf(Interval::OneWeek, price().above(sma(20))))
 //!     )
-//!     .exit(ema(10).crosses_below_ref(ema(30)))
+//!     .exit(ema(10).crosses_below(ema(30)))
 //!     .build();
 //! ```
 //!
@@ -62,7 +62,7 @@
 //! use finance_query::backtesting::refs::*;
 //! use finance_query::{Interval, Region};
 //!
-//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 //! ```
 //!
 //! [`StrategyBuilder`]: crate::strategy::StrategyBuilder
@@ -305,8 +305,8 @@ impl<C: Condition> HtfCondition<C> {
 /// use finance_query::Interval;
 ///
 /// // Entry only when weekly price is above its 20-bar SMA
-/// let weekly_uptrend = htf(Interval::OneWeek, price().above_ref(sma(20)));
-/// let entry = ema(10).crosses_above_ref(ema(30)).and(weekly_uptrend);
+/// let weekly_uptrend = htf(Interval::OneWeek, price().above(sma(20)));
+/// let entry = ema(10).crosses_above(ema(30)).and(weekly_uptrend);
 /// ```
 pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, 0)
@@ -331,7 +331,7 @@ pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
 /// use finance_query::backtesting::refs::*;
 /// use finance_query::{Interval, Region};
 ///
-/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 /// ```
 pub fn htf_region<C: Condition>(interval: Interval, region: Region, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, region.utc_offset_secs())
@@ -391,8 +391,8 @@ mod tests {
             .unwrap();
 
         let strategy = StrategyBuilder::new("HTF Characterization")
-            .entry(htf(Interval::OneWeek, price().above_ref(sma(3))))
-            .exit(htf(Interval::OneWeek, price().below_ref(sma(3))))
+            .entry(htf(Interval::OneWeek, price().above(sma(3))))
+            .exit(htf(Interval::OneWeek, price().below(sma(3))))
             .build();
 
         let result = BacktestEngine::new(config)
@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn test_precomputed_keys_match_htf_requirements() {
-        let cond = htf(Interval::OneWeek, price().above_ref(sma(20)));
+        let cond = htf(Interval::OneWeek, price().above(sma(20)));
         let specs = cond.htf_requirements();
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].base_key, "sma_20");

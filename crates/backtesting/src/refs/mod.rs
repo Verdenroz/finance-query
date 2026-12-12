@@ -16,7 +16,7 @@
 //! let overbought = rsi_ref.above(70.0);
 //!
 //! // Compose conditions
-//! let entry = rsi(14).crosses_below(30.0).and(price().above_ref(sma(200)));
+//! let entry = rsi(14).crosses_below(30.0).and(price().above(sma(200)));
 //! ```
 
 /// Declares a reference to one output of a built-in indicator. The key comes
@@ -179,108 +179,66 @@ pub trait IndicatorRef: Clone + Send + Sync + 'static {
 /// let cond3 = rsi(14).crosses_above(30.0);
 /// let cond4 = rsi(14).crosses_below(70.0);
 /// let cond5 = rsi(14).between(30.0, 70.0);
-/// let cond6 = sma(10).above_ref(sma(20));
-/// let cond7 = sma(10).crosses_above_ref(sma(20));
+/// let cond6 = sma(10).above(sma(20));
+/// let cond7 = sma(10).crosses_above(sma(20));
 /// ```
 pub trait IndicatorRefExt: IndicatorRef + Sized {
-    /// Create a condition that checks if this indicator is above a threshold.
+    /// Create a condition that checks if this indicator is above another
+    /// reference or an `f64` threshold.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let overbought = rsi(14).above(70.0);
+    /// let uptrend = price().above(sma(200));
     /// ```
-    fn above(self, threshold: f64) -> super::condition::Above<Self> {
-        super::condition::Above::new(self, threshold)
+    fn above<O: IntoRef>(self, other: O) -> super::condition::Above<Self, O::Ref> {
+        super::condition::Above::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator is above another indicator.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let uptrend = price().above_ref(sma(200));
-    /// ```
-    fn above_ref<R: IndicatorRef>(self, other: R) -> super::condition::AboveRef<Self, R> {
-        super::condition::AboveRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator is below a threshold.
+    /// Create a condition that checks if this indicator is below another
+    /// reference or an `f64` threshold.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let oversold = rsi(14).below(30.0);
+    /// let downtrend = price().below(sma(200));
     /// ```
-    fn below(self, threshold: f64) -> super::condition::Below<Self> {
-        super::condition::Below::new(self, threshold)
+    fn below<O: IntoRef>(self, other: O) -> super::condition::Below<Self, O::Ref> {
+        super::condition::Below::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator is below another indicator.
+    /// Create a condition that checks if this indicator crosses above another
+    /// reference or an `f64` threshold.
     ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let downtrend = price().below_ref(sma(200));
-    /// ```
-    fn below_ref<R: IndicatorRef>(self, other: R) -> super::condition::BelowRef<Self, R> {
-        super::condition::BelowRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator crosses above a threshold.
-    ///
-    /// A crossover occurs when the previous value was at or below the threshold
-    /// and the current value is above it.
+    /// A crossover occurs when the previous value was at or below the other
+    /// side and the current value is above it.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let rsi_exit_oversold = rsi(14).crosses_above(30.0);
+    /// let golden_cross = sma(50).crosses_above(sma(200));
     /// ```
-    fn crosses_above(self, threshold: f64) -> super::condition::CrossesAbove<Self> {
-        super::condition::CrossesAbove::new(self, threshold)
+    fn crosses_above<O: IntoRef>(self, other: O) -> super::condition::CrossesAbove<Self, O::Ref> {
+        super::condition::CrossesAbove::new(self, other)
     }
 
-    /// Create a condition that checks if this indicator crosses above another indicator.
+    /// Create a condition that checks if this indicator crosses below another
+    /// reference or an `f64` threshold.
     ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let golden_cross = sma(50).crosses_above_ref(sma(200));
-    /// ```
-    fn crosses_above_ref<R: IndicatorRef>(
-        self,
-        other: R,
-    ) -> super::condition::CrossesAboveRef<Self, R> {
-        super::condition::CrossesAboveRef::new(self, other)
-    }
-
-    /// Create a condition that checks if this indicator crosses below a threshold.
-    ///
-    /// A crossover occurs when the previous value was at or above the threshold
-    /// and the current value is below it.
+    /// A crossover occurs when the previous value was at or above the other
+    /// side and the current value is below it.
     ///
     /// # Example
     ///
     /// ```ignore
     /// let rsi_enter_overbought = rsi(14).crosses_below(70.0);
+    /// let death_cross = sma(50).crosses_below(sma(200));
     /// ```
-    fn crosses_below(self, threshold: f64) -> super::condition::CrossesBelow<Self> {
-        super::condition::CrossesBelow::new(self, threshold)
-    }
-
-    /// Create a condition that checks if this indicator crosses below another indicator.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let death_cross = sma(50).crosses_below_ref(sma(200));
-    /// ```
-    fn crosses_below_ref<R: IndicatorRef>(
-        self,
-        other: R,
-    ) -> super::condition::CrossesBelowRef<Self, R> {
-        super::condition::CrossesBelowRef::new(self, other)
+    fn crosses_below<O: IntoRef>(self, other: O) -> super::condition::CrossesBelow<Self, O::Ref> {
+        super::condition::CrossesBelow::new(self, other)
     }
 
     /// Create a condition that checks if this indicator is between two thresholds.
@@ -369,7 +327,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let rising = sma(20).above_ref(sma(20).lag(5));
+    /// let rising = sma(20).above(sma(20).lag(5));
     /// ```
     fn lag(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Lag, n)
@@ -380,7 +338,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let breakout = close().above_ref(close().lag(1).highest(20));
+    /// let breakout = close().above(close().lag(1).highest(20));
     /// ```
     fn highest(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Highest, n)
@@ -391,7 +349,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
     /// # Example
     ///
     /// ```ignore
-    /// let breakdown = close().below_ref(close().lag(1).lowest(20));
+    /// let breakdown = close().below(close().lag(1).lowest(20));
     /// ```
     fn lowest(self, n: usize) -> Derived<Self> {
         Derived::new(self, WindowKind::Lowest, n)

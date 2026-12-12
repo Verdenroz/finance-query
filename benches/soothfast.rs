@@ -904,8 +904,8 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
         .entry(
             ref_rsi(14)
                 .below(50.0)
-                .and(ref_sma(50).above_ref(ref_sma(200)))
-                .and(ref_ema(20).above_ref(ref_sma(50)))
+                .and(ref_sma(50).above(ref_sma(200)))
+                .and(ref_ema(20).above(ref_sma(50)))
                 .and(ref_atr(14).above(1.0))
                 .and(m.line().above(0.0)),
         )
@@ -1288,9 +1288,9 @@ fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
 fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
     let strategy = StrategyBuilder::new("regime")
-        .regime_filter(ref_sma(50).above_ref(ref_sma(200)))
-        .entry(ref_ema(10).crosses_above_ref(ref_ema(30)))
-        .exit(ref_ema(10).crosses_below_ref(ref_ema(30)))
+        .regime_filter(ref_sma(50).above(ref_sma(200)))
+        .entry(ref_ema(10).crosses_above(ref_ema(30)))
+        .exit(ref_ema(10).crosses_below(ref_ema(30)))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
@@ -1317,9 +1317,9 @@ fn bt_custom_indicator(input: &(BacktestConfig, Vec<Candle>)) {
             .collect()
     });
     let strategy = StrategyBuilder::new("custom")
-        .regime_filter(close().below_ref(smooth.clone().highest(20)))
-        .entry(close().above_ref(smooth.clone()))
-        .exit(close().below_ref(smooth))
+        .regime_filter(close().below(smooth.clone().highest(20)))
+        .entry(close().above(smooth.clone()))
+        .exit(close().below(smooth))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();

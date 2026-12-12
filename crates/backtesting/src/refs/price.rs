@@ -15,7 +15,7 @@ use crate::strategy::StrategyContext;
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
 ///
-/// let close_above_sma = close().above_ref(sma(200));
+/// let close_above_sma = close().above(sma(200));
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct ClosePrice;
@@ -420,8 +420,8 @@ impl IndicatorRef for IsBearish {
 /// ```ignore
 /// use finance_query::backtesting::refs::*;
 ///
-/// let above_sma = price().above_ref(sma(200));
-/// let crosses_ema = close().crosses_above_ref(ema(50));
+/// let above_sma = price().above(sma(200));
+/// let crosses_ema = close().crosses_above(ema(50));
 /// ```
 #[inline]
 pub fn price() -> ClosePrice {

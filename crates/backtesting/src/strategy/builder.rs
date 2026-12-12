@@ -13,7 +13,7 @@
 //! let strategy = StrategyBuilder::new("RSI Mean Reversion")
 //!     .entry(
 //!         rsi(14).crosses_below(30.0)
-//!             .and(price().above_ref(sma(200)))
+//!             .and(price().above(sma(200)))
 //!     )
 //!     .exit(
 //!         rsi(14).crosses_above(70.0)
@@ -187,9 +187,9 @@ impl<E, X> StrategyBuilder<E, X> {
     ///
     /// // Only trade when price is above the 200-period SMA
     /// let strategy = StrategyBuilder::new("Trend Following")
-    ///     .regime_filter(sma(200).above_ref(sma(400)))
-    ///     .entry(ema(10).crosses_above_ref(ema(30)))
-    ///     .exit(ema(10).crosses_below_ref(ema(30)))
+    ///     .regime_filter(sma(200).above(sma(400)))
+    ///     .entry(ema(10).crosses_above(ema(30)))
+    ///     .exit(ema(10).crosses_below(ema(30)))
     ///     .build();
     /// ```
     pub fn regime_filter<C: Condition>(mut self, condition: C) -> Self {
@@ -593,7 +593,7 @@ mod tests {
         use finance_query_types::indicators::Indicator;
 
         let strategy = StrategyBuilder::new("Regime Indicators")
-            .regime_filter(sma(200).above_ref(sma(400)))
+            .regime_filter(sma(200).above(sma(400)))
             .entry(always_true())
             .exit(always_false())
             .build();
@@ -627,7 +627,7 @@ mod tests {
         use crate::refs::{IndicatorRefExt, sma};
 
         let strategy = StrategyBuilder::new("Warmup Test")
-            .regime_filter(sma(400).above_ref(sma(200)))
+            .regime_filter(sma(400).above(sma(200)))
             .entry(always_true())
             .exit(always_false())
             .build();

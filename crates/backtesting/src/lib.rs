@@ -45,7 +45,7 @@
 //! let strategy = StrategyBuilder::new("RSI Mean Reversion")
 //!     .entry(
 //!         rsi(14).crosses_below(30.0)
-//!             .and(price().above_ref(sma(200)))
+//!             .and(price().above(sma(200)))
 //!     )
 //!     .exit(
 //!         rsi(14).crosses_above(70.0)

@@ -540,8 +540,8 @@ fn sine_candles(phase: f64) -> Vec<Candle> {
 fn above_sma_strategy() -> impl Strategy {
     use crate::refs::*;
     crate::StrategyBuilder::new("Above SMA")
-        .entry(price().above_ref(sma(3)))
-        .exit(price().below_ref(sma(3)))
+        .entry(price().above(sma(3)))
+        .exit(price().below(sma(3)))
         .build()
 }
 

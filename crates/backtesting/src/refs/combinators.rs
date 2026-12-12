@@ -434,8 +434,8 @@ mod tests {
         let engine = BacktestEngine::new(BacktestConfig::default());
 
         let by_ref = StrategyBuilder::new("ref")
-            .entry(sma(10).crosses_above_ref(sma(50)))
-            .exit(sma(10).crosses_below_ref(sma(50)))
+            .entry(sma(10).crosses_above(sma(50)))
+            .exit(sma(10).crosses_below(sma(50)))
             .build();
         let by_spread = StrategyBuilder::new("spread")
             .entry(sma(10).sub(sma(50)).crosses_above(0.0))
@@ -561,8 +561,8 @@ mod tests {
     #[test]
     fn lag_warmup_covers_builtin_operand() {
         let strategy = StrategyBuilder::new("warm")
-            .entry(price().above_ref(sma(200)))
-            .exit(sma(200).above_ref(sma(200).lag(50)).not())
+            .entry(price().above(sma(200)))
+            .exit(sma(200).above(sma(200).lag(50)).not())
             .build();
         let candles = wavy_candles(500);
 

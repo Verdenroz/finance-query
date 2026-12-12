@@ -242,18 +242,18 @@ mod tests {
         let engine = BacktestEngine::new(BacktestConfig::default());
 
         let twin = StrategyBuilder::new("twin")
-            .entry(close().above_ref(close().lag(1).highest(10)))
-            .exit(close().below_ref(sma(20).sub(atr(14).mul(1.5))))
+            .entry(close().above(close().lag(1).highest(10)))
+            .exit(close().below(sma(20).sub(atr(14).mul(1.5))))
             .build();
 
         let breakout = DynRef::new(DynRef::new(close()).lag(1)).highest(10);
         let floor = DynRef::new(sma(20)).sub(DynRef::new(atr(14)).mul(1.5));
         let dynamic = StrategyBuilder::new("dyn")
             .entry(DynCondition::new(
-                DynRef::new(close()).above_ref(DynRef::new(breakout)),
+                DynRef::new(close()).above(DynRef::new(breakout)),
             ))
             .exit(DynCondition::new(
-                DynRef::new(close()).below_ref(DynRef::new(floor)),
+                DynRef::new(close()).below(DynRef::new(floor)),
             ))
             .build();
 
@@ -271,17 +271,17 @@ mod tests {
         let twin = StrategyBuilder::new("twin")
             .entry(
                 close()
-                    .above_ref(sma(10))
-                    .and(htf(Interval::OneWeek, ema(3).above_ref(ema(8)))),
+                    .above(sma(10))
+                    .and(htf(Interval::OneWeek, ema(3).above(ema(8)))),
             )
             .exit(trailing_stop(0.05))
             .build();
 
         let weekly = DynCondition::new(htf(
             Interval::OneWeek,
-            DynRef::new(ema(3)).above_ref(DynRef::new(ema(8))),
+            DynRef::new(ema(3)).above(DynRef::new(ema(8))),
         ));
-        let trend = DynCondition::new(DynRef::new(close()).above_ref(DynRef::new(sma(10))));
+        let trend = DynCondition::new(DynRef::new(close()).above(DynRef::new(sma(10))));
         let dynamic = StrategyBuilder::new("dyn")
             .entry(all(vec![trend, weekly]))
             .exit(DynCondition::new(trailing_stop(0.05)))

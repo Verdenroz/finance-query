@@ -132,8 +132,8 @@ indicator_ref! {
 ///
 /// // K crosses above D — a common bullish signal
 /// StrategyBuilder::new("StochRSI K/D Cross")
-///     .entry(srsi.k().crosses_above_ref(srsi.d()))
-///     .exit(srsi.k().crosses_below_ref(srsi.d()))
+///     .entry(srsi.k().crosses_above(srsi.d()))
+///     .exit(srsi.k().crosses_below(srsi.d()))
 ///     .build()
 /// ```
 #[derive(Debug, Clone, Copy)]

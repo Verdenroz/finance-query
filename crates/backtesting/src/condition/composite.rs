@@ -161,7 +161,7 @@ impl<C: Condition> Condition for Not<C> {
 ///
 /// let conditions = ConditionBuilder::new()
 ///     .with_condition(rsi(14).below(30.0))
-///     .with_condition(price().above_ref(sma(200)))
+///     .with_condition(price().above(sma(200)))
 ///     .with_condition(adx(14).above(25.0))
 ///     .all();  // All conditions must be true
 ///

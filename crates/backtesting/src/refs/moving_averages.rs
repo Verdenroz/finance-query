@@ -16,7 +16,7 @@ indicator_ref! {
 /// use finance_query::backtesting::refs::*;
 ///
 /// let sma_20 = sma(20);
-/// let golden_cross = sma(50).crosses_above_ref(sma(200));
+/// let golden_cross = sma(50).crosses_above(sma(200));
 /// ```
 #[inline]
 pub fn sma(period: usize) -> SmaRef {

@@ -250,10 +250,10 @@ fn grid_search_builds_a_custom_indicator_per_candidate() {
         .param("p", ParamRange::int_range(3, 9, 3))
         .run("TEST", &candles, &BacktestConfig::default(), |p| {
             StrategyBuilder::new("grid")
-                .entry(price().above_ref(indicator(Smooth {
+                .entry(price().above(indicator(Smooth {
                     period: p["p"].as_int() as usize,
                 })))
-                .exit(price().below_ref(indicator(Smooth {
+                .exit(price().below(indicator(Smooth {
                     period: p["p"].as_int() as usize,
                 })))
                 .build()

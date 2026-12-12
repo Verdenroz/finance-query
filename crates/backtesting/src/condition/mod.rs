@@ -14,7 +14,7 @@
 //!
 //! // Compound conditions
 //! let entry = rsi(14).crosses_below(30.0)
-//!     .and(price().above_ref(sma(200)));
+//!     .and(price().above(sma(200)));
 //!
 //! let exit = rsi(14).crosses_above(70.0)
 //!     .or(stop_loss(0.05));
@@ -142,7 +142,7 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// # Example
     ///
     /// ```ignore
-    /// let entry = rsi(14).below(30.0).and(price().above_ref(sma(200)));
+    /// let entry = rsi(14).below(30.0).and(price().above(sma(200)));
     /// ```
     fn and<C: Condition>(self, other: C) -> And<Self, C>
     where

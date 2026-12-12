@@ -178,7 +178,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             rsi(14)
                 .crosses_below(30.0)
-                .and(price().above_ref(sma(200)))
+                .and(price().above(sma(200)))
         )
         .exit(
             rsi(14)
@@ -209,7 +209,7 @@ use finance_query::backtesting::condition::*;
 let strategy = StrategyBuilder::new("Trend-Filtered RSI")
     .entry(rsi(14).crosses_below(30.0))
     .exit(rsi(14).crosses_above(70.0))
-    .regime_filter(price().above_ref(sma(200)))  // only enter if price > SMA(200)
+    .regime_filter(price().above(sma(200)))  // only enter if price > SMA(200)
     .build();
 ```
 
@@ -242,8 +242,8 @@ use finance_query::backtesting::refs::*;
 use finance_query::backtesting::condition::*;
 
 let strategy = StrategyBuilder::new("SMA with Warmup")
-    .entry(price().crosses_above_ref(sma(200)))
-    .exit(price().crosses_below_ref(sma(200)))
+    .entry(price().crosses_above(sma(200)))
+    .exit(price().crosses_below(sma(200)))
     .warmup(200)  // skip first 200 bars
     .build();
 ```
@@ -763,8 +763,8 @@ let spread = custom("spread", |candles| {
 });
 
 let strategy = StrategyBuilder::new("Wide Bars")
-    .entry(price().above_ref(sma(20)).and(spread.clone().above(2.0)))
-    .exit(price().below_ref(sma(20)))
+    .entry(price().above(sma(20)).and(spread.clone().above(2.0)))
+    .exit(price().below(sma(20)))
     .build();
 ```
 
@@ -809,8 +809,8 @@ impl CustomIndicator for Smoothed {
 }
 
 let strategy = StrategyBuilder::new("Smoothed Trend")
-    .entry(price().crosses_above_ref(indicator(Smoothed { period: 10 })))
-    .exit(price().crosses_below_ref(indicator(Smoothed { period: 10 })))
+    .entry(price().crosses_above(indicator(Smoothed { period: 10 })))
+    .exit(price().crosses_below(indicator(Smoothed { period: 10 })))
     .build();
 ```
 
@@ -831,9 +831,9 @@ let strategy = StrategyBuilder::new("Spread Breakout")
         sma(10)
             .sub(sma(50))
             .div(close())
-            .above_ref(constant(0.02)),
+            .above(constant(0.02)),
     )
-    .exit(close().below_ref(close().lag(1).lowest(20)))
+    .exit(close().below(close().lag(1).lowest(20)))
     .build();
 ```
 
@@ -1404,8 +1404,8 @@ Comparisons:
 - `below(threshold)` - Value below threshold
 - `crosses_above(threshold)` - Crosses from below to above
 - `crosses_below(threshold)` - Crosses from above to below
-- `above_ref(indicator)` - Value above another indicator
-- `crosses_above_ref(indicator)` - Crosses above another indicator
+- `above(indicator)` - Value above another indicator
+- `crosses_above(indicator)` - Crosses above another indicator
 - `between(lower, upper)` - Value between two thresholds
 - `equals(value)` - Value equals threshold
 
@@ -1464,20 +1464,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_above_ref(m.signal_line())
-                    .and(price().above_ref(ema(50)))
-                    .and(volume().above_ref(sma(20)))
+                m.line().crosses_above(m.signal_line())
+                    .and(price().above(ema(50)))
+                    .and(volume().above(sma(20)))
             }
         )
         .exit(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_below_ref(m.signal_line())
+                m.line().crosses_below(m.signal_line())
                     .or(stop_loss(0.08))
                     .or(take_profit(0.15))
             }
         )
-        .regime_filter(price().above_ref(sma(200)))
+        .regime_filter(price().above(sma(200)))
         .warmup(200)
         .build();
 
@@ -1595,8 +1595,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let strategy = StrategyBuilder::new("Validated Strategy")
             .entry(
                 rsi(14).crosses_below(30.0)
-                    .and(price().above_ref(sma(200)))  // Trend filter
-                    .and(volume().above_ref(sma(20)))   // Volume confirmation
+                    .and(price().above(sma(200)))  // Trend filter
+                    .and(volume().above(sma(20)))   // Volume confirmation
             )
             .exit(
                 rsi(14).crosses_above(70.0)

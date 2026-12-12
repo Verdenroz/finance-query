@@ -479,7 +479,7 @@ fn rsi_example_trades_like_its_builder_twin() {
     )
     .unwrap();
     let twin = StrategyBuilder::new("RSI mean reversion")
-        .entry(rsi(14).crosses_below(30.0).and(close().above_ref(sma(200))))
+        .entry(rsi(14).crosses_below(30.0).and(close().above(sma(200))))
         .exit(rsi(14).crosses_above(70.0).or(stop_loss(0.05)))
         .build();
 
@@ -505,12 +505,12 @@ fn channel_breakout_example_trades_like_its_builder_twin() {
     let twin = StrategyBuilder::new("Channel breakout, weekly trend")
         .entry(
             close()
-                .above_ref(close().lag(1).highest(20))
-                .and(htf(Interval::OneWeek, ema(10).above_ref(ema(30)))),
+                .above(close().lag(1).highest(20))
+                .and(htf(Interval::OneWeek, ema(10).above(ema(30)))),
         )
         .exit(
             close()
-                .below_ref(sma(20).sub(atr(14).mul(2.0)))
+                .below(sma(20).sub(atr(14).mul(2.0)))
                 .or(trailing_stop(0.08)),
         )
         .warmup(60)
@@ -533,7 +533,7 @@ fn built_strategy_reports_the_twin_requirements() {
     .unwrap();
     let strategy = spec.build().unwrap();
     let twin = StrategyBuilder::new("Custom Strategy")
-        .entry(held_for_bars(3).and(htf(Interval::OneWeek, sma(5).above_ref(sma(5).lag(2)))))
+        .entry(held_for_bars(3).and(htf(Interval::OneWeek, sma(5).above(sma(5).lag(2)))))
         .exit(trailing_stop(0.1))
         .build();
 

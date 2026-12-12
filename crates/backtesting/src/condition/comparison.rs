@@ -4,188 +4,216 @@
 //! against thresholds or other indicators.
 
 use crate::indicator::SeriesSpec;
-use crate::refs::IndicatorRef;
+use crate::refs::{IndicatorRef, IntoRef};
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
 
 use super::Condition;
 
 // ============================================================================
-// THRESHOLD COMPARISONS
+// COMPARISONS
 // ============================================================================
 
-/// Condition: indicator is above a threshold.
+/// Condition: indicator is above another reference or a constant.
 #[derive(Clone)]
-pub struct Above<R: IndicatorRef> {
-    indicator: R,
-    threshold: f64,
+pub struct Above<R1: IndicatorRef, R2: IndicatorRef> {
+    indicator: R1,
+    other: R2,
 }
 
-impl<R: IndicatorRef> Above<R> {
-    /// Create a new Above condition.
-    pub fn new(indicator: R, threshold: f64) -> Self {
+impl<R1: IndicatorRef, R2: IndicatorRef> Above<R1, R2> {
+    /// Create a new Above condition against a reference or an `f64`
+    /// constant.
+    pub fn new<O: IntoRef<Ref = R2>>(indicator: R1, other: O) -> Self {
         Self {
             indicator,
-            threshold,
+            other: other.into_ref(),
         }
     }
 }
 
-impl<R: IndicatorRef> Condition for Above<R> {
+impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Above<R1, R2> {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        self.indicator
-            .value(ctx)
-            .map(|v| v > self.threshold)
-            .unwrap_or(false)
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        self.indicator.required_indicators()
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        self.indicator.custom_indicators()
-    }
-
-    fn description(&self) -> String {
-        format!("{} > {:.2}", self.indicator.key(), self.threshold)
-    }
-}
-
-/// Condition: indicator is below a threshold.
-#[derive(Clone)]
-pub struct Below<R: IndicatorRef> {
-    indicator: R,
-    threshold: f64,
-}
-
-impl<R: IndicatorRef> Below<R> {
-    /// Create a new Below condition.
-    pub fn new(indicator: R, threshold: f64) -> Self {
-        Self {
-            indicator,
-            threshold,
-        }
-    }
-}
-
-impl<R: IndicatorRef> Condition for Below<R> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        self.indicator
-            .value(ctx)
-            .map(|v| v < self.threshold)
-            .unwrap_or(false)
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        self.indicator.required_indicators()
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        self.indicator.custom_indicators()
-    }
-
-    fn description(&self) -> String {
-        format!("{} < {:.2}", self.indicator.key(), self.threshold)
-    }
-}
-
-/// Condition: indicator crosses above a threshold.
-///
-/// True when the previous value was **at or below** the threshold (`prev <=
-/// threshold`) and the current value is **strictly above** it (`curr >
-/// threshold`). The inclusive previous-bar test prevents missing a crossover
-/// when the value touches the threshold exactly before rising.
-#[derive(Clone)]
-pub struct CrossesAbove<R: IndicatorRef> {
-    indicator: R,
-    threshold: f64,
-}
-
-impl<R: IndicatorRef> CrossesAbove<R> {
-    /// Create a new CrossesAbove condition.
-    pub fn new(indicator: R, threshold: f64) -> Self {
-        Self {
-            indicator,
-            threshold,
-        }
-    }
-}
-
-impl<R: IndicatorRef> Condition for CrossesAbove<R> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let current = self.indicator.value(ctx);
-        let prev = self.indicator.prev_value(ctx);
-
-        match (current, prev) {
-            (Some(curr), Some(p)) => p <= self.threshold && curr > self.threshold,
+        match (self.indicator.value(ctx), self.other.value(ctx)) {
+            (Some(a), Some(b)) => a > b,
             _ => false,
         }
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
-        self.indicator.required_indicators()
+        let mut indicators = self.indicator.required_indicators();
+        indicators.extend(self.other.required_indicators());
+        indicators
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        self.indicator.custom_indicators()
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
+    }
+
+    fn description(&self) -> String {
+        format!("{} > {}", self.indicator.key(), self.other.key())
+    }
+}
+
+/// Condition: indicator is below another reference or a constant.
+#[derive(Clone)]
+pub struct Below<R1: IndicatorRef, R2: IndicatorRef> {
+    indicator: R1,
+    other: R2,
+}
+
+impl<R1: IndicatorRef, R2: IndicatorRef> Below<R1, R2> {
+    /// Create a new Below condition against a reference or an `f64`
+    /// constant.
+    pub fn new<O: IntoRef<Ref = R2>>(indicator: R1, other: O) -> Self {
+        Self {
+            indicator,
+            other: other.into_ref(),
+        }
+    }
+}
+
+impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool {
+        match (self.indicator.value(ctx), self.other.value(ctx)) {
+            (Some(a), Some(b)) => a < b,
+            _ => false,
+        }
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        let mut indicators = self.indicator.required_indicators();
+        indicators.extend(self.other.required_indicators());
+        indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
+    }
+
+    fn description(&self) -> String {
+        format!("{} < {}", self.indicator.key(), self.other.key())
+    }
+}
+
+/// Condition: indicator crosses above another reference or a constant.
+///
+/// True when the indicator was **at or below** the other on the previous bar
+/// (`prev <= other_prev`) and is **strictly above** it on the current bar
+/// (`curr > other_curr`). The inclusive previous-bar test prevents missing a
+/// crossover when the two touch exactly before separating.
+#[derive(Clone)]
+pub struct CrossesAbove<R1: IndicatorRef, R2: IndicatorRef> {
+    indicator: R1,
+    other: R2,
+}
+
+impl<R1: IndicatorRef, R2: IndicatorRef> CrossesAbove<R1, R2> {
+    /// Create a new CrossesAbove condition against a reference or an `f64`
+    /// constant.
+    pub fn new<O: IntoRef<Ref = R2>>(indicator: R1, other: O) -> Self {
+        Self {
+            indicator,
+            other: other.into_ref(),
+        }
+    }
+}
+
+impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool {
+        match (
+            self.indicator.value(ctx),
+            self.other.value(ctx),
+            self.indicator.prev_value(ctx),
+            self.other.prev_value(ctx),
+        ) {
+            (Some(now), Some(other_now), Some(prev), Some(other_prev)) => {
+                prev <= other_prev && now > other_now
+            }
+            _ => false,
+        }
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        let mut indicators = self.indicator.required_indicators();
+        indicators.extend(self.other.required_indicators());
+        indicators
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
     }
 
     fn description(&self) -> String {
         format!(
-            "{} crosses above {:.2}",
+            "{} crosses above {}",
             self.indicator.key(),
-            self.threshold
+            self.other.key()
         )
     }
 }
 
-/// Condition: indicator crosses below a threshold.
+/// Condition: indicator crosses below another reference or a constant.
 ///
-/// True when the previous value was **at or above** the threshold (`prev >=
-/// threshold`) and the current value is **strictly below** it (`curr <
-/// threshold`). The inclusive previous-bar test prevents missing a crossover
-/// when the value touches the threshold exactly before falling.
+/// True when the indicator was **at or above** the other on the previous bar
+/// (`prev >= other_prev`) and is **strictly below** it on the current bar
+/// (`curr < other_curr`). The inclusive previous-bar test prevents missing a
+/// crossover when the two touch exactly before separating.
 #[derive(Clone)]
-pub struct CrossesBelow<R: IndicatorRef> {
-    indicator: R,
-    threshold: f64,
+pub struct CrossesBelow<R1: IndicatorRef, R2: IndicatorRef> {
+    indicator: R1,
+    other: R2,
 }
 
-impl<R: IndicatorRef> CrossesBelow<R> {
-    /// Create a new CrossesBelow condition.
-    pub fn new(indicator: R, threshold: f64) -> Self {
+impl<R1: IndicatorRef, R2: IndicatorRef> CrossesBelow<R1, R2> {
+    /// Create a new CrossesBelow condition against a reference or an `f64`
+    /// constant.
+    pub fn new<O: IntoRef<Ref = R2>>(indicator: R1, other: O) -> Self {
         Self {
             indicator,
-            threshold,
+            other: other.into_ref(),
         }
     }
 }
 
-impl<R: IndicatorRef> Condition for CrossesBelow<R> {
+impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let current = self.indicator.value(ctx);
-        let prev = self.indicator.prev_value(ctx);
-
-        match (current, prev) {
-            (Some(curr), Some(p)) => p >= self.threshold && curr < self.threshold,
+        match (
+            self.indicator.value(ctx),
+            self.other.value(ctx),
+            self.indicator.prev_value(ctx),
+            self.other.prev_value(ctx),
+        ) {
+            (Some(now), Some(other_now), Some(prev), Some(other_prev)) => {
+                prev >= other_prev && now < other_now
+            }
             _ => false,
         }
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
-        self.indicator.required_indicators()
+        let mut indicators = self.indicator.required_indicators();
+        indicators.extend(self.other.required_indicators());
+        indicators
     }
 
     fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        self.indicator.custom_indicators()
+        let mut specs = self.indicator.custom_indicators();
+        specs.extend(self.other.custom_indicators());
+        specs
     }
 
     fn description(&self) -> String {
         format!(
-            "{} crosses below {:.2}",
+            "{} crosses below {}",
             self.indicator.key(),
-            self.threshold
+            self.other.key()
         )
     }
 }
@@ -282,202 +310,6 @@ impl<R: IndicatorRef> Condition for Equals<R> {
     }
 }
 
-// ============================================================================
-// INDICATOR VS INDICATOR COMPARISONS
-// ============================================================================
-
-/// Condition: indicator is above another indicator.
-#[derive(Clone)]
-pub struct AboveRef<R1: IndicatorRef, R2: IndicatorRef> {
-    indicator: R1,
-    other: R2,
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> AboveRef<R1, R2> {
-    /// Create a new AboveRef condition.
-    pub fn new(indicator: R1, other: R2) -> Self {
-        Self { indicator, other }
-    }
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> Condition for AboveRef<R1, R2> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let v1 = self.indicator.value(ctx);
-        let v2 = self.other.value(ctx);
-
-        match (v1, v2) {
-            (Some(a), Some(b)) => a > b,
-            _ => false,
-        }
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        let mut indicators = self.indicator.required_indicators();
-        indicators.extend(self.other.required_indicators());
-        indicators
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        let mut specs = self.indicator.custom_indicators();
-        specs.extend(self.other.custom_indicators());
-        specs
-    }
-
-    fn description(&self) -> String {
-        format!("{} > {}", self.indicator.key(), self.other.key())
-    }
-}
-
-/// Condition: indicator is below another indicator.
-#[derive(Clone)]
-pub struct BelowRef<R1: IndicatorRef, R2: IndicatorRef> {
-    indicator: R1,
-    other: R2,
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> BelowRef<R1, R2> {
-    /// Create a new BelowRef condition.
-    pub fn new(indicator: R1, other: R2) -> Self {
-        Self { indicator, other }
-    }
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> Condition for BelowRef<R1, R2> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let v1 = self.indicator.value(ctx);
-        let v2 = self.other.value(ctx);
-
-        match (v1, v2) {
-            (Some(a), Some(b)) => a < b,
-            _ => false,
-        }
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        let mut indicators = self.indicator.required_indicators();
-        indicators.extend(self.other.required_indicators());
-        indicators
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        let mut specs = self.indicator.custom_indicators();
-        specs.extend(self.other.custom_indicators());
-        specs
-    }
-
-    fn description(&self) -> String {
-        format!("{} < {}", self.indicator.key(), self.other.key())
-    }
-}
-
-/// Condition: indicator crosses above another indicator.
-///
-/// True when the fast indicator was **at or below** the slow indicator on the
-/// previous bar (`prev_fast <= prev_slow`) and is **strictly above** it on the
-/// current bar (`curr_fast > curr_slow`).
-///
-/// # Inclusive Previous Bar
-///
-/// The previous-bar test is inclusive (`<=`). This means the crossover fires
-/// even if fast == slow on the prior bar, treating that touch as "not yet
-/// crossed". This is the most common convention in technical analysis and
-/// avoids missing a crossover when the lines converge exactly.
-#[derive(Clone)]
-pub struct CrossesAboveRef<R1: IndicatorRef, R2: IndicatorRef> {
-    fast: R1,
-    slow: R2,
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> CrossesAboveRef<R1, R2> {
-    /// Create a new CrossesAboveRef condition.
-    pub fn new(fast: R1, slow: R2) -> Self {
-        Self { fast, slow }
-    }
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAboveRef<R1, R2> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let fast_now = self.fast.value(ctx);
-        let slow_now = self.slow.value(ctx);
-        let fast_prev = self.fast.prev_value(ctx);
-        let slow_prev = self.slow.prev_value(ctx);
-
-        match (fast_now, slow_now, fast_prev, slow_prev) {
-            (Some(fn_), Some(sn), Some(fp), Some(sp)) => fp <= sp && fn_ > sn,
-            _ => false,
-        }
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        let mut indicators = self.fast.required_indicators();
-        indicators.extend(self.slow.required_indicators());
-        indicators
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        let mut specs = self.fast.custom_indicators();
-        specs.extend(self.slow.custom_indicators());
-        specs
-    }
-
-    fn description(&self) -> String {
-        format!("{} crosses above {}", self.fast.key(), self.slow.key())
-    }
-}
-
-/// Condition: indicator crosses below another indicator.
-///
-/// True when the fast indicator was **at or above** the slow indicator on the
-/// previous bar (`prev_fast >= prev_slow`) and is **strictly below** it on the
-/// current bar (`curr_fast < curr_slow`).
-///
-/// # Inclusive Previous Bar
-///
-/// The previous-bar test is inclusive (`>=`). See [`CrossesAboveRef`] for
-/// rationale.
-#[derive(Clone)]
-pub struct CrossesBelowRef<R1: IndicatorRef, R2: IndicatorRef> {
-    fast: R1,
-    slow: R2,
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> CrossesBelowRef<R1, R2> {
-    /// Create a new CrossesBelowRef condition.
-    pub fn new(fast: R1, slow: R2) -> Self {
-        Self { fast, slow }
-    }
-}
-
-impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelowRef<R1, R2> {
-    fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        let fast_now = self.fast.value(ctx);
-        let slow_now = self.slow.value(ctx);
-        let fast_prev = self.fast.prev_value(ctx);
-        let slow_prev = self.slow.prev_value(ctx);
-
-        match (fast_now, slow_now, fast_prev, slow_prev) {
-            (Some(fn_), Some(sn), Some(fp), Some(sp)) => fp >= sp && fn_ < sn,
-            _ => false,
-        }
-    }
-
-    fn required_indicators(&self) -> Vec<Indicator> {
-        let mut indicators = self.fast.required_indicators();
-        indicators.extend(self.slow.required_indicators());
-        indicators
-    }
-
-    fn custom_indicators(&self) -> Vec<SeriesSpec> {
-        let mut specs = self.fast.custom_indicators();
-        specs.extend(self.slow.custom_indicators());
-        specs
-    }
-
-    fn description(&self) -> String {
-        format!("{} crosses below {}", self.fast.key(), self.slow.key())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -486,25 +318,25 @@ mod tests {
     #[test]
     fn test_above_description() {
         let cond = Above::new(rsi(14), 70.0);
-        assert_eq!(cond.description(), "rsi_14 > 70.00");
+        assert_eq!(cond.description(), "rsi_14 > const_70");
     }
 
     #[test]
     fn test_below_description() {
         let cond = Below::new(rsi(14), 30.0);
-        assert_eq!(cond.description(), "rsi_14 < 30.00");
+        assert_eq!(cond.description(), "rsi_14 < const_30");
     }
 
     #[test]
     fn test_crosses_above_description() {
         let cond = CrossesAbove::new(rsi(14), 30.0);
-        assert_eq!(cond.description(), "rsi_14 crosses above 30.00");
+        assert_eq!(cond.description(), "rsi_14 crosses above const_30");
     }
 
     #[test]
     fn test_crosses_below_description() {
         let cond = CrossesBelow::new(rsi(14), 70.0);
-        assert_eq!(cond.description(), "rsi_14 crosses below 70.00");
+        assert_eq!(cond.description(), "rsi_14 crosses below const_70");
     }
 
     #[test]
@@ -514,15 +346,19 @@ mod tests {
     }
 
     #[test]
-    fn test_above_ref_description() {
-        let cond = AboveRef::new(sma(10), sma(20));
-        assert_eq!(cond.description(), "sma_10 > sma_20");
-    }
-
-    #[test]
-    fn test_crosses_above_ref_description() {
-        let cond = CrossesAboveRef::new(sma(50), sma(200));
-        assert_eq!(cond.description(), "sma_50 crosses above sma_200");
+    fn test_reference_descriptions() {
+        assert_eq!(
+            Above::new(sma(10), sma(20)).description(),
+            "sma_10 > sma_20"
+        );
+        assert_eq!(
+            Below::new(sma(10), sma(20)).description(),
+            "sma_10 < sma_20"
+        );
+        assert_eq!(
+            CrossesAbove::new(sma(50), sma(200)).description(),
+            "sma_50 crosses above sma_200"
+        );
     }
 
     #[test]
@@ -535,7 +371,7 @@ mod tests {
 
     #[test]
     fn test_cross_ref_required_indicators() {
-        let cond = CrossesAboveRef::new(sma(10), sma(20));
+        let cond = CrossesAbove::new(sma(10), sma(20));
         let indicators = cond.required_indicators();
         assert_eq!(indicators.len(), 2);
     }

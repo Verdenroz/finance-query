@@ -59,7 +59,7 @@ impl MacdConfig {
 /// use finance_query::backtesting::refs::*;
 ///
 /// let m = macd(12, 26, 9);
-/// let bullish = m.line().crosses_above_ref(m.signal_line());
+/// let bullish = m.line().crosses_above(m.signal_line());
 /// let histogram_positive = m.histogram().above(0.0);
 /// ```
 #[inline]
