@@ -6,9 +6,9 @@ use crate::signal::{OrderType, PendingOrder, Signal, SignalDirection};
 use crate::strategy::{PositionExtremes, Strategy, StrategyContext};
 use finance_query_types::{Candle, Dividend};
 
-use super::BacktestEngine;
 use super::exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
 use super::sizing::SizingSeries;
+use super::{BacktestEngine, precompute};
 
 impl BacktestEngine {
     // ── Core simulation ───────────────────────────────────────────────────────
@@ -34,8 +34,7 @@ impl BacktestEngine {
         }
 
         // Pre-compute all required indicators (base timeframe + HTF stretched arrays)
-        let mut indicators = self.compute_indicators(candles, &strategy)?;
-        indicators.extend(self.compute_htf_indicators(candles, &strategy)?);
+        let indicators = precompute(candles, &strategy)?;
 
         // Let the strategy cache direct pointers into the indicator map, eliminating
         // per-bar HashMap lookups in on_candle.

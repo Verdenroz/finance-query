@@ -26,6 +26,7 @@ pub mod prebuilt;
 use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
+use crate::indicator::SeriesSpec;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
 
@@ -362,6 +363,18 @@ pub trait Strategy: Send + Sync {
         vec![]
     }
 
+    /// Custom indicator series this strategy needs.
+    ///
+    /// The engine computes each series once before the simulation loop and
+    /// stores it under [`SeriesSpec::key`], readable through
+    /// `StrategyContext::indicator()`. Strategies built with
+    /// [`StrategyBuilder`] collect these from their conditions automatically.
+    ///
+    /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        Vec::new()
+    }
+
     /// Called once by the engine after indicator pre-computation, before the
     /// simulation loop.  Strategies may cache references into the indicator
     /// map here to avoid per-bar HashMap lookups.  The default implementation
@@ -406,6 +419,9 @@ impl Strategy for Box<dyn Strategy> {
     }
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         (**self).htf_requirements()
+    }
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        (**self).custom_indicators()
     }
     fn setup(&mut self, indicators: &HashMap<String, Vec<Option<f64>>>) {
         (**self).setup(indicators)

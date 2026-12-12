@@ -1,6 +1,7 @@
 //! Backtest execution engine.
 
 mod benchmark;
+mod custom;
 mod exits;
 #[cfg(test)]
 mod fixtures;
@@ -11,7 +12,7 @@ mod simulate;
 mod sizing;
 
 pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
-pub(crate) use indicators::compute_for_candles;
+pub(crate) use indicators::{compute_htf_map, precompute};
 pub(crate) use margin::within_buying_power;
 pub(crate) use sizing::SizingSeries;
 

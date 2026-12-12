@@ -89,6 +89,8 @@
 //! - **Trend**: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
 //! - **Volatility**: `atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
 //! - **Volume**: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+//! - **Price**: `price`, `close`, `open`, `high`, `low`, `volume`, `relative_volume`, `typical_price`, `median_price`, `price_change_pct`, `gap_pct`, `candle_range`, `candle_body`, `is_bullish`, `is_bearish`
+//! - **Custom**: `custom`, `indicator` (see [`CustomIndicator`]), `constant`, and the `add`, `sub`, `mul`, `div`, `abs`, `lag`, `highest`, `lowest` combinators
 //!
 //! # Available Conditions
 //!
@@ -112,10 +114,13 @@ macro_rules! log_target {
 pub mod comparison;
 pub mod condition;
 mod config;
+#[cfg(test)]
+mod custom_indicator_tests;
 #[cfg(feature = "dataframe")]
 mod dataframe;
 mod engine;
 mod error;
+mod indicator;
 pub mod monte_carlo;
 pub mod optimizer;
 pub mod portfolio;
@@ -131,6 +136,7 @@ pub mod walk_forward;
 pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing, SizingContext};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
+pub use indicator::{CustomIndicator, SeriesSpec};
 pub use position::{Position, PositionSide, Trade};
 pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetrics, SignalRecord};
 pub use signal::{

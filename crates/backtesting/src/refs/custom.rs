@@ -1,0 +1,236 @@
+//! References to user-defined indicator series.
+//!
+//! [`custom()`] wraps a closure and [`indicator()`] wraps a
+//! [`CustomIndicator`]. Both compute once per run, before the bar loop, and
+//! behave like any built-in reference afterwards.
+
+use finance_query_types::Candle;
+use finance_query_types::indicators::Indicator;
+
+use super::IndicatorRef;
+use crate::error::Result;
+use crate::indicator::{CustomIndicator, SeriesSpec};
+use crate::strategy::StrategyContext;
+
+/// Reference to a user-defined series.
+///
+/// Created by [`custom()`] or [`indicator()`].
+#[derive(Clone)]
+pub struct CustomRef {
+    spec: SeriesSpec,
+}
+
+impl IndicatorRef for CustomRef {
+    fn key(&self) -> &str {
+        self.spec.key()
+    }
+
+    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+        vec![]
+    }
+
+    fn custom_indicators(&self) -> Vec<SeriesSpec> {
+        vec![self.spec.clone()]
+    }
+
+    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+        ctx.indicator(self.key())
+    }
+
+    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+        ctx.indicator_prev(self.key())
+    }
+}
+
+struct ClosureIndicator<F> {
+    name: String,
+    compute: F,
+}
+
+impl<F> CustomIndicator for ClosureIndicator<F>
+where
+    F: Fn(&[Candle]) -> Vec<Option<f64>> + Send + Sync + 'static,
+{
+    fn key(&self) -> String {
+        format!("custom:{}", self.name)
+    }
+
+    fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+        Ok((self.compute)(candles))
+    }
+}
+
+/// Reference to a series computed by a closure over the full candle history.
+///
+/// `name` identifies the series: two refs with the same name are the same
+/// series, so the closure runs once even when entry and exit both build the
+/// ref. The series is stored under `custom:{name}`, which cannot collide with
+/// a price ref or a combinator key. Reusing a name for a different closure is
+/// not detected, so the first one built wins. The closure must return one value
+/// per candle.
+///
+/// # Example
+///
+/// ```ignore
+/// use finance_query::backtesting::refs::*;
+///
+/// let spread = custom("spread", |candles| {
+///     candles.iter().map(|c| Some(c.high - c.low)).collect()
+/// });
+/// let wide = spread.above(2.0);
+/// ```
+pub fn custom<F>(name: impl Into<String>, compute: F) -> CustomRef
+where
+    F: Fn(&[Candle]) -> Vec<Option<f64>> + Send + Sync + 'static,
+{
+    indicator(ClosureIndicator {
+        name: name.into(),
+        compute,
+    })
+}
+
+/// Reference to a series computed by a [`CustomIndicator`].
+///
+/// Use this over [`custom()`] when the indicator has parameters, so a
+/// [`GridSearch`](crate::GridSearch) factory can build it per candidate.
+///
+/// # Example
+///
+/// ```ignore
+/// use finance_query::backtesting::refs::*;
+/// use finance_query::backtesting::CustomIndicator;
+///
+/// struct Kama { period: usize }
+///
+/// impl CustomIndicator for Kama {
+///     fn key(&self) -> String { format!("kama_{}", self.period) }
+///     fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> { /* ... */ }
+/// }
+///
+/// let above_kama = price().above_ref(indicator(Kama { period: 10 }));
+/// ```
+pub fn indicator(indicator: impl CustomIndicator) -> CustomRef {
+    CustomRef {
+        spec: SeriesSpec::new(indicator),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::condition::Condition;
+    use crate::config::BacktestConfig;
+    use crate::engine::BacktestEngine;
+    use crate::refs::*;
+    use crate::strategy::{Strategy, StrategyBuilder};
+    use finance_query_types::indicators;
+
+    fn wavy_candles(n: usize) -> Vec<Candle> {
+        (0..n)
+            .map(|i| {
+                let p = 100.0 + (i as f64 * 0.3).sin() * 8.0 + i as f64 * 0.05;
+                Candle::__new(i as i64, p, p * 1.01, p * 0.99, p, 1000.0, Some(p), None)
+            })
+            .collect()
+    }
+
+    fn closure_sma(name: &str, period: usize) -> CustomRef {
+        custom(name, move |candles| {
+            let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
+            indicators::sma(&closes, period)
+        })
+    }
+
+    #[test]
+    fn closure_sma_trades_match_builtin_sma() {
+        let candles = wavy_candles(300);
+        let engine = BacktestEngine::new(BacktestConfig::default());
+
+        let builtin = StrategyBuilder::new("builtin")
+            .entry(price().crosses_above_ref(sma(20)))
+            .exit(price().crosses_below_ref(sma(20)))
+            .build();
+        let custom = StrategyBuilder::new("custom")
+            .entry(price().crosses_above_ref(closure_sma("my_sma", 20)))
+            .exit(price().crosses_below_ref(closure_sma("my_sma", 20)))
+            .build();
+
+        let expected = engine.run("TEST", &candles, builtin).unwrap();
+        let actual = engine.run("TEST", &candles, custom).unwrap();
+
+        assert!(expected.trades.len() > 2);
+        assert_eq!(expected.trades.len(), actual.trades.len());
+        for (e, a) in expected.trades.iter().zip(&actual.trades) {
+            assert_eq!(e.entry_timestamp, a.entry_timestamp);
+            assert_eq!(e.exit_timestamp, a.exit_timestamp);
+            assert_eq!(e.entry_price, a.entry_price);
+        }
+    }
+
+    #[test]
+    fn builder_collects_custom_series_from_every_leg() {
+        let strategy = StrategyBuilder::new("legs")
+            .regime_filter(closure_sma("regime", 5).above(0.0))
+            .entry(closure_sma("entry", 5).above(0.0))
+            .exit(closure_sma("exit", 5).above(0.0))
+            .with_short(
+                closure_sma("short_entry", 5).above(0.0),
+                closure_sma("short_exit", 5).above(0.0),
+            )
+            .build();
+
+        let keys: Vec<String> = strategy
+            .custom_indicators()
+            .iter()
+            .map(|s| s.key().to_string())
+            .collect();
+
+        assert_eq!(
+            keys,
+            [
+                "custom:entry",
+                "custom:exit",
+                "custom:short_entry",
+                "custom:short_exit",
+                "custom:regime"
+            ]
+        );
+    }
+
+    #[test]
+    fn conditions_forward_custom_series() {
+        let cond = closure_sma("fast", 5)
+            .crosses_above_ref(closure_sma("slow", 10))
+            .and(closure_sma("gate", 3).above(0.0).not());
+
+        let keys: Vec<String> = cond
+            .custom_indicators()
+            .iter()
+            .map(|s| s.key().to_string())
+            .collect();
+
+        assert_eq!(keys, ["custom:fast", "custom:slow", "custom:gate"]);
+    }
+
+    #[test]
+    fn warmup_covers_custom_indicator() {
+        struct Slow;
+        impl CustomIndicator for Slow {
+            fn key(&self) -> String {
+                "slow".into()
+            }
+            fn compute(&self, candles: &[Candle]) -> Result<Vec<Option<f64>>> {
+                Ok(vec![Some(1.0); candles.len()])
+            }
+            fn warmup_bars(&self) -> usize {
+                40
+            }
+        }
+        let strategy = StrategyBuilder::new("warm")
+            .entry(indicator(Slow).above(0.0))
+            .exit(indicator(Slow).below(0.0))
+            .build();
+
+        assert_eq!(strategy.warmup_period(), 41);
+    }
+}

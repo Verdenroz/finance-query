@@ -44,7 +44,7 @@ use finance_query::backtesting::refs::{
     bear_power as ref_bear_power, bollinger as ref_bollinger, bull_power as ref_bull_power,
     candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
     choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, dema as ref_dema, donchian as ref_donchian,
+    coppock_curve as ref_coppock_curve, custom, dema as ref_dema, donchian as ref_donchian,
     elder_bear_power as ref_elder_bear_power, elder_bull_power as ref_elder_bull_power,
     ema as ref_ema, gap_pct, high, hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku,
     ichimoku_custom as ref_ichimoku_custom, is_bearish, is_bullish, keltner as ref_keltner, low,
@@ -1241,6 +1241,35 @@ fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
         .regime_filter(ref_sma(50).above_ref(ref_sma(200)))
         .entry(ref_ema(10).crosses_above_ref(ref_ema(30)))
         .exit(ref_ema(10).crosses_below_ref(ref_ema(30)))
+        .build();
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
+}
+
+#[bench(
+    group = "backtesting",
+    setup_sized = backtest_inputs_sized,
+    alloc = 5700,
+    complexity = "n",
+    covers = "finance_query::backtesting::refs::custom"
+)]
+fn bt_custom_indicator(input: &(BacktestConfig, Vec<Candle>)) {
+    let (config, candles) = input;
+    let smooth = custom("bench_smooth", |candles| {
+        let mut prev = None;
+        candles
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p: f64| p + 0.1 * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect()
+    });
+    let strategy = StrategyBuilder::new("custom")
+        .regime_filter(close().below_ref(smooth.clone().highest(20)))
+        .entry(close().above_ref(smooth.clone()))
+        .exit(close().below_ref(smooth))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
