@@ -20,7 +20,7 @@ use finance_query_base::{
     StatementType,
     error::{FinanceError, Result},
     models::{
-        calendar::market::CalendarKind, discovery::reference::ScreenerFilters, indices::MajorIndex,
+        calendar::market::CalendarKind, discovery::reference::ScreenCriteria, indices::MajorIndex,
         market::performance::MoverDirection,
     },
     support::rate_limiter::RateLimiter,
@@ -182,7 +182,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         from: Some(recent_from.clone()),
         to: Some(to.clone()),
     };
-    let screener = ScreenerFilters::new()
+    let screener = ScreenCriteria::new()
         .market_cap(Some(100_000_000_000.0), None)
         .limit(5);
 

@@ -620,18 +620,12 @@ pub const GQL_SCREENER_RESULTS_VALID_FIELDS: &[&str] =
 
 /// Result fields of a custom screener page.
 pub const GQL_CUSTOM_SCREENER_VALID_FIELDS: &[&str] =
-    &["rows", "total", "offset", "size", "skipped", "pageInfo"];
+    &["rows", "total", "offset", "size", "skipped"];
 
-pub const CUSTOM_SCREENER_COMPOSITE_FIELDS: &[(&str, &str)] = &[
-    (
-        "rows",
-        "{ quote { symbol shortName longName displayName quoteType exchange regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketVolume averageDailyVolume3m marketCap trailingPE fiftyTwoWeekChangePercent currency } values categories }",
-    ),
-    (
-        "pageInfo",
-        "{ hasNextPage hasPreviousPage startCursor endCursor }",
-    ),
-];
+pub const CUSTOM_SCREENER_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
+    "rows",
+    "{ quote { symbol shortName longName displayName quoteType exchange regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketVolume averageDailyVolume3m marketCap trailingPE fiftyTwoWeekChangePercent currency } values categories }",
+)];
 
 /// Full field set for a single `GqlScreenerQuote` — always expanded whole
 /// when `quotes` is selected (consistent with sector/industry/search: no

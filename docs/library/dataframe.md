@@ -206,11 +206,11 @@ capital gains: (0, 3)
 Convert screener results to DataFrame for analysis:
 
 ```rust capture-output feature=dataframe
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, 50).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(50)).await?;
 
     // Convert to DataFrame
     let df = gainers.to_dataframe()?;
@@ -474,12 +474,12 @@ work on the column directly.
 ### Sorting and Ranking
 
 ```rust capture-output feature=dataframe
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 use polars::prelude::*;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, 100).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(100)).await?;
 
     let mut df = gainers.to_dataframe()?;
 

@@ -300,12 +300,12 @@ name = "screener-custom"
 shape = false
 path = "/v2/screeners/custom"
 method = "POST"
-body = "{\"size\": 5, \"filters\": [{\"field\": \"region\", \"operator\": \"eq\", \"value\": \"us\"}]}"
+body = "{\"size\": 5, \"filter\": {\"field\": \"region\", \"op\": \"is\", \"value\": \"us\"}}"
 assert = [
-  "quotes#len >= 1",
-  "quotes[].shortName exists",
-  "quotes[].marketCap > 0",
-  "quotes[].averageDailyVolume3m > 0",
+  "rows#len >= 1",
+  "rows[].quote.shortName exists",
+  "rows[].quote.marketCap > 0",
+  "rows[].quote.averageDailyVolume3m > 0",
 ]
 
 [[probe]]

@@ -3,7 +3,7 @@ use finance_query::{
     CustomScreenerResults, EquityExchange, EquityField, EquityIndustry, EquityPeerGroup,
     EquityRegion, EquityScreenerQuery, EquitySector, ExchangeCode, FundCategory, FundExchange,
     FundField, FundScreenerQuery, Industry, Region, Screener, ScreenerFilter, ScreenerFundCategory,
-    ScreenerPeerGroup, ScreenerQuery, Sector, SortOrder, finance,
+    ScreenerOptions, ScreenerPeerGroup, ScreenerQuery, Sector, SortOrder, finance,
 };
 
 const NO_BOUND: f64 = -1.0;
@@ -24,7 +24,8 @@ async fn field_findings<F: CustomScreenerField>(
             .clone()
             .filter(gt(field, NO_BOUND))
             .columns([field])
-            .size(50);
+            .size(50)
+            .unwrap();
         match finance::custom_screener(filtered).await {
             Err(e) => findings.push(format!("{name}: filter rejected: {e}")),
             Ok(p) if p.rows.is_empty() => findings.push(format!("{name}: filter matched nothing")),
@@ -33,7 +34,10 @@ async fn field_findings<F: CustomScreenerField>(
             }
             Ok(_) => {}
         }
-        let sorted = fresh().sort_by(field, SortOrder::Descending).size(5);
+        let sorted = fresh()
+            .sort_by(field, SortOrder::Descending)
+            .size(5)
+            .unwrap();
         if let Err(e) = finance::custom_screener(sorted).await {
             findings.push(format!("{name}: sort rejected: {e}"));
         }
@@ -92,14 +96,14 @@ async fn category_matches<F: CustomScreenerField>(
     any_of_want: &[&str],
 ) {
     for (mode, filter, want) in [("is", is, is_want), ("any_of", any_of, any_of_want)] {
-        let p = page(base().filter(filter).size(25)).await;
+        let p = page(base().filter(filter).size(25).unwrap()).await;
         assert!(!p.rows.is_empty(), "{label} {mode}: no rows");
         for row in &p.rows {
             assert!(
-                matches(&row.categories, key, want),
+                matches(row.categories(), key, want),
                 "{label} {mode}: {} has {:?}, want one of {want:?}",
-                row.quote.symbol,
-                row.categories.get(key)
+                row.quote().symbol,
+                row.categories().get(key)
             );
         }
     }
@@ -204,14 +208,16 @@ async fn a_nested_tree_returns_only_rows_that_satisfy_it() {
     let query = EquityScreenerQuery::new()
         .filter(EquityRegion.is(Region::UnitedStates).and(tech.or(energy)))
         .columns([EquityField::MarketCap])
-        .size(50);
+        .size(50)
+        .unwrap();
     let p = page(query).await;
     assert!(!p.rows.is_empty());
     for row in &p.rows {
         let cap = row.get(EquityField::MarketCap).unwrap();
         let sector = row.category(EquitySector).unwrap();
-        let ok = (sector == "Technology" && cap > 1e11) || (sector == "Energy" && cap > 5e10);
-        assert!(ok, "{} {sector} {cap}", row.quote.symbol);
+        let ok = (sector == Sector::Technology && cap > 1e11)
+            || (sector == Sector::Energy && cap > 5e10);
+        assert!(ok, "{} {sector:?} {cap}", row.quote().symbol);
     }
 }
 
@@ -222,12 +228,13 @@ async fn percent_fields_filter_in_percent_points() {
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquityField::ForwardDividendYield.gt(3.0))
         .columns([EquityField::ForwardDividendYield])
-        .size(25);
+        .size(25)
+        .unwrap();
     let p = page(query).await;
     assert!(!p.rows.is_empty());
     for row in &p.rows {
         let yld = row.get(EquityField::ForwardDividendYield).unwrap();
-        assert!(yld > 3.0, "{} yields {yld}", row.quote.symbol);
+        assert!(yld > 3.0, "{} yields {yld}", row.quote().symbol);
     }
 }
 
@@ -240,7 +247,8 @@ async fn sort_by_orders_rows_in_both_directions() {
             .filter(EquityField::MarketCap.gt(1e9))
             .sort_by(EquityField::MarketCap, order)
             .columns([EquityField::MarketCap])
-            .size(25);
+            .size(25)
+            .unwrap();
         let caps: Vec<f64> = page(query)
             .await
             .rows
@@ -266,7 +274,8 @@ async fn page_after_returns_a_disjoint_consistent_next_page() {
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquityField::MarketCap.gt(1e9))
         .sort_by(EquityField::MarketCap, SortOrder::Descending)
-        .size(10);
+        .size(10)
+        .unwrap();
     let first = page(query.clone()).await;
     assert_eq!(first.skipped, 0);
     assert!(first.has_more());
@@ -276,8 +285,13 @@ async fn page_after_returns_a_disjoint_consistent_next_page() {
     assert_eq!(second.skipped, 0);
     assert_eq!(second.offset, 10);
     assert!(second.total.abs_diff(first.total) <= first.total / 100);
-    let seen: std::collections::HashSet<_> = first.rows.iter().map(|r| &r.quote.symbol).collect();
-    assert!(second.rows.iter().all(|r| !seen.contains(&r.quote.symbol)));
+    let seen: std::collections::HashSet<_> = first.rows.iter().map(|r| &r.quote().symbol).collect();
+    assert!(
+        second
+            .rows
+            .iter()
+            .all(|r| !seen.contains(&r.quote().symbol))
+    );
 }
 
 #[tokio::test]
@@ -288,7 +302,7 @@ async fn the_presets_return_rows() {
         ("high_dividend", EquityScreenerQuery::high_dividend()),
         ("large_cap_growth", EquityScreenerQuery::large_cap_growth()),
     ] {
-        let p = page(query.size(5)).await;
+        let p = page(query.size(5).unwrap()).await;
         assert!(!p.rows.is_empty(), "{name}");
         assert_eq!(p.skipped, 0, "{name}");
     }
@@ -299,7 +313,7 @@ async fn the_presets_return_rows() {
 async fn every_predefined_screener_returns_rows() {
     let mut empty = Vec::new();
     for &screener in Screener::all() {
-        match finance::screener(screener, 5).await {
+        match finance::screener(screener, &ScreenerOptions::new().count(5)).await {
             Ok(r) if !r.quotes.is_empty() => {}
             Ok(_) => empty.push(format!("{screener:?}: no rows")),
             Err(e) => empty.push(format!("{screener:?}: {e}")),
@@ -314,7 +328,10 @@ async fn every_categorical_value_matches_rows() {
     let mut rejected = Vec::new();
     let mut empty = Vec::new();
     for &c in ScreenerFundCategory::all() {
-        let q = FundScreenerQuery::new().filter(FundCategory.is(c)).size(1);
+        let q = FundScreenerQuery::new()
+            .filter(FundCategory.is(c))
+            .size(1)
+            .unwrap();
         match finance::custom_screener(q).await {
             Ok(p) if p.total == 0 => empty.push(format!("fund category {}", c.as_str())),
             Ok(_) => {}
@@ -324,7 +341,8 @@ async fn every_categorical_value_matches_rows() {
     for &c in ScreenerPeerGroup::all() {
         let q = EquityScreenerQuery::new()
             .filter(EquityPeerGroup.is(c))
-            .size(1);
+            .size(1)
+            .unwrap();
         match finance::custom_screener(q).await {
             Ok(p) if p.total == 0 => empty.push(format!("peer group {}", c.as_str())),
             Ok(_) => {}
@@ -334,7 +352,8 @@ async fn every_categorical_value_matches_rows() {
     for &c in Industry::all() {
         let q = EquityScreenerQuery::new()
             .filter(EquityIndustry.is(c))
-            .size(1);
+            .size(1)
+            .unwrap();
         match finance::custom_screener(q).await {
             Ok(p) if p.total == 0 => empty.push(format!("industry {c:?}")),
             Ok(_) => {}
@@ -351,14 +370,14 @@ async fn every_categorical_value_matches_rows() {
 }
 
 async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>, required: &[&str]) {
-    let rows = page(fresh().size(250)).await.rows;
+    let rows = page(fresh().size(250).unwrap()).await.rows;
     let mut seen = std::collections::BTreeMap::<String, usize>::new();
     let mut failures = Vec::new();
-    for (name, value) in rows.iter().flat_map(|r| r.categories.iter()) {
+    for (name, value) in rows.iter().flat_map(|r| r.categories().iter()) {
         let filter: Result<ScreenerFilter<F>, _> =
             serde_json::from_value(serde_json::json!({"field": name, "op": "is", "value": value}));
         let Ok(filter) = filter else { continue };
-        match finance::custom_screener(fresh().filter(filter).size(1)).await {
+        match finance::custom_screener(fresh().filter(filter).size(1).unwrap()).await {
             Ok(p) if p.total > 0 => *seen.entry(name.clone()).or_default() += 1,
             Ok(_) => failures.push(format!("{name}={value}: matched nothing")),
             Err(e) => failures.push(format!("{name}={value}: {e}")),
@@ -388,11 +407,14 @@ async fn a_fund_rows_categories_filter_back_to_rows() {
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_market_cap() {
-    let by_cap = page(EquityScreenerQuery::new().size(1)).await.total;
+    let by_cap = page(EquityScreenerQuery::new().size(1).unwrap())
+        .await
+        .total;
     let by_esg = page(
         EquityScreenerQuery::new()
             .sort_by(EquityField::EsgScore, SortOrder::Descending)
-            .size(1),
+            .size(1)
+            .unwrap(),
     )
     .await
     .total;
