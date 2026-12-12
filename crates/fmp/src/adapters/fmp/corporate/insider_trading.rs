@@ -135,7 +135,7 @@ pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTrad
 }
 
 impl From<InsiderTradeDTO>
-    for finance_query_base::models::corporate::insider_trade::InsiderTransaction
+    for finance_query_base::models::corporate::insider_trade::FmpInsiderTransaction
 {
     fn from(d: InsiderTradeDTO) -> Self {
         let InsiderTradeDTO {

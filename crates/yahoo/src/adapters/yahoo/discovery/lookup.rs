@@ -28,22 +28,20 @@ pub(crate) async fn fetch_results(
 
     info!(target: log_target!(),
         "Looking up: {} (type: {}, count: {}, include_logo: {})",
-        query, options.lookup_type, options.count, options.include_logo
+        query, options.get_lookup_type(), options.get_count(), options.get_include_logo()
     );
 
-    let count = options.count.to_string();
-    let lookup_type = options.lookup_type.to_string();
-    let fetch_pricing = options.fetch_pricing_data.to_string();
+    let count = options.get_count().to_string();
+    let lookup_type = options.get_lookup_type().to_string();
+    let fetch_pricing = options.get_fetch_pricing_data().to_string();
 
     // Use provided region's lang/code or fall back to client config
     let lang = options
-        .region
-        .as_ref()
+        .get_region()
         .map(|c| c.lang().to_string())
         .unwrap_or_else(|| client.config().lang.clone());
     let region = options
-        .region
-        .as_ref()
+        .get_region()
         .map(|c| c.region().to_string())
         .unwrap_or_else(|| client.config().region.clone());
 
@@ -60,7 +58,7 @@ pub(crate) async fn fetch_results(
 
     let response = client.request_with_params(api::LOOKUP, &params).await?;
 
-    if options.include_logo {
+    if options.get_include_logo() {
         let json: serde_json::Value = response.json().await?;
         let json = enrich_with_logos(client, json).await?;
         Ok(finance_query_base::models::discovery::lookup::LookupResults::from_json(json)?)

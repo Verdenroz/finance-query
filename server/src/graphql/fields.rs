@@ -366,11 +366,11 @@ pub const GQL_OPTIONS_VALID_FIELDS: &[&str] = &["expirationDates", "strikes", "c
 pub const OPTIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "calls",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
     (
         "puts",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
 ];
 
@@ -704,7 +704,7 @@ pub const GQL_MAJOR_HOLDERS_VALID_FIELDS: &[&str] = &[
 
 /// Shared sub-selection for `GqlInstitutionOwner`/`GqlFundOwner` (same shape).
 pub const GQL_OWNER_FIELDS: &str =
-    "{ maxAge organization pctHeld position value pctChange reportDate }";
+    "{ maxAge organization heldPercent position value changePercent reportDate }";
 
 /// `institutionalHolders` (`GqlInstitutionOwnership`) — `ownershipList` is
 /// `[GqlInstitutionOwner]` (composite).
@@ -1351,8 +1351,8 @@ pub const GQL_PROTOCOL_TVL_VALID_FIELDS: &[&str] = &[
     "chains",
     "tvl",
     "tvlByChain",
-    "change1DPercent",
-    "change7DPercent",
+    "changePercent1d",
+    "changePercent7d",
     "marketCap",
 ];
 
@@ -1403,8 +1403,7 @@ pub const SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS: &[(&str, &str)] =
 #[cfg(test)]
 mod valid_field_tests {
     /// async-graphql's camelCase rename is not the same transform as splitting
-    /// on `_` and capitalising, so a hand-derived name can be subtly wrong:
-    /// `change_1d_percent` becomes `change1DPercent`, not `change1dPercent`.
+    /// on `_` and capitalising, so a hand-derived name can be subtly wrong.
     /// The schema is the authority, so compare against it.
     #[test]
     fn every_valid_field_name_exists_in_the_schema() {

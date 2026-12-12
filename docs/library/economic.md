@@ -67,7 +67,7 @@ The returned [`EconomicSeries`](https://docs.rs/finance-query/latest/finance_que
 
 Each `MacroObservation` has:
 
-<!-- soothfast:bind finance_query::fred::MacroObservation -->
+<!-- soothfast:bind finance_query::MacroObservation -->
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -81,7 +81,7 @@ Both tables are backed by a compiled value. `EconomicSeries` and
 outside the crate with `init!`:
 
 ```rust capture-output feature=fred covers=finance_query::EconomicSeries
-use finance_query::fred::MacroObservation;
+use finance_query::MacroObservation;
 use finance_query::{EconomicSeries, SeriesFrequency, init};
 
 fn main() {
@@ -117,7 +117,7 @@ first observation = 2024-01-01 -> Some(28624.1)
 
 ## Example: Inspecting GDP Data
 
-```rust no_run feature=fred covers=finance_query::fred::MacroObservation
+```rust no_run feature=fred covers=finance_query::MacroObservation
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]

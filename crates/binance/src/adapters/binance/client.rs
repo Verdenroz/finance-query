@@ -116,7 +116,10 @@ impl BinanceClient {
             },
             // 418 is Binance's "you ignored a 429 and are now banned"; 429
             // itself falls through to the shared mapping below.
-            StatusCode::IM_A_TEAPOT => FinanceError::RateLimited { retry_after: None },
+            StatusCode::IM_A_TEAPOT => FinanceError::RateLimited {
+                provider: Some(Provider::Binance),
+                retry_after: None,
+            },
             // 451 is the geo-block: Binance restricts some regions (US retail).
             StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::Provider {
                 provider: Provider::Binance,

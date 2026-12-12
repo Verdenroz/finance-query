@@ -173,7 +173,7 @@ Each provider is its own crate under `crates/<name>/`, holding the HTTP adapter 
 
     Add the feature to `full` and to `[package.metadata.docs.rs]`.
 4. Add the bridge to `REGISTRY` in `src/providers/registry.rs`, naming it by crate path: `finance_query_<name>::providers::<name>::<Name>Provider`.
-5. If the provider has public configuration (`init`, `init_with_timeout`) or free functions, expose them from a `pub mod <name>` in `src/lib.rs` as a re-export from `finance_query_<name>::adapters::<name>`.
+5. If the provider has public configuration (`init`, `init_with`) or free functions, expose them from a `pub mod <name>` in `src/lib.rs` as a re-export from `finance_query_<name>::adapters::<name>`.
 6. Add a page under `docs/library/providers/` and list it in the nav in `soothfast.toml`.
 
 ### Updating Dependencies

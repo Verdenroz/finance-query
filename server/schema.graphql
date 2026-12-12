@@ -436,7 +436,7 @@ type GqlCoinQuoteEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CommitmentsOfTraders`.
+Mirrors `finance_query::CommitmentsOfTraders`.
 """
 type GqlCommitmentsOfTraders {
 	"""
@@ -553,8 +553,7 @@ type GqlCongressionalTradeEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-broken down by trader category.
+Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 """
 type GqlCotObservation {
 	"""
@@ -1432,10 +1431,10 @@ enum GqlFrequency {
 type GqlFundOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -1503,7 +1502,7 @@ type GqlFuturesQuote {
 }
 
 """
-Mirrors `finance_query::coingecko::GlobalCryptoStats`.
+Mirrors `finance_query::GlobalCryptoStats`.
 """
 type GqlGlobalCryptoStats {
 	activeCryptocurrencies: Int
@@ -1921,10 +1920,10 @@ type GqlInsiderTransactions {
 type GqlInstitutionOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -2369,7 +2368,7 @@ type GqlOptionContract {
 	currency: String
 	lastPrice: Float
 	change: Float
-	percentChange: Float
+	changePercent: Float
 	volume: Float
 	openInterest: Float
 	bid: Float
@@ -2648,8 +2647,8 @@ type GqlProtocolTvl {
 	chains: [String!]!
 	tvl: Float
 	tvlByChain: [GqlChainAllocation!]!
-	change1DPercent: Float
-	change7DPercent: Float
+	changePercent1d: Float
+	changePercent7d: Float
 	marketCap: Float
 }
 
@@ -3744,8 +3743,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe.
+Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
 	symbol: String!
@@ -4347,7 +4345,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::coingecko::TrendingCoin`.
+Mirrors `finance_query::TrendingCoin`.
 """
 type GqlTrendingCoin {
 	id: String

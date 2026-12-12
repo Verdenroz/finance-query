@@ -2,4 +2,7 @@
 
 mod response;
 
-pub use response::IndustryData;
+pub use response::{
+    BenchmarkPerformance, GrowthCompany, IndustryCompany, IndustryData, IndustryOverview,
+    IndustryPerformance, IndustryResearchReport, PerformingCompany,
+};

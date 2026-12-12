@@ -97,8 +97,8 @@ fn defi_frames() {
             "symbol:str",
             "url:str",
             "tvl:f64",
-            "change_1d_percent:f64",
-            "change_7d_percent:f64",
+            "change_percent_1d:f64",
+            "change_percent_7d:f64",
             "market_cap:f64",
             "chains:list[str]",
         ]

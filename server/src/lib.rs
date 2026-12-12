@@ -311,6 +311,7 @@ mod provider_routing_tests {
     #[test]
     fn retriable_errors_retry_until_the_last_attempt() {
         let err = FinanceError::Timeout {
+            provider: None,
             timeout: Duration::from_secs(5),
         };
         assert!(should_retry(&err, 1));

@@ -1,5 +1,6 @@
 //! Massive-backed level-2 depth source (crypto `XL2`).
 
+use finance_query_base::error::Result;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -8,9 +9,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::book::{BookLevel, OrderBookUpdate};
-use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, StreamSource,
-};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 
 use super::{AssetClass, Decode, run_massive_session};
 
@@ -32,7 +31,7 @@ impl StreamSource<OrderBookUpdate> for MassiveBookSource {
         broadcast_tx: &broadcast::Sender<OrderBookUpdate>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()> {
+    ) -> Result<()> {
         run_massive_session(
             AssetClass::Crypto,
             &[BOOK_CHANNEL],

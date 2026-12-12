@@ -15,9 +15,10 @@ Finance Query provides optional Polars DataFrame conversion for data analysis wo
     ```
 
     The `finance_query::polars` re-export exists so type names in public
-    signatures resolve to the same version. It enables only `lazy`,
-    `polars-ops`, `fmt`, `dtype-struct` and `dtype-categorical`, so add `polars` yourself for the
-    features your code needs. Cargo unifies the two into one build. Drop
+    signatures resolve to the same version. It enables `lazy`, `polars-ops`,
+    `fmt`, `dtype-struct`, `dtype-datetime`, `dtype-date`, `dtype-categorical`,
+    `dtype-u8`, `timezones` and `streaming`, so add `polars` yourself for the
+    other features your code needs. Cargo unifies the two into one build. Drop
     `csv`, `parquet`, `json` and `rolling_window` from the line above if you
     don't use them.
 
@@ -674,7 +675,7 @@ fractions are rescaled when the response is parsed. These fields are in
 percent points:
 
 - `surprise_percent` on earnings history and `EarningsSurprise`
-- `pct_held` and `pct_change` on institution and fund ownership
+- `held_percent` and `change_percent` on institution and fund ownership
 - `insiders_percent_held`, `institutions_percent_held` and
   `institutions_float_percent_held`
 - `held_percent_insiders`, `held_percent_institutions`,
@@ -682,10 +683,10 @@ percent points:
 - `buy_percent_insider_shares`, `sell_percent_insider_shares` and
   `net_percent_insider_shares`
 - `holding_percent` on fund holdings
-- `ytd_return_pct` and `five_yr_avg_return_pct` on fund and equity performance
+- `ytd_return_percent` and `five_yr_avg_return_percent` on fund and equity performance
 - `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`
   (formerly `week_52_change` and `sand_p_52_week_change`)
-- `QuarterlyEarnings::surprise_pct`
+- `QuarterlyEarnings::surprise_percent`
 
 Risk and backtest metrics (`max_drawdown`, `total_return`, `var_95`) are
 fractions, and `ulcer_index` is an index on a 0-100 scale. Other returns and
@@ -697,7 +698,7 @@ Volume, open interest and bid/ask sizes are `f64`
 everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `qtd_return`, `open_interest`, `strike_price`, `circulating_supply`,
 `max_supply`, `volume_24h` and `volume_all_currencies` as `f64` columns, and
-`QuarterlyEarnings` has numeric `difference` and `surprise_pct`.
+`QuarterlyEarnings` has numeric `difference` and `surprise_percent`.
 `CongressionalTrade` keeps the `amount` text and adds `amount_low` and
 `amount_high` in dollars; an open range such as "Over $50,000,000" has a null
 `amount_high`. `News` keeps the `time` text and adds a `published_at` datetime

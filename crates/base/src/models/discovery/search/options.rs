@@ -4,21 +4,21 @@ use crate::constants::Region;
 #[derive(Debug, Clone)]
 pub struct SearchOptions {
     /// Maximum number of quote results (default: 10)
-    pub quotes_count: u32,
+    quotes_count: u32,
     /// Maximum number of news results (default: 0 = disabled)
-    pub news_count: u32,
+    news_count: u32,
     /// Enable fuzzy matching for typos (default: false)
-    pub enable_fuzzy_query: bool,
+    enable_fuzzy_query: bool,
     /// Enable logo URLs in results (default: true)
-    pub enable_logo_url: bool,
+    enable_logo_url: bool,
     /// Enable research reports in results (default: false)
-    pub enable_research_reports: bool,
+    enable_research_reports: bool,
     /// Enable cultural assets (NFT indices) in results (default: false)
-    pub enable_cultural_assets: bool,
+    enable_cultural_assets: bool,
     /// Recommended count (default: 5)
-    pub recommend_count: u32,
+    recommend_count: u32,
     /// Region for language/region settings. If None, uses client default.
-    pub region: Option<Region>,
+    region: Option<Region>,
 }
 
 impl Default for SearchOptions {
@@ -88,5 +88,45 @@ impl SearchOptions {
     pub fn region(mut self, region: Region) -> Self {
         self.region = Some(region);
         self
+    }
+
+    /// Returns the configured `quotes_count`.
+    pub fn get_quotes_count(&self) -> u32 {
+        self.quotes_count
+    }
+
+    /// Returns the configured `news_count`.
+    pub fn get_news_count(&self) -> u32 {
+        self.news_count
+    }
+
+    /// Returns the configured `enable_fuzzy_query`.
+    pub fn get_enable_fuzzy_query(&self) -> bool {
+        self.enable_fuzzy_query
+    }
+
+    /// Returns the configured `enable_logo_url`.
+    pub fn get_enable_logo_url(&self) -> bool {
+        self.enable_logo_url
+    }
+
+    /// Returns the configured `enable_research_reports`.
+    pub fn get_enable_research_reports(&self) -> bool {
+        self.enable_research_reports
+    }
+
+    /// Returns the configured `enable_cultural_assets`.
+    pub fn get_enable_cultural_assets(&self) -> bool {
+        self.enable_cultural_assets
+    }
+
+    /// Returns the configured `recommend_count`.
+    pub fn get_recommend_count(&self) -> u32 {
+        self.recommend_count
+    }
+
+    /// Returns the configured `region`.
+    pub fn get_region(&self) -> Option<Region> {
+        self.region
     }
 }

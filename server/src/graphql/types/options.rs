@@ -15,7 +15,7 @@ pub struct GqlOptionContract {
     pub currency: Option<String>,
     pub last_price: Option<f64>,
     pub change: Option<f64>,
-    pub percent_change: Option<f64>,
+    pub change_percent: Option<f64>,
     pub volume: Option<f64>,
     pub open_interest: Option<f64>,
     pub bid: Option<f64>,

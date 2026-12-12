@@ -47,7 +47,7 @@ fn catalog_frames_columns() {
         [
             "id:str",
             "title:str",
-            "frequency:str",
+            "frequency:enum",
             "units:str",
             "seasonal_adjustment:str",
             "observation_start:date",

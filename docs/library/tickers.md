@@ -135,7 +135,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! note "Spark is Yahoo-only"
-    `spark()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It will always use the Yahoo client regardless of the configured provider set.
+    `sparks()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It will always use the Yahoo client regardless of the configured provider set.
 
 See [Multi-Provider Architecture](providers/index.md) for full details on providers and fetch strategies.
 
@@ -250,7 +250,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch spark data for all symbols
-    let response = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let response = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
 
     // Process successful sparks
     for (symbol, spark) in &response.sparks {
@@ -298,8 +298,8 @@ Each `Spark` contains:
 - `meta`: Chart metadata (currency, exchange, timezone)
 - `timestamps`: Vec of Unix timestamps
 - `closes`: Vec of close prices
-- `interval`: Time interval (e.g., `"1d"`, `"1h"`)
-- `range`: Time range (e.g., `"5d"`, `"1mo"`)
+- `interval`: `Option<Interval>`, the candle interval (e.g., `Interval::OneDay`)
+- `range`: `Option<TimeRange>`, the requested range (e.g., `TimeRange::FiveDays`)
 
 ### Available Methods
 

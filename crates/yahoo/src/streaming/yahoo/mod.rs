@@ -17,9 +17,9 @@ use tracing::{debug, error, info, warn};
 
 use finance_query_base::support::common::ws_tls;
 
-use finance_query_base::error::{FinanceError, StreamErrorKind};
+use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamResult, StreamSource, apply_command,
+    Ready, StreamCommand, StreamSource, apply_command,
 };
 use finance_query_base::support::streaming::update::PriceUpdate;
 use pricing::{PricingData, PricingDecodeError};
@@ -47,7 +47,7 @@ impl StreamSource<PriceUpdate> for YahooStreamSource {
         broadcast_tx: &broadcast::Sender<PriceUpdate>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()> {
+    ) -> Result<()> {
         connect_and_stream(subscriptions, broadcast_tx, command_rx, ready).await
     }
 }
@@ -58,7 +58,7 @@ async fn connect_and_stream(
     broadcast_tx: &broadcast::Sender<PriceUpdate>,
     command_rx: &mut mpsc::Receiver<StreamCommand>,
     ready: &mut Ready,
-) -> StreamResult<()> {
+) -> Result<()> {
     use futures::StreamExt;
 
     info!(target: log_target!(), "Connecting to Yahoo Finance WebSocket...");

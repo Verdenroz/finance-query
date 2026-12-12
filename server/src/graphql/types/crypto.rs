@@ -26,7 +26,7 @@ pub struct GqlCoinQuote {
     pub market_cap_rank: Option<u32>,
 }
 
-/// Mirrors `finance_query::coingecko::TrendingCoin`.
+/// Mirrors `finance_query::TrendingCoin`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -39,8 +39,7 @@ pub struct GqlTrendingCoin {
     pub score: Option<u32>,
 }
 
-/// Mirrors `finance_query::coingecko::SymbolMatch` — the provider-neutral
-/// discovery shape, here populated from CoinGecko's coin universe.
+/// Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -59,7 +58,7 @@ pub struct GqlSymbolMatch {
     pub delisted_date: Option<String>,
 }
 
-/// Mirrors `finance_query::coingecko::GlobalCryptoStats`.
+/// Mirrors `finance_query::GlobalCryptoStats`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -95,8 +94,10 @@ pub struct GqlProtocolTvl {
     pub chains: Vec<String>,
     pub tvl: Option<f64>,
     pub tvl_by_chain: Vec<GqlChainAllocation>,
-    pub change_1d_percent: Option<f64>,
-    pub change_7d_percent: Option<f64>,
+    #[graphql(name = "changePercent1d")]
+    pub change_percent_1d: Option<f64>,
+    #[graphql(name = "changePercent7d")]
+    pub change_percent_7d: Option<f64>,
     pub market_cap: Option<f64>,
 }
 

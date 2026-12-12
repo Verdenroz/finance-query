@@ -253,8 +253,8 @@ mod tests {
         let history = response.earnings_history.unwrap().history;
         assert!((raw(&history[0].surprise_percent) - 6.34).abs() < 1e-9);
         let owner = &response.institution_ownership.unwrap().ownership_list[0];
-        assert!((raw(&owner.pct_held) - 7.79).abs() < 1e-9);
-        assert!((raw(&owner.pct_change) + 1.5).abs() < 1e-9);
+        assert!((raw(&owner.held_percent) - 7.79).abs() < 1e-9);
+        assert!((raw(&owner.change_percent) + 1.5).abs() < 1e-9);
         let breakdown = response.major_holders_breakdown.unwrap();
         assert!((raw(&breakdown.institutions_percent_held) - 60.0).abs() < 1e-9);
         let holdings = response.top_holdings.unwrap().holdings.unwrap();
