@@ -379,6 +379,14 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_number_written_as_an_integer_reads_as_a_float() {
+        let value: ParamValue = serde_json::from_str("5").unwrap();
+        assert_eq!(value, ParamValue::Int(5));
+        assert_eq!(value.as_float(), 5.0);
+        assert_eq!(value.as_int(), 5);
+    }
+
+    #[test]
     fn optimize_metric_serializes_snake_case_and_round_trips() {
         for (metric, name) in [
             (OptimizeMetric::TotalReturn, "total_return"),
