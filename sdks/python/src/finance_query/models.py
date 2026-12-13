@@ -585,7 +585,7 @@ class GqlDividendAnalytics:
 
 @dataclasses.dataclass(frozen=True)
 class GqlDividendPaymentEvent:
-    """Dividend payment date — cash arrives in the account."""
+    """Dividend payment date: cash arrives in the account."""
 
     amount: float | None = None
 
@@ -837,7 +837,7 @@ class GqlEtfSectorWeighting:
 
 @dataclasses.dataclass(frozen=True)
 class GqlExDividendEvent:
-    """Ex-dividend date — shares must be held before this date to receive the dividend."""
+    """Ex-dividend date: shares must be held before this date to receive the dividend."""
 
     amount: float | None = None
 
@@ -1872,7 +1872,7 @@ class GqlMarketTime:
 @dataclasses.dataclass(frozen=True)
 class GqlMarketUnknownDetail:
     """Fallback for `CalendarDetail` variants added to the library after this
-schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 keeps the conversion total instead of panicking on a future variant."""
 
     raw: typing.Any
@@ -1960,10 +1960,10 @@ class GqlOptionsExpirationEvent:
 class GqlPageInfo:
     """Pagination metadata for fields whose pagination genuinely happens at the
 *input* level (an `offset`/`size`-style arg the upstream API already
-consumes to fetch the requested slice directly — screener's `customScreener`,
+consumes to fetch the requested slice directly, as in screener's `customScreener`,
 EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-wrapping — that would just be redundant pagination vocabulary layered on
+wrapping: that would just be redundant pagination vocabulary layered on
 top of the offset/size that already did the real work) and add this as a
 `pageInfo` sibling field alongside their existing `total`/`totalHits`."""
 
@@ -3138,7 +3138,7 @@ class GqlSymbolDetails:
 class GqlSymbolDividends:
     """Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain
 payment list here (mirrors `BatchDividendsResponse.dividends:
-HashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol
+HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol
 analytics, unlike the single-symbol `GqlDividends`."""
 
     dividends: list[GqlDividend]
@@ -3147,7 +3147,7 @@ analytics, unlike the single-symbol `GqlDividends`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolFinancials:
-    """Wrapper for batch financials: `{symbol, statement}` — `statement` is every
+    """Wrapper for batch financials (`{symbol, statement}`), where `statement` is every
 line item in that symbol's statement, not a single one."""
 
     statement: list[GqlFinancialLineItem]
@@ -3399,7 +3399,7 @@ class GqlTvlPoint:
 @dataclasses.dataclass(frozen=True)
 class GqlUnknownEvent:
     """Fallback for `EventKind` variants added to the library after this schema
-was written — `EventKind` is `#[non_exhaustive]`, so this keeps the
+was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 conversion total instead of panicking on a future variant."""
 
     raw: typing.Any

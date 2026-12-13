@@ -5871,7 +5871,7 @@ components:
           description: Comma-separated list of fields to include in response
           type: string
     AnalysisResponse:
-      description: "Body of `GET /v2/analysis/{symbol}/{type}` — the shape depends on the\n`{type}` path param (recommendations, upgrades-downgrades,\nearnings-estimate, earnings-history), so the schema is deliberately open."
+      description: "Body of `GET /v2/analysis/{symbol}/{type}`: the shape depends on the\n`{type}` path param (recommendations, upgrades-downgrades,\nearnings-estimate, earnings-history), so the schema is deliberately open."
     AnalysisType:
       description: "Analysis type for `GET /v2/analysis/{symbol}/{type}`."
       type: string
@@ -7269,7 +7269,7 @@ components:
           type: number
           format: double
         reportDate:
-          description: "Report date (`YYYY-MM-DD`) — the Tuesday the report is as of."
+          description: "Report date (`YYYY-MM-DD`), the Tuesday the report is as of."
           type: string
         swapDealerLong:
           type: number
@@ -7366,7 +7366,7 @@ components:
         - paymentCount
         - averagePayment
     GqlDividendPaymentEvent:
-      description: Dividend payment date — cash arrives in the account.
+      description: "Dividend payment date: cash arrives in the account."
       type: object
       properties:
         amount:
@@ -7581,7 +7581,7 @@ components:
           items:
             type: string
         filings:
-          description: "Filing history. Can be large (hundreds+ of filings for established\ncompanies) — paginated."
+          description: "Filing history. Can be large (hundreds+ of filings for established\ncompanies). Paginated."
           $ref: "#/components/schemas/Page_GqlEdgarFiling"
         fiscalYearEnd:
           type: string
@@ -7746,7 +7746,7 @@ components:
                   const: GqlUnknownEvent
             - $ref: "#/components/schemas/GqlUnknownEvent"
     GqlExDividendEvent:
-      description: Ex-dividend date — shares must be held before this date to receive the dividend.
+      description: "Ex-dividend date: shares must be held before this date to receive the dividend."
       type: object
       properties:
         amount:
@@ -9203,7 +9203,7 @@ components:
         - name
         - status
     GqlMarketUnknownDetail:
-      description: "Fallback for `CalendarDetail` variants added to the library after this\nschema was written — `CalendarDetail` is `#[non_exhaustive]`, so this\nkeeps the conversion total instead of panicking on a future variant."
+      description: "Fallback for `CalendarDetail` variants added to the library after this\nschema was written: `CalendarDetail` is `#[non_exhaustive]`, so this\nkeeps the conversion total instead of panicking on a future variant."
       type: object
       properties:
         raw: {}
@@ -9329,7 +9329,7 @@ components:
           type: integer
           format: int64
     GqlPageInfo:
-      description: "Pagination metadata for fields whose pagination genuinely happens at the\n*input* level (an `offset`/`size`-style arg the upstream API already\nconsumes to fetch the requested slice directly — screener's `customScreener`,\nEDGAR's `edgarSearch`) rather than by fetching everything and slicing in\nRust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`\nwrapping — that would just be redundant pagination vocabulary layered on\ntop of the offset/size that already did the real work) and add this as a\n`pageInfo` sibling field alongside their existing `total`/`totalHits`."
+      description: "Pagination metadata for fields whose pagination genuinely happens at the\n*input* level (an `offset`/`size`-style arg the upstream API already\nconsumes to fetch the requested slice directly, as in screener's `customScreener`,\nEDGAR's `edgarSearch`) rather than by fetching everything and slicing in\nRust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`\nwrapping: that would just be redundant pagination vocabulary layered on\ntop of the offset/size that already did the real work) and add this as a\n`pageInfo` sibling field alongside their existing `total`/`totalHits`."
       type: object
       properties:
         endCursor:
@@ -10247,7 +10247,7 @@ components:
           items:
             type: string
         thumbnail:
-          description: Opaque nested thumbnail object (resolutions/urls) — not curated further.
+          description: "Opaque nested thumbnail object (resolutions/urls), not curated further."
         title:
           type: string
         type:
@@ -10754,7 +10754,7 @@ components:
       required:
         - symbol
     GqlSymbolDividends:
-      description: "Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain\npayment list here (mirrors `BatchDividendsResponse.dividends:\nHashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol\nanalytics, unlike the single-symbol `GqlDividends`."
+      description: "Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain\npayment list here (mirrors `BatchDividendsResponse.dividends:\nHashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol\nanalytics, unlike the single-symbol `GqlDividends`."
       type: object
       properties:
         dividends:
@@ -10767,7 +10767,7 @@ components:
         - symbol
         - dividends
     GqlSymbolFinancials:
-      description: "Wrapper for batch financials: `{symbol, statement}` — `statement` is every\nline item in that symbol's statement, not a single one."
+      description: "Wrapper for batch financials (`{symbol, statement}`), where `statement` is every\nline item in that symbol's statement, not a single one."
       type: object
       properties:
         statement:
@@ -11141,7 +11141,7 @@ components:
         - timestamp
         - tvl
     GqlUnknownEvent:
-      description: "Fallback for `EventKind` variants added to the library after this schema\nwas written — `EventKind` is `#[non_exhaustive]`, so this keeps the\nconversion total instead of panicking on a future variant."
+      description: "Fallback for `EventKind` variants added to the library after this schema\nwas written: `EventKind` is `#[non_exhaustive]`, so this keeps the\nconversion total instead of panicking on a future variant."
       type: object
       properties:
         raw: {}
@@ -11240,7 +11240,7 @@ components:
           format: int32
           minimum: 0
     HoldersResponse:
-      description: "Body of `GET /v2/holders/{symbol}/{type}` — the shape depends on the\n`{type}` path param (major, institutional, mutualfund,\ninsider-transactions, insider-purchases, insider-roster), so the schema\nis deliberately open."
+      description: "Body of `GET /v2/holders/{symbol}/{type}`: the shape depends on the\n`{type}` path param (major, institutional, mutualfund,\ninsider-transactions, insider-purchases, insider-roster), so the schema\nis deliberately open."
     HoursQuery:
       description: "Query parameters for `GET /v2/hours`."
       type: object
