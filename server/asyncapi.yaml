@@ -207,7 +207,7 @@ components:
         - CALL
         - PUT
     PriceStreamMessage:
-      description: "Outbound message on `/v2/stream`: a live price tick, or — while a\nclient's alert rules are active — a fired alert event instead of the raw\ntick. Schema-only: `deliver()` in `handlers::stream` sends each variant's\nJSON directly rather than constructing this type."
+      description: "Outbound message on `/v2/stream`: a live price tick, or, while a\nclient's alert rules are active, a fired alert event instead of the raw\ntick. Schema-only: `deliver()` in `handlers::stream` sends each variant's\nJSON directly rather than constructing this type."
       oneOf:
         - $ref: "#/components/schemas/PriceUpdate"
         - $ref: "#/components/schemas/AlertEvent"
