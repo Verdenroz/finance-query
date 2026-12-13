@@ -111,6 +111,6 @@ pub fn screener_fields(quote_type: Option<&str>) -> ServiceResult {
     Ok(serde_json::json!({
         "quoteType": kind.as_str(),
         "fields": ScreenerFieldInfo::all(kind),
-        "maxSize": ScreenerQuery::<EquityField>::MAX_SIZE,
+        "maxSize": ScreenerQuery::<EquityField>::MAX_COUNT,
     }))
 }

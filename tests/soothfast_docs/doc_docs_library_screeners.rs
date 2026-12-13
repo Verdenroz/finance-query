@@ -11,10 +11,10 @@ fn doc_block_line_24() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Top 25 day gainers
-        let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
+        let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?).await?;
 
         // Most actively traded stocks
-        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)?).await?;
         println!("Most actives returned: {}", actives.quotes.len());
 
         // Process results
@@ -37,7 +37,7 @@ fn doc_block_line_93() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = EquityScreenerQuery::new()
-            .size(25)?
+            .count(25)?
             .sort_by(EquityField::MarketCap, SortOrder::Descending)
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -67,7 +67,7 @@ fn doc_block_line_165() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut query = EquityScreenerQuery::new()
-            .size(100)?
+            .count(100)?
             .filter(EquityField::MarketCap.gt(1_000_000_000.0));
         loop {
             let page = finance::custom_screener(&query).await?;
@@ -107,7 +107,7 @@ fn doc_block_line_203() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = FundScreenerQuery::new()
-            .size(10)?
+            .count(10)?
             .sort_by(FundField::PerformanceRating, SortOrder::Descending)
             .filter(FundField::RiskRating.lte(3.0))
             .columns([FundField::PerformanceRating, FundField::RiskRating]);

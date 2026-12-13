@@ -226,7 +226,7 @@ async fn scope_points_finance_functions_at_the_mock() {
     let gainers = providers
         .scope(finance::screener(
             Screener::DayGainers,
-            &ScreenerOptions::new().count(5).offset(10),
+            &ScreenerOptions::new().count(5).unwrap().offset(10),
         ))
         .await
         .unwrap();
@@ -245,16 +245,7 @@ async fn scope_points_finance_functions_at_the_mock() {
 
 #[tokio::test]
 async fn predefined_screener_rejects_a_count_above_the_maximum() {
-    let mut server = Server::new_async().await;
-    let _crumb = crumb(&mut server, 1).await;
-    let providers = providers(&server).await;
-
-    let result = providers
-        .scope(finance::screener(
-            Screener::DayGainers,
-            &ScreenerOptions::new().count(251),
-        ))
-        .await;
+    let result = ScreenerOptions::new().count(251);
     assert!(matches!(
         result,
         Err(FinanceError::InvalidParameter { ref param, .. }) if param == "count"
@@ -402,7 +393,7 @@ async fn capture_custom_screener_fund() {
 async fn probe_custom_screener_percent_filter_units() {
     for threshold in [3.0, 0.03] {
         let query = EquityScreenerQuery::new()
-            .size(1)
+            .count(1)
             .unwrap()
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::ForwardDividendYield.gt(threshold));

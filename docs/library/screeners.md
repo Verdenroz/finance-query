@@ -19,7 +19,7 @@ The routed screen returns `ScreenMatch` values in a provider-neutral shape. `Scr
 
 ## Predefined screeners
 
-Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, at most 250) and an `offset`, the index of the first result:
+Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, at most 250) and an `offset`, the index of the first result. `count` returns a `Result`, and a count above 250 is an `InvalidParameter` error:
 
 ```rust no_run covers=finance_query::Screener
 use finance_query::{Screener, ScreenerOptions, finance};
@@ -27,10 +27,10 @@ use finance_query::{Screener, ScreenerOptions, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top 25 day gainers
-    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?).await?;
 
     // Most actively traded stocks
-    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)?).await?;
     println!("Most actives returned: {}", actives.quotes.len());
 
     // Process results
@@ -98,7 +98,7 @@ use finance_query::{
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let query = EquityScreenerQuery::new()
-        .size(25)?
+        .count(25)?
         .sort_by(EquityField::MarketCap, SortOrder::Descending)
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -119,7 +119,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Repeated `.filter` calls combine with AND. `.size` returns a `Result` because a size above 250 is invalid. Each row carries the usual `row.quote()` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
+Repeated `.filter` calls combine with AND. `.count` returns a `Result` because a count above 250 is invalid. Each row carries the usual `row.quote()` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
 
 Rows also carry the categorical values Yahoo reports. `row.category(EquitySector)` returns an `Option<Sector>`, and the same call works for `EquityRegion`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup`, `FundCategory` and `FundExchange`. `row.category_str(EquitySector)` returns the string Yahoo sent, for a value the library has no variant for. `row.categories()` lists them all by wire name.
 
@@ -160,7 +160,7 @@ println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 
 ### Pages
 
-A `size` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
+A `count` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
 
 ```rust no_run
 use finance_query::{EquityField, EquityScreenerQuery, finance};
@@ -168,7 +168,7 @@ use finance_query::{EquityField, EquityScreenerQuery, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut query = EquityScreenerQuery::new()
-        .size(100)?
+        .count(100)?
         .filter(EquityField::MarketCap.gt(1_000_000_000.0));
     loop {
         let page = finance::custom_screener(&query).await?;
@@ -206,7 +206,7 @@ use finance_query::{FundField, FundScreenerQuery, SortOrder, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let query = FundScreenerQuery::new()
-        .size(10)?
+        .count(10)?
         .sort_by(FundField::PerformanceRating, SortOrder::Descending)
         .filter(FundField::RiskRating.lte(3.0))
         .columns([FundField::PerformanceRating, FundField::RiskRating]);
@@ -255,7 +255,7 @@ let query = EquityScreenerQuery::new()
 The rest of the screener API changed with it:
 
 - `finance::screener(screener, count)` is `finance::screener(screener, &ScreenerOptions)`, and `ScreenerResults::screener_type` is `ScreenerResults::screener`, a `Screener`.
-- `ScreenerQuery` fields are private. Read them with `get_size`, `get_offset`, `get_sort_field`, `get_sort_order`, `get_columns` and `get_filter`. `size` returns a `Result`.
+- `ScreenerQuery` fields are private. Read them with `get_count`, `get_offset`, `get_sort_field`, `get_sort_order`, `get_columns` and `get_filter`. `count` returns a `Result`.
 - `ScreenerRow` fields are private. Use `quote()`, `values()`, `categories()` and the typed `category(EquitySector)`.
 - `Screener::parse` and `Screener::valid_types` are gone. Use `str::parse` and `Screener::all`.
 - `ScreenerFilters` and `ScreenerMatch`, the routed screen types, are `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a `Sector`.

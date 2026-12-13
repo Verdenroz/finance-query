@@ -1,5 +1,5 @@
 use crate::adapters::yahoo::client::YahooClient;
-use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::error::Result;
 use finance_query_base::models::discovery::screeners::{
     CustomScreenerResults, EquityField, ScreenerOptions, ScreenerQuery, ScreenerQuote,
     ScreenerResults,
@@ -15,19 +15,12 @@ pub(crate) use wire::WireQuery;
 
 /// Fetch data from a predefined Yahoo Finance screener.
 ///
-/// Delegates to [`YahooClient::get_screener`] for the typed result. Fails with
-/// `InvalidParameter` when the count exceeds [`ScreenerOptions::MAX_COUNT`].
+/// Delegates to [`YahooClient::get_screener`] for the typed result.
 pub async fn fetch(
     client: &YahooClient,
     screener: Screener,
     options: &ScreenerOptions,
 ) -> Result<ScreenerResults> {
-    if options.get_count() > ScreenerOptions::MAX_COUNT {
-        return Err(FinanceError::invalid_parameter(
-            "count",
-            format!("must be at most {}", ScreenerOptions::MAX_COUNT),
-        ));
-    }
     client.get_screener(screener, options).await
 }
 

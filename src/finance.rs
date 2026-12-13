@@ -120,7 +120,7 @@ pub async fn lookup(
 /// println!("Top gainers: {:#?}", gainers);
 ///
 /// // Get the second page of the most shorted stocks
-/// let page = ScreenerOptions::new().count(25).offset(25);
+/// let page = ScreenerOptions::new().count(25)?.offset(25);
 /// let shorted = finance::screener(Screener::MostShortedStocks, &page).await?;
 /// # Ok(())
 /// # }
@@ -188,7 +188,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Find US large-cap stocks with high volume
 /// let query = EquityScreenerQuery::new()
-///     .size(25)?
+///     .count(25)?
 ///     .sort_by(EquityField::MarketCap, SortOrder::Descending)
 ///     .filter(EquityRegion.is(Region::UnitedStates))
 ///     .filter(EquityField::AvgVolume3M.gt(200_000.0))
