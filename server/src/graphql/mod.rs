@@ -1,9 +1,9 @@
 //! GraphQL schema, handlers, and supporting infrastructure.
 //!
 //! Exposes:
-//! - `POST /graphql`   — query / mutation endpoint
-//! - `GET  /graphql`   — Apollo Sandbox / Playground UI
-//! - `GET  /graphql/ws`— WebSocket subscription endpoint (graphql-ws protocol)
+//! - `POST /graphql`: query / mutation endpoint
+//! - `GET  /graphql`: Apollo Sandbox / Playground UI
+//! - `GET  /graphql/ws`: WebSocket subscription endpoint (graphql-ws protocol)
 
 pub mod error;
 pub mod fields;

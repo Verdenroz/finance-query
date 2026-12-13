@@ -102,12 +102,12 @@ pub async fn lookup(
                 super::translate(&mut result, lang.as_deref()).await?;
 
                 // Yahoo's lookup endpoint only returns a lightweight document
-                // shape (symbol/shortName/exchange/quoteType/price) — enrich
+                // shape (symbol/shortName/exchange/quoteType/price), enrich
                 // each with a batch quote lookup so longName/changePercent/
                 // previousClose aren't null. `sector`/`industry` stay null even
                 // after enrichment: they live in Yahoo's assetProfile
                 // quoteSummary module, which the lightweight batch quotes
-                // endpoint doesn't include — populating them would need a full
+                // endpoint doesn't include: populating them would need a full
                 // per-symbol quoteSummary fetch per result, defeating the
                 // point of `lookup` being a fast, cheap discovery call.
                 let symbols: Vec<&str> = result.quotes.iter().map(|q| q.symbol.as_str()).collect();
@@ -123,7 +123,7 @@ pub async fn lookup(
                 };
                 // `Quote`'s numeric fields are format-generic (`F::Value<f64>`)
                 // and may serialize as `{"raw": .., "fmt": ..}` rather than a
-                // bare number — `LookupQuote`'s fields are plain `f64`/`String`,
+                // bare number: `LookupQuote`'s fields are plain `f64`/`String`,
                 // so normalize each enrichment value to the scalar shape
                 // lookup expects instead of copying it through as-is.
                 fn as_scalar(v: &serde_json::Value) -> Option<serde_json::Value> {

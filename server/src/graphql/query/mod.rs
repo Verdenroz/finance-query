@@ -1,10 +1,10 @@
-//! GraphQL `QueryRoot` — top-level query fields.
+//! GraphQL `QueryRoot`: top-level query fields.
 //!
 //! Split into several `MergedObject` pieces (and `GqlTicker` likewise into
 //! several ticker-scoped pieces) instead of one giant `#[Object]`/
 //! `#[ComplexObject]` impl. async-graphql's derive macros compile every field
 //! on a type into a single dispatch fn, so its stack frame is sized for the
-//! union of all fields — keeping each piece to a handful of fields keeps that
+//! union of all fields, keeping each piece to a handful of fields keeps that
 //! frame small regardless of how large the schema grows overall.
 
 mod root_backtest;
@@ -86,7 +86,7 @@ fn utc_midnight(date: chrono::NaiveDate) -> i64 {
     date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()
 }
 
-/// Convert a library `Options` chain into its GraphQL representation —
+/// Convert a library `Options` chain into its GraphQL representation,
 /// shared by the single-symbol `options` and batch `optionsBatch` resolvers.
 fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
     use super::types::options::GqlOptionContract;

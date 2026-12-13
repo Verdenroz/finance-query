@@ -1,7 +1,7 @@
 //! REST → GraphQL execution bridge: shared by every `handlers/*` module that
 //! delegates field selection/execution to the in-process `FinanceSchema`.
 //!
-//! Mirrors the MCP bridge in `mcp/src/tools/gql.rs` — REST and
+//! Mirrors the MCP bridge in `mcp/src/tools/gql.rs`. REST and
 //! MCP both splice a validated selection set into a query string, execute
 //! against the same shared schema, and map GraphQL errors back to their
 //! respective transport's error shape.
@@ -38,7 +38,7 @@ pub(crate) fn build_rest_composite_selection(
             .collect(),
         _ => valid_fields.to_vec(),
     };
-    // Every requested name was unknown — fall back to the full set rather
+    // Every requested name was unknown: fall back to the full set rather
     // than emitting an empty (syntactically invalid) GraphQL selection.
     if chosen.is_empty() {
         chosen = valid_fields.to_vec();
@@ -58,7 +58,7 @@ pub(crate) fn build_rest_composite_selection(
 
 // Build a GraphQL selection set from an optional comma-separated `fields` param.
 // When `fields` is None, empty, or matches no `valid_fields` entry, selects
-// all `valid_fields` — an empty selection set is invalid GraphQL syntax, so a
+// all `valid_fields`, an empty selection set is invalid GraphQL syntax, so a
 // caller typo must fall back rather than produce a hard parse error.
 pub(crate) fn build_rest_selection(fields: Option<&str>, valid_fields: &[&str]) -> String {
     let requested: Vec<&str> = match fields {
@@ -185,7 +185,7 @@ pub(crate) fn unwrap_connection(data: serde_json::Value, paginated: bool) -> ser
 }
 
 /// Render REST's `limit`/`cursor` params as GraphQL `first`/`after` arguments.
-/// Empty when the caller opted out of pagination — callers decide whether to
+/// Empty when the caller opted out of pagination. Callers decide whether to
 /// wrap the result in parens or append it to an existing argument list.
 pub(crate) fn connection_args(limit: Option<u32>, cursor: Option<&str>) -> Vec<String> {
     let mut args = Vec::new();

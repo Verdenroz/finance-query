@@ -67,7 +67,7 @@ use crate::error::invalid_params;
 /// Default page size applied when a tool's `limit` param is omitted.
 pub const DEFAULT_MCP_PAGE_SIZE: u32 = 25;
 
-/// Always wrap a Connection JSON value as `{ items, pageInfo }` for MCP —
+/// Always wrap a Connection JSON value as `{ items, pageInfo }` for MCP,
 /// unlike REST's `unwrap_connection`, there's no "unpaginated" mode since
 /// pagination is on by default for this transport.
 pub fn wrap_connection(data: serde_json::Value) -> serde_json::Value {
@@ -77,7 +77,7 @@ pub fn wrap_connection(data: serde_json::Value) -> serde_json::Value {
     })
 }
 
-/// Always wrap one nested field within an object as `{items, pageInfo}` — for
+/// Always wrap one nested field within an object as `{items, pageInfo}`, for
 /// wrapper types where only one nested list is paginated (dividends, chart
 /// candles, search quotes, holders ownership/transaction/roster lists).
 pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde_json::Value {
@@ -95,10 +95,10 @@ pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde
 // `escape_gql_string`/`gql_string_list_literal`/`unwrap_ticker_field`/
 // `unwrap_field`) live in `finance_query_server::graphql::fields`, shared with
 // the REST layer (`server/src/main.rs`) so the two transports can't drift on
-// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below —
+// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below,
 // MCP's curated "when `fields` is omitted" policy, deliberately smaller than
 // REST's (which defaults to everything) to keep responses small for an LLM
-// context window — stays local to this file.
+// context window. It stays local to this file.
 
 /// Curated default field set for MCP `get_chart` when `fields` is omitted.
 pub const GQL_CHART_DEFAULT_FIELDS: &[&str] = &["symbol", "meta", "candles"];
@@ -129,27 +129,27 @@ pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] = &["title", "link", "source", "time"
 /// Curated default field set for MCP `get_feeds` when `fields` is omitted.
 pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "link", "publishedAt", "source"];
 
-/// Default field set for MCP `get_trending` — all 4 fields, since the type is
+/// Default field set for MCP `get_trending`. All 4 fields, since the type is
 /// already tiny (unlike quote/chart there's no bloat to curate away).
 pub const GQL_TRENDING_DEFAULT_FIELDS: &[&str] = GQL_TRENDING_VALID_FIELDS;
 
-/// Curated default field set for MCP `get_spark` — close prices + timestamps
+/// Curated default field set for MCP `get_spark`, close prices + timestamps
 /// only; `meta` is the whole non-sparkline payload, dropped by default.
 pub const GQL_SPARK_DEFAULT_FIELDS: &[&str] = &["symbol", "timestamps", "closes"];
 
-/// Default fields for MCP `get_market_summary`/`get_fear_and_greed` — both
+/// Default fields for MCP `get_market_summary`/`get_fear_and_greed`, both
 /// tiny types, no bloat to curate away.
 pub const GQL_MARKET_SUMMARY_DEFAULT_FIELDS: &[&str] = GQL_MARKET_SUMMARY_VALID_FIELDS;
 pub const GQL_FEAR_AND_GREED_DEFAULT_FIELDS: &[&str] = GQL_FEAR_AND_GREED_VALID_FIELDS;
 
-/// Default fields for MCP `search` — quotes/news are the primary payload;
+/// Default fields for MCP `search`, quotes/news are the primary payload;
 /// count/totalTime metadata is dropped by default to keep responses small.
 pub const GQL_SEARCH_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes", "news"];
 
-/// Default fields for MCP `lookup` — the quote list is the whole point.
+/// Default fields for MCP `lookup`: the quote list is the whole point.
 pub const GQL_LOOKUP_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
 
-/// Default fields for MCP `screener` — the quote list; per-quote-item
+/// Default fields for MCP `screener`, the quote list; per-quote-item
 /// fields are always fully expanded (no sub-selection below `quotes`, same
 /// as REST) since `ScreenerQuote` items are the whole point of the call.
 pub const GQL_SCREENER_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
@@ -190,7 +190,7 @@ pub const GQL_RISK_DEFAULT_FIELDS: &[&str] = GQL_RISK_VALID_FIELDS;
 // ── Holders (6 GraphQL fields, each a structurally distinct type) ───────────
 //
 // Every holders type's top-level VALID_FIELDS, plus (where a top-level field
-// is itself composite — a list of objects) its required nested sub-selection.
+// is itself composite, a list of objects) its required nested sub-selection.
 // `holder_type` (analysis.rs) selects WHICH of these 6 to query; `fields`
 // selects among that type's own top-level fields.
 
@@ -328,7 +328,7 @@ pub fn build_type_spec_selection(
             .collect(),
         _ => default_fields.to_vec(),
     };
-    // Every requested name was unknown — fall back to the curated defaults
+    // Every requested name was unknown: fall back to the curated defaults
     // rather than emitting an empty (syntactically invalid) GraphQL selection.
     if chosen.is_empty() {
         chosen = default_fields.to_vec();
@@ -455,7 +455,7 @@ pub const GQL_INDUSTRY_DEFAULT_FIELDS: &[&str] = GQL_INDUSTRY_VALID_FIELDS;
 // ── `fields`/`metrics`/`concepts` CSV param parsing ──────────────────────────
 
 /// Parse a comma-separated tool param (`fields`, `metrics`, `concepts`, ...)
-/// into a trimmed, non-empty list — `None` stays `None` (caller didn't ask).
+/// into a trimmed, non-empty list, `None` stays `None` (caller didn't ask).
 pub fn parse_fields(csv: Option<String>) -> Option<Vec<String>> {
     csv.map(|f| {
         f.split(',')

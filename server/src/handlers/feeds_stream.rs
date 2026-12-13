@@ -1,24 +1,24 @@
-//! WebSocket /v2/feeds/stream — continuous RSS/Atom feed entries.
+//! WebSocket /v2/feeds/stream: continuous RSS/Atom feed entries.
 //!
 //! RSS/Atom itself has no push transport (see `finance_query::streaming::NewsStream`),
 //! so "streaming" here means: the server polls the configured sources on an
 //! interval and pushes newly-seen entries (deduplicated by URL) to every
 //! connected client, same as the WebSocket does for real-time prices in
-//! `stream.rs` — just with a poll-based upstream instead of a push-based one.
+//! `stream.rs`: just with a poll-based upstream instead of a push-based one.
 //!
 //! # Protocol
 //!
-//! **Subscribe to sources:**
+//! Subscribe to sources:
 //! ```json
 //! {"subscribe": ["bloomberg", "marketwatch"], "formType": "10-K"}
 //! ```
 //!
-//! **Unsubscribe from sources:**
+//! Unsubscribe from sources:
 //! ```json
 //! {"unsubscribe": ["bloomberg"]}
 //! ```
 //!
-//! **Receive feed entries:**
+//! Receive feed entries:
 //! ```json
 //! {
 //!   "title": "...",
@@ -32,7 +32,7 @@
 //! Source slugs are the same ones accepted by `GET /v2/feeds?sources=...`.
 //! `formType` applies only to `sec-filings`.
 //!
-//! **Errors** (unknown slug, `formType` without `sec-filings`, malformed or
+//! Errors (unknown slug, `formType` without `sec-filings`, malformed or
 //! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
 //! open. A failure of the upstream poll loop is sent the same way, and the
 //! server then closes the connection.

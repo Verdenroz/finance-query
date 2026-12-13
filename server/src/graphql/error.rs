@@ -61,7 +61,7 @@ pub fn internal_error(message: impl Into<String>) -> Error {
 /// deserialize the resulting JSON into `T` in one step.
 ///
 /// Fits the common resolver shape of "call a service, get `T` back" with no
-/// intermediate processing (format transforms, pagination, filtering, ...) —
+/// intermediate processing (format transforms, pagination, filtering, ...),
 /// those still compose `to_gql_error`/`from_gql_json` directly.
 pub async fn exec_gql<T, F>(fut: F) -> Result<T, Error>
 where

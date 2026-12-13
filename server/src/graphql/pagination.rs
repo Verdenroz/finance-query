@@ -1,6 +1,6 @@
 //! Shared Relay-style cursor pagination primitive for GraphQL list fields.
 //!
-//! Cursor = `async_graphql::connection::OpaqueCursor<usize>` — a base64-encoded
+//! Cursor = `async_graphql::connection::OpaqueCursor<usize>`: a base64-encoded
 //! offset. Upstream sources here (Yahoo, EDGAR, FRED, RSS) have no real keyset
 //! APIs, so offset-in-a-cursor is the only backing data available; wrapping it
 //! in `OpaqueCursor` gives callers a proper opaque Relay token instead of a raw
@@ -8,7 +8,7 @@
 //! code needed).
 //!
 //! Forward-only: every paginated field exposes `first`/`after` only (no
-//! `last`/`before`) — nothing in this codebase has a backward-pagination use
+//! `last`/`before`), nothing in this codebase has a backward-pagination use
 //! case, so callers of the two builders below always pass `None` for them.
 
 use async_graphql::connection::{Connection, CursorType, Edge, OpaqueCursor, query};
@@ -18,13 +18,13 @@ use std::future::Future;
 /// The `Connection` type every paginated GraphQL field returns.
 pub type Page<T> = Connection<OpaqueCursor<usize>, T>;
 
-/// Paginate a slice already held in memory — the common case (feeds, holders,
+/// Paginate a slice already held in memory, the common case (feeds, holders,
 /// dividends, chart candles, news, search quotes, batch results, FRED
 /// observations, EDGAR fact data points): all fetched in full from upstream
 /// today, with Rust-side slicing as the only lever available.
 ///
 /// Takes `&[T]` rather than an owned `Vec<T>` so callers don't have to clone
-/// the entire backing list just to slice out one page — only the returned
+/// the entire backing list just to slice out one page, only the returned
 /// page's items are cloned.
 pub async fn paginate<T: OutputType + Clone>(
     items: &[T],
@@ -55,7 +55,7 @@ pub async fn paginate<T: OutputType + Clone>(
 }
 
 /// Paginate via an upstream fetcher that itself supports offset/limit and
-/// reports a known total (screener, EDGAR search, lookup) — avoids fetching
+/// reports a known total (screener, EDGAR search, lookup), avoids fetching
 /// every item just to slice it in Rust.
 pub async fn paginate_with_fetcher<T, F, Fut>(
     total: usize,
@@ -93,16 +93,16 @@ where
 
 /// Pagination metadata for fields whose pagination genuinely happens at the
 /// *input* level (an `offset`/`size`-style arg the upstream API already
-/// consumes to fetch the requested slice directly — screener's `customScreener`,
+/// consumes to fetch the requested slice directly, screener's `customScreener`,
 /// EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 /// Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-/// wrapping — that would just be redundant pagination vocabulary layered on
+/// wrapping, that would just be redundant pagination vocabulary layered on
 /// top of the offset/size that already did the real work) and add this as a
 /// `pageInfo` sibling field alongside their existing `total`/`totalHits`.
 ///
 /// A distinct type from `async_graphql::connection::PageInfo` (which is
 /// `#[graphql(internal)]` and doesn't derive `Clone`/`Debug`, so it isn't
-/// meant for reuse in ordinary struct fields) — same shape, usable directly.
+/// meant for reuse in ordinary struct fields), same shape, usable directly.
 #[derive(async_graphql::SimpleObject, Debug, Clone, Default, serde::Serialize)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
@@ -160,7 +160,7 @@ pub fn connection_page_info(data: &serde_json::Value) -> serde_json::Value {
 /// Used for wrapper types where only one nested list is paginated: dividends,
 /// chart candles, search quotes, holders ownership/transaction/roster lists.
 ///
-/// `default_fields` is the omitted-`fields` fallback — callers pass
+/// `default_fields` is the omitted-`fields` fallback. Callers pass
 /// `valid_fields` again for REST's "omitted = everything" convention, or a
 /// curated `*_DEFAULT_FIELDS` constant for MCP's smaller-by-default policy;
 /// the two conventions can otherwise differ (e.g. search's MCP default is
@@ -241,7 +241,7 @@ pub fn unwrap_nested_connection(
     data
 }
 
-/// Always wrap one nested field within an object as `{items, pageInfo}` — the
+/// Always wrap one nested field within an object as `{items, pageInfo}`, the
 /// MCP-side (always-on) companion to `unwrap_nested_connection`.
 pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde_json::Value {
     if let Some(obj) = data.as_object_mut()

@@ -1,5 +1,5 @@
 //! Keyless provider services: GDELT global news search and CFTC Commitments
-//! of Traders. Both call the library's keyless shortcut modules directly —
+//! of Traders. Both call the library's keyless shortcut modules directly,
 //! neither needs an API key or provider routing.
 
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use super::{ServiceError, ServiceResult};
 /// Worldwide news mentioning `symbol`, from GDELT DOC 2.0.
 ///
 /// GDELT self-paces to ~1 request per 5 seconds process-wide, so this is
-/// cached aggressively — an uncached burst would serialise behind that
+/// cached aggressively: an uncached burst would serialise behind that
 /// limiter.
 pub async fn get_gdelt_news(cache: &Cache, symbol: &str) -> ServiceResult {
     let cache_key = Cache::key("gdelt_news", &[symbol]);

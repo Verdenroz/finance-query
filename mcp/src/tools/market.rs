@@ -114,7 +114,7 @@ pub async fn get_indices(
         .map_err(unmapped_variant)?
         .unwrap_or_default();
     let field_list = parse_fields(fields);
-    // `indices` returns `Vec<GqlQuote>` — same type as `quote`/`quotes`, so
+    // `indices` returns `Vec<GqlQuote>`: same type as `quote`/`quotes`, so
     // reuse their existing allow-list/defaults rather than duplicating them.
     let selection = build_selection_or_default(
         field_list.as_deref(),

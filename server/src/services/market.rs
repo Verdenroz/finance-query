@@ -21,7 +21,7 @@ pub async fn get_trending(cache: &Cache, region: Option<Region>) -> ServiceResul
             cache::is_market_open(),
             || async move {
                 let trending = finance::trending(region).await?;
-                // Yahoo's trending endpoint only returns bare symbols — enrich
+                // Yahoo's trending endpoint only returns bare symbols, enrich
                 // each with a batch quote lookup so name/price/change aren't null.
                 let symbols: Vec<&str> = trending.iter().map(|t| t.symbol.as_str()).collect();
                 let quotes = if symbols.is_empty() {

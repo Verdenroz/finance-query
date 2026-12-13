@@ -211,7 +211,7 @@ pub(crate) async fn get_spark(
 }
 
 /// Build the `spark { ... }` per-item selection set, expanding `meta` with its
-/// required nested sub-selection — mirrors `build_rest_chart_selection`.
+/// required nested sub-selection, mirrors `build_rest_chart_selection`.
 fn build_rest_spark_selection(fields: Option<&str>) -> String {
     let top_selection = build_rest_selection(fields, GQL_SPARK_VALID_FIELDS);
     if !top_selection.contains("meta") {
@@ -231,8 +231,8 @@ fn build_rest_spark_selection(fields: Option<&str>) -> String {
 }
 
 /// Build the `chart { ... }` (or nested `charts.chart { ... }`) selection
-/// set, expanding `meta`/`candles` with their required nested sub-selection
-/// — mirrors `build_chart_selection` in mcp/src/tools/chart.rs.
+/// set, expanding `meta`/`candles` with their required nested sub-selection.
+/// Mirrors `build_chart_selection` in mcp/src/tools/chart.rs.
 /// `candles` is a paginated Connection field; `limit`/`cursor` are `None` for
 /// batch callers (which don't expose pagination params for the nested list).
 pub(crate) fn build_rest_chart_selection(

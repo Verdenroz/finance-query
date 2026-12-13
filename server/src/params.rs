@@ -16,7 +16,7 @@ use serde::{Deserialize, Deserializer, de::Error as _};
 
 // -- REST-only routing enums -------------------------------------------------
 //
-// These have no equivalent in the base `finance_query` library — they exist
+// These have no equivalent in the base `finance_query` library. They exist
 // purely to route a REST path segment to a GraphQL field, so they live here
 // rather than as a library concept.
 

@@ -107,7 +107,7 @@ pub(crate) async fn get_trending(
     Query(params): Query<TrendingQuery>,
 ) -> impl IntoResponse {
     let selection = build_rest_selection(params.fields.as_deref(), GQL_TRENDING_VALID_FIELDS);
-    // Parens must be omitted entirely when there's no argument — `trending()`
+    // Parens must be omitted entirely when there's no argument, `trending()`
     // with empty parens is invalid GraphQL syntax, not "no arguments".
     let region_arg = params
         .region
