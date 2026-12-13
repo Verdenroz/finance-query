@@ -16,11 +16,11 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlScreenerQuote {
     pub symbol: String,
-    pub short_name: String,
+    pub short_name: Option<String>,
     pub long_name: Option<String>,
     pub display_name: Option<String>,
     pub quote_type: String,
-    pub exchange: String,
+    pub exchange: Option<String>,
     pub regular_market_price: Json<GqlFormattedValue>,
     pub regular_market_change: Json<GqlFormattedValue>,
     pub regular_market_change_percent: Json<GqlFormattedValue>,

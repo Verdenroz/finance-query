@@ -203,14 +203,11 @@ fn fill(record: &mut Map<String, Value>, key: &str, value: Value) {
 
 fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<ScreenerQuote> {
     rename(&mut record, "companyName", "shortName");
-    let symbol = record.get("symbol").cloned().unwrap_or_default();
-    fill(&mut record, "shortName", symbol);
     rename(&mut record, "peRatioLtm", "trailingPE");
     rename(&mut record, "avgDailyVol3m", "averageDailyVolume3m");
     round_to_integer(&mut record, "marketCap");
     round_to_integer(&mut record, "sharesOutstanding");
     fill(&mut record, "quoteType", Value::from(F::WIRE_QUOTE_TYPE));
-    fill(&mut record, "exchange", Value::from(""));
     for key in [
         "regularMarketPrice",
         "regularMarketChange",
@@ -273,7 +270,7 @@ mod tests {
     fn quote_fields_and_sector_are_mapped() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         let apple = &page.rows[0];
-        assert_eq!(apple.quote().short_name, "Apple Inc.");
+        assert_eq!(apple.quote().short_name.as_deref(), Some("Apple Inc."));
         assert!(
             apple
                 .quote()
@@ -360,13 +357,13 @@ mod tests {
     }
 
     #[test]
-    fn null_name_and_exchange_fall_back() {
+    fn null_name_and_exchange_are_none() {
         let body = json!({"finance": {"result": [{"start": 0, "total": 1, "records": [
             {"ticker": "ABC", "companyName": null, "exchange": null}
         ]}], "error": null}});
         let page = decode_page::<EquityField>(body, &[]).unwrap();
-        assert_eq!(page.rows[0].quote().short_name, "ABC");
-        assert_eq!(page.rows[0].quote().exchange, "");
+        assert_eq!(page.rows[0].quote().short_name, None);
+        assert_eq!(page.rows[0].quote().exchange, None);
     }
 
     #[test]
@@ -425,7 +422,7 @@ mod tests {
             page.rows[3].get(FundField::MinInitialInvestment),
             Some(5000.0)
         );
-        assert_eq!(page.rows[0].quote().exchange, "NAS");
+        assert_eq!(page.rows[0].quote().exchange.as_deref(), Some("NAS"));
     }
 
     #[test]

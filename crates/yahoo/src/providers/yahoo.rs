@@ -897,9 +897,7 @@ fn screener_quotes_to_movers(
         .map(|q| {
             init!(
                 finance_query_base::models::market::performance::MoverQuote {
-                    name: Some(q.short_name.clone())
-                        .filter(|s| !s.is_empty())
-                        .or(q.long_name),
+                    name: q.short_name.or(q.long_name),
                     symbol: q.symbol,
                     price: q.regular_market_price.raw,
                     change: q.regular_market_change.raw,
@@ -1104,14 +1102,14 @@ fn screener_quotes_to_screener_matches(
             init!(
                 finance_query_base::models::discovery::reference::ScreenMatch {
                     symbol: q.symbol,
-                    name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
+                    name: q.short_name.or(q.long_name),
                     price: q.regular_market_price.raw,
                     market_cap: q.market_cap.and_then(|v| v.raw).map(|v| v as f64),
                     sector: None,
                     industry: None,
                     beta: None,
                     volume: q.regular_market_volume.and_then(|v| v.raw),
-                    exchange: Some(q.exchange),
+                    exchange: q.exchange,
                     country: None,
                     is_etf: Some(q.quote_type == finance_query_base::models::quote::QuoteType::Etf),
                     is_actively_trading: None,

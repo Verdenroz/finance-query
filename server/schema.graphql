@@ -3103,11 +3103,11 @@ A single quote result from a predefined or custom screener.
 """
 type GqlScreenerQuote {
 	symbol: String!
-	shortName: String!
+	shortName: String
 	longName: String
 	displayName: String
 	quoteType: String!
-	exchange: String!
+	exchange: String
 	regularMarketPrice: JSON!
 	regularMarketChange: JSON!
 	regularMarketChangePercent: JSON!

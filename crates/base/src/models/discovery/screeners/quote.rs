@@ -17,8 +17,8 @@ pub struct ScreenerQuote {
     /// Stock symbol (e.g., "NVDA")
     pub symbol: String,
     /// Short display name (e.g., "NVIDIA Corporation")
-    #[serde(default, alias = "companyshortname")]
-    pub short_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "companyshortname")]
+    pub short_name: Option<String>,
     /// Full company name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub long_name: Option<String>,
@@ -28,7 +28,8 @@ pub struct ScreenerQuote {
     /// Type of quote (e.g., "EQUITY", "ETF", "CRYPTOCURRENCY")
     pub quote_type: crate::models::quote::QuoteType,
     /// Exchange code (e.g., "NMS" for NASDAQ)
-    pub exchange: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchange: Option<String>,
 
     // Price information
     /// Current regular market price
