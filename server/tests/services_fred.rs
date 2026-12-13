@@ -38,7 +38,7 @@ async fn fred_as_of_service_shapes_vintage_series_and_maps_errors() {
     );
     let cache = Cache::new(None).await;
 
-    let value = fred::get_series_as_of(&cache, &providers, "GDP", "2024-01-15")
+    let value = fred::get_series_as_of(&cache, &providers, "GDP", "2024-01-15".parse().unwrap())
         .await
         .unwrap();
     assert_eq!(value["seriesId"], "GDP");
@@ -54,7 +54,7 @@ async fn fred_as_of_service_shapes_vintage_series_and_maps_errors() {
         .with_status(500)
         .create_async()
         .await;
-    let err = fred::get_series_as_of(&cache, &providers, "GDP", "2024-02-15")
+    let err = fred::get_series_as_of(&cache, &providers, "GDP", "2024-02-15".parse().unwrap())
         .await
         .unwrap_err();
     assert!(!err.to_string().is_empty());

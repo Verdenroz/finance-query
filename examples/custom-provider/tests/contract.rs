@@ -134,7 +134,7 @@ impl CorporateProvider for Demo {
 
 #[async_trait]
 impl OptionsProvider for Demo {
-    async fn fetch_options(&self, _s: &str, _d: Option<i64>) -> Result<Options> {
+    async fn fetch_options(&self, _s: &str, _d: Option<finance_query::NaiveDate>) -> Result<Options> {
         let call = init!(OptionContract {
             contract_symbol: "C".to_string(),
             strike: 10.0,

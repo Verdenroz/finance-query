@@ -157,7 +157,7 @@ at the time. `.as_of(date)` asks for the vintage published as of that date:
 let gdp = providers.economic("GDPC1");
 
 let revised = gdp.series().await?;              // as currently revised
-let vintage = gdp.as_of("2020-06-30").await?;   // as published on that date
+let vintage = gdp.as_of("2020-06-30".parse()?).await?;   // as published on that date
 ```
 
 Both realtime bounds are pinned to `date`, so the response contains exactly the

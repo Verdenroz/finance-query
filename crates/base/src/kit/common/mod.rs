@@ -12,6 +12,9 @@ pub mod coins;
 /// Canonical chart assembly shared by the keyless crypto exchanges.
 pub mod crypto_chart;
 
+/// Calendar-date parsing and serde helpers for provider payloads.
+pub mod dates;
+
 /// `YYYY-MM-DD` date-range parsing shared by calendar-style adapters.
 pub mod date_range;
 

@@ -70,7 +70,7 @@ fn stock_news_to_canonical(
                 title: a.title.unwrap_or_default(),
                 link: a.url.unwrap_or_default(),
                 source: a.site.or(a.publisher).unwrap_or_default(),
-                img: a.image.unwrap_or_default(),
+                image: a.image.unwrap_or_default(),
                 published_at: finance_query_base::models::corporate::news::News::parse_published_at(
                     &time, now
                 ),
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(news[0].title, "Apple Reports Record Quarter");
         assert_eq!(news[0].link, "https://example.com/article");
         assert_eq!(news[0].source, "Reuters");
-        assert_eq!(news[0].img, "https://example.com/image.jpg");
+        assert_eq!(news[0].image, "https://example.com/image.jpg");
         assert_eq!(news[0].time, "2024-01-15 12:00:00");
     }
 

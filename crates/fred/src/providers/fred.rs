@@ -27,9 +27,9 @@ impl EconomicProvider for FredProvider {
     async fn fetch_economic_series_as_of(
         &self,
         series_id: &str,
-        date: &str,
+        date: chrono::NaiveDate,
     ) -> Result<finance_query_base::models::economic::EconomicSeries> {
-        crate::adapters::fred::economic::catalog::series_as_of(series_id, date).await
+        crate::adapters::fred::economic::catalog::series_as_of(series_id, &date.to_string()).await
     }
 
     async fn fetch_economic_search(

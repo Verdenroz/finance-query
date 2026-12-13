@@ -19,7 +19,7 @@ pub(crate) async fn fetch_news(symbol: &str) -> Result<Vec<News>> {
                 title: n.title,
                 link: n.link,
                 source: n.source,
-                img: n.img,
+                image: n.image,
                 time: n.time,
                 published_at: n.published_at,
                 provider_id: Some(Provider::Yahoo),

@@ -99,7 +99,11 @@ async fn fred_endpoint_reaches_the_client_with_an_explicit_key() {
         .build()
         .await
         .unwrap();
-    let series = providers.economic("GDP").as_of("2024-01-15").await.unwrap();
+    let series = providers
+        .economic("GDP")
+        .as_of(crate::day("2024-01-15"))
+        .await
+        .unwrap();
     assert_eq!(series.observations.len(), 1);
     observations.assert_async().await;
 }

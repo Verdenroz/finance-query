@@ -4,7 +4,7 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{exec_gql, from_gql_json, optional_date, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -300,13 +300,13 @@ impl RootMetadataQuery {
         // The vintage view is provider-routed; the latest-values path is a
         // keyed FRED shortcut, so they are different services rather than one
         // taking a nullable date.
-        match as_of {
+        match optional_date("asOf", as_of.as_deref())? {
             Some(date) => {
                 exec_gql(crate::services::fred::get_series_as_of(
                     &state.cache,
                     &state.providers,
                     &id,
-                    &date,
+                    date,
                 ))
                 .await
             }
@@ -415,12 +415,14 @@ impl RootMetadataQuery {
         #[graphql(desc = "Page size (default: 100, max: 100)")] size: Option<i32>,
     ) -> Result<GqlEdgarSearchResults> {
         let state = ctx.data::<AppState>()?;
+        let start_date = optional_date("startDate", start_date.as_deref())?;
+        let end_date = optional_date("endDate", end_date.as_deref())?;
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
             forms.as_deref(),
-            start_date.as_deref(),
-            end_date.as_deref(),
+            start_date,
+            end_date,
             from.map(|v| v.max(0) as usize),
             size.map(|v| v.max(0) as usize).or(Some(100)),
         )

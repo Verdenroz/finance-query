@@ -19,6 +19,7 @@ use crate::models::quote::Quote;
 use crate::providers::{
     Fetch, Provider, ProviderSet, REGISTRY, Routes, build_providers, shared_yahoo_set,
 };
+use chrono::NaiveDate;
 use finance_query_base::support::cache::{CacheEntry, CacheMode};
 use finance_query_base::support::config::ClientConfig;
 use finance_query_yahoo::adapters::yahoo::session::session_of;
@@ -46,7 +47,7 @@ type EventsCache = MapCache<Arc<str>, ChartEvents>;
 type FinancialsCache = MapCache<(Arc<str>, StatementType, Frequency), FinancialStatement>;
 type NewsCache = MapCache<Arc<str>, Vec<News>>;
 type RecommendationsCache = MapCache<(Arc<str>, u32), Recommendation>;
-type OptionsCache = MapCache<(Arc<str>, Option<i64>), Options>;
+type OptionsCache = MapCache<(Arc<str>, Option<NaiveDate>), Options>;
 type SparkCacheKey = (Arc<str>, Interval, TimeRange);
 type SparkCache = MapCache<SparkCacheKey, Spark>;
 #[cfg(feature = "indicators")]
@@ -380,7 +381,7 @@ pub struct Tickers {
     financials_fetch: FetchGuardMap<(StatementType, Frequency)>,
     news_fetch: FetchGuard,
     recommendations_fetch: FetchGuardMap<u32>,
-    options_fetch: FetchGuardMap<Option<i64>>,
+    options_fetch: FetchGuardMap<Option<NaiveDate>>,
     spark_fetch: FetchGuardMap<(Interval, TimeRange)>,
     #[cfg(feature = "indicators")]
     indicators_fetch: FetchGuardMap<(Interval, TimeRange)>,

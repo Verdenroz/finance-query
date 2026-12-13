@@ -39,7 +39,7 @@ pub async fn get_grading_history(cache: &Cache, symbol: &str) -> ServiceResult {
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let data = ticker.grading_history().await?;
+                let data = ticker.upgrade_downgrade_history().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )

@@ -11,7 +11,7 @@
 //! Initialize once at application startup, then use anywhere:
 //!
 //! ```no_run
-//! use finance_query::{edgar, FilingSearchFilters};
+//! use finance_query::{edgar, FilingSearchFilters, NaiveDate};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // Initialize once (required)
@@ -25,7 +25,7 @@
 //! // Search filings
 //! let results = edgar::search(
 //!     "artificial intelligence",
-//!     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
+//!     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
 //! ).await?;
 //! # Ok(())
 //! # }
@@ -411,13 +411,13 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 /// # Example
 ///
 /// ```no_run
-/// use finance_query::{edgar, FilingSearchFilters};
+/// use finance_query::{edgar, FilingSearchFilters, NaiveDate};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// edgar::init("user@example.com")?;
 /// let results = edgar::search(
 ///     "artificial intelligence",
-///     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01").limit(100),
+///     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).limit(100),
 /// ).await?;
 /// if let Some(hits_container) = &results.hits {
 ///     println!("Found {} results", hits_container.total.as_ref().and_then(|t| t.value).unwrap_or(0));

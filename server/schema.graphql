@@ -2315,7 +2315,7 @@ type GqlNews {
 	title: String!
 	link: String!
 	source: String!
-	img: String!
+	image: String!
 	time: String!
 	"""
 	Sentiment score for this article's title (VADER lexicon-based); `null`
@@ -3880,7 +3880,12 @@ type GqlTicker {
 		"""
 		limit: Int! = 10
 	): [GqlPressRelease!]!
-	options(date: Int): GqlOptions!
+	options(
+		"""
+		Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration.
+		"""
+		date: Int
+	): GqlOptions!
 	"""
 	Similar-stock recommendations for this symbol.
 	"""
@@ -4580,7 +4585,12 @@ type QueryRoot {
 	"""
 	Batch options chains: one upstream call for multiple symbols.
 	"""
-	optionsBatch(symbols: [String!]!, date: Int): GqlOptionsBatch!
+	optionsBatch(		symbols: [String!]!,
+		"""
+		Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration.
+		"""
+		date: Int
+	): GqlOptionsBatch!
 	"""
 	Batch stock splits: one upstream call for multiple symbols.
 	"""

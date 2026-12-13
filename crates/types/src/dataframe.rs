@@ -358,6 +358,34 @@ pub mod derive {
         Some(chrono::Datelike::num_days_from_ce(&day) - UNIX_EPOCH_FROM_CE_DAYS)
     }
 
+    fn naive_day(value: &NaiveDate) -> i32 {
+        chrono::Datelike::num_days_from_ce(value) - UNIX_EPOCH_FROM_CE_DAYS
+    }
+
+    /// A `Date` column from calendar dates.
+    pub fn naive_date<'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a NaiveDate>>,
+    ) -> Column {
+        date_column(name, values.map(|value| value.map(naive_day)))
+    }
+
+    /// A `List(Date)` column from lists of calendar dates.
+    pub fn naive_date_list<'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a [NaiveDate]>>,
+    ) -> Column {
+        let mut builder =
+            ListPrimitiveChunkedBuilder::<Int32Type>::new(name.into(), 0, 0, DataType::Date);
+        for list in values {
+            match list {
+                Some(list) => builder.append_iter(list.iter().map(|day| Some(naive_day(day)))),
+                None => builder.append_null(),
+            }
+        }
+        Column::from(builder.finish().into_series())
+    }
+
     fn parse_rfc3339(value: &str) -> Option<i64> {
         DateTime::parse_from_rfc3339(value)
             .or_else(|_| DateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f%#z"))

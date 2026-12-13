@@ -1016,7 +1016,7 @@ fn default_market_news_limit() -> u32 {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionsQuery {
-    /// Optional expiration date (Unix timestamp)
+    /// Optional expiration (Unix timestamp), read as the UTC calendar day it falls on
     pub date: Option<i64>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1034,7 +1034,7 @@ pub struct OptionsQuery {
 pub struct BatchOptionsQuery {
     /// Comma-separated symbols (required)
     pub symbols: String,
-    /// Expiration date (Unix timestamp, optional)
+    /// Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on
     pub date: Option<i64>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,

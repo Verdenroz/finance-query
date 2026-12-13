@@ -9,6 +9,7 @@ use finance_query_base::providers::{
     EconomicProvider, FilingsProvider, ForexProvider, FundamentalsProvider, FuturesProvider,
     IndicesProvider, OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_base::support::common::dates::midnight_epoch;
 
 #[doc(hidden)]
 pub struct MassiveProvider;
@@ -70,23 +71,23 @@ impl ChartProvider for MassiveProvider {
 
     async fn fetch_grouped_daily(
         &self,
-        date: &str,
+        date: chrono::NaiveDate,
     ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
-        massive::fetch_grouped_daily_response(date).await
+        massive::fetch_grouped_daily_response(&date.to_string()).await
     }
 
     async fn fetch_crypto_grouped_daily(
         &self,
-        date: &str,
+        date: chrono::NaiveDate,
     ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
-        massive::fetch_crypto_grouped_daily_response(date).await
+        massive::fetch_crypto_grouped_daily_response(&date.to_string()).await
     }
 
     async fn fetch_forex_grouped_daily(
         &self,
-        date: &str,
+        date: chrono::NaiveDate,
     ) -> Result<Vec<(String, finance_query_base::models::chart::Candle)>> {
-        massive::fetch_forex_grouped_daily_response(date).await
+        massive::fetch_forex_grouped_daily_response(&date.to_string()).await
     }
 }
 
@@ -160,9 +161,9 @@ impl OptionsProvider for MassiveProvider {
     async fn fetch_options(
         &self,
         symbol: &str,
-        date: Option<i64>,
+        date: Option<chrono::NaiveDate>,
     ) -> Result<finance_query_base::models::options::Options> {
-        massive::fetch_options_response(symbol, date).await
+        massive::fetch_options_response(symbol, date.map(midnight_epoch)).await
     }
 }
 
@@ -178,7 +179,7 @@ impl DiscoveryProvider for MassiveProvider {
     async fn fetch_symbol_details_at(
         &self,
         symbol: &str,
-        date: &str,
+        date: chrono::NaiveDate,
     ) -> Result<finance_query_base::SymbolDetails> {
         massive::fetch_symbol_details_at(symbol, date).await
     }

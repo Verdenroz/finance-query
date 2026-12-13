@@ -10,11 +10,21 @@ use super::ProviderCore;
 #[async_trait::async_trait]
 pub trait QuoteProvider: ProviderCore {
     /// Fetch every quote module this provider serves for one symbol.
+    ///
+    /// The contract is the quoteSummary shape: a [`QuoteSummaryResponse`] with
+    /// one optional module per field (`price`, `summary_detail`,
+    /// `financial_data`, `default_key_statistics`, ...). Each `Ticker` quote
+    /// accessor reads the module of the same name, so fill every module the
+    /// data source can supply. A module left `None` reads as `None` from its
+    /// accessor.
     async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse>;
 
     /// Fetch quotes for multiple symbols in a single request.
-    /// Returns `(symbol, QuoteSummaryResponse)` pairs — only partially populated
-    /// (price module only) since batch endpoints don't return full quoteSummary data.
+    ///
+    /// Returns `(symbol, QuoteSummaryResponse)` pairs in the same quoteSummary
+    /// shape as [`fetch_quote`](Self::fetch_quote). Batch endpoints usually
+    /// serve only a few modules (typically `price`); `Tickers` caches each
+    /// response as is, so modules left unfilled read as `None`.
     async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
         Err(self.not_supported(Operation::QuotesBatch))
     }
@@ -75,35 +85,35 @@ pub trait ChartProvider: ProviderCore {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request — market-wide rather than
+    /// in a single request — market-wide rather than
     /// symbol-scoped. Returns `(symbol, candle)` pairs.
     ///
     /// Among the built-in providers, only Massive serves this.
     async fn fetch_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::GroupedDaily))
     }
 
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
+    /// in a single request. Returns `(symbol, candle)` pairs.
     ///
     /// Among the built-in providers, only Massive serves this.
     async fn fetch_crypto_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::CryptoGroupedDaily))
     }
 
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
+    /// in a single request. Returns `(symbol, candle)` pairs.
     ///
     /// Among the built-in providers, only Massive serves this.
     async fn fetch_forex_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::ForexGroupedDaily))
     }
@@ -293,7 +303,7 @@ pub trait OptionsProvider: ProviderCore {
     async fn fetch_options(
         &self,
         symbol: &str,
-        date: Option<i64>,
+        date: Option<chrono::NaiveDate>,
     ) -> Result<crate::models::options::Options>;
 }
 
