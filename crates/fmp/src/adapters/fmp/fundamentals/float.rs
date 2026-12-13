@@ -5,6 +5,7 @@
 //! normally read with.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::build_client;
@@ -37,22 +38,13 @@ pub async fn shares_float(symbol: &str) -> Result<Vec<SharesFloatDTO>> {
         .await
 }
 
-/// FMP dates on this endpoint arrive as `YYYY-MM-DD HH:MM:SS`; the model's
-/// contract is a plain date, matching the other `ShareFloat` routes.
-fn date_only(raw: Option<String>) -> Option<String> {
-    raw.map(|d| match d.split_once([' ', 'T']) {
-        Some((date, _)) => date.to_string(),
-        None => d,
-    })
-}
-
 pub(crate) fn to_share_float(dto: SharesFloatDTO, symbol: &str) -> ShareFloat {
     init!(ShareFloat {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
         float_shares: dto.float_shares.map(|v| v.round() as i64),
         shares_outstanding: dto.outstanding_shares.map(|v| v.round() as i64),
         float_percent: dto.free_float,
-        date: date_only(dto.date),
+        date: dto.date.as_deref().and_then(parse_date),
     })
 }
 
@@ -74,6 +66,7 @@ pub async fn fetch_share_float_response(symbol: &str) -> Result<ShareFloat> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[test]
     fn share_float_maps_and_trims_the_timestamp() {
@@ -90,19 +83,6 @@ mod tests {
         assert_eq!(out.float_shares, Some(15_200_000_000));
         assert_eq!(out.shares_outstanding, Some(15_300_000_000));
         assert_eq!(out.float_percent, Some(99.89));
-        assert_eq!(out.date.as_deref(), Some("2024-05-01"));
-    }
-
-    #[test]
-    fn date_only_passes_plain_dates_and_none_through() {
-        assert_eq!(
-            date_only(Some("2024-05-01".into())).as_deref(),
-            Some("2024-05-01")
-        );
-        assert_eq!(
-            date_only(Some("2024-05-01T12:00:00Z".into())).as_deref(),
-            Some("2024-05-01")
-        );
-        assert_eq!(date_only(None), None);
+        assert_eq!(out.date, NaiveDate::from_ymd_opt(2024, 5, 1));
     }
 }

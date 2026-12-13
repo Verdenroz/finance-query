@@ -11,6 +11,7 @@ use crate::adapters::alphavantage::models::InsiderTransactionDTO;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::InsiderTrade;
+use finance_query_base::support::common::dates::parse_date;
 
 use super::super::build_client;
 
@@ -51,7 +52,7 @@ fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
         insider_name: dto.executive,
         officer_title: dto.executive_title,
         security_title: dto.security_type,
-        transaction_date: dto.transaction_date,
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
         acquired_disposed: dto.acquisition_or_disposal.and_then(|a| a.parse().ok()),
         shares: dto.shares,
         price_per_share: dto.share_price,

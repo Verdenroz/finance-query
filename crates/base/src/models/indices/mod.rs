@@ -3,6 +3,7 @@
 //! Canonical public types for index quotes and constituents,
 //! shared across Massive and FMP providers.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -102,7 +103,8 @@ pub struct IndexConstituent {
     pub headquarters: Option<String>,
     /// Date the company was first added to the index (`YYYY-MM-DD`)
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date_first_added: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date_first_added: Option<NaiveDate>,
     /// SEC CIK number
     pub cik: Option<String>,
     /// Year the company was founded
@@ -118,7 +120,8 @@ pub struct IndexConstituent {
 pub struct IndexConstituentChange {
     /// Date of the change (`YYYY-MM-DD`)
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Ticker symbol the change concerns
     pub symbol: Option<String>,
     /// Security that was added

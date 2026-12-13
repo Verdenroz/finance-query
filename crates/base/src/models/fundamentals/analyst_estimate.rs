@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,8 @@ pub struct AnalystEstimate {
     pub symbol: Option<String>,
     /// Estimate date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Estimated revenue low.
     pub estimated_revenue_low: Option<f64>,
     /// Estimated revenue high.

@@ -5,6 +5,7 @@
 //! exist" — [`EconomicSeries`](super::EconomicSeries) answers "what does this
 //! series say", and needs an id you already know.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -29,10 +30,12 @@ pub struct EconomicSeriesMatch {
     pub seasonal_adjustment: Option<String>,
     /// Date of the earliest observation (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub observation_start: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub observation_start: Option<NaiveDate>,
     /// Date of the latest observation (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub observation_end: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub observation_end: Option<NaiveDate>,
     /// Provider popularity score, useful for ranking equally-relevant matches.
     pub popularity: Option<i64>,
     /// Provider notes about the series.

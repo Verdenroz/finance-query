@@ -9,6 +9,7 @@
 //! and currency futures are reported separately by the CFTC in the Traders
 //! in Financial Futures report, which is not covered here.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +40,8 @@ pub struct CommitmentsOfTraders {
 pub struct CotObservation {
     /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: String,
+    #[serde(with = "crate::kit::common::dates::iso_date")]
+    pub report_date: NaiveDate,
     /// Total open interest, all reporting categories combined.
     pub open_interest: Option<f64>,
     /// Commercial hedgers (producers/merchants/processors/users): long side.

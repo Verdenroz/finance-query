@@ -2,6 +2,7 @@
 //!
 //! Contains earnings trend and analyst estimate data.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -31,9 +32,9 @@ pub struct EarningsTrend {
 #[non_exhaustive]
 pub struct EarningsTrendPeriod {
     /// End date for this period
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub end_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub end_date: Option<NaiveDate>,
 
     /// Earnings estimates
     #[serde(default)]

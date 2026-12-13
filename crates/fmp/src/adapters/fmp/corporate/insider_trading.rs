@@ -1,6 +1,7 @@
 //! Insider trading, congressional trading, and fail-to-deliver endpoints.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -153,8 +154,8 @@ impl From<InsiderTradeDTO>
         } = d;
         init!(Self {
             symbol,
-            filing_date,
-            transaction_date,
+            filing_date: filing_date.as_deref().and_then(parse_date),
+            transaction_date: transaction_date.as_deref().and_then(parse_date),
             reporting_name,
             transaction_type,
             securities_transacted,
@@ -180,7 +181,7 @@ fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
             .and_then(|t| t.split('-').next())
             .and_then(|c| c.parse().ok()),
         url: dto.link,
-        transaction_date: dto.transaction_date,
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
         shares: dto.securities_transacted,
         price_per_share: dto.price,
         shares_owned_after: dto.securities_owned,
@@ -214,8 +215,8 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         amount_high,
         amount: dto.amount,
         asset_description: dto.asset_description,
-        transaction_date: dto.transaction_date,
-        disclosure_date: dto.disclosure_date,
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
+        disclosure_date: dto.disclosure_date.as_deref().and_then(parse_date),
         link: dto.link,
     })
 }
@@ -232,7 +233,7 @@ pub async fn fetch_congressional_trades_response(symbol: &str) -> Result<Vec<Con
 fn to_fail_to_deliver(dto: FailToDeliverDTO) -> FailToDeliver {
     init!(FailToDeliver {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         quantity: dto.quantity,
         price: dto.price,
         name: dto.name,

@@ -7,6 +7,7 @@ use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::options::{OptionContract, Options};
 use finance_query_base::providers::build_options;
+use finance_query_base::support::common::dates::epoch_day_of;
 use serde::Deserialize;
 
 /// Fetch options chain and return a canonical `Options` model.
@@ -87,7 +88,7 @@ impl ContractDto {
             bid: c.bid,
             ask: c.ask,
             contract_size: c.contract_size,
-            expiration: c.expiration.or(chain_expiration),
+            expiration: c.expiration.or(chain_expiration).and_then(epoch_day_of),
             last_trade_date: c.last_trade_date,
             implied_volatility: c.implied_volatility,
             in_the_money: c.in_the_money,
@@ -115,7 +116,11 @@ impl OptionChainEnvelope {
         build_options(
             symbol.to_string(),
             Provider::Yahoo,
-            result.expiration_dates,
+            result
+                .expiration_dates
+                .into_iter()
+                .filter_map(epoch_day_of)
+                .collect(),
             calls,
             puts,
         )
@@ -127,23 +132,27 @@ mod tests {
     use super::*;
     use finance_query_base::config::ClientConfig;
 
+    fn day(year: i32, month: u32, day: u32) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
     #[test]
     fn envelope_converts_to_a_flat_options_model() {
         let envelope: OptionChainEnvelope = serde_json::from_value(serde_json::json!({
             "optionChain": {
                 "result": [{
                     "underlyingSymbol": "AAPL",
-                    "expirationDates": [200, 100],
+                    "expirationDates": [1_735_776_000, 1_735_689_600],
                     "strikes": [10.0],
                     "hasMiniOptions": false,
                     "quote": {"symbol": "AAPL"},
                     "options": [{
-                        "expirationDate": 100,
+                        "expirationDate": 1_735_689_600,
                         "hasMiniOptions": false,
                         "calls": [{
                             "contractSymbol": "C1",
                             "strike": 10.0,
-                            "expiration": 100,
+                            "expiration": 1_735_689_600,
                             "inTheMoney": true
                         }],
                         "puts": [{"contractSymbol": "P1", "strike": 9.0}]
@@ -157,12 +166,12 @@ mod tests {
         let json = serde_json::to_value(&options).unwrap();
         assert!(json.get("optionChain").is_none());
         assert_eq!(options.underlying_symbol.as_deref(), Some("AAPL"));
-        assert_eq!(options.expiration_dates, [100, 200]);
+        assert_eq!(options.expiration_dates, [day(2025, 1, 1), day(2025, 1, 2)]);
         assert_eq!(options.strikes, [9.0, 10.0]);
         assert_eq!(options.chains.len(), 1);
-        assert_eq!(options.chains[0].expiration_date, 100);
+        assert_eq!(options.chains[0].expiration_date, Some(day(2025, 1, 1)));
         assert_eq!(options.calls()[0].in_the_money, Some(true));
-        assert_eq!(options.puts()[0].expiration, Some(100));
+        assert_eq!(options.puts()[0].expiration, Some(day(2025, 1, 1)));
         assert_eq!(options.provider_id, Some(Provider::Yahoo));
     }
 

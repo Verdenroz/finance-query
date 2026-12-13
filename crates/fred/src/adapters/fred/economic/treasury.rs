@@ -94,15 +94,12 @@ fn parse_csv(text: &str, year: u32) -> Result<Vec<TreasuryYield>> {
         }));
     }
 
-    yields.sort_by(|a, b| a.date.cmp(&b.date));
+    yields.sort_by_key(|y| y.date);
     Ok(yields)
 }
 
-/// Converts Treasury's `MM/DD/YYYY` to `YYYY-MM-DD`.
-fn iso_date(raw: &str) -> Option<String> {
-    NaiveDate::parse_from_str(raw.trim(), "%m/%d/%Y")
-        .ok()
-        .map(|day| day.format("%Y-%m-%d").to_string())
+fn iso_date(raw: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(raw.trim(), "%m/%d/%Y").ok()
 }
 
 #[cfg(test)]
@@ -116,7 +113,7 @@ mod tests {
         let yields = parse_csv(csv, 2025).unwrap();
         assert_eq!(yields.len(), 1);
         let row = &yields[0];
-        assert_eq!(row.date, "2025-01-02");
+        assert_eq!(row.date.to_string(), "2025-01-02");
         assert_eq!(row.y1m, Some(4.33));
         assert_eq!(row.y10, Some(4.57));
         assert_eq!(row.y30, Some(4.79));
@@ -139,7 +136,7 @@ mod tests {
                    12/31/2024,4.37,,,,,,,,,,,,\n\
                    01/02/2025,4.33,,,,,,,,,,,,\n";
         let yields = parse_csv(csv, 2025).unwrap();
-        let dates: Vec<&str> = yields.iter().map(|y| y.date.as_str()).collect();
+        let dates: Vec<String> = yields.iter().map(|y| y.date.to_string()).collect();
         assert_eq!(dates, ["2024-12-31", "2025-01-02", "2025-01-03"]);
         assert_eq!(yields[2].y1m, Some(4.31));
     }
@@ -162,7 +159,7 @@ mod tests {
             2025,
         )
         .unwrap();
-        let dates: Vec<&str> = yields.iter().map(|y| y.date.as_str()).collect();
+        let dates: Vec<String> = yields.iter().map(|y| y.date.to_string()).collect();
         assert_eq!(dates, ["2025-01-02", "2025-02-14", "2025-02-19"]);
         let last = &yields[2];
         assert_eq!(last.y1m, Some(4.38));
@@ -197,8 +194,5 @@ mod tests {
         assert!(yields.is_ok(), "Expected ok, got: {:?}", yields.err());
         let yields = yields.unwrap();
         assert!(!yields.is_empty());
-        for y in yields.iter().take(3) {
-            assert!(!y.date.is_empty());
-        }
     }
 }

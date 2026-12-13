@@ -1,6 +1,7 @@
 //! Analyst estimates, recommendations, earnings surprises, and grade history.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -76,7 +77,7 @@ impl From<AnalystEstimateDTO> for finance_query_base::models::fundamentals::Anal
         } = d;
         init!(Self {
             symbol,
-            date,
+            date: date.as_deref().and_then(parse_date),
             estimated_revenue_low,
             estimated_revenue_high,
             estimated_revenue_avg,
@@ -133,7 +134,7 @@ impl From<AnalystRecommendationDTO>
         } = d;
         init!(Self {
             symbol,
-            date,
+            date: date.as_deref().and_then(parse_date),
             analyst_ratings_buy,
             analyst_ratings_hold,
             analyst_ratings_sell,
@@ -249,7 +250,7 @@ fn to_earnings_surprise(dto: EarningsSurpriseDTO) -> EarningsSurprise {
     };
     init!(EarningsSurprise {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         actual_eps: dto.actual_earning_result,
         estimated_eps: dto.estimated_earning,
         surprise,
@@ -269,7 +270,7 @@ pub async fn fetch_earnings_surprises_response(symbol: &str) -> Result<Vec<Earni
 fn to_grading_action(dto: StockGradeDTO) -> GradingAction {
     init!(GradingAction {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         grading_company: dto.grading_company,
         previous_grade: dto.previous_grade,
         new_grade: dto.new_grade,

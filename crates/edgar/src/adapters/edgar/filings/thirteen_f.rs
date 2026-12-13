@@ -5,6 +5,7 @@
 
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
+use chrono::NaiveDate;
 use finance_query_base::OptionType;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -16,7 +17,7 @@ const HOLDINGS_FORMS: [&str; 2] = ["13F-HR", "13F-HR/A"];
 fn info_table_to_holding(
     row: &XmlNode,
     accession_number: &Option<String>,
-    report_date: &Option<String>,
+    report_date: Option<NaiveDate>,
 ) -> InstitutionalHolding {
     init!(InstitutionalHolding {
         issuer_name: row.text_at(&["nameOfIssuer"]),
@@ -39,7 +40,7 @@ fn info_table_to_holding(
         voting_shared: row.number_at(&["votingAuthority", "Shared"]),
         voting_none: row.number_at(&["votingAuthority", "None"]),
         accession_number: accession_number.clone(),
-        report_date: report_date.clone(),
+        report_date,
     })
 }
 
@@ -47,7 +48,7 @@ fn info_table_to_holding(
 pub(crate) fn parse_information_table(
     bytes: &[u8],
     accession_number: Option<String>,
-    report_date: Option<String>,
+    report_date: Option<NaiveDate>,
 ) -> Result<Vec<InstitutionalHolding>> {
     let doc = xml::parse(bytes)?;
     // `infoTable` sits directly under the root in practice, but scanning
@@ -56,7 +57,7 @@ pub(crate) fn parse_information_table(
     doc.descendants("infoTable", &mut rows);
     Ok(rows
         .into_iter()
-        .map(|row| info_table_to_holding(row, &accession_number, &report_date))
+        .map(|row| info_table_to_holding(row, &accession_number, report_date))
         .collect())
 }
 
@@ -126,8 +127,7 @@ pub async fn fetch_institutional_holdings_response(
         doc_name
     );
     let bytes = client.get_document(&url).await?;
-    let report_date = (!filing.report_date.is_empty()).then(|| filing.report_date.clone());
-    parse_information_table(&bytes, Some(accession), report_date)
+    parse_information_table(&bytes, Some(accession), filing.report_date)
 }
 
 #[cfg(test)]
@@ -162,7 +162,7 @@ mod tests {
         let rows = parse_information_table(
             TABLE,
             Some("0000950123-24-001".into()),
-            Some("2024-03-31".into()),
+            NaiveDate::from_ymd_opt(2024, 3, 31),
         )
         .unwrap();
 
@@ -174,7 +174,7 @@ mod tests {
         assert_eq!(rows[0].share_type, Some(ShareType::Shares));
         assert_eq!(rows[0].investment_discretion.as_deref(), Some("DFND"));
         assert_eq!(rows[0].voting_sole, Some(915_560_382.0));
-        assert_eq!(rows[0].report_date.as_deref(), Some("2024-03-31"));
+        assert_eq!(rows[0].report_date, NaiveDate::from_ymd_opt(2024, 3, 31));
         assert_eq!(
             rows[0].accession_number.as_deref(),
             Some("0000950123-24-001")

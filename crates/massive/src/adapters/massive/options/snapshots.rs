@@ -1,6 +1,7 @@
 //! Options snapshot endpoints: options chain, single contract snapshot.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::Provider;
@@ -141,14 +142,6 @@ pub async fn options_chain_snapshot(
     client.get(&path, params).await
 }
 
-/// Helper: parse a "YYYY-MM-DD" date string into a Unix timestamp.
-fn parse_date(d: &str) -> Option<i64> {
-    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
-        .ok()
-        .and_then(|dt| dt.and_hms_opt(0, 0, 0))
-        .map(|dt| dt.and_utc().timestamp())
-}
-
 /// Helper: convert a Unix timestamp to "YYYY-MM-DD" date string.
 fn timestamp_to_date(ts: i64) -> String {
     chrono::DateTime::from_timestamp(ts, 0)
@@ -201,7 +194,7 @@ pub async fn fetch_options_response(symbol: &str, date: Option<i64>) -> Result<O
     let snapshots = paginated.results.unwrap_or_default();
 
     // Collect unique expiration dates (sorted).
-    let expiration_dates: Vec<i64> = snapshots
+    let expiration_dates: Vec<chrono::NaiveDate> = snapshots
         .iter()
         .filter_map(|s| {
             s.details
@@ -239,16 +232,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_date_rejects_garbage() {
-        assert_eq!(parse_date("not-a-date"), None);
-
-        let expected = chrono::NaiveDate::from_ymd_opt(2026, 1, 15)
-            .unwrap()
-            .and_hms_opt(0, 0, 0)
-            .unwrap()
-            .and_utc()
-            .timestamp();
-        assert_eq!(parse_date("2026-01-15"), Some(expected));
+    fn contract_expiration_is_the_detail_date() {
+        let snapshot: OptionsSnapshotDTO = serde_json::from_value(serde_json::json!({
+            "details": {"expiration_date": "2026-01-15"}
+        }))
+        .unwrap();
+        assert_eq!(
+            map_snapshot_to_contract(&snapshot).expiration,
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15)
+        );
     }
 
     #[tokio::test]

@@ -1,6 +1,7 @@
 //! Stock fundamental data: balance sheets, cash flow, income statements, ratios, short interest, float.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::{FinanceError, Result};
@@ -450,7 +451,7 @@ pub async fn fetch_short_interest_response(
         .into_iter()
         .map(|d| {
             init!(finance_query_base::models::fundamentals::ShortInterest {
-                settlement_date: d.settlement_date,
+                settlement_date: d.settlement_date.as_deref().and_then(parse_date),
                 short_interest: d.short_interest,
                 avg_daily_volume: d.avg_daily_volume,
                 days_to_cover: d.days_to_cover,
@@ -470,7 +471,7 @@ pub async fn fetch_short_volume_response(
         .into_iter()
         .map(|d| {
             init!(finance_query_base::models::fundamentals::ShortVolume {
-                date: d.date,
+                date: d.date.as_deref().and_then(parse_date),
                 short_volume: d.short_volume,
                 short_exempt_volume: d.exempt_volume,
                 total_volume: d.total_volume,
@@ -503,7 +504,7 @@ pub async fn fetch_share_float_response(
             // `free_float_percent` is rounded to 2dp, so a derived one is a guess.
             shares_outstanding: None,
             float_percent: d.free_float_percent,
-            date: d.effective_date,
+            date: d.effective_date.as_deref().and_then(parse_date),
         }
     ))
 }
@@ -635,7 +636,7 @@ mod tests {
             float_shares: d.free_float.map(|v| v.round() as i64),
             shares_outstanding: None,
             float_percent: d.free_float_percent,
-            date: d.effective_date,
+            date: d.effective_date.as_deref().and_then(parse_date),
         });
         assert_eq!(share_float.float_percent, Some(98.5));
         assert!(share_float.shares_outstanding.is_none());

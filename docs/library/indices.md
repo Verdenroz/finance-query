@@ -187,7 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for change in spx.constituent_changes().await?.iter().take(5) {
         println!(
             "{}: +{} -{}",
-            change.date.as_deref().unwrap_or("?"),
+            change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             change.added_security.as_deref().unwrap_or("-"),
             change.removed_ticker.as_deref().unwrap_or("-")
         );
@@ -313,7 +313,7 @@ close: 5123.45
 | `sector` | `Option<String>` | Sector classification |
 | `sub_sector` | `Option<String>` | Sub-sector classification |
 | `headquarters` | `Option<String>` | Headquarters location |
-| `date_first_added` | `Option<String>` | Date first added to the index (`YYYY-MM-DD`) |
+| `date_first_added` | `Option<NaiveDate>` | Date first added to the index |
 | `cik` | `Option<String>` | SEC CIK number |
 | `founded` | `Option<String>` | Year the company was founded |
 
@@ -325,7 +325,7 @@ close: 5123.45
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `date` | `Option<String>` | Date of the change (`YYYY-MM-DD`) |
+| `date` | `Option<NaiveDate>` | Date of the change |
 | `symbol` | `Option<String>` | Ticker symbol the change concerns |
 | `added_security` | `Option<String>` | Security that was added |
 | `removed_ticker` | `Option<String>` | Ticker that was removed |

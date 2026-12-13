@@ -139,8 +139,8 @@ mod tests {
         assert_eq!(series.cftc_contract_market_code, "088691");
         assert_eq!(series.observations.len(), 2);
         // Reversed into chronological order despite the API's newest-first payload.
-        assert_eq!(series.observations[0].report_date, "2026-07-21");
-        assert_eq!(series.observations[1].report_date, "2026-07-28");
+        assert_eq!(series.observations[0].report_date.to_string(), "2026-07-21");
+        assert_eq!(series.observations[1].report_date.to_string(), "2026-07-28");
         assert_eq!(series.observations[1].open_interest, Some(384603.0));
         assert_eq!(series.observations[1].managed_money_long, Some(135093.0));
         assert_eq!(series.observations[1].managed_money_short, Some(15298.0));

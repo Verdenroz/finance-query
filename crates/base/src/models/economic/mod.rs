@@ -2,6 +2,7 @@
 //!
 //! Canonical public types for FRED series and US Treasury yield curve data.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -42,7 +43,8 @@ pub struct EconomicSeries {
 pub struct MacroObservation {
     /// Date of the observation as `YYYY-MM-DD`
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: String,
+    #[serde(with = "crate::kit::common::dates::iso_date")]
+    pub date: NaiveDate,
     /// Observation value. `None` when FRED reports a missing value (`"."`).
     pub value: Option<f64>,
 }
@@ -87,7 +89,8 @@ pub struct ReleaseDate {
 pub struct TreasuryYield {
     /// Date as `YYYY-MM-DD`
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: String,
+    #[serde(with = "crate::kit::common::dates::iso_date")]
+    pub date: NaiveDate,
     /// 1-month Treasury yield (%)
     pub y1m: Option<f64>,
     /// 2-month Treasury yield (%)
