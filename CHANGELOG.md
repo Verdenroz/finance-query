@@ -919,7 +919,8 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   for unbounded. `ComparisonReport::winner()` returns `Option<&str>`
   (#1060).
 - `Strategy::setup` returns `Result<()>` and `Strategy::on_candle` returns
-  `Result<Signal>`; an error ends the run. `Signal::scale_in`,
+  `Result<Signal>`; an error ends the run with that error and no partial
+  result, for every symbol in a portfolio run. `Signal::scale_in`,
   `Signal::scale_out` and `Position::partial_close` return `Result` and
   reject an out-of-range or non-finite fraction where they clamped it.
   `EnsembleStrategy::add` returns `Result` for the same reason, and
