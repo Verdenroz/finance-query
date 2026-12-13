@@ -417,14 +417,14 @@ let vintage = gdp.as_of("2020-06-30".parse()?).await?;
   JSON is unchanged: a date still serializes as `YYYY-MM-DD`, and an
   option expiration as UTC-midnight epoch seconds. An optional date that a
   provider sends blank or malformed reads as `None`; it used to pass
-  through as text (#1063, #1064):
+  through as text (#1063, #1064, #1066):
 
 | Area | Fields |
 |---|---|
 | Options | `Options.expiration_dates` and `expiration_dates()` are `Vec<NaiveDate>`; `OptionContract.expiration`, `OptionChain.expiration_date`, `Options::loaded_expiration()`, `OptionContractUpdate.expiration` and `PriceUpdate.expiration` are `Option<NaiveDate>`; `Options::from_contracts` takes `Vec<NaiveDate>` |
 | Economic and futures | `MacroObservation.date`, `TreasuryYield.date`, the treasury auction dates, `CotObservation.report_date`, `SeriesUpdate.date`; `EconomicSeriesMatch.observation_start` and `observation_end`, `FuturesQuote.expiration_date` |
 | Filings | `EdgarFiling.filing_date` and `report_date`, `FactUnit.start`, `end` and `filed`, `FilingSearchHit.filed_date` and `period_ending`, `EdgarSearchSource.file_date` and `period_ending`, `ProviderFiling.filing_date`, `FilingSection.filing_date`, `RiskFactor.filing_date`, `FailToDeliver.date`, `CongressionalTrade.transaction_date` and `disclosure_date`, the `ExecutiveCompensation`, `EmployeeCount` and `InstitutionalHolding` dates; `EdgarFilingRecent.filing_date` and `report_date` are `Vec<Option<NaiveDate>>`, index-aligned with `accession_number` |
-| Fundamentals and corporate | `AnalystEstimate.date`, `AnalystRecommendation.date`, `GradingHistory.date`, `EarningsSurprise.date`, `CompanyProfile.ipo_date`, `EtfProfile.inception_date`, `ShortInterest.settlement_date`, `ShortVolume.date`, `ShareFloat.date`, `InsiderTrade.filing_date` and `transaction_date`, `EarningsTrendPeriod.end_date`, `SecFiling.date` |
+| Fundamentals and corporate | `AnalystEstimate.date`, `AnalystRecommendation.date`, `GradingHistory.date`, `EarningsSurprise.date`, `CompanyProfile.ipo_date`, `EtfProfile.inception_date`, `ShortInterest.settlement_date`, `ShortVolume.date`, `ShareFloat.date`, `InsiderTrade.filing_date` and `transaction_date`, `EarningsTrendPeriod.end_date`, `SecFiling.date`, `EarningsTranscript.date` |
 | Indices and market | `IndexConstituent.date_first_added`, `IndexConstituentChange.date`, `SectorPerformanceHistory.date`, `SectorPe.date`, `IndustryPe.date` |
 | Calendar | `CalendarEvent.date`, `IpoCalendarEntry.ipo_date`, `EarningsCalendarEntry.report_date` and `fiscal_date_ending`, and the dates inside `CalendarDetail::Earnings` and `CalendarDetail::Dividend` |
 | Discovery and search | `StockListing.list_date`, `TickerChange.date`, `SymbolMatch.ipo_date` and `delisted_date`, `SymbolDetails.list_date`, `SearchQuote.name_change_date` |
