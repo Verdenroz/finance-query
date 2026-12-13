@@ -34,10 +34,15 @@ pub struct BenchmarkMetrics {
     ///
     /// For accurate alpha, supply benchmark candles with the **same interval**
     /// as the strategy candles.
-    pub jensens_alpha: f64,
+    ///
+    /// `None` when `beta` is `None`.
+    pub jensens_alpha: Option<f64>,
 
-    /// Beta: sensitivity of strategy returns to benchmark movements
-    pub beta: f64,
+    /// Beta: sensitivity of strategy returns to benchmark movements.
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark or the
+    /// benchmark's aligned returns have no variance.
+    pub beta: Option<f64>,
 
     /// Information ratio: excess return per unit of tracking error (annualised).
     ///

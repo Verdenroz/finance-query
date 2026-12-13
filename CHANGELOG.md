@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Report undefined tracking error as None (#1051)
 - Type market holiday and session status (#1047)
 - Report remaining unbounded ratios as None (#1048)
 - Seal FinanceError variants behind constructors (#1039)
