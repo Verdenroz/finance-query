@@ -133,9 +133,9 @@ impl EnsembleStrategy {
 
     fn any_signal(&self, ctx: &StrategyContext) -> Result<Signal> {
         for (strategy, _) in &self.strategies {
-            let signal = strategy.on_candle(ctx)?;
-            if !signal.is_hold() {
-                return Ok(signal);
+            let outcome = strategy.on_candle(ctx);
+            if !outcome.as_ref().is_ok_and(Signal::is_hold) {
+                return outcome;
             }
         }
         Ok(Signal::hold())
@@ -150,10 +150,11 @@ impl EnsembleStrategy {
         let mut active_count = 0_usize;
 
         for (strategy, _) in &self.strategies {
-            let signal = strategy.on_candle(ctx)?;
-            if signal.is_hold() {
+            let outcome = strategy.on_candle(ctx);
+            if outcome.as_ref().is_ok_and(Signal::is_hold) {
                 continue;
             }
+            let signal = outcome?;
             match first_dir {
                 None => {
                     first_dir = Some(signal.direction);
@@ -216,7 +217,11 @@ impl EnsembleStrategy {
         let has_position = ctx.has_position();
 
         for (strategy, weight) in &self.strategies {
-            let signal = strategy.on_candle(ctx)?;
+            let outcome = strategy.on_candle(ctx);
+            if outcome.as_ref().is_ok_and(Signal::is_hold) {
+                continue;
+            }
+            let signal = outcome?;
             // Vote score = static weight × dynamic conviction
             let score = weight * signal.strength.value();
             match signal.direction {
@@ -328,10 +333,11 @@ impl EnsembleStrategy {
     fn strongest_signal(&self, ctx: &StrategyContext) -> Result<Signal> {
         let mut strongest: Option<Signal> = None;
         for (strategy, _) in &self.strategies {
-            let signal = strategy.on_candle(ctx)?;
-            if signal.is_hold() {
+            let outcome = strategy.on_candle(ctx);
+            if outcome.as_ref().is_ok_and(Signal::is_hold) {
                 continue;
             }
+            let signal = outcome?;
             if strongest
                 .as_ref()
                 .is_none_or(|best| signal.strength.value() >= best.strength.value())

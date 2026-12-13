@@ -323,13 +323,13 @@ impl BacktestEngine {
                 indicator_index: None,
             };
 
-            // Get strategy signal
-            let signal = strategy.on_candle(&ctx)?;
-
-            // Skip hold signals
-            if signal.is_hold() {
+            // Holds are skipped by reference: moving the Signal out of the Result
+            // on every bar costs a 216-byte copy.
+            let outcome = strategy.on_candle(&ctx);
+            if outcome.as_ref().is_ok_and(Signal::is_hold) {
                 continue;
             }
+            let signal = outcome?;
 
             // Check signal strength threshold
             if signal.strength.value() < self.config.min_signal_strength {

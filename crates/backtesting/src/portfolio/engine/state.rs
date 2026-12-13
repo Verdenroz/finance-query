@@ -111,6 +111,7 @@ pub(super) fn close_at_or_before<S: Strategy>(
     }
 }
 
+#[inline]
 pub(super) fn symbol_state_mut<'a, S: Strategy>(
     states: &'a mut HashMap<String, SymbolState<S>>,
     symbol: &str,
@@ -120,6 +121,7 @@ pub(super) fn symbol_state_mut<'a, S: Strategy>(
         .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
 }
 
+#[inline]
 pub(super) fn symbol_state<'a, S: Strategy>(
     states: &'a HashMap<String, SymbolState<S>>,
     symbol: &str,

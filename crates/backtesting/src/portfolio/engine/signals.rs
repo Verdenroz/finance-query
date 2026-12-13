@@ -58,11 +58,11 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             indicator_index: None,
         };
 
-        let signal = state.strategy.on_candle(&ctx)?;
-
-        if signal.is_hold() {
+        let outcome = state.strategy.on_candle(&ctx);
+        if outcome.as_ref().is_ok_and(Signal::is_hold) {
             continue;
         }
+        let signal = outcome?;
         if signal.strength.value() < config.base.min_signal_strength {
             state.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
