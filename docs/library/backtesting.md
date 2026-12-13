@@ -299,7 +299,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Zero-cost config
 
-Convenience constructor with all friction zeroed, for theoretical comparisons:
+`BacktestConfig::zero_cost()` sets commission, slippage, spread and transaction tax to zero, for frictionless comparisons:
 
 ```rust feature=backtesting
 use finance_query::backtesting::BacktestConfig;
@@ -331,7 +331,7 @@ let config = BacktestConfig::builder()
 account) to a multiple of equity. The shortfall is a margin loan, and it is not
 free: `margin_interest_rate` accrues on the debit cash balance and
 `short_borrow_rate` accrues on the value of borrowed shares, both prorated by
-`bars_per_year`. Leave those at `0.0` and every leveraged result is flattered.
+`bars_per_year`. With both left at `0.0`, every leveraged result is overstated.
 
 When equity falls below `maintenance_margin_rate` of gross exposure the engine
 liquidates the position at that bar's close and tags the exit `"Margin call"`.
@@ -341,7 +341,7 @@ leverage, `1.0` included: a short's exposure grows as price rises while its
 equity falls, so it can breach the floor without a margin loan. An unlevered
 long cannot, and is not checked.
 
-`max_leverage` above `1.0 / maintenance_margin_rate` is rejected: a full-size
+`max_leverage` at or above `1.0 / maintenance_margin_rate` is rejected: a full-size
 entry at that ratio is liquidated on the bar after it opens. With
 `allow_short` enabled the same rejection applies at any leverage, `1.0`
 included, since shorts are always maintenance-checked.
@@ -365,13 +365,13 @@ Each trade carries its share of the bill on `Trade::financing_cost`, already
 subtracted from `Trade::pnl`, and the run totals it as
 `PerformanceMetrics::total_financing_cost`, including what a position left open
 at the end has accrued. Doubling leverage doubles gross P&L
-but pays borrowing costs out of it, so a thin edge can turn negative on the way
-to net.
+but pays borrowing costs out of it, so a thin edge can turn negative after
+costs.
 
 `BacktestResult::max_leverage_used` reports the leverage a run reached, which
 can be below what it was allowed. It is the peak gross-exposure-to-equity ratio
 across the run, the ratio a margin call is measured against. A strategy configured
-for 3x that never exceeds 1.4x is paying for headroom it does not use. Per-symbol
+for 3x that never exceeds 1.4x has headroom it does not use. Per-symbol
 results from a portfolio backtest measure the same ratio against portfolio
 equity, since their entries draw on the shared cash pool.
 
@@ -723,10 +723,10 @@ Voting modes:
 
 | Mode | Description |
 |------|-------------|
-| `WeightedMajority` | Entry if weighted vote share > 50% (default) |
-| `Unanimous` | Entry only if all members agree |
-| `AnySignal` | Entry if any member signals |
-| `StrongestSignal` | Entry from the member with the highest signal strength |
+| `WeightedMajority` | Each vote counts weight times signal strength, and the direction with the highest total wins (default) |
+| `Unanimous` | A signal only if every member that votes agrees; members that hold abstain |
+| `AnySignal` | The first member to signal wins, in the order added |
+| `StrongestSignal` | The signal with the highest strength wins |
 
 ## Higher-timeframe conditions
 
@@ -1369,7 +1369,7 @@ for (sym, sym_result) in &result.symbols {
 | Mode | Description |
 |------|-------------|
 | `AvailableCapital` (default) | Each symbol uses `position_size_fraction` of available cash |
-| `EqualWeight` | Split initial capital equally among symbols |
+| `EqualWeight` | Split initial capital equally among position slots (`max_total_positions` if set, otherwise the number of symbols) |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
 `Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
@@ -1526,7 +1526,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Percent units
 
-Every backtest output is a fraction, so `0.1652` means 16.52%. Inputs are
+Every return and rate a backtest reports is a fraction, so `0.1652` means 16.52%. Inputs are
 fractions too, named `*_rate` or `*_fraction` (`stop_loss_rate(0.05)` is 5%). The one
 exception is `ulcer_index`, which is 0-100 by definition.
 
@@ -1633,7 +1633,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Overfitting: strategies that work perfectly on historical data often fail in live trading. Use simple rules and validate on multiple periods.
     - Ignoring costs: commission and slippage reduce returns, especially for high-frequency strategies.
     - Position sizing: the default 100% capital allocation is aggressive. Consider smaller position sizes.
-    - Leverage: set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Free leverage makes any positive edge look twice as good, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
+    - Leverage: set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Leverage with no financing cost overstates any positive edge, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
     - Survivor bias: backtesting on current index constituents ignores delisted and bankrupt companies.
     - Data quality: Yahoo Finance data may have gaps or inaccuracies. Validate important results.
 

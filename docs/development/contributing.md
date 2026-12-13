@@ -10,7 +10,7 @@ Contributions to FinanceQuery are welcome.
 
 Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
-The library is split across workspace crates. The `finance-query` facade in `src/` owns the handles (`Ticker`, `Tickers`), the `finance` functions, the stream handles and the default provider registry (`src/providers/registry.rs`). `crates/base/` owns the models, the capability traits, dispatch (`ProviderSet`, `Routes`, health, retry), the shared provider kit and the two offline local providers. Every data source is its own crate under `crates/`, including Yahoo (`crates/yahoo/`, which depends on `crates/edgar/`), EDGAR and FRED. The server is in `server/src/` and the MCP server in `mcp/`.
+The library is split across workspace crates. The `finance-query` facade in `src/` owns the handles (`Ticker`, `Tickers`), the `finance` functions, the stream handles and the default provider registry (`src/providers/registry.rs`). `crates/base/` owns the models, the capability traits, dispatch (`ProviderSet`, `Routes`, health, retry), the shared provider kit and the two offline local providers. Every data source is its own crate under `crates/`, including Yahoo (`crates/yahoo/`), EDGAR and FRED, and no provider crate depends on another. The facade composes them where needed, as with the EDGAR lookup behind Yahoo symbol details. The server is in `server/src/` and the MCP server in `mcp/`.
 
 ## Code standards
 
@@ -143,20 +143,28 @@ Library side:
     }
     ```
 
-Server side:
+Server side, the handler does not call the library. It builds a GraphQL selection and runs it through `handlers/gql_bridge.rs`. The resolver in `server/src/graphql/` calls a service in `server/src/services/`, which holds the cache key, the TTL and the library call. Add the route to the manifest in `server/spec/routes.rs` as well, since the OpenAPI spec is generated from it.
 
 ```rust ignore
-// server/src/handlers/
-async fn get_options(
+// server/src/handlers/options.rs
+pub(crate) async fn get_options(
+    Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
-) -> Result<Json<OptionsChain>, AppError> {
-    let ticker = Ticker::new(&symbol).await?;
-    let options = ticker.options().await?;
-    Ok(Json(options))
+    Query(params): Query<OptionsQuery>,
+) -> impl IntoResponse {
+    let selection = build_options_selection(
+        params.fields.as_deref(),
+        params.limit,
+        params.cursor.as_deref(),
+    );
+    let query = format!(
+        "query GetOpts($symbol: String!) {{ ticker(symbol: $symbol) {{ options {selection} }} }}"
+    );
+    // Run `query` against `schema` through handlers/gql_bridge.rs
 }
 
-// Register route
-.route("/v2/options/{symbol}", get(get_options))
+// Register route in server/src/handlers/mod.rs
+.route("/options/{symbol}", get(options::get_options))
 ```
 
 ### Adding a provider

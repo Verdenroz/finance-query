@@ -17,7 +17,7 @@ pub mod performance;
 /// Sector-level market data.
 pub mod sectors;
 
-// quoteSummary modules (canonical home, re-exported from quote/ for backward compat)
+// quoteSummary modules (canonical home, also re-exported from quote/)
 pub mod index_trend;
 pub use index_trend::{IndexTrend, IndustryTrend, SectorTrend, TrendEstimate};
 

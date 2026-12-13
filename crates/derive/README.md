@@ -11,7 +11,7 @@ This crate is not meant to be used directly. Enable the `dataframe` feature in `
 finance-query = { version = "4", features = ["dataframe"] }
 ```
 
-## What It Provides
+## What it provides
 
 `ToDataFrame` derive macro for converting structs to Polars DataFrames:
 
