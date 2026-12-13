@@ -843,9 +843,10 @@ pub const GQL_RISK_FACTOR_VALID_FIELDS: &[&str] = &["title", "text", "category",
 /// `pressReleases` (`[GqlPressRelease]`) — flat, no composite fields.
 pub const GQL_PRESS_RELEASE_VALID_FIELDS: &[&str] = &["symbol", "date", "title", "text"];
 
-/// `earningsTranscript` (`GqlEarningsTranscript`) — flat, no composite fields.
+/// `earningsTranscript`, `transcript` and `transcripts` (`GqlEarningsTranscript`)
+/// without its paginated `paragraphs` connection.
 pub const GQL_EARNINGS_TRANSCRIPT_VALID_FIELDS: &[&str] =
-    &["symbol", "quarter", "year", "date", "text"];
+    &["symbol", "quarter", "year", "date", "title", "url", "text"];
 
 /// `congressionalTrades` (`GqlCongressionalTrade`) — flat, no composite fields.
 pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
@@ -1002,32 +1003,6 @@ pub const EDGAR_SUBMISSIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
     "filings",
     "{ accessionNumber filingDate reportDate form size primaryDocument primaryDocDescription }",
 )];
-
-// ── Transcripts ──────────────────────────────────────────────────────────────
-
-/// Valid fields for `GqlTranscriptWithMeta` (the `transcripts` list field).
-pub const GQL_TRANSCRIPT_VALID_FIELDS: &[&str] =
-    &["eventId", "quarter", "year", "title", "url", "transcript"];
-
-const TRANSCRIPT_CONTENT_FIELDS: &str = "{ companyId eventId version speakerMapping { speaker speakerData { company name role } } transcript { numberOfSpeakers text } }";
-const TRANSCRIPT_METADATA_FIELDS: &str = "{ date eventId eventType fiscalPeriod fiscalYear isLatest s3Url title transcriptId transcriptType updated }";
-
-/// `transcript` (`GqlTranscript`) is composite and needs its own nested
-/// sub-selection; stops at whole-transcript `text`, excluding
-/// `paragraphs`/`sentences`/`words` (word-level timing data would be huge).
-pub const TRANSCRIPT_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
-    "transcript",
-    "{ transcriptContent { companyId eventId version speakerMapping { speaker speakerData { company name role } } transcript { numberOfSpeakers text } } transcriptMetadata { date eventId eventType fiscalPeriod fiscalYear isLatest s3Url title transcriptId transcriptType updated } }",
-)];
-
-/// Valid fields for the singular `transcript` field (`GqlTranscript` — the
-/// service returns a bare `Transcript`, no list-entry metadata wrapper).
-pub const GQL_TRANSCRIPT_SINGLE_VALID_FIELDS: &[&str] =
-    &["transcriptContent", "transcriptMetadata"];
-pub const TRANSCRIPT_SINGLE_COMPOSITE_FIELDS: &[(&str, &str)] = &[
-    ("transcriptContent", TRANSCRIPT_CONTENT_FIELDS),
-    ("transcriptMetadata", TRANSCRIPT_METADATA_FIELDS),
-];
 
 // ── Sector / Industry (market-wide, top-level QueryRoot fields) ────────────
 //

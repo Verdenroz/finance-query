@@ -351,8 +351,8 @@ export interface GqlCustomScreenerResults {
   size: number;
   /** Records dropped because they carried no symbol or failed to decode. */
   skipped: number;
-  /** Matches across all pages. */
-  total: number;
+  /** Matches across all pages, when Yahoo reports them. */
+  total?: number;
 }
 
 /** A single dividend payment. */
@@ -418,11 +418,16 @@ export interface GqlEarningsSurpriseHistory {
   surprises: GqlEarningsSurprise[];
 }
 
+/** A call transcript. `paragraphs` is a paginated connection because a full call's `text` can be tens of thousands of tokens. */
 export interface GqlEarningsTranscript {
   date?: string;
+  /** Paragraphs in speaking order, with the speaker's name and start time. */
+  paragraphs: Page_GqlTranscriptParagraph;
   quarter?: string;
   symbol?: string;
   text: string;
+  title?: string;
+  url?: string;
   year?: number;
 }
 
@@ -1162,7 +1167,7 @@ export interface GqlMarketUnknownDetail {
 
 /** A scraped news article. */
 export interface GqlNews {
-  img: string;
+  image: string;
   link: string;
   /** Sentiment score for this article's title (VADER lexicon-based); `null` if the `sentiment` feature isn't compiled in. */
   sentiment?: GqlSentiment;
@@ -1220,14 +1225,6 @@ export interface GqlPageInfo {
   hasNextPage: boolean;
   hasPreviousPage: boolean;
   startCursor?: string;
-}
-
-export interface GqlParagraph {
-  end: number;
-  sentences: GqlSentence[];
-  speaker: number;
-  start: number;
-  text: string;
 }
 
 export interface GqlPerformingCompany {
@@ -1597,7 +1594,7 @@ export interface GqlScreenerQuote {
   epsCurrentYear?: GqlFormattedValue;
   epsForward?: GqlFormattedValue;
   epsTrailingTwelveMonths?: GqlFormattedValue;
-  exchange: string;
+  exchange?: string;
   fiftyDayAverage?: GqlFormattedValue;
   fiftyDayAverageChange?: GqlFormattedValue;
   fiftyDayAverageChangePercent?: GqlFormattedValue;
@@ -1629,7 +1626,7 @@ export interface GqlScreenerQuote {
   regularMarketTime?: GqlFormattedValue;
   regularMarketVolume?: GqlFormattedValue;
   sharesOutstanding?: GqlFormattedValue;
-  shortName: string;
+  shortName?: string;
   symbol: string;
   trailingAnnualDividendRate?: GqlFormattedValue;
   trailingAnnualDividendYield?: GqlFormattedValue;
@@ -1789,13 +1786,6 @@ export interface GqlSectorResearchReport {
   targetPriceStatus?: string;
 }
 
-export interface GqlSentence {
-  end: number;
-  start: number;
-  text: string;
-  words: GqlWord[];
-}
-
 /** Lexicon-based sentiment score for a news article's title. */
 export interface GqlSentiment {
   confidence: number;
@@ -1831,17 +1821,6 @@ export interface GqlSpark {
 export interface GqlSparkBatch {
   errors: GqlBatchError[];
   sparks: GqlSpark[];
-}
-
-export interface GqlSpeakerData {
-  company?: string;
-  name: string;
-  role?: string;
-}
-
-export interface GqlSpeakerMapping {
-  speaker: number;
-  speakerData: GqlSpeakerData;
 }
 
 /** A single stock split. */
@@ -1994,47 +1973,13 @@ export interface GqlTradeSignal {
   timestamp: number;
 }
 
-export interface GqlTranscript {
-  transcriptContent: GqlTranscriptContent;
-  transcriptMetadata: GqlTranscriptMetadata;
-}
-
-export interface GqlTranscriptContent {
-  companyId: number;
-  eventId: number;
-  speakerMapping: GqlSpeakerMapping[];
-  transcript?: GqlTranscriptData;
-  version?: string;
-}
-
-export interface GqlTranscriptData {
-  numberOfSpeakers: number;
-  /** Per-paragraph breakdown (speaker, start/end timestamp, text). A full call's `text` blob can be tens of thousands of tokens — paginate through paragraphs instead when only part of the call is needed. */
-  paragraphs: Page_GqlParagraph;
+export interface GqlTranscriptParagraph {
+  company?: string;
+  end: number;
+  role?: string;
+  speaker?: string;
+  start: number;
   text: string;
-}
-
-export interface GqlTranscriptMetadata {
-  date: number;
-  eventId: number;
-  eventType: string;
-  fiscalPeriod: string;
-  fiscalYear: number;
-  isLatest: boolean;
-  s3Url: string;
-  title: string;
-  transcriptId: number;
-  transcriptType: string;
-  updated: number;
-}
-
-export interface GqlTranscriptWithMeta {
-  eventId: string;
-  quarter?: string;
-  title: string;
-  transcript: GqlTranscript;
-  url: string;
-  year?: number;
 }
 
 /** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscntRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
@@ -2125,14 +2070,6 @@ export interface GqlUpcomingAuction {
   securityType: string;
 }
 
-export interface GqlWord {
-  confidence: number;
-  end: number;
-  punctuatedWord: string;
-  start: number;
-  word: string;
-}
-
 /** Mirrors `finance_query::indicators::ZigZagPoint`. */
 export interface GqlZigZagPoint {
   index?: number;
@@ -2200,12 +2137,6 @@ export interface Page_GqlOptionContract {
   pageInfo: Record<string, unknown>;
 }
 
-export interface Page_GqlParagraph {
-  edges: Record<string, unknown>[];
-  nodes: GqlParagraph[];
-  pageInfo: Record<string, unknown>;
-}
-
 export interface Page_GqlQuote {
   edges: Record<string, unknown>[];
   nodes: GqlQuote[];
@@ -2251,6 +2182,12 @@ export interface Page_GqlSymbolOptions {
 export interface Page_GqlTrade {
   edges: Record<string, unknown>[];
   nodes: GqlTrade[];
+  pageInfo: Record<string, unknown>;
+}
+
+export interface Page_GqlTranscriptParagraph {
+  edges: Record<string, unknown>[];
+  nodes: GqlTranscriptParagraph[];
   pageInfo: Record<string, unknown>;
 }
 

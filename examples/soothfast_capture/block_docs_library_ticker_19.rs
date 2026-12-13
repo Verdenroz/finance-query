@@ -9,16 +9,13 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get latest transcript
     let transcript = finance::yahoo_transcript(ticker.symbol(), None, None).await?;
 
-    println!(
-        "Transcript for {} - {} {}",
-        ticker.symbol(),
-        transcript.quarter(),
-        transcript.year()
-    );
+    if let (Some(quarter), Some(year)) = (transcript.quarter, transcript.year) {
+        println!("Transcript for {} - {quarter} {year}", ticker.symbol());
+    }
 
-    // Access paragraphs with speaker names resolved
-    for (paragraph, speaker) in transcript.paragraphs_with_speakers() {
-        if let Some(name) = speaker {
+    // Paragraphs carry the speaker's name and start time
+    for paragraph in &transcript.paragraphs {
+        if let Some(name) = &paragraph.speaker {
             println!("[{:.1}s] {}: {}", paragraph.start, name, paragraph.text);
         }
     }
@@ -26,15 +23,14 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get a specific quarter transcript
     let _q1 = finance::yahoo_transcript(ticker.symbol(), Some(FiscalQuarter::Q1), Some(2024)).await?;
 
-    // Get all available transcripts (metadata only)
+    // Get all available transcripts
     let all_transcripts = finance::yahoo_transcripts(ticker.symbol(), None).await?;
 
-    for meta in &all_transcripts {
+    for call in &all_transcripts {
         println!(
-            "{} {} - {}",
-            meta.year.unwrap_or(0),
-            meta.quarter.as_deref().unwrap_or("?"),
-            meta.title
+            "{} - {}",
+            call.date.as_deref().unwrap_or("?"),
+            call.title.as_deref().unwrap_or("?")
         );
     }
     Ok(())
