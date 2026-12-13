@@ -41,6 +41,7 @@ pub struct SeriesUpdate {
     pub series_id: String,
     /// Observation date as `YYYY-MM-DD`.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(with = "finance_query_base::support::common::dates::iso_date")]
     pub date: NaiveDate,
     /// Newly published value, or `None` when the source reports a gap.
     pub value: Option<f64>,

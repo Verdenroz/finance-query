@@ -7,17 +7,18 @@ use serde::de::{self, Deserializer, Visitor};
 
 /// The leading `YYYY-MM-DD` of `value`, ignoring any time suffix.
 pub fn parse_date(value: &str) -> Option<NaiveDate> {
-    let bytes = value.as_bytes().get(..10)?;
-    if bytes[4] != b'-' || bytes[7] != b'-' {
+    let b = value.as_bytes().get(..10)?;
+    let digit = |i: usize| {
+        let d = b[i].wrapping_sub(b'0');
+        (d < 10).then_some(i32::from(d))
+    };
+    if b[4] != b'-' || b[7] != b'-' {
         return None;
     }
-    let number = |digits: &[u8]| {
-        digits.iter().try_fold(0u32, |acc, &b| {
-            b.is_ascii_digit().then(|| acc * 10 + u32::from(b - b'0'))
-        })
-    };
-    let year = i32::try_from(number(&bytes[..4])?).ok()?;
-    NaiveDate::from_ymd_opt(year, number(&bytes[5..7])?, number(&bytes[8..10])?)
+    let year = digit(0)? * 1000 + digit(1)? * 100 + digit(2)? * 10 + digit(3)?;
+    let month = digit(5)? * 10 + digit(6)?;
+    let day = digit(8)? * 10 + digit(9)?;
+    NaiveDate::from_ymd_opt(year, month as u32, day as u32)
 }
 
 /// Epoch seconds of `date` at UTC midnight.
@@ -27,7 +28,39 @@ pub fn midnight_epoch(date: NaiveDate) -> i64 {
 
 /// The UTC calendar day that `seconds` since the epoch falls on.
 pub fn epoch_day_of(seconds: i64) -> Option<NaiveDate> {
-    chrono::DateTime::from_timestamp(seconds, 0).map(|instant| instant.date_naive())
+    const UNIX_EPOCH_DAYS_FROM_CE: i64 = 719_163;
+    let days = seconds.div_euclid(86_400) + UNIX_EPOCH_DAYS_FROM_CE;
+    NaiveDate::from_num_days_from_ce_opt(i32::try_from(days).ok()?)
+}
+
+struct IsoDate;
+
+impl Visitor<'_> for IsoDate {
+    type Value = NaiveDate;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a YYYY-MM-DD date")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        parse_date(value).ok_or_else(|| E::invalid_value(de::Unexpected::Str(value), &self))
+    }
+}
+
+/// Serde `with` module for a required `YYYY-MM-DD` date.
+pub mod iso_date {
+    use chrono::NaiveDate;
+    use serde::{Deserializer, Serializer};
+
+    /// Writes the date as `YYYY-MM-DD`.
+    pub fn serialize<S: Serializer>(date: &NaiveDate, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(date)
+    }
+
+    /// Reads a `YYYY-MM-DD` date, ignoring any time suffix.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveDate, D::Error> {
+        deserializer.deserialize_str(super::IsoDate)
+    }
 }
 
 struct LenientDate;
@@ -172,7 +205,9 @@ pub mod epoch_day_opt {
 /// [`epoch_day`] for a list of dates.
 pub mod epoch_day_vec {
     use chrono::NaiveDate;
-    use serde::{Deserialize, Deserializer, Serializer, ser::SerializeSeq};
+    use serde::de::{SeqAccess, Visitor};
+    use serde::{Deserializer, Serializer, ser::SerializeSeq};
+    use std::fmt;
 
     /// Writes each date as UTC-midnight epoch seconds.
     pub fn serialize<S: Serializer>(dates: &[NaiveDate], serializer: S) -> Result<S::Ok, S::Error> {
@@ -187,13 +222,29 @@ pub mod epoch_day_vec {
     pub fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Vec<NaiveDate>, D::Error> {
-        Vec::<i64>::deserialize(deserializer)?
-            .into_iter()
-            .map(|seconds| {
-                super::epoch_day_of(seconds)
-                    .ok_or_else(|| serde::de::Error::custom("epoch seconds out of range"))
-            })
-            .collect()
+        struct Days;
+
+        impl<'de> Visitor<'de> for Days {
+            type Value = Vec<NaiveDate>;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a list of epoch seconds")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut days = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+                while let Some(seconds) = seq.next_element::<i64>()? {
+                    days.push(
+                        super::epoch_day_of(seconds).ok_or_else(|| {
+                            serde::de::Error::custom("epoch seconds out of range")
+                        })?,
+                    );
+                }
+                Ok(days)
+            }
+        }
+
+        deserializer.deserialize_seq(Days)
     }
 }
 
@@ -226,6 +277,59 @@ mod tests {
         assert_eq!(parse_date("2024-02-30"), None);
         assert_eq!(parse_date("2024-1-2"), None);
         assert_eq!(parse_date(""), None);
+    }
+
+    #[test]
+    fn malformed_dates_are_rejected() {
+        for value in [
+            "2024-0-02",
+            "2024-13-01",
+            "2024-02-30",
+            "2023-02-29",
+            "2024/01/02",
+            "2024-01-0x",
+            "x024-01-02",
+            "2024-01-",
+            "20240102",
+            "２０２４-01-02",
+            "-024-01-02",
+        ] {
+            assert_eq!(parse_date(value), None, "{value}");
+        }
+        assert_eq!(parse_date("2024-02-29"), day(2024, 2, 29));
+        assert_eq!(parse_date("2024-01-02 09:30:00"), day(2024, 1, 2));
+    }
+
+    #[test]
+    fn epoch_days_match_the_calendar() {
+        assert_eq!(epoch_day_of(0), day(1970, 1, 1));
+        assert_eq!(epoch_day_of(-1), day(1969, 12, 31));
+        assert_eq!(epoch_day_of(1_735_689_600), day(2025, 1, 1));
+        assert_eq!(epoch_day_of(1_735_775_999), day(2025, 1, 1));
+        assert_eq!(epoch_day_of(i64::MAX), None);
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
+    struct Required {
+        #[serde(with = "iso_date")]
+        at: NaiveDate,
+    }
+
+    #[test]
+    fn required_dates_round_trip_and_reject_malformed_text() {
+        let row: Required = serde_json::from_str(r#"{"at": "2024-01-02"}"#).unwrap();
+        assert_eq!(Some(row.at), day(2024, 1, 2));
+        assert_eq!(
+            serde_json::to_string(&row).unwrap(),
+            r#"{"at":"2024-01-02"}"#
+        );
+        for json in [
+            r#"{"at": "2024-13-01"}"#,
+            r#"{"at": "soon"}"#,
+            r#"{"at": 7}"#,
+        ] {
+            assert!(serde_json::from_str::<Required>(json).is_err(), "{json}");
+        }
     }
 
     #[test]
