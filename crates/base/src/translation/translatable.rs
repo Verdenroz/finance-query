@@ -6,9 +6,9 @@
 
 use crate::models::chart::spark::Spark;
 use crate::models::chart::{CapitalGain, Chart, Dividend, Split};
+use crate::models::corporate::earnings_transcript::EarningsTranscript;
 use crate::models::corporate::news::News;
 use crate::models::corporate::recommendation::Recommendation;
-use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
 use crate::models::discovery::lookup::{LookupQuote, LookupResults};
 use crate::models::discovery::search::{
     SearchNews, SearchNewsList, SearchQuote, SearchQuotes, SearchResults,
@@ -223,51 +223,35 @@ impl Translatable for IndustryData {
     }
 }
 
-impl Translatable for Transcript {
-    /// Visits paragraph texts (not the joined `text`, to avoid translating the
-    /// same content twice) plus speaker roles and the event title;
+impl Translatable for EarningsTranscript {
+    /// Visits the title, speaker roles and paragraph texts (not the joined
+    /// `text`, to avoid translating the same content twice);
     /// [`after_translate`](Translatable::after_translate) rebuilds the joined
-    /// text from the translated paragraphs. Per-sentence/word timing data is
-    /// left untranslated. When no paragraphs are present, the full text is
-    /// translated directly.
+    /// text from the translated paragraphs. When no paragraphs are present,
+    /// the full text is translated directly.
     fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
-        visit(&mut self.transcript_metadata.title);
-        for mapping in &mut self.transcript_content.speaker_mapping {
-            visit_opt(&mut mapping.speaker_data.role, visit);
+        visit_opt(&mut self.title, visit);
+        for paragraph in &mut self.paragraphs {
+            visit_opt(&mut paragraph.role, visit);
         }
-        if let Some(data) = &mut self.transcript_content.transcript {
-            if data.paragraphs.is_empty() {
-                visit(&mut data.text);
-            } else {
-                for paragraph in &mut data.paragraphs {
-                    visit(&mut paragraph.text);
-                }
+        if self.paragraphs.is_empty() {
+            visit(&mut self.text);
+        } else {
+            for paragraph in &mut self.paragraphs {
+                visit(&mut paragraph.text);
             }
         }
     }
 
     fn after_translate(&mut self) {
-        if let Some(data) = &mut self.transcript_content.transcript
-            && !data.paragraphs.is_empty()
-        {
-            data.text = data
+        if !self.paragraphs.is_empty() {
+            self.text = self
                 .paragraphs
                 .iter()
                 .map(|p| p.text.as_str())
                 .collect::<Vec<_>>()
                 .join("\n");
         }
-    }
-}
-
-impl Translatable for TranscriptWithMeta {
-    fn visit_translatable(&mut self, visit: &mut dyn FnMut(&mut String)) {
-        visit(&mut self.title);
-        self.transcript.visit_translatable(visit);
-    }
-
-    fn after_translate(&mut self) {
-        self.transcript.after_translate();
     }
 }
 

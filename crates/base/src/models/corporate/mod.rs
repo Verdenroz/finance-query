@@ -64,8 +64,6 @@ pub mod earnings_transcript;
 pub mod press_release;
 /// Recommendation/similar symbol models.
 pub mod recommendation;
-/// Earnings call transcripts.
-pub mod transcript;
 
 // quoteSummary modules (canonical home, re-exported from quote/ for backward compat)
 pub mod asset_profile;

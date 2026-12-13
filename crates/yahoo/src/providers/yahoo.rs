@@ -706,22 +706,13 @@ impl CorporateProvider for YahooProvider {
         year: Option<i32>,
     ) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript>
     {
-        let transcript = crate::adapters::yahoo::corporate::transcripts::fetch_for_symbol(
+        crate::adapters::yahoo::corporate::transcripts::fetch_for_symbol(
             &*self.client().await?,
             symbol,
             quarter,
             year,
         )
-        .await?;
-        Ok(init!(
-            finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
-                symbol: Some(symbol.to_string()),
-                quarter: transcript.quarter().parse().ok(),
-                year: Some(transcript.year()),
-                date: None,
-                text: transcript.text().to_string(),
-            }
-        ))
+        .await
     }
 }
 

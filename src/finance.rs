@@ -3,7 +3,7 @@ use crate::constants::industries::Industry;
 use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
 use crate::error::Result;
-use crate::models::corporate::transcript::{Transcript, TranscriptWithMeta};
+use crate::models::corporate::earnings_transcript::EarningsTranscript;
 use crate::models::discovery::screeners::{ScreenerOptions, ScreenerResults};
 use crate::models::discovery::search::SearchResults;
 use crate::models::market::industries::IndustryData;
@@ -256,7 +256,7 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// // Get the latest transcript
 /// let latest = finance::yahoo_transcript("AAPL", None, None).await?;
-/// println!("Quarter: {} {}", latest.quarter(), latest.year());
+/// println!("Quarter: {:?} {:?}", latest.quarter, latest.year);
 ///
 /// // Get a specific quarter
 /// let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
@@ -267,7 +267,7 @@ pub async fn yahoo_transcript(
     symbol: &str,
     quarter: Option<crate::FiscalQuarter>,
     year: Option<i32>,
-) -> Result<Transcript> {
+) -> Result<EarningsTranscript> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcript =
         yahoo::corporate::transcripts::fetch_for_symbol(&client, symbol, quarter, year).await;
@@ -300,7 +300,7 @@ pub async fn yahoo_transcript(
 /// // Get only the 5 most recent
 /// let recent = finance::yahoo_transcripts("AAPL", Some(5)).await?;
 /// for t in &recent {
-///     println!("{}: {} {}", t.title, t.transcript.quarter(), t.transcript.year());
+///     println!("{:?}: {:?} {:?}", t.title, t.quarter, t.year);
 /// }
 /// # Ok(())
 /// # }
@@ -308,7 +308,7 @@ pub async fn yahoo_transcript(
 pub async fn yahoo_transcripts(
     symbol: &str,
     limit: Option<u32>,
-) -> Result<Vec<TranscriptWithMeta>> {
+) -> Result<Vec<EarningsTranscript>> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
         &client,
@@ -319,7 +319,7 @@ pub async fn yahoo_transcripts(
     #[cfg(feature = "sentiment")]
     let transcripts = transcripts.map(|mut list| {
         for t in list.iter_mut() {
-            t.transcript.score_sentiment();
+            t.score_sentiment();
         }
         list
     });

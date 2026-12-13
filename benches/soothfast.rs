@@ -85,11 +85,11 @@ use finance_query::translation::{
 };
 use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
-    Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinanceError,
-    FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
-    MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
-    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
-    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
+    Currency, Dividend, EarningsTranscript, EdgarSubmissions, Exchange, FearAndGreed, Fetch,
+    FinanceError, FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults,
+    MarketHours, MarketSummaryQuote, News, Operation, OptionType, Options, Provider,
+    ProviderAdapter, ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region,
+    RetryPolicy, Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange,
     TrendingQuote, analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
@@ -3570,7 +3570,7 @@ fn translation_translate_with(input: &(tokio::runtime::Runtime, Vec<News>, Lang)
 // ── Offline VADER sentiment scoring (feature: sentiment, pure Rust) ───────────
 //
 // Gates the lexicon-scoring path behind `Ticker::news()` /
-// `Transcript::overall_sentiment()` over real captured payloads.
+// `EarningsTranscript::overall_sentiment()` over real captured payloads.
 
 static NEWS_SYMBOL_JSON: &str = include_str!("fixtures/news_symbol.json");
 static SENTIMENT_TRANSCRIPT_JSON: &str = include_str!("fixtures/transcripts.json");
@@ -3599,16 +3599,18 @@ fn score_news(titles: &[String]) {
 }
 
 #[fixture]
-fn sentiment_transcript() -> Transcript {
-    serde_json::from_str(SENTIMENT_TRANSCRIPT_JSON).unwrap()
+fn sentiment_transcript() -> EarningsTranscript {
+    let raw: serde_json::Value = serde_json::from_str(SENTIMENT_TRANSCRIPT_JSON).unwrap();
+    let paragraphs = raw["transcriptContent"]["transcript"]["paragraphs"].clone();
+    serde_json::from_value(serde_json::json!({ "text": "", "paragraphs": paragraphs })).unwrap()
 }
 
 #[bench(
     group = "sentiment",
     setup = sentiment_transcript,
-    covers = "finance_query::Transcript::overall_sentiment"
+    covers = "finance_query::EarningsTranscript::overall_sentiment"
 )]
-fn score_transcript(t: &Transcript) {
+fn score_transcript(t: &EarningsTranscript) {
     keep(keep(t).overall_sentiment().score);
 }
 

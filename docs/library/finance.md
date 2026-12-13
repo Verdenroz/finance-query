@@ -629,15 +629,14 @@ use finance_query::{FiscalQuarter, finance};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get the latest transcript
     let latest = finance::yahoo_transcript("AAPL", None, None).await?;
-    println!("Quarter: {} {}", latest.quarter(), latest.year());
-    println!(
-        "Speakers: {}",
-        latest.transcript_content.speaker_mapping.len()
-    );
+    if let (Some(quarter), Some(year)) = (latest.quarter, latest.year) {
+        println!("Quarter: {quarter} {year}");
+    }
+    println!("Paragraphs: {}", latest.paragraphs.len());
 
     // Get specific quarter
     let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
-    println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
+    println!("Title: {}", q4_2024.title.as_deref().unwrap_or("?"));
 
     // Get all available transcripts
     let all = finance::yahoo_transcripts("MSFT", None).await?;
@@ -646,12 +645,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get only recent transcripts
     let recent = finance::yahoo_transcripts("NVDA", Some(5)).await?;
     for t in &recent {
-        println!(
-            "{}: {} {}",
-            t.title,
-            t.transcript.quarter(),
-            t.transcript.year()
-        );
+        println!("{}: {:?}", t.title.as_deref().unwrap_or("?"), t.date);
     }
     Ok(())
 }
