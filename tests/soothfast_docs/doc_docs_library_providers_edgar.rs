@@ -194,8 +194,8 @@ fn doc_block_line_305() {
             "machine learning",
             &FilingSearchFilters::default()
                 .forms(["10-K"])
-                .from("2024-01-01")
-                .to("2024-12-31"),
+                .from("2024-01-01".parse()?)
+                .to("2024-12-31".parse()?),
         ).await?;
         Ok(())
     }
@@ -297,7 +297,7 @@ fn doc_block_line_417() {
         println!("\nSearching for 'artificial intelligence' mentions...");
         let search_results = edgar::search(
             "artificial intelligence",
-            &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01"),
+            &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
         ).await?;
 
         if let Some(hits) = &search_results.hits {

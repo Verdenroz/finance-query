@@ -1,5 +1,7 @@
 //! Historical stock-directory requests.
 
+use chrono::NaiveDate;
+
 use crate::{FinanceError, Result};
 
 pub fn date(value: &str) -> Result<()> {
@@ -20,7 +22,7 @@ pub fn date(value: &str) -> Result<()> {
 #[non_exhaustive]
 pub struct StockListingRequest {
     #[doc(hidden)]
-    pub date: String,
+    pub date: NaiveDate,
     #[doc(hidden)]
     pub active: bool,
     #[doc(hidden)]
@@ -33,15 +35,14 @@ pub struct StockListingRequest {
 
 impl StockListingRequest {
     /// Request active or inactive stocks on an inclusive calendar date.
-    pub fn new(as_of: &str, active: bool) -> Result<Self> {
-        date(as_of)?;
-        Ok(Self {
-            date: as_of.into(),
+    pub fn new(as_of: NaiveDate, active: bool) -> Self {
+        Self {
+            date: as_of,
             active,
             stock_type: None,
             locale: "us".into(),
             limit: 1000,
-        })
+        }
     }
 
     /// Filter by a provider stock-type code, such as CS or ADRC.
@@ -56,9 +57,9 @@ impl StockListingRequest {
         self
     }
 
-    /// Snapshot date (`YYYY-MM-DD`).
-    pub fn as_of(&self) -> &str {
-        &self.date
+    /// Snapshot date.
+    pub fn as_of(&self) -> NaiveDate {
+        self.date
     }
 
     /// Whether active or inactive stocks are requested.
@@ -112,8 +113,7 @@ mod tests {
 
     #[test]
     fn cursor_identity_is_pinned_to_the_query_fields() {
-        let request = StockListingRequest::new("2020-01-02", false)
-            .unwrap()
+        let request = StockListingRequest::new(NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(), false)
             .stock_type("CS")
             .page_size(2)
             .unwrap();

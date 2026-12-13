@@ -87,15 +87,15 @@ pub fn omega_ratio(returns: &[f64]) -> Option<f64> {
 /// Compute the Kelly Criterion: optimal fraction of capital to risk, given a
 /// win rate and average win/loss magnitudes (in percent).
 ///
-/// `W - (1 - W) / R` where `R = avg_win_pct / abs(avg_loss_pct)`. `None`
+/// `W - (1 - W) / R` where `R = avg_win_percent / abs(avg_loss_percent)`. `None`
 /// when unbounded: no losses and positive wins. `Some(0.0)` for other
 /// degenerate inputs.
 ///
-/// Use [`win_loss_stats`] to derive `win_rate`/`avg_win_pct`/`avg_loss_pct`
+/// Use [`win_loss_stats`] to derive `win_rate`/`avg_win_percent`/`avg_loss_percent`
 /// from a plain return series (treating each positive-return period as a
 /// "win" and each negative-return period as a "loss").
-pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> Option<f64> {
-    crate::perf_metrics::kelly_criterion(win_rate, avg_win_pct, avg_loss_pct)
+pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f64) -> Option<f64> {
+    crate::perf_metrics::kelly_criterion(win_rate, avg_win_percent, avg_loss_percent)
 }
 
 /// Compute the Ulcer Index: root-mean-square of drawdown depth across a
@@ -134,36 +134,53 @@ pub fn tracking_error(
     crate::perf_metrics::tracking_error(asset_returns, benchmark_returns, periods_per_year)
 }
 
+/// Win rate and average win/loss size derived from a return series.
+///
+/// Produced by [`win_loss_stats`]; all fields are `0.0` for an empty series.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
+pub struct WinLossStats {
+    /// Fraction of periods with a positive return (0.0 to 1.0).
+    pub win_rate: f64,
+    /// Mean return of the winning periods, in percent points (5.0 = 5%).
+    pub avg_win_percent: f64,
+    /// Mean return of the losing periods, in percent points (-5.0 = -5%).
+    pub avg_loss_percent: f64,
+}
+
 /// Derive win-rate and average win/loss percentages from a return series,
 /// treating each period as if it were a discrete "trade" (a positive-return
 /// period is a win, a negative-return period is a loss) — the natural
 /// analogue of backtesting trade statistics for a plain returns series with
 /// no explicit trade log. Feeds [`kelly_criterion`].
 ///
-/// Returns `(win_rate, avg_win_pct, avg_loss_pct)`, all `0.0` for an empty
-/// series.
-pub fn win_loss_stats(returns: &[f64]) -> (f64, f64, f64) {
+/// All fields of the result are `0.0` for an empty series.
+pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
     let total = returns.len();
     if total == 0 {
-        return (0.0, 0.0, 0.0);
+        return WinLossStats::default();
     }
 
     let wins: Vec<f64> = returns.iter().copied().filter(|&r| r > 0.0).collect();
     let losses: Vec<f64> = returns.iter().copied().filter(|&r| r < 0.0).collect();
 
     let win_rate = wins.len() as f64 / total as f64;
-    let avg_win_pct = if wins.is_empty() {
+    let avg_win_percent = if wins.is_empty() {
         0.0
     } else {
         wins.iter().sum::<f64>() / wins.len() as f64 * 100.0
     };
-    let avg_loss_pct = if losses.is_empty() {
+    let avg_loss_percent = if losses.is_empty() {
         0.0
     } else {
         losses.iter().sum::<f64>() / losses.len() as f64 * 100.0
     };
 
-    (win_rate, avg_win_pct, avg_loss_pct)
+    WinLossStats {
+        win_rate,
+        avg_win_percent,
+        avg_loss_percent,
+    }
 }
 
 /// Compute the Calmar Ratio: annualised return divided by maximum drawdown.

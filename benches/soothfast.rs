@@ -1953,8 +1953,12 @@ fn risk_win_loss_stats(returns: &[f64]) {
     covers = "finance_query::risk::kelly_criterion"
 )]
 fn risk_kelly_criterion(returns: &[f64]) {
-    let (win_rate, avg_win_pct, avg_loss_pct) = win_loss_stats(keep(returns));
-    keep(kelly_criterion(win_rate, avg_win_pct, avg_loss_pct));
+    let wl = win_loss_stats(keep(returns));
+    keep(kelly_criterion(
+        wl.win_rate,
+        wl.avg_win_percent,
+        wl.avg_loss_percent,
+    ));
 }
 
 #[bench(
@@ -2610,8 +2614,8 @@ impl finance_query::CryptoProvider for CannedMarkets {
             "price": 59889.99,
             "market_cap": 1_204_978_320_000.0,
             "volume_24h": 29_613_387_776.0,
-            "change_24h": -1440.70,
-            "change_percent_24h": -2.35,
+            "change": -1440.70,
+            "change_percent": -2.35,
             "high_24h": 60164.19,
             "low_24h": 59838.65,
             "circulating_supply": 20_117_924.0,

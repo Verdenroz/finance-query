@@ -42,9 +42,10 @@ pub struct ChartEvents {
 }
 
 /// Raw dividend event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct DividendEvent {
     /// Dividend amount per share
     pub amount: f64,
@@ -53,9 +54,10 @@ pub struct DividendEvent {
 }
 
 /// Raw split event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct SplitEvent {
     /// Timestamp of the split
     pub date: i64,
@@ -68,9 +70,10 @@ pub struct SplitEvent {
 }
 
 /// Raw capital gain event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct CapitalGainEvent {
     /// Capital gain amount per share
     pub amount: f64,

@@ -48,7 +48,7 @@ pub trait DiscoveryProvider: ProviderCore {
     async fn fetch_symbol_details_at(
         &self,
         _symbol: &str,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<crate::SymbolDetails> {
         Err(self.not_supported(Operation::SymbolDetailsAt))
     }
@@ -218,14 +218,14 @@ pub trait EconomicProvider: ProviderCore {
         series_id: &str,
     ) -> Result<crate::models::economic::EconomicSeries>;
 
-    /// Fetch a series as it stood on `date` (`YYYY-MM-DD`) rather than as
+    /// Fetch a series as it stood on `date` rather than as
     /// currently revised — the point-in-time view backtests need.
     ///
     /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_series_as_of(
         &self,
         _series_id: &str,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<crate::models::economic::EconomicSeries> {
         Err(self.not_supported(Operation::EconomicSeriesAsOf))
     }

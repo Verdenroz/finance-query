@@ -24,6 +24,8 @@ use crate::models::quote::{
     QuoteTypeData, RecommendationTrend, SecFilings, SectorTrend, SummaryDetail, SummaryProfile,
     TopHoldings, UpgradeDowngradeHistory,
 };
+use chrono::NaiveDate;
+use finance_query_base::support::common::dates::epoch_day_of;
 use finance_query_base::support::config::ClientConfig;
 use finance_query_edgar::adapters::edgar;
 use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
@@ -214,8 +216,8 @@ pub struct Ticker {
     news_cache: Cache<Vec<News>>,
     news_fetch: Arc<tokio::sync::Mutex<()>>,
     logo_cache: Cache<(Option<String>, Option<String>)>,
-    options_cache: MapCache<Option<i64>, Options>,
-    options_guards: FetchGuards<Option<i64>>,
+    options_cache: MapCache<Option<NaiveDate>, Options>,
+    options_guards: FetchGuards<Option<NaiveDate>>,
     financials_cache: MapCache<(StatementType, Frequency), FinancialStatement>,
     financials_guards: FetchGuards<(StatementType, Frequency)>,
     #[cfg(feature = "indicators")]
@@ -553,21 +555,25 @@ impl Ticker {
             .unwrap_or_else(crate::models::sentiment::Sentiment::neutral))
     }
 
-    /// Expiration date (Unix timestamp) that `options(None)` resolves to.
+    /// Expiration date that `options(None)` resolves to.
     ///
     /// Fetches the chain via [`options`](Self::options), so it is served from
     /// the cache when caching is on. `None` when the symbol has no listed options.
-    pub async fn nearest_expiration(&self) -> Result<Option<i64>> {
-        Ok(self.options(None).await?.loaded_expiration())
+    pub async fn nearest_expiration(&self) -> Result<Option<NaiveDate>> {
+        Ok(self
+            .options(None)
+            .await?
+            .loaded_expiration()
+            .and_then(epoch_day_of))
     }
 
     /// Get the options chain.
     ///
-    /// With Yahoo, `date: None` loads the nearest expiration only; pass a
-    /// timestamp from [`Options::expiration_dates`] for another, or use
+    /// With Yahoo, `date: None` loads the nearest expiration only; pass an
+    /// expiration from [`Options::expiration_dates`] for another, or use
     /// [`nearest_expiration`](Self::nearest_expiration) to see which one
     /// `None` resolves to. Other providers may load several expirations.
-    pub async fn options(&self, date: Option<i64>) -> Result<Options> {
+    pub async fn options(&self, date: Option<NaiveDate>) -> Result<Options> {
         {
             let cache = self.options_cache.read().await;
             if let Some(e) = cache.get(&date)
@@ -1151,16 +1157,21 @@ impl Ticker {
         let extra_chains = match &options {
             Some(opts) => {
                 let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
-                futures::future::join_all(dates.into_iter().map(|ts| self.options(Some(ts))))
-                    .await
-                    .into_iter()
-                    .filter_map(Result::ok)
-                    .collect()
+                futures::future::join_all(
+                    dates
+                        .into_iter()
+                        .filter_map(epoch_day_of)
+                        .map(|day| self.options(Some(day))),
+                )
+                .await
+                .into_iter()
+                .filter_map(Result::ok)
+                .collect()
             }
             None => Vec::new(),
         };
         let dividend_amount = self
-            .key_stats()
+            .default_key_statistics()
             .await?
             .as_ref()
             .and_then(crate::models::calendar::last_dividend_value);
@@ -1217,7 +1228,7 @@ super::macros::define_quote_accessors! {
     /// Analyst targets, margins, cash, debt and other headline financials.
     financial_data -> FinancialData, financial_data,
     /// Valuation and share statistics such as enterprise value, float and short interest.
-    key_stats -> DefaultKeyStatistics, default_key_statistics,
+    default_key_statistics -> DefaultKeyStatistics, default_key_statistics,
     /// Company profile: sector, industry, address, business summary and officers.
     asset_profile -> AssetProfile, asset_profile,
     /// Upcoming earnings and dividend dates.
@@ -1239,9 +1250,9 @@ super::macros::define_quote_accessors! {
     /// Largest mutual fund holders.
     fund_ownership -> FundOwnership, fund_ownership,
     /// Share of the company held by insiders and institutions.
-    major_holders -> MajorHoldersBreakdown, major_holders_breakdown,
+    major_holders_breakdown -> MajorHoldersBreakdown, major_holders_breakdown,
     /// Net insider share purchases over the reporting period.
-    share_purchase_activity -> NetSharePurchaseActivity, net_share_purchase_activity,
+    net_share_purchase_activity -> NetSharePurchaseActivity, net_share_purchase_activity,
     /// Instrument type, exchange and time zone.
     quote_type -> QuoteTypeData, quote_type,
     /// Short company profile: sector, industry, address and business summary.
@@ -1249,7 +1260,7 @@ super::macros::define_quote_accessors! {
     /// Recent SEC filings.
     sec_filings -> SecFilings, sec_filings,
     /// Analyst upgrades and downgrades.
-    grading_history -> UpgradeDowngradeHistory, upgrade_downgrade_history,
+    upgrade_downgrade_history -> UpgradeDowngradeHistory, upgrade_downgrade_history,
     /// Fund returns over trailing and annual periods.
     fund_performance -> FundPerformance, fund_performance,
     /// Fund family, category, fees and management.

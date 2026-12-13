@@ -47,6 +47,8 @@ pub mod translation;
 // High-level API - Primary interface for most use cases
 // ============================================================================
 pub mod domains;
+/// The calendar-date type of every date field and parameter.
+pub use chrono::NaiveDate;
 pub use models::quote::response::QuoteSummaryResponse;
 
 /// Yahoo `quoteSummary` module types carried by [`QuoteSummaryResponse`].

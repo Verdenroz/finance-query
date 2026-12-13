@@ -53,8 +53,8 @@ fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQ
         }),
         market_cap: None,
         volume_24h: day.and_then(|d| d.volume),
-        change_24h: snap.as_ref().and_then(|s| s.todays_change),
-        change_percent_24h: snap.as_ref().and_then(|s| s.todays_change_perc),
+        change: snap.as_ref().and_then(|s| s.todays_change),
+        change_percent: snap.as_ref().and_then(|s| s.todays_change_perc),
         high_24h: day.and_then(|d| d.high),
         low_24h: day.and_then(|d| d.low),
         circulating_supply: None,
@@ -118,8 +118,8 @@ mod tests {
         let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
         assert_eq!(quote.symbol, "X:BTCUSD");
         assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        assert_eq!(quote.change_percent_24h, Some(2.85));
+        assert_eq!(quote.change, Some(1200.0));
+        assert_eq!(quote.change_percent, Some(2.85));
         assert_eq!(quote.volume_24h, Some(12345.67));
     }
 
@@ -142,8 +142,8 @@ mod tests {
         assert_eq!(quote.symbol, "X:BTCUSD");
         assert_eq!(quote.price, Some(43200.0), "day close wins over last trade");
         assert_eq!(quote.volume_24h, Some(12345.67));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        assert_eq!(quote.change_percent_24h, Some(2.85));
+        assert_eq!(quote.change, Some(1200.0));
+        assert_eq!(quote.change_percent, Some(2.85));
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
     }
