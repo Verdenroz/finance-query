@@ -228,6 +228,23 @@ pub struct Ticker {
     edgar_facts_fetch: Arc<tokio::sync::Mutex<()>>,
 }
 
+#[cfg(feature = "backtesting")]
+fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
+    match fetched {
+        Ok(dividends) => (dividends, None),
+        Err(error) => (Vec::new(), Some(error)),
+    }
+}
+
+#[cfg(feature = "backtesting")]
+fn note_dividend_failure(result: &mut backtesting::BacktestResult, error: Option<FinanceError>) {
+    if let Some(error) = error {
+        result
+            .diagnostics
+            .push(format!("dividend fetch failed, dividend income omitted: {error}"));
+    }
+}
+
 impl Ticker {
     /// Creates a new ticker with default configuration.
     pub async fn new(symbol: impl Into<String>) -> Result<Self> {
@@ -1037,13 +1054,15 @@ impl Ticker {
         // (CHART vs CORPORATE), so neither warms the other.
         let (chart, dividends) = tokio::join!(self.chart(interval, range), self.dividends(range));
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
-        let dividends = dividends.unwrap_or_default();
-        backtesting::BacktestEngine::new(config).run_with_dividends(
+        let (dividends, dividend_error) = split_dividends(dividends);
+        let mut result = backtesting::BacktestEngine::new(config).run_with_dividends(
             &self.symbol,
             &chart.candles,
             strategy,
             &dividends,
-        )
+        )?;
+        note_dividend_failure(&mut result, dividend_error);
+        Ok(result)
     }
 
     #[cfg(feature = "backtesting")]
@@ -1080,15 +1099,17 @@ impl Ticker {
         );
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
         let bench_chart = bench_chart.map_err(backtesting::BacktestError::chart)?;
-        let dividends = dividends.unwrap_or_default();
-        backtesting::BacktestEngine::new(config).run_with_benchmark(
+        let (dividends, dividend_error) = split_dividends(dividends);
+        let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,
             &chart.candles,
             strategy,
             &dividends,
             benchmark,
             &bench_chart.candles,
-        )
+        )?;
+        note_dividend_failure(&mut result, dividend_error);
+        Ok(result)
     }
 
     #[cfg(feature = "risk")]

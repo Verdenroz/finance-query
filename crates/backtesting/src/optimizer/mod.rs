@@ -33,7 +33,7 @@ use super::result::BacktestResult;
 pub enum ParamValue {
     /// Integer parameter (e.g. a period length)
     Int(i64),
-    /// Floating-point parameter (e.g. a multiplier or percentage)
+    /// Floating-point parameter (e.g. a multiplier or rate)
     Float(f64),
 }
 
