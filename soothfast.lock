@@ -43,7 +43,7 @@
     "finance_query::ShortVolume": "34a4d1bcf81b236a",
     "finance_query::Spark": "973c93beb391be72",
     "finance_query::StockBar": "4343eb496a1eb99e",
-    "finance_query::Ticker": "3b4d5757b3d63215",
+    "finance_query::Ticker": "79df18194da3c485",
     "finance_query::TickersBuilder": "d52af89eba0a1c09",
     "finance_query::TimeRange": "e71e5d31a7115fe3",
     "finance_query::backtesting::BacktestConfig": "17128ce2d8ab5dd1",
