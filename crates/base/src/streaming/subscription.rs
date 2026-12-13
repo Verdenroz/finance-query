@@ -14,7 +14,7 @@ use std::task::{Context, Poll};
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::BroadcastStream;
-use tracing::warn;
+use tokio_stream::wrappers::errors::BroadcastStreamRecvError;
 
 use crate::error::{FinanceError, Result, StreamErrorKind};
 use crate::providers::Provider;
@@ -33,7 +33,8 @@ struct SubscriptionHandle<T, C> {
 /// channel of type `C` for driving the background task that produces items.
 ///
 /// When the task ends with an error, every receiver yields that error once
-/// and then ends.
+/// and then ends. A receiver that falls more than the broadcast capacity
+/// behind yields a [`StreamErrorKind::Lagged`] error and carries on.
 pub(crate) struct Subscription<T, C> {
     inner: BroadcastStream<T>,
     handle: Arc<SubscriptionHandle<T, C>>,
@@ -112,12 +113,11 @@ where
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         match Pin::new(&mut self.inner).poll_next(cx) {
             Poll::Ready(Some(Ok(item))) => Poll::Ready(Some(Ok(item))),
-            Poll::Ready(Some(Err(e))) => {
-                warn!(target: log_target!(), "Broadcast subscription lagged: {:?}", e);
-                // A lag means the receiver missed items, not that the stream
-                // ended — retry immediately so the caller sees the next item.
-                cx.waker().wake_by_ref();
-                Poll::Pending
+            Poll::Ready(Some(Err(BroadcastStreamRecvError::Lagged(skipped)))) => {
+                Poll::Ready(Some(Err(FinanceError::stream(
+                    StreamErrorKind::Lagged,
+                    format!("skipped {skipped} updates"),
+                ))))
             }
             Poll::Ready(None) if self.ended => Poll::Ready(None),
             Poll::Ready(None) => {
@@ -151,5 +151,30 @@ fn replay(e: &FinanceError) -> FinanceError {
             FinanceError::provider_not_configured(*provider, env_var.clone())
         }
         other => FinanceError::stream(StreamErrorKind::Closed, other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::StreamExt;
+
+    #[tokio::test]
+    async fn a_receiver_that_falls_behind_yields_lagged_and_carries_on() {
+        let mut stream = Subscription::<u32, ()>::start(2, 1, |tx, _commands| async move {
+            for i in 0..5 {
+                let _ = tx.send(i);
+            }
+            Ok(())
+        });
+
+        let lag = stream.next().await.unwrap().unwrap_err();
+        assert!(matches!(
+            &lag,
+            FinanceError::Stream { kind: StreamErrorKind::Lagged, context } if context == "skipped 3 updates"
+        ));
+        assert_eq!(stream.next().await.unwrap().unwrap(), 3);
+        assert_eq!(stream.next().await.unwrap().unwrap(), 4);
+        assert!(stream.next().await.is_none());
     }
 }

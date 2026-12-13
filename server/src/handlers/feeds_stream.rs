@@ -161,6 +161,9 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
                                 metrics::WEBSOCKET_MESSAGES_SENT.inc();
                             }
                         }
+                        Some(Err(e)) if finance_query_server::is_lag(&e) => {
+                            warn!("Feed client fell behind: {}", e);
+                        }
                         Some(Err(e)) => {
                             warn!("Feed stream ended: {}", e);
                             let _ = sender.send(error_message(&e.to_string())).await;

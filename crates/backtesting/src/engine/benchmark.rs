@@ -61,8 +61,8 @@ pub(super) fn compute_benchmark_metrics(
             symbol: benchmark_symbol.to_string(),
             benchmark_return,
             buy_and_hold_return,
-            jensens_alpha: 0.0,
-            beta: 0.0,
+            jensens_alpha: None,
+            beta: None,
             information_ratio: None,
             tracking_error: None,
         };
@@ -108,8 +108,8 @@ pub(super) fn compute_benchmark_metrics(
             symbol: benchmark_symbol.to_string(),
             benchmark_return,
             buy_and_hold_return,
-            jensens_alpha: 0.0,
-            beta: 0.0,
+            jensens_alpha: None,
+            beta: None,
             information_ratio: None,
             tracking_error: None,
         };
@@ -122,7 +122,8 @@ pub(super) fn compute_benchmark_metrics(
     let bench_ann = annualized_return_from_periodic(&aligned_benchmark, bars_per_year);
     // Jensen's Alpha: excess strategy return over what CAPM predicts given beta.
     // α = R_s - R_f - β(R_b - R_f), all as annual fractions.
-    let alpha = strategy_ann - risk_free_rate - beta * (bench_ann - risk_free_rate);
+    let alpha =
+        beta.map(|beta| strategy_ann - risk_free_rate - beta * (bench_ann - risk_free_rate));
 
     // Information ratio / tracking error: shared with the standalone `risk`
     // module via `finance_query_types::perf_metrics` (see that module's doc comment for why
@@ -180,10 +181,10 @@ fn annualized_return_from_periodic(periodic_returns: &[f64], bars_per_year: f64)
 /// Uses sample covariance and variance (divides by n-1) to match the `risk`
 /// module and standard financial convention. Returns 0.0 when benchmark
 /// variance is zero or there are fewer than 2 observations.
-fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> f64 {
+fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> Option<f64> {
     let n = strategy_returns.len();
     if n < 2 {
-        return 0.0;
+        return None;
     }
 
     let s_mean = strategy_returns.iter().sum::<f64>() / n as f64;
@@ -203,7 +204,7 @@ fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> f64 {
         .sum::<f64>()
         / (n - 1) as f64;
 
-    if b_var > 0.0 { cov / b_var } else { 0.0 }
+    (b_var > 0.0).then(|| cov / b_var)
 }
 
 #[cfg(test)]
@@ -265,22 +266,21 @@ mod tests {
         // With identical strategy and benchmark (beta = 1), Jensen's alpha ≈ 0 always.
         // Both should be close to 0, but importantly they should differ when rf != 0.
         // This test ensures the formula uses rf — it catches the old bug where rf was ignored.
-        assert!(bm_no_rf.jensens_alpha.is_finite(), "Alpha should be finite");
+        let alpha_no_rf = bm_no_rf.jensens_alpha.unwrap();
+        let alpha_with_rf = bm_with_rf.jensens_alpha.unwrap();
+        assert!(alpha_no_rf.is_finite(), "Alpha should be finite");
         assert!(bm_no_rf.tracking_error.is_some_and(f64::is_finite));
-        assert!(
-            bm_with_rf.jensens_alpha.is_finite(),
-            "Alpha should be finite with rf"
-        );
+        assert!(alpha_with_rf.is_finite(), "Alpha should be finite with rf");
 
         // With beta ≈ 1 and rf=5%, CAPM alpha = R_s - 5% - 1*(R_b - 5%) = R_s - R_b.
         // Same formula result as rf=0 when beta=1; but the formula path is exercised.
         // The key check: alpha is the same sign in both (both near-zero).
         assert!(
-            bm_no_rf.jensens_alpha.abs() < 0.5,
+            alpha_no_rf.abs() < 0.5,
             "Alpha should be small for identical strategy/benchmark"
         );
         assert!(
-            bm_with_rf.jensens_alpha.abs() < 0.5,
+            alpha_with_rf.abs() < 0.5,
             "Alpha should be small for identical strategy/benchmark with rf"
         );
     }
@@ -352,14 +352,10 @@ mod tests {
             .unwrap();
 
         let benchmark = result.benchmark.unwrap();
-        assert!((benchmark.beta - 0.0).abs() < 1e-12);
+        assert_eq!(benchmark.beta, None);
         assert_eq!(benchmark.information_ratio, None);
         assert_eq!(benchmark.tracking_error, None);
-        assert!(
-            (benchmark.jensens_alpha - 0.0).abs() < 1e-12,
-            "alpha should be 0.0 with no timestamp overlap, got {}",
-            benchmark.jensens_alpha
-        );
+        assert_eq!(benchmark.jensens_alpha, None);
     }
 
     #[test]
@@ -368,5 +364,12 @@ mod tests {
         assert!((buy_and_hold_return(&candles) - 0.1).abs() < 1e-12);
         assert!((annualized_return_from_periodic(&[0.1], 1.0) - 0.1).abs() < 1e-12);
         assert_eq!(annualized_return_from_periodic(&[-1.0], 1.0), -1.0);
+    }
+
+    #[test]
+    fn beta_is_none_for_a_flat_benchmark() {
+        assert_eq!(compute_beta(&[0.01, -0.02, 0.03], &[0.0, 0.0, 0.0]), None);
+        assert_eq!(compute_beta(&[0.01], &[0.02]), None);
+        assert!(compute_beta(&[0.01, -0.02, 0.03], &[0.02, -0.04, 0.06]).is_some());
     }
 }

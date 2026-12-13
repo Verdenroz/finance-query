@@ -207,3 +207,11 @@ async fn a_malformed_sort_is_rejected_not_ignored() {
         assert!(!response.errors.is_empty(), "{sort}");
     }
 }
+
+#[tokio::test]
+async fn a_predefined_screener_count_above_the_maximum_is_a_bad_request() {
+    let response = execute("{ screener(screener: DAY_GAINERS, count: 251) { total } }").await;
+    let extensions = response.errors[0].extensions.as_ref().unwrap();
+    assert_eq!(extensions.get("code"), Some(&"BAD_REQUEST".into()));
+    assert_eq!(extensions.get("status"), Some(&400.into()));
+}
