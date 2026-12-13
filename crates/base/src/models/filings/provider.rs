@@ -4,6 +4,7 @@
 //! EDGAR adapter, these types represent the provider-agnostic canonical shape
 //! returned by the FILINGS capability through ProviderSet.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +32,8 @@ pub struct ProviderFiling {
     pub accession_number: Option<String>,
     /// Filing date as `YYYY-MM-DD`.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// Filing type (e.g., `"10-K"`, `"10-Q"`, `"8-K"`).
     pub filing_type: Option<String>,
     /// URL to the filing document.

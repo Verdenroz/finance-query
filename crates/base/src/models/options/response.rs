@@ -1,6 +1,7 @@
 use super::chain::OptionChain;
 use super::contract::{Contracts, OptionContract};
 use crate::Provider;
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -9,7 +10,7 @@ use std::collections::BTreeMap;
 ///
 /// With Yahoo, `Ticker::options(None)` returns the chain for the nearest
 /// expiration only; [`expiration_dates`](Self::expiration_dates) lists the
-/// others to pass as `Some(timestamp)`. Other providers may load several
+/// others to pass as `Some(date)`. Other providers may load several
 /// expirations at once.
 ///
 /// Use `Ticker::options()` to obtain options data; custom providers build it with
@@ -21,8 +22,10 @@ pub struct Options {
     /// Underlying symbol
     pub underlying_symbol: Option<String>,
 
-    /// Every listed expiration (Unix timestamps), including ones with no chain loaded
-    pub expiration_dates: Vec<i64>,
+    /// Every listed expiration (serialized as UTC-midnight Unix seconds), including ones with
+    /// no chain loaded
+    #[serde(with = "crate::kit::common::dates::epoch_day_vec")]
+    pub expiration_dates: Vec<NaiveDate>,
 
     /// Listed strike prices
     pub strikes: Vec<f64>,
@@ -48,22 +51,24 @@ impl Options {
     /// `provider_id` starts as `None`; set the field to name the serving provider.
     pub fn from_contracts(
         underlying_symbol: impl Into<String>,
-        expiration_dates: Vec<i64>,
+        expiration_dates: Vec<NaiveDate>,
         calls: Vec<OptionContract>,
         puts: Vec<OptionContract>,
     ) -> Self {
-        let mut by_expiration: BTreeMap<i64, (Vec<OptionContract>, Vec<OptionContract>)> =
-            BTreeMap::new();
+        let mut by_expiration: BTreeMap<
+            Option<NaiveDate>,
+            (Vec<OptionContract>, Vec<OptionContract>),
+        > = BTreeMap::new();
         for contract in calls {
             by_expiration
-                .entry(contract.expiration.unwrap_or(0))
+                .entry(contract.expiration)
                 .or_default()
                 .0
                 .push(contract);
         }
         for contract in puts {
             by_expiration
-                .entry(contract.expiration.unwrap_or(0))
+                .entry(contract.expiration)
                 .or_default()
                 .1
                 .push(contract);
@@ -77,11 +82,7 @@ impl Options {
         strikes.dedup_by(|a, b| a.total_cmp(b).is_eq());
 
         let expiration_dates = if expiration_dates.is_empty() {
-            by_expiration
-                .keys()
-                .copied()
-                .filter(|&date| date != 0)
-                .collect()
+            by_expiration.keys().copied().flatten().collect()
         } else {
             let mut dates = expiration_dates;
             dates.sort_unstable();
@@ -108,18 +109,20 @@ impl Options {
     }
 
     /// Get available expiration dates
-    pub fn expiration_dates(&self) -> Vec<i64> {
+    pub fn expiration_dates(&self) -> Vec<NaiveDate> {
         self.expiration_dates.clone()
     }
 
-    /// Map of expiration timestamp → loaded contract count (calls + puts).
+    /// Map of expiration date → loaded contract count (calls + puts).
     ///
     /// Yahoo only populates chains for the requested expiration, so this
     /// typically covers a single date; absent expirations are omitted.
-    pub(crate) fn contract_counts(&self) -> std::collections::HashMap<i64, usize> {
+    pub(crate) fn contract_counts(&self) -> std::collections::HashMap<NaiveDate, usize> {
         self.chains
             .iter()
-            .map(|chain| (chain.expiration_date, chain.calls.len() + chain.puts.len()))
+            .filter_map(|chain| {
+                Some((chain.expiration_date?, chain.calls.len() + chain.puts.len()))
+            })
             .collect()
     }
 
@@ -128,17 +131,16 @@ impl Options {
         self.strikes.clone()
     }
 
-    /// Earliest expiration date (Unix timestamp) with a loaded chain.
+    /// Earliest expiration date with a loaded chain.
     ///
     /// For a Yahoo chain fetched with `options(None)` this is the nearest
-    /// expiration. Contracts without an expiration are grouped under `0` by
+    /// expiration. Contracts without an expiration are grouped under a `None` expiration by
     /// providers that build chains from flat contract lists; that group is
     /// skipped. `None` when no dated chain is loaded.
-    pub fn loaded_expiration(&self) -> Option<i64> {
+    pub fn loaded_expiration(&self) -> Option<NaiveDate> {
         self.chains
             .iter()
-            .map(|chain| chain.expiration_date)
-            .filter(|&date| date != 0)
+            .filter_map(|chain| chain.expiration_date)
             .min()
     }
 
@@ -256,13 +258,17 @@ impl Options {
 mod tests {
     use super::*;
 
+    fn day(seconds: i64) -> NaiveDate {
+        crate::kit::common::dates::epoch_day_of(seconds).unwrap()
+    }
+
     fn options() -> Options {
         serde_json::from_value(serde_json::json!({
             "underlyingSymbol": null,
-            "expirationDates": [100, 200],
+            "expirationDates": [1_735_689_600, 1_735_776_000],
             "strikes": [],
             "chains": [{
-                "expirationDate": 100,
+                "expirationDate": 1_735_689_600,
                 "calls": [{ "contractSymbol": "C1", "strike": 10.0 }],
                 "puts": [
                     { "contractSymbol": "P1", "strike": 9.0 },
@@ -300,7 +306,7 @@ mod tests {
 
     #[test]
     fn loaded_expiration_is_the_first_chain() {
-        assert_eq!(options().loaded_expiration(), Some(100));
+        assert_eq!(options().loaded_expiration(), Some(day(1_735_689_600)));
     }
 
     #[test]
@@ -320,12 +326,12 @@ mod tests {
             vec![],
             vec![
                 contract("C0", None),
-                contract("C2", Some(200)),
-                contract("C1", Some(100)),
+                contract("C2", Some(1_735_776_000)),
+                contract("C1", Some(1_735_689_600)),
             ],
             vec![],
         );
-        assert_eq!(options.loaded_expiration(), Some(100));
+        assert_eq!(options.loaded_expiration(), Some(day(1_735_689_600)));
     }
 
     #[test]
@@ -354,19 +360,22 @@ mod tests {
     fn from_contracts_round_trips_through_the_accessors() {
         let options = Options::from_contracts(
             "AAPL",
-            vec![300, 100, 200],
+            vec![day(1_735_862_400), day(1_735_689_600), day(1_735_776_000)],
             vec![
-                dated("C200", 10.0, Some(200)),
-                dated("C100", 12.0, Some(100)),
+                dated("C200", 10.0, Some(1_735_776_000)),
+                dated("C100", 12.0, Some(1_735_689_600)),
             ],
             vec![
-                dated("P100", 10.0, Some(100)),
-                dated("P200", 8.0, Some(200)),
+                dated("P100", 10.0, Some(1_735_689_600)),
+                dated("P200", 8.0, Some(1_735_776_000)),
             ],
         );
-        assert_eq!(options.expiration_dates(), [100, 200, 300]);
+        assert_eq!(
+            options.expiration_dates(),
+            [day(1_735_689_600), day(1_735_776_000), day(1_735_862_400)]
+        );
         assert_eq!(options.strikes(), [8.0, 10.0, 12.0]);
-        assert_eq!(options.loaded_expiration(), Some(100));
+        assert_eq!(options.loaded_expiration(), Some(day(1_735_689_600)));
         let calls: Vec<_> = options.calls_iter().map(|c| &c.contract_symbol).collect();
         let puts: Vec<_> = options.puts_iter().map(|c| &c.contract_symbol).collect();
         assert_eq!(calls, ["C100", "C200"]);
@@ -381,13 +390,16 @@ mod tests {
             "X",
             vec![],
             vec![
-                dated("C2", 1.0, Some(200)),
-                dated("C1", 1.0, Some(100)),
+                dated("C2", 1.0, Some(1_735_776_000)),
+                dated("C1", 1.0, Some(1_735_689_600)),
                 dated("C0", 1.0, None),
             ],
             vec![],
         );
-        assert_eq!(options.expiration_dates(), [100, 200]);
+        assert_eq!(
+            options.expiration_dates(),
+            [day(1_735_689_600), day(1_735_776_000)]
+        );
         assert_eq!(options.calls().len(), 3);
         assert_eq!(options.strikes(), [1.0]);
     }
@@ -396,27 +408,30 @@ mod tests {
     fn from_contracts_keeps_undated_contracts_out_of_the_loaded_expiration() {
         let options = Options::from_contracts(
             "X",
-            vec![100],
-            vec![dated("C0", 1.0, None), dated("C1", 2.0, Some(100))],
+            vec![day(1_735_689_600)],
+            vec![
+                dated("C0", 1.0, None),
+                dated("C1", 2.0, Some(1_735_689_600)),
+            ],
             vec![],
         );
         assert_eq!(options.calls().len(), 2);
-        assert_eq!(options.loaded_expiration(), Some(100));
-        assert_eq!(options.expiration_dates(), [100]);
+        assert_eq!(options.loaded_expiration(), Some(day(1_735_689_600)));
+        assert_eq!(options.expiration_dates(), [day(1_735_689_600)]);
     }
 
     #[test]
     fn serialized_shape_is_flat_and_round_trips() {
         let options = Options::from_contracts(
             "AAPL",
-            vec![100],
-            vec![dated("C100", 10.0, Some(100))],
-            vec![dated("P100", 10.0, Some(100))],
+            vec![day(1_735_689_600)],
+            vec![dated("C100", 10.0, Some(1_735_689_600))],
+            vec![dated("P100", 10.0, Some(1_735_689_600))],
         );
         let json = serde_json::to_value(&options).unwrap();
         assert!(json.get("optionChain").is_none());
         assert_eq!(json["underlyingSymbol"], "AAPL");
-        assert_eq!(json["chains"][0]["expirationDate"], 100);
+        assert_eq!(json["chains"][0]["expirationDate"], 1_735_689_600);
         let back: Options = serde_json::from_value(json).unwrap();
         assert_eq!(back.chains.len(), 1);
         assert_eq!(back.calls().len(), 1);

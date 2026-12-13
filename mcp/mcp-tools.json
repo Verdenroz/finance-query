@@ -1515,7 +1515,7 @@
             "type": "string"
           },
           "expiration": {
-            "description": "Expiration date as Unix timestamp in seconds (optional; defaults to nearest expiration)",
+            "description": "Expiration as Unix timestamp in seconds, read as the UTC calendar day it falls on (optional; defaults to nearest expiration)",
             "type": "integer",
             "format": "int64"
           },
@@ -2092,7 +2092,7 @@
     },
     {
       "name": "get_transcripts",
-      "description": "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker, timestamp, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.",
+      "description": "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker name, role, company, start, end, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.",
       "inputSchema": {
         "type": "object",
         "properties": {

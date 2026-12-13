@@ -62,7 +62,9 @@ impl From<PriceUpdate> for GqlPriceUpdate {
             day_low: u.day_low,
             change: u.change,
             short_name: u.short_name,
-            expiration: u.expiration,
+            expiration: u
+                .expiration
+                .map(|d| d.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()),
             open_price: u.open_price,
             previous_close: u.previous_close,
             strike_price: u.strike_price,

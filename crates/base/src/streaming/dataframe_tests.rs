@@ -7,6 +7,7 @@ use super::options::{Greeks, OptionContractUpdate};
 use super::trades::TradeTick;
 use super::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 use crate::models::dataframe_test_util::{columns, micros};
+use chrono::NaiveDate;
 use polars::prelude::DataType;
 use serde_json::json;
 
@@ -122,7 +123,7 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
         strike_price: Some(150.0),
         underlying_symbol: Some("AAPL".into()),
         open_interest: Some(12.0),
-        expiration: Some(1_737_072_000),
+        expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
         day_volume: 5.0,
         bid_size: 3.0,
         ..Default::default()
@@ -246,7 +247,7 @@ fn option_contract_flattens_greeks() {
     );
     assert_eq!(names.last().unwrap(), "timestamp:datetime[μs, UTC]");
     let expiration = OptionContractUpdate {
-        expiration: Some(1_737_072_000),
+        expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
         ..Default::default()
     };
     let days = expiration

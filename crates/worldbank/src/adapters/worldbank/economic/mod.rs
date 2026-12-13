@@ -1,6 +1,7 @@
 //! `ECONOMIC` capability for World Bank Open Data.
 
-use finance_query_base::error::Result;
+use finance_query_base::NaiveDate;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
 use finance_query_base::support::common::periods;
@@ -23,12 +24,11 @@ pub(crate) fn split_series_id(series_id: &str) -> (String, String) {
     }
 }
 
-/// Normalise a World Bank period label to the `YYYY-MM-DD` start of that
-/// period, which is what [`MacroObservation::date`] documents.
+/// Normalise a World Bank period label to the start date of that period,
+/// which is what [`MacroObservation::date`] documents.
 ///
-/// Accepts `"2023"`, `"2023Q3"`, and `"2023M04"`; anything else is passed
-/// through untouched rather than silently dropped.
-pub(crate) fn normalize_date(period: &str) -> String {
+/// Accepts `"2023"`, `"2023Q3"`, and `"2023M04"`; `None` for any other label.
+pub(crate) fn normalize_date(period: &str) -> Option<NaiveDate> {
     let period = period.trim();
     if let Some((year, quarter)) = period.split_once('Q')
         && let Ok(q) = quarter.parse::<u32>()
@@ -45,7 +45,7 @@ pub(crate) fn normalize_date(period: &str) -> String {
     if period.len() == 4 && period.chars().all(|c| c.is_ascii_digit()) {
         return periods::year_start(period);
     }
-    period.to_string()
+    None
 }
 
 /// Infer the reporting frequency from the shape of a period label.
@@ -69,7 +69,10 @@ pub(crate) fn infer_frequency(period: Option<&str>) -> Option<SeriesFrequency> {
 ///
 /// The API returns newest-first; the canonical model documents chronological
 /// order, so observations are reversed here.
-pub(crate) fn to_canonical(series_id: &str, raw: Vec<WorldBankObservation>) -> EconomicSeries {
+pub(crate) fn to_canonical(
+    series_id: &str,
+    raw: Vec<WorldBankObservation>,
+) -> Result<EconomicSeries> {
     let frequency = infer_frequency(raw.first().map(|o| o.date.as_str()));
 
     let title = raw
@@ -84,18 +87,24 @@ pub(crate) fn to_canonical(series_id: &str, raw: Vec<WorldBankObservation>) -> E
         .iter()
         .find_map(|o| o.unit.as_ref().filter(|u| !u.trim().is_empty()).cloned());
 
-    let mut observations: Vec<MacroObservation> = raw
+    let mut observations = raw
         .into_iter()
         .map(|o| {
-            init!(MacroObservation {
-                date: normalize_date(&o.date),
+            let date = normalize_date(&o.date).ok_or_else(|| {
+                FinanceError::response_structure(
+                    "worldbank.date",
+                    format!("unrecognised period label {:?}", o.date),
+                )
+            })?;
+            Ok(init!(MacroObservation {
+                date,
                 value: o.value,
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<Vec<MacroObservation>>>()?;
     observations.reverse();
 
-    init!(EconomicSeries {
+    Ok(init!(EconomicSeries {
         series_id: series_id.to_string(),
         // The indicator name alone ("GDP (current US$)") doesn't say which
         // country it describes, and the series id may have defaulted to WLD.
@@ -107,7 +116,7 @@ pub(crate) fn to_canonical(series_id: &str, raw: Vec<WorldBankObservation>) -> E
         units,
         frequency,
         observations,
-    })
+    }))
 }
 
 /// Fetch a World Bank indicator series as the canonical
@@ -115,5 +124,5 @@ pub(crate) fn to_canonical(series_id: &str, raw: Vec<WorldBankObservation>) -> E
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let (country, indicator) = split_series_id(series_id);
     let raw = super::client()?.indicator(&country, &indicator).await?;
-    Ok(to_canonical(series_id, raw))
+    to_canonical(series_id, raw)
 }

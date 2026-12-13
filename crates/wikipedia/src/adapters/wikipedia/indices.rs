@@ -11,9 +11,11 @@
 //! article ("Historical components of the S&P 500") whose `table#changes`
 //! tracks additions/removals.
 
+use finance_query_base::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
+use finance_query_base::support::common::dates::parse_date;
 use finance_query_base::support::scrapers::html;
 
 const SP500_ARTICLE: &str = "List_of_S%26P_500_companies";
@@ -67,7 +69,7 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
                     sector: non_empty(&text[2]),
                     sub_sector: non_empty(&text[3]),
                     headquarters: non_empty(&text[4]),
-                    date_first_added: non_empty(&text[5]),
+                    date_first_added: parse_date(&text[5]),
                     cik: non_empty(&text[6]),
                     founded: non_empty(&text[7]),
                 })
@@ -122,26 +124,9 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
     Ok(changes)
 }
 
-/// Parse a `"Month D, YYYY"` date (e.g. `"August 5, 2026"`) into `YYYY-MM-DD`.
-fn parse_wiki_date(s: &str) -> Option<String> {
-    let (month_day, year) = s.trim().rsplit_once(',')?;
-    let (month, day) = month_day.trim().split_once(' ')?;
-    let month_num = match month {
-        "January" => "01",
-        "February" => "02",
-        "March" => "03",
-        "April" => "04",
-        "May" => "05",
-        "June" => "06",
-        "July" => "07",
-        "August" => "08",
-        "September" => "09",
-        "October" => "10",
-        "November" => "11",
-        "December" => "12",
-        _ => return None,
-    };
-    Some(format!("{}-{month_num}-{:0>2}", year.trim(), day.trim()))
+/// Parse a `"Month D, YYYY"` date (e.g. `"August 5, 2026"`).
+fn parse_wiki_date(s: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(s.trim(), "%B %d, %Y").ok()
 }
 
 fn non_empty(s: &str) -> Option<String> {
@@ -187,7 +172,7 @@ mod tests {
         assert_eq!(mmm.sector.as_deref(), Some("Industrials"));
         assert_eq!(mmm.sub_sector.as_deref(), Some("Industrial Conglomerates"));
         assert_eq!(mmm.headquarters.as_deref(), Some("Saint Paul, Minnesota"));
-        assert_eq!(mmm.date_first_added.as_deref(), Some("1957-03-04"));
+        assert_eq!(mmm.date_first_added, NaiveDate::from_ymd_opt(1957, 3, 4));
         assert_eq!(mmm.cik.as_deref(), Some("0000066740"));
         assert_eq!(mmm.founded.as_deref(), Some("1902"));
     }
@@ -230,7 +215,7 @@ mod tests {
         let changes = parse_sp500_changes(&page).unwrap();
         assert_eq!(changes.len(), 1);
         let change = &changes[0];
-        assert_eq!(change.date.as_deref(), Some("2026-08-18"));
+        assert_eq!(change.date, NaiveDate::from_ymd_opt(2026, 8, 18));
         assert_eq!(change.symbol.as_deref(), Some("RDDT"));
         assert_eq!(change.added_security.as_deref(), Some("Reddit"));
         assert_eq!(change.removed_ticker.as_deref(), Some("AVB"));
@@ -259,7 +244,7 @@ mod tests {
 
         let changes = parse_sp500_changes(&page).unwrap();
         assert_eq!(changes.len(), 1);
-        assert_eq!(changes[0].date.as_deref(), Some("2015-03-23"));
+        assert_eq!(changes[0].date, NaiveDate::from_ymd_opt(2015, 3, 23));
     }
 
     #[test]
@@ -277,18 +262,18 @@ mod tests {
             .await
             .unwrap();
         assert!(changes.len() > 100);
-        assert!(changes[0].date.as_deref().unwrap() >= "2015-01-01");
+        assert!(changes[0].date >= NaiveDate::from_ymd_opt(2015, 1, 1));
     }
 
     #[test]
     fn wiki_dates_parse_single_and_double_digit_days() {
         assert_eq!(
             parse_wiki_date("August 5, 2026"),
-            Some("2026-08-05".to_string())
+            NaiveDate::from_ymd_opt(2026, 8, 5)
         );
         assert_eq!(
             parse_wiki_date("August 18, 2026"),
-            Some("2026-08-18".to_string())
+            NaiveDate::from_ymd_opt(2026, 8, 18)
         );
     }
 }

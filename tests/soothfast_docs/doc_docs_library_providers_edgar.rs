@@ -80,7 +80,7 @@ fn doc_block_line_104() {
         {
             for i in 0..5.min(recent.accession_number.len()) {
                 let form = &recent.form[i];
-                let date = &recent.filing_date[i];
+                let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
                 let accession = &recent.accession_number[i];
 
                 println!("{} filed on {}: {}", form, date, accession);
@@ -167,7 +167,7 @@ fn doc_block_line_267() {
             for hit in &hits.hits {
                 if let Some(source) = &hit._source {
                     let form = source.form.as_deref().unwrap_or("Unknown");
-                    let file_date = source.file_date.as_deref().unwrap_or("Unknown");
+                    let file_date = source.file_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
 
                     println!("{} filed on {}", form, file_date);
 
@@ -257,7 +257,7 @@ fn doc_block_line_417() {
             for i in 0..10.min(recent.form.len()) {
                 let form = &recent.form[i];
                 if form == "10-K" || form == "10-Q" {
-                    let date = &recent.filing_date[i];
+                    let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
                     println!("  {} filed on {}", form, date);
                 }
             }

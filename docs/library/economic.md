@@ -71,7 +71,7 @@ Each `MacroObservation` has:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `date` | `String` | Observation date as `YYYY-MM-DD` |
+| `date` | `NaiveDate` | Observation date |
 | `value` | `Option<f64>` | Observation value; `None` when FRED reports a missing value |
 
 <!-- /soothfast:bind -->
@@ -84,7 +84,7 @@ outside the crate with `init!`:
 use finance_query::MacroObservation;
 use finance_query::{EconomicSeries, SeriesFrequency, init};
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let series = init!(EconomicSeries {
         series_id: "GDP".to_string(),
         title: Some("Gross Domestic Product".to_string()),
@@ -92,11 +92,11 @@ fn main() {
         frequency: Some(SeriesFrequency::Quarterly),
         observations: vec![
             init!(MacroObservation {
-                date: "2024-01-01".to_string(),
+                date: "2024-01-01".parse()?,
                 value: Some(28624.1),
             }),
             init!(MacroObservation {
-                date: "2024-04-01".to_string(),
+                date: "2024-04-01".parse()?,
                 value: Some(29016.7),
             }),
         ],
@@ -106,6 +106,7 @@ fn main() {
     println!("series_id = {}", series.series_id);
     println!("title = {:?}", series.title);
     println!("first observation = {} -> {:?}", first.date, first.value);
+    Ok(())
 }
 ```
 

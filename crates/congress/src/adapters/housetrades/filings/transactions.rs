@@ -15,6 +15,7 @@
 //! left of it on the same line is the description; the asset-type code sits
 //! either there or on the continuation line.
 
+use chrono::NaiveDate;
 use finance_query_base::init;
 use std::sync::LazyLock;
 
@@ -30,7 +31,7 @@ pub(crate) struct ParsedTransaction {
     pub symbol: Option<String>,
     pub asset_description: String,
     pub trade_type: Option<TradeType>,
-    pub transaction_date: Option<String>,
+    pub transaction_date: Option<NaiveDate>,
     pub amount: Option<String>,
 }
 
@@ -113,7 +114,7 @@ fn build(head: &str, caps: &regex::Captures<'_>, next: &str) -> ParsedTransactio
         symbol,
         asset_description,
         trade_type: map_trade_type(&caps["ttype"]),
-        transaction_date: parse_us_date(&caps["txdate"]).map(|d| d.to_string()),
+        transaction_date: parse_us_date(&caps["txdate"]),
         amount: Some(amount),
     }
 }
@@ -159,7 +160,7 @@ pub(super) fn to_congressional_trade(
         amount: tx.amount,
         asset_description: (!tx.asset_description.is_empty()).then_some(tx.asset_description),
         transaction_date: tx.transaction_date,
-        disclosure_date: parse_us_date(&entry.filing_date).map(|d| d.to_string()),
+        disclosure_date: parse_us_date(&entry.filing_date),
         link: Some(format!(
             "https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/{year}/{}.pdf",
             entry.doc_id
@@ -183,7 +184,10 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].symbol.as_deref(), Some("AAPL"));
         assert_eq!(rows[0].trade_type, Some(TradeType::Purchase));
-        assert_eq!(rows[0].transaction_date.as_deref(), Some("2026-08-13"));
+        assert_eq!(
+            rows[0].transaction_date,
+            NaiveDate::from_ymd_opt(2026, 8, 13)
+        );
         assert_eq!(rows[0].amount.as_deref(), Some("$1,001 - $15,000"));
         assert_eq!(rows[0].asset_description, "Apple Inc. - Common Stock");
     }
@@ -291,7 +295,7 @@ mod tests {
         assert_eq!(trade.last_name.as_deref(), Some("Case"));
         assert_eq!(trade.office.as_deref(), Some("House"));
         assert_eq!(trade.district.as_deref(), Some("HI-01"));
-        assert_eq!(trade.disclosure_date.as_deref(), Some("2026-08-18"));
+        assert_eq!(trade.disclosure_date, NaiveDate::from_ymd_opt(2026, 8, 18));
         assert_eq!(
             trade.link.as_deref(),
             Some("https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20035275.pdf")

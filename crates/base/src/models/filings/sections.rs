@@ -3,6 +3,7 @@
 //! Served through the [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
 //! route by EDGAR (best-effort HTML section extraction, keyless) or Massive.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -44,5 +45,6 @@ pub struct RiskFactor {
     pub category: Option<String>,
     /// Date of the filing the factor was extracted from (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
 }

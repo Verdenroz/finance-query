@@ -3884,7 +3884,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Expiration date (Unix timestamp, optional)"
+            description: "Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on"
             type: integer
             format: int64
         - name: fields
@@ -3957,7 +3957,7 @@ paths:
           in: query
           required: false
           schema:
-            description: Optional expiration date (Unix timestamp)
+            description: "Optional expiration (Unix timestamp), read as the UTC calendar day it falls on"
             type: integer
             format: int64
         - name: fields
@@ -5561,7 +5561,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlTranscript"
+                $ref: "#/components/schemas/GqlEarningsTranscript"
         "400":
           description: Bad request
           content:
@@ -5622,7 +5622,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/GqlTranscriptWithMeta"
+                  $ref: "#/components/schemas/GqlEarningsTranscript"
         "400":
           description: Bad request
           content:
@@ -6067,7 +6067,7 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
           type: string
         date:
-          description: "Expiration date (Unix timestamp, optional)"
+          description: "Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on"
           type: integer
           format: int64
         fields:
@@ -7321,12 +7321,11 @@ components:
           type: integer
           format: int64
         total:
-          description: Matches across all pages.
+          description: "Matches across all pages, when Yahoo reports them."
           type: integer
           format: int64
       required:
         - rows
-        - total
         - offset
         - size
         - skipped
@@ -7461,21 +7460,30 @@ components:
       required:
         - surprises
     GqlEarningsTranscript:
+      description: "A call transcript. `paragraphs` is a paginated connection because a full\ncall's `text` can be tens of thousands of tokens."
       type: object
       properties:
         date:
           type: string
+        paragraphs:
+          description: "Paragraphs in speaking order, with the speaker's name and start time."
+          $ref: "#/components/schemas/Page_GqlTranscriptParagraph"
         quarter:
           type: string
         symbol:
           type: string
         text:
           type: string
+        title:
+          type: string
+        url:
+          type: string
         year:
           type: integer
           format: int32
       required:
         - text
+        - paragraphs
     GqlEconomicReleaseEvent:
       description: "Economic data release (requires the `fred` feature)."
       type: object
@@ -9208,7 +9216,7 @@ components:
       description: A scraped news article.
       type: object
       properties:
-        img:
+        image:
           type: string
         link:
           type: string
@@ -9225,7 +9233,7 @@ components:
         - title
         - link
         - source
-        - img
+        - image
         - time
     GqlOptionContract:
       description: An option contract (call or put).
@@ -9338,30 +9346,6 @@ components:
       required:
         - hasPreviousPage
         - hasNextPage
-    GqlParagraph:
-      type: object
-      properties:
-        end:
-          type: number
-          format: double
-        sentences:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSentence"
-        speaker:
-          type: integer
-          format: int32
-        start:
-          type: number
-          format: double
-        text:
-          type: string
-      required:
-        - speaker
-        - start
-        - end
-        - text
-        - sentences
     GqlPerformingCompany:
       type: object
       properties:
@@ -10205,9 +10189,7 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
       required:
         - symbol
-        - shortName
         - quoteType
-        - exchange
         - regularMarketPrice
         - regularMarketChange
         - regularMarketChangePercent
@@ -10522,26 +10504,6 @@ components:
           type: string
       required:
         - id
-    GqlSentence:
-      type: object
-      properties:
-        end:
-          type: number
-          format: double
-        start:
-          type: number
-          format: double
-        text:
-          type: string
-        words:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlWord"
-      required:
-        - start
-        - end
-        - text
-        - words
     GqlSentiment:
       description: "Lexicon-based sentiment score for a news article's title."
       type: object
@@ -10637,28 +10599,6 @@ components:
       required:
         - sparks
         - errors
-    GqlSpeakerData:
-      type: object
-      properties:
-        company:
-          type: string
-        name:
-          type: string
-        role:
-          type: string
-      required:
-        - name
-    GqlSpeakerMapping:
-      type: object
-      properties:
-        speaker:
-          type: integer
-          format: int32
-        speakerData:
-          $ref: "#/components/schemas/GqlSpeakerData"
-      required:
-        - speaker
-        - speakerData
     GqlSplit:
       description: A single stock split.
       type: object
@@ -11014,115 +10954,27 @@ components:
         - strength
         - timestamp
         - price
-    GqlTranscript:
+    GqlTranscriptParagraph:
       type: object
       properties:
-        transcriptContent:
-          $ref: "#/components/schemas/GqlTranscriptContent"
-        transcriptMetadata:
-          $ref: "#/components/schemas/GqlTranscriptMetadata"
-      required:
-        - transcriptContent
-        - transcriptMetadata
-    GqlTranscriptContent:
-      type: object
-      properties:
-        companyId:
-          type: integer
-          format: int64
-        eventId:
-          type: integer
-          format: int64
-        speakerMapping:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSpeakerMapping"
-        transcript:
-          $ref: "#/components/schemas/GqlTranscriptData"
-        version:
+        company:
           type: string
-      required:
-        - companyId
-        - eventId
-        - speakerMapping
-    GqlTranscriptData:
-      type: object
-      properties:
-        numberOfSpeakers:
-          type: integer
-          format: int32
-        paragraphs:
-          description: "Per-paragraph breakdown (speaker, start/end timestamp, text). A full\ncall's `text` blob can be tens of thousands of tokens — paginate\nthrough paragraphs instead when only part of the call is needed."
-          $ref: "#/components/schemas/Page_GqlParagraph"
+        end:
+          type: number
+          format: double
+        role:
+          type: string
+        speaker:
+          type: string
+        start:
+          type: number
+          format: double
         text:
           type: string
       required:
-        - numberOfSpeakers
+        - start
+        - end
         - text
-        - paragraphs
-    GqlTranscriptMetadata:
-      type: object
-      properties:
-        date:
-          type: integer
-          format: int64
-        eventId:
-          type: integer
-          format: int64
-        eventType:
-          type: string
-        fiscalPeriod:
-          type: string
-        fiscalYear:
-          type: integer
-          format: int32
-        isLatest:
-          type: boolean
-        s3Url:
-          type: string
-        title:
-          type: string
-        transcriptId:
-          type: integer
-          format: int64
-        transcriptType:
-          type: string
-        updated:
-          type: integer
-          format: int64
-      required:
-        - date
-        - eventId
-        - eventType
-        - fiscalPeriod
-        - fiscalYear
-        - isLatest
-        - s3Url
-        - title
-        - transcriptId
-        - transcriptType
-        - updated
-    GqlTranscriptWithMeta:
-      type: object
-      properties:
-        eventId:
-          type: string
-        quarter:
-          type: string
-        title:
-          type: string
-        transcript:
-          $ref: "#/components/schemas/GqlTranscript"
-        url:
-          type: string
-        year:
-          type: integer
-          format: int32
-      required:
-        - eventId
-        - title
-        - url
-        - transcript
     GqlTreasuryAuction:
       description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscntRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
       type: object
@@ -11329,28 +11181,6 @@ components:
         - announcementDate
         - auctionDate
         - issueDate
-    GqlWord:
-      type: object
-      properties:
-        confidence:
-          type: number
-          format: double
-        end:
-          type: number
-          format: double
-        punctuatedWord:
-          type: string
-        start:
-          type: number
-          format: double
-        word:
-          type: string
-      required:
-        - word
-        - punctuatedWord
-        - start
-        - end
-        - confidence
     GqlZigZagPoint:
       description: "Mirrors `finance_query::indicators::ZigZagPoint`."
       type: object
@@ -11762,7 +11592,7 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`\n(applied to both `calls` and `puts`)"
           type: string
         date:
-          description: Optional expiration date (Unix timestamp)
+          description: "Optional expiration (Unix timestamp), read as the UTC calendar day it falls on"
           type: integer
           format: int64
         fields:
@@ -12101,47 +11931,6 @@ components:
         - pageInfo
         - edges
         - nodes
-    Page_GqlParagraph:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlParagraph"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlParagraph"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
     Page_GqlQuote:
       type: object
       properties:
@@ -12448,6 +12237,47 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GqlTrade"
+        pageInfo:
+          type: object
+          properties:
+            endCursor:
+              type:
+                - string
+                - "null"
+            hasNextPage:
+              type: boolean
+            hasPreviousPage:
+              type: boolean
+            startCursor:
+              type:
+                - string
+                - "null"
+          required:
+            - hasPreviousPage
+            - hasNextPage
+      required:
+        - pageInfo
+        - edges
+        - nodes
+    Page_GqlTranscriptParagraph:
+      type: object
+      properties:
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              cursor:
+                type: string
+              node:
+                $ref: "#/components/schemas/GqlTranscriptParagraph"
+            required:
+              - cursor
+              - node
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlTranscriptParagraph"
         pageInfo:
           type: object
           properties:

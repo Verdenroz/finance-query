@@ -577,11 +577,7 @@ impl Ticker {
     /// Fetches the chain via [`options`](Self::options), so it is served from
     /// the cache when caching is on. `None` when the symbol has no listed options.
     pub async fn nearest_expiration(&self) -> Result<Option<NaiveDate>> {
-        Ok(self
-            .options(None)
-            .await?
-            .loaded_expiration()
-            .and_then(epoch_day_of))
+        Ok(self.options(None).await?.loaded_expiration())
     }
 
     /// Get the options chain.

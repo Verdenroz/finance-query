@@ -3,6 +3,7 @@
 //! Returned by the [`Capability::MARKET`](finance_query_types::Capability::MARKET) route via
 //! `Providers::market`.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +44,8 @@ pub struct SectorPerformance {
 pub struct SectorPerformanceHistory {
     /// Date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Per-sector percentage change on that date, one entry per
     /// (sector, exchange) pair.
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
@@ -65,7 +67,8 @@ pub struct SectorPe {
     pub pe: Option<f64>,
     /// As-of date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
 }
 
 /// An industry's aggregate price/earnings ratio.
@@ -83,7 +86,8 @@ pub struct IndustryPe {
     pub pe: Option<f64>,
     /// As-of date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
 }
 
 /// A symbol appearing in a market-movers list.

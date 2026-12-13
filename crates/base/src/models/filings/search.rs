@@ -3,6 +3,7 @@
 //! Models for results from the SEC EDGAR full-text search API at
 //! `https://efts.sec.gov/LATEST/search-index`.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -165,9 +166,9 @@ pub struct EdgarSearchHit {
 #[non_exhaustive]
 pub struct EdgarSearchSource {
     /// Filing date (YYYY-MM-DD)
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub file_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub file_date: Option<NaiveDate>,
 
     /// Form type (e.g., "10-K", "10-Q", "8-K")
     #[serde(default)]
@@ -178,9 +179,9 @@ pub struct EdgarSearchSource {
     pub adsh: Option<String>,
 
     /// Period ending date
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub period_ending: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub period_ending: Option<NaiveDate>,
 
     /// CIK numbers (as strings)
     #[serde(default)]
@@ -224,11 +225,11 @@ mod tests {
                     _score: Some(1.5),
                     _source: Some(EdgarSearchSource {
                         ciks: vec!["320193".to_string()],
-                        file_date: Some("2024-11-01".to_string()),
+                        file_date: NaiveDate::from_ymd_opt(2024, 11, 1),
                         form: Some("10-K".to_string()),
                         adsh: Some("0000320193-24-000123".to_string()),
                         display_names: vec!["Apple Inc. (AAPL)".to_string()],
-                        period_ending: Some("2024-09-28".to_string()),
+                        period_ending: NaiveDate::from_ymd_opt(2024, 9, 28),
                         root_forms: vec!["10-K".to_string()],
                         sics: vec!["3571".to_string()],
                     }),

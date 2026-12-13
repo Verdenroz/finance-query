@@ -4,6 +4,7 @@
 //! route and by `finance::yahoo_transcript`. Every provider maps into this
 //! flat shape; paragraphs are present only when the provider reports them.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -20,9 +21,10 @@ pub struct EarningsTranscript {
     pub quarter: Option<crate::FiscalQuarter>,
     /// Fiscal year.
     pub year: Option<i32>,
-    /// Call date (`YYYY-MM-DD`), when the provider reports one.
+    /// Call date, when the provider reports one.
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    pub date: Option<NaiveDate>,
     /// Title of the call (e.g. "Q4 2025"), when the provider reports one.
     #[serde(default)]
     pub title: Option<String>,

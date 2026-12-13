@@ -164,7 +164,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical("DEBT_TO_PENNY", &resolved, rows, &meta);
+        let series = to_canonical("DEBT_TO_PENNY", &resolved, rows, &meta).unwrap();
 
         assert_eq!(series.series_id, "DEBT_TO_PENNY");
         assert_eq!(
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(series.units.as_deref(), Some("US Dollars"));
         assert_eq!(series.frequency, Some(SeriesFrequency::Daily));
         assert_eq!(series.observations.len(), 3);
-        assert_eq!(series.observations[0].date, "2026-07-29");
+        assert_eq!(series.observations[0].date.to_string(), "2026-07-29");
         assert_eq!(series.observations[0].value, Some(39799618642771.12));
         assert_eq!(series.observations[2].value, None);
     }
@@ -211,7 +211,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical("AVG_INTEREST_RATE", &resolved, rows, &meta);
+        let series = to_canonical("AVG_INTEREST_RATE", &resolved, rows, &meta).unwrap();
         assert_eq!(series.units.as_deref(), Some("Percent"));
         assert_eq!(series.observations[0].value, Some(3.383));
     }
@@ -234,7 +234,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical(id, &resolved, rows, &meta);
+        let series = to_canonical(id, &resolved, rows, &meta).unwrap();
         assert_eq!(series.units.as_deref(), Some("US Dollars"));
         // No curated entry means no frequency claim rather than a guessed one.
         assert_eq!(series.frequency, None);

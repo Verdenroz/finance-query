@@ -7,6 +7,7 @@
 //! country breakdown or inception date) so gaps default rather than
 //! widening per-provider.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -33,7 +34,8 @@ pub struct EtfProfile {
     pub dividend_yield: Option<f64>,
     /// Inception date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub inception_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub inception_date: Option<NaiveDate>,
     /// Portfolio holdings, heaviest first.
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub holdings: Vec<EtfHolding>,

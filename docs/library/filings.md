@@ -25,7 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for f in result.filings.iter().take(5) {
         println!(
             "{} {}: {}",
-            f.filing_date.as_deref().unwrap_or("?"),
+            f.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             f.filing_type.as_deref().unwrap_or("?"),
             f.filing_url.as_deref().unwrap_or("-")
         );
@@ -55,7 +55,7 @@ Each entry is a `ProviderFiling`:
 | Field | Type | Description |
 |-------|------|-------------|
 | `accession_number` | `Option<String>` | SEC accession number (unique filing ID) |
-| `filing_date` | `Option<String>` | Filing date as `YYYY-MM-DD` |
+| `filing_date` | `Option<NaiveDate>` | Filing date |
 | `filing_type` | `Option<String>` | Filing type (e.g., `"10-K"`, `"10-Q"`, `"8-K"`) |
 | `filing_url` | `Option<String>` | URL to the filing document |
 | `company_name` | `Option<String>` | Company name at time of filing |
@@ -85,7 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             trade.last_name.as_deref().unwrap_or("?"),
             trade.trade_type.map_or("?", |t| t.as_str()),
             trade.amount.as_deref().unwrap_or("?"),
-            trade.transaction_date.as_deref().unwrap_or("?")
+            trade.transaction_date.map_or_else(|| "?".to_string(), |d| d.to_string())
         );
     }
     Ok(())
@@ -108,8 +108,8 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 | `amount_low` | `Option<f64>` | Lower bound of `amount` in dollars |
 | `amount_high` | `Option<f64>` | Upper bound of `amount` in dollars; `None` for an open range such as `"Over $50,000,000"` |
 | `asset_description` | `Option<String>` | Description of the asset traded |
-| `transaction_date` | `Option<String>` | Date the transaction occurred (`YYYY-MM-DD`) |
-| `disclosure_date` | `Option<String>` | Date the transaction was publicly disclosed (`YYYY-MM-DD`) |
+| `transaction_date` | `Option<NaiveDate>` | Date the transaction occurred |
+| `disclosure_date` | `Option<NaiveDate>` | Date the transaction was publicly disclosed |
 | `link` | `Option<String>` | Link to the source disclosure filing |
 
 <!-- /soothfast:bind -->
@@ -184,7 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `title` | `Option<String>` | Risk factor title |
 | `text` | `Option<String>` | Risk factor text |
 | `category` | `Option<String>` | Risk category |
-| `filing_date` | `Option<String>` | Date of the filing the factor was extracted from (`YYYY-MM-DD`) |
+| `filing_date` | `Option<NaiveDate>` | Date of the filing the factor was extracted from |
 
 <!-- /soothfast:bind -->
 
@@ -210,7 +210,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for row in filings.fails_to_deliver().await? {
         println!(
             "{}: {:?} shares of {:?}",
-            row.date.as_deref().unwrap_or("?"),
+            row.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             row.quantity,
             row.name
         );
@@ -226,7 +226,7 @@ Keyless EDGAR (`secftd` feature) serves this, and the default `FILINGS` route al
 | Field | Type | Description |
 |-------|------|-------------|
 | `symbol` | `Option<String>` | Ticker symbol |
-| `date` | `Option<String>` | Settlement date (`YYYY-MM-DD`) |
+| `date` | `Option<NaiveDate>` | Settlement date |
 | `quantity` | `Option<f64>` | Number of shares that failed to deliver |
 | `price` | `Option<f64>` | Closing price on the settlement date |
 | `name` | `Option<String>` | Security name |

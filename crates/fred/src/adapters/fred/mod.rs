@@ -293,7 +293,7 @@ mod tests {
         let series = test_client(&server.url()).series("GDP").await.unwrap();
         assert_eq!(series.id, "GDP");
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].date, "2023-01-01");
+        assert_eq!(series.observations[0].date.to_string(), "2023-01-01");
         assert_eq!(series.observations[0].value, Some(26144.956));
         assert_eq!(series.observations[1].value, None, "\".\" parses to None");
 

@@ -230,7 +230,7 @@ pub async fn fetch_executive_compensation_response(
         row.symbol = Some(symbol.to_string());
         row.cik = Some(cik.clone());
         row.company_name = company_name.clone();
-        row.filing_date = Some(filing.filing_date.clone());
+        row.filing_date = filing.filing_date;
         row.url = Some(url.clone());
     }
     rows.sort_by_key(|r| std::cmp::Reverse(r.year));

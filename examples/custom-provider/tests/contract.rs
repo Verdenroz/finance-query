@@ -8,6 +8,10 @@ use finance_query::{
     Provider, ProviderAdapter, ProviderCore, Providers, QuoteProvider, Result, async_trait, init,
 };
 
+fn day(of_month: u32) -> finance_query::NaiveDate {
+    finance_query::NaiveDate::from_ymd_opt(2025, 1, of_month).unwrap()
+}
+
 struct Demo;
 
 impl ProviderCore for Demo {
@@ -134,22 +138,26 @@ impl CorporateProvider for Demo {
 
 #[async_trait]
 impl OptionsProvider for Demo {
-    async fn fetch_options(&self, _s: &str, _d: Option<finance_query::NaiveDate>) -> Result<Options> {
+    async fn fetch_options(
+        &self,
+        _s: &str,
+        _d: Option<finance_query::NaiveDate>,
+    ) -> Result<Options> {
         let call = init!(OptionContract {
             contract_symbol: "C".to_string(),
             strike: 10.0,
-            expiration: Some(100),
+            expiration: Some(day(1)),
             ..OptionContract::default()
         });
         let put = init!(OptionContract {
             contract_symbol: "P".to_string(),
             strike: 9.0,
-            expiration: Some(100),
+            expiration: Some(day(1)),
             ..OptionContract::default()
         });
         Ok(Options::from_contracts(
             "AAPL",
-            vec![100, 200],
+            vec![day(1), day(2)],
             vec![call],
             vec![put],
         ))
@@ -252,7 +260,7 @@ async fn routes_reach_the_outside_adapter() {
     let opts = Demo.fetch_options("AAPL", None).await.unwrap();
     assert_eq!(opts.calls().len(), 1);
     assert_eq!(opts.puts().len(), 1);
-    assert_eq!(opts.expiration_dates(), [100, 200]);
+    assert_eq!(opts.expiration_dates(), [day(1), day(2)]);
     let sparks = Demo
         .fetch_spark(&["AAPL"], Interval::OneDay, TimeRange::FiveDays)
         .await

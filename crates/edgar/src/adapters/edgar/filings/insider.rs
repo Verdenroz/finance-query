@@ -5,6 +5,7 @@
 //! document fetch on top of the shared submissions call.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use futures::stream::{self, StreamExt};
 
 use super::xml::{self, XmlNode};
@@ -31,7 +32,10 @@ fn flag(node: &XmlNode, path: &[&str]) -> bool {
 fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool) -> InsiderTrade {
     init!(InsiderTrade {
         security_title: tx.text_at(&["securityTitle", "value"]),
-        transaction_date: tx.text_at(&["transactionDate", "value"]),
+        transaction_date: tx
+            .text_at(&["transactionDate", "value"])
+            .as_deref()
+            .and_then(parse_date),
         transaction_code: tx
             .text_at(&["transactionCoding", "transactionCode"])
             .and_then(|c| c.parse().ok()),
@@ -184,6 +188,7 @@ async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
     use finance_query_base::models::filings::{AcquiredDisposed, TransactionCode};
 
     const FORM4: &[u8] = br#"<?xml version="1.0"?>
@@ -257,7 +262,7 @@ mod tests {
         let sale = &trades[0];
         assert!(!sale.is_derivative);
         assert_eq!(sale.security_title.as_deref(), Some("Common Stock"));
-        assert_eq!(sale.transaction_date.as_deref(), Some("2024-04-01"));
+        assert_eq!(sale.transaction_date, NaiveDate::from_ymd_opt(2024, 4, 1));
         assert_eq!(sale.transaction_code, Some(TransactionCode::Sale));
         assert_eq!(sale.acquired_disposed, Some(AcquiredDisposed::Disposed));
         assert_eq!(sale.shares, Some(511_000.0));

@@ -49,7 +49,7 @@ pub fn build_financial_statement(
 pub fn build_options(
     symbol: String,
     provider_id: Provider,
-    expiration_dates: Vec<i64>,
+    expiration_dates: Vec<chrono::NaiveDate>,
     calls: Vec<crate::models::options::OptionContract>,
     puts: Vec<crate::models::options::OptionContract>,
 ) -> crate::models::options::Options {

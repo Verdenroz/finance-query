@@ -17,7 +17,7 @@ pub(crate) fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
         return Err(invalid_page("bar"));
     }
     Ok(init!(StockBar {
-        timestamp_ms: row.timestamp,
+        timestamp: row.timestamp.div_euclid(1000),
         open: row.open,
         high: row.high,
         low: row.low,

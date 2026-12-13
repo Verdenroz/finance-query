@@ -1,11 +1,11 @@
 //! Wire shapes of the `/xhr/transcript` response. The wrapper is camelCase but
 //! the Quartr payload inside it is snake_case.
 
-use chrono::DateTime;
 use finance_query_base::init;
 use finance_query_base::models::corporate::earnings_transcript::{
     EarningsTranscript, TranscriptParagraph,
 };
+use finance_query_base::support::common::dates::epoch_day_of;
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -48,9 +48,7 @@ impl TranscriptDTO {
             symbol: Some(symbol.to_string()),
             quarter: meta.fiscal_period.parse().ok(),
             year: Some(meta.fiscal_year),
-            date: DateTime::from_timestamp(meta.date, 0)
-                .filter(|_| meta.date != 0)
-                .map(|d| d.format("%Y-%m-%d").to_string()),
+            date: epoch_day_of(meta.date).filter(|_| meta.date != 0),
             title: Some(meta.title).filter(|t| !t.is_empty()),
             url,
             text: data.text,
@@ -170,7 +168,10 @@ mod tests {
         assert_eq!(transcript.symbol.as_deref(), Some("AAPL"));
         assert_eq!(transcript.quarter, Some(FiscalQuarter::Q4));
         assert_eq!(transcript.year, Some(2025));
-        assert_eq!(transcript.date.as_deref(), Some("2025-10-30"));
+        assert_eq!(
+            transcript.date,
+            chrono::NaiveDate::from_ymd_opt(2025, 10, 30)
+        );
         assert_eq!(transcript.title.as_deref(), Some("Q4 2025"));
         assert_eq!(transcript.text, "Hi.");
         assert_eq!(

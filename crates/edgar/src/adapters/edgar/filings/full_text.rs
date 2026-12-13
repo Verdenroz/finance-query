@@ -96,6 +96,7 @@ pub async fn fetch_filing_search_response(
 mod tests {
     use super::*;
     use crate::adapters::edgar::search::EdgarSearchResultsDTO;
+    use chrono::NaiveDate;
 
     fn parse(json: serde_json::Value) -> EdgarSearchResults {
         serde_json::from_value::<EdgarSearchResultsDTO>(json)
@@ -150,8 +151,8 @@ mod tests {
             hits[0].accession_number.as_deref(),
             Some("0000320193-24-000123")
         );
-        assert_eq!(hits[0].filed_date.as_deref(), Some("2024-11-01"));
-        assert_eq!(hits[0].period_ending.as_deref(), Some("2024-09-28"));
+        assert_eq!(hits[0].filed_date, NaiveDate::from_ymd_opt(2024, 11, 1));
+        assert_eq!(hits[0].period_ending, NaiveDate::from_ymd_opt(2024, 9, 28));
         assert_eq!(hits[0].company_names, vec!["Apple Inc. (AAPL)"]);
         assert_eq!(hits[0].score, Some(1.5));
     }

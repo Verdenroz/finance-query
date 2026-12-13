@@ -14,7 +14,7 @@ use finance_query_base::providers::{
     FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider, OptionsProvider,
     ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use finance_query_base::support::common::dates::midnight_epoch;
+use finance_query_base::support::common::dates::{epoch_day_of, midnight_epoch};
 use finance_query_types::constants::{Interval, TimeRange};
 use std::sync::Arc;
 
@@ -146,11 +146,6 @@ impl ChartProvider for YahooProvider {
     }
 }
 
-/// Convert a Yahoo epoch timestamp to a `YYYY-MM-DD` date string.
-fn epoch_to_date(ts: i64) -> Option<String> {
-    chrono::DateTime::from_timestamp(ts, 0).map(|dt| dt.format("%Y-%m-%d").to_string())
-}
-
 #[async_trait::async_trait]
 impl FundamentalsProvider for YahooProvider {
     /// Derived from `defaultKeyStatistics` rather than a dedicated endpoint:
@@ -179,7 +174,7 @@ impl FundamentalsProvider for YahooProvider {
                         .date_short_interest
                         .as_ref()
                         .and_then(|v| v.raw)
-                        .and_then(epoch_to_date),
+                        .and_then(epoch_day_of),
                     short_interest: Some(shares as f64),
                     avg_daily_volume: None,
                     days_to_cover: stats.short_ratio.as_ref().and_then(|v| v.raw),
@@ -193,7 +188,7 @@ impl FundamentalsProvider for YahooProvider {
                         .shares_short_previous_month_date
                         .as_ref()
                         .and_then(|v| v.raw)
-                        .and_then(epoch_to_date),
+                        .and_then(epoch_day_of),
                     short_interest: Some(shares as f64),
                     avg_daily_volume: None,
                     days_to_cover: None,
@@ -504,7 +499,7 @@ fn upgrade_downgrade_history_to_grading_actions(
         .map(|g| {
             init!(finance_query_base::models::fundamentals::GradingAction {
                 symbol: Some(symbol.to_string()),
-                date: g.grade_date.and_then(epoch_to_date),
+                date: g.grade_date.and_then(epoch_day_of),
                 grading_company: g.firm,
                 previous_grade: g.from_grade,
                 new_grade: g.to_grade,
@@ -524,7 +519,7 @@ fn earnings_history_to_surprises(
         .map(|e| {
             init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(symbol.to_string()),
-                date: e.quarter.and_then(|v| v.raw).and_then(epoch_to_date),
+                date: e.quarter.and_then(|v| v.raw).and_then(epoch_day_of),
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
                 estimated_eps: e.eps_estimate.and_then(|v| v.raw),
                 surprise: e.eps_difference.and_then(|v| v.raw),
@@ -1597,7 +1592,10 @@ mod tests {
         let actions = upgrade_downgrade_history_to_grading_actions("AAPL", Some(history));
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].symbol.as_deref(), Some("AAPL"));
-        assert_eq!(actions[0].date.as_deref(), Some("2023-11-14"));
+        assert_eq!(
+            actions[0].date,
+            chrono::NaiveDate::from_ymd_opt(2023, 11, 14)
+        );
         assert_eq!(
             actions[0].grading_company.as_deref(),
             Some("Morgan Stanley")
@@ -1622,7 +1620,10 @@ mod tests {
         let surprises = earnings_history_to_surprises("AAPL", Some(history));
         assert_eq!(surprises.len(), 1);
         assert_eq!(surprises[0].symbol.as_deref(), Some("AAPL"));
-        assert_eq!(surprises[0].date.as_deref(), Some("2023-11-14"));
+        assert_eq!(
+            surprises[0].date,
+            chrono::NaiveDate::from_ymd_opt(2023, 11, 14)
+        );
         assert_eq!(surprises[0].actual_eps, Some(1.5));
         assert_eq!(surprises[0].estimated_eps, Some(1.4));
         assert_eq!(surprises[0].surprise, Some(0.1));

@@ -1,6 +1,7 @@
 //! SEC filing endpoints: filing index, 10-K sections, 8-K text, risk factors.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -111,7 +112,7 @@ pub async fn risk_factors(params: &[(&str, &str)]) -> Result<PaginatedResponseDT
 fn filing_to_canonical(entry: FilingEntryDTO) -> ProviderFiling {
     init!(ProviderFiling {
         accession_number: entry.accession_number,
-        filing_date: entry.filing_date,
+        filing_date: entry.filing_date.as_deref().and_then(parse_date),
         filing_type: entry.form_type,
         filing_url: entry.filing_url,
         company_name: entry.issuer_name,
@@ -124,7 +125,7 @@ fn risk_factor_to_canonical(row: RiskFactorDTO) -> RiskFactor {
         title: row.tertiary_category,
         text: row.supporting_text,
         category: row.primary_category,
-        filing_date: row.filing_date,
+        filing_date: row.filing_date.as_deref().and_then(parse_date),
     })
 }
 

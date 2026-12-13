@@ -7,12 +7,14 @@
 //! and without an `exchange` breakdown.
 
 use crate::adapters::yahoo::client::YahooClient;
+use chrono::NaiveDate;
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::chart::Candle;
 use finance_query_base::models::market::performance::{
     SectorPerformance, SectorPerformanceHistory,
 };
+use finance_query_base::support::common::dates::epoch_day_of;
 use finance_query_types::constants::sectors::Sector;
 use finance_query_types::constants::{Interval, TimeRange};
 use std::collections::BTreeMap;
@@ -28,15 +30,11 @@ fn range_for_limit(limit: u32) -> TimeRange {
     }
 }
 
-fn timestamp_to_date(timestamp: i64) -> Option<String> {
-    chrono::DateTime::from_timestamp(timestamp, 0).map(|dt| dt.format("%Y-%m-%d").to_string())
-}
-
-fn daily_changes(candles: &[Candle]) -> Vec<(String, f64)> {
+fn daily_changes(candles: &[Candle]) -> Vec<(NaiveDate, f64)> {
     candles
         .windows(2)
         .filter_map(|w| {
-            let date = timestamp_to_date(w[1].timestamp)?;
+            let date = epoch_day_of(w[1].timestamp)?;
             let change_percent = (w[1].close - w[0].close) / w[0].close * 100.0;
             Some((date, change_percent))
         })
@@ -44,10 +42,10 @@ fn daily_changes(candles: &[Candle]) -> Vec<(String, f64)> {
 }
 
 fn pivot_to_history(
-    per_sector: Vec<(Sector, Vec<(String, f64)>)>,
+    per_sector: Vec<(Sector, Vec<(NaiveDate, f64)>)>,
     limit: u32,
 ) -> Vec<SectorPerformanceHistory> {
-    let mut by_date: BTreeMap<String, Vec<SectorPerformance>> = BTreeMap::new();
+    let mut by_date: BTreeMap<NaiveDate, Vec<SectorPerformance>> = BTreeMap::new();
     for (sector, changes) in per_sector {
         for (date, change_percent) in changes {
             by_date
@@ -92,7 +90,7 @@ pub(crate) async fn fetch_sector_performance_history(
         }
     });
 
-    let per_sector: Vec<(Sector, Vec<(String, f64)>)> = futures::future::join_all(fetches)
+    let per_sector: Vec<(Sector, Vec<(NaiveDate, f64)>)> = futures::future::join_all(fetches)
         .await
         .into_iter()
         .flatten()
@@ -123,22 +121,22 @@ mod tests {
             (
                 Sector::Technology,
                 vec![
-                    ("2026-01-02".to_string(), 1.0),
-                    ("2026-01-05".to_string(), 2.0),
+                    (NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(), 1.0),
+                    (NaiveDate::from_ymd_opt(2026, 1, 5).unwrap(), 2.0),
                 ],
             ),
             (
                 Sector::Energy,
                 vec![
-                    ("2026-01-02".to_string(), -0.5),
-                    ("2026-01-05".to_string(), 0.3),
+                    (NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(), -0.5),
+                    (NaiveDate::from_ymd_opt(2026, 1, 5).unwrap(), 0.3),
                 ],
             ),
         ];
 
         let history = pivot_to_history(per_sector, 1);
         assert_eq!(history.len(), 1);
-        assert_eq!(history[0].date.as_deref(), Some("2026-01-05"));
+        assert_eq!(history[0].date, NaiveDate::from_ymd_opt(2026, 1, 5));
         assert_eq!(history[0].sectors.len(), 2);
     }
 
