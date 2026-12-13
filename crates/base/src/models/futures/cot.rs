@@ -40,6 +40,7 @@ pub struct CommitmentsOfTraders {
 pub struct CotObservation {
     /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(with = "crate::kit::common::dates::iso_date")]
     pub report_date: NaiveDate,
     /// Total open interest, all reporting categories combined.
     pub open_interest: Option<f64>,
