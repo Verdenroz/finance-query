@@ -10,7 +10,7 @@ impl BacktestResult {
     /// Tags are attached to a [`Signal`](crate::Signal) at strategy time with `.tag("name")`
     /// and propagated to [`Trade::tags`] when the position closes.
     ///
-    /// Tag comparison is **exact and case-sensitive**: `"Breakout"` and
+    /// Tag comparison is exact and case-sensitive: `"Breakout"` and
     /// `"breakout"` are distinct tags.  Normalise tag strings at the call
     /// site if case-insensitive matching is required.
     ///
@@ -33,7 +33,7 @@ impl BacktestResult {
     ///
     /// All return metrics (`total_return`, `annualized_return`,
     /// `sharpe_ratio`, `calmar_ratio`) are computed relative to
-    /// **`initial_capital`** — the full portfolio starting value — *not* the
+    /// `initial_capital` (the full portfolio starting value), *not* the
     /// capital actually deployed into tagged trades.  A tag that fired 2
     /// small trades on a $10,000 portfolio will show a lower `total_return`
     /// than a tag that deployed the same profit using more capital.
@@ -90,7 +90,7 @@ impl BacktestResult {
         }
 
         // H-2: infer effective bars_per_year from the synthetic curve's
-        // calendar span — avoids inflating Sharpe for sparsely-firing tags.
+        // calendar span, avoids inflating Sharpe for sparsely-firing tags.
         let bpy = infer_bars_per_year(&equity_curve, self.config.bars_per_year);
         let metrics = PerformanceMetrics::calculate(
             &trades_vec,

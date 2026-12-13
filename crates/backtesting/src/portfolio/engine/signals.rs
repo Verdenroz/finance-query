@@ -118,7 +118,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
                             tags: signal.tags,
                         });
                     } else {
-                        // No next bar — put position back, record as unexecuted.
+                        // No next bar: put position back, record as unexecuted.
                         state.position = Some(pos);
                         state.signals.push(SignalRecord {
                             timestamp: signal.timestamp,

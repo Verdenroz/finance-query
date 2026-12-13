@@ -119,7 +119,7 @@ indicator_ref! {
     StochasticDRef(k_period: usize, k_slow: usize, d_period: usize) = stochastic[1];
 }
 
-/// Stochastic RSI configuration — entry point for building K or D line refs.
+/// Stochastic RSI configuration: entry point for building K or D line refs.
 ///
 /// Use [`.k()`](StochasticRsiConfig::k) to reference the smoothed %K line and
 /// [`.d()`](StochasticRsiConfig::d) for the %D signal line.  Both resolve

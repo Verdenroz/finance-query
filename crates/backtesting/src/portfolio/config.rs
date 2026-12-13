@@ -13,7 +13,7 @@ use crate::error::{BacktestError, Result};
 pub enum RebalanceMode {
     /// Use the base config's `position_size_fraction` of current available cash for each trade.
     ///
-    /// Natural "greedy" allocation — new positions are funded from whatever cash is on hand.
+    /// Natural "greedy" allocation: new positions are funded from whatever cash is on hand.
     #[default]
     AvailableCapital,
 
@@ -24,24 +24,24 @@ pub enum RebalanceMode {
     ///
     /// # Important: Anchored to Initial Capital
     ///
-    /// The allocation target is **anchored to `initial_capital`**, not to current
+    /// The allocation target is anchored to `initial_capital`, not to current
     /// portfolio equity. This has two consequences:
     ///
-    /// * **Profitable portfolios:** profits accumulate as uninvested cash — each new
+    /// * Profitable portfolios: profits accumulate as uninvested cash. Each new
     ///   position still receives `initial_capital / slots`. Use [`AvailableCapital`]
     ///   if you want profits to compound into new positions.
     ///
-    /// * **Sequential positions in the same symbol:** each entry (enter, exit, re-enter)
+    /// * Sequential positions in the same symbol: each entry (enter, exit, re-enter)
     ///   independently receives the full slot allocation. The `max_total_positions` cap
     ///   controls only *concurrent* open positions, not lifetime capital per symbol.
     ///
     /// [`AvailableCapital`]: RebalanceMode::AvailableCapital
     EqualWeight,
 
-    /// Custom per-symbol weight as a fraction of initial capital (0.0 – 1.0).
+    /// Custom per-symbol weight as a fraction of initial capital (0.0 to 1.0).
     ///
     /// Symbols not present in the map receive no allocation.
-    /// Weights do not need to sum to 1.0 — they can total less (leaving spare cash).
+    /// Weights do not need to sum to 1.0. They can total less (leaving spare cash).
     CustomWeights(HashMap<String, f64>),
 }
 
@@ -53,7 +53,7 @@ pub struct PortfolioConfig {
     /// Shared per-trade settings (commission, slippage, stop-loss, etc.)
     pub base: BacktestConfig,
 
-    /// Maximum fraction of initial capital that can be allocated to a single symbol (0.0 – 1.0).
+    /// Maximum fraction of initial capital that can be allocated to a single symbol (0.0 to 1.0).
     ///
     /// `None` = no per-symbol cap (default).
     pub max_symbol_fraction: Option<f64>,

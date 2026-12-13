@@ -135,7 +135,7 @@ pub struct StrategyContext<'a> {
     /// Price extremes since the open position was entered.
     ///
     /// `None` when no position is open, when no condition in the strategy
-    /// reads it, or when the context was built outside the engine's bar loop —
+    /// reads it, or when the context was built outside the engine's bar loop,
     /// conditions that need it fall back to scanning from the entry bar.
     pub extremes: Option<&'a PositionExtremes>,
 
@@ -283,7 +283,7 @@ impl<'a> StrategyContext<'a> {
 
     /// Check if indicator crossed above a threshold.
     ///
-    /// Returns `true` when `prev <= threshold` **and** `current > threshold`.
+    /// Returns `true` when `prev <= threshold` and `current > threshold`.
     /// The inclusive lower bound (`<=`) means a signal fires even when the
     /// previous bar sat exactly on the threshold, the same inclusive-previous
     /// convention [`crossed_above`](Self::crossed_above) uses for
@@ -300,7 +300,7 @@ impl<'a> StrategyContext<'a> {
 
     /// Check if indicator crossed below a threshold.
     ///
-    /// Returns `true` when `prev >= threshold` **and** `current < threshold`.
+    /// Returns `true` when `prev >= threshold` and `current < threshold`.
     /// See [`indicator_crossed_above`](Self::indicator_crossed_above) for the
     /// rationale behind the inclusive/exclusive choice on each side.
     pub fn indicator_crossed_below(&self, name: &str, threshold: f64) -> bool {
@@ -430,8 +430,8 @@ pub trait Strategy: Send + Sync {
     /// `true`, so a strategy with no trailing condition pays nothing for the
     /// feature. Strategies built with [`StrategyBuilder`] compute this
     /// automatically. A raw implementation that uses `TrailingStop` or
-    /// `TrailingTakeProfit` still behaves correctly without overriding it —
-    /// those conditions fall back to scanning from the entry bar — but should
+    /// `TrailingTakeProfit` still behaves correctly without overriding it,
+    /// those conditions fall back to scanning from the entry bar, but should
     /// override it to avoid the O(bars²) fallback.
     ///
     /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder

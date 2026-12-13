@@ -36,7 +36,7 @@ pub enum EnsembleMode {
     /// If any two *active* strategies disagree, the ensemble returns Hold.
     /// The resulting signal strength is the average of all active strengths.
     ///
-    /// **Note**: if you require *all* strategies (including abstainers) to explicitly
+    /// Note: if you require *all* strategies (including abstainers) to explicitly
     /// vote for the same direction, check `active_count == strategies.len()` yourself
     /// and wrap this in a custom [`Strategy`] impl.
     Unanimous,
@@ -46,22 +46,22 @@ pub enum EnsembleMode {
     /// All five directions (`Long`, `Short`, `Exit`, `ScaleIn`, `ScaleOut`) are
     /// tallied independently; the highest score wins.
     ///
-    /// **Strength denominator**: the output `signal_strength` is
+    /// Strength denominator: the output `signal_strength` is
     /// `winner_score / Σ(all_weights)`, not `winner_score / Σ(active_scores)`.
     /// Dividing by total potential prevents a lone weak voter from being
     /// artificially amplified when the majority of sub-strategies abstain.
     ///
-    /// **Scale fraction**: when `ScaleIn` or `ScaleOut` wins, the emitted
+    /// Scale fraction: when `ScaleIn` or `ScaleOut` wins, the emitted
     /// `scale_fraction` is the conviction-weighted average of all same-direction
     /// voters' fractions, not the single highest-score contributor's fraction.
     ///
-    /// **Position guard**: `Exit`, `ScaleIn`, and `ScaleOut` are only tallied
+    /// Position guard: `Exit`, `ScaleIn`, and `ScaleOut` are only tallied
     /// when a position is currently open. While flat they are discarded so they
     /// cannot suppress entry signal strength. Their weights still count toward
     /// the total-potential denominator.
     ///
-    /// **Note on vote splitting**: `Exit` and `Short` are counted as independent
-    /// factions — if their combined intent would dominate but each falls below
+    /// Note on vote splitting: `Exit` and `Short` are counted as independent
+    /// factions, if their combined intent would dominate but each falls below
     /// `Long` individually, the ensemble may maintain a long position despite the
     /// majority wanting to exit. Document your ensemble weights accordingly.
     #[default]
@@ -69,7 +69,7 @@ pub enum EnsembleMode {
 
     /// First non-Hold signal wins (strategies are evaluated in insertion order).
     ///
-    /// **Note**: this gives a permanent priority advantage to strategies added
+    /// Note: this gives a permanent priority advantage to strategies added
     /// first via [`add`](EnsembleStrategy::add). Use [`StrongestSignal`](Self::StrongestSignal)
     /// if you want insertion-order independence.
     AnySignal,
@@ -84,7 +84,7 @@ pub enum EnsembleMode {
 ///
 /// All six [`SignalDirection`](crate::SignalDirection) variants are
 /// fully supported. In [`EnsembleMode::WeightedMajority`], `ScaleIn` and `ScaleOut`
-/// participate in the vote with the same position guard as `Exit` — they are only
+/// participate in the vote with the same position guard as `Exit`. They are only
 /// tallied when a position is open. In `Unanimous`, `AnySignal`, and
 /// `StrongestSignal` modes they are treated like any other non-Hold direction.
 pub struct EnsembleStrategy {
@@ -142,7 +142,7 @@ impl EnsembleStrategy {
     }
 
     fn unanimous(&self, ctx: &StrategyContext) -> Result<Signal> {
-        // Evaluated iteratively — no allocations in the hot path.
+        // Evaluated iteratively: no allocations in the hot path.
         // As soon as any two active sub-strategies disagree we bail out early.
         let mut first_dir: Option<SignalDirection> = None;
         let mut first_signal: Option<Signal> = None;
@@ -237,7 +237,7 @@ impl EnsembleStrategy {
                         best_short = Some((signal, score));
                     }
                 }
-                // Exit, ScaleIn, ScaleOut require an open position — while flat
+                // Exit, ScaleIn, ScaleOut require an open position, while flat
                 // they are discarded so they cannot suppress entry signal strength.
                 // Their weights still count toward total_potential (denominator).
                 SignalDirection::Exit if has_position => {

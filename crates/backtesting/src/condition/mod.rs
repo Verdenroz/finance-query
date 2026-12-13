@@ -131,8 +131,8 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// The engine folds the running peak/trough per bar only when some condition
     /// says it needs it, so a strategy without a trailing condition pays nothing.
     /// A condition that returns `false` but reads `ctx.extremes` anyway still
-    /// gets a correct answer — the read falls back to scanning from the entry
-    /// bar — but pays the O(bars²) cost this flag exists to avoid.
+    /// gets a correct answer. The read falls back to scanning from the entry
+    /// bar, but pays the O(bars²) cost this flag exists to avoid.
     ///
     /// [`StrategyContext::extremes`]: crate::StrategyContext::extremes
     fn tracks_position_extremes(&self) -> bool {

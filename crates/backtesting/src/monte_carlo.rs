@@ -61,7 +61,7 @@ pub enum MonteCarloMethod {
     ///
     /// Like `BlockBootstrap` but block length is drawn from
     /// Geometric(1 / mean_block_size) at each step. Less sensitive to the choice
-    /// of block size than the fixed variant — a good default when you are
+    /// of block size than the fixed variant, a good default when you are
     /// uncertain about the true autocorrelation length.
     #[non_exhaustive]
     StationaryBootstrap {
@@ -164,7 +164,7 @@ impl MonteCarloConfig {
         let trade_returns: Vec<f64> = result.trades.iter().map(|t| t.net_return).collect();
 
         if trade_returns.len() < 2 || self.num_simulations == 0 {
-            // Not enough trades to reshuffle — return degenerate result
+            // Not enough trades to reshuffle, return degenerate result
             let obs_return = result.metrics.total_return;
             let obs_dd = result.metrics.max_drawdown;
             let obs_sharpe = result.metrics.sharpe_ratio;
@@ -225,7 +225,7 @@ impl MonteCarloConfig {
                 }
             }
 
-            // Single-pass: equity curve, drawdown, Sharpe (Welford), profit factor — no allocation.
+            // Single-pass: equity curve, drawdown, Sharpe (Welford), profit factor, no allocation.
             let (total_return, max_dd, sharpe, pf) =
                 run_simulation(&sim_buf, initial_capital, position_size, periods_per_year);
 
@@ -336,15 +336,15 @@ pub struct MonteCarloResult {
     /// Distribution of total return as a fraction (`0.05` means +5%) across simulations
     pub total_return_dist: PercentileStats,
 
-    /// Distribution of maximum drawdown (0.0–1.0) across simulations
+    /// Distribution of maximum drawdown (0.0 to 1.0) across simulations
     pub max_drawdown: PercentileStats,
 
     /// Distribution of Sharpe ratio across simulations.
     ///
-    /// **Interpretation note:** this Sharpe is computed from inter-trade returns
+    /// Interpretation note: this Sharpe is computed from inter-trade returns
     /// (one data point per trade), not from bar-by-bar returns as in
     /// [`PerformanceMetrics::sharpe_ratio`]. Annualisation uses
-    /// `sqrt(bars_per_year)`, which is only correct if trades occur every bar —
+    /// `sqrt(bars_per_year)`, which is only correct if trades occur every bar,
     /// an assumption that is rarely satisfied. Use this field to *rank
     /// simulations against each other*, not to compare against the
     /// `PerformanceMetrics` value.
@@ -363,7 +363,7 @@ pub struct MonteCarloResult {
 
 // ── PRNG: xorshift64 ──────────────────────────────────────────────────────────
 
-/// Minimal xorshift64 PRNG — avoids adding a `rand` dependency.
+/// Minimal xorshift64 PRNG: avoids adding a `rand` dependency.
 ///
 /// `pub(crate)` so that other backtesting submodules (e.g. `bayesian_search`)
 /// can reuse the same PRNG without duplicating the implementation.
@@ -391,7 +391,7 @@ impl Xorshift64 {
 
     /// Generate a random `usize` in `[0, n)`.
     ///
-    /// Uses rejection sampling to eliminate modulo bias — otherwise the lower
+    /// Uses rejection sampling to eliminate modulo bias, otherwise the lower
     /// values of `[0, n)` would be slightly more probable when `n` is not a
     /// power of two (since `u64::MAX` is not evenly divisible by arbitrary `n`).
     pub(crate) fn next_usize(&mut self, n: usize) -> usize {
@@ -428,7 +428,7 @@ fn fisher_yates_shuffle(slice: &mut [f64], rng: &mut Xorshift64) {
     }
 }
 
-/// Block bootstrap sampler — fixed block size, circular wrap-around.
+/// Block bootstrap sampler: fixed block size, circular wrap-around.
 ///
 /// Draws random starting positions and copies `block_size` consecutive
 /// elements (wrapping around the end), filling `out` to exactly its length.
@@ -446,7 +446,7 @@ fn block_bootstrap_into(trades: &[f64], block_size: usize, rng: &mut Xorshift64,
     }
 }
 
-/// Stationary bootstrap sampler — geometrically-distributed block lengths.
+/// Stationary bootstrap sampler: geometrically-distributed block lengths.
 ///
 /// At each position, continues the current block with probability
 /// `(mean_block_size - 1) / mean_block_size`, or jumps to a new random start
@@ -472,7 +472,7 @@ fn stationary_bootstrap_into(
     }
 }
 
-/// Parametric sampler — draws from N(μ, σ) fitted to `trades`.
+/// Parametric sampler: draws from N(μ, σ) fitted to `trades`.
 ///
 /// Uses the Box-Muller transform to convert pairs of uniform draws into
 /// standard-normal samples, then shifts and scales by the empirical mean and
@@ -557,7 +557,7 @@ fn run_simulation(
             }
         }
 
-        // Inter-trade return for Sharpe (Welford update — no Vec needed)
+        // Inter-trade return for Sharpe (Welford update, no Vec needed)
         let bar_ret = if prev_equity > 0.0 {
             (equity - prev_equity) / prev_equity
         } else {
@@ -757,7 +757,7 @@ mod tests {
         let result = minimal_result(vec![make_trade(100.0, 110.0, 10.0)]);
         let mc = MonteCarloConfig::default().run(&result);
 
-        // With only 1 trade there's nothing to resample — all percentiles equal observed
+        // With only 1 trade there's nothing to resample. All percentiles equal observed
         assert_eq!(mc.total_return_dist.p5, mc.total_return_dist.p50);
         assert_eq!(mc.total_return_dist.p50, mc.total_return_dist.p95);
     }

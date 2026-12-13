@@ -135,7 +135,7 @@ impl BacktestEngine {
             return false;
         }
 
-        // Full close — delegate to the standard exit path so all bookkeeping
+        // Full close: delegate to the standard exit path so all bookkeeping
         // (cash credit, HWM reset, re-evaluation) is handled identically.
         if fraction >= 1.0 {
             return self.close_position(position, cash, trades, candle, signal);
@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn test_scale_out_full_fraction_is_equivalent_to_exit() {
-        /// Strategy: enter on bar 0, scale_out(1.0) on bar 1 — should fully close.
+        /// Strategy: enter on bar 0, scale_out(1.0) on bar 1, should fully close.
         #[derive(Clone)]
         struct EnterScaleOutFull;
         impl Strategy for EnterScaleOutFull {
@@ -461,7 +461,7 @@ mod tests {
 
     #[test]
     fn test_scale_in_noop_without_position() {
-        /// Strategy: scale_in on bar 0 (no position open) — should be ignored.
+        /// Strategy: scale_in on bar 0 (no position open), should be ignored.
         #[derive(Clone)]
         struct ScaleInNoPos;
         impl Strategy for ScaleInNoPos {
@@ -498,7 +498,7 @@ mod tests {
 
     #[test]
     fn test_scale_out_noop_without_position() {
-        /// Strategy: scale_out on bar 0 (no position open) — should be ignored.
+        /// Strategy: scale_out on bar 0 (no position open), should be ignored.
         #[derive(Clone)]
         struct ScaleOutNoPos;
         impl Strategy for ScaleOutNoPos {
@@ -540,9 +540,9 @@ mod tests {
         // overstate gross PnL.
         //
         // Setup:
-        //   bar 0 – long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
-        //   bar 1 – scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
-        //   bar 2 – exit signal, fill bar 3 @ $110
+        //   bar 0, long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
+        //   bar 1, scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
+        //   bar 2, exit signal, fill bar 3 @ $110
         //   No commission/slippage so PnL is pure price × qty arithmetic.
         let prices = [100.0, 100.0, 100.0, 110.0, 110.0];
         let candles = make_candles(&prices);

@@ -21,10 +21,10 @@ use finance_query_types::Candle;
 /// # Exit Priority
 ///
 /// When multiple exit conditions are satisfied on the same bar, the first
-/// one checked wins: **stop-loss → take-profit → trailing stop**.
+/// one checked wins: stop-loss → take-profit → trailing stop.
 ///
 /// In reality, the intrabar order of events is unknowable from OHLCV data
-/// alone — a bar could open through the take-profit level before touching
+/// alone, a bar could open through the take-profit level before touching
 /// the stop-loss, or vice versa.  The fixed priority errs on the side of
 /// pessimism (stop-loss before take-profit) for conservative simulation.
 /// Strategies with both SL and TP set should be aware of this ordering
@@ -45,7 +45,7 @@ pub(crate) fn check_sl_tp(
         .bracket_trailing_stop_rate
         .or(config.trailing_stop_rate);
 
-    // Stop-loss — intrabar breach via low (long) or high (short)
+    // Stop-loss: intrabar breach via low (long) or high (short)
     if let Some(sl_rate) = sl_rate {
         let stop_price = if position.is_long() {
             position.entry_price * (1.0 - sl_rate)
@@ -75,7 +75,7 @@ pub(crate) fn check_sl_tp(
         }
     }
 
-    // Take-profit — intrabar breach via high (long) or low (short)
+    // Take-profit: intrabar breach via high (long) or low (short)
     if let Some(tp_rate) = tp_rate {
         let tp_price = if position.is_long() {
             position.entry_price * (1.0 + tp_rate)
@@ -104,7 +104,7 @@ pub(crate) fn check_sl_tp(
         }
     }
 
-    // Trailing stop — checked after SL/TP so explicit levels take priority.
+    // Trailing stop: checked after SL/TP so explicit levels take priority.
     //    `hwm` is the water mark through the prior bar; this bar's own
     //    high/low can't arm and fire its own trail.
     if let Some(trail_rate) = trail_rate
@@ -156,7 +156,7 @@ pub(crate) fn check_sl_tp(
 /// Also used by the portfolio engine.
 /// Fold `candle` into the running extremes for the open position.
 ///
-/// Cleared to `None` when no position is open so it resets on the next entry —
+/// Cleared to `None` when no position is open so it resets on the next entry,
 /// the same lifecycle as [`update_trailing_hwm`], which tracks the single value
 /// the intrabar stop needs while this tracks the four the trailing conditions do.
 #[inline]
@@ -213,9 +213,9 @@ mod tests {
 
     #[test]
     fn test_intrabar_stop_loss_fills_at_stop_price_not_next_open() {
-        // Bar 0: open=100, high=101, low=99, close=100 — entry signal fires, filled on bar 1.
-        // Bar 1: open=100, high=100, low=100, close=100 — entry fills at 100.
-        // Bar 2: open=99, high=99, low=90, close=94 — low(90) < stop(95); fill at min(open=99, stop=95) = 95.
+        // Bar 0: open=100, high=101, low=99, close=100, entry signal fires, filled on bar 1.
+        // Bar 1: open=100, high=100, low=100, close=100, entry fills at 100.
+        // Bar 2: open=99, high=99, low=90, close=94, low(90) < stop(95); fill at min(open=99, stop=95) = 95.
         // With close-only detection, stop would not trigger here (close=94 > stop=95*... wait)
         // Actually close=94 < 95 so close-only WOULD trigger, but on the NEXT bar's open (bar 3).
         // With intrabar detection, it triggers on bar 2 itself and fills at stop_price=95.
@@ -428,7 +428,7 @@ mod tests {
     #[test]
     fn test_per_trade_stop_loss_overrides_config_looser() {
         // Config has a loose 20% stop ($80); per-trade bracket stop of 5% ($95) fires first.
-        // Bar 2 opens at $97 (above $95) and dips to $93 intrabar — no gap-down — so the
+        // Bar 2 opens at $97 (above $95) and dips to $93 intrabar (no gap-down), so the
         // fill resolves to min(open=97, stop=95) = $95, proving it's the tighter bracket
         // that fired and not the config's $80 level.
         //
@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn test_per_trade_short_stop_loss_overrides_config_looser() {
         // Config has a loose 20% stop ($120); per-trade bracket stop of 5% ($105) fires first.
-        // Bar 2 opens at $103 (below $105) and rises to $108 intrabar — no gap-up — so
+        // Bar 2 opens at $103 (below $105) and rises to $108 intrabar (no gap-up), so
         // the fill resolves to max(open=103, stop=105) = $105, not the config's $120.
         //
         //   5% stop  = $105 → triggers (high=108 ≥ 105), fill = max(103, 105) = 105
@@ -739,7 +739,7 @@ mod tests {
     #[test]
     fn trailing_stop_armed_by_same_bar_high_does_not_fire_on_same_bar_low() {
         // hwm is 100 going into this bar. Its own high (110) would arm a 5%
-        // trail at 104.5, which its own low (99) would then breach — but the
+        // trail at 104.5, which its own low (99) would then breach, but the
         // trail must not exist until the *next* bar's check.
         let candles = vec![
             make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),

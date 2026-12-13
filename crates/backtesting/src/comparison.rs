@@ -39,7 +39,7 @@ use super::result::BacktestResult;
 
 // ── ComparisonRow ────────────────────────────────────────────────────────────
 
-/// A single row in the comparison table — one strategy's key metrics.
+/// A single row in the comparison table. One strategy's key metrics.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,7 +73,7 @@ pub struct ComparisonRow {
     /// Calmar ratio, `None` when unbounded.
     pub calmar_ratio: Option<f64>,
 
-    /// Maximum drawdown as a fraction (0.0–1.0).
+    /// Maximum drawdown as a fraction (0.0 to 1.0).
     pub max_drawdown: f64,
 
     /// Win rate as a fraction (0.0-1.0): `winning_trades / total_trades`.
@@ -98,7 +98,7 @@ pub struct ComparisonRow {
     /// Omega Ratio, `None` when unbounded.
     pub omega_ratio: Option<f64>,
 
-    /// Time in market as a fraction (0.0–1.0).
+    /// Time in market as a fraction (0.0 to 1.0).
     pub time_in_market: f64,
 
     /// The score on the metric used to rank the comparison, `None` when the
@@ -160,7 +160,7 @@ impl BacktestComparison {
     /// Add a labelled backtest result.
     ///
     /// The `label` is an arbitrary human-readable name (e.g. `"SMA 10/50"`).
-    /// It does **not** have to match the strategy's internal name.
+    /// It does not have to match the strategy's internal name.
     pub fn add(mut self, label: impl Into<String>, result: BacktestResult) -> Self {
         self.entries.push((label.into(), result));
         self
@@ -168,7 +168,7 @@ impl BacktestComparison {
 
     /// Rank all added results by `metric` and return a [`ComparisonReport`].
     ///
-    /// Results are sorted **best-first** (highest score wins for all metrics
+    /// Results are sorted best-first (highest score wins for all metrics
     /// except [`OptimizeMetric::MinDrawdown`], which is already negated
     /// internally so that a lower drawdown yields a higher score).
     pub fn ranked_by(self, metric: OptimizeMetric) -> ComparisonReport {

@@ -9,7 +9,7 @@ use crate::position::Trade;
 impl BacktestResult {
     /// Performance metrics broken down by calendar year.
     ///
-    /// Each trade is attributed to the year in which it **closed**
+    /// Each trade is attributed to the year in which it closed
     /// (`exit_timestamp`).  The equity curve is sliced to the bars that fall
     /// within that calendar year, and the equity at the first bar of the year
     /// serves as `initial_capital` for the period metrics.
@@ -18,17 +18,17 @@ impl BacktestResult {
     ///
     /// # Caveats
     ///
-    /// - **Open positions**: a position that is open throughout the year
+    /// - Open positions: a position that is open throughout the year
     ///   contributes to the equity-curve drawdown and Sharpe of that year but
-    ///   does **not** appear in `total_trades` or `win_rate`, because those
+    ///   does not appear in `total_trades` or `win_rate`, because those
     ///   are derived from closed trades only.  Strategies with long holding
     ///   periods will show systematically low trade counts per year.
-    /// - **Partial years**: the first and last year of a backtest typically
+    /// - Partial years: the first and last year of a backtest typically
     ///   cover fewer than 12 months.  `annualized_return`, `calmar_ratio`,
     ///   and `serenity_ratio` are set to `0.0` for slices shorter than half a
     ///   year (`< bars_per_year / 2` bars) to prevent geometric-compounding
     ///   distortion.
-    /// - **`total_signals` / `executed_signals`**: these fields are `0` in
+    /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per
     ///   period.  Use [`BacktestResult::signals`] directly if needed.
     pub fn by_year(&self) -> BTreeMap<i32, PerformanceMetrics> {
@@ -37,7 +37,7 @@ impl BacktestResult {
 
     /// Performance metrics broken down by calendar month.
     ///
-    /// Each trade is attributed to the `(year, month)` in which it **closed**.
+    /// Each trade is attributed to the `(year, month)` in which it closed.
     /// Uses the same equity-slicing approach as [`by_year`](Self::by_year);
     /// the same caveats about open positions, partial periods, and signal
     /// counts apply here as well.
@@ -47,7 +47,7 @@ impl BacktestResult {
 
     /// Performance metrics broken down by day of week.
     ///
-    /// Each trade is attributed to the weekday on which it **closed**
+    /// Each trade is attributed to the weekday on which it closed
     /// (`exit_timestamp`).  Only weekdays present in the trade log appear in
     /// the result.  Trades and equity-curve points with timestamps that cannot
     /// be converted to a valid date are silently skipped.
@@ -58,7 +58,7 @@ impl BacktestResult {
     /// weekday, so consecutive equity points in each slice are roughly one
     /// *week* apart (for a daily-bar backtest).  `bars_per_year` is inferred
     /// from the calendar span of each slice so that annualisation matches the
-    /// actual sampling frequency — **you do not need to adjust the config**.
+    /// actual sampling frequency, you do not need to adjust the config.
     /// The inferred value is approximately `52` for daily bars, `12` for
     /// weekly bars, and so on.
     ///
@@ -67,7 +67,7 @@ impl BacktestResult {
     /// The same open-position and signal-count caveats from
     /// [`by_year`](Self::by_year) apply here.
     pub fn by_day_of_week(&self) -> HashMap<Weekday, PerformanceMetrics> {
-        // Pre-group trades by weekday — O(T)
+        // Pre-group trades by weekday: O(T)
         let mut trade_groups: HashMap<Weekday, Vec<&Trade>> = HashMap::new();
         for trade in &self.trades {
             if let Some(day) = datetime_from_timestamp(trade.exit_timestamp).map(|dt| dt.weekday())
@@ -76,7 +76,7 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by weekday — O(N), avoids O(N × K) rescanning
+        // Pre-group equity curve by weekday. O(N), avoids O(N × K) rescanning
         let mut equity_groups: HashMap<Weekday, Vec<EquityPoint>> = HashMap::new();
         for p in &self.equity_curve {
             if let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) {
@@ -119,7 +119,7 @@ impl BacktestResult {
     /// `key_fn` maps a Unix-second timestamp to `Some(K)`, or `None` for
     /// timestamps that cannot be parsed (those entries are silently skipped).
     ///
-    /// Both trades and equity-curve points are pre-grouped in **O(N + T)**
+    /// Both trades and equity-curve points are pre-grouped in O(N + T)
     /// passes before metrics are computed per period, avoiding the O(N × K)
     /// inner-loop cost of the naïve approach.
     fn temporal_metrics<K>(
@@ -129,7 +129,7 @@ impl BacktestResult {
     where
         K: Ord + Copy,
     {
-        // Pre-group trades by period key — O(T)
+        // Pre-group trades by period key. O(T)
         let mut trade_groups: BTreeMap<K, Vec<&Trade>> = BTreeMap::new();
         for trade in &self.trades {
             if let Some(key) = key_fn(trade.exit_timestamp) {
@@ -137,7 +137,7 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by period key — O(N)
+        // Pre-group equity curve by period key. O(N)
         let mut equity_groups: BTreeMap<K, Vec<EquityPoint>> = BTreeMap::new();
         for p in &self.equity_curve {
             if let Some(key) = key_fn(p.timestamp) {
@@ -158,7 +158,7 @@ impl BacktestResult {
                     &trades_vec,
                     &equity_slice,
                     initial_capital,
-                    // H-3: both zero — signal records are not partitioned
+                    // H-3: both zero: signal records are not partitioned
                     // per period; callers should filter BacktestResult::signals
                     // directly if per-period signal counts are needed.
                     0,
@@ -336,7 +336,7 @@ mod tests {
 
         // The inferred bpy from 103 weekly returns over ~2 years ≈ 52.
         // With bpy=252, Sharpe would be sqrt(252/52) ≈ 2.2× larger.
-        // We only assert the result is finite and present — correctness of
+        // We only assert the result is finite and present, correctness of
         // the specific ratio is covered by infer_bars_per_year unit behaviour.
         assert!(by_dow.contains_key(&Weekday::Mon));
         let s = by_dow[&Weekday::Mon].sharpe_ratio;

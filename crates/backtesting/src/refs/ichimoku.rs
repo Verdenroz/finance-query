@@ -126,7 +126,7 @@ indicator_ref! {
 /// Chikou Span reference: the close from `lagging` bars ago.
 ///
 /// This is the price level the chikou span is compared against at decision
-/// time, not the plot-aligned span itself — that array is stored shifted
+/// time, not the plot-aligned span itself. That array is stored shifted
 /// forward for charting (slot `j` holds `close[j + lagging]`) and would leak
 /// future closes if read directly at the current bar.
 ///

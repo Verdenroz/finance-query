@@ -54,7 +54,7 @@ unsafe impl Send for IndicatorSlot {}
 unsafe impl Sync for IndicatorSlot {}
 
 impl Clone for IndicatorSlot {
-    /// Returns an empty slot — the clone must go through `setup()` before use.
+    /// Returns an empty slot: the clone must go through `setup()` before use.
     fn clone(&self) -> Self {
         IndicatorSlot(None)
     }
@@ -500,7 +500,7 @@ impl Strategy for MacdSignal {
 ///
 /// # Signal Strength
 ///
-/// All entry signals emit at default strength (`1.0`). Strength is **not** scaled
+/// All entry signals emit at default strength (`1.0`). Strength is not scaled
 /// by how far price has penetrated through the band. This differs from
 /// [`RsiReversal`], which grades strength by RSI extremity. If you are relying
 /// on [`BacktestConfig::min_signal_strength`](crate::BacktestConfig::min_signal_strength) to filter signals in a portfolio

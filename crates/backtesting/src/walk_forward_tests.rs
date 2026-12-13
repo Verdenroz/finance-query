@@ -364,7 +364,7 @@ fn test_aggregate_oos_equity_timestamps_are_gapless_across_windows() {
         );
     }
 
-    // Timestamps must reflect real candle timestamps — the first combined
+    // Timestamps must reflect real candle timestamps, the first combined
     // timestamp should match the first OOS window's first equity point.
     let expected_first = report
         .windows

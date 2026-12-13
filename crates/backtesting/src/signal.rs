@@ -79,34 +79,34 @@ finance_query_types::impl_frame_enum!(SignalDirection {
     rename_all_fields = "camelCase"
 )]
 pub enum OrderType {
-    /// Standard market order — fill at next bar's open (default).
+    /// Standard market order: fill at next bar's open (default).
     #[default]
     Market,
-    /// Limit buy — fill if `candle.low ≤ limit_price`.
+    /// Limit buy: fill if `candle.low ≤ limit_price`.
     #[non_exhaustive]
     BuyLimit {
         /// Maximum price accepted for a long entry.
         limit_price: f64,
     },
-    /// Stop buy (breakout) — fill if `candle.high ≥ stop_price`.
+    /// Stop buy (breakout), fill if `candle.high ≥ stop_price`.
     #[non_exhaustive]
     BuyStop {
         /// Price level that triggers a long entry.
         stop_price: f64,
     },
-    /// Limit sell — fill if `candle.high ≥ limit_price`.
+    /// Limit sell: fill if `candle.high ≥ limit_price`.
     #[non_exhaustive]
     SellLimit {
         /// Minimum price accepted for a short entry.
         limit_price: f64,
     },
-    /// Stop sell (breakdown) — fill if `candle.low ≤ stop_price`.
+    /// Stop sell (breakdown), fill if `candle.low ≤ stop_price`.
     #[non_exhaustive]
     SellStop {
         /// Price level that triggers a short entry.
         stop_price: f64,
     },
-    /// Stop-limit buy — triggered when `candle.high ≥ stop_price`,
+    /// Stop-limit buy: triggered when `candle.high ≥ stop_price`,
     /// filled at the trigger price capped at `limit_price`.
     ///
     /// If the bar opens above `limit_price` the order cannot fill that bar.
@@ -366,8 +366,8 @@ pub struct Signal {
 
     /// Fraction for [`SignalDirection::ScaleIn`] and [`SignalDirection::ScaleOut`] signals.
     ///
-    /// - `ScaleIn`: fraction of current portfolio **equity** to add to the position (`0.0..=1.0`).
-    /// - `ScaleOut`: fraction of current **position quantity** to close (`0.0..=1.0`).
+    /// - `ScaleIn`: fraction of current portfolio equity to add to the position (`0.0..=1.0`).
+    /// - `ScaleOut`: fraction of current position quantity to close (`0.0..=1.0`).
     ///
     /// `None` for all other signal directions. Set via [`Signal::scale_in`] /
     /// [`Signal::scale_out`] constructors.
@@ -537,9 +537,9 @@ impl Signal {
         )
     }
 
-    /// Create a scale-in signal — add to an existing position.
+    /// Create a scale-in signal: add to an existing position.
     ///
-    /// `fraction` is the portion of current portfolio **equity** to allocate to
+    /// `fraction` is the portion of current portfolio equity to allocate to
     /// the additional shares. Has no effect if no position is currently open.
     ///
     /// # Errors
@@ -575,9 +575,9 @@ impl Signal {
         })
     }
 
-    /// Create a scale-out signal — partially exit an existing position.
+    /// Create a scale-out signal: partially exit an existing position.
     ///
-    /// `fraction` is the portion of the current position **quantity** to close.
+    /// `fraction` is the portion of the current position quantity to close.
     /// A fraction of `1.0` closes the entire position (equivalent to
     /// [`Signal::exit`]). Has no effect if no position is currently open.
     ///
@@ -614,7 +614,7 @@ impl Signal {
         })
     }
 
-    /// Create a limit buy order — enter long when price pulls back to `limit_price`.
+    /// Create a limit buy order, enter long when price pulls back to `limit_price`.
     ///
     /// The order is queued as a pending order and fills on the first subsequent
     /// bar where `candle.low ≤ limit_price`.  Fill price is `limit_price`, or the
@@ -647,7 +647,7 @@ impl Signal {
         }
     }
 
-    /// Create a stop buy order (breakout entry) — enter long when price breaks above
+    /// Create a stop buy order (breakout entry), enter long when price breaks above
     /// `stop_price`.
     ///
     /// Fills on the first subsequent bar where `candle.high ≥ stop_price`.  Fill
@@ -681,7 +681,7 @@ impl Signal {
         }
     }
 
-    /// Create a limit sell order — enter short when price rallies to `limit_price`.
+    /// Create a limit sell order, enter short when price rallies to `limit_price`.
     ///
     /// Fills on the first subsequent bar where `candle.high ≥ limit_price`.  Fill
     /// price is `limit_price`, or the bar's open if a gap-up open is already at or
@@ -714,7 +714,7 @@ impl Signal {
         }
     }
 
-    /// Create a stop sell order (breakdown entry) — enter short when price breaks
+    /// Create a stop sell order (breakdown entry), enter short when price breaks
     /// below `stop_price`.
     ///
     /// Fills on the first subsequent bar where `candle.low ≤ stop_price`.  Fill
@@ -748,7 +748,7 @@ impl Signal {
         }
     }
 
-    /// Create a stop-limit buy order — triggered by a breakout above `stop_price`
+    /// Create a stop-limit buy order, triggered by a breakout above `stop_price`
     /// but capped at `limit_price`.
     ///
     /// Fills when `candle.high ≥ stop_price` and the computed trigger price
@@ -973,7 +973,7 @@ mod tests {
             Some(98.0)
         );
 
-        // Gap-down: open already below limit — fill at open
+        // Gap-down: open already below limit, fill at open
         let candle = make_candle(96.0, 99.0, 95.0, 98.0);
         assert_eq!(
             OrderType::BuyLimit { limit_price: 98.0 }.try_fill(&candle),
@@ -998,7 +998,7 @@ mod tests {
             Some(110.0)
         );
 
-        // Gap-up: open already above stop — fill at open
+        // Gap-up: open already above stop, fill at open
         let candle = make_candle(112.0, 115.0, 110.0, 113.0);
         assert_eq!(
             OrderType::BuyStop { stop_price: 110.0 }.try_fill(&candle),
@@ -1023,7 +1023,7 @@ mod tests {
             Some(108.0)
         );
 
-        // Gap-up: open above limit — fill at open
+        // Gap-up: open above limit: fill at open
         let candle = make_candle(110.0, 112.0, 108.0, 111.0);
         assert_eq!(
             OrderType::SellLimit { limit_price: 108.0 }.try_fill(&candle),
@@ -1048,7 +1048,7 @@ mod tests {
             Some(100.0)
         );
 
-        // Gap-down: open below stop — fill at open
+        // Gap-down: open below stop: fill at open
         let candle = make_candle(98.0, 102.0, 96.0, 99.0);
         assert_eq!(
             OrderType::SellStop { stop_price: 100.0 }.try_fill(&candle),
@@ -1077,7 +1077,7 @@ mod tests {
             Some(110.0) // trigger fill at stop (< limit)
         );
 
-        // Gap-up above limit — cannot fill
+        // Gap-up above limit: cannot fill
         let candle = make_candle(114.0, 116.0, 112.0, 115.0);
         assert!(
             OrderType::BuyStopLimit {

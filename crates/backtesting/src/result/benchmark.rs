@@ -25,14 +25,14 @@ pub struct BenchmarkMetrics {
     /// # Accuracy Caveat
     ///
     /// Annualisation uses `aligned_bars / bars_per_year` to estimate elapsed
-    /// years.  If the strategy and benchmark candles have **different sampling
-    /// frequencies** (e.g., daily strategy vs. weekly benchmark), the aligned
+    /// years.  If the strategy and benchmark candles have different sampling
+    /// frequencies (e.g., daily strategy vs. weekly benchmark), the aligned
     /// subset contains far fewer bars than the full backtest period and the
-    /// per-year estimate will be wrong — both `strategy_ann` and `benchmark_ann`
+    /// per-year estimate will be wrong, both `strategy_ann` and `benchmark_ann`
     /// are inflated by the same factor, but the risk-free rate is always the
     /// true annual rate, making alpha unreliable.
     ///
-    /// For accurate alpha, supply benchmark candles with the **same interval**
+    /// For accurate alpha, supply benchmark candles with the same interval
     /// as the strategy candles.
     ///
     /// `None` when `beta` is `None`.

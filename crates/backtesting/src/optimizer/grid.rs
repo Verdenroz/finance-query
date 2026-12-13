@@ -56,7 +56,7 @@ use super::{
 ///
 /// # Overfitting Warning
 ///
-/// Results are **in-sample only**. Follow up with [`WalkForwardConfig`] or a
+/// Results are in-sample only. Follow up with [`WalkForwardConfig`] or a
 /// held-out test window to obtain an unbiased out-of-sample estimate.
 ///
 /// [`BayesianSearch`]: super::BayesianSearch
@@ -133,7 +133,7 @@ impl GridSearch {
             results,
             best,
             skipped_errors,
-            // GridSearch runs all combinations in parallel — no sequential ordering,
+            // GridSearch runs all combinations in parallel, no sequential ordering,
             // so the convergence curve is meaningless and left empty.
             convergence_curve: vec![],
             n_evaluations,

@@ -87,7 +87,7 @@ pub struct WalkForwardReport {
     pub windows: Vec<WindowResult>,
     /// Aggregate performance metrics computed from the concatenated OOS equity curves
     pub aggregate_metrics: PerformanceMetrics,
-    /// Fraction of OOS windows that were profitable (0.0 – 1.0)
+    /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,
     /// Full grid-search optimisation reports, one per window
     pub optimization_reports: Vec<OptimizationReport>,
@@ -158,7 +158,7 @@ impl WalkForwardConfig {
     ///
     /// Returns an error if there is not enough data for at least one complete
     /// window pair, or if the grid search or the out-of-sample simulation
-    /// fails on any window (fail-fast — a partial result is never returned).
+    /// fails on any window (fail-fast, a partial result is never returned).
     pub fn run<S, F>(
         &self,
         symbol: &str,

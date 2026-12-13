@@ -111,7 +111,7 @@ impl BoxedCondition {
 /// An optional regime filter can be set at any point in the chain via
 /// [`.regime_filter()`](StrategyBuilder::regime_filter). When set, the filter
 /// is evaluated on every bar; if it returns `false`, all entry signals are
-/// suppressed. Exit signals are **never** blocked by the regime filter.
+/// suppressed. Exit signals are never blocked by the regime filter.
 pub struct StrategyBuilder<E = (), X = ()> {
     name: String,
     entry_condition: E,
@@ -192,7 +192,7 @@ impl<E, X> StrategyBuilder<E, X> {
     /// Set a market regime filter.
     ///
     /// When set, entry signals (long and short) are suppressed on any bar
-    /// where the filter evaluates to `false`. Exit signals are **never**
+    /// where the filter evaluates to `false`. Exit signals are never
     /// blocked by the regime filter, ensuring open positions can always be
     /// closed regardless of market conditions.
     ///
@@ -350,7 +350,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             reqs.extend(rf.htf_requirements().iter().cloned());
         }
 
-        // Deduplicate by htf_key — same stretched array cannot be stored twice
+        // Deduplicate by htf_key: same stretched array cannot be stored twice
         let mut seen = HashSet::new();
         reqs.retain(|spec| seen.insert(spec.htf_key.clone()));
         reqs
@@ -405,7 +405,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
     }
 
     fn warmup_period(&self) -> usize {
-        // Explicit override wins — use it directly.
+        // Explicit override wins: use it directly.
         if let Some(n) = self.warmup_override {
             return n;
         }
