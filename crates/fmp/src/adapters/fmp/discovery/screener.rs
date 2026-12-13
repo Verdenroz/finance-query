@@ -134,35 +134,35 @@ fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
             q.push((k, v.to_string()));
         }
     };
-    num("marketCapMoreThan", filters.market_cap_min);
-    num("marketCapLowerThan", filters.market_cap_max);
-    num("priceMoreThan", filters.price_min);
-    num("priceLowerThan", filters.price_max);
-    num("volumeMoreThan", filters.volume_min);
-    num("betaMoreThan", filters.beta_min);
-    num("betaLowerThan", filters.beta_max);
-    if let Some(sector) = filters.sector {
+    num("marketCapMoreThan", filters.get_market_cap_min());
+    num("marketCapLowerThan", filters.get_market_cap_max());
+    num("priceMoreThan", filters.get_price_min());
+    num("priceLowerThan", filters.get_price_max());
+    num("volumeMoreThan", filters.get_volume_min());
+    num("betaMoreThan", filters.get_beta_min());
+    num("betaLowerThan", filters.get_beta_max());
+    if let Some(sector) = filters.get_sector() {
         q.push(("sector", sector.display_name().to_string()));
     }
     for (k, v) in [
-        ("industry", &filters.industry),
-        ("exchange", &filters.exchange),
-        ("country", &filters.country),
+        ("industry", filters.get_industry()),
+        ("exchange", filters.get_exchange()),
+        ("country", filters.get_country()),
     ] {
         if let Some(v) = v {
-            q.push((k, v.clone()));
+            q.push((k, v.to_string()));
         }
     }
-    if let Some(v) = filters.actively_trading {
+    if let Some(v) = filters.get_actively_trading() {
         q.push(("isActivelyTrading", v.to_string()));
     }
-    if let Some(v) = filters.is_etf {
+    if let Some(v) = filters.get_is_etf() {
         q.push(("isEtf", v.to_string()));
     }
-    if let Some(v) = filters.is_fund {
+    if let Some(v) = filters.get_is_fund() {
         q.push(("isFund", v.to_string()));
     }
-    if let Some(v) = filters.limit {
+    if let Some(v) = filters.get_limit() {
         q.push(("limit", v.to_string()));
     }
     q
@@ -171,12 +171,12 @@ fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
 /// Run a screener query and return provider-neutral matches.
 pub async fn fetch_screener_response(
     filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
-) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
-    use finance_query_base::models::discovery::reference::ScreenMatch;
+) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
+    use finance_query_base::models::discovery::reference::{ScreenMatch, ScreenResults};
     let owned = screener_query(filters);
     let params: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let results = stock_screener(&params).await?;
-    Ok(results
+    let rows = results
         .into_iter()
         .filter_map(|r| {
             Some(init!(ScreenMatch {
@@ -195,7 +195,12 @@ pub async fn fetch_screener_response(
                 is_fund: r.is_fund,
             }))
         })
-        .collect())
+        .collect();
+    Ok(init!(ScreenResults {
+        rows,
+        total: None,
+        offset: 0,
+    }))
 }
 
 #[cfg(test)]

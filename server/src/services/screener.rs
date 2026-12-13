@@ -85,7 +85,7 @@ async fn run<F: CustomScreenerField>(cache: &Cache, query: Value) -> ServiceResu
             cache::ttl::MOVERS,
             cache::is_market_open(),
             || async move {
-                let page = finance::custom_screener(query).await?;
+                let page = finance::custom_screener(&query).await?;
                 serde_json::to_value(page).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -111,6 +111,6 @@ pub fn screener_fields(quote_type: Option<&str>) -> ServiceResult {
     Ok(serde_json::json!({
         "quoteType": kind.as_str(),
         "fields": ScreenerFieldInfo::all(kind),
-        "maxSize": ScreenerQuery::<EquityField>::MAX_SIZE,
+        "maxSize": ScreenerQuery::<EquityField>::MAX_COUNT,
     }))
 }

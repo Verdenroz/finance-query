@@ -331,14 +331,14 @@ use finance_query::{Screener, ScreenerOptions, finance};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top gainers
-    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?).await?;
 
     // Most actives
-    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)?).await?;
     println!("Fetched {} most actives", actives.quotes.len());
 
     // Day losers
-    let losers = finance::screener(Screener::DayLosers, &ScreenerOptions::new().count(25)).await?;
+    let losers = finance::screener(Screener::DayLosers, &ScreenerOptions::new().count(25)?).await?;
     println!("Fetched {} day losers", losers.quotes.len());
 
     // Process results
@@ -397,14 +397,14 @@ use finance_query::{
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Find US large-cap tech stocks
     let query = EquityScreenerQuery::new()
-        .size(50)?
+        .count(50)?
         .sort_by(EquityField::MarketCap, SortOrder::Descending)
         .filter(EquityRegion.is(Region::UnitedStates))
         .filter(EquitySector.is(Sector::Technology))
         .filter(EquityField::MarketCap.gt(10_000_000_000.0))
         .filter(EquityField::AvgVolume3M.gt(1_000_000.0));
 
-    let results = finance::custom_screener(query).await?;
+    let results = finance::custom_screener(&query).await?;
     println!("Found {} stocks", results.rows.len());
     Ok(())
 }
