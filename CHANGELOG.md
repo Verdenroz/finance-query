@@ -534,6 +534,11 @@ while let Some(price) = stream.next().await {
   dropped connection or a server close frame that reconnects, an
   undecodable frame, a news source that fails to load and any other failed
   poll are logged and not yielded (#1040, #1049).
+  One error does not end the stream: a consumer that falls more than the
+  channel capacity behind gets `Stream { kind: Lagged }` in place of the
+  updates it missed, where 3.x skipped them silently. A loop that returns
+  on every `Err` stops there, so match `StreamErrorKind::Lagged` and
+  continue when a gap is acceptable (#1052).
   `AlertExt` and `StreamBatchExt` take streams of `Result` items.
 - `OptionsChainStream::add` and `remove` are `add_underlyings` and
   `remove_underlyings`. `Tickers::remove_symbols` is no longer `async`;
@@ -836,6 +841,9 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   `Option<f64>`. `None` means unbounded upward, such as a positive return
   with no volatility, so rankings and the optimizer place it first
   (#1048).
+- `BenchmarkMetrics.tracking_error` is `Option<f64>`, and `None` (`null`
+  in JSON) where it was `0.0` because fewer than 2 bars aligned with the
+  benchmark (#1051).
 - Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
   (#1042):
 
