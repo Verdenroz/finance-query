@@ -259,4 +259,4 @@ has no natural benchmark to compare against.
 
 Crypto news is market-wide, not tied to a coin, so it lives on the market handle:
 `providers.market().crypto_news(limit)` returns up to `limit` articles as `News`.
-It routes through `Capability::CRYPTO` and is served by FMP.
+It routes through `Capability::CRYPTO` and is served by FMP or GDELT.
