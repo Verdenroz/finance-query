@@ -267,7 +267,7 @@ export interface GetBatchIndicatorsIterOptions extends GetBatchIndicatorsOptions
 
 /** Query parameters for {@link Client.getBatchOptions}. */
 export interface GetBatchOptionsOptions {
-  /** Expiration date (Unix timestamp, optional) */
+  /** Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on */
   date?: number;
   /** Comma-separated list of fields to include in response */
   fields?: string;
@@ -807,7 +807,7 @@ export interface GetNewsIterOptions extends GetNewsOptions {
 
 /** Query parameters for {@link Client.getOptions}. */
 export interface GetOptionsOptions {
-  /** Optional expiration date (Unix timestamp) */
+  /** Optional expiration (Unix timestamp), read as the UTC calendar day it falls on */
   date?: number;
   /** Comma-separated list of fields to include in response */
   fields?: string;
@@ -1948,15 +1948,15 @@ export class Client {
   }
 
   /** Get earnings transcript */
-  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.GqlTranscript> {
-    return this.transport.request<models.GqlTranscript>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
+  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.GqlEarningsTranscript> {
+    return this.transport.request<models.GqlEarningsTranscript>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
       query: queryOf(options),
     });
   }
 
   /** Get all earnings transcripts */
-  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.GqlTranscriptWithMeta[]> {
-    return this.transport.request<models.GqlTranscriptWithMeta[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
+  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.GqlEarningsTranscript[]> {
+    return this.transport.request<models.GqlEarningsTranscript[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
       query: queryOf(options),
     });
   }

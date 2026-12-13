@@ -1767,13 +1767,13 @@ class Client:
         lang: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlTranscript:
+    ) -> models.GqlEarningsTranscript:
         """Get earnings transcript"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlTranscript,
+            into=models.GqlEarningsTranscript,
         )
 
     def get_transcripts(
@@ -1782,13 +1782,13 @@ class Client:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlTranscriptWithMeta]:
+    ) -> list[models.GqlEarningsTranscript]:
         """Get all earnings transcripts"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlTranscriptWithMeta],
+            into=list[models.GqlEarningsTranscript],
         )
 
     def get_treasury_auctions(
@@ -3601,13 +3601,13 @@ class AsyncClient:
         lang: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlTranscript:
+    ) -> models.GqlEarningsTranscript:
         """Get earnings transcript"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlTranscript,
+            into=models.GqlEarningsTranscript,
         )
 
     async def get_transcripts(
@@ -3616,13 +3616,13 @@ class AsyncClient:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlTranscriptWithMeta]:
+    ) -> list[models.GqlEarningsTranscript]:
         """Get all earnings transcripts"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlTranscriptWithMeta],
+            into=list[models.GqlEarningsTranscript],
         )
 
     async def get_treasury_auctions(
