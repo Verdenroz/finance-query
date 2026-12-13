@@ -312,8 +312,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "machine learning",
         &FilingSearchFilters::default()
             .forms(["10-K"])
-            .from("2024-01-01")
-            .to("2024-12-31"),
+            .from("2024-01-01".parse()?)
+            .to("2024-12-31".parse()?),
     ).await?;
     Ok(())
 }
@@ -356,7 +356,7 @@ let sec = providers.filings("AAPL");
 // Scoped to AAPL: the handle's symbol is resolved to a CIK filter.
 let hits = sec.search(
     "artificial intelligence",
-    &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
+    &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01".parse()?),
 ).await?;
 
 // Across every filer.
@@ -484,7 +484,7 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
     println!("\nSearching for 'artificial intelligence' mentions...");
     let search_results = edgar::search(
         "artificial intelligence",
-        &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01"),
+        &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
     ).await?;
 
     if let Some(hits) = &search_results.hits {

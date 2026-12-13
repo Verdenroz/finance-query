@@ -4,7 +4,9 @@ use crate::error::Result;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
 use crate::tickers::SymbolError;
+use chrono::NaiveDate;
 use finance_query_base::support::cache::{CacheEntry, filter_by_range};
+use finance_query_base::support::common::dates::epoch_day_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -235,16 +237,17 @@ impl Tickers {
 
         let options_map = options_resp.map(|r| r.options).unwrap_or_default();
 
-        let mut extra_dates: Vec<i64> = options_map
+        let mut extra_dates: Vec<NaiveDate> = options_map
             .values()
             .flat_map(|o| crate::models::calendar::uncounted_monthly_expirations(o, window))
+            .filter_map(epoch_day_of)
             .collect();
         extra_dates.sort_unstable();
         extra_dates.dedup();
         let mut extra_chains: HashMap<String, Vec<crate::models::options::Options>> =
             HashMap::new();
-        for ts in extra_dates {
-            if let Ok(resp) = self.options(Some(ts)).await {
+        for day in extra_dates {
+            if let Ok(resp) = self.options(Some(day)).await {
                 for (sym, opts) in resp.options {
                     extra_chains.entry(sym).or_default().push(opts);
                 }

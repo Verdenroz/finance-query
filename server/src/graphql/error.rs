@@ -1,6 +1,7 @@
 //! GraphQL error mapping from library errors.
 
 use async_graphql::{Error, ErrorExtensions};
+use chrono::NaiveDate;
 use finance_query::FinanceError;
 use finance_query::backtesting::BacktestError;
 
@@ -23,6 +24,20 @@ pub fn bad_request(message: impl Into<String>) -> Error {
         e.set("code", "BAD_REQUEST");
         e.set("status", 400);
     })
+}
+
+/// Parse a `YYYY-MM-DD` argument, rejecting anything else as a bad request.
+pub fn parse_date(arg_name: &str, value: &str) -> Result<NaiveDate, Error> {
+    value
+        .parse()
+        .map_err(|_| bad_request(format!("`{arg_name}` must be a YYYY-MM-DD date")))
+}
+
+/// Read an epoch-seconds argument as the UTC calendar day it falls on.
+pub fn epoch_date(arg_name: &str, seconds: i64) -> Result<NaiveDate, Error> {
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .map(|instant| instant.date_naive())
+        .ok_or_else(|| bad_request(format!("`{arg_name}` is not a valid epoch timestamp")))
 }
 
 /// A failure inside the server rather than in the request.
@@ -157,6 +172,19 @@ mod tests {
         assert_eq!(
             gql_status(&bad_request("Invalid sector: 'x'")),
             Some(async_graphql::Value::from(400))
+        );
+    }
+
+    #[test]
+    fn malformed_dates_are_a_400() {
+        assert!(parse_date("asOf", "2024-01-15").is_ok());
+        for value in ["", "2024-02-30", "15/01/2024"] {
+            let err = parse_date("asOf", value).unwrap_err();
+            assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+        }
+        assert_eq!(
+            epoch_date("date", 1_735_689_600).unwrap().to_string(),
+            "2025-01-01"
         );
     }
 

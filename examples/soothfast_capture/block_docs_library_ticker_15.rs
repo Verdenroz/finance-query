@@ -37,12 +37,11 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get options for a specific expiration date
-    let exp_dates = options.expiration_dates();
-    if exp_dates.len() > 1 {
-        let options_dated = ticker.options(Some(exp_dates[1])).await?;
+    if let Some(date) = ticker.nearest_expiration().await? {
+        let options_dated = ticker.options(Some(date)).await?;
         println!(
             "\nExpiration {}: {} calls, {} puts",
-            exp_dates[1],
+            date,
             options_dated.calls().len(),
             options_dated.puts().len()
         );

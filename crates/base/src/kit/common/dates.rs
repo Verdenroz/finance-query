@@ -20,6 +20,16 @@ pub fn parse_date(value: &str) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year, number(&bytes[5..7])?, number(&bytes[8..10])?)
 }
 
+/// Epoch seconds of `date` at UTC midnight.
+pub fn midnight_epoch(date: NaiveDate) -> i64 {
+    date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()
+}
+
+/// The UTC calendar day that `seconds` since the epoch falls on.
+pub fn epoch_day_of(seconds: i64) -> Option<NaiveDate> {
+    chrono::DateTime::from_timestamp(seconds, 0).map(|instant| instant.date_naive())
+}
+
 struct LenientDate;
 
 impl<'de> Visitor<'de> for LenientDate {
@@ -120,14 +130,13 @@ pub mod epoch_day {
 
     /// Writes the date as the epoch seconds of its UTC midnight.
     pub fn serialize<S: Serializer>(date: &NaiveDate, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_i64(date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp())
+        serializer.serialize_i64(super::midnight_epoch(*date))
     }
 
     /// Reads epoch seconds as the UTC calendar day they fall on.
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveDate, D::Error> {
         let seconds = i64::deserialize(deserializer)?;
-        chrono::DateTime::from_timestamp(seconds, 0)
-            .map(|instant| instant.date_naive())
+        super::epoch_day_of(seconds)
             .ok_or_else(|| serde::de::Error::custom("epoch seconds out of range"))
     }
 }

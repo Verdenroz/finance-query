@@ -86,12 +86,13 @@ pub(crate) async fn fetch_stock_listings_page(
     }
     let client = build_client()?;
     let active = request.active.to_string();
+    let as_of = request.date.to_string();
     let limit = request.limit.to_string();
     let mut params = vec![
         ("market", "stocks"),
         ("locale", request.locale.as_str()),
         ("active", active.as_str()),
-        ("date", request.date.as_str()),
+        ("date", as_of.as_str()),
         ("limit", limit.as_str()),
         ("sort", "ticker"),
         ("order", "asc"),
@@ -117,8 +118,10 @@ pub(crate) async fn fetch_stock_listings_page(
     }))
 }
 
-pub(crate) async fn fetch_symbol_details_at(symbol: &str, as_of: &str) -> Result<SymbolDetails> {
-    date(as_of)?;
+pub(crate) async fn fetch_symbol_details_at(
+    symbol: &str,
+    as_of: chrono::NaiveDate,
+) -> Result<SymbolDetails> {
     if symbol.is_empty() || symbol == "." || symbol == ".." {
         return Err(FinanceError::invalid_parameter(
             "symbol",
@@ -131,7 +134,12 @@ pub(crate) async fn fetch_symbol_details_at(symbol: &str, as_of: &str) -> Result
         finance_query_base::support::common::encode_path_segment(symbol)
     );
     let (body, _): (TickerDetailsResponseDTO, _) = client
-        .page(&path, &[("date", as_of)], PathRule::Exact, None)
+        .page(
+            &path,
+            &[("date", as_of.to_string().as_str())],
+            PathRule::Exact,
+            None,
+        )
         .await?;
     if !body
         .results

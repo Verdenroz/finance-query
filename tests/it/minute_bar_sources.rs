@@ -48,8 +48,8 @@ async fn fmp_minute_pages_walk_weekday_windows_in_new_york_time() {
         .await;
     let request = StockBarsRequest::new(
         "AAPL",
-        "2025-06-02",
-        "2025-06-06",
+        crate::day("2025-06-02"),
+        crate::day("2025-06-06"),
         Interval::OneMinute,
         PriceAdjustment::SplitAdjusted,
     )
@@ -84,8 +84,8 @@ async fn fmp_daily_pages_are_stamped_at_new_york_midnight() {
         .await;
     let request = StockBarsRequest::new(
         "AAPL",
-        "2025-01-02",
-        "2025-01-03",
+        crate::day("2025-01-02"),
+        crate::day("2025-01-03"),
         Interval::OneDay,
         PriceAdjustment::SplitAdjusted,
     )
@@ -115,8 +115,8 @@ async fn fmp_refuses_unadjusted_bars_and_rows_outside_the_window() {
     let market = providers(&server, Provider::Fmp).await.market();
     let unadjusted = StockBarsRequest::new(
         "AAPL",
-        "2025-06-02",
-        "2025-06-04",
+        crate::day("2025-06-02"),
+        crate::day("2025-06-04"),
         Interval::OneMinute,
         PriceAdjustment::Unadjusted,
     )
@@ -127,8 +127,8 @@ async fn fmp_refuses_unadjusted_bars_and_rows_outside_the_window() {
     ));
     let adjusted = StockBarsRequest::new(
         "AAPL",
-        "2025-06-02",
-        "2025-06-04",
+        crate::day("2025-06-02"),
+        crate::day("2025-06-04"),
         Interval::OneMinute,
         PriceAdjustment::SplitAdjusted,
     )
@@ -181,8 +181,8 @@ async fn massive_plan_window_refusals_are_not_bad_keys() {
         .await;
     let request = StockBarsRequest::new(
         "AAPL",
-        "2010-06-01",
-        "2010-06-01",
+        crate::day("2010-06-01"),
+        crate::day("2010-06-01"),
         Interval::OneMinute,
         PriceAdjustment::SplitAdjusted,
     )

@@ -331,13 +331,13 @@ impl EdgarClient {
     /// # Example
     ///
     /// ```no_run
-    /// use finance_query::{edgar, FilingSearchFilters};
+    /// use finance_query::{edgar, FilingSearchFilters, NaiveDate};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// edgar::init("user@example.com")?;
     /// let results = edgar::search(
     ///     "artificial intelligence",
-    ///     &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01").limit(100),
+    ///     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).limit(100),
     /// ).await?;
     /// if let Some(hits_container) = &results.hits {
     ///     for hit in &hits_container.hits {
@@ -362,8 +362,8 @@ impl EdgarClient {
             [
                 filters.forms.as_ref().map(|f| ("forms", f.join(","))),
                 has_date_filter.then(|| ("dateRange", "custom".to_string())),
-                filters.start_date.as_ref().map(|s| ("startdt", s.clone())),
-                filters.end_date.as_ref().map(|e| ("enddt", e.clone())),
+                filters.start_date.map(|s| ("startdt", s.to_string())),
+                filters.end_date.map(|e| ("enddt", e.to_string())),
                 filters.offset.map(|f| ("from", f.to_string())),
                 filters.limit.map(|s| ("size", s.to_string())),
                 filters.cik.as_ref().map(|c| ("ciks", c.clone())),

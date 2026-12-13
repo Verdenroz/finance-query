@@ -186,8 +186,7 @@ pub(crate) async fn fetch_stock_bars_page(
             "FMP serves only split-adjusted stock bars",
         ));
     }
-    let from = parse_day(&request.from)?;
-    let to = parse_day(&request.to)?;
+    let (from, to) = (request.from, request.to);
     let ascending = request.sort == SortOrder::Ascending;
     let edge = match cursor {
         Some(cursor) => {
