@@ -412,6 +412,59 @@ let vintage = gdp.as_of("2020-06-30".parse()?).await?;
   `EconomicProvider::fetch_economic_series_as_of`. `chart_range` still
   takes epoch seconds.
 
+- Date fields on the models are `NaiveDate`, `Option<NaiveDate>` where a
+  provider can leave the date out, and DataFrame date columns as before.
+  JSON is unchanged: a date still serializes as `YYYY-MM-DD`, and an
+  option expiration as UTC-midnight epoch seconds. An optional date that a
+  provider sends blank or malformed reads as `None`; it used to pass
+  through as text (#1063, #1064):
+
+| Area | Fields |
+|---|---|
+| Options | `Options.expiration_dates` and `expiration_dates()` are `Vec<NaiveDate>`; `OptionContract.expiration`, `OptionChain.expiration_date`, `Options::loaded_expiration()`, `OptionContractUpdate.expiration` and `PriceUpdate.expiration` are `Option<NaiveDate>`; `Options::from_contracts` takes `Vec<NaiveDate>` |
+| Economic and futures | `MacroObservation.date`, `TreasuryYield.date`, the treasury auction dates, `CotObservation.report_date`, `SeriesUpdate.date`; `EconomicSeriesMatch.observation_start` and `observation_end`, `FuturesQuote.expiration_date` |
+| Filings | `EdgarFiling.filing_date` and `report_date`, `FactUnit.start`, `end` and `filed`, `FilingSearchHit.filed_date` and `period_ending`, `EdgarSearchSource.file_date` and `period_ending`, `ProviderFiling.filing_date`, `FilingSection.filing_date`, `RiskFactor.filing_date`, `FailToDeliver.date`, `CongressionalTrade.transaction_date` and `disclosure_date`, the `ExecutiveCompensation`, `EmployeeCount` and `InstitutionalHolding` dates; `EdgarFilingRecent.filing_date` and `report_date` are `Vec<Option<NaiveDate>>`, index-aligned with `accession_number` |
+| Fundamentals and corporate | `AnalystEstimate.date`, `AnalystRecommendation.date`, `GradingHistory.date`, `EarningsSurprise.date`, `CompanyProfile.ipo_date`, `EtfProfile.inception_date`, `ShortInterest.settlement_date`, `ShortVolume.date`, `ShareFloat.date`, `InsiderTrade.filing_date` and `transaction_date`, `EarningsTrendPeriod.end_date`, `SecFiling.date` |
+| Indices and market | `IndexConstituent.date_first_added`, `IndexConstituentChange.date`, `SectorPerformanceHistory.date`, `SectorPe.date`, `IndustryPe.date` |
+| Calendar | `CalendarEvent.date`, `IpoCalendarEntry.ipo_date`, `EarningsCalendarEntry.report_date` and `fiscal_date_ending`, and the dates inside `CalendarDetail::Earnings` and `CalendarDetail::Dividend` |
+| Discovery and search | `StockListing.list_date`, `TickerChange.date`, `SymbolMatch.ipo_date` and `delisted_date`, `SymbolDetails.list_date`, `SearchQuote.name_change_date` |
+
+```rust
+// 3.4
+let date: Option<&str> = surprise.date.as_deref();
+let expiry: i64 = options.expiration_dates()[0];
+let chain = ticker.options(Some(expiry)).await?;
+
+// 4.0
+let date: Option<NaiveDate> = surprise.date;
+let expiry: NaiveDate = options.expiration_dates()[0];
+let chain = ticker.options(Some(expiry)).await?;
+```
+
+  A value that can be either a date or a date-time stays a string:
+  `MarketCalendarEntry.date`, `PressRelease.date` and `ReleaseDate.date`.
+  So do period and quarter labels and timestamps such as
+  `StockListing.delisted_utc`.
+- `OptionChain.expiration_date` is `None`, JSON `null`, for contracts a
+  provider did not date. It was `0`. An Alpha Vantage contract with an
+  unparseable expiration carries `None` where it carried the epoch
+  (#1063).
+- `StockBar.timestamp_ms`, in milliseconds, is `timestamp`, in epoch
+  seconds like every other bar. The JSON key `timestampMs` and the frame
+  column follow (#1063).
+- A required date that a provider sends malformed is now a
+  response-structure error where it passed through as text: FRED and
+  FiscalData series observations, World Bank series (a label such as
+  `FY2023` included), Massive and Alpha Vantage economic series, CFTC
+  `report_date` and FINRA `tradeReportDate`. Rows that were skipped for a
+  missing date are still skipped (#1063).
+- `MarketCalendar::fetch`, `earnings`, `ipos`, `dividends`, `splits` and
+  `economic` take `NaiveDate` for `from` and `to`, and a `to` before
+  `from` is `InvalidParameter`. A custom provider's
+  `CalendarProvider::fetch_market_calendar` takes
+  `range: Option<(NaiveDate, NaiveDate)>` in place of two strings; `None`
+  is what `holidays()` and `market_status()` pass (#1064).
+
 **Screeners**
 
 - `finance::custom_screener` takes a typed `&ScreenerQuery` and returns
@@ -1233,6 +1286,11 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   the argument was not given. The options `date` stays epoch seconds and is
   read as the UTC day it falls on. Argument names and types are unchanged
   (#1061).
+- EDGAR `filingDate` and `reportDate` are nullable in GraphQL and are
+  `null` in REST and MCP output where they were `""`. EDGAR leaves the
+  report date blank for many form types (#1063).
+- `from` and `to` on the market calendar that are not dates are a 400. A
+  blank value keeps its default (#1064).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->

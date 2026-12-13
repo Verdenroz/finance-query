@@ -200,6 +200,11 @@ read the renamed fields must update; none are aliased.
   timestamps. A blank value still means the argument was not given. The
   options `date` stays epoch seconds and is read as the UTC day it falls
   on (#1061).
+- EDGAR `filingDate` and `reportDate` are nullable in GraphQL and are
+  `null` in REST output where they were `""`. EDGAR leaves the report
+  date blank for many form types (#1063).
+- `from` and `to` on the market calendar that are not dates are a 400. A
+  blank value keeps its default (#1064).
 
 ### Fixed
 

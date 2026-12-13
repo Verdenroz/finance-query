@@ -110,6 +110,10 @@ tool set and tool names are unchanged.
   `get_edgar_search` with such a `start_date` or `end_date`, return an
   invalid-params error where the value used to go to the provider. The
   `get_options` `expiration` is read as the UTC day it falls on (#1061).
+- `get_edgar_submissions` returns `null` for a filing's `filingDate` or
+  `reportDate` where it returned `""` (#1063).
+- `get_market_calendar` with a `from` or `to` that is not a date returns
+  an invalid-params error (#1064).
 
 ### Fixed
 
