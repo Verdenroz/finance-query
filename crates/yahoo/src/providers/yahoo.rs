@@ -298,7 +298,7 @@ impl FundamentalsProvider for YahooProvider {
     }
 
     /// Derived from `upgradeDowngradeHistory`, the same module
-    /// `Ticker::grading_history()` surfaces.
+    /// `Ticker::upgrade_downgrade_history()` surfaces.
     async fn fetch_grading_actions(
         &self,
         symbol: &str,

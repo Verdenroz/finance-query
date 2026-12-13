@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(quote.high_24h, Some(63712.1));
         assert_eq!(quote.low_24h, Some(62759.3));
         // Change is against today's open — the only reference Kraken publishes.
-        assert_eq!(quote.change_24h, Some(63243.8 - 63500.0));
+        assert_eq!(quote.change, Some(63243.8 - 63500.0));
         assert_eq!(quote.market_cap, None);
     }
 

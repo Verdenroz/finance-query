@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
+use finance_query_base::init;
 use finance_query_base::models::chart::events::{ChartEvents, DividendEvent, SplitEvent};
 
 use super::super::build_client;
@@ -80,10 +81,10 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
             let date = parse_date(&d.pay_date)?;
             Some((
                 date.to_string(),
-                DividendEvent {
+                init!(DividendEvent {
                     amount: d.cash_amount.unwrap_or(0.0),
                     date,
-                },
+                }),
             ))
         })
         .collect();
@@ -97,12 +98,12 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
             let denominator = s.split_from.unwrap_or(1.0);
             Some((
                 date.to_string(),
-                SplitEvent {
+                init!(SplitEvent {
                     date,
                     numerator,
                     denominator,
                     split_ratio: format!("{}:{}", numerator, denominator),
-                },
+                }),
             ))
         })
         .collect();

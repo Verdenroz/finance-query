@@ -159,7 +159,7 @@ The `Quote` struct aggregates data from multiple `quote modules` into a single s
 
 - `Raw` returns numeric fields as plain numbers (e.g., `Option<f64>`).
 - `Pretty` returns formatted strings (e.g., `Option<String>` like `"1.2M"`).
-- `Both` returns the raw + formatted pair (the default type parameter, so a bare `Quote` is `Quote<Both>`, and what sub-module accessors like `financial_data()` or `key_stats()` return).
+- `Both` returns the raw + formatted pair (the default type parameter, so a bare `Quote` is `Quote<Both>`, and what sub-module accessors like `financial_data()` or `default_key_statistics()` return).
 
 ```rust capture-output
 #[tokio::main]
@@ -224,7 +224,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get EPS from DefaultKeyStatistics (not FinancialData)
-    if let Some(stats) = ticker.key_stats().await? {
+    if let Some(stats) = ticker.default_key_statistics().await? {
         let eps = stats
             .trailing_eps
             .as_ref()
@@ -266,7 +266,7 @@ Available quote modules:
 | `.price()` | `Price` | Current price, market state, currency |
 | `.summary_detail()` | `SummaryDetail` | Market cap, P/E, dividend, 52-week range |
 | `.financial_data()` | `FinancialData` | Revenue, margins, EPS, cash flow |
-| `.key_stats()` | `DefaultKeyStatistics` | Extended statistics (beta, shares outstanding, etc.) |
+| `.default_key_statistics()` | `DefaultKeyStatistics` | Extended statistics (beta, shares outstanding, etc.) |
 | `.asset_profile()` | `AssetProfile` | Company info (sector, industry, description, officers) |
 | `.calendar_events()` | `CalendarEvents` | Upcoming earnings, dividends, splits |
 | `.earnings()` | `Earnings` | Historical and forecasted earnings |
@@ -277,12 +277,12 @@ Available quote modules:
 | `.insider_transactions()` | `InsiderTransactions` | Recent insider trading activity |
 | `.institution_ownership()` | `InstitutionOwnership` | Institutional holders |
 | `.fund_ownership()` | `FundOwnership` | Mutual fund holders |
-| `.major_holders()` | `MajorHoldersBreakdown` | Ownership percentages |
-| `.share_purchase_activity()` | `NetSharePurchaseActivity` | Insider net purchase activity |
+| `.major_holders_breakdown()` | `MajorHoldersBreakdown` | Ownership percentages |
+| `.net_share_purchase_activity()` | `NetSharePurchaseActivity` | Insider net purchase activity |
 | `.quote_type()` | `QuoteTypeData` | Asset type, exchange, timezone |
 | `.summary_profile()` | `SummaryProfile` | Company summary (address, employees, etc.) |
 | `.sec_filings()` | `SecFilings` | Recent SEC filings |
-| `.grading_history()` | `UpgradeDowngradeHistory` | Analyst upgrade/downgrade history |
+| `.upgrade_downgrade_history()` | `UpgradeDowngradeHistory` | Analyst upgrade/downgrade history |
 
 All methods return `Result<Option<T>>`. The `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings).
 
@@ -1693,7 +1693,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // All subsequent module accesses -> 0 API calls (same Ticker instance)
     let financial_data = ticker.financial_data().await?; // no network
     let profile = ticker.asset_profile().await?; // no network
-    let stats = ticker.key_stats().await?; // no network
+    let stats = ticker.default_key_statistics().await?; // no network
 
     println!(
         "price={} financial_data={} asset_profile={} key_stats={}",

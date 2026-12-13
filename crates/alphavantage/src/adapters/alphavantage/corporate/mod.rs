@@ -234,7 +234,7 @@ pub async fn fetch_news_response(
                 title: a.title,
                 link: a.url,
                 source: a.source,
-                img: String::new(),
+                image: String::new(),
                 published_at: finance_query_base::models::corporate::news::News::parse_published_at(
                     &a.time_published,
                     now,
@@ -260,10 +260,10 @@ pub async fn fetch_events_response(
             let ts = parse_av_date(d.ex_dividend_date.as_deref()?)?;
             Some((
                 ts.to_string(),
-                finance_query_base::models::chart::events::DividendEvent {
+                init!(finance_query_base::models::chart::events::DividendEvent {
                     date: ts,
                     amount: d.amount.unwrap_or(0.0),
-                },
+                }),
             ))
         })
         .collect();
@@ -274,12 +274,12 @@ pub async fn fetch_events_response(
             let (num, den) = parse_split_ratio(s.split_ratio.as_deref().unwrap_or("1:1"));
             Some((
                 ts.to_string(),
-                finance_query_base::models::chart::events::SplitEvent {
+                init!(finance_query_base::models::chart::events::SplitEvent {
                     date: ts,
                     numerator: num as f64,
                     denominator: den as f64,
                     split_ratio: format!("{}:{}", num, den),
-                },
+                }),
             ))
         })
         .collect();
