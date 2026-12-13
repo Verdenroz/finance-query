@@ -9,7 +9,7 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BlsResponse {
     pub status: String,
-    /// Diagnostics. Populated even on `REQUEST_SUCCEEDED` — an unknown series
+    /// Diagnostics. Populated even on `REQUEST_SUCCEEDED`, an unknown series
     /// id comes back "succeeded" with the complaint in here and no data.
     #[serde(default)]
     pub message: Vec<String>,
@@ -42,7 +42,7 @@ pub(crate) struct BlsCatalog {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BlsDataPoint {
     pub year: String,
-    /// `M01`–`M13`, `Q01`–`Q05`, `S01`–`S03`, or `A01`.
+    /// `M01` to `M13`, `Q01` to `Q05`, `S01` to `S03`, or `A01`.
     pub period: String,
     /// Numeric string; `"-"` marks a figure BLS could not publish.
     pub value: String,

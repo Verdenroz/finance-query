@@ -59,7 +59,7 @@ pub async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient>> {
 
     let mut map = sessions().lock().unwrap();
     if map.len() >= SESSION_CAP {
-        // Drop only sessions nobody else holds — clearing the whole map would
+        // Drop only sessions nobody else holds: clearing the whole map would
         // force every live runtime to redo the cookie + crumb handshake, which
         // is the cost this cache exists to avoid.
         map.retain(|_, c| Arc::strong_count(c) > 1);

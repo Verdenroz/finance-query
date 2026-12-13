@@ -1,7 +1,7 @@
-//! CoinGecko historical OHLC candles — the keyless `CHART` route for crypto.
+//! CoinGecko historical OHLC candles: the keyless `CHART` route for crypto.
 //!
 //! CoinGecko's public tier serves `/coins/{id}/ohlc`, which picks its own bar
-//! granularity from the requested day span (30m for 1–2 days, 4h for 3–30,
+//! granularity from the requested day span (30m for 1 to 2 days, 4h for 3 to 30,
 //! 4d beyond that) and carries no volume. The requested [`Interval`] is
 //! therefore advisory, and candles come back with `volume: 0` rather than a
 //! number invented from a differently-bucketed series.

@@ -1,4 +1,4 @@
-//! GDELT DOC 2.0 provider (keyless) — news only for corporate, crypto, forex.
+//! GDELT DOC 2.0 provider (keyless), news only for corporate, crypto, forex.
 
 use finance_query_base::error::Result;
 use finance_query_base::providers::{

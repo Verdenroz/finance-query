@@ -1,6 +1,6 @@
-//! World Bank Open Data — keyless global development and macro indicators.
+//! World Bank Open Data: keyless global development and macro indicators.
 //!
-//! Requires the **`worldbank`** feature flag.
+//! Requires the `worldbank` feature flag.
 //!
 //! Complements FRED (US-centric, keyed) with ~1,600 indicators across 200+
 //! economies. No API key and no registration; the client paces itself since
@@ -9,7 +9,7 @@
 //! # Series identifiers
 //!
 //! The `ECONOMIC` capability takes a single string, so a World Bank series is
-//! addressed as `"<COUNTRY>/<INDICATOR>"` — for example
+//! addressed as `"<COUNTRY>/<INDICATOR>"`, for example
 //! `"USA/NY.GDP.MKTP.CD"` (US GDP in current US$). A bare indicator resolves
 //! against the world aggregate `WLD`.
 

@@ -20,7 +20,7 @@ const QUOTE_ASSETS: &[&str] = &[
 
 /// Resolve a quote currency to the asset Binance actually lists it as.
 ///
-/// Binance spot has **no USD markets** — dollar pairs are quoted in the USDT
+/// Binance spot has no USD markets: dollar pairs are quoted in the USDT
 /// stablecoin. `"USD"` is therefore mapped to `"USDT"`, which is what every
 /// caller means in practice, but is not literally the same asset.
 pub(crate) fn quote_asset(vs_currency: &str) -> String {

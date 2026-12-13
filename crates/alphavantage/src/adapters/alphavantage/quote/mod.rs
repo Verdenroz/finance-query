@@ -327,8 +327,8 @@ pub async fn symbol_search(keywords: &str) -> Result<Vec<SymbolMatchDTO>> {
 
 /// Convert one market status DTO into a canonical calendar entry.
 ///
-/// Reuses [`CalendarDetail::MarketHoliday`] — the closest existing shape for
-/// "is this exchange open right now" — rather than adding a bespoke variant
+/// Reuses [`CalendarDetail::MarketHoliday`]: the closest existing shape for
+/// "is this exchange open right now", rather than adding a bespoke variant
 /// for a single provider's live-status snapshot. `name` carries the
 /// region/market-type label Alpha Vantage reports since the entry has no
 /// dedicated fields for them; `symbol`/`date` are `None` since this is a
@@ -449,7 +449,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
 /// Fetch canonical quote summaries for many symbols in one request.
 ///
 /// Alpha Vantage's `REALTIME_BULK_QUOTES` takes up to 100 comma-separated
-/// symbols, so an N-symbol batch costs one request instead of N — material on
+/// symbols, so an N-symbol batch costs one request instead of N, material on
 /// the 25 req/day free tier. Note this endpoint is premium-only; on a free key
 /// it errors and `ProviderSet` falls back to per-symbol fetches.
 pub async fn fetch_quotes_batch_response(

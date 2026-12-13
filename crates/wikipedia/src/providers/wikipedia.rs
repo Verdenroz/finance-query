@@ -1,4 +1,4 @@
-//! Wikipedia provider (keyless) — S&P 500 index constituents only.
+//! Wikipedia provider (keyless), S&P 500 index constituents only.
 
 use finance_query_base::error::Result;
 use finance_query_base::providers::{IndicesProvider, Operation, ProviderAdapter, ProviderCore};

@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(news[0].link, "https://example.com/news/aapl-earnings");
         assert_eq!(news[0].source, "example.com");
         assert_eq!(news[0].image, "https://example.com/img.jpg");
-        // No socialimage on the second article — must not become "null".
+        // No socialimage on the second article, must not become "null".
         assert_eq!(news[1].image, "");
     }
 
@@ -145,7 +145,7 @@ mod tests {
     #[tokio::test]
     async fn plain_text_throttle_message_is_not_treated_as_valid_json() {
         // GDELT answers over-quota requests with a 200 and a plain-text
-        // message rather than JSON — must not silently parse as zero articles.
+        // message rather than JSON, must not silently parse as zero articles.
         let mut server = mockito::Server::new_async().await;
         let _m = server
             .mock("GET", "/")

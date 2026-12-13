@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde::de::{self, SeqAccess, Visitor};
 use std::fmt;
 
-/// `GET /api/v3/ticker/24hr` — rolling 24-hour statistics. Every numeric
+/// `GET /api/v3/ticker/24hr`: rolling 24-hour statistics. Every numeric
 /// field is a decimal string.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,13 +15,13 @@ pub(crate) struct Ticker24hr {
     pub last_price: String,
     pub high_price: String,
     pub low_price: String,
-    /// Volume denominated in the quote asset — the comparable figure to other
+    /// Volume denominated in the quote asset, the comparable figure to other
     /// providers' `volume_24h`, unlike `volume` (base asset).
     pub quote_volume: String,
 }
 
 /// The error body Binance returns for a rejected request. Only the message is
-/// kept — the numeric `code` adds nothing the HTTP status and text do not.
+/// kept. The numeric `code` adds nothing the HTTP status and text do not.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BinanceError {
     #[serde(default)]

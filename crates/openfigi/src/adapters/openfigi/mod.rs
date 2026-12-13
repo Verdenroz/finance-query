@@ -1,6 +1,6 @@
-//! OpenFIGI — keyless CUSIP/ISIN/SEDOL/FIGI to ticker mapping.
+//! OpenFIGI: keyless CUSIP/ISIN/SEDOL/FIGI to ticker mapping.
 //!
-//! Requires the **`openfigi`** feature flag.
+//! Requires the `openfigi` feature flag.
 //!
 //! Exposed through [`api`], alongside `edgar` and
 //! `fred`, rather than through the Providers API: identifier
@@ -130,7 +130,7 @@ pub(crate) async fn resolve_many_with(
                 ));
             }
             // A `warning` means the identifier was well-formed but matched
-            // nothing — an empty result, not a failure.
+            // nothing, an empty result, not a failure.
             if let Some(warning) = result.warning {
                 tracing::debug!(target: log_target!(), "OpenFIGI: {kind} '{id}' matched nothing ({warning})");
             }

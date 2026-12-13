@@ -48,7 +48,7 @@ fn parse_current(resp: FearAndGreedApiResponse) -> Result<FearAndGreed> {
 }
 
 /// Parse every entry in the response (current + historical), newest
-/// first — matching the API's own ordering. Used for `limit > 1` requests.
+/// first, matching the API's own ordering. Used for `limit > 1` requests.
 /// Errors when `data` is empty or the first entry (the current reading) fails
 /// to parse; unparseable historical entries are skipped.
 fn parse_history(resp: FearAndGreedApiResponse) -> Result<Vec<FearAndGreed>> {

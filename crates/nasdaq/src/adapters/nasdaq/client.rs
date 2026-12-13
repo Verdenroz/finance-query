@@ -1,7 +1,7 @@
 //! Nasdaq calendar HTTP client.
 //!
 //! Bot-detection on `api.nasdaq.com` drops any request whose `User-Agent`
-//! doesn't look like a browser — even a self-identifying agent like
+//! doesn't look like a browser, even a self-identifying agent like
 //! `finance-query/x.y.z` gets the connection reset, confirmed against the
 //! live API. This client sends a plain browser-shaped agent instead of
 //! `adapters::common::keyless_http_client`'s default.

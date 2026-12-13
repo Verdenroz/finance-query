@@ -238,8 +238,8 @@ impl CorporateProvider for FmpProvider {
 }
 
 /// `fetch_filings` is the trait's required primary operation, but FMP
-/// publishes no raw SEC filing surface — only insider, congressional, and
-/// fails-to-deliver data — so it reports `NotSupported` there and dispatch
+/// publishes no raw SEC filing surface, only insider, congressional, and
+/// fails-to-deliver data, so it reports `NotSupported` there and dispatch
 /// falls through to EDGAR.
 #[async_trait::async_trait]
 impl FilingsProvider for FmpProvider {

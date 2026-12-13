@@ -67,7 +67,7 @@ impl EconomicProvider for FredProvider {
     }
 }
 
-/// FRED's release calendar covers `CalendarKind::Economic` only — it has no
+/// FRED's release calendar covers `CalendarKind::Economic` only. It has no
 /// earnings, IPO, dividend, split, or holiday data.
 #[async_trait::async_trait]
 impl CalendarProvider for FredProvider {

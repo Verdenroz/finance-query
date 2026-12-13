@@ -28,7 +28,7 @@ const PAGE_SIZE: u32 = 10_000;
 /// mis-specified filter cannot burst the shared token bucket.
 const MAX_CONCURRENT_PAGES: usize = 4;
 
-/// Cap on pages walked for one series — 50k observations is far beyond any
+/// Cap on pages walked for one series: 50k observations is far beyond any
 /// dataset the curated series cover, and stops a mis-specified filter from
 /// turning into an unbounded crawl.
 const MAX_PAGES: u32 = 5;
@@ -124,7 +124,7 @@ impl FiscalDataClient {
         max_pages: u32,
     ) -> Result<(Vec<FiscalRow>, FiscalMeta)> {
         // Page 1 self-reports the page count, so the rest are independent and
-        // knowable up front — no reason to walk them one round trip at a time.
+        // knowable up front. No reason to walk them one round trip at a time.
         let mut first = self.page(query, 1).await?;
         let total_pages = first.meta.total_pages.unwrap_or(1).min(max_pages);
 

@@ -1,4 +1,4 @@
-//! Frankfurter HTTP client — keyless ECB reference rates.
+//! Frankfurter HTTP client: keyless ECB reference rates.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +16,7 @@ pub(super) const FRANKFURTER_BASE: &str = "https://api.frankfurter.dev/v1";
 
 /// Calendar days of history requested to find the latest rate *and* the one
 /// before it in a single call. Wide enough to clear a long bank holiday
-/// weekend — the ECB does not publish on non-working days.
+/// weekend: the ECB does not publish on non-working days.
 const LOOKBACK_DAYS: i64 = 10;
 
 pub(super) struct FrankfurterClient {

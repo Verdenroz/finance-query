@@ -1,4 +1,4 @@
-//! Symbol search (`/search`) — CoinGecko as an additional keyless route for
+//! Symbol search (`/search`), CoinGecko as an additional keyless route for
 //! [`Capability::DISCOVERY`](finance_query_base::providers::Capability::DISCOVERY),
 //! alongside FMP/Massive/Alpha Vantage.
 
@@ -11,13 +11,13 @@ use super::models::SearchCoinDTO;
 /// Convert one coin match into the canonical [`SymbolMatch`].
 ///
 /// `symbol` is the ticker (uppercased), matching every other DISCOVERY
-/// provider; the CoinGecko coin id goes in `id`, since that — not the ticker —
+/// provider; the CoinGecko coin id goes in `id`, since that, not the ticker,
 /// is what [`Providers::crypto`](finance_query_base::Providers::crypto) accepts. Coins
 /// aren't tied to one listing exchange or quote currency, so
 /// `exchange`/`currency` stay `None`; a returned coin is presumed tradable.
 fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {
     init!(SymbolMatch {
-        // Fall back to the id only when CoinGecko omits the ticker outright —
+        // Fall back to the id only when CoinGecko omits the ticker outright,
         // `symbol` is non-optional and an empty string would be worse.
         symbol: dto
             .symbol
@@ -38,7 +38,7 @@ fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {
 }
 
 /// Search CoinGecko's coin catalog by free-text query, as canonical
-/// [`SymbolMatch`]es. `limit` truncates the result — CoinGecko's `/search`
+/// [`SymbolMatch`]es. `limit` truncates the result. CoinGecko's `/search`
 /// takes no page size and returns every match in one response.
 pub async fn fetch_symbol_search_response(query: &str, limit: u32) -> Result<Vec<SymbolMatch>> {
     let resp = super::client()?.search(query).await?;
@@ -65,7 +65,7 @@ mod tests {
             large: Some("https://example.com/large.png".to_string()),
         };
         let out = to_symbol_match(dto);
-        // Ticker in `symbol`, CoinGecko id in `id` — matches every other
+        // Ticker in `symbol`, CoinGecko id in `id`, matches every other
         // DISCOVERY provider's use of `symbol`.
         assert_eq!(out.symbol, "BTC");
         assert_eq!(out.id.as_deref(), Some("bitcoin"));

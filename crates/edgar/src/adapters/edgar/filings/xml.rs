@@ -2,7 +2,7 @@
 //!
 //! Deliberately dependency-free for the same reason `feeds::parser`
 //! is (RUSTSEC-2026-0195 lived in a third-party XML crate's namespace
-//! handling): these documents need element nesting and text, nothing else —
+//! handling): these documents need element nesting and text, nothing else,
 //! no DTDs, no entity expansion beyond the five predefined entities, no
 //! namespace resolution. Prefixes are simply stripped, which is correct here
 //! because EDGAR ownership/13F schemas have no colliding local names.
@@ -77,7 +77,7 @@ fn local_name(raw: &[u8]) -> String {
 /// Parse an XML document into its root element.
 ///
 /// Errors only on structurally broken input (unterminated tag, mismatched
-/// close, no root) — unknown elements and attributes are ignored, so schema
+/// close, no root). Unknown elements and attributes are ignored, so schema
 /// drift degrades to missing fields rather than a hard failure.
 pub(crate) fn parse(bytes: &[u8]) -> Result<XmlNode> {
     let err = |context: &str| -> FinanceError {

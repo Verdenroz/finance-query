@@ -44,7 +44,7 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
 pub const COMPANY_TICKERS: &str = "https://www.sec.gov/files/company_tickers.json";
 
 /// Ticker-to-listing-exchange mappings (JSON, ~1MB). Covers active listings
-/// only — SEC keeps no delisted-securities file.
+/// only, SEC keeps no delisted-securities file.
 pub const COMPANY_TICKERS_EXCHANGE: &str =
     "https://www.sec.gov/files/company_tickers_exchange.json";
 
@@ -71,7 +71,7 @@ pub const FULL_TEXT_SEARCH: &str = "https://efts.sec.gov/LATEST/search-index";
 /// Build the filing index URL for a CIK and accession (no dashes).
 ///
 /// Filing documents live under `www.sec.gov/Archives`, not `data.sec.gov`
-/// (which serves only the submissions/XBRL JSON APIs above) — `data.sec.gov`
+/// (which serves only the submissions/XBRL JSON APIs above), `data.sec.gov`
 /// 404s on this path.
 pub fn filing_index(cik: &str, accession_no_dashes: &str) -> String {
     format!(

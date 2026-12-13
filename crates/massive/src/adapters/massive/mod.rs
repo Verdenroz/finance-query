@@ -1,6 +1,6 @@
 //! Massive API client for financial data.
 //!
-//! Requires the **`massive`** feature flag and an API key from
+//! Requires the `massive` feature flag and an API key from
 //! <https://massive.com/>.
 //!
 //! Call [`init`] once at startup before using any query functions.

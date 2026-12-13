@@ -16,7 +16,7 @@ use tracing::info;
 /// and compared against the requested symbol in Rust instead of in the pattern.
 /// Both symbol positions match any run of non-`/` characters rather than a
 /// fixed class, so the pattern accepts every symbol the old
-/// `regex::escape(symbol)` form did — including `^GSPC` or `ES=F` — and the
+/// `regex::escape(symbol)` form did (including `^GSPC` or `ES=F`), and the
 /// exact-match filter below, not the pattern, decides what is kept.
 static EARNINGS_CALL_URL_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(

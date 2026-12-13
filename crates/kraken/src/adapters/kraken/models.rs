@@ -1,7 +1,7 @@
 //! Kraken public market-data wire types.
 //!
 //! Every Kraken response is `{"error": [...], "result": {...}}` with HTTP 200
-//! even for a rejected request, so the error array — not the status code — is
+//! even for a rejected request, so the error array, not the status code, is
 //! what decides success.
 
 use serde::Deserialize;
@@ -22,7 +22,7 @@ pub(crate) struct KrakenEnvelope<T> {
     pub result: Option<T>,
 }
 
-/// `GET /0/public/Ticker` — one entry per requested pair, keyed by Kraken's
+/// `GET /0/public/Ticker`: one entry per requested pair, keyed by Kraken's
 /// own pair name (which may differ from the name requested).
 pub(crate) type TickerResult = HashMap<String, KrakenTicker>;
 
@@ -38,7 +38,7 @@ pub(crate) struct KrakenTicker {
     pub l: Vec<String>,
     /// High: `[today, last 24 hours]`.
     pub h: Vec<String>,
-    /// Today's opening price — Kraken publishes no price from 24 hours ago.
+    /// Today's opening price: Kraken publishes no price from 24 hours ago.
     pub o: String,
 }
 
@@ -57,7 +57,7 @@ impl KrakenTicker {
 /// not exist as dead struct members.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct KrakenCandle {
-    /// Candle open time, **seconds** since epoch — unlike Binance, already in
+    /// Candle open time, seconds since epoch, unlike Binance, already in
     /// the unit the canonical model uses.
     pub time: i64,
     pub open: f64,
@@ -125,7 +125,7 @@ impl<'de> Deserialize<'de> for KrakenCandle {
 #[serde(untagged)]
 pub(crate) enum OhlcEntry {
     Candles(Vec<KrakenCandle>),
-    /// The `"last"` key — a resume cursor, not a market. Its value is
+    /// The `"last"` key: a resume cursor, not a market. Its value is
     /// irrelevant; the variant exists only so the surrounding map parses.
     Cursor(serde::de::IgnoredAny),
 }

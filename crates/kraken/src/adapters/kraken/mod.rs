@@ -1,6 +1,6 @@
-//! Kraken public market data — keyless crypto, reachable from the US.
+//! Kraken public market data: keyless crypto, reachable from the US.
 //!
-//! Requires the **`kraken`** feature flag.
+//! Requires the `kraken` feature flag.
 //!
 //! The US-accessible complement to the Binance adapter: `api.kraken.com`'s
 //! public endpoints need no key and impose no geo-block, so a
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(quote.volume_24h, Some(810.57235439));
         assert_eq!(quote.high_24h, Some(63712.1));
         assert_eq!(quote.low_24h, Some(62759.3));
-        // Change is against today's open — the only reference Kraken publishes.
+        // Change is against today's open, the only reference Kraken publishes.
         assert_eq!(quote.change, Some(63243.8 - 63500.0));
         assert_eq!(quote.market_cap, None);
     }

@@ -2,7 +2,7 @@
 //!
 //! `mode=artlist&format=json` answers with a single `articles` array. GDELT
 //! reports more fields than modelled here (`url_mobile`, `language`,
-//! `sourcecountry`, …) — only the ones [`super::corporate::to_news_at`] maps
+//! `sourcecountry`, …), only the ones [`super::corporate::to_news_at`] maps
 //! onto the canonical [`finance_query_base::models::corporate::news::News`] are kept.
 //! GDELT sometimes omits a field entirely (rather than sending an empty
 //! string) for older or thinly-indexed sources, so everything but `url` is
@@ -23,7 +23,7 @@ pub(crate) struct GdeltArticle {
     pub url: String,
     #[serde(default)]
     pub title: Option<String>,
-    /// `"YYYYMMDDTHHMMSSZ"` — when GDELT first indexed the article.
+    /// `"YYYYMMDDTHHMMSSZ"`: when GDELT first indexed the article.
     #[serde(default)]
     pub seendate: Option<String>,
     #[serde(default)]

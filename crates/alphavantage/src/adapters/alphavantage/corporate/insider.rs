@@ -1,4 +1,4 @@
-//! Insider transactions (`INSIDER_TRANSACTIONS`) — a second route for the
+//! Insider transactions (`INSIDER_TRANSACTIONS`), a second route for the
 //! ownership surface alongside EDGAR's Form 3/4/5 parsing.
 //!
 //! Alpha Vantage's fields are coarser than a primary-source filing line item
@@ -61,7 +61,7 @@ fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
 }
 
 /// Fetch canonical insider transactions for a symbol, newest filing first as
-/// reported by Alpha Vantage. `limit` truncates the result — Alpha Vantage's
+/// reported by Alpha Vantage. `limit` truncates the result. Alpha Vantage's
 /// endpoint takes no page size, so this is applied client-side.
 pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<Vec<InsiderTrade>> {
     let records = insider_transactions(symbol).await?;

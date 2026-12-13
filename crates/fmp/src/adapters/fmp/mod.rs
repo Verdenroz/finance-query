@@ -1,6 +1,6 @@
 //! Financial Modeling Prep API client for financial data.
 //!
-//! Requires the **`fmp`** feature flag and an API key from
+//! Requires the `fmp` feature flag and an API key from
 //! <https://financialmodelingprep.com/>.
 //!
 //! Call [`init`] once at startup before using any query functions.

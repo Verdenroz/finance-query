@@ -1,6 +1,6 @@
-//! US Treasury FiscalData — keyless federal fiscal statistics.
+//! US Treasury FiscalData: keyless federal fiscal statistics.
 //!
-//! Requires the **`fiscaldata`** feature flag.
+//! Requires the `fiscaldata` feature flag.
 //!
 //! `api.fiscaldata.treasury.gov` is the primary source for federal debt,
 //! interest rates, and daily Treasury statements. FRED mirrors some of it with

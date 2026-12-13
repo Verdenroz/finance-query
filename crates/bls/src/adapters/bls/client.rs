@@ -18,7 +18,7 @@ use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const BLS_BASE: &str = "https://api.bls.gov/publicAPI";
 
-/// Years of history requested on the keyed v2 route — its documented maximum
+/// Years of history requested on the keyed v2 route. Its documented maximum
 /// per request.
 const V2_YEARS: i32 = 20;
 

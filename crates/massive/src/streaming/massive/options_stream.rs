@@ -9,7 +9,7 @@ use finance_query_base::support::streaming::handle::{
 use finance_query_base::support::streaming::options::OptionContractUpdate;
 use finance_query_base::support::streaming::source::ReconnectConfig;
 
-/// Channel capacity — a wide chain fans out many contracts per tick.
+/// Channel capacity: a wide chain fans out many contracts per tick.
 const CHANNEL_CAPACITY: usize = 2048;
 
 /// Default interval between greeks/open-interest snapshot refreshes.

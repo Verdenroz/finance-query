@@ -3,7 +3,7 @@
 //!
 //! Without these, a caller has to already know a series id exists. The vintage
 //! parameters matter separately: FRED revises macro data, so backtesting a
-//! strategy against today's `GDPC1` is look-ahead bias — `as_of` asks for the
+//! strategy against today's `GDPC1` is look-ahead bias, `as_of` asks for the
 //! series as it stood on a past date.
 
 use finance_query_base::init;
@@ -211,7 +211,7 @@ pub async fn releases() -> Result<Vec<EconomicRelease>> {
     Ok(resp.releases.into_iter().map(Into::into).collect())
 }
 
-/// Fetch a series as it stood on `date` (`YYYY-MM-DD`) — ALFRED's vintage view.
+/// Fetch a series as it stood on `date` (`YYYY-MM-DD`). ALFRED's vintage view.
 ///
 /// Both realtime bounds are pinned to `date` so the response contains exactly
 /// the values published as of that day, not a range of revisions.

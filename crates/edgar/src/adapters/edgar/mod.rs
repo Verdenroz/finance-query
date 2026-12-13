@@ -54,7 +54,7 @@ const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
 
 /// Stable configuration stored in the EDGAR process-global singleton.
 ///
-/// Only configuration, the rate limiter, and the CIK cache are stored — NOT
+/// Only configuration, the rate limiter, and the CIK cache are stored. NOT
 /// the `reqwest::Client`. `reqwest::Client` internally spawns hyper
 /// connection-pool tasks on whichever tokio runtime first uses them; when that
 /// runtime is dropped (e.g. at the end of a `#[tokio::test]`), those tasks die

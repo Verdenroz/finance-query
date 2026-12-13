@@ -1,6 +1,6 @@
 //! Senate eFD headless-Chromium browser client.
 //!
-//! `efdsearch.senate.gov` has no query API — search results and each
+//! `efdsearch.senate.gov` has no query API. Search results and each
 //! filing's transaction table render client-side, behind Akamai bot
 //! protection. A vanilla headless Chromium needs specific launch flags to
 //! pass it. The block is also IP-reputation-based: the same flags pass from
@@ -61,7 +61,7 @@ pub(super) struct SenateTradesClient {
 }
 
 impl SenateTradesClient {
-    /// Launch a fresh headless Chromium instance for one fetch. Not pooled —
+    /// Launch a fresh headless Chromium instance for one fetch. Not pooled,
     /// each call to `fetch_congressional_trades_response` gets its own
     /// browser/session, closed at the end of that call.
     pub(super) async fn launch() -> Result<Self> {

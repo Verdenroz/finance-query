@@ -37,11 +37,11 @@ static EIGHT_K_ITEM: LazyLock<Regex> =
 static EXHIBIT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)ex-?\d").unwrap());
 
 /// Matches SEC's auto-generated per-fact XBRL viewer pages ("R1.htm",
-/// "R23.htm") — these can be larger than the actual filed document.
+/// "R23.htm"), these can be larger than the actual filed document.
 static XBRL_VIEWER_PAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^r\d+\.html?$").unwrap());
 
-/// Numeric HTML entities (e.g. `&#8212;`, `&#x2014;`) — filed HTML leans on
+/// Numeric HTML entities (e.g. `&#8212;`, `&#x2014;`). Filed HTML leans on
 /// these for curly quotes and dashes far more than the named entities below.
 static NUMERIC_ENTITY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)&#(x[0-9a-f]+|[0-9]+);").unwrap());

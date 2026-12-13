@@ -9,7 +9,7 @@ use finance_query_base::support::streaming::handle::{
 use finance_query_base::support::streaming::source::ReconnectConfig;
 use finance_query_base::support::streaming::trades::TradeTick;
 
-/// Channel capacity — trade prints are the highest-volume feed here.
+/// Channel capacity: trade prints are the highest-volume feed here.
 const CHANNEL_CAPACITY: usize = 4096;
 
 stream_handle! {
@@ -18,7 +18,7 @@ stream_handle! {
     /// Requires the `massive` feature and the `MASSIVE_API_KEY` environment
     /// variable set.
     /// This is a companion to [`PriceStream`](finance_query_base::streaming::PriceStream), not a
-    /// replacement — most consumers want the coalesced tick.
+    /// replacement, most consumers want the coalesced tick.
     ///
     /// # Example
     ///

@@ -13,7 +13,7 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 
 use super::{AssetClass, Decode, run_massive_session};
 
-/// Depth-of-book channel — only the crypto cluster publishes level 2.
+/// Depth-of-book channel: only the crypto cluster publishes level 2.
 const BOOK_CHANNEL: &str = "XL2";
 
 /// Order-book source backed by Massive's crypto level-2 feed.

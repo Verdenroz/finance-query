@@ -16,7 +16,7 @@ use index::{parse_index, parse_us_date};
 use transactions::{parse_transactions, to_congressional_trade};
 
 /// Most recent PTR filings scanned per request. There is no per-symbol index
-/// upstream — every filing is its own PDF, so a symbol lookup means opening
+/// upstream. Every filing is its own PDF, so a symbol lookup means opening
 /// filings until enough of the recent activity has been covered.
 const MAX_FILINGS_SCANNED: usize = 120;
 
@@ -85,7 +85,7 @@ async fn matching_transactions(entry: PtrIndexEntry, symbol: &str) -> Vec<Congre
 /// Scans the current year's PTR filings, newest first, topping up with the
 /// previous year's when the current year hasn't accumulated
 /// [`MAX_FILINGS_SCANNED`] yet (early January). Every filing beyond that
-/// window is not scanned — this is a bounded-cost recency window, not a full
+/// window is not scanned. This is a bounded-cost recency window, not a full
 /// historical search.
 pub(crate) async fn fetch_congressional_trades_response(
     symbol: &str,

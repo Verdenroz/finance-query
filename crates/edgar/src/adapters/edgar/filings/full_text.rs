@@ -74,7 +74,7 @@ pub(crate) fn to_search_hits(results: EdgarSearchResults) -> Vec<FilingSearchHit
 /// Run a full-text search over EDGAR filings and return canonical hits.
 ///
 /// `symbol` scopes the search to one filer. EFTS is keyed by CIK, so resolving
-/// it is EDGAR's own business — the routed handle never sees the identifier.
+/// it is EDGAR's own business. The routed handle never sees the identifier.
 pub async fn fetch_filing_search_response(
     symbol: Option<&str>,
     query: &str,

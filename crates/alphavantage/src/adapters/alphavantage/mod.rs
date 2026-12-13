@@ -1,6 +1,6 @@
 //! Alpha Vantage API client for financial data.
 //!
-//! Requires the **`alphavantage`** feature flag and a free API key from
+//! Requires the `alphavantage` feature flag and a free API key from
 //! <https://www.alphavantage.co/support/#api-key>.
 //!
 //! Call [`init`] once at startup before using any query functions.

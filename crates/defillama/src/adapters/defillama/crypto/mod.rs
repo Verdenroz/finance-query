@@ -1,4 +1,4 @@
-//! `CRYPTO` capability for DefiLlama — protocol TVL.
+//! `CRYPTO` capability for DefiLlama: protocol TVL.
 
 use finance_query_base::init;
 use std::collections::HashMap;
