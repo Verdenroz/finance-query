@@ -3605,7 +3605,12 @@ fn score_news(titles: &[String]) {
 #[fixture]
 fn sentiment_transcript() -> EarningsTranscript {
     let raw: serde_json::Value = serde_json::from_str(SENTIMENT_TRANSCRIPT_JSON).unwrap();
-    let paragraphs = raw["transcriptContent"]["transcript"]["paragraphs"].clone();
+    let paragraphs: Vec<_> = raw["transcriptContent"]["transcript"]["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| serde_json::json!({ "text": p["text"] }))
+        .collect();
     serde_json::from_value(serde_json::json!({ "text": "", "paragraphs": paragraphs })).unwrap()
 }
 
