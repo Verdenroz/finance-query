@@ -27,13 +27,13 @@ domain_handle! {
 impl Discovery {
     /// Fetch one independently addressable delisted page (zero-based).
     ///
-    /// `page` must be below 10,000 and `limit` in 1–100.
+    /// `limit` must be in 1–100 and `page` below 10,000.
     ///
     /// Callers fetching pages in parallel must check contiguous coverage,
     /// repeated records and the empty terminal page. Unlike
     /// [`delisted_stocks_page`](Self::delisted_stocks_page), this does not carry
     /// scan-progress validation.
-    pub async fn delisted_stocks_page_at(&self, page: u32, limit: u32) -> Result<Vec<SymbolMatch>> {
+    pub async fn delisted_stocks_page_at(&self, limit: u32, page: u32) -> Result<Vec<SymbolMatch>> {
         dispatch_via!(
             self,
             DISCOVERY,
@@ -41,8 +41,8 @@ impl Discovery {
             DelistedStocksPageAt,
             fetch_delisted_stocks_page_at,
             [],
-            page,
-            limit
+            limit,
+            page
         )
     }
 

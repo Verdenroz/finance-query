@@ -284,10 +284,10 @@ impl FilingsProvider for FmpProvider {
 impl DiscoveryProvider for FmpProvider {
     async fn fetch_delisted_stocks_page_at(
         &self,
-        page: u32,
         limit: u32,
+        page: u32,
     ) -> Result<Vec<finance_query_base::SymbolMatch>> {
-        crate::adapters::fmp::quote::company::fetch_delisted_stocks_page_at(page, limit).await
+        crate::adapters::fmp::quote::company::fetch_delisted_stocks_page_at(limit, page).await
     }
     async fn fetch_delisted_stocks_page(
         &self,
