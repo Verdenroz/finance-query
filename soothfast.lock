@@ -30,7 +30,7 @@
     "finance_query::LookupType": "bd43904ed5eb7ca3",
     "finance_query::MacroObservation": "595120f2e5f50242",
     "finance_query::MarketCalendarEntry": "e09175a2d58e36ec",
-    "finance_query::News": "f51ce93da1bbca1e",
+    "finance_query::News": "0e8e8a5af9821d00",
     "finance_query::ProtocolTvl": "2ee98be2dcde55c3",
     "finance_query::Provider": "8fe3f30197524b29",
     "finance_query::ProviderFiling": "6fb5505b637d165b",
