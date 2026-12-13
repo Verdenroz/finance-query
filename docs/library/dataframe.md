@@ -211,7 +211,7 @@ use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(50)).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(50)?).await?;
 
     // Convert to DataFrame
     let df = gainers.to_dataframe()?;
@@ -480,7 +480,7 @@ use polars::prelude::*;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(100)).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(100)?).await?;
 
     let mut df = gainers.to_dataframe()?;
 

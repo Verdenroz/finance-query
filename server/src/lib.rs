@@ -590,10 +590,22 @@ struct StreamHubInner {
     last_connect_error: Option<(StreamErrorKind, String)>,
 }
 
+/// Whether `error` reports skipped updates on a stream that is still running.
+pub fn is_lag(error: &FinanceError) -> bool {
+    matches!(
+        error,
+        FinanceError::Stream {
+            kind: StreamErrorKind::Lagged,
+            ..
+        }
+    )
+}
+
 /// Read the upstream stream once and hand every client the same tick.
 ///
 /// An upstream error goes to every client, and the hub drops the dead
-/// upstream so the next subscribe connects a new one.
+/// upstream so the next subscribe connects a new one. A lag is logged and
+/// the pump carries on.
 async fn pump_ticks<S>(
     mut upstream: S,
     fanout: broadcast::Sender<HubEvent>,
@@ -606,6 +618,7 @@ async fn pump_ticks<S>(
             Ok(update) => {
                 let _ = fanout.send(Ok(Arc::new(SharedTick::new(update))));
             }
+            Err(e) if is_lag(&e) => tracing::warn!("Price hub fell behind upstream: {e}"),
             Err(e) => {
                 let mut inner = hub.lock().await;
                 let _ = fanout.send(Err(Arc::new(e)));
@@ -1022,6 +1035,28 @@ mod stream_hub_tests {
         let inner = hub.inner.lock().await;
         assert!(inner.upstream.is_some());
         assert_eq!(inner.symbol_ref_counts.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_upstream_lag_is_skipped_and_the_hub_keeps_its_upstream() {
+        let hub = StreamHub::new();
+        let (fanout, _) = broadcast::channel(16);
+        hub.inner.lock().await.fanout = Some(fanout.clone());
+        let mut client = hub.resubscribe().await.unwrap();
+        let upstream = futures_util::stream::iter(vec![
+            Ok(PriceUpdate::default()),
+            Err(FinanceError::stream(
+                StreamErrorKind::Lagged,
+                "skipped 3 updates",
+            )),
+            Ok(PriceUpdate::default()),
+        ]);
+
+        pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
+
+        assert!(matches!(client.next().await, Some(Ok(_))));
+        assert!(matches!(client.next().await, Some(Ok(_))));
+        assert!(hub.inner.lock().await.fanout.is_some());
     }
 
     #[tokio::test]

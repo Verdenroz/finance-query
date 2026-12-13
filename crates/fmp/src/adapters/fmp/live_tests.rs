@@ -620,7 +620,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             text(Some(a.title.as_str()), "title")?;
             text(Some(a.link.as_str()), "link")?;
             text(Some(a.time.as_str()), "time")?;
-            text(Some(a.img.as_str()), "img")
+            text(Some(a.image.as_str()), "image")
         },
     )
     .await;
@@ -776,8 +776,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
     m.check(
         "fetch_screener_response",
         discovery::screener::fetch_screener_response(&screener),
-        |rows| {
-            let r = first(rows, "screener match")?;
+        |page| {
+            let r = first(&page.rows, "screener match")?;
             text(Some(r.symbol.as_str()), "symbol")?;
             number(r.market_cap, "market_cap")?;
             text(r.exchange.as_deref(), "exchange")

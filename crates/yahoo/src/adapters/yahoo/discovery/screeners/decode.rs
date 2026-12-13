@@ -98,7 +98,7 @@ struct CustomResult {
     #[serde(default)]
     start: u32,
     #[serde(default)]
-    total: i64,
+    total: Option<i64>,
     #[serde(default)]
     records: Vec<Value>,
 }
@@ -133,7 +133,7 @@ pub(super) fn decode_page<F: WireField>(
     Ok(init!(CustomScreenerResults::<F> {
         size: rows.len() as u32 + skipped,
         rows,
-        total: result.total.max(0) as u64,
+        total: result.total.map(|total| total.max(0) as u64),
         offset: result.start,
         skipped,
     }))
@@ -203,14 +203,11 @@ fn fill(record: &mut Map<String, Value>, key: &str, value: Value) {
 
 fn quote_from_record<F: WireField>(mut record: Map<String, Value>) -> Option<ScreenerQuote> {
     rename(&mut record, "companyName", "shortName");
-    let symbol = record.get("symbol").cloned().unwrap_or_default();
-    fill(&mut record, "shortName", symbol);
     rename(&mut record, "peRatioLtm", "trailingPE");
     rename(&mut record, "avgDailyVol3m", "averageDailyVolume3m");
     round_to_integer(&mut record, "marketCap");
     round_to_integer(&mut record, "sharesOutstanding");
     fill(&mut record, "quoteType", Value::from(F::WIRE_QUOTE_TYPE));
-    fill(&mut record, "exchange", Value::from(""));
     for key in [
         "regularMarketPrice",
         "regularMarketChange",
@@ -265,7 +262,7 @@ mod tests {
     fn page_metadata_comes_from_the_response() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         assert_eq!((page.offset, page.size, page.skipped), (0, 5, 0));
-        assert_eq!(page.total, 19999);
+        assert_eq!(page.total, Some(19999));
         assert_eq!(page.next_offset(), Some(5));
     }
 
@@ -273,7 +270,7 @@ mod tests {
     fn quote_fields_and_sector_are_mapped() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         let apple = &page.rows[0];
-        assert_eq!(apple.quote().short_name, "Apple Inc.");
+        assert_eq!(apple.quote().short_name.as_deref(), Some("Apple Inc."));
         assert!(
             apple
                 .quote()
@@ -360,13 +357,13 @@ mod tests {
     }
 
     #[test]
-    fn null_name_and_exchange_fall_back() {
+    fn null_name_and_exchange_are_none() {
         let body = json!({"finance": {"result": [{"start": 0, "total": 1, "records": [
             {"ticker": "ABC", "companyName": null, "exchange": null}
         ]}], "error": null}});
         let page = decode_page::<EquityField>(body, &[]).unwrap();
-        assert_eq!(page.rows[0].quote().short_name, "ABC");
-        assert_eq!(page.rows[0].quote().exchange, "");
+        assert_eq!(page.rows[0].quote().short_name, None);
+        assert_eq!(page.rows[0].quote().exchange, None);
     }
 
     #[test]
@@ -425,7 +422,7 @@ mod tests {
             page.rows[3].get(FundField::MinInitialInvestment),
             Some(5000.0)
         );
-        assert_eq!(page.rows[0].quote().exchange, "NAS");
+        assert_eq!(page.rows[0].quote().exchange.as_deref(), Some("NAS"));
     }
 
     #[test]

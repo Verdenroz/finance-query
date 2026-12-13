@@ -622,7 +622,7 @@ AAPL: 5 recommendations
 Fetch options chains for all symbols concurrently.
 
 ```rust capture-output
-use finance_query::Tickers;
+use finance_query::{Ticker, Tickers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

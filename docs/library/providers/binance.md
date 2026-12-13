@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let btc = providers.crypto("bitcoin");
     let quote = btc.quote("usd").await?;
-    println!("BTC {:?} ({:+.2?}%)", quote.price, quote.change_percent_24h);
+    println!("BTC {:?} ({:+.2?}%)", quote.price, quote.change_percent);
 
     let chart = btc.chart("usd", Interval::OneHour, TimeRange::OneMonth).await?;
     println!("{} hourly candles", chart.candles.len());

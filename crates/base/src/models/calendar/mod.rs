@@ -235,8 +235,7 @@ fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&s
 }
 
 /// Format a Unix-second timestamp as an ISO `YYYY-MM-DD` UTC date string.
-#[doc(hidden)]
-pub fn iso_date(timestamp: i64) -> String {
+pub(crate) fn iso_date(timestamp: i64) -> String {
     DateTime::<Utc>::from_timestamp(timestamp, 0)
         .map(|dt| dt.format("%Y-%m-%d").to_string())
         .unwrap_or_default()

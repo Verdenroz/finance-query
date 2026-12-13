@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(news[0].link, "/news/fed-holds-rates");
         assert_eq!(news[0].source, "Reuters");
         assert_eq!(news[0].time, "14 hours ago");
-        assert_eq!(news[0].img, "/logo1.png");
+        assert_eq!(news[0].image, "/logo1.png");
     }
 
     #[test]

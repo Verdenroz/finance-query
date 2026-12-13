@@ -35,8 +35,8 @@ pub use self::beta::beta;
 pub use self::cvar::{historical_cvar, parametric_cvar};
 pub use self::drawdown::{DrawdownResult, DrawdownSpan, max_drawdown, max_drawdown_span};
 pub use self::ratios::{
-    calmar_ratio, information_ratio, kelly_criterion, omega_ratio, sharpe_ratio, sortino_ratio,
-    tracking_error, ulcer_index, win_loss_stats,
+    WinLossStats, calmar_ratio, information_ratio, kelly_criterion, omega_ratio, sharpe_ratio,
+    sortino_ratio, tracking_error, ulcer_index, win_loss_stats,
 };
 pub use self::var::{historical_var, parametric_var};
 
@@ -216,8 +216,8 @@ pub(crate) fn compute_risk_summary_with_periods(
         .unwrap_or(0.0);
 
     let omega = omega_ratio(&returns);
-    let (win_rate, avg_win_pct, avg_loss_pct) = win_loss_stats(&returns);
-    let kelly = kelly_criterion(win_rate, avg_win_pct, avg_loss_pct);
+    let wl = win_loss_stats(&returns);
+    let kelly = kelly_criterion(wl.win_rate, wl.avg_win_percent, wl.avg_loss_percent);
 
     let sharpe = stats.and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year));
     let sortino = sortino_ratio(&returns, 0.0, periods_per_year);

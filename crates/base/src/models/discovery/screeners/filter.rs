@@ -25,7 +25,7 @@ pub enum ScreenerComparison {
 
 impl ScreenerComparison {
     /// The wire operator name.
-    pub fn name(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Gt => "gt",
             Self::Gte => "gte",
@@ -38,7 +38,7 @@ impl ScreenerComparison {
     fn from_name(name: &str) -> Option<Self> {
         [Self::Gt, Self::Gte, Self::Lt, Self::Lte, Self::Eq]
             .into_iter()
-            .find(|op| op.name() == name)
+            .find(|op| op.as_str() == name)
     }
 }
 
@@ -207,7 +207,7 @@ impl<F: ScreenerField> From<&ScreenerFilter<F>> for Wire {
                 Self::group(None, Some(children.iter().map(Wire::from).collect()))
             }
             ScreenerFilter::Compare { field, op, value } => {
-                Self::leaf(field.name(), op.name(), Value::from(*value))
+                Self::leaf(field.name(), op.as_str(), Value::from(*value))
             }
             ScreenerFilter::Between { field, low, high } => {
                 Self::leaf(field.name(), "between", Value::from(vec![*low, *high]))

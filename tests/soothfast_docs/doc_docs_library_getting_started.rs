@@ -89,7 +89,7 @@ fn doc_block_line_151() {
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Search, screeners, trending stocks
         let results = finance::search("Tesla", &SearchOptions::default()).await?;
-        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)?).await?;
         let trending = finance::trending(None).await?;
         Ok(())
     }

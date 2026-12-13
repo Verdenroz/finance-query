@@ -10,11 +10,21 @@ use super::ProviderCore;
 #[async_trait::async_trait]
 pub trait QuoteProvider: ProviderCore {
     /// Fetch every quote module this provider serves for one symbol.
+    ///
+    /// The contract is the quoteSummary shape: a [`QuoteSummaryResponse`] with
+    /// one optional module per field (`price`, `summary_detail`,
+    /// `financial_data`, `default_key_statistics`, ...). Each `Ticker` quote
+    /// accessor reads the module of the same name, so fill every module the
+    /// data source can supply. A module left `None` reads as `None` from its
+    /// accessor.
     async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse>;
 
     /// Fetch quotes for multiple symbols in a single request.
-    /// Returns `(symbol, QuoteSummaryResponse)` pairs — only partially populated
-    /// (price module only) since batch endpoints don't return full quoteSummary data.
+    ///
+    /// Returns `(symbol, QuoteSummaryResponse)` pairs in the same quoteSummary
+    /// shape as [`fetch_quote`](Self::fetch_quote). Batch endpoints usually
+    /// serve only a few modules (typically `price`); `Tickers` caches each
+    /// response as is, so modules left unfilled read as `None`.
     async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
         Err(self.not_supported(Operation::QuotesBatch))
     }
