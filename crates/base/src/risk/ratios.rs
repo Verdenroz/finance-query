@@ -134,18 +134,31 @@ pub fn tracking_error(
     crate::perf_metrics::tracking_error(asset_returns, benchmark_returns, periods_per_year)
 }
 
+/// Win rate and average win/loss size derived from a return series.
+///
+/// Produced by [`win_loss_stats`]; all fields are `0.0` for an empty series.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
+pub struct WinLossStats {
+    /// Fraction of periods with a positive return (0.0 to 1.0).
+    pub win_rate: f64,
+    /// Mean return of the winning periods, in percent points (5.0 = 5%).
+    pub avg_win_pct: f64,
+    /// Mean return of the losing periods, in percent points (-5.0 = -5%).
+    pub avg_loss_pct: f64,
+}
+
 /// Derive win-rate and average win/loss percentages from a return series,
 /// treating each period as if it were a discrete "trade" (a positive-return
 /// period is a win, a negative-return period is a loss) — the natural
 /// analogue of backtesting trade statistics for a plain returns series with
 /// no explicit trade log. Feeds [`kelly_criterion`].
 ///
-/// Returns `(win_rate, avg_win_pct, avg_loss_pct)`, all `0.0` for an empty
-/// series.
-pub fn win_loss_stats(returns: &[f64]) -> (f64, f64, f64) {
+/// All fields of the result are `0.0` for an empty series.
+pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
     let total = returns.len();
     if total == 0 {
-        return (0.0, 0.0, 0.0);
+        return WinLossStats::default();
     }
 
     let wins: Vec<f64> = returns.iter().copied().filter(|&r| r > 0.0).collect();
@@ -163,7 +176,11 @@ pub fn win_loss_stats(returns: &[f64]) -> (f64, f64, f64) {
         losses.iter().sum::<f64>() / losses.len() as f64 * 100.0
     };
 
-    (win_rate, avg_win_pct, avg_loss_pct)
+    WinLossStats {
+        win_rate,
+        avg_win_pct,
+        avg_loss_pct,
+    }
 }
 
 /// Compute the Calmar Ratio: annualised return divided by maximum drawdown.

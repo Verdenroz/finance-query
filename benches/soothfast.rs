@@ -1953,8 +1953,12 @@ fn risk_win_loss_stats(returns: &[f64]) {
     covers = "finance_query::risk::kelly_criterion"
 )]
 fn risk_kelly_criterion(returns: &[f64]) {
-    let (win_rate, avg_win_pct, avg_loss_pct) = win_loss_stats(keep(returns));
-    keep(kelly_criterion(win_rate, avg_win_pct, avg_loss_pct));
+    let wl = win_loss_stats(keep(returns));
+    keep(kelly_criterion(
+        wl.win_rate,
+        wl.avg_win_pct,
+        wl.avg_loss_pct,
+    ));
 }
 
 #[bench(
