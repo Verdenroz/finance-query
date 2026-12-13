@@ -270,7 +270,7 @@ async fn risk_factors_map_the_taxonomy_and_plan_refusals_keep_their_message() {
         risks[0].title.as_deref(),
         Some("dividend_policy_and_capital_allocation")
     );
-    assert_eq!(risks[0].filing_date.as_deref(), Some("2024-11-01"));
+    assert_eq!(risks[0].filing_date, Some(crate::day("2024-11-01")));
 
     match client.filings("MSFT").risk_factors().await {
         Err(FinanceError::NotEntitled { context, .. }) => {

@@ -13,19 +13,16 @@ pub enum PriceAdjustment {
     SplitAdjusted,
 }
 
-/// A provider price bar with exact timestamp units and fractional volume.
+/// A provider price bar with whole-second timestamps and fractional volume.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct StockBar {
-    /// UTC Unix milliseconds, without rounding or timezone conversion.
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(datetime = "ms", rename = "timestamp")
-    )]
-    pub timestamp_ms: i64,
+    /// UTC Unix seconds of the bar start, without timezone conversion.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub timestamp: i64,
     /// Opening price.
     pub open: f64,
     /// Highest price.

@@ -57,9 +57,9 @@ async fn fmp_minute_pages_walk_weekday_windows_in_new_york_time() {
     let market = providers(&server, Provider::Fmp).await.market();
     let page = market.stock_bars_page(&request, None).await.unwrap();
     assert_eq!(page.items.len(), 2);
-    assert_eq!(page.items[0].timestamp_ms, 1_748_871_000_000, "09:30 EDT");
+    assert_eq!(page.items[0].timestamp, 1_748_871_000, "09:30 EDT");
     assert_eq!(page.items[0].volume, 100.25);
-    assert_eq!(page.items[1].timestamp_ms, 1_749_067_200_000, "16:00 EDT");
+    assert_eq!(page.items[1].timestamp, 1_749_067_200, "16:00 EDT");
     assert_eq!(page.adjusted, Some(true));
     let cursor: finance_query::PageCursor =
         serde_json::from_str(&serde_json::to_string(&page.next.unwrap()).unwrap()).unwrap();
@@ -96,7 +96,7 @@ async fn fmp_daily_pages_are_stamped_at_new_york_midnight() {
         .stock_bars_page(&request, None)
         .await
         .unwrap();
-    assert_eq!(page.items[0].timestamp_ms, 1_735_794_000_000, "00:00 EST");
+    assert_eq!(page.items[0].timestamp, 1_735_794_000, "00:00 EST");
     assert!(page.next.is_none());
     daily.assert_async().await;
 }

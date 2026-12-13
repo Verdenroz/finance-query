@@ -21,9 +21,9 @@ fn to_employee_count(
         cik: cik.map(|c| c.to_string()),
         company_name: company_name.clone(),
         employee_count: unit.val.map(|v| v as i64),
-        period_of_report: unit.end.clone(),
+        period_of_report: unit.end,
         form_type: unit.form.clone(),
-        filing_date: unit.filed.clone(),
+        filing_date: unit.filed,
         source: match (cik, &unit.accn) {
             (Some(cik), Some(accn)) => Some(format!(
                 "https://www.sec.gov/Archives/edgar/data/{cik}/{}/",
@@ -50,7 +50,7 @@ fn dei_employee_counts(facts: &CompanyFacts, symbol: &str) -> Result<Vec<Employe
         .iter()
         .map(|unit| to_employee_count(unit, symbol, facts.cik, &facts.entity_name))
         .collect();
-    out.sort_by(|a, b| b.period_of_report.cmp(&a.period_of_report));
+    out.sort_by_key(|e| std::cmp::Reverse(e.period_of_report));
     Ok(out)
 }
 
@@ -63,6 +63,7 @@ pub async fn fetch_employee_count_response(symbol: &str) -> Result<Vec<EmployeeC
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     fn facts_with_employees(entries: serde_json::Value) -> CompanyFacts {
         serde_json::from_value(serde_json::json!({
@@ -93,7 +94,10 @@ mod tests {
         let out = dei_employee_counts(&facts, "AAPL").unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].employee_count, Some(161_000));
-        assert_eq!(out[0].period_of_report.as_deref(), Some("2023-09-30"));
+        assert_eq!(
+            out[0].period_of_report,
+            NaiveDate::from_ymd_opt(2023, 9, 30)
+        );
         assert_eq!(out[0].form_type.as_deref(), Some("10-K"));
         assert_eq!(out[0].cik.as_deref(), Some("320193"));
         assert_eq!(
@@ -112,13 +116,11 @@ mod tests {
 
         let out = dei_employee_counts(&facts, "AAPL").unwrap();
         assert_eq!(
-            out.iter()
-                .map(|e| e.period_of_report.clone())
-                .collect::<Vec<_>>(),
+            out.iter().map(|e| e.period_of_report).collect::<Vec<_>>(),
             vec![
-                Some("2023-09-30".to_string()),
-                Some("2022-09-30".to_string()),
-                Some("2021-09-30".to_string())
+                NaiveDate::from_ymd_opt(2023, 9, 30),
+                NaiveDate::from_ymd_opt(2022, 9, 30),
+                NaiveDate::from_ymd_opt(2021, 9, 30)
             ]
         );
     }

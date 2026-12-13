@@ -41,6 +41,10 @@ pub(crate) use economic::fetch_economic_series_response;
 #[cfg(test)]
 mod tests {
     use super::economic::{normalize_date, split_series_id, to_canonical};
+
+    fn day(value: &str) -> finance_query_base::NaiveDate {
+        value.parse().unwrap()
+    }
     use super::*;
     use finance_query_base::error::FinanceError;
     use finance_query_base::models::economic::SeriesFrequency;
@@ -118,12 +122,11 @@ mod tests {
 
     #[test]
     fn periods_normalize_to_period_start_dates() {
-        assert_eq!(normalize_date("2023"), "2023-01-01");
-        assert_eq!(normalize_date("2023Q1"), "2023-01-01");
-        assert_eq!(normalize_date("2023Q4"), "2023-10-01");
-        assert_eq!(normalize_date("2023M04"), "2023-04-01");
-        // Unrecognised labels survive rather than being silently dropped.
-        assert_eq!(normalize_date("FY2023"), "FY2023");
+        assert_eq!(normalize_date("2023"), Some(day("2023-01-01")));
+        assert_eq!(normalize_date("2023Q1"), Some(day("2023-01-01")));
+        assert_eq!(normalize_date("2023Q4"), Some(day("2023-10-01")));
+        assert_eq!(normalize_date("2023M04"), Some(day("2023-04-01")));
+        assert_eq!(normalize_date("FY2023"), None);
     }
 
     #[tokio::test]
@@ -142,7 +145,7 @@ mod tests {
             .indicator("USA", "NY.GDP.MKTP.CD")
             .await
             .unwrap();
-        let series = to_canonical("USA/NY.GDP.MKTP.CD", raw);
+        let series = to_canonical("USA/NY.GDP.MKTP.CD", raw).unwrap();
 
         assert_eq!(series.series_id, "USA/NY.GDP.MKTP.CD");
         assert_eq!(
@@ -154,9 +157,9 @@ mod tests {
         assert_eq!(series.units, None);
         assert_eq!(series.observations.len(), 3);
         // Reversed into chronological order.
-        assert_eq!(series.observations[0].date, "2021-01-01");
+        assert_eq!(series.observations[0].date, day("2021-01-01"));
         assert_eq!(series.observations[0].value, None);
-        assert_eq!(series.observations[2].date, "2023-01-01");
+        assert_eq!(series.observations[2].date, day("2023-01-01"));
         assert_eq!(series.observations[2].value, Some(27_720_700_000_000.0));
     }
 

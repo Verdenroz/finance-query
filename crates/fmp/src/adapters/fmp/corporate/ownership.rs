@@ -4,6 +4,7 @@
 //! 10-K cover pages), so figures are annual and lag the filing date.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::build_client;
@@ -128,7 +129,7 @@ pub(crate) fn to_executive_compensation(
         incentive_plan_compensation: dto.incentive_plan_compensation,
         other_compensation: dto.all_other_compensation,
         total: dto.total,
-        filing_date: dto.filing_date,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
         url: dto.url,
     })
 }
@@ -139,9 +140,9 @@ pub(crate) fn to_employee_count(dto: EmployeeCountDTO, symbol: &str) -> Employee
         cik: dto.cik,
         company_name: dto.company_name,
         employee_count: dto.employee_count,
-        period_of_report: dto.period_of_report,
+        period_of_report: dto.period_of_report.as_deref().and_then(parse_date),
         form_type: dto.form_type,
-        filing_date: dto.filing_date,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
         source: dto.source,
     })
 }
@@ -166,13 +167,14 @@ pub async fn fetch_employee_count_response(symbol: &str) -> Result<Vec<EmployeeC
         .into_iter()
         .map(|d| to_employee_count(d, symbol))
         .collect();
-    out.sort_by(|a, b| b.period_of_report.cmp(&a.period_of_report));
+    out.sort_by_key(|e| std::cmp::Reverse(e.period_of_report));
     Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     fn comp_dto(year: i32) -> ExecutiveCompensationDTO {
         serde_json::from_value(serde_json::json!({
@@ -213,7 +215,7 @@ mod tests {
         // `allOtherCompensation` is exposed under the shorter public name.
         assert_eq!(out.other_compensation, Some(2_521_124.0));
         assert_eq!(out.total, Some(63_209_845.0));
-        assert_eq!(out.filing_date.as_deref(), Some("2024-01-11"));
+        assert_eq!(out.filing_date, NaiveDate::from_ymd_opt(2024, 1, 11));
         assert_eq!(out.url.as_deref(), Some("https://www.sec.gov/Archives/..."));
     }
 
@@ -233,7 +235,7 @@ mod tests {
 
         let out = to_employee_count(dto, "AAPL");
         assert_eq!(out.employee_count, Some(161_000));
-        assert_eq!(out.period_of_report.as_deref(), Some("2023-09-30"));
+        assert_eq!(out.period_of_report, NaiveDate::from_ymd_opt(2023, 9, 30));
         assert_eq!(out.form_type.as_deref(), Some("10-K"));
     }
 

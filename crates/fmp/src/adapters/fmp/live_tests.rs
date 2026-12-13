@@ -442,7 +442,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             number(f.float_shares.map(|v| v as f64), "float_shares")?;
             number(f.shares_outstanding.map(|v| v as f64), "shares_outstanding")?;
             number(f.float_percent, "float_percent")?;
-            text(f.date.as_deref(), "date")
+            text(f.date.map(|d| d.to_string()).as_deref(), "date")
         },
     )
     .await;
@@ -708,7 +708,9 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |rows| {
             let e = first(rows, "employee count")?;
             count(e.employee_count, "employee_count")?;
-            text(e.period_of_report.as_deref(), "period_of_report")
+            e.period_of_report
+                .map(|_| ())
+                .ok_or_else(|| "period_of_report is null".to_string())
         },
     )
     .await;
@@ -948,7 +950,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |days| {
             non_empty(days, "sector performance history")?;
             let day = &days[0];
-            text(day.date.as_deref(), "date")?;
+            text(day.date.map(|d| d.to_string()).as_deref(), "date")?;
             // Upstream reports one row per (sector, exchange), so a date must
             // carry more rows than it has distinct sectors.
             let sectors: std::collections::HashSet<_> =
@@ -1052,7 +1054,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         indices::fetch_index_constituent_changes_response(MajorIndex::Sp500),
         |rows| {
             let c = first(rows, "constituent change")?;
-            text(c.date.as_deref(), "date")?;
+            text(c.date.map(|d| d.to_string()).as_deref(), "date")?;
             text(c.symbol.as_deref(), "symbol")
         },
     )

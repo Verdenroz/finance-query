@@ -6,6 +6,7 @@
 //! This data includes historical financial statement values (revenue, assets,
 //! liabilities, etc.) extracted from 10-K and 10-Q filings.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
@@ -276,14 +277,14 @@ fn long_frame<'a, const N: usize>(
 #[non_exhaustive]
 pub struct FactUnit {
     /// Start date of the reporting period (for duration facts, e.g., revenue)
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub start: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub start: Option<NaiveDate>,
 
     /// End date of the period (for duration facts) or instant date (for point-in-time facts)
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub end: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub end: Option<NaiveDate>,
 
     /// The reported value
     #[serde(default)]
@@ -306,9 +307,9 @@ pub struct FactUnit {
     pub form: Option<String>,
 
     /// Date the filing was filed
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filed: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filed: Option<NaiveDate>,
 
     /// Frame identifier (e.g., "CY2023Q4I")
     #[serde(default)]
@@ -340,14 +341,14 @@ mod tests {
         units.insert(
             "USD".to_string(),
             vec![FactUnit {
-                start: Some("2023-10-01".to_string()),
-                end: Some("2024-09-30".to_string()),
+                start: NaiveDate::from_ymd_opt(2023, 10, 1),
+                end: NaiveDate::from_ymd_opt(2024, 9, 30),
                 val: Some(391035000000.0),
                 accn: Some("0000320193-24-000123".to_string()),
                 fy: Some(2024),
                 fp: Some("FY".to_string()),
                 form: Some("10-K".to_string()),
-                filed: Some("2024-11-01".to_string()),
+                filed: NaiveDate::from_ymd_opt(2024, 11, 1),
                 frame: Some("CY2024".to_string()),
             }],
         );

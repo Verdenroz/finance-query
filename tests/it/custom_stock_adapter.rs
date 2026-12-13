@@ -42,7 +42,7 @@ impl finance_query::ChartProvider for Paged {
         assert_eq!(request.get_page_size(), 1);
         let day: i64 = cursor.map_or(0, |c| c.target().parse().unwrap());
         let mut bar = StockBar::default();
-        bar.timestamp_ms = 1_577_923_200_000 + day * 86_400_000;
+        bar.timestamp = 1_577_923_200 + day * 86_400;
         bar.close = 10.0 + day as f64;
         let next = (day == 0).then(|| PageCursor::continuation(self.id(), "1".into()));
         let mut page = ProviderPage::new(vec![bar], self.id(), next);

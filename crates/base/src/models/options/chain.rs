@@ -1,4 +1,5 @@
 use super::contract::OptionContract;
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -12,9 +13,11 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 pub struct OptionChain {
-    /// Expiration date (Unix timestamp)
-    #[cfg_attr(feature = "dataframe", dataframe(date = "s", nonzero))]
-    pub expiration_date: i64,
+    /// Expiration date (serialized as UTC-midnight Unix seconds); `None` groups contracts
+    /// from providers that do not supply an expiration
+    #[serde(default, with = "crate::kit::common::dates::epoch_day_opt")]
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    pub expiration_date: Option<NaiveDate>,
 
     /// Call options
     #[cfg_attr(feature = "dataframe", dataframe(nested))]

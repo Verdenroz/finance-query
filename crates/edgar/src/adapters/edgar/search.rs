@@ -5,6 +5,7 @@ use finance_query_base::models::filings::{
     EdgarSearchHit, EdgarSearchHitsContainer, EdgarSearchResults, EdgarSearchSource,
     EdgarSearchTotal,
 };
+use finance_query_base::support::common::dates::parse_date;
 use serde::Deserialize;
 
 /// Top-level `search-index` response.
@@ -111,10 +112,10 @@ struct EdgarSearchSourceDTO {
 impl From<EdgarSearchSourceDTO> for EdgarSearchSource {
     fn from(d: EdgarSearchSourceDTO) -> Self {
         init!(EdgarSearchSource {
-            file_date: d.file_date,
+            file_date: d.file_date.as_deref().and_then(parse_date),
             form: d.form,
             adsh: d.adsh,
-            period_ending: d.period_ending,
+            period_ending: d.period_ending.as_deref().and_then(parse_date),
             ciks: d.ciks,
             display_names: d.display_names,
             root_forms: d.root_forms,

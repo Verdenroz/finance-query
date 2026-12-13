@@ -1,5 +1,6 @@
 //! Provider-neutral stream update types
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -111,13 +112,14 @@ pub struct PriceUpdate {
     /// Short name or description, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_name: Option<String>,
-    /// Expiry as Unix seconds, absent when not provided.
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(date = "s", only_if = "is_option_tick")
+    /// Expiry date (serialized as UTC-midnight Unix seconds), absent when not provided.
+    #[cfg_attr(feature = "dataframe", dataframe(date, only_if = "is_option_tick"))]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::kit::common::dates::epoch_day_opt"
     )]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub expiration: Option<i64>,
+    pub expiration: Option<NaiveDate>,
     /// Opening price.
     pub open_price: f64,
     /// Previous close price.

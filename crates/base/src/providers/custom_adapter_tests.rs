@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use std::sync::Arc;
 
 use super::*;
@@ -93,7 +94,7 @@ impl EconomicProvider for Acme {
 
     async fn fetch_economic_latest_observation(&self, _: &str) -> Result<Option<MacroObservation>> {
         Ok(Some(init!(MacroObservation {
-            date: "2099-01-01".to_string(),
+            date: NaiveDate::from_ymd_opt(2099, 1, 1).unwrap(),
             value: Some(3.0),
         })))
     }

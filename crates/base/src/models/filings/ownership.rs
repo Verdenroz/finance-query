@@ -12,6 +12,7 @@
 //! came from); fails-to-deliver also has a keyless EDGAR fallback (feature
 //! `secftd`).
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +52,8 @@ pub struct InsiderTrade {
     pub security_title: Option<String>,
     /// Transaction date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub transaction_date: Option<NaiveDate>,
     /// SEC transaction code (purchase, sale, option exercise…).
     pub transaction_code: Option<TransactionCode>,
     /// Whether shares were acquired or disposed.
@@ -100,7 +102,8 @@ pub struct InstitutionalHolding {
     pub accession_number: Option<String>,
     /// Period the holdings are reported as of (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub report_date: Option<NaiveDate>,
 }
 
 /// One legislator stock-trade disclosure filed under the STOCK Act.
@@ -132,10 +135,12 @@ pub struct CongressionalTrade {
     pub asset_description: Option<String>,
     /// Date the transaction occurred (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub transaction_date: Option<NaiveDate>,
     /// Date the transaction was publicly disclosed (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub disclosure_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub disclosure_date: Option<NaiveDate>,
     /// Link to the source disclosure filing.
     pub link: Option<String>,
 }
@@ -175,7 +180,8 @@ pub struct FailToDeliver {
     pub symbol: Option<String>,
     /// Settlement date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Number of shares that failed to deliver.
     pub quantity: Option<f64>,
     /// Closing price on the settlement date.

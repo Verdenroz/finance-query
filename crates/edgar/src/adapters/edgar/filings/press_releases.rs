@@ -59,7 +59,7 @@ async fn fetch_one(
 
     Ok(Some(init!(PressRelease {
         symbol: Some(symbol.to_string()),
-        date: Some(filing.filing_date),
+        date: filing.filing_date.map(|d| d.to_string()),
         title: extract_title(&body),
         text: Some(body),
     })))

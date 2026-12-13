@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -12,10 +13,12 @@ pub struct FmpInsiderTransaction {
     pub symbol: Option<String>,
     /// Filing date (YYYY-MM-DD).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// Transaction date (YYYY-MM-DD).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub transaction_date: Option<NaiveDate>,
     /// Reporting person name.
     pub reporting_name: Option<String>,
     /// Transaction type (e.g., "P-Purchase", "S-Sale").

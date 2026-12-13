@@ -302,7 +302,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Dates and timestamps
 
-Dates are `YYYY-MM-DD` strings, such as the `from` and `to` bounds of a stock bar request. Instants are epoch integers: seconds for Yahoo option expirations and chart timestamps, and milliseconds where the field name says so, as in `timestamp_ms`.
+Dates are `YYYY-MM-DD` strings, such as the `from` and `to` bounds of a stock bar request. Instants are epoch integers: seconds for chart, stock bar and option expiration timestamps, and milliseconds on streaming ticks, as in `timestamp_ms`.
 
 ## Value formatting
 

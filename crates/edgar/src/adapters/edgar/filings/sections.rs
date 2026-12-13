@@ -1,6 +1,7 @@
 //! Sectioned filing text and risk factors from 10-K/8-K HTML documents.
 //! Heuristic heading detection; returns best-effort results on malformed filings.
 
+use chrono::NaiveDate;
 use finance_query_base::init;
 use std::sync::LazyLock;
 
@@ -175,7 +176,7 @@ pub async fn fetch_filing_sections_response(
 }
 
 /// Split text into risk factors on heading-shaped lines; fallback to one factor with full text.
-fn split_risk_factors(content: &str, filing_date: Option<&str>) -> Vec<RiskFactor> {
+fn split_risk_factors(content: &str, filing_date: Option<NaiveDate>) -> Vec<RiskFactor> {
     fn looks_like_heading(line: &str) -> bool {
         let len = line.chars().count();
         (10..140).contains(&len)
@@ -194,7 +195,7 @@ fn split_risk_factors(content: &str, filing_date: Option<&str>) -> Vec<RiskFacto
                     title: title.take(),
                     text: (!body.is_empty()).then(|| body.trim().to_string()),
                     category: None,
-                    filing_date: filing_date.map(str::to_string),
+                    filing_date,
                 }));
                 body.clear();
             }
@@ -211,7 +212,7 @@ fn split_risk_factors(content: &str, filing_date: Option<&str>) -> Vec<RiskFacto
             title,
             text: (!body.is_empty()).then(|| body.trim().to_string()),
             category: None,
-            filing_date: filing_date.map(str::to_string),
+            filing_date,
         }));
     }
     factors
@@ -246,7 +247,7 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
         .find(|s| s.section.as_deref() == Some("item_1a"));
 
     Ok(match risk_section.and_then(|s| s.content) {
-        Some(content) => split_risk_factors(&content, Some(&filing.filing_date)),
+        Some(content) => split_risk_factors(&content, filing.filing_date),
         None => Vec::new(),
     })
 }
@@ -348,7 +349,8 @@ mod tests {
                         Our margins may decline as a result.\n\
                         Our Supply Chain Is Concentrated\n\
                         A single supplier accounts for most of our inventory.\n";
-        let factors = split_risk_factors(content, Some("2026-02-01"));
+        let factors =
+            split_risk_factors(content, Some(NaiveDate::from_ymd_opt(2026, 2, 1).unwrap()));
         assert_eq!(factors.len(), 2);
         assert_eq!(
             factors[0].title.as_deref(),
@@ -360,7 +362,7 @@ mod tests {
                 "We face intense competition from larger rivals. Our margins may decline as a result."
             )
         );
-        assert_eq!(factors[0].filing_date.as_deref(), Some("2026-02-01"));
+        assert_eq!(factors[0].filing_date, NaiveDate::from_ymd_opt(2026, 2, 1));
         assert_eq!(
             factors[1].title.as_deref(),
             Some("Our Supply Chain Is Concentrated")

@@ -1,6 +1,8 @@
 //! Market performance endpoints: sector/industry PE, sector performance, gainers/losers/actives.
 
+use chrono::NaiveDate;
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use futures::future::try_join_all;
 use serde::{Deserialize, Serialize};
 
@@ -252,7 +254,7 @@ pub async fn fetch_sector_pe_response()
                 sector: s.sector?,
                 exchange: s.exchange,
                 pe: s.pe,
-                date: s.date,
+                date: s.date.as_deref().and_then(parse_date),
             }))
         })
         .collect())
@@ -270,7 +272,7 @@ pub async fn fetch_industry_pe_response()
                 industry: s.industry?,
                 exchange: s.exchange,
                 pe: s.pe,
-                date: s.date,
+                date: s.date.as_deref().and_then(parse_date),
             }))
         })
         .collect())
@@ -288,9 +290,9 @@ fn group_history_by_date(
         SectorPerformance, SectorPerformanceHistory,
     };
 
-    let mut by_date = std::collections::BTreeMap::<String, Vec<SectorPerformance>>::new();
+    let mut by_date = std::collections::BTreeMap::<NaiveDate, Vec<SectorPerformance>>::new();
     for row in rows {
-        let Some(date) = row.date.clone() else {
+        let Some(date) = row.date.as_deref().and_then(parse_date) else {
             continue;
         };
         let Some(sector) = to_sector_performance(row) else {
@@ -351,7 +353,7 @@ mod tests {
         let days = group_history_by_date(history_rows(), 10);
 
         assert_eq!(days.len(), 2);
-        assert_eq!(days[0].date.as_deref(), Some("2026-07-31"));
+        assert_eq!(days[0].date, NaiveDate::from_ymd_opt(2026, 7, 31));
         assert_eq!(days[0].sectors.len(), 3);
 
         let mut exchanges: Vec<_> = days[0]
@@ -374,7 +376,7 @@ mod tests {
     fn history_limit_counts_dates() {
         let days = group_history_by_date(history_rows(), 1);
         assert_eq!(days.len(), 1);
-        assert_eq!(days[0].date.as_deref(), Some("2026-07-31"));
+        assert_eq!(days[0].date, NaiveDate::from_ymd_opt(2026, 7, 31));
         assert_eq!(days[0].sectors.len(), 3);
     }
 

@@ -29,7 +29,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for call in &all_transcripts {
         println!(
             "{} - {}",
-            call.date.as_deref().unwrap_or("?"),
+            call.date.map_or("?".to_string(), |d| d.to_string()),
             call.title.as_deref().unwrap_or("?")
         );
     }

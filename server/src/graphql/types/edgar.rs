@@ -92,8 +92,8 @@ impl GqlEdgarSubmissions {
 #[serde(rename_all = "camelCase")]
 pub struct GqlEdgarFiling {
     pub accession_number: String,
-    pub filing_date: String,
-    pub report_date: String,
+    pub filing_date: Option<String>,
+    pub report_date: Option<String>,
     pub form: String,
     pub size: i64,
     pub primary_document: String,

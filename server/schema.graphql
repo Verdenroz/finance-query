@@ -877,8 +877,8 @@ type GqlEdgarCik {
 
 type GqlEdgarFiling {
 	accessionNumber: String!
-	filingDate: String!
-	reportDate: String!
+	filingDate: String
+	reportDate: String
 	form: String!
 	size: Int!
 	primaryDocument: String!

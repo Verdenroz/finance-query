@@ -7,6 +7,7 @@
 //! voluntary `dei:EntityNumberOfEmployees` tag, which most filers don't use;
 //! FMP remains the more complete source.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +44,8 @@ pub struct ExecutiveCompensation {
     pub total: Option<f64>,
     /// Filing date of the source document (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// URL of the source filing.
     pub url: Option<String>,
 }
@@ -65,12 +67,14 @@ pub struct EmployeeCount {
     pub employee_count: Option<i64>,
     /// Period the count is as of (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub period_of_report: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub period_of_report: Option<NaiveDate>,
     /// Form the count was reported on (e.g. `"10-K"`).
     pub form_type: Option<String>,
     /// Filing date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// URL of the source filing.
     pub source: Option<String>,
 }

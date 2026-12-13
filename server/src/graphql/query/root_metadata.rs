@@ -437,7 +437,7 @@ impl RootMetadataQuery {
                     .iter()
                     .filter_map(|hit| {
                         hit._source.as_ref().map(|src| GqlEdgarSearchHit {
-                            file_date: src.file_date.clone(),
+                            file_date: src.file_date.map(|d| d.to_string()),
                             form: src.form.clone(),
                             adsh: src.adsh.clone(),
                             display_names: src.display_names.clone(),

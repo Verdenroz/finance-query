@@ -3,6 +3,7 @@
 //! Canonical public types for futures contracts and quotes,
 //! shared across Yahoo, Massive, and other futures data providers.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +29,8 @@ pub struct FuturesQuote {
     pub exchange: Option<String>,
     /// Contract expiration date as YYYY-MM-DD
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub expiration_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub expiration_date: Option<NaiveDate>,
     /// Current contract price
     pub price: Option<f64>,
     /// Price change

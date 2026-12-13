@@ -6,6 +6,7 @@ use prost::Message;
 use std::cmp::Ordering;
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::epoch_day_of;
 use finance_query_base::support::streaming::update::{
     MarketHoursType, OptionType, PriceUpdate, QuoteType,
 };
@@ -345,7 +346,9 @@ impl From<PricingData> for PriceUpdate {
             day_low,
             change,
             short_name: non_empty(data.short_name),
-            expiration: (data.expire_date != 0).then_some(data.expire_date),
+            expiration: (data.expire_date != 0)
+                .then(|| epoch_day_of(data.expire_date))
+                .flatten(),
             open_price,
             previous_close,
             strike_price: (data.strike_price != 0.0).then_some(strike_price),

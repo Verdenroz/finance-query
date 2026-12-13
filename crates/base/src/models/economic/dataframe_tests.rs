@@ -86,7 +86,7 @@ fn macro_series_and_yield_frames() {
     );
 
     let yields: Vec<TreasuryYield> = serde_json::from_value(json!([{
-        "date": "01/02/2024", "y1m": 5.5, "y2m": null, "y3m": null, "y4m": null,
+        "date": "2024-01-02", "y1m": 5.5, "y2m": null, "y3m": null, "y4m": null,
         "y6m": null, "y1": null, "y2": null, "y3": null, "y5": null, "y7": null,
         "y10": 3.9, "y20": null, "y30": null
     }]))

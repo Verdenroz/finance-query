@@ -10,10 +10,11 @@ use finance_query_base::init;
 use serde::Deserialize;
 
 use crate::adapters::fred::build_client;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::economic::{
     EconomicCategory, EconomicRelease, EconomicSeries, EconomicSeriesMatch, MacroObservation,
 };
+use finance_query_base::support::common::dates::parse_date;
 
 // ============================================================================
 // Response types
@@ -80,8 +81,8 @@ impl From<SeriesMatchDTO> for EconomicSeriesMatch {
             }),
             units: d.units,
             seasonal_adjustment: d.seasonal_adjustment,
-            observation_start: d.observation_start,
-            observation_end: d.observation_end,
+            observation_start: d.observation_start.as_deref().and_then(parse_date),
+            observation_end: d.observation_end.as_deref().and_then(parse_date),
             popularity: d.popularity,
             notes: d.notes,
         })
@@ -154,16 +155,22 @@ pub struct ObservationDTO {
 // Observation conversion
 // ============================================================================
 
-pub(crate) fn to_observations(dto: ObservationsResponseDTO) -> Vec<MacroObservation> {
+pub(crate) fn to_observations(dto: ObservationsResponseDTO) -> Result<Vec<MacroObservation>> {
     dto.observations
         .into_iter()
         .map(|o| {
-            init!(MacroObservation {
-                date: o.date,
+            let date = parse_date(&o.date).ok_or_else(|| {
+                FinanceError::response_structure(
+                    "observations.date",
+                    format!("malformed date {:?}", o.date),
+                )
+            })?;
+            Ok(init!(MacroObservation {
+                date,
                 // "." is FRED's missing marker; anything unparseable is treated the
                 // same way rather than dropping the observation's date entirely.
                 value: (o.value != ".").then(|| o.value.parse().ok()).flatten(),
-            })
+            }))
         })
         .collect()
 }
@@ -225,7 +232,7 @@ pub async fn series_as_of(series_id: &str, date: &str) -> Result<EconomicSeries>
         title: None,
         units: None,
         frequency: None,
-        observations: to_observations(resp),
+        observations: to_observations(resp)?,
     }))
 }
 
@@ -254,7 +261,7 @@ mod tests {
         assert_eq!(out.id, "GDPC1");
         assert_eq!(out.title.as_deref(), Some("Real Gross Domestic Product"));
         assert_eq!(out.frequency.as_deref(), Some("Quarterly"));
-        assert_eq!(out.observation_start.as_deref(), Some("1947-01-01"));
+        assert_eq!(out.observation_start.unwrap().to_string(), "1947-01-01");
         assert_eq!(out.popularity, Some(93));
     }
 
@@ -306,10 +313,10 @@ mod tests {
         }))
         .unwrap();
 
-        let obs = to_observations(resp);
+        let obs = to_observations(resp).unwrap();
         assert_eq!(obs.len(), 3);
         assert_eq!(obs[0].value, Some(21538.032));
-        assert_eq!(obs[1].date, "2020-04-01");
+        assert_eq!(obs[1].date.to_string(), "2020-04-01");
         assert_eq!(obs[1].value, None);
         assert_eq!(obs[2].value, None);
     }

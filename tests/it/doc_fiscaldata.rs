@@ -157,8 +157,8 @@ async fn auction_query_window_bounds_the_results() {
     assert!(
         auctions
             .iter()
-            .all(|a| a.auction_date.as_str() >= "2025-01-01"
-                && a.auction_date.as_str() <= "2025-03-31"),
+            .all(|a| a.auction_date >= crate::day("2025-01-01")
+                && a.auction_date <= crate::day("2025-03-31")),
         "an auction fell outside the requested window"
     );
 }

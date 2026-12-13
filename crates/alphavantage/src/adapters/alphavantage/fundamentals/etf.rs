@@ -7,6 +7,7 @@ use crate::adapters::alphavantage::models::{EtfHoldingDTO, EtfProfileDTO};
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::fundamentals::{EtfHolding, EtfProfile};
+use finance_query_base::support::common::dates::parse_date;
 
 pub(crate) fn to_etf_holding(dto: EtfHoldingDTO) -> EtfHolding {
     init!(EtfHolding {
@@ -34,7 +35,7 @@ pub(crate) fn to_etf_profile(dto: EtfProfileDTO) -> EtfProfile {
         net_expense_ratio: dto.net_expense_ratio,
         portfolio_turnover: dto.portfolio_turnover,
         dividend_yield: dto.dividend_yield,
-        inception_date: dto.inception_date,
+        inception_date: dto.inception_date.as_deref().and_then(parse_date),
         holdings,
         // Alpha Vantage's ETF_PROFILE has no sector/country breakdown.
         sector_weightings: Vec::new(),
@@ -51,6 +52,7 @@ pub async fn fetch_etf_profile_response(symbol: &str) -> Result<EtfProfile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     fn profile_dto() -> EtfProfileDTO {
         serde_json::from_value(serde_json::json!({
@@ -78,7 +80,7 @@ mod tests {
         assert_eq!(out.name.as_deref(), Some("Invesco QQQ Trust"));
         assert_eq!(out.net_assets, Some(300_000_000_000.0));
         assert_eq!(out.net_expense_ratio, Some(0.002));
-        assert_eq!(out.inception_date.as_deref(), Some("1999-03-10"));
+        assert_eq!(out.inception_date, NaiveDate::from_ymd_opt(1999, 3, 10));
         assert_eq!(out.holdings.len(), 3);
     }
 

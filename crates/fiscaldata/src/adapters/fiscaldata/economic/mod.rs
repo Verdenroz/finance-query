@@ -6,6 +6,7 @@
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::dates::parse_date;
 
 use super::client::{DATE_FIELD, SeriesQuery};
 use super::models::{FiscalMeta, FiscalRow};
@@ -154,7 +155,7 @@ pub(super) fn to_canonical(
     resolved: &Resolved<'_>,
     rows: Vec<FiscalRow>,
     meta: &FiscalMeta,
-) -> EconomicSeries {
+) -> Result<EconomicSeries> {
     let value_field = resolved.query().value_field.to_string();
 
     let title = meta.labels.get(&value_field).cloned();
@@ -171,22 +172,27 @@ pub(super) fn to_canonical(
         ),
     };
 
-    let observations: Vec<MacroObservation> = rows
+    let observations = rows
         .into_iter()
         .filter_map(|mut row| {
-            let date = row.remove(DATE_FIELD)?;
+            let raw = row.remove(DATE_FIELD)?;
             let value = row.get(&value_field).and_then(|v| parse_value(v));
-            Some(init!(MacroObservation { date, value }))
+            Some(parse_date(&raw).map(|date| init!(MacroObservation { date, value })))
         })
-        .collect();
+        .map(|row| row.ok_or_else(date_error))
+        .collect::<Result<Vec<_>>>()?;
 
-    init!(EconomicSeries {
+    Ok(init!(EconomicSeries {
         series_id: series_id.to_string(),
         title,
         units,
         frequency,
         observations,
-    })
+    }))
+}
+
+pub(super) fn date_error() -> FinanceError {
+    FinanceError::response_structure("fiscaldata.date", "malformed record date")
 }
 
 /// Fetch a FiscalData series as the canonical
@@ -194,5 +200,5 @@ pub(super) fn to_canonical(
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let resolved = resolve(series_id)?;
     let (rows, meta) = super::client()?.series(&resolved.query()).await?;
-    Ok(to_canonical(series_id, &resolved, rows, &meta))
+    to_canonical(series_id, &resolved, rows, &meta)
 }

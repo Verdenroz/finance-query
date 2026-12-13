@@ -5,6 +5,7 @@
 //! [`SeriesUpdate`] only when a series' latest observation actually
 //! changes, rather than pushing an unrelated price-tick shape.
 
+use chrono::NaiveDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -40,7 +41,8 @@ pub struct SeriesUpdate {
     pub series_id: String,
     /// Observation date as `YYYY-MM-DD`.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: String,
+    #[serde(with = "finance_query_base::support::common::dates::iso_date")]
+    pub date: NaiveDate,
     /// Newly published value, or `None` when the source reports a gap.
     pub value: Option<f64>,
     /// Value this release replaced: the prior observation, or the prior value
@@ -59,11 +61,11 @@ pub struct SeriesUpdate {
 /// without a socket.
 #[async_trait::async_trait]
 pub(crate) trait ReleaseSource: Send + Sync + 'static {
-    async fn latest(&self, series_id: &str) -> Result<Option<(String, Option<f64>)>>;
+    async fn latest(&self, series_id: &str) -> Result<Option<(NaiveDate, Option<f64>)>>;
 }
 
 /// Latest observation of one series, carried with its id.
-type Polled = (String, Result<Option<(String, Option<f64>)>>);
+type Polled = (String, Result<Option<(NaiveDate, Option<f64>)>>);
 
 stream_handle! {
     /// A continuous subscription to economic-series releases.
@@ -191,7 +193,7 @@ struct DefaultReleaseSource {
 
 #[async_trait::async_trait]
 impl ReleaseSource for DefaultReleaseSource {
-    async fn latest(&self, series_id: &str) -> Result<Option<(String, Option<f64>)>> {
+    async fn latest(&self, series_id: &str) -> Result<Option<(NaiveDate, Option<f64>)>> {
         // Only the newest observation matters here; the full series is decades
         // of rows to discard.
         let observation = self
@@ -213,7 +215,7 @@ impl ReleaseSource for DefaultReleaseSource {
 /// Last observation seen per series, used to detect new vs. revised releases.
 #[derive(Clone)]
 struct LastSeen {
-    date: String,
+    date: NaiveDate,
     value: Option<f64>,
 }
 
@@ -264,7 +266,7 @@ async fn run_economic_loop(
                             continue;
                         }
                     };
-                    let release = classify(&id, &date, value, seen.get(&id));
+                    let release = classify(&id, date, value, seen.get(&id));
                     seen.insert(id, LastSeen { date, value });
                     if let Some(release) = release {
                         let _ = broadcast_tx.send(release);
@@ -310,7 +312,7 @@ fn ends_stream(e: &FinanceError) -> bool {
 /// report every subscribe as a fresh release.
 fn classify(
     series_id: &str,
-    date: &str,
+    date: NaiveDate,
     value: Option<f64>,
     previous: Option<&LastSeen>,
 ) -> Option<SeriesUpdate> {
@@ -321,7 +323,7 @@ fn classify(
     }
     Some(SeriesUpdate {
         series_id: series_id.to_string(),
-        date: date.to_string(),
+        date,
         value,
         previous_value: previous.value,
         revision,
@@ -334,15 +336,19 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    fn day(value: &str) -> NaiveDate {
+        value.parse().unwrap()
+    }
+
     /// Canned source: returns a scripted observation per poll, no network.
     struct ScriptedSource {
-        observations: Vec<(String, Option<f64>)>,
+        observations: Vec<(NaiveDate, Option<f64>)>,
         calls: AtomicUsize,
     }
 
     #[async_trait::async_trait]
     impl ReleaseSource for ScriptedSource {
-        async fn latest(&self, _series_id: &str) -> Result<Option<(String, Option<f64>)>> {
+        async fn latest(&self, _series_id: &str) -> Result<Option<(NaiveDate, Option<f64>)>> {
             let idx = self.calls.fetch_add(1, Ordering::SeqCst);
             Ok(self.observations.get(idx).cloned())
         }
@@ -356,7 +362,7 @@ mod tests {
 
     #[async_trait::async_trait]
     impl ReleaseSource for FailingSource {
-        async fn latest(&self, _series_id: &str) -> Result<Option<(String, Option<f64>)>> {
+        async fn latest(&self, _series_id: &str) -> Result<Option<(NaiveDate, Option<f64>)>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Err((self.failure)())
         }
@@ -364,25 +370,25 @@ mod tests {
 
     #[test]
     fn first_observation_only_sets_a_baseline() {
-        assert!(classify("FEDFUNDS", "2026-01-01", Some(5.0), None).is_none());
+        assert!(classify("FEDFUNDS", day("2026-01-01"), Some(5.0), None).is_none());
     }
 
     #[test]
     fn unchanged_observation_is_not_a_release() {
         let last = LastSeen {
-            date: "2026-01-01".into(),
+            date: day("2026-01-01"),
             value: Some(5.0),
         };
-        assert!(classify("FEDFUNDS", "2026-01-01", Some(5.0), Some(&last)).is_none());
+        assert!(classify("FEDFUNDS", day("2026-01-01"), Some(5.0), Some(&last)).is_none());
     }
 
     #[test]
     fn same_date_with_a_new_value_is_a_revision() {
         let last = LastSeen {
-            date: "2026-01-01".into(),
+            date: day("2026-01-01"),
             value: Some(5.0),
         };
-        let release = classify("FEDFUNDS", "2026-01-01", Some(5.25), Some(&last)).unwrap();
+        let release = classify("FEDFUNDS", day("2026-01-01"), Some(5.25), Some(&last)).unwrap();
         assert!(release.revision);
         assert_eq!(release.previous_value, Some(5.0));
         assert_eq!(release.value, Some(5.25));
@@ -391,12 +397,12 @@ mod tests {
     #[test]
     fn a_new_date_is_a_fresh_release() {
         let last = LastSeen {
-            date: "2026-01-01".into(),
+            date: day("2026-01-01"),
             value: Some(5.0),
         };
-        let release = classify("FEDFUNDS", "2026-02-01", Some(5.5), Some(&last)).unwrap();
+        let release = classify("FEDFUNDS", day("2026-02-01"), Some(5.5), Some(&last)).unwrap();
         assert!(!release.revision);
-        assert_eq!(release.date, "2026-02-01");
+        assert_eq!(release.date, day("2026-02-01"));
     }
 
     #[cfg(feature = "dataframe")]
@@ -414,7 +420,7 @@ mod tests {
         ];
         let row = SeriesUpdate {
             series_id: "FEDFUNDS".into(),
-            date: "2024-01-01".into(),
+            date: day("2024-01-01"),
             value: None,
             previous_value: None,
             revision: false,
@@ -433,9 +439,9 @@ mod tests {
     async fn poll_loop_emits_only_changed_observations() {
         let source = Arc::new(ScriptedSource {
             observations: vec![
-                ("2026-01-01".into(), Some(5.0)),
-                ("2026-01-01".into(), Some(5.0)),
-                ("2026-02-01".into(), Some(5.5)),
+                (day("2026-01-01"), Some(5.0)),
+                (day("2026-01-01"), Some(5.0)),
+                (day("2026-02-01"), Some(5.5)),
             ],
             calls: AtomicUsize::new(0),
         });
@@ -451,7 +457,7 @@ mod tests {
             .expect("timed out")
             .expect("stream ended")
             .unwrap();
-        assert_eq!(release.date, "2026-02-01");
+        assert_eq!(release.date, day("2026-02-01"));
         assert_eq!(release.previous_value, Some(5.0));
         stream.close().await;
     }
