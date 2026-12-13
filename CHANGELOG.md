@@ -914,16 +914,18 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   The engine stores each series under `Indicator::keys()`, so a strategy
   that named its own series reads the fixed key, as in
   `ctx.indicator("sma_20")`; a key no required indicator produces reads
-  `None`. Three key families changed: `supertrend_uptrend_10_3` is
+  `None`. Four key families changed: `supertrend_uptrend_10_3` is
   `supertrend_is_uptrend_10_3`, Keltner keys end
   `{period}_{atr_period}_{multiplier}` where the multiplier came second,
-  and Ichimoku keys carry `span_b` after `base`, as in
-  `ichimoku_base_line_9_26_52_26_26` (#1030).
+  Coppock keys end `{long_roc}_{short_roc}_{wma_period}` where
+  `wma_period` came first, and Ichimoku keys carry `span_b` after `base`,
+  as in `ichimoku_base_line_9_26_52_26_26` (#1030).
 - Every built-in series key now starts with its indicator function name,
   and a multi-output key is `{function}_{output}_{params}`. Keys that
   already matched (`sma_`, `ema_`, `rsi_`, `macd_`, `supertrend_`, `aroon_`,
   `stochastic_` and others) are unchanged. `{p}` is the parameter list,
-  which keeps its order (#1060):
+  in the order given above. Fibonacci retracement keys gain the period;
+  3.4 had none (#1060):
 
 | 3.4 | 4.0 |
 |---|---|
@@ -948,8 +950,8 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | `pivot`, `pivot_{r1,r2,r3,s1,s2,s3}` | `pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
 | `fib_pivot`, `fib_pivot_{r1,r2,r3,s1,s2,s3}` | `fibonacci_pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
 | `ha_{open,high,low,close}` | `heikin_ashi_{open,high,low,close}` |
-| `fib_{p}_{swing_high,swing_low}` | `fibonacci_retracement_{swing_high,swing_low}_{p}` |
-| `fib_{p}_{23_6,38_2,50,61_8,78_6}` | `fibonacci_retracement_level_{23_6,38_2,50,61_8,78_6}_{p}` |
+| `fib_{swing_high,swing_low}` | `fibonacci_retracement_{swing_high,swing_low}_{p}` |
+| `fib_{23_6,38_2,50,61_8,78_6}` | `fibonacci_retracement_level_{23_6,38_2,50,61_8,78_6}_{p}` |
 
   The indicator summary frame columns `elder_ray_index_bull_power` and
   `elder_ray_index_bear_power` are a separate namespace and keep their
@@ -996,7 +998,7 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 |---|---|
 | `indicators::bull_bear_power(h, l, c, p)`, `BullBearPowerResult` | `indicators::elder_ray(h, l, c, p)`, `ElderRayResult` with the same `bull_power` and `bear_power` fields |
 | `Indicator::bull_bear_power(p)`, `IndicatorResult::BullBearPower` | `Indicator::elder_ray(p)`, `IndicatorResult::ElderRay` |
-| Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_bull_{p}`, `elder_bear_{p}` |
+| Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
 | `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray_index`, `ElderRayData`; JSON `elderRayIndex` |
 | `refs::bull_power(p)`, `refs::bear_power(p)` | `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` |
 | Strategy spec names `bullPower`, `bearPower` | `elderBullPower`, `elderBearPower` |
