@@ -335,16 +335,33 @@ let open = *market_state == Some(MarketState::Regular);
   `streaming`, and `LookupOptions`, `LookupType` and `SearchOptions` are at
   the root where they were under `finance` (#1041).
 
+- A few names now match their siblings (#1058):
+
+| 3.4 | 4.0 |
+|---|---|
+| `Ticker::key_stats()` | `default_key_statistics()` |
+| `Ticker::major_holders()` | `major_holders_breakdown()` |
+| `Ticker::share_purchase_activity()` | `net_share_purchase_activity()` |
+| `Ticker::grading_history()` | `upgrade_downgrade_history()` |
+| `News.img`, JSON and frame column `img` | `image` |
+| `MarketSnapshot.last_price`, JSON `lastPrice` | `price` |
+| `CryptoQuote.change_24h`, `change_percent_24h`, JSON `change24h`, `changePercent24h` | `change`, `change_percent`, JSON `change`, `changePercent`; still the trailing 24 hours |
+| `risk::win_loss_stats(..)` returning `(f64, f64, f64)` | `WinLossStats { win_rate, avg_win_percent, avg_loss_percent }` |
+
+  `CoinQuote` keeps `change_percent_24h`. `DividendEvent`, `SplitEvent`,
+  `CapitalGainEvent`, `ChartResult`, `ChartIndicators`, `QuoteIndicator`,
+  `AdjCloseIndicator` and `GroupedBars` are `#[non_exhaustive]`.
+
 **Screeners**
 
-- `finance::custom_screener` takes a typed `ScreenerQuery` and returns
+- `finance::custom_screener` takes a typed `&ScreenerQuery` and returns
   `CustomScreenerResults`, a page of `ScreenerRow`s with `total`, `offset`
   and `size`, where it returned `ScreenerResults`. Numeric fields keep `gt`,
   `gte`, `lt`, `lte`, `eq` and `between`, and conditions combine with `and`,
   `or`, `ScreenerFilter::all` and `ScreenerFilter::any`. `Operator`,
   `LogicalOperator`, `ConditionValue`, `QueryCondition`, `QueryGroup`,
   `QueryOperand` and `ScreenerFieldExt` are removed, and `ScreenerField` is
-  sealed (#1016, #1029).
+  sealed (#1016, #1029, #1059).
 
 ```rust
 // 3.4
@@ -358,11 +375,11 @@ let symbol = &page.quotes[0].symbol;
 
 // 4.0
 let query = EquityScreenerQuery::new()
-    .size(25)?
+    .count(25)?
     .sort_by(EquityField::MarketCap, SortOrder::Descending)
     .filter(EquityRegion.is(Region::UnitedStates))
     .filter(EquityField::AvgVolume3M.gt(500_000.0));
-let page = finance::custom_screener(query).await?;
+let page = finance::custom_screener(&query).await?;
 let symbol = &page.rows[0].quote().symbol;
 ```
 
@@ -371,9 +388,9 @@ let symbol = &page.rows[0].quote().symbol;
 | `add_condition(c)`, `add_or_conditions(vec)` | `filter(c)`, `filter(ScreenerFilter::any(vec))` |
 | `sort_by(field, ascending)` with a `bool` | `sort_by(field, SortOrder)` |
 | `include_fields(vec)`, `add_include_field(field)` | `columns(fields)`; read a value with `row.get(field)` |
-| `size(n)`, capped at 250 | `size(n)?`; above 250 is `InvalidParameter` |
+| `size(n)`, capped at 250 | `count(n)?`; above 250 (`MAX_COUNT`) is `InvalidParameter`. The JSON key stays `size` |
 | `top_operator(op)` | removed; nest `and` and `or` |
-| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `get_size()`, `get_offset()`, `get_sort_field()`, `get_sort_order()`, `get_columns()`, `get_filter()` |
+| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `get_count()`, `get_offset()`, `get_sort_field()`, `get_sort_order()`, `get_columns()`, `get_filter()` |
 | `EquityField::Region`, `Sector`, `Industry`, `Exchange`, `PeerGroup` with `eq_str` | `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` with `is` and `any_of` over `Region`, `Sector`, `Industry`, `ExchangeCode` and `ScreenerPeerGroup` |
 | `FundField::CategoryName`, `FundField::Exchange` | `FundCategory`, `FundExchange` |
 | `EquityField::as_str()`, the Yahoo key | `name()`, the camelCase name every surface uses, such as `marketCap` |
@@ -410,15 +427,21 @@ let symbol = &page.rows[0].quote().symbol;
 
 | 3.4 | 4.0 |
 |---|---|
-| `finance::screener(Screener::DayGainers, 25)` | `finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25))` |
+| `finance::screener(Screener::DayGainers, 25)` | `finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?)` |
 | `ScreenerResults.screener_type`, a `String` | `screener`, a `Screener`; JSON `type` reads `most-actives` where it read `MOST_ACTIVES` |
 | `ScreenerResults.total`, an `Option<i64>` that was `None` for a predefined screener | `Option<u64>` holding Yahoo's count |
 | `Screener::parse(s)`, `Screener::valid_types()` | `s.parse::<Screener>()`, `Screener::all()` |
 
 - `ScreenerOptions` fields are private; read them with `get_count()` and
-  `get_offset()`. A `count` above 250 is
-  `InvalidParameter { param: "count", .. }`, where 3.4 passed it on to
-  Yahoo (#1038).
+  `get_offset()`. `ScreenerOptions::count` returns a `Result`: a `count`
+  above 250 is `InvalidParameter { param: "count", .. }` when the options
+  are built, where 3.4 passed it on to Yahoo (#1038, #1059).
+- `ScreenerQuote.short_name` and `exchange` are `Option<String>`. 3.4
+  filled a missing name with the symbol and a missing exchange with `""`.
+  `CustomScreenerResults.total` is `Option<u64>`: a total Yahoo does not
+  send is `None` where it read `0`, and `next_offset` then keeps paging
+  until a page comes back empty. `ScreenerComparison::name()` is
+  `as_str()` (#1059).
 - A routed Yahoo screen returns `NotSupported` for criteria it cannot
   apply: a `country` that is not a region, `actively_trading`, `is_etf` and
   `is_fund`. 3.4 ignored them and returned rows the criteria should have
@@ -428,6 +451,13 @@ let symbol = &page.rows[0].quote().symbol;
 - The routed screen types `ScreenerFilters` and `ScreenerMatch` are
   `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a
   `Sector` where it took a string (#1029).
+- `discovery().screener(&criteria)` returns `ScreenResults` with `rows`,
+  `total` and `offset`, where it returned a `Vec<ScreenMatch>`.
+  `ScreenCriteria` fields are private: the setters are unchanged, and each
+  field reads through a getter such as `get_market_cap_min()` or
+  `get_limit()`. On Yahoo a `limit` above 250 is `InvalidParameter`, where
+  it was clamped to 250, and `ScreenMatch.exchange` is `None` where it was
+  `Some("")` (#1059).
 - Screener values were checked against the lists Yahoo publishes. The
   changes below still compile for a variant that survived, so a screen that
   matched nothing in 3.4 can start matching (#1014, #1024):
@@ -1011,6 +1041,14 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used
   `status` (#1047).
+- News items read `image` where they read `img`, on `/v2/news`,
+  `/v2/news/{symbol}`, `/v2/crypto/news`, `/v2/forex/news`,
+  `/v2/gdelt/news/{symbol}`, GraphQL `GqlNews` and the MCP news tools
+  (#1058).
+- On `POST /v2/screeners/custom` and GraphQL `customScreener`, `total` is
+  nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
+  total, where it read `0`. `shortName` and `exchange` on a screener quote
+  are nullable too. The request key stays `size` (#1059).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->

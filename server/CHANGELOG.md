@@ -108,8 +108,8 @@ read the renamed fields must update; none are aliased.
   `massive`, and a `provider` parameter accepts `massive` or `polygon`.
   The server reads `MASSIVE_API_KEY`, then `POLYGON_API_KEY`, so a
   deployment that sets the old variable keeps working (#989).
-- **Cache keys carry a format segment** (`v2:f4:`), so entries written by a
-  3.x server are never read after a deploy (#991).
+- **Cache keys carry a format segment** (`v2:f6:`), so entries written by a
+  3.x server are never read after a deploy (#991, #1028, #1058).
 - `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
   strategy as `strategy: {id, params}` and the execution settings in a
   separate `config`, where `strategy` was the id and one `params` object
@@ -175,6 +175,13 @@ read the renamed fields must update; none are aliased.
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used
   `status` (#1047).
+- News items read `image` where they read `img`, on `/v2/news`,
+  `/v2/news/{symbol}`, `/v2/crypto/news`, `/v2/forex/news`,
+  `/v2/gdelt/news/{symbol}` and GraphQL `GqlNews` (#1058).
+- On `POST /v2/screeners/custom` and GraphQL `customScreener`, `total` is
+  nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
+  total, where it read `0`. `shortName` and `exchange` on a screener quote
+  are nullable too. The request key stays `size` (#1059).
 
 ### Fixed
 

@@ -91,6 +91,11 @@ tool set and tool names are unchanged.
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used
   `status` (#1047).
+- `get_news`, `get_crypto_news` and `get_forex_news` items read `image`
+  where they read `img`. It is not among the default fields (#1058).
+- `custom_screener` results report `total` as `null` when Yahoo sends no
+  total, where it read `0`, and a screener quote's `shortName` and
+  `exchange` can be `null` (#1059).
 
 ### Fixed
 
