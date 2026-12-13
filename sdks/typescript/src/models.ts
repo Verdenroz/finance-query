@@ -326,7 +326,7 @@ export interface GqlCotObservation {
   otherReportableSpread?: number;
   producerMerchantLong?: number;
   producerMerchantShort?: number;
-  /** Report date (`YYYY-MM-DD`) — the Tuesday the report is as of. */
+  /** Report date (`YYYY-MM-DD`), the Tuesday the report is as of. */
   reportDate: string;
   swapDealerLong?: number;
   swapDealerShort?: number;
@@ -371,7 +371,7 @@ export interface GqlDividendAnalytics {
   totalPaid: number;
 }
 
-/** Dividend payment date — cash arrives in the account. */
+/** Dividend payment date: cash arrives in the account. */
 export interface GqlDividendPaymentEvent {
   amount?: number;
 }
@@ -473,7 +473,7 @@ export interface GqlEdgarSubmissions {
   ein?: string;
   entityType?: string;
   exchanges: string[];
-  /** Filing history. Can be large (hundreds+ of filings for established companies) — paginated. */
+  /** Filing history. Can be large (hundreds+ of filings for established companies). Paginated. */
   filings: Page_GqlEdgarFiling;
   fiscalYearEnd?: string;
   insiderTransactionForIssuerExists?: number;
@@ -532,7 +532,7 @@ export interface GqlEtfSectorWeighting {
   weight?: number;
 }
 
-/** Ex-dividend date — shares must be held before this date to receive the dividend. */
+/** Ex-dividend date: shares must be held before this date to receive the dividend. */
 export interface GqlExDividendEvent {
   amount?: number;
 }
@@ -1160,7 +1160,7 @@ export interface GqlMarketTime {
   timezoneShort?: string;
 }
 
-/** Fallback for `CalendarDetail` variants added to the library after this schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+/** Fallback for `CalendarDetail` variants added to the library after this schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
 export interface GqlMarketUnknownDetail {
   raw: unknown;
 }
@@ -1219,7 +1219,7 @@ export interface GqlOptionsExpirationEvent {
   contractCount?: number;
 }
 
-/** Pagination metadata for fields whose pagination genuinely happens at the *input* level (an `offset`/`size`-style arg the upstream API already consumes to fetch the requested slice directly — screener's `customScreener`, EDGAR's `edgarSearch`) rather than by fetching everything and slicing in Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node` wrapping — that would just be redundant pagination vocabulary layered on top of the offset/size that already did the real work) and add this as a `pageInfo` sibling field alongside their existing `total`/`totalHits`. */
+/** Pagination metadata for fields whose pagination genuinely happens at the *input* level (an `offset`/`size`-style arg the upstream API already consumes to fetch the requested slice directly, as in screener's `customScreener`, EDGAR's `edgarSearch`) rather than by fetching everything and slicing in Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node` wrapping: that would just be redundant pagination vocabulary layered on top of the offset/size that already did the real work) and add this as a `pageInfo` sibling field alongside their existing `total`/`totalHits`. */
 export interface GqlPageInfo {
   endCursor?: string;
   hasNextPage: boolean;
@@ -1661,7 +1661,7 @@ export interface GqlSearchNews {
   providerPublishTime?: number;
   publisher?: string;
   relatedTickers?: string[];
-  /** Opaque nested thumbnail object (resolutions/urls) — not curated further. */
+  /** Opaque nested thumbnail object (resolutions/urls), not curated further. */
   thumbnail?: unknown;
   title?: string;
   type?: string;
@@ -1894,13 +1894,13 @@ export interface GqlSymbolDetails {
   symbol: string;
 }
 
-/** Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain payment list here (mirrors `BatchDividendsResponse.dividends: HashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol analytics, unlike the single-symbol `GqlDividends`. */
+/** Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain payment list here (mirrors `BatchDividendsResponse.dividends: HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol analytics, unlike the single-symbol `GqlDividends`. */
 export interface GqlSymbolDividends {
   dividends: GqlDividend[];
   symbol: string;
 }
 
-/** Wrapper for batch financials: `{symbol, statement}` — `statement` is every line item in that symbol's statement, not a single one. */
+/** Wrapper for batch financials (`{symbol, statement}`), where `statement` is every line item in that symbol's statement, not a single one. */
 export interface GqlSymbolFinancials {
   statement: GqlFinancialLineItem[];
   symbol: string;
@@ -2052,7 +2052,7 @@ export interface GqlTvlPoint {
   tvl: number;
 }
 
-/** Fallback for `EventKind` variants added to the library after this schema was written — `EventKind` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+/** Fallback for `EventKind` variants added to the library after this schema was written: `EventKind` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
 export interface GqlUnknownEvent {
   raw: unknown;
 }
