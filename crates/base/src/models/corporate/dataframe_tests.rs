@@ -2,7 +2,6 @@ use super::governance::{EmployeeCount, ExecutiveCompensation};
 #[cfg(feature = "fmp")]
 use super::insider_trade::FmpInsiderTransaction;
 use super::press_release::PressRelease;
-use super::transcript::*;
 use super::*;
 use crate::ToDataFrame;
 use crate::models::corporate::asset_profile::CompanyOfficer;
@@ -16,7 +15,7 @@ use crate::models::corporate::fund_performance::{
 };
 use crate::models::corporate::sec_filings::{SecExhibit, SecFiling};
 use crate::models::corporate::top_holdings::{BondRating, EquityHoldings, Holding};
-use crate::models::dataframe_test_util::{columns, micros};
+use crate::models::dataframe_test_util::columns;
 use polars::prelude::{DataType, TimeUnit, TimeZone};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -413,7 +412,27 @@ fn record_frames() {
             "quarter:enum",
             "year:i32",
             "date:date",
+            "title:str",
+            "url:str",
             "text:str",
+        ]
+    );
+
+    let call: EarningsTranscript = parse(json!({
+        "text": "Hi.",
+        "paragraphs": [{"speaker": "Cook", "role": "CEO", "start": 1.5, "text": "Hi."}]
+    }));
+    let paragraphs = call.paragraphs_dataframe().unwrap();
+    assert_eq!(paragraphs.height(), 1);
+    assert_eq!(
+        columns(&paragraphs)[..6],
+        [
+            "speaker:str",
+            "role:str",
+            "company:str",
+            "start:f64",
+            "end:f64",
+            "text:str"
         ]
     );
 
@@ -431,88 +450,6 @@ fn record_frames() {
     assert!(cols.contains(&"employee_count:i64".to_string()));
     assert!(cols.contains(&"period_of_report:date".to_string()));
     assert!(cols.contains(&"filing_date:date".to_string()));
-}
-
-#[test]
-fn transcript_segment_frames() {
-    let words: Vec<Word> = parse(json!([{
-        "word": "a", "punctuatedWord": "A", "start": 0.0, "end": 1.0, "confidence": 0.9
-    }]));
-    assert_eq!(
-        columns(&Word::vec_to_dataframe(&words).unwrap()),
-        [
-            "word:str",
-            "punctuated_word:str",
-            "start:f64",
-            "end:f64",
-            "confidence:f64",
-        ]
-    );
-
-    let sentences: Vec<Sentence> =
-        parse(json!([{"start": 0.0, "end": 1.0, "text": "A.", "words": []}]));
-    assert_eq!(
-        columns(&Sentence::vec_to_dataframe(&sentences).unwrap()),
-        ["start:f64", "end:f64", "text:str"]
-    );
-
-    let paragraphs: Vec<Paragraph> = parse(json!([{
-        "speaker": 1, "start": 0.0, "end": 1.0, "text": "A.", "sentences": []
-    }]));
-    let cols = columns(&Paragraph::vec_to_dataframe(&paragraphs).unwrap());
-    assert_eq!(
-        cols[..4],
-        ["speaker:i32", "start:f64", "end:f64", "text:str"]
-    );
-}
-
-#[test]
-fn transcript_speaker_and_metadata_frames() {
-    let speakers: Vec<SpeakerMapping> = parse(json!([{
-        "speaker": 1, "speakerData": {"name": "Cook", "role": "CEO"}
-    }]));
-    assert_eq!(
-        columns(&SpeakerMapping::vec_to_dataframe(&speakers).unwrap()),
-        [
-            "speaker:i32",
-            "speaker_data_company:str",
-            "speaker_data_name:str",
-            "speaker_data_role:str",
-        ]
-    );
-
-    let metadata: Vec<TranscriptMetadata> = parse(json!([{
-        "date": 1777582800, "eventId": 2, "eventType": "call", "fiscalPeriod": "Q1", "fiscalYear": 2024,
-        "isLatest": true, "s3Url": "u", "title": "t", "transcriptId": 3, "type": "x", "updated": 1778932822
-    }]));
-    assert_eq!(
-        columns(&TranscriptMetadata::vec_to_dataframe(&metadata).unwrap()),
-        [
-            "date:datetime[μs, UTC]",
-            "event_id:i64",
-            "event_type:str",
-            "fiscal_period:str",
-            "fiscal_year:i32",
-            "is_latest:bool",
-            "s3_url:str",
-            "title:str",
-            "transcript_id:i64",
-            "transcript_type:str",
-            "updated:datetime[μs, UTC]",
-        ]
-    );
-
-    let empty = TranscriptWithMeta::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(
-        columns(&empty),
-        [
-            "event_id:str",
-            "quarter:str",
-            "year:i32",
-            "title:str",
-            "url:str"
-        ]
-    );
 }
 
 #[test]
@@ -632,22 +569,6 @@ fn nested_frame_holds_rows_as_list_of_struct() {
 }
 
 #[test]
-fn transcript_rows_nest_sentences_and_words() {
-    let paragraph: Paragraph = parse(json!({
-        "speaker": 1, "text": "A b.",
-        "sentences": [{"text": "A b.", "words": [{"word": "A"}, {"word": "b"}]}]
-    }));
-    let sentences = paragraph.sentences_dataframe().unwrap();
-    assert_eq!(columns(&sentences), ["start:f64", "end:f64", "text:str"]);
-    assert_eq!(sentences.height(), 1);
-
-    let sentence = &paragraph.sentences[0];
-    let words = sentence.words_dataframe().unwrap();
-    assert_eq!(words.height(), 2);
-    assert_eq!(columns(&words)[0], "word:str");
-}
-
-#[test]
 fn fund_performance_nests_its_row_wrappers() {
     let perf: FundPerformance = parse(json!({
         "annualTotalReturns": {"returns": [{"year": "2023", "annualValue": fv(0.2)}]},
@@ -728,52 +649,6 @@ fn risk_overview_category_wrapper_exposes_its_rows() {
     let df = risk.risk_statistics_cat_dataframe().unwrap();
     assert_eq!(df.height(), 2);
     assert_eq!(columns(&df)[..2], ["year:str", "alpha:f64"]);
-}
-
-#[test]
-fn transcript_wrappers_nest_speakers_and_paragraphs() {
-    let transcript: Transcript = parse(json!({
-        "transcriptContent": {
-            "companyId": 1,
-            "eventId": 2,
-            "speakerMapping": [{"speaker": 1, "speakerData": {"name": "Cook"}}],
-            "transcript": {"paragraphs": [{"speaker": 1, "text": "Hi."}, {"speaker": 2, "text": "Bye."}]}
-        },
-        "transcriptMetadata": {
-            "date": 1777582800, "eventId": 2, "eventType": "call", "fiscalPeriod": "Q1", "fiscalYear": 2024,
-            "isLatest": true, "s3Url": "u", "title": "t", "transcriptId": 3, "type": "x", "updated": 1778932822
-        }
-    }));
-    let flat = columns(&transcript.to_dataframe().unwrap());
-    assert_eq!(flat[0], "transcript_metadata_date:datetime[μs, UTC]");
-    assert_eq!(flat.len(), 11);
-
-    let content = transcript.transcript_content_dataframe().unwrap();
-    assert_eq!(
-        columns(&content),
-        [
-            "company_id:i64",
-            "event_id:i64",
-            "version:str",
-            "speaker_mapping:list[struct[4]]",
-            "transcript:list[struct[3]]",
-        ]
-    );
-    let content = &transcript.transcript_content;
-    let speakers = content.speaker_mapping_dataframe().unwrap();
-    assert_eq!(columns(&speakers)[0], "speaker:i32");
-
-    let data = content.transcript_dataframe().unwrap();
-    let cols = columns(&data);
-    assert_eq!(cols[..2], ["number_of_speakers:i32", "text:str"]);
-    assert!(cols[2].starts_with("paragraphs:list[struct["));
-    let paragraphs = content
-        .transcript
-        .as_ref()
-        .unwrap()
-        .paragraphs_dataframe()
-        .unwrap();
-    assert_eq!(paragraphs.height(), 2);
 }
 
 #[test]
@@ -890,29 +765,6 @@ fn grade_filing_and_profile_epochs() {
             .get(0),
         Some(20_770)
     );
-}
-
-#[test]
-fn transcript_metadata_epochs_are_moments() {
-    let metadata: Vec<TranscriptMetadata> = parse(json!([{
-        "date": 1777582800, "eventId": 2, "eventType": "call", "fiscalPeriod": "Q1",
-        "fiscalYear": 2024, "isLatest": true, "s3Url": "u", "title": "t", "transcriptId": 3,
-        "type": "x", "updated": 1778932822
-    }]));
-    let df = TranscriptMetadata::vec_to_dataframe(&metadata).unwrap();
-    assert_eq!(micros(&df, "date"), Some(1_777_582_800_000_000));
-    assert_eq!(micros(&df, "updated"), Some(1_778_932_822_000_000));
-}
-
-#[test]
-fn missing_transcript_times_are_null() {
-    let metadata: Vec<TranscriptMetadata> = parse(json!([{
-        "eventId": 2, "eventType": "call", "fiscalPeriod": "Q1", "fiscalYear": 2024,
-        "isLatest": true, "s3Url": "u", "title": "t", "transcriptId": 3, "type": "x"
-    }]));
-    let df = TranscriptMetadata::vec_to_dataframe(&metadata).unwrap();
-    assert_eq!(df.column("date").unwrap().null_count(), 1);
-    assert_eq!(df.column("updated").unwrap().null_count(), 1);
 }
 
 #[cfg(feature = "fmp")]
