@@ -22,9 +22,8 @@ tool set and tool names are unchanged.
 - **`run_backtest` parameters are renamed** with no aliases:
   `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct`,
   `maintenance_margin_pct`, `stop_loss_pct`, `take_profit_pct` and
-  `trailing_stop_pct` become `*_rate`, `position_size_pct` becomes
-  `position_size_fraction`, and the sizing `risk_pct` and `target_vol_pct`
-  become `risk_fraction` and `target_vol`. Values are unchanged (#914).
+  `trailing_stop_pct` become `*_rate`, and `position_size_pct` becomes
+  `position_size_fraction`. Values are unchanged (#914).
 - **`run_backtest` results are fractions with camelCase keys.**
   `total_return_pct`, `annualized_return_pct`, `avg_trade_return_pct`,
   `avg_win_pct`, `avg_loss_pct` and `return_pct` are `totalReturn`,

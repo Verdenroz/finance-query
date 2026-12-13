@@ -37,9 +37,8 @@ read the renamed fields must update; none are aliased.
   GraphQL and MCP: `commission_pct`, `slippage_pct`, `spread_pct`,
   `transaction_tax_pct` and `maintenance_margin_pct` become `*_rate`,
   `stop_loss_pct`, `take_profit_pct` and `trailing_stop_pct` become `*_rate`,
-  `position_size_pct` becomes `position_size_fraction`, and the sizing
-  `risk_pct` and `target_vol_pct` become `risk_fraction` and `target_vol`.
-  Values are unchanged (#914).
+  and `position_size_pct` becomes `position_size_fraction`. Values are
+  unchanged (#914).
 - **Percent fields from Yahoo's `quoteSummary` are percent points.**
   Earnings history `surprisePercent`, institution and fund `pctHeld` and
   `pctChange`, major holders, key statistics `heldPercent*` and
