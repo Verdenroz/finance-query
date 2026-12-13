@@ -1,14 +1,14 @@
 //! Shared performance-metric math for `risk` and `backtesting`.
 //!
-//! `risk` and `backtesting` are independent optional features — `backtesting`
-//! does not (and should not) depend on `risk` — but both already imply
+//! `risk` and `backtesting` are independent optional features, `backtesting`
+//! does not (and should not) depend on `risk`, but both already imply
 //! `indicators`. Formulas that both modules need (Omega Ratio, Kelly
 //! Criterion, Ulcer Index, Information Ratio, tracking error) live here,
 //! gated on `any(risk, backtesting)`, so extracting the duplication doesn't
 //! saddle either feature with a dependency on the other.
 //!
-//! Everything here is pure math over plain `f64` slices — no `Candle`,
-//! `EquityPoint`, or `Trade` types — so both call sites can adapt their own
+//! Everything here is pure math over plain `f64` slices (no `Candle`,
+//! `EquityPoint`, or `Trade` types), so both call sites can adapt their own
 //! domain types to these signatures without this module depending on either.
 
 /// Kelly Criterion: optimal fraction of capital to risk, given a win rate and
@@ -37,7 +37,7 @@ pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f6
 
 /// Omega Ratio at a `0.0` threshold: `Σ max(r, 0) / Σ max(-r, 0)`.
 ///
-/// More general than Sharpe — considers the full return distribution rather
+/// More general than Sharpe: considers the full return distribution rather
 /// than only mean and standard deviation. `None` when unbounded: no negative
 /// returns and at least one positive. `Some(0.0)` when there are neither.
 #[doc(hidden)]
@@ -52,10 +52,10 @@ pub fn omega_ratio(returns: &[f64]) -> Option<f64> {
 }
 
 /// Ulcer Index: `sqrt(mean((drawdown_pct × 100)²))` given per-period drawdown
-/// fractions (0.0–1.0), returned in **percentage** units (0–100) to match
+/// fractions (0.0 to 1.0), returned in percentage units (0 to 100) to match
 /// backtesting.py and Peter Martin's original 1987 definition.
 ///
-/// Unlike max drawdown, penalises both depth and duration — a long shallow
+/// Unlike max drawdown, penalises both depth and duration: a long shallow
 /// drawdown scores higher than a brief deep one.
 #[doc(hidden)]
 pub fn ulcer_index(drawdown_pcts: &[f64]) -> f64 {

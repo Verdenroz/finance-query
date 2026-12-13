@@ -50,7 +50,7 @@ pub fn cci(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
 
     let mut result = vec![None; len];
 
-    // Sliding window sum for SMA — O(N) instead of O(N * period) for the sum pass.
+    // Sliding window sum for SMA, O(N) instead of O(N * period) for the sum pass.
     // Mean deviation still requires O(period) per step (depends on current window mean).
     let period_f = period as f64;
     let mut window_sum: f64 = typical_prices[..period].iter().sum();

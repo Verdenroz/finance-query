@@ -42,7 +42,7 @@ pub fn adx(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
     }
 
     // Single-pass: compute TR/+DM/-DM inline, apply Wilder smoothing, accumulate DX,
-    // then compute ADX — eliminates 7 intermediate Vec allocations.
+    // then compute ADX, eliminates 7 intermediate Vec allocations.
     let period_f = period as f64;
     let period_m1 = (period - 1) as f64;
 

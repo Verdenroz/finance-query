@@ -11,24 +11,24 @@ use super::Provider;
 pub struct Capability(u32);
 
 impl Capability {
-    /// Equity quote data — price, volume, market cap, fundamentals summary.
+    /// Equity quote data: price, volume, market cap, fundamentals summary.
     pub const QUOTE: Self = Self(1 << 0);
     /// Historical OHLCV chart data across intervals and ranges.
     pub const CHART: Self = Self(1 << 1);
-    /// Financial statements — income, balance sheet, cash flow.
+    /// Financial statements: income, balance sheet, cash flow.
     pub const FUNDAMENTALS: Self = Self(1 << 2);
-    /// Corporate events — news, recommendations, SEC filings metadata.
+    /// Corporate events: news, recommendations, SEC filings metadata.
     pub const CORPORATE: Self = Self(1 << 3);
     /// Options chains and contract data.
     pub const OPTIONS: Self = Self(1 << 4);
-    /// Symbol discovery — search, screeners, exchange and ticker reference data.
+    /// Symbol discovery: search, screeners, exchange and ticker reference data.
     pub const DISCOVERY: Self = Self(1 << 5);
 
     /// Cryptocurrency quotes and market data.
     pub const CRYPTO: Self = Self(1 << 6);
     /// Macro-economic data series (FRED, GDP, CPI, etc.).
     pub const ECONOMIC: Self = Self(1 << 7);
-    /// Market-wide calendars — earnings, IPOs, dividends, splits, economic events.
+    /// Market-wide calendars: earnings, IPOs, dividends, splits, economic events.
     pub const CALENDAR: Self = Self(1 << 8);
 
     /// Foreign exchange currency pair quotes.
@@ -39,13 +39,13 @@ impl Capability {
     pub const FUTURES: Self = Self(1 << 11);
     /// Commodity price quotes (gold, oil, etc.).
     pub const COMMODITIES: Self = Self(1 << 12);
-    /// Market-wide statistics — sector/industry performance and movers.
+    /// Market-wide statistics: sector/industry performance and movers.
     pub const MARKET: Self = Self(1 << 13);
 
     /// SEC EDGAR filing data.
     pub const FILINGS: Self = Self(1 << 14);
 
-    /// The empty capability set — starting point for derived accumulation.
+    /// The empty capability set: starting point for derived accumulation.
     pub const NONE: Self = Self(0);
 
     /// Const-context union, for capability-set consts ([`std::ops::BitOr`]
@@ -66,7 +66,7 @@ impl Capability {
         (self.0 & other.0) == other.0
     }
 
-    /// Every single-bit capability paired with its name — the one place names
+    /// Every single-bit capability paired with its name, the one place names
     /// and bits meet. `name()`, `Display`, and the bit-uniqueness test all
     /// derive from this table.
     const ALL: [(Self, &'static str); 15] = [
@@ -132,7 +132,7 @@ impl Capability {
     /// Providers whose `capabilities()` declare this capability, regardless of
     /// which providers are actually configured/feature-enabled in this build.
     ///
-    /// Purely informational — used to make `FinanceError::NotSupported`/
+    /// Purely informational: used to make `FinanceError::NotSupported`/
     /// `FinanceError::NoProviderAvailable` point at what would need to
     /// be enabled (feature flag) and/or routed (`Providers::builder().route(...)`).
     ///

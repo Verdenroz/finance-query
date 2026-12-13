@@ -37,7 +37,7 @@ pub fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
         });
     }
 
-    // ema_raw returns only valid values — no Option/None padding or filter_map needed
+    // ema_raw returns only valid values, no Option/None padding or filter_map needed
     let ema1 = ema_raw(data, period); // len = N - (period-1)
     if ema1.len() < period {
         return Err(IndicatorError::InsufficientData {

@@ -5,7 +5,7 @@
 //! `None` means no pattern was detected on that bar.
 //!
 //! When multiple patterns are technically valid for the same bar the most specific
-//! (widest lookback) pattern wins: **three-bar → two-bar → one-bar**.
+//! (widest lookback) pattern wins: three-bar → two-bar → one-bar.
 //!
 //! # Pattern catalogue
 //!
@@ -132,11 +132,11 @@ pub enum CandlePattern {
     BearishEngulfing,
     /// Bullish reversal: large bearish bar followed by a smaller bar (any
     /// colour, including Doji) whose body is contained within the prior bar's
-    /// body.  A Doji inner bar is a "Harami Cross" — an even stronger signal.
+    /// body.  A Doji inner bar is a "Harami Cross", an even stronger signal.
     BullishHarami,
     /// Bearish reversal: large bullish bar followed by a smaller bar (any
     /// colour, including Doji) whose body is contained within the prior bar's
-    /// body.  A Doji inner bar is a "Harami Cross" — an even stronger signal.
+    /// body.  A Doji inner bar is a "Harami Cross", an even stronger signal.
     BearishHarami,
     /// Bullish reversal: bearish bar followed by a bullish bar that opens
     /// below the prior close and closes above the prior body's midpoint.
@@ -259,7 +259,7 @@ fn prior_downtrend(candles: &[Candle], i: usize) -> bool {
 
 /// `true` when bar `i` follows a short-term uptrend.
 ///
-/// Same principle as [`prior_downtrend`] — the signal candle is excluded from
+/// Same principle as [`prior_downtrend`]: the signal candle is excluded from
 /// the trend evaluation.
 #[inline]
 fn prior_uptrend(candles: &[Candle], i: usize) -> bool {
@@ -270,7 +270,7 @@ fn prior_uptrend(candles: &[Candle], i: usize) -> bool {
 
 fn is_doji(c: &Candle) -> bool {
     let r = range(c);
-    // A four-price doji (O=H=L=C) has zero range — still a valid doji.
+    // A four-price doji (O=H=L=C) has zero range, still a valid doji.
     r == 0.0 || body(c) <= r * DOJI_BODY_RATIO
 }
 
@@ -318,7 +318,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     }
     let (a, b, c) = (&candles[i - 2], &candles[i - 1], &candles[i]);
 
-    // Three White Soldiers — three bullish bars, each opening within the prior
+    // Three White Soldiers: three bullish bars, each opening within the prior
     // body and each closing at a new high.
     if is_bullish(a)
         && is_bullish(b)
@@ -333,7 +333,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::ThreeWhiteSoldiers);
     }
 
-    // Three Black Crows — three bearish bars, each opening within the prior
+    // Three Black Crows: three bearish bars, each opening within the prior
     // body and each closing at a new low.
     if is_bearish(a)
         && is_bearish(b)
@@ -351,7 +351,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     // Small-body helper used by both star patterns.
     let b_is_small = body(b) <= range(b).max(MIN_BODY) * SPINNING_TOP_BODY_RATIO;
 
-    // Morning Star — large bearish, small star at or below prior close, then
+    // Morning Star: large bearish, small star at or below prior close, then
     // large bullish closing above the first bar's midpoint.
     if is_bearish(a)
         && body(a) >= range(a) * 0.5
@@ -363,7 +363,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::MorningStar);
     }
 
-    // Evening Star — large bullish, small star at or above prior close, then
+    // Evening Star: large bullish, small star at or above prior close, then
     // large bearish closing below the first bar's midpoint.
     if is_bullish(a)
         && body(a) >= range(a) * 0.5
@@ -386,7 +386,7 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     }
     let (prev, curr) = (&candles[i - 1], &candles[i]);
 
-    // Tweezers — checked first because an exact price match is rare and highly
+    // Tweezers: checked first because an exact price match is rare and highly
     // significant; we don't want it masked by a weaker pattern.
     if (curr.high - prev.high).abs() <= prev.high * TWEEZER_TOLERANCE
         && is_bullish(prev)
@@ -401,7 +401,7 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::TweezerBottom);
     }
 
-    // Engulfing — current body fully covers the prior body AND is strictly larger.
+    // Engulfing: current body fully covers the prior body AND is strictly larger.
     // Same-size opposite bodies are "meeting lines", not engulfing.
     if is_bearish(prev)
         && is_bullish(curr)
@@ -420,9 +420,9 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::BearishEngulfing);
     }
 
-    // Harami — current body (any colour, including Doji) is contained within
-    // the prior body. A Doji inside the prior body is a "Harami Cross" — an
-    // even stronger signal per Nison — and is captured here rather than
+    // Harami: current body (any colour, including Doji) is contained within
+    // the prior body. A Doji inside the prior body is a "Harami Cross", an
+    // even stronger signal per Nison, and is captured here rather than
     // requiring a separate variant.
     let curr_hi = curr.open.max(curr.close);
     let curr_lo = curr.open.min(curr.close);
@@ -435,7 +435,7 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::BearishHarami);
     }
 
-    // Piercing Line — bearish prev, bullish curr opens below the prior close
+    // Piercing Line: bearish prev, bullish curr opens below the prior close
     // (Nison's definition) and closes above the prior body's midpoint.
     if is_bearish(prev)
         && is_bullish(curr)
@@ -446,7 +446,7 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         return Some(CandlePattern::PiercingLine);
     }
 
-    // Dark Cloud Cover — bullish prev, bearish curr opens above the prior close
+    // Dark Cloud Cover: bullish prev, bearish curr opens above the prior close
     // (Nison's definition) and closes below the prior body's midpoint.
     if is_bullish(prev)
         && is_bearish(curr)
@@ -465,12 +465,12 @@ fn detect_two_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
 fn detect_one_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     let c = &candles[i];
 
-    // Doji — must be checked before marubozu and spinning top.
+    // Doji: must be checked before marubozu and spinning top.
     if is_doji(c) {
         return Some(CandlePattern::Doji);
     }
 
-    // Marubozu — very large body, minimal wicks.
+    // Marubozu: very large body, minimal wicks.
     if is_bullish_marubozu(c) {
         return Some(CandlePattern::BullishMarubozu);
     }
@@ -498,7 +498,7 @@ fn detect_one_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
         }
     }
 
-    // Spinning Top — catch-all for small-body indecision candles.
+    // Spinning Top: catch-all for small-body indecision candles.
     if is_spinning_top(c) {
         return Some(CandlePattern::SpinningTop);
     }
@@ -587,7 +587,7 @@ mod tests {
 
     #[test]
     fn test_four_price_doji() {
-        // O=H=L=C — the ultimate indecision candle (zero range).
+        // O=H=L=C: the ultimate indecision candle (zero range).
         let candles = [c(10.0, 10.0, 10.0, 10.0)];
         assert_eq!(patterns(&candles)[0], Some(CandlePattern::Doji));
     }
@@ -704,7 +704,7 @@ mod tests {
     #[test]
     fn test_bullish_harami_cross_doji_inside() {
         // A Doji (body ≈ 0) contained within a large bearish body is a
-        // "Harami Cross" — detected as BullishHarami per Nison.
+        // "Harami Cross", detected as BullishHarami per Nison.
         let prev = c(12.0, 12.5, 9.0, 10.0); // bearish: open=12, close=10
         // Doji inside prev body: open≈close, body/range tiny
         let doji = c(11.0, 11.5, 10.5, 11.05); // body=0.05, range=1.0, ratio=0.05
@@ -785,7 +785,7 @@ mod tests {
     fn test_morning_star() {
         // Large bearish → small star below prior close → large bullish above prior mid
         // a: open=110, close=102 → mid=106, body=8, range=12, b/r=0.67 ✓
-        // b: small body at 100–101 (below a.close=102) ✓
+        // b: small body at 100 to 101 (below a.close=102) ✓
         // c: bullish, closes at 108 > 106 ✓
         let a = c(110.0, 112.0, 100.0, 102.0);
         let b = c(100.5, 101.0, 99.5, 100.8); // body=0.3, range=1.5, b/r=0.2 ≤ 0.3 ✓
@@ -799,7 +799,7 @@ mod tests {
     fn test_evening_star() {
         // Large bullish → small star above prior close → large bearish below prior mid
         // a: open=100, close=110 → mid=105, body=10, range=12, b/r=0.83 ✓
-        // b: small body at 111–112 (above a.close=110) ✓
+        // b: small body at 111 to 112 (above a.close=110) ✓
         // c: bearish, closes at 103 < 105 ✓
         let a = c(100.0, 111.0, 99.0, 110.0);
         let b = c(111.0, 112.5, 110.8, 111.3); // body=0.3, range=1.7, b/r≈0.18 ✓
