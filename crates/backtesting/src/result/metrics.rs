@@ -157,8 +157,9 @@ pub struct PerformanceMetrics {
     /// distribution of per-trade returns. Interpretation:
     /// `>1.6` = below average, `>2.0` = average, `>2.5` = good,
     /// `>3.0` = excellent, `>5.0` = superb, `>7.0` = holy grail.
-    /// `None` when fewer than 2 trades are available or every trade return
-    /// is identical.
+    /// `None` in two cases: unbounded upward, when every trade return is
+    /// identical (zero deviation), and undefined, when fewer than 2 trades
+    /// are available.
     ///
     /// **Note:** Van Tharp's original definition uses *R-multiples*
     /// (profit/loss normalised by initial risk per trade, i.e. entry-to-stop
@@ -194,8 +195,9 @@ pub struct PerformanceMetrics {
     /// `abs(p95) / abs(p5)` of the trade return distribution using the
     /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
     /// A value `>1` means large wins are more extreme than large losses
-    /// (favourable asymmetry). `None` when unbounded: the 5th-percentile
-    /// return is zero and the 95th is not, or when fewer than 2 trades exist.
+    /// (favourable asymmetry). `None` in two cases: unbounded upward, when
+    /// the 5th-percentile return is zero and the 95th is not, and undefined,
+    /// when fewer than 2 trades exist.
     ///
     /// **Note:** Reliable interpretation requires at least ~20 trades;
     /// with fewer trades the percentile estimates are dominated by

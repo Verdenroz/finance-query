@@ -44,7 +44,7 @@ pub enum PositionSizing {
     #[non_exhaustive]
     VolatilityTarget {
         /// Target per-bar volatility contribution as a fraction (`0.01` = 1%).
-        target_vol_fraction: f64,
+        target_vol: f64,
         /// Trailing bars used to estimate realized volatility.
         lookback: usize,
     },
@@ -76,11 +76,11 @@ impl PositionSizing {
         }
     }
 
-    /// Scale exposure toward `target_vol_fraction` per-bar volatility, estimated over
+    /// Scale exposure toward `target_vol` per-bar volatility, estimated over
     /// `lookback` bars.
-    pub fn volatility_target(target_vol_fraction: f64, lookback: usize) -> Self {
+    pub fn volatility_target(target_vol: f64, lookback: usize) -> Self {
         Self::VolatilityTarget {
-            target_vol_fraction,
+            target_vol,
             lookback,
         }
     }
@@ -151,11 +151,8 @@ impl BacktestConfig {
                 }
                 _ => budget,
             },
-            PositionSizing::VolatilityTarget {
-                target_vol_fraction,
-                ..
-            } => match ctx.recent_volatility {
-                Some(vol) if vol > 0.0 => target_vol_fraction / vol,
+            PositionSizing::VolatilityTarget { target_vol, .. } => match ctx.recent_volatility {
+                Some(vol) if vol > 0.0 => target_vol / vol,
                 _ => budget,
             },
             PositionSizing::FractionalKelly { kelly_fraction, .. } => {
@@ -276,7 +273,7 @@ mod tests {
     fn test_volatility_target_scales_inversely_to_volatility() {
         let config = scheme(
             PositionSizing::VolatilityTarget {
-                target_vol_fraction: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             },
             1.0,
@@ -299,7 +296,7 @@ mod tests {
     fn test_volatility_target_falls_back_without_data() {
         let config = scheme(
             PositionSizing::VolatilityTarget {
-                target_vol_fraction: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             },
             0.3,
@@ -384,7 +381,7 @@ mod tests {
             .position_size_fraction(0.5)
             .max_leverage(2.0)
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_fraction: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()
@@ -448,7 +445,7 @@ mod tests {
         assert_eq!(
             scheme(
                 PositionSizing::VolatilityTarget {
-                    target_vol_fraction: 0.01,
+                    target_vol: 0.01,
                     lookback: 20,
                 },
                 1.0,

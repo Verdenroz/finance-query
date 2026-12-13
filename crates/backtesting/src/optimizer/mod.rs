@@ -27,6 +27,10 @@ use super::result::BacktestResult;
 // ── Parameter types ───────────────────────────────────────────────────────────
 
 /// A single parameter value — either an integer period or a float multiplier.
+///
+/// Serialized untagged, so a whole-number float written as `5` by another
+/// producer reads as `Int(5)`. Compare through [`as_float`](Self::as_float)
+/// rather than matching on the variant.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]

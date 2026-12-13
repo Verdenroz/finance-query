@@ -387,7 +387,7 @@ to the budget itself.
 |--------|----------|-------|
 | `FixedFraction` (default) | `position_size_fraction` of equity | nothing |
 | `atr(risk_fraction, atr_period, atr_multiple)` | risk over an ATR-derived stop distance | `atr_period` bars |
-| `volatility_target(target_vol_fraction, lookback)` | inverse of realized volatility | `lookback` bars |
+| `volatility_target(target_vol, lookback)` | inverse of realized volatility | `lookback` bars |
 | `fractional_kelly(kelly_fraction, lookback_trades)` | a fraction of the Kelly bet from recent trades | closed trades |
 
 `Atr` and `VolatilityTarget` extend the run's warmup so an early entry cannot
@@ -532,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` are also `None` with fewer than 2 trades, and `sqn` is `None` when every trade return is identical. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark.
+`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` use `None` for two cases: unbounded upward (a zero 5th-percentile return with a positive 95th, or zero deviation) and undefined (fewer than 2 trades), while `sharpe_ratio`, `sortino_ratio`, `profit_factor` and the other ratio fields use `None` only for unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark.
 
 ## Advanced result analysis
 
@@ -1293,10 +1293,10 @@ let mc = MonteCarloConfig::new()
     .method(MonteCarloMethod::IidShuffle)
     .run(&result);
 
-assert!(mc.total_return.p5 <= mc.total_return.p95);
-println!("Return p5:  {:.2}%", mc.total_return.p5 * 100.0);
-println!("Return p50: {:.2}%", mc.total_return.p50 * 100.0);
-println!("Return p95: {:.2}%", mc.total_return.p95 * 100.0);
+assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
+println!("Return p5:  {:.2}%", mc.total_return_dist.p5 * 100.0);
+println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
+println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
 println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
 println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 ```
@@ -1539,7 +1539,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `price_change_rate()`, `gap_rate()` | fraction |
 | `BenchmarkMetrics::benchmark_return`, `buy_and_hold_return`, `jensens_alpha`, `tracking_error` | fraction |
 | `max_drawdown`, `EquityPoint::drawdown` | fraction |
-| `MonteCarloResult::total_return`, `max_drawdown` | fraction |
+| `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
 | `win_rate`, `time_in_market` | fraction |
 | `Position::bracket_*_rate`, `BacktestConfig` `*_rate` and `*_fraction` | fraction |
 | `ulcer_index` | percent (0-100) |

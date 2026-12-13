@@ -228,7 +228,7 @@ mod tests {
 
         let sized = BacktestConfig::builder()
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_fraction: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()

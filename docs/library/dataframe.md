@@ -1062,7 +1062,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `direction` | `BacktestResult::signals_dataframe()` | `long`, `short`, `exit`, `hold`, `scale_in`, `scale_out` |
 | `objective` | `ParetoReport::to_dataframe()` | `total_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `win_rate`, `min_drawdown`, `omega_ratio`, `expectancy` |
 | `sample` | `WalkForwardReport::to_dataframe()` | `in_sample`, `out_of_sample` |
-| `metric` | `MonteCarloResult::to_dataframe()` | `total_return`, `max_drawdown`, `sharpe_ratio`, `profit_factor` |
+| `metric` | `MonteCarloResult::to_dataframe()` | `total_return_dist`, `max_drawdown`, `sharpe_ratio`, `profit_factor` |
 
 `provider_id` is the one open set: it is a `Categorical` column, so a provider registered with `Provider::custom` keeps its own id next to the built-in ones.
 

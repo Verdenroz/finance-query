@@ -272,7 +272,7 @@ fn test_volatility_sizing_shrinks_portfolio_entry() {
 
     let fixed = run(PositionSizing::FixedFraction);
     let vol_sized = run(PositionSizing::VolatilityTarget {
-        target_vol_fraction: 0.005,
+        target_vol: 0.005,
         lookback: 5,
     });
     assert!(

@@ -364,7 +364,7 @@ mod tests {
     #[test]
     fn test_volatility_target_sizing_shrinks_in_higher_volatility() {
         let sizing = PositionSizing::VolatilityTarget {
-            target_vol_fraction: 0.005,
+            target_vol: 0.005,
             lookback: 20,
         };
         let calm = make_alternating_candles(100.0, 0.001, 60);
@@ -396,7 +396,7 @@ mod tests {
     fn test_sizing_warmup_defers_the_first_entry() {
         let config = BacktestConfig::builder()
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol_fraction: 0.01,
+                target_vol: 0.01,
                 lookback: 20,
             })
             .build()

@@ -89,7 +89,7 @@ pub struct ComparisonRow {
     /// when unbounded.
     pub kelly_criterion: Option<f64>,
 
-    /// System Quality Number.
+    /// System Quality Number, `None` when unbounded or undefined.
     pub sqn: Option<f64>,
 
     /// Expectancy in dollar terms per trade.
