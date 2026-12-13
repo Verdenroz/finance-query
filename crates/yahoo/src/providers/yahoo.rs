@@ -14,6 +14,7 @@ use finance_query_base::providers::{
     FundamentalsProvider, FuturesProvider, IndicesProvider, MarketProvider, OptionsProvider,
     ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_base::support::common::dates::midnight_epoch;
 use finance_query_types::constants::{Interval, TimeRange};
 use std::sync::Arc;
 
@@ -1189,9 +1190,14 @@ impl OptionsProvider for YahooProvider {
     async fn fetch_options(
         &self,
         symbol: &str,
-        date: Option<i64>,
+        date: Option<chrono::NaiveDate>,
     ) -> Result<finance_query_base::models::options::Options> {
-        crate::adapters::yahoo::options::fetch(&*self.client().await?, symbol, date).await
+        crate::adapters::yahoo::options::fetch(
+            &*self.client().await?,
+            symbol,
+            date.map(midnight_epoch),
+        )
+        .await
     }
 }
 

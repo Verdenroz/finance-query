@@ -73,7 +73,7 @@ fn build_options_selection(
 
 /// GET /v2/options/{symbol}
 ///
-/// Query: `date` (i64, optional expiration timestamp)
+/// Query: `date` (i64, optional expiration timestamp, read as the UTC calendar day it falls on)
 pub(crate) async fn get_options(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,

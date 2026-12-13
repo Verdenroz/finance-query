@@ -43,7 +43,7 @@ fn doc_block_line_78() {
             .build()
             .await?;
 
-        let listings = StockListingRequest::new("2020-01-02", false)?.stock_type("CS");
+        let listings = StockListingRequest::new("2020-01-02".parse()?, false).stock_type("CS");
         let mut cursor: Option<PageCursor> = None;
         loop {
             let page = providers
@@ -60,15 +60,15 @@ fn doc_block_line_78() {
 
         let bars = StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-02",
+            "2020-01-02".parse()?,
+            "2020-01-02".parse()?,
             Interval::OneMinute,
             PriceAdjustment::Unadjusted,
         )?;
         let page = providers.market().stock_bars_page(&bars, None).await?;
         println!("{} bars, more pages: {}", page.items.len(), page.next.is_some());
 
-        let details = providers.discovery().details_at("AAPL", "2020-01-02").await?;
+        let details = providers.discovery().details_at("AAPL", "2020-01-02".parse()?).await?;
         let types = providers.discovery().stock_types("us").await?;
         println!("CIK {:?}, {} stock types", details.cik, types.len());
         Ok(())

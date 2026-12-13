@@ -1,5 +1,7 @@
 //! Lossless stock-bar download requests.
 
+use chrono::NaiveDate;
+
 use crate::models::discovery::screeners::SortOrder;
 use crate::{FinanceError, Interval, PriceAdjustment, Result};
 
@@ -10,9 +12,9 @@ pub struct StockBarsRequest {
     #[doc(hidden)]
     pub symbol: String,
     #[doc(hidden)]
-    pub from: String,
+    pub from: NaiveDate,
     #[doc(hidden)]
-    pub to: String,
+    pub to: NaiveDate,
     #[doc(hidden)]
     pub timespan: String,
     pub(crate) adjustment: PriceAdjustment,
@@ -27,13 +29,11 @@ impl StockBarsRequest {
     /// OneMinute and OneDay. Bars are oldest first unless [`sort`](Self::sort) says otherwise.
     pub fn new(
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: NaiveDate,
+        to: NaiveDate,
         interval: Interval,
         adjustment: PriceAdjustment,
     ) -> Result<Self> {
-        super::stock_listing::date(from)?;
-        super::stock_listing::date(to)?;
         if symbol.trim().is_empty() || symbol == "." || symbol == ".." || from > to {
             return Err(FinanceError::invalid_parameter(
                 "stock_bars",
@@ -52,8 +52,8 @@ impl StockBarsRequest {
         };
         Ok(Self {
             symbol: symbol.into(),
-            from: from.into(),
-            to: to.into(),
+            from,
+            to,
             timespan: timespan.into(),
             adjustment,
             sort: SortOrder::Ascending,
@@ -83,14 +83,14 @@ impl StockBarsRequest {
         &self.symbol
     }
 
-    /// First date of the range (`YYYY-MM-DD`), inclusive.
-    pub fn from(&self) -> &str {
-        &self.from
+    /// First date of the range, inclusive.
+    pub fn from(&self) -> NaiveDate {
+        self.from
     }
 
-    /// Last date of the range (`YYYY-MM-DD`), inclusive.
-    pub fn to(&self) -> &str {
-        &self.to
+    /// Last date of the range, inclusive.
+    pub fn to(&self) -> NaiveDate {
+        self.to
     }
 
     /// Bar interval: [`Interval::OneMinute`] or [`Interval::OneDay`].
@@ -158,8 +158,8 @@ mod tests {
     fn cursor_identity_is_pinned_to_the_query_fields() {
         let request = StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-03",
+            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 3).unwrap(),
             Interval::OneDay,
             PriceAdjustment::Unadjusted,
         )
