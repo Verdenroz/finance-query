@@ -65,6 +65,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `CoinQuote` is returned by both `coingecko::coins` and `coingecko::coin`.
 
+`CoinQuote` names the 24 hour change `change_percent_24h`, while `CryptoQuote` (returned by the routed `Providers::crypto()` handle) names its 24 hour change fields `change` and `change_percent`.
+
 <!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
 | Field | Type | Description |
