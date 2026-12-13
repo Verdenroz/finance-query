@@ -134,35 +134,35 @@ fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
             q.push((k, v.to_string()));
         }
     };
-    num("marketCapMoreThan", filters.market_cap_min);
-    num("marketCapLowerThan", filters.market_cap_max);
-    num("priceMoreThan", filters.price_min);
-    num("priceLowerThan", filters.price_max);
-    num("volumeMoreThan", filters.volume_min);
-    num("betaMoreThan", filters.beta_min);
-    num("betaLowerThan", filters.beta_max);
-    if let Some(sector) = filters.sector {
+    num("marketCapMoreThan", filters.get_market_cap_min());
+    num("marketCapLowerThan", filters.get_market_cap_max());
+    num("priceMoreThan", filters.get_price_min());
+    num("priceLowerThan", filters.get_price_max());
+    num("volumeMoreThan", filters.get_volume_min());
+    num("betaMoreThan", filters.get_beta_min());
+    num("betaLowerThan", filters.get_beta_max());
+    if let Some(sector) = filters.get_sector() {
         q.push(("sector", sector.display_name().to_string()));
     }
     for (k, v) in [
-        ("industry", &filters.industry),
-        ("exchange", &filters.exchange),
-        ("country", &filters.country),
+        ("industry", filters.get_industry()),
+        ("exchange", filters.get_exchange()),
+        ("country", filters.get_country()),
     ] {
         if let Some(v) = v {
-            q.push((k, v.clone()));
+            q.push((k, v.to_string()));
         }
     }
-    if let Some(v) = filters.actively_trading {
+    if let Some(v) = filters.get_actively_trading() {
         q.push(("isActivelyTrading", v.to_string()));
     }
-    if let Some(v) = filters.is_etf {
+    if let Some(v) = filters.get_is_etf() {
         q.push(("isEtf", v.to_string()));
     }
-    if let Some(v) = filters.is_fund {
+    if let Some(v) = filters.get_is_fund() {
         q.push(("isFund", v.to_string()));
     }
-    if let Some(v) = filters.limit {
+    if let Some(v) = filters.get_limit() {
         q.push(("limit", v.to_string()));
     }
     q

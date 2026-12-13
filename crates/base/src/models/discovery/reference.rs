@@ -164,39 +164,39 @@ pub struct ScreenMatch {
 ///
 /// All fields are optional; unset filters are omitted from the request. Build
 /// with [`ScreenCriteria::new`] and the chainable setters.
-#[derive(Debug, Clone, Default, PartialEq, Init)]
+#[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ScreenCriteria {
     /// Minimum market capitalisation.
-    pub market_cap_min: Option<f64>,
+    market_cap_min: Option<f64>,
     /// Maximum market capitalisation.
-    pub market_cap_max: Option<f64>,
+    market_cap_max: Option<f64>,
     /// Minimum price.
-    pub price_min: Option<f64>,
+    price_min: Option<f64>,
     /// Maximum price.
-    pub price_max: Option<f64>,
+    price_max: Option<f64>,
     /// Minimum trading volume.
-    pub volume_min: Option<f64>,
+    volume_min: Option<f64>,
     /// Minimum beta.
-    pub beta_min: Option<f64>,
+    beta_min: Option<f64>,
     /// Maximum beta.
-    pub beta_max: Option<f64>,
+    beta_max: Option<f64>,
     /// Sector filter.
-    pub sector: Option<Sector>,
+    sector: Option<Sector>,
     /// Industry name filter, in the routed provider's own spelling.
-    pub industry: Option<String>,
+    industry: Option<String>,
     /// Exchange filter, in the routed provider's own code.
-    pub exchange: Option<String>,
+    exchange: Option<String>,
     /// Country filter.
-    pub country: Option<String>,
+    country: Option<String>,
     /// Restrict to actively trading symbols.
-    pub actively_trading: Option<bool>,
+    actively_trading: Option<bool>,
     /// Maximum number of results.
-    pub limit: Option<u32>,
+    limit: Option<u32>,
     /// Restrict to ETFs or exclude them.
-    pub is_etf: Option<bool>,
+    is_etf: Option<bool>,
     /// Restrict to funds or exclude them.
-    pub is_fund: Option<bool>,
+    is_fund: Option<bool>,
 }
 
 impl ScreenCriteria {
@@ -278,5 +278,82 @@ impl ScreenCriteria {
     pub fn limit(mut self, limit: u32) -> Self {
         self.limit = Some(limit);
         self
+    }
+}
+
+impl ScreenCriteria {
+    /// Minimum market capitalisation.
+    pub fn get_market_cap_min(&self) -> Option<f64> {
+        self.market_cap_min
+    }
+
+    /// Maximum market capitalisation.
+    pub fn get_market_cap_max(&self) -> Option<f64> {
+        self.market_cap_max
+    }
+
+    /// Minimum price.
+    pub fn get_price_min(&self) -> Option<f64> {
+        self.price_min
+    }
+
+    /// Maximum price.
+    pub fn get_price_max(&self) -> Option<f64> {
+        self.price_max
+    }
+
+    /// Minimum trading volume.
+    pub fn get_volume_min(&self) -> Option<f64> {
+        self.volume_min
+    }
+
+    /// Minimum beta.
+    pub fn get_beta_min(&self) -> Option<f64> {
+        self.beta_min
+    }
+
+    /// Maximum beta.
+    pub fn get_beta_max(&self) -> Option<f64> {
+        self.beta_max
+    }
+
+    /// Sector filter.
+    pub fn get_sector(&self) -> Option<Sector> {
+        self.sector
+    }
+
+    /// Industry name filter, in the routed provider's own spelling.
+    pub fn get_industry(&self) -> Option<&str> {
+        self.industry.as_deref()
+    }
+
+    /// Exchange filter, in the routed provider's own code.
+    pub fn get_exchange(&self) -> Option<&str> {
+        self.exchange.as_deref()
+    }
+
+    /// Country filter.
+    pub fn get_country(&self) -> Option<&str> {
+        self.country.as_deref()
+    }
+
+    /// Restrict to actively trading symbols.
+    pub fn get_actively_trading(&self) -> Option<bool> {
+        self.actively_trading
+    }
+
+    /// Maximum number of results.
+    pub fn get_limit(&self) -> Option<u32> {
+        self.limit
+    }
+
+    /// Restrict to ETFs or exclude them.
+    pub fn get_is_etf(&self) -> Option<bool> {
+        self.is_etf
+    }
+
+    /// Restrict to funds or exclude them.
+    pub fn get_is_fund(&self) -> Option<bool> {
+        self.is_fund
     }
 }
