@@ -699,7 +699,7 @@ class Client:
         symbol: str,
         *,
         fields: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
     ) -> models.GqlEarningsTranscript:
         """Get earnings call transcript"""
@@ -1765,7 +1765,7 @@ class Client:
         symbol: str,
         *,
         lang: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
     ) -> models.GqlTranscript:
         """Get earnings transcript"""
@@ -2533,7 +2533,7 @@ class AsyncClient:
         symbol: str,
         *,
         fields: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
     ) -> models.GqlEarningsTranscript:
         """Get earnings call transcript"""
@@ -3599,7 +3599,7 @@ class AsyncClient:
         symbol: str,
         *,
         lang: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
     ) -> models.GqlTranscript:
         """Get earnings transcript"""

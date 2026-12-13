@@ -76,16 +76,16 @@ export interface GqlBacktestConfig {
 /** Performance summary over the whole run. */
 export interface GqlBacktestMetrics {
   annualizedReturn: number;
-  avgLossDuration: number;
+  avgLossDurationSecs: number;
   avgLossReturn: number;
-  avgTradeDuration: number;
+  avgTradeDurationSecs: number;
   avgTradeReturn: number;
-  avgWinDuration: number;
+  avgWinDurationSecs: number;
   avgWinReturn: number;
-  calmarRatio: number;
+  calmarRatio?: number;
   executedSignals: number;
   expectancy: number;
-  kellyCriterion: number;
+  kellyCriterion?: number;
   largestLoss: number;
   largestWin: number;
   longTrades: number;
@@ -93,17 +93,17 @@ export interface GqlBacktestMetrics {
   maxConsecutiveLosses: number;
   maxConsecutiveWins: number;
   maxDrawdown: number;
-  maxDrawdownDuration: number;
-  maxIdlePeriod: number;
-  omegaRatio: number;
-  profitFactor: number;
-  recoveryFactor: number;
-  serenityRatio: number;
-  sharpeRatio: number;
+  maxDrawdownBars: number;
+  maxIdleSecs: number;
+  omegaRatio?: number;
+  profitFactor?: number;
+  recoveryFactor?: number;
+  serenityRatio?: number;
+  sharpeRatio?: number;
   shortTrades: number;
-  sortinoRatio: number;
+  sortinoRatio?: number;
   sqn: number;
-  tailRatio: number;
+  tailRatio?: number;
   timeInMarket: number;
   totalCommission: number;
   totalDividendIncome: number;
@@ -152,11 +152,6 @@ export interface GqlBollingerBandsData {
   lower?: number;
   middle?: number;
   upper?: number;
-}
-
-export interface GqlBullBearPowerData {
-  bearPower?: number;
-  bullPower?: number;
 }
 
 /** A single upcoming financial event. */
@@ -606,11 +601,11 @@ export interface GqlFearAndGreed {
 
 /** A single entry from an RSS/Atom feed. */
 export interface GqlFeedEntry {
-  published?: string;
+  link: string;
+  publishedAt?: number;
   source: string;
   summary?: string;
   title: string;
-  url: string;
 }
 
 /** Mirrors `finance_query::indicators::FibonacciLevels`. */
@@ -842,7 +837,6 @@ export interface GqlIndicatorsSummary {
   awesomeOscillator?: number;
   balanceOfPower?: number;
   bollingerBands?: GqlBollingerBandsData;
-  bullBearPower?: GqlBullBearPowerData;
   cci20?: number;
   chaikinOscillator?: number;
   choppinessIndex14?: number;
@@ -1078,7 +1072,7 @@ export interface GqlMarketEarningsDetail {
 export interface GqlMarketEconomicDetail {
   actual?: number;
   change?: number;
-  changePercentage?: number;
+  changePercent?: number;
   country?: string;
   estimate?: number;
   event?: string;
@@ -1086,10 +1080,11 @@ export interface GqlMarketEconomicDetail {
   previous?: number;
 }
 
-/** Also used for `MarketStatus` entries — providers report exchange open/closed status through this same shape (`status` carries "open"/"closed"). */
+/** Also used for `MarketStatus` entries, which set `marketState` instead of `status`. */
 export interface GqlMarketHolidayDetail {
   close?: string;
   exchange?: string;
+  marketState?: string;
   name?: string;
   open?: string;
   status?: string;
@@ -1546,10 +1541,10 @@ export interface GqlRiskSummary {
   cvar95: number;
   cvar99: number;
   informationRatio?: number;
-  kelly: number;
+  kelly?: number;
   maxDrawdown: number;
   maxDrawdownRecoveryPeriods?: number;
-  omega: number;
+  omega?: number;
   parametricCvar95: number;
   parametricVar95: number;
   sharpe?: number;
@@ -2273,6 +2268,8 @@ export type EpochMillis = number;
 
 export type FilingSectionFormParam = "ten-k" | "eight-k";
 
+export type FiscalQuarter = "Q1" | "Q2" | "Q3" | "Q4";
+
 export type Frequency = "annual" | "quarterly";
 
 export type GqlEventKind = ({ __typename: "GqlEarningsEvent" } & GqlEarningsEvent) | ({ __typename: "GqlExDividendEvent" } & GqlExDividendEvent) | ({ __typename: "GqlDividendPaymentEvent" } & GqlDividendPaymentEvent) | ({ __typename: "GqlOptionsExpirationEvent" } & GqlOptionsExpirationEvent) | ({ __typename: "GqlEconomicReleaseEvent" } & GqlEconomicReleaseEvent) | ({ __typename: "GqlUnknownEvent" } & GqlUnknownEvent);
@@ -2302,8 +2299,6 @@ export type LookupType = "all" | "equity" | "mutualfund" | "etf" | "index" | "fu
 export type MarketCalendarKindParam = "earnings" | "ipo" | "dividend" | "split" | "economic" | "market-holiday" | "market-status";
 
 export type MetricsText = string;
-
-export type Quarter = "Q1" | "Q2" | "Q3" | "Q4";
 
 export type Region = "AR" | "AU" | "BR" | "CA" | "CN" | "DK" | "FI" | "FR" | "DE" | "GR" | "HK" | "IN" | "IL" | "IT" | "JP" | "KR" | "MY" | "MX" | "NZ" | "NO" | "PT" | "QA" | "RU" | "SG" | "ES" | "SE" | "TW" | "TH" | "TR" | "GB" | "US" | "VN";
 

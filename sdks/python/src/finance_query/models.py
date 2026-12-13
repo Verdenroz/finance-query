@@ -100,16 +100,14 @@ class GqlBacktestMetrics:
     """Performance summary over the whole run."""
 
     annualized_return: float
-    avg_loss_duration: float
+    avg_loss_duration_secs: float
     avg_loss_return: float
-    avg_trade_duration: float
+    avg_trade_duration_secs: float
     avg_trade_return: float
-    avg_win_duration: float
+    avg_win_duration_secs: float
     avg_win_return: float
-    calmar_ratio: float
     executed_signals: int
     expectancy: float
-    kelly_criterion: float
     largest_loss: float
     largest_win: float
     long_trades: int
@@ -117,17 +115,10 @@ class GqlBacktestMetrics:
     max_consecutive_losses: int
     max_consecutive_wins: int
     max_drawdown: float
-    max_drawdown_duration: int
-    max_idle_period: int
-    omega_ratio: float
-    profit_factor: float
-    recovery_factor: float
-    serenity_ratio: float
-    sharpe_ratio: float
+    max_drawdown_bars: int
+    max_idle_secs: int
     short_trades: int
-    sortino_ratio: float
     sqn: float
-    tail_ratio: float
     time_in_market: float
     total_commission: float
     total_dividend_income: float
@@ -138,14 +129,23 @@ class GqlBacktestMetrics:
     ulcer_index: float
     win_rate: float
     winning_trades: int
+    calmar_ratio: float | None = None
+    kelly_criterion: float | None = None
+    omega_ratio: float | None = None
+    profit_factor: float | None = None
+    recovery_factor: float | None = None
+    serenity_ratio: float | None = None
+    sharpe_ratio: float | None = None
+    sortino_ratio: float | None = None
+    tail_ratio: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "annualized_return": "annualizedReturn",
-        "avg_loss_duration": "avgLossDuration",
+        "avg_loss_duration_secs": "avgLossDurationSecs",
         "avg_loss_return": "avgLossReturn",
-        "avg_trade_duration": "avgTradeDuration",
+        "avg_trade_duration_secs": "avgTradeDurationSecs",
         "avg_trade_return": "avgTradeReturn",
-        "avg_win_duration": "avgWinDuration",
+        "avg_win_duration_secs": "avgWinDurationSecs",
         "avg_win_return": "avgWinReturn",
         "calmar_ratio": "calmarRatio",
         "executed_signals": "executedSignals",
@@ -157,8 +157,8 @@ class GqlBacktestMetrics:
         "max_consecutive_losses": "maxConsecutiveLosses",
         "max_consecutive_wins": "maxConsecutiveWins",
         "max_drawdown": "maxDrawdown",
-        "max_drawdown_duration": "maxDrawdownDuration",
-        "max_idle_period": "maxIdlePeriod",
+        "max_drawdown_bars": "maxDrawdownBars",
+        "max_idle_secs": "maxIdleSecs",
         "omega_ratio": "omegaRatio",
         "profit_factor": "profitFactor",
         "recovery_factor": "recoveryFactor",
@@ -238,17 +238,6 @@ class GqlBollingerBandsData:
     lower: float | None = None
     middle: float | None = None
     upper: float | None = None
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlBullBearPowerData:
-    bear_power: float | None = None
-    bull_power: float | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "bear_power": "bearPower",
-        "bull_power": "bullPower",
-    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -946,11 +935,15 @@ class GqlFearAndGreed:
 class GqlFeedEntry:
     """A single entry from an RSS/Atom feed."""
 
+    link: str
     source: str
     title: str
-    url: str
-    published: str | None = None
+    published_at: int | None = None
     summary: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "published_at": "publishedAt",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1339,7 +1332,6 @@ class GqlIndicatorsSummary:
     awesome_oscillator: float | None = None
     balance_of_power: float | None = None
     bollinger_bands: GqlBollingerBandsData | None = None
-    bull_bear_power: GqlBullBearPowerData | None = None
     cci20: float | None = None
     chaikin_oscillator: float | None = None
     choppiness_index14: float | None = None
@@ -1394,7 +1386,6 @@ class GqlIndicatorsSummary:
         "awesome_oscillator": "awesomeOscillator",
         "balance_of_power": "balanceOfPower",
         "bollinger_bands": "bollingerBands",
-        "bull_bear_power": "bullBearPower",
         "chaikin_oscillator": "chaikinOscillator",
         "choppiness_index14": "choppinessIndex14",
         "coppock_curve": "coppockCurve",
@@ -1738,7 +1729,7 @@ class GqlMarketEarningsDetail:
 class GqlMarketEconomicDetail:
     actual: float | None = None
     change: float | None = None
-    change_percentage: float | None = None
+    change_percent: float | None = None
     country: str | None = None
     estimate: float | None = None
     event: str | None = None
@@ -1746,20 +1737,24 @@ class GqlMarketEconomicDetail:
     previous: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "change_percentage": "changePercentage",
+        "change_percent": "changePercent",
     }
 
 
 @dataclasses.dataclass(frozen=True)
 class GqlMarketHolidayDetail:
-    """Also used for `MarketStatus` entries — providers report exchange
-open/closed status through this same shape (`status` carries "open"/"closed")."""
+    """Also used for `MarketStatus` entries, which set `marketState` instead of `status`."""
 
     close: str | None = None
     exchange: str | None = None
+    market_state: str | None = None
     name: str | None = None
     open: str | None = None
     status: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "market_state": "marketState",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2543,9 +2538,7 @@ class GqlRiskSummary:
 
     cvar95: float
     cvar99: float
-    kelly: float
     max_drawdown: float
-    omega: float
     parametric_cvar95: float
     parametric_var95: float
     ulcer_index: float
@@ -2554,7 +2547,9 @@ class GqlRiskSummary:
     beta: float | None = None
     calmar: float | None = None
     information_ratio: float | None = None
+    kelly: float | None = None
     max_drawdown_recovery_periods: float | None = None
+    omega: float | None = None
     sharpe: float | None = None
     sortino: float | None = None
     tracking_error: float | None = None
@@ -3769,6 +3764,8 @@ EpochMillis = int
 
 FilingSectionFormParam = typing.Literal["ten-k", "eight-k"]
 
+FiscalQuarter = typing.Literal["Q1", "Q2", "Q3", "Q4"]
+
 Frequency = typing.Literal["annual", "quarterly"]
 
 GqlEventKind = typing.Annotated[GqlEarningsEvent | GqlExDividendEvent | GqlDividendPaymentEvent | GqlOptionsExpirationEvent | GqlEconomicReleaseEvent | GqlUnknownEvent, _Tagged("__typename", ("GqlEarningsEvent", GqlEarningsEvent), ("GqlExDividendEvent", GqlExDividendEvent), ("GqlDividendPaymentEvent", GqlDividendPaymentEvent), ("GqlOptionsExpirationEvent", GqlOptionsExpirationEvent), ("GqlEconomicReleaseEvent", GqlEconomicReleaseEvent), ("GqlUnknownEvent", GqlUnknownEvent))]
@@ -3798,8 +3795,6 @@ LookupType = typing.Literal["all", "equity", "mutualfund", "etf", "index", "futu
 MarketCalendarKindParam = typing.Literal["earnings", "ipo", "dividend", "split", "economic", "market-holiday", "market-status"]
 
 MetricsText = str
-
-Quarter = typing.Literal["Q1", "Q2", "Q3", "Q4"]
 
 Region = typing.Literal["AR", "AU", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "GR", "HK", "IN", "IL", "IT", "JP", "KR", "MY", "MX", "NZ", "NO", "PT", "QA", "RU", "SG", "ES", "SE", "TW", "TH", "TR", "GB", "US", "VN"]
 

@@ -476,7 +476,7 @@ export interface GetEarningsTranscriptOptions {
   /** Comma-separated list of fields to include in response */
   fields?: string;
   /** Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers with no "latest" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted. */
-  quarter?: models.Quarter;
+  quarter?: models.FiscalQuarter;
   /** Fiscal year. See `quarter`. */
   year?: number;
 }
@@ -1022,7 +1022,7 @@ export interface GetTranscriptOptions {
   /** Target language for translated text fields (BCP 47, e.g. "ja", "zh-Hant"); falls back to the Accept-Language header */
   lang?: string;
   /** Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest. */
-  quarter?: models.Quarter;
+  quarter?: models.FiscalQuarter;
   /** Fiscal year. If not provided with quarter, returns latest. */
   year?: number;
 }

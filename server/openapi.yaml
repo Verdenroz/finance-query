@@ -1408,7 +1408,7 @@ paths:
           required: false
           schema:
             description: "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for\nproviders with no \"latest\" shortcut (Alpha Vantage); Yahoo defaults\nto latest when omitted."
-            $ref: "#/components/schemas/Quarter"
+            $ref: "#/components/schemas/FiscalQuarter"
         - name: year
           in: query
           required: false
@@ -5542,7 +5542,7 @@ paths:
           required: false
           schema:
             description: "Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest."
-            $ref: "#/components/schemas/Quarter"
+            $ref: "#/components/schemas/FiscalQuarter"
         - name: year
           in: query
           required: false
@@ -6342,7 +6342,7 @@ components:
           type: string
         quarter:
           description: "Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest."
-          $ref: "#/components/schemas/Quarter"
+          $ref: "#/components/schemas/FiscalQuarter"
         year:
           description: "Fiscal year. If not provided with quarter, returns latest."
           type: integer
@@ -6356,7 +6356,7 @@ components:
           type: string
         quarter:
           description: "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for\nproviders with no \"latest\" shortcut (Alpha Vantage); Yahoo defaults\nto latest when omitted."
-          $ref: "#/components/schemas/Quarter"
+          $ref: "#/components/schemas/FiscalQuarter"
         year:
           description: "Fiscal year. See `quarter`."
           type: integer
@@ -6536,6 +6536,14 @@ components:
         metrics:
           description: "Comma-separated list of metric names to include in the statement (e.g. \"total_revenue,net_income\")"
           type: string
+    FiscalQuarter:
+      description: "A fiscal quarter, as used to select an earnings call."
+      type: string
+      enum:
+        - Q1
+        - Q2
+        - Q3
+        - Q4
     ForexQuery:
       description: "Query parameters for `GET /v2/forex/{from}/{to}`."
       type: object
@@ -6639,19 +6647,19 @@ components:
         annualizedReturn:
           type: number
           format: double
-        avgLossDuration:
+        avgLossDurationSecs:
           type: number
           format: double
         avgLossReturn:
           type: number
           format: double
-        avgTradeDuration:
+        avgTradeDurationSecs:
           type: number
           format: double
         avgTradeReturn:
           type: number
           format: double
-        avgWinDuration:
+        avgWinDurationSecs:
           type: number
           format: double
         avgWinReturn:
@@ -6695,10 +6703,11 @@ components:
         maxDrawdown:
           type: number
           format: double
-        maxDrawdownDuration:
+        maxDrawdownBars:
           type: integer
-          format: int64
-        maxIdlePeriod:
+          format: int32
+          minimum: 0
+        maxIdleSecs:
           type: integer
           format: int64
         omegaRatio:
@@ -6765,16 +6774,13 @@ components:
       required:
         - totalReturn
         - annualizedReturn
-        - sharpeRatio
-        - sortinoRatio
         - maxDrawdown
-        - maxDrawdownDuration
+        - maxDrawdownBars
         - winRate
-        - profitFactor
         - avgTradeReturn
         - avgWinReturn
         - avgLossReturn
-        - avgTradeDuration
+        - avgTradeDurationSecs
         - totalTrades
         - winningTrades
         - losingTrades
@@ -6782,26 +6788,20 @@ components:
         - largestLoss
         - maxConsecutiveWins
         - maxConsecutiveLosses
-        - calmarRatio
         - totalCommission
         - totalFinancingCost
         - longTrades
         - shortTrades
         - totalSignals
         - executedSignals
-        - avgWinDuration
-        - avgLossDuration
+        - avgWinDurationSecs
+        - avgLossDurationSecs
         - timeInMarket
-        - maxIdlePeriod
+        - maxIdleSecs
         - totalDividendIncome
-        - kellyCriterion
         - sqn
         - expectancy
-        - omegaRatio
-        - tailRatio
-        - recoveryFactor
         - ulcerIndex
-        - serenityRatio
     GqlBacktestResult:
       description: A completed backtest.
       type: object
@@ -6889,15 +6889,6 @@ components:
           type: number
           format: double
         upper:
-          type: number
-          format: double
-    GqlBullBearPowerData:
-      type: object
-      properties:
-        bearPower:
-          type: number
-          format: double
-        bullPower:
           type: number
           format: double
     GqlCalendarEvent:
@@ -7895,19 +7886,20 @@ components:
       description: A single entry from an RSS/Atom feed.
       type: object
       properties:
-        published:
+        link:
           type: string
+        publishedAt:
+          type: integer
+          format: int64
         source:
           type: string
         summary:
           type: string
         title:
           type: string
-        url:
-          type: string
       required:
         - title
-        - url
+        - link
         - source
     GqlFibonacciLevels:
       description: "Mirrors `finance_query::indicators::FibonacciLevels`."
@@ -8444,8 +8436,6 @@ components:
           format: double
         bollingerBands:
           $ref: "#/components/schemas/GqlBollingerBandsData"
-        bullBearPower:
-          $ref: "#/components/schemas/GqlBullBearPowerData"
         cci20:
           type: number
           format: double
@@ -9054,7 +9044,7 @@ components:
         change:
           type: number
           format: double
-        changePercentage:
+        changePercent:
           type: number
           format: double
         country:
@@ -9070,12 +9060,14 @@ components:
           type: number
           format: double
     GqlMarketHolidayDetail:
-      description: "Also used for `MarketStatus` entries — providers report exchange\nopen/closed status through this same shape (`status` carries \"open\"/\"closed\")."
+      description: "Also used for `MarketStatus` entries, which set `marketState` instead of `status`."
       type: object
       properties:
         close:
           type: string
         exchange:
+          type: string
+        marketState:
           type: string
         name:
           type: string
@@ -10034,8 +10026,6 @@ components:
         - cvar95
         - cvar99
         - parametricCvar95
-        - omega
-        - kelly
         - maxDrawdown
         - ulcerIndex
     GqlScreenerField:
@@ -12501,14 +12491,6 @@ components:
           type: integer
           format: int32
           minimum: 0
-    Quarter:
-      description: "Fiscal quarter for `GET /v2/transcripts/{symbol}`."
-      type: string
-      enum:
-        - Q1
-        - Q2
-        - Q3
-        - Q4
     QuoteQuery:
       description: "Query parameters for `GET /v2/quote/{symbol}`."
       type: object
