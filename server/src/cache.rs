@@ -14,7 +14,7 @@ use redis::aio::ConnectionManager;
 
 /// Cache key prefix. Bump the format segment when a cached model's
 /// serialized key names change.
-const CACHE_PREFIX: &str = "v2:f5:";
+const CACHE_PREFIX: &str = "v2:f6:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
