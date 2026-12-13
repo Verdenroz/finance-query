@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-06
+## [4.0.0] - 2026-12-12
 
 Response units and names follow the library's 4.0 rules: `pct` and `percent`
 fields are percent points, backtest outputs are fractions, volumes are
@@ -110,6 +110,71 @@ read the renamed fields must update; none are aliased.
   deployment that sets the old variable keeps working (#989).
 - **Cache keys carry a format segment** (`v2:f4:`), so entries written by a
   3.x server are never read after a deploy (#991).
+- `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
+  strategy as `strategy: {id, params}` and the execution settings in a
+  separate `config`, where `strategy` was the id and one `params` object
+  held both: `{"strategy": {"id": "sma_crossover", "params":
+  {"fastPeriod": 5}}, "config": {"initialCapital": 25000}}`. GraphQL
+  `GqlBacktestParams` is split into `GqlStrategyParams` and
+  `GqlBacktestConfig`. On REST a body with an unknown or misplaced field,
+  the 3.4 body included, answers 400; a body that did not parse answered
+  422. MCP keeps its flat arguments (#1030).
+- Backtest trades and signals report `side` and `direction` in lowercase
+  (`long`, `scale_in`); in GraphQL they are the enums `GqlPositionSide` and
+  `GqlSignalDirection`. The GraphQL type `GqlSuperTrendData` is
+  `GqlSupertrendData` (#1030).
+- `POST /v2/screeners/custom` takes `filter`, a tree of `and` and `or`
+  nodes over `{field, op, value}` leaves, with `sort: {field, order}` and
+  `columns`, where it took `filters`, `sortField` and `sortType`. Fields
+  use their camelCase names, and a Yahoo key such as `intradaymarketcap`
+  is a 400 that points at `GET /v2/screeners/fields`. The response is
+  `rows[].quote`, `rows[].values` and `rows[].categories` with `total`,
+  `offset`, `size` and `skipped`, where it was `quotes` (#1016, #1029).
+
+```json
+{"quoteType": "equity", "size": 25,
+ "sort": {"field": "marketCap", "order": "desc"},
+ "filter": {"and": [
+   {"field": "region", "op": "is", "value": "us"},
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
+```
+
+- GraphQL `customScreener` takes the same input: `sort` and `filter`
+  replace `sortAscending`, `sortField` and `filters`, `GqlFilterCondition`
+  is removed, and `quoteType` and `sort.order` are the enums
+  `GqlScreenerQuoteType` and `GqlSortOrder`. It returns
+  `GqlCustomScreenerResults`, which has no `pageInfo`; page with `offset`
+  and `total` (#1016, #1029).
+- The predefined screener's `type` reads `most-actives` where it read
+  `MOST_ACTIVES`. GraphQL `screener(type: ..)` is `screener(screener: ..)`,
+  and the MCP `screener` tool names its parameter `screener` where it was
+  `screener_type` (#1029).
+- Holder rows use `heldPercent` and `changePercent` for `pctHeld` and
+  `pctChange`, option contracts `changePercent` for `percentChange`, and
+  protocol TVL `changePercent1d` and `changePercent7d` for
+  `change1DPercent` and `change7DPercent`. A market time's `status` reads
+  `REGULAR` or `CLOSED` where it read `open` or `closed`. GraphQL
+  `industry` rejects a slug outside `Industry` with `Invalid industry`
+  (#1031).
+- The market calendar's economic detail reads `changePercent` where it read
+  `changePercentage`, and a feed entry reads `link` and `publishedAt`, a
+  number of epoch seconds, where it read `url` and `published`; the MCP
+  `get_feeds` default fields follow. GraphQL `earningsTranscript(quarter:)`
+  and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
+  `instrumentType` reads `UNKNOWN` for a type the library does not know
+  (#1041).
+- The indicator summary reads `elderRayIndex` where it read
+  `bullBearPower`, and GraphQL drops `GqlBullBearPowerData` for
+  `GqlElderRayData`. Backtest metrics read `maxDrawdownBars`,
+  `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and
+  `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
+  `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
+  `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
+  `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
+  summary (#1048).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
 
 ### Fixed
 
@@ -117,6 +182,10 @@ read the renamed fields must update; none are aliased.
   closing (#776).
 - Batch cache keys ignore symbol case (#788).
 - Rate-limit bucket eviction no longer scans every entry (#902).
+- An unrecognised `format` value answers 400 where it fell back to raw, a
+  malformed custom screener body answers 400 where it answered 422, and a
+  server-side shape failure answers 500 where it answered 400. Unknown
+  routes and methods answer with the JSON error body (#1033).
 
 ## [3.4.0] - 2026-11-18
 

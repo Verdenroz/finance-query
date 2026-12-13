@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-06
+## [4.0.0] - 2026-12-12
 
 Tool parameters and results follow the library's 4.0 names and units. The
 tool set and tool names are unchanged.
@@ -64,11 +64,40 @@ tool set and tool names are unchanged.
   `massive`, and the server reads `MASSIVE_API_KEY`, then
   `POLYGON_API_KEY` (#989).
 - **Error messages name providers by id** (`fred`, not `FRED`) (#926).
+- `run_backtest` names the strategy `strategyName` where the key was
+  `strategy`, and reports trade `side` and signal `direction` in lowercase
+  (`long`, `scale_in`) (#1030).
+- `run_backtest` metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
+  `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`.
+  `profitFactor`, `calmarRatio`, `omegaRatio`, `tailRatio`, `sharpeRatio`,
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `serenityRatio`
+  are `null` when the ratio is unbounded, as are `omega` and `kelly` from
+  `get_risk` (#1042, #1048).
+- `get_indicators` reads `elderRayIndex` where it read `bullBearPower`
+  (#1042).
+- The `screener` tool names its parameter `screener` where it was
+  `screener_type`, and the result's `type` reads `most-actives` where it
+  read `MOST_ACTIVES` (#1029).
+- `get_holders` rows use `heldPercent` and `changePercent` for `pctHeld`
+  and `pctChange`, `get_options` contracts `changePercent` for
+  `percentChange`, and `get_protocol_tvl` `changePercent1d` and
+  `changePercent7d` for `change1DPercent` and `change7DPercent`. A market
+  time's `status` reads `REGULAR` or `CLOSED` where it read `open` or
+  `closed` (#1031).
+- `get_market_calendar` economic detail reads `changePercent` where it
+  read `changePercentage`. `get_feeds` entries read `link` and
+  `publishedAt`, a number of epoch seconds, where they read `url` and
+  `published`, and the default fields follow (#1041).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
 
 ### Fixed
 
 - The hosted image is built with the backtesting feature, so `run_backtest`
   is served (#777).
+- A bad argument answers with an invalid-params error, and a server-side
+  failure with an internal error (#1033).
 
 ## [3.4.0] - 2026-11-18
 
