@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Return EarningsTranscript for all transcripts (#1062)
+- Take NaiveDate in date parameters (#1061)
+- Align risk, quote, news and accessor names (#1058)
+- Remove screener sentinels and unify paging (#1059)
+- Report skipped stream updates as Lagged (#1052)
+- Report undefined alpha and beta as None (#1054)
 - Report undefined tracking error as None (#1051)
 - Type market holiday and session status (#1047)
 - Report remaining unbounded ratios as None (#1048)
@@ -149,6 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📝 Documentation
 
+- Correct stale facts and examples across the guides (#1057)
 - Sentence-case headings, drop dashes, refresh MCP tool list (#1036)
 - Rewrite prose plainly and correct stale facts (#1026)
 - Fix contributor docs drift after crate split (#920)
@@ -183,6 +190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Ship LICENSE in each crate, cap release notes length (#1056)
 - Add a readme to the types and backtesting crates (#1045)
 - Narrow facade package contents and fix stale docs (#1037)
 - Remove dead code and stale repo references (#1027)
@@ -323,6 +331,7 @@ ADDED    finance_query::DividendAnalytics::to_dataframe
 ADDED    finance_query::DonchianChannelsData::to_dataframe
 ADDED    finance_query::EarningsSurprise::to_dataframe
 ADDED    finance_query::EarningsTranscript::to_dataframe
+ADDED    finance_query::EarningsTranscript::to_nested_dataframe
 ADDED    finance_query::EconomicCategory::to_dataframe
 ADDED    finance_query::EconomicRelease::to_dataframe
 ADDED    finance_query::EconomicSeriesMatch::to_dataframe
@@ -449,9 +458,6 @@ ADDED    finance_query::Options::puts
 ADDED    finance_query::OptionsProvider
 ADDED    finance_query::OptionsQuote::to_dataframe
 ADDED    finance_query::PageCursor::continuation
-ADDED    finance_query::Paragraph
-ADDED    finance_query::Paragraph::to_dataframe
-ADDED    finance_query::Paragraph::to_nested_dataframe
 ADDED    finance_query::ParseEnumError
 ADDED    finance_query::PerformingCompany
 ADDED    finance_query::PerformingCompany::to_dataframe
@@ -490,6 +496,7 @@ ADDED    finance_query::ScreenCriteria
 ADDED    finance_query::ScreenCriteria::new
 ADDED    finance_query::ScreenMatch
 ADDED    finance_query::ScreenMatch::to_dataframe
+ADDED    finance_query::ScreenResults
 ADDED    finance_query::ScreenerCategory
 ADDED    finance_query::ScreenerCategoryField
 ADDED    finance_query::ScreenerComparison
@@ -536,9 +543,6 @@ ADDED    finance_query::SectorResearchReport
 ADDED    finance_query::SectorResearchReport::to_dataframe
 ADDED    finance_query::SectorReturns
 ADDED    finance_query::SectorReturns::to_dataframe
-ADDED    finance_query::Sentence
-ADDED    finance_query::Sentence::to_dataframe
-ADDED    finance_query::Sentence::to_nested_dataframe
 ADDED    finance_query::Sentiment::neutral
 ADDED    finance_query::Sentiment::to_dataframe
 ADDED    finance_query::SeriesFrequency
@@ -551,10 +555,6 @@ ADDED    finance_query::SortOrder
 ADDED    finance_query::SortOrder::as_str
 ADDED    finance_query::Spark::to_dataframe
 ADDED    finance_query::SparkData::to_dataframe
-ADDED    finance_query::SpeakerData
-ADDED    finance_query::SpeakerData::to_dataframe
-ADDED    finance_query::SpeakerMapping
-ADDED    finance_query::SpeakerMapping::to_dataframe
 ADDED    finance_query::Split::to_dataframe
 ADDED    finance_query::StochasticData::to_dataframe
 ADDED    finance_query::StockBar::to_dataframe
@@ -576,17 +576,8 @@ ADDED    finance_query::TimeRange::as_str
 ADDED    finance_query::ToDataFrame
 ADDED    finance_query::TradeType
 ADDED    finance_query::TransactionCode
-ADDED    finance_query::Transcript::to_dataframe
-ADDED    finance_query::Transcript::to_nested_dataframe
-ADDED    finance_query::TranscriptContent
-ADDED    finance_query::TranscriptContent::to_dataframe
-ADDED    finance_query::TranscriptContent::to_nested_dataframe
-ADDED    finance_query::TranscriptData
-ADDED    finance_query::TranscriptData::to_dataframe
-ADDED    finance_query::TranscriptData::to_nested_dataframe
-ADDED    finance_query::TranscriptMetadata
-ADDED    finance_query::TranscriptMetadata::to_dataframe
-ADDED    finance_query::TranscriptWithMeta::to_dataframe
+ADDED    finance_query::TranscriptParagraph
+ADDED    finance_query::TranscriptParagraph::to_dataframe
 ADDED    finance_query::TreasuryAuction::to_dataframe
 ADDED    finance_query::TreasuryAuctionQuery::new
 ADDED    finance_query::TreasurySecurityType
@@ -596,8 +587,6 @@ ADDED    finance_query::TrendingQuote::to_dataframe
 ADDED    finance_query::TvlPoint
 ADDED    finance_query::TvlPoint::to_dataframe
 ADDED    finance_query::UpcomingAuction::to_dataframe
-ADDED    finance_query::Word
-ADDED    finance_query::Word::to_dataframe
 ADDED    finance_query::alphavantage::EarningsCalendarEntry
 ADDED    finance_query::alphavantage::EarningsCalendarEntry::to_dataframe
 ADDED    finance_query::alphavantage::InitOptions
@@ -939,9 +928,11 @@ ADDED    finance_query::quote::fund_performance::PerformanceOverview
 ADDED    finance_query::risk::DrawdownResult
 ADDED    finance_query::risk::DrawdownSpan
 ADDED    finance_query::risk::RiskSummary::to_dataframe
+ADDED    finance_query::risk::WinLossStats
 ADDED    finance_query::risk::drawdown::DrawdownSpan
 ADDED    finance_query::risk::drawdown::max_drawdown_span
 ADDED    finance_query::risk::max_drawdown_span
+ADDED    finance_query::risk::ratios::WinLossStats
 ADDED    finance_query::risk::returns
 ADDED    finance_query::streaming::DepthStreamBuilder::max_reconnect_attempts
 ADDED    finance_query::streaming::OptionsChainStreamBuilder::max_reconnect_attempts
@@ -992,6 +983,8 @@ REMOVED  finance_query::ScreenerFilters
 REMOVED  finance_query::ScreenerMatch
 REMOVED  finance_query::SortType
 REMOVED  finance_query::SuperTrendData
+REMOVED  finance_query::Transcript
+REMOVED  finance_query::TranscriptWithMeta
 REMOVED  finance_query::adapters::alphavantage::init
 REMOVED  finance_query::adapters::alphavantage::init_with_timeout
 REMOVED  finance_query::adapters::alphavantage::models::EarningsCalendarEntryDTO
@@ -1567,6 +1560,7 @@ CHANGED  finance_query::CongressionalTrade (signature)
 CHANGED  finance_query::CotObservation (signature)
 CHANGED  finance_query::CryptoCoin (body)
 CHANGED  finance_query::CryptoProvider (body)
+CHANGED  finance_query::CryptoQuote (signature)
 CHANGED  finance_query::Discovery (body)
 CHANGED  finance_query::Dividend (body)
 CHANGED  finance_query::DividendAnalytics (body)
@@ -1667,8 +1661,9 @@ CHANGED  finance_query::StockListingRequest (signature)
 CHANGED  finance_query::SymbolDetails (signature)
 CHANGED  finance_query::SymbolMatch (body)
 CHANGED  finance_query::SymbolSentiment (signature)
+CHANGED  finance_query::Ticker (body)
 CHANGED  finance_query::TickerChange (body)
-CHANGED  finance_query::Transcript (body)
+CHANGED  finance_query::Tickers (body)
 CHANGED  finance_query::TreasuryAuction (signature)
 CHANGED  finance_query::TreasuryAuctionQuery (signature)
 CHANGED  finance_query::UpcomingAuction (signature)
@@ -2103,6 +2098,8 @@ CHANGED  finance_query::risk::max_drawdown (body)
 CHANGED  finance_query::risk::omega_ratio (signature)
 CHANGED  finance_query::risk::ratios::kelly_criterion (signature)
 CHANGED  finance_query::risk::ratios::omega_ratio (signature)
+CHANGED  finance_query::risk::ratios::win_loss_stats (signature)
+CHANGED  finance_query::risk::win_loss_stats (signature)
 CHANGED  finance_query::streaming::AlertCondition (signature)
 CHANGED  finance_query::streaming::AlertEvaluator (body)
 CHANGED  finance_query::streaming::AlertEvent (signature)
@@ -2133,6 +2130,7 @@ CHANGED  finance_query::streaming::economic::EconomicStream (body)
 CHANGED  finance_query::streaming::economic::SeriesUpdate (body)
 CHANGED  finance_query::streaming::options::OptionContractUpdate (signature)
 CHANGED  finance_query::streaming::trades::TradeTick (signature)
+CHANGED  finance_query::ticker::core::Ticker (body)
 CHANGED  finance_query::ticker::core::Ticker::client_handle (signature)
 CHANGED  finance_query::ticker::core::Ticker::recommendations (body)
 CHANGED  finance_query::ticker::core::TickerBuilder::build (body)
@@ -2147,6 +2145,7 @@ CHANGED  finance_query::tickers::core::BatchQuotesResponse (signature)
 CHANGED  finance_query::tickers::core::BatchRecommendationsResponse (signature)
 CHANGED  finance_query::tickers::core::BatchSparksResponse (signature)
 CHANGED  finance_query::tickers::core::BatchSplitsResponse (signature)
+CHANGED  finance_query::tickers::core::Tickers (body)
 CHANGED  finance_query::tickers::core::Tickers::charts (body)
 CHANGED  finance_query::tickers::core::Tickers::client_handle (signature)
 CHANGED  finance_query::translation::translate_texts (body)

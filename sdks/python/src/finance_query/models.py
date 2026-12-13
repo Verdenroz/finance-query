@@ -552,7 +552,7 @@ class GqlCustomScreenerResults:
     rows: list[GqlScreenerRow]
     size: int
     skipped: int
-    total: int
+    total: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -656,10 +656,16 @@ class GqlEarningsSurpriseHistory:
 
 @dataclasses.dataclass(frozen=True)
 class GqlEarningsTranscript:
+    """A call transcript. `paragraphs` is a paginated connection because a full
+call's `text` can be tens of thousands of tokens."""
+
+    paragraphs: Page_GqlTranscriptParagraph
     text: str
     date: str | None = None
     quarter: str | None = None
     symbol: str | None = None
+    title: str | None = None
+    url: str | None = None
     year: int | None = None
 
 
@@ -1876,7 +1882,7 @@ keeps the conversion total instead of panicking on a future variant."""
 class GqlNews:
     """A scraped news article."""
 
-    img: str
+    image: str
     link: str
     source: str
     time: str
@@ -1972,15 +1978,6 @@ top of the offset/size that already did the real work) and add this as a
         "has_previous_page": "hasPreviousPage",
         "start_cursor": "startCursor",
     }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlParagraph:
-    end: float
-    sentences: list[GqlSentence]
-    speaker: int
-    start: float
-    text: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2595,12 +2592,10 @@ class GqlScreenerFields:
 class GqlScreenerQuote:
     """A single quote result from a predefined or custom screener."""
 
-    exchange: str
     quote_type: str
     regular_market_change: GqlFormattedValue
     regular_market_change_percent: GqlFormattedValue
     regular_market_price: GqlFormattedValue
-    short_name: str
     symbol: str
     ask: GqlFormattedValue | None = None
     ask_size: GqlFormattedValue | None = None
@@ -2621,6 +2616,7 @@ class GqlScreenerQuote:
     eps_current_year: GqlFormattedValue | None = None
     eps_forward: GqlFormattedValue | None = None
     eps_trailing_twelve_months: GqlFormattedValue | None = None
+    exchange: str | None = None
     fifty_day_average: GqlFormattedValue | None = None
     fifty_day_average_change: GqlFormattedValue | None = None
     fifty_day_average_change_percent: GqlFormattedValue | None = None
@@ -2648,6 +2644,7 @@ class GqlScreenerQuote:
     regular_market_time: GqlFormattedValue | None = None
     regular_market_volume: GqlFormattedValue | None = None
     shares_outstanding: GqlFormattedValue | None = None
+    short_name: str | None = None
     trailing_annual_dividend_rate: GqlFormattedValue | None = None
     trailing_annual_dividend_yield: GqlFormattedValue | None = None
     trailing_pe: GqlFormattedValue | None = None
@@ -2968,14 +2965,6 @@ class GqlSectorResearchReport:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlSentence:
-    end: float
-    start: float
-    text: str
-    words: list[GqlWord]
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlSentiment:
     """Lexicon-based sentiment score for a news article's title."""
 
@@ -3027,23 +3016,6 @@ plus any per-symbol fetch errors."""
 
     errors: list[GqlBatchError]
     sparks: list[GqlSpark]
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlSpeakerData:
-    name: str
-    company: str | None = None
-    role: str | None = None
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlSpeakerMapping:
-    speaker: int
-    speaker_data: GqlSpeakerData
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "speaker_data": "speakerData",
-    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3287,80 +3259,13 @@ class GqlTradeSignal:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlTranscript:
-    transcript_content: GqlTranscriptContent
-    transcript_metadata: GqlTranscriptMetadata
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "transcript_content": "transcriptContent",
-        "transcript_metadata": "transcriptMetadata",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptContent:
-    company_id: int
-    event_id: int
-    speaker_mapping: list[GqlSpeakerMapping]
-    transcript: GqlTranscriptData | None = None
-    version: str | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "company_id": "companyId",
-        "event_id": "eventId",
-        "speaker_mapping": "speakerMapping",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptData:
-    number_of_speakers: int
-    paragraphs: Page_GqlParagraph
+class GqlTranscriptParagraph:
+    end: float
+    start: float
     text: str
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "number_of_speakers": "numberOfSpeakers",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptMetadata:
-    date: int
-    event_id: int
-    event_type: str
-    fiscal_period: str
-    fiscal_year: int
-    is_latest: bool
-    s3_url: str
-    title: str
-    transcript_id: int
-    transcript_type: str
-    updated: int
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "event_id": "eventId",
-        "event_type": "eventType",
-        "fiscal_period": "fiscalPeriod",
-        "fiscal_year": "fiscalYear",
-        "is_latest": "isLatest",
-        "s3_url": "s3Url",
-        "transcript_id": "transcriptId",
-        "transcript_type": "transcriptType",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptWithMeta:
-    event_id: str
-    title: str
-    transcript: GqlTranscript
-    url: str
-    quarter: str | None = None
-    year: int | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "event_id": "eventId",
-    }
+    company: str | None = None
+    role: str | None = None
+    speaker: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3527,19 +3432,6 @@ class GqlUpcomingAuction:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlWord:
-    confidence: float
-    end: float
-    punctuated_word: str
-    start: float
-    word: str
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "punctuated_word": "punctuatedWord",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlZigZagPoint:
     """Mirrors `finance_query::indicators::ZigZagPoint`."""
 
@@ -3651,17 +3543,6 @@ class Page_GqlOptionContract:
 
 
 @dataclasses.dataclass(frozen=True)
-class Page_GqlParagraph:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlParagraph]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class Page_GqlQuote:
     edges: list[dict[str, typing.Any]]
     nodes: list[GqlQuote]
@@ -3742,6 +3623,17 @@ class Page_GqlSymbolOptions:
 class Page_GqlTrade:
     edges: list[dict[str, typing.Any]]
     nodes: list[GqlTrade]
+    page_info: dict[str, typing.Any]
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class Page_GqlTranscriptParagraph:
+    edges: list[dict[str, typing.Any]]
+    nodes: list[GqlTranscriptParagraph]
     page_info: dict[str, typing.Any]
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
