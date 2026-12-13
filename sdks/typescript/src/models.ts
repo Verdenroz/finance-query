@@ -445,11 +445,11 @@ export interface GqlEdgarCik {
 
 export interface GqlEdgarFiling {
   accessionNumber: string;
-  filingDate: string;
+  filingDate?: string;
   form: string;
   primaryDocDescription: string;
   primaryDocument: string;
-  reportDate: string;
+  reportDate?: string;
   size: number;
 }
 

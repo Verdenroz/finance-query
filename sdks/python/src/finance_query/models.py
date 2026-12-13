@@ -692,12 +692,12 @@ class GqlEdgarCik:
 @dataclasses.dataclass(frozen=True)
 class GqlEdgarFiling:
     accession_number: str
-    filing_date: str
     form: str
     primary_doc_description: str
     primary_document: str
-    report_date: str
     size: int
+    filing_date: str | None = None
+    report_date: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "accession_number": "accessionNumber",
