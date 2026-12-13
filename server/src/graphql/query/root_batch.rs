@@ -140,6 +140,9 @@ impl RootBatchQuery {
         &self,
         ctx: &Context<'_>,
         symbols: Vec<String>,
+        #[graphql(
+            desc = "Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration."
+        )]
         date: Option<i64>,
     ) -> Result<GqlOptionsBatch> {
         let state = ctx.data::<AppState>()?;

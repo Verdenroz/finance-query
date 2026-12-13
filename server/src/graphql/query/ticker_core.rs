@@ -132,7 +132,14 @@ impl TickerCoreQuery {
         from_gql_json(json)
     }
 
-    async fn options(&self, ctx: &Context<'_>, date: Option<i64>) -> Result<GqlOptions> {
+    async fn options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration."
+        )]
+        date: Option<i64>,
+    ) -> Result<GqlOptions> {
         let state = ctx.data::<AppState>()?;
         let date = date.map(|d| epoch_date("date", d)).transpose()?;
         let json = crate::services::options::get_options(&state.cache, &self.symbol, date)
