@@ -72,6 +72,9 @@ tool set and tool names are unchanged.
   `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `serenityRatio`
   are `null` when the ratio is unbounded, as are `omega` and `kelly` from
   `get_risk` (#1042, #1048).
+- `run_backtest` reports `sqn` as `null` for fewer than 2 trades or
+  identical trade returns, and `tailRatio` as `null` for fewer than 2
+  trades (#1060).
 - `get_indicators` reads `elderRayIndex` where it read `bullBearPower`
   (#1042).
 - The `screener` tool names its parameter `screener` where it was

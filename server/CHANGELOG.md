@@ -170,7 +170,8 @@ read the renamed fields must update; none are aliased.
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
   `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
-  summary (#1048).
+  summary (#1048). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  than 2 trades (#1060).
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used
   `status` (#1047).

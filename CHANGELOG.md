@@ -805,7 +805,42 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   `supertrend_is_uptrend_10_3`, Keltner keys end
   `{period}_{atr_period}_{multiplier}` where the multiplier came second,
   and Ichimoku keys carry `span_b` after `base`, as in
-  `ichimoku_base_9_26_52_26_26` (#1030).
+  `ichimoku_base_line_9_26_52_26_26` (#1030).
+- Every built-in series key now starts with its indicator function name,
+  and a multi-output key is `{function}_{output}_{params}`. Keys that
+  already matched (`sma_`, `ema_`, `rsi_`, `macd_`, `supertrend_`, `aroon_`,
+  `stochastic_` and others) are unchanged. `{p}` is the parameter list,
+  which keeps its order (#1060):
+
+| Key before #1060 | 4.0 |
+|---|---|
+| `mcginley_{p}` | `mcginley_dynamic_{p}` |
+| `stoch_rsi_k_{p}`, `stoch_rsi_d_{p}` | `stochastic_rsi_k_{p}`, `stochastic_rsi_d_{p}` |
+| `ao_{p}` | `awesome_oscillator_{p}` |
+| `coppock_{p}` | `coppock_curve_{p}` |
+| `psar_{p}` | `parabolic_sar_{p}` |
+| `chop_{p}` | `choppiness_index_{p}` |
+| `chaikin_osc` | `chaikin_oscillator` |
+| `ad` | `accumulation_distribution` |
+| `bop`, `bop_{p}` | `balance_of_power`, `balance_of_power_{p}` |
+| `bollinger_{upper,middle,lower}_{p}` | `bollinger_bands_{upper,middle,lower}_{p}` |
+| `keltner_{upper,middle,lower}_{p}` | `keltner_channels_{upper,middle,lower}_{p}` |
+| `donchian_{upper,middle,lower}_{p}` | `donchian_channels_{upper,middle,lower}_{p}` |
+| `elder_bull_{p}`, `elder_bear_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
+| `ichimoku_conversion_{p}` | `ichimoku_conversion_line_{p}` |
+| `ichimoku_base_{p}` | `ichimoku_base_line_{p}` |
+| `ichimoku_leading_a_{p}` | `ichimoku_leading_span_a_{p}` |
+| `ichimoku_leading_b_{p}` | `ichimoku_leading_span_b_{p}` |
+| `ichimoku_lagging_{p}` | `ichimoku_lagging_span_{p}` |
+| `pivot`, `pivot_{r1,r2,r3,s1,s2,s3}` | `pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
+| `fib_pivot`, `fib_pivot_{r1,r2,r3,s1,s2,s3}` | `fibonacci_pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
+| `ha_{open,high,low,close}` | `heikin_ashi_{open,high,low,close}` |
+| `fib_{p}_{swing_high,swing_low}` | `fibonacci_retracement_{swing_high,swing_low}_{p}` |
+| `fib_{p}_{23_6,38_2,50,61_8,78_6}` | `fibonacci_retracement_level_{23_6,38_2,50,61_8,78_6}_{p}` |
+
+  The indicator summary frame columns `elder_ray_index_bull_power` and
+  `elder_ray_index_bear_power` are a separate namespace and keep their
+  names.
 - `Strategy::setup` takes `IndicatorSeries<'_>`, read with `get(key)`,
   where it took the `HashMap`. `StrategyContext::indicators` and
   `indicator_index` are private; use `ctx.indicator(key)` and
@@ -876,6 +911,62 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   benchmark (#1051). `beta` and `jensens_alpha` are `Option<f64>` too:
   `beta` is `None` in the same case and for a benchmark with no variance,
   and `jensens_alpha` is `None` whenever `beta` is (#1054).
+- `PerformanceMetrics.sqn` and `ComparisonRow.sqn` are `Option<f64>`, and
+  `tail_ratio` is `None` where it was `Some(0.0)` for fewer than 2 trades.
+  For these two fields `None` covers two cases: unbounded upward (a zero
+  5th-percentile return with a positive 95th, or zero deviation) and
+  undefined (fewer than 2 trades). The other ratio fields use `None` only
+  for unbounded. `ComparisonReport::winner()` returns `Option<&str>`
+  (#1060).
+- `Strategy::setup` returns `Result<()>` and `Strategy::on_candle` returns
+  `Result<Signal>`; an error ends the run. `Signal::scale_in`,
+  `Signal::scale_out` and `Position::partial_close` return `Result` and
+  reject an out-of-range or non-finite fraction where they clamped it.
+  `EnsembleStrategy::add` returns `Result` for the same reason, and
+  `EnsembleStrategy::build` is removed (#1060):
+
+```rust
+// 3.4
+impl Strategy for MyStrategy {
+    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+        Signal::scale_in(0.25, ctx.timestamp(), ctx.close())
+    }
+}
+let ensemble = EnsembleStrategy::new("mix")
+    .add(SmaCrossover::new(10, 50), 0.6)
+    .build();
+
+// 4.0
+impl Strategy for MyStrategy {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+        Signal::scale_in(0.25, ctx.timestamp(), ctx.close())
+    }
+}
+let ensemble = EnsembleStrategy::new("mix").add(SmaCrossover::new(10, 50), 0.6)?;
+```
+
+- `BacktestConfig::max_positions`, with the builder's `max_positions()` and
+  `unlimited_positions()`, is removed; no engine read it.
+  `PortfolioConfig::max_allocation_per_symbol` and its builder method are
+  `max_symbol_fraction`. The parameter fields of the prebuilt strategies
+  (`SmaCrossover`, `RsiReversal`, `MacdSignal`, `BollingerMeanReversion`,
+  `SupertrendFollow`, `DonchianBreakout`) are private and read through
+  getters: `SmaCrossover::fast_period` and `slow_period` are `fast()` and
+  `slow()`, and `exit_at_middle` reads as `exits_at_middle()` (#1060).
+- Four backtest enums serialize differently, so stored JSON must be
+  rewritten (#1060):
+
+| Type | 3.4 JSON | 4.0 JSON |
+|---|---|---|
+| `OptimizeMetric` | `"SharpeRatio"` | `"sharpe_ratio"` |
+| `RebalanceMode` | externally tagged, PascalCase | `{"type": "equal_weight"}`, `{"type": "custom_weights", "weights": {..}}` |
+| `MonteCarloMethod` | externally tagged, PascalCase | `{"type": "block_bootstrap", "blockSize": 3}` |
+| `ParamValue` | `{"Int": 10}`, `{"Float": 0.5}` | `10`, `0.5`; a whole number without a decimal point reads as `Int`, so compare through `as_float()` |
+
+- `Ticker::backtest`, `Ticker::backtest_with_benchmark` and
+  `Tickers::backtest` record a failed dividend fetch in
+  `BacktestResult.diagnostics`, per symbol for `Tickers`. 3.4 ran without
+  dividend income and said nothing (#1060).
 - Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
   (#1042):
 
@@ -1037,7 +1128,8 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
   `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
-  summary (#1048).
+  summary (#1048). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  than 2 trades (#1060).
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used
   `status` (#1047).
