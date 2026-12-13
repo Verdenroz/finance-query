@@ -5,6 +5,7 @@
 //! [`RatingConsensus`](super::RatingConsensus) rollup — this is the
 //! individual upgrade/downgrade events behind that rollup.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +20,8 @@ pub struct GradingAction {
     pub symbol: Option<String>,
     /// Action date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// The analyst firm issuing the grade.
     pub grading_company: Option<String>,
     /// Prior grade, if this is a change rather than an initiation.

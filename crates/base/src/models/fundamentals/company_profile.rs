@@ -6,6 +6,7 @@
 //! [`KeyMetricsTtm`](super::KeyMetricsTtm), [`RatingConsensus`](super::RatingConsensus),
 //! and [`EarningsSurprise`](super::EarningsSurprise) instead of being duplicated here.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -58,9 +59,13 @@ pub struct CompanyProfile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cik: Option<String>,
     /// Provider-reported IPO date, in YYYY-MM-DD format.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub ipo_date: Option<String>,
+    pub ipo_date: Option<NaiveDate>,
     /// Provider that supplied this profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_id: Option<crate::Provider>,

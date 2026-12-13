@@ -154,8 +154,8 @@ impl From<InsiderTradeDTO>
         } = d;
         init!(Self {
             symbol,
-            filing_date,
-            transaction_date,
+            filing_date: filing_date.as_deref().and_then(parse_date),
+            transaction_date: transaction_date.as_deref().and_then(parse_date),
             reporting_name,
             transaction_type,
             securities_transacted,

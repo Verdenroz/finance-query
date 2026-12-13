@@ -504,7 +504,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
             if f.shares_outstanding.is_some() {
                 return Err("shares_outstanding is populated but unreported upstream".to_string());
             }
-            text(f.date.as_deref(), "date")
+            text(f.date.map(|d| d.to_string()).as_deref(), "date")
         },
     )
     .await;

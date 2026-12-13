@@ -2,6 +2,7 @@
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use std::collections::HashMap;
 
 use super::build_client;
@@ -269,7 +270,11 @@ pub(crate) async fn fetch_earnings_surprises_response(
         .map(|e| {
             init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(history.symbol.clone()),
-                date: e.reported_date.or(e.fiscal_date_ending),
+                date: e
+                    .reported_date
+                    .or(e.fiscal_date_ending)
+                    .as_deref()
+                    .and_then(parse_date),
                 actual_eps: e.reported_eps,
                 estimated_eps: e.estimated_eps,
                 surprise: e.surprise,

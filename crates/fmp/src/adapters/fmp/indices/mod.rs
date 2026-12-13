@@ -1,6 +1,7 @@
 //! Index endpoints for Financial Modeling Prep.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -114,7 +115,7 @@ fn constituent_to_canonical(
         sector: c.sector,
         sub_sector: c.sub_sector,
         headquarters: c.head_quarter,
-        date_first_added: c.date_first_added,
+        date_first_added: c.date_first_added.as_deref().and_then(parse_date),
         cik: c.cik,
         founded: c.founded,
     })
@@ -160,7 +161,7 @@ pub async fn fetch_index_constituent_changes_response(
         .map(|c| {
             init!(
                 finance_query_base::models::indices::IndexConstituentChange {
-                    date: c.date,
+                    date: c.date.as_deref().and_then(parse_date),
                     symbol: c.symbol,
                     added_security: c.added_security,
                     removed_ticker: c.removed_ticker,
@@ -175,6 +176,7 @@ pub async fn fetch_index_constituent_changes_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[test]
     fn constituent_maps_all_fields() {
@@ -193,7 +195,7 @@ mod tests {
         assert_eq!(c.symbol, "AAPL");
         assert_eq!(c.sub_sector.as_deref(), Some("Technology Hardware"));
         assert_eq!(c.headquarters.as_deref(), Some("Cupertino, CA"));
-        assert_eq!(c.date_first_added.as_deref(), Some("1982-11-30"));
+        assert_eq!(c.date_first_added, NaiveDate::from_ymd_opt(1982, 11, 30));
         assert_eq!(c.cik.as_deref(), Some("0000320193"));
         assert_eq!(c.founded.as_deref(), Some("1976"));
     }

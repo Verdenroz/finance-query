@@ -42,6 +42,7 @@ pub(crate) use fundamentals::fetch_short_volume_response;
 mod tests {
     use super::fundamentals::consolidate;
     use super::*;
+    use chrono::NaiveDate;
     use finance_query_base::error::FinanceError;
     use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
@@ -102,14 +103,14 @@ mod tests {
             .reg_sho_daily("AAPL", "2026-07-28".into(), "2026-07-29".into())
             .await
             .unwrap();
-        let series = consolidate(rows);
+        let series = consolidate(rows).unwrap();
 
         // Four raw rows across two dates collapse to two daily figures.
         assert_eq!(series.len(), 2);
         // Chronological despite the payload being out of order — FINRA rejects
         // server-side sorting on a date-range query.
-        assert_eq!(series[0].date.as_deref(), Some("2026-07-28"));
-        assert_eq!(series[1].date.as_deref(), Some("2026-07-29"));
+        assert_eq!(series[0].date, NaiveDate::from_ymd_opt(2026, 7, 28));
+        assert_eq!(series[1].date, NaiveDate::from_ymd_opt(2026, 7, 29));
 
         let day = &series[0];
         let expected_short = 71287.391347 + 8101622.503547 + 1433075.91414;
@@ -128,7 +129,7 @@ mod tests {
             ]))
             .unwrap();
 
-        let series = consolidate(rows);
+        let series = consolidate(rows).unwrap();
         assert_eq!(series.len(), 1);
         assert_eq!(series[0].short_volume, Some(15.0));
         // Nothing reported a total, so it must not become 0.0.

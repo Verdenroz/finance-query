@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,8 @@ pub struct AnalystRecommendation {
     pub symbol: Option<String>,
     /// Recommendation date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Number of buy ratings.
     pub analyst_ratings_buy: Option<i32>,
     /// Number of hold ratings.

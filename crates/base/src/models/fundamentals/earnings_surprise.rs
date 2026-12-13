@@ -3,6 +3,7 @@
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route; FMP and Yahoo both implement it.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +18,8 @@ pub struct EarningsSurprise {
     pub symbol: Option<String>,
     /// Earnings report date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Actual reported EPS.
     pub actual_eps: Option<f64>,
     /// Analyst-estimated EPS.

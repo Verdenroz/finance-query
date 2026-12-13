@@ -3,6 +3,7 @@
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route; Massive is currently the only provider.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -15,7 +16,8 @@ use serde::{Deserialize, Serialize};
 pub struct ShortInterest {
     /// Settlement date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub settlement_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub settlement_date: Option<NaiveDate>,
     /// Total shares held short at settlement.
     pub short_interest: Option<f64>,
     /// Average daily trading volume over the reporting period.
@@ -33,7 +35,8 @@ pub struct ShortInterest {
 pub struct ShortVolume {
     /// Trade date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Shares sold short.
     pub short_volume: Option<f64>,
     /// Shares sold short exempt from the uptick rule.
@@ -60,7 +63,8 @@ pub struct ShareFloat {
     pub float_percent: Option<f64>,
     /// As-of date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
 }
 
 #[cfg(all(test, feature = "dataframe"))]

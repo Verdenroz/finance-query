@@ -1,6 +1,7 @@
 use crate::adapters::fmp::blank_as_none;
 use crate::adapters::fmp::client::ResponseLimits;
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use finance_query_base::{CompanyProfile, FinanceError, Provider, Result};
 use serde::Deserialize;
 use std::time::Duration;
@@ -139,9 +140,7 @@ fn into_profile(row: Profile) -> Result<CompanyProfile> {
             "FMP profile has a blank symbol",
         ));
     }
-    let ipo_date = row
-        .ipo_date
-        .filter(|date| finance_query_base::providers::stock_listing::date(date).is_ok());
+    let ipo_date = row.ipo_date.as_deref().and_then(parse_date);
     Ok(init!(CompanyProfile {
         symbol: Some(row.symbol),
         name: row.company_name,
