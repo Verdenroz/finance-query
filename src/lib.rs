@@ -277,6 +277,8 @@ pub use providers::{ProviderSet, Routes};
 /// this crate's semver now covers `async-trait`: an `async-trait` 0.2 would
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
+/// The calendar-date type of every date field and parameter.
+pub use chrono::NaiveDate;
 pub use client_handle::ClientHandle;
 pub use ticker::{Ticker, TickerBuilder};
 

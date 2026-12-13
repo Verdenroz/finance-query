@@ -1,0 +1,198 @@
+//! Calendar-date parsing and serde helpers for provider payloads.
+
+use std::fmt;
+
+use chrono::NaiveDate;
+use serde::de::{self, Deserializer, Visitor};
+
+/// The leading `YYYY-MM-DD` of `value`, ignoring any time suffix.
+pub fn parse_date(value: &str) -> Option<NaiveDate> {
+    let bytes = value.as_bytes().get(..10)?;
+    if bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    let number = |digits: &[u8]| {
+        digits.iter().try_fold(0u32, |acc, &b| {
+            b.is_ascii_digit().then(|| acc * 10 + u32::from(b - b'0'))
+        })
+    };
+    let year = i32::try_from(number(&bytes[..4])?).ok()?;
+    NaiveDate::from_ymd_opt(year, number(&bytes[5..7])?, number(&bytes[8..10])?)
+}
+
+struct LenientDate;
+
+impl<'de> Visitor<'de> for LenientDate {
+    type Value = Option<NaiveDate>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a date string or null")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(parse_date(value))
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+}
+
+/// Deserializes an optional date; null, empty and malformed values become `None`.
+pub fn lenient_date<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<NaiveDate>, D::Error> {
+    deserializer.deserialize_any(LenientDate)
+}
+
+struct LenientDates;
+
+impl<'de> Visitor<'de> for LenientDates {
+    type Value = Vec<Option<NaiveDate>>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a list of date strings")
+    }
+
+    fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut dates = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        while let Some(date) = seq.next_element_seed(LenientDateSeed)? {
+            dates.push(date);
+        }
+        Ok(dates)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(Vec::new())
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(Vec::new())
+    }
+}
+
+struct LenientDateSeed;
+
+impl<'de> de::DeserializeSeed<'de> for LenientDateSeed {
+    type Value = Option<NaiveDate>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        lenient_date(deserializer)
+    }
+}
+
+/// Deserializes a list of dates that stays index-aligned with its sibling lists; each
+/// unparseable entry becomes `None` and a null list becomes empty.
+pub fn lenient_date_vec<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Option<NaiveDate>>, D::Error> {
+    deserializer.deserialize_any(LenientDates)
+}
+
+/// Serde `with` module for a date carried on the wire as UTC-midnight epoch seconds.
+pub mod epoch_day {
+    use chrono::NaiveDate;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the date as the epoch seconds of its UTC midnight.
+    pub fn serialize<S: Serializer>(date: &NaiveDate, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp())
+    }
+
+    /// Reads epoch seconds as the UTC calendar day they fall on.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveDate, D::Error> {
+        let seconds = i64::deserialize(deserializer)?;
+        chrono::DateTime::from_timestamp(seconds, 0)
+            .map(|instant| instant.date_naive())
+            .ok_or_else(|| serde::de::Error::custom("epoch seconds out of range"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Row {
+        #[serde(default, deserialize_with = "lenient_date")]
+        day: Option<NaiveDate>,
+        #[serde(default, deserialize_with = "lenient_date_vec")]
+        days: Vec<Option<NaiveDate>>,
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
+    struct Expiry {
+        #[serde(with = "epoch_day")]
+        at: NaiveDate,
+    }
+
+    fn day(y: i32, m: u32, d: u32) -> Option<NaiveDate> {
+        NaiveDate::from_ymd_opt(y, m, d)
+    }
+
+    #[test]
+    fn leading_day_is_parsed() {
+        assert_eq!(parse_date("2024-01-02"), day(2024, 1, 2));
+        assert_eq!(parse_date("2024-01-02T16:30:00Z"), day(2024, 1, 2));
+        assert_eq!(parse_date("2024-02-30"), None);
+        assert_eq!(parse_date("2024-1-2"), None);
+        assert_eq!(parse_date(""), None);
+    }
+
+    #[test]
+    fn lenient_fields_never_error() {
+        let row: Row = serde_json::from_str(
+            r#"{"day": "2024-01-02", "days": ["2024-01-02", "", null, 7, "bad"]}"#,
+        )
+        .unwrap();
+        assert_eq!(row.day, day(2024, 1, 2));
+        assert_eq!(row.days, vec![day(2024, 1, 2), None, None, None, None]);
+        for json in [
+            r#"{"day": ""}"#,
+            r#"{"day": null}"#,
+            r#"{"day": 5}"#,
+            r#"{}"#,
+        ] {
+            let row: Row = serde_json::from_str(json).unwrap();
+            assert_eq!(row.day, None);
+        }
+        let row: Row = serde_json::from_str(r#"{"days": null}"#).unwrap();
+        assert!(row.days.is_empty());
+    }
+
+    #[test]
+    fn epoch_day_round_trips_utc_midnight() {
+        let expiry = Expiry {
+            at: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
+        };
+        let json = serde_json::to_string(&expiry).unwrap();
+        assert_eq!(json, r#"{"at":1735689600}"#);
+        assert_eq!(serde_json::from_str::<Expiry>(&json).unwrap(), expiry);
+        let midday: Expiry = serde_json::from_str(r#"{"at":1735732800}"#).unwrap();
+        assert_eq!(midday, expiry);
+    }
+}
