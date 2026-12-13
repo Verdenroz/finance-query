@@ -649,9 +649,9 @@ One page of custom screener results.
 type GqlCustomScreenerResults {
 	rows: [GqlScreenerRow!]!
 	"""
-	Matches across all pages.
+	Matches across all pages, when Yahoo reports them.
 	"""
-	total: Int!
+	total: Int
 	offset: Int!
 	"""
 	Records on this page, including skipped ones.

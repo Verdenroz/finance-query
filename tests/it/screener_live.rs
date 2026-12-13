@@ -279,12 +279,12 @@ async fn page_after_returns_a_disjoint_consistent_next_page() {
     let first = page(query.clone()).await;
     assert_eq!(first.skipped, 0);
     assert!(first.has_more());
-    assert!(first.total > 10);
+    assert!(first.total.unwrap() > 10);
     let next_query = query.page_after(&first).unwrap();
     let second = page(next_query).await;
     assert_eq!(second.skipped, 0);
     assert_eq!(second.offset, 10);
-    assert!(second.total.abs_diff(first.total) <= first.total / 100);
+    assert!(second.total.unwrap().abs_diff(first.total.unwrap()) <= first.total.unwrap() / 100);
     let seen: std::collections::HashSet<_> = first.rows.iter().map(|r| &r.quote().symbol).collect();
     assert!(
         second
@@ -333,7 +333,7 @@ async fn every_categorical_value_matches_rows() {
             .count(1)
             .unwrap();
         match finance::custom_screener(&q).await {
-            Ok(p) if p.total == 0 => empty.push(format!("fund category {}", c.as_str())),
+            Ok(p) if p.total == Some(0) => empty.push(format!("fund category {}", c.as_str())),
             Ok(_) => {}
             Err(e) => rejected.push(format!("fund category {}: {e}", c.as_str())),
         }
@@ -344,7 +344,7 @@ async fn every_categorical_value_matches_rows() {
             .count(1)
             .unwrap();
         match finance::custom_screener(&q).await {
-            Ok(p) if p.total == 0 => empty.push(format!("peer group {}", c.as_str())),
+            Ok(p) if p.total == Some(0) => empty.push(format!("peer group {}", c.as_str())),
             Ok(_) => {}
             Err(e) => rejected.push(format!("peer group {}: {e}", c.as_str())),
         }
@@ -355,7 +355,7 @@ async fn every_categorical_value_matches_rows() {
             .count(1)
             .unwrap();
         match finance::custom_screener(&q).await {
-            Ok(p) if p.total == 0 => empty.push(format!("industry {c:?}")),
+            Ok(p) if p.total == Some(0) => empty.push(format!("industry {c:?}")),
             Ok(_) => {}
             Err(e) => rejected.push(format!("industry {c:?}: {e}")),
         }
@@ -378,7 +378,7 @@ async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>, req
             serde_json::from_value(serde_json::json!({"field": name, "op": "is", "value": value}));
         let Ok(filter) = filter else { continue };
         match finance::custom_screener(&fresh().filter(filter).count(1).unwrap()).await {
-            Ok(p) if p.total > 0 => *seen.entry(name.clone()).or_default() += 1,
+            Ok(p) if p.total.unwrap_or(0) > 0 => *seen.entry(name.clone()).or_default() += 1,
             Ok(_) => failures.push(format!("{name}={value}: matched nothing")),
             Err(e) => failures.push(format!("{name}={value}: {e}")),
         }
@@ -409,7 +409,8 @@ async fn a_fund_rows_categories_filter_back_to_rows() {
 async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_market_cap() {
     let by_cap = page(EquityScreenerQuery::new().count(1).unwrap())
         .await
-        .total;
+        .total
+        .unwrap();
     let by_esg = page(
         EquityScreenerQuery::new()
             .sort_by(EquityField::EsgScore, SortOrder::Descending)
@@ -417,7 +418,8 @@ async fn an_unfiltered_query_sorted_by_a_sparse_field_matches_as_many_as_by_mark
             .unwrap(),
     )
     .await
-    .total;
+    .total
+    .unwrap();
     assert!(
         by_esg.abs_diff(by_cap) < by_cap / 100,
         "{by_esg} vs {by_cap}"

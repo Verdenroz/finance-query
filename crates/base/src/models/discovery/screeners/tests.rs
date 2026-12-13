@@ -361,11 +361,21 @@ fn sort_takes_a_partial_object_and_rejects_everything_else() {
     }
 }
 
-fn page(offset: u32, size: u32, total: u64) -> CustomScreenerResults<EquityField> {
+fn page(
+    offset: u32,
+    size: u32,
+    total: impl Into<Option<u64>>,
+) -> CustomScreenerResults<EquityField> {
     serde_json::from_value(
-        json!({"rows": [], "total": total, "offset": offset, "size": size, "skipped": 0}),
+        json!({"rows": [], "total": total.into(), "offset": offset, "size": size, "skipped": 0}),
     )
     .unwrap()
+}
+
+#[test]
+fn an_unknown_total_pages_until_a_page_is_empty() {
+    assert_eq!(page(0, 25, None).next_offset(), Some(25));
+    assert_eq!(page(25, 0, None).next_offset(), None);
 }
 
 #[test]

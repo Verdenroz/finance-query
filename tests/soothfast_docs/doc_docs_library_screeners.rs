@@ -53,7 +53,7 @@ fn doc_block_line_93() {
                 row.get(EquityField::ReturnOnEquity)
             );
         }
-        println!("{} matches in total", page.total);
+        println!("{:?} matches in total", page.total);
         Ok(())
     }
 }

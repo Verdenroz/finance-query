@@ -115,8 +115,8 @@ pub struct GqlScreenerRow {
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlCustomScreenerResults {
     pub rows: Vec<GqlScreenerRow>,
-    /// Matches across all pages.
-    pub total: i64,
+    /// Matches across all pages, when Yahoo reports them.
+    pub total: Option<i64>,
     pub offset: i64,
     /// Records on this page, including skipped ones.
     pub size: i64,

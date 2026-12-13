@@ -399,7 +399,7 @@ async fn probe_custom_screener_percent_filter_units() {
             .filter(EquityField::ForwardDividendYield.gt(threshold));
         let page = finance::custom_screener(&query).await.unwrap();
         println!(
-            "forward dividend yield gt {threshold}: total {}",
+            "forward dividend yield gt {threshold}: total {:?}",
             page.total
         );
     }

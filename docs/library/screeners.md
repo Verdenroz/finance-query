@@ -114,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             row.get(EquityField::ReturnOnEquity)
         );
     }
-    println!("{} matches in total", page.total);
+    println!("{:?} matches in total", page.total);
     Ok(())
 }
 ```
@@ -160,7 +160,7 @@ println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 
 ### Pages
 
-A `count` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages, and `page_after` builds the query for the next page.
+A `count` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages as an `Option`, `None` when Yahoo sends none. Without a `total`, `page_after` keeps returning the next page until one comes back empty. `page_after` builds the query for the next page.
 
 ```rust no_run
 use finance_query::{EquityField, EquityScreenerQuery, finance};

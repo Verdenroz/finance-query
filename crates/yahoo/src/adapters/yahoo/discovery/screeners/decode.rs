@@ -98,7 +98,7 @@ struct CustomResult {
     #[serde(default)]
     start: u32,
     #[serde(default)]
-    total: i64,
+    total: Option<i64>,
     #[serde(default)]
     records: Vec<Value>,
 }
@@ -133,7 +133,7 @@ pub(super) fn decode_page<F: WireField>(
     Ok(init!(CustomScreenerResults::<F> {
         size: rows.len() as u32 + skipped,
         rows,
-        total: result.total.max(0) as u64,
+        total: result.total.map(|total| total.max(0) as u64),
         offset: result.start,
         skipped,
     }))
@@ -262,7 +262,7 @@ mod tests {
     fn page_metadata_comes_from_the_response() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
         assert_eq!((page.offset, page.size, page.skipped), (0, 5, 0));
-        assert_eq!(page.total, 19999);
+        assert_eq!(page.total, Some(19999));
         assert_eq!(page.next_offset(), Some(5));
     }
 
