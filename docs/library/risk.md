@@ -1,4 +1,4 @@
-# Risk Analytics
+# Risk analytics
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: risk](https://docs.rs/finance-query/latest/finance_query/risk/index.html)
@@ -49,14 +49,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `parametric_cvar_95` | `f64` | 1-day parametric Conditional VaR at 95% (assumes normal distribution) |
 | `omega` | `Option<f64>` | Omega ratio at a 0.0 threshold; `None` when unbounded (no losing periods and at least one gain) |
 | `kelly` | `Option<f64>` | Kelly Criterion: the optimal fraction of capital to risk; `None` when unbounded (no losing periods and positive wins) |
-| `sharpe` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, 252 days/year); `None` if fewer than 2 periods or zero volatility |
-| `sortino` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if insufficient data |
+| `sharpe` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, annualised for the chart interval, 252 periods a year for daily candles); `None` if fewer than 2 periods or zero volatility |
+| `sortino` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if fewer than 2 periods or zero downside deviation |
 | `calmar` | `Option<f64>` | Calmar ratio (annualised return / max drawdown); `None` if drawdown is zero |
 | `beta` | `Option<f64>` | Beta vs benchmark; `None` if no benchmark provided or insufficient data |
 | `max_drawdown` | `f64` | Maximum drawdown as a positive fraction (e.g., `0.30` = 30%) |
 | `max_drawdown_recovery_periods` | `Option<u64>` | Trading periods to recover from max drawdown; `None` if no recovery in window |
 | `ulcer_index` | `f64` | Ulcer Index: RMS drawdown depth as a percentage (0 to 100), which penalises both depth and duration |
-| `information_ratio` | `Option<f64>` | Information ratio vs benchmark; `None` without a benchmark or with insufficient data |
+| `information_ratio` | `Option<f64>` | Information ratio vs benchmark; `None` without a benchmark, with insufficient data, or when tracking error is zero |
 | `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark; `None` without a benchmark or with insufficient data |
 
 <!-- /soothfast:bind -->
@@ -128,9 +128,9 @@ let sortino = sortino_ratio(&returns, 0.0, 252.0).unwrap();
 let dd = max_drawdown(&returns);
 // dd.max_drawdown: f64 (positive fraction)
 // dd.recovery_periods: Option<u64>
-let annualised_return = 0.25; // your computed value
+let total_return = 0.25; // cumulative return over the period
 let years = returns.len() as f64 / 252.0;
-let calmar = calmar_ratio(annualised_return, years, dd.max_drawdown).unwrap();
+let calmar = calmar_ratio(total_return, years, dd.max_drawdown).unwrap();
 
 // Beta
 let b = beta(&returns, &benchmark_returns).unwrap();
@@ -156,7 +156,7 @@ input slices without copying, so they make zero allocations, and `beta` costs
 under 410 thousand CPU instructions.
 
 <!-- soothfast:claim finance_query::risk_historical_var.alloc.allocs <= 2 -->
-`historical_var` makes exactly two allocations regardless of input size (the
+`historical_var` makes at most two allocations regardless of input size (the
 sorted working copy and the stable sort's scratch buffer), and its runtime
 grows as O(n log n), which a measured size sweep from 1,000 to 100,000
 returns verifies.

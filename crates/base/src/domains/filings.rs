@@ -26,7 +26,7 @@ impl Filings {
     }
 
     /// Fetch the sectioned text of one filing by accession number via the
-    /// FILINGS route (currently Massive only). Not cached.
+    /// FILINGS route. Not cached.
     pub async fn sections(
         &self,
         accession_number: &str,
@@ -157,7 +157,7 @@ impl Filings {
     }
 
     /// Fetch risk factors extracted from this symbol's SEC filings via the
-    /// FILINGS route (currently Massive only). Not cached.
+    /// FILINGS route. Not cached.
     pub async fn risk_factors(&self) -> Result<Vec<crate::models::filings::RiskFactor>> {
         let symbol: String = self.symbol().to_string();
         self.providers

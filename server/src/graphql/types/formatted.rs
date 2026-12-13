@@ -80,7 +80,7 @@ pub enum GqlFormattedValue {
 }
 
 impl Default for GqlFormattedValue {
-    /// `null`, matching what a defaulted `serde_json::Value` used to produce.
+    /// `null`, the same as a defaulted `serde_json::Value`.
     fn default() -> Self {
         Self::Other(serde_json::Value::Null)
     }

@@ -7,7 +7,7 @@ The `Commodity` handle fetches price quotes, OHLCV charts, and historical data f
 
 ## Setup
 
-`Providers::builder().build()` with no `.route()` call already serves commodity quotes, because Yahoo is the default for every capability. Yahoo resolves commodity futures symbols the same way it resolves equities (e.g. `"GC=F"` for gold):
+`Providers::builder().build()` with no `.route()` call already serves commodity quotes, because Yahoo is the default for unrouted capabilities. Yahoo resolves commodity futures symbols the same way it resolves equities (e.g. `"GC=F"` for gold):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};
@@ -117,7 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### `history(range)`
 
 Fetches candles over a range using the default interval for that range
-(determined by [`TimeRange::default_interval`]):
+(determined by `TimeRange::default_interval`):
 
 ```rust no_run
 use finance_query::{Providers, TimeRange};

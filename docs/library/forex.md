@@ -279,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Forex news is market-wide, not tied to a pair, so it lives on the market handle:
 `providers.market().forex_news(limit)` returns up to `limit` articles as `News`.
-It routes through `Capability::FOREX` and is served by FMP.
+It routes through `Capability::FOREX` and is served by FMP or GDELT.
 
 ## See also
 

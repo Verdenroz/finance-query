@@ -159,7 +159,7 @@ The `Quote` struct aggregates data from multiple `quote modules` into a single s
 
 - `Raw` returns numeric fields as plain numbers (e.g., `Option<f64>`).
 - `Pretty` returns formatted strings (e.g., `Option<String>` like `"1.2M"`).
-- `Both` returns the raw + formatted pair (the default type parameter, so a bare `Quote` is `Quote<Both>`, and what sub-module accessors like `financial_data()` or `default_key_statistics()` return).
+- `Both` returns the raw and formatted pair. It is the default type parameter, so a bare `Quote` is `Quote<Both>`, and it is what sub-module accessors like `financial_data()` or `default_key_statistics()` return.
 
 ```rust capture-output
 #[tokio::main]
@@ -284,7 +284,7 @@ Available quote modules:
 | `.sec_filings()` | `SecFilings` | Recent SEC filings |
 | `.upgrade_downgrade_history()` | `UpgradeDowngradeHistory` | Analyst upgrade/downgrade history |
 
-All methods return `Result<Option<T>>`. The `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings).
+All methods return `Result<Option<T>>`. The `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings). Seven more accessors follow the same pattern for fund and trend modules: `.fund_performance()`, `.fund_profile()`, `.top_holdings()`, `.index_trend()`, `.industry_trend()`, `.sector_trend()` and `.equity_performance()`.
 
 ### Example: company analysis
 
@@ -432,8 +432,8 @@ Timezone: EDT
 
 Available intervals:
 
-- Intraday: `OneMinute`, `FiveMinutes`, `FifteenMinutes`, `ThirtyMinutes`, `OneHour`
-- Daily and above: `OneDay`, `OneWeek`, `OneMonth`, `ThreeMonths`
+- Intraday: `OneMinute`, `TwoMinutes`, `FiveMinutes`, `FifteenMinutes`, `ThirtyMinutes`, `OneHour`, `NinetyMinutes`
+- Daily and above: `OneDay`, `FiveDays`, `OneWeek`, `OneMonth`, `ThreeMonths`
 
 Available time ranges:
 
@@ -973,7 +973,7 @@ Frequencies:
 
 ## Options data
 
-Get options chains. `options(None)` returns only the nearest expiration, while
+Get options chains. With Yahoo, `options(None)` loads only the nearest expiration (other providers may load several), while
 `expiration_dates()` lists every available one. `nearest_expiration()` returns
 the date `options(None)` loads, and `options(Some(date))` takes a `NaiveDate`:
 
@@ -1418,7 +1418,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let transcript = finance::yahoo_transcript(ticker.symbol(), None, None).await?;
 
     println!(
-        "Transcript for {} - Q{} {}",
+        "Transcript for {} - {} {}",
         ticker.symbol(),
         transcript.quarter(),
         transcript.year()

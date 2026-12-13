@@ -67,7 +67,7 @@ pub mod recommendation;
 /// Earnings call transcripts.
 pub mod transcript;
 
-// quoteSummary modules (canonical home, re-exported from quote/ for backward compat)
+// quoteSummary modules (canonical home, also re-exported from quote/)
 pub mod asset_profile;
 pub mod calendar_events;
 pub mod earnings;

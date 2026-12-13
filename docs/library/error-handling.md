@@ -38,7 +38,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 <!-- /soothfast:bind -->
 
-`AuthenticationFailed`, `NotEntitled`, `SymbolNotFound`, `RateLimited`, `ResponseStructure`, `Timeout` and `Server` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
+`AuthenticationFailed`, `NotEntitled`, `SymbolNotFound`, `RateLimited`, `ResponseStructure`, `Timeout`, `Server` and `ExternalApi` carry a `provider: Option<Provider>`. Calls routed through `Providers` fill it in with the provider that failed, so a caller can tell which of several routed providers rate limited. `FinanceError::provider()` returns it for any variant that names a provider, and `with_provider()` sets it on a custom adapter's error.
 
 Every variant with named fields is `#[non_exhaustive]`, so fields can be added in a minor release. Build one with its constructor, the variant name in snake_case, such as `FinanceError::symbol_not_found(symbol, context)` or `FinanceError::invalid_parameter(param, reason)`; the `Provider` variant's constructor is `provider_error`. `FinanceError::not_found(context)` builds a `SymbolNotFound` for a response that does not name the symbol, which `with_symbol()` attaches later. A pattern on one of these variants needs `..`.
 
