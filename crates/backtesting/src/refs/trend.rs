@@ -203,8 +203,8 @@ mod tests {
 
     #[test]
     fn test_other_keys() {
-        assert_eq!(parabolic_sar(0.02, 0.2).key(), "psar_0.02_0.2");
+        assert_eq!(parabolic_sar(0.02, 0.2).key(), "parabolic_sar_0.02_0.2");
         assert_eq!(true_range().key(), "true_range");
-        assert_eq!(coppock_curve(10, 14, 11).key(), "coppock_10_14_11");
+        assert_eq!(coppock_curve(10, 14, 11).key(), "coppock_curve_10_14_11");
     }
 }

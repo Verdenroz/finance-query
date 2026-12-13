@@ -41,7 +41,7 @@ pub struct FuturesQuote {
     pub open_interest: Option<f64>,
     /// Session volume in contracts
     pub volume: Option<f64>,
-    /// Unix timestamp of the last update, in **seconds**
+    /// Unix timestamp of the last update, in seconds
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub timestamp: Option<i64>,
 }

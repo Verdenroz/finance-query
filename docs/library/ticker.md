@@ -1219,7 +1219,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Field | Type | Description |
 |-------|------|-------------|
 | `timestamp` | `i64` | Unix timestamp (seconds) when the event occurs |
-| `date` | `String` | ISO 8601 date string for display (e.g. `"2026-01-23"`) |
+| `date` | `NaiveDate` | UTC calendar day of the event |
 | `symbol` | `Option<String>` | Ticker the event belongs to; `None` for market-wide events |
 | `event` | `EventKind` | The specific event and its payload |
 

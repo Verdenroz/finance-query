@@ -1,13 +1,13 @@
-//! US Bureau of Labor Statistics — CPI, unemployment, payrolls, wages, PPI
+//! US Bureau of Labor Statistics. CPI, unemployment, payrolls, wages, PPI
 //! from the primary source.
 //!
-//! Requires the **`bls`** feature flag.
+//! Requires the `bls` feature flag.
 //!
-//! The first provider in the library with a **keyless/keyed dual mode**: with
+//! The first provider in the library with a keyless/keyed dual mode: with
 //! no `BLS_API_KEY` set the keyless v1 route is used (25 queries/day per IP,
 //! ~3 years of history); setting a free key upgrades every call to v2 (500
 //! queries/day, 20 years, plus series titles from the catalog). Nothing else
-//! changes — the same series ids and the same response type either way.
+//! changes: the same series ids and the same response type either way.
 //!
 //! # Series identifiers
 //!
@@ -25,7 +25,7 @@ use finance_query_base::error::Result;
 use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. BLS caps by the day, not the second, so this only
-/// keeps a burst from looking abusive — the daily quota is the real limit.
+/// keeps a burst from looking abusive. The daily quota is the real limit.
 const BLS_RATE_PER_SEC: f64 = 2.0;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -236,7 +236,7 @@ mod tests {
     #[tokio::test]
     async fn unknown_series_reports_the_bls_complaint() {
         // BLS answers an invalid id with REQUEST_SUCCEEDED, an empty data
-        // array, and the complaint in `message` — not with an error status.
+        // array, and the complaint in `message`, not with an error status.
         let mut server = mockito::Server::new_async().await;
         let _m = server
             .mock("GET", "/v1/timeseries/data/NOTASERIES")

@@ -1,6 +1,6 @@
 //! Wire DTOs for `api.nasdaq.com`'s calendar endpoints.
 //!
-//! Field names mirror the live response exactly — the dividend endpoint in
+//! Field names mirror the live response exactly: the dividend endpoint in
 //! particular uses inconsistent casing (`dividend_Ex_Date`, not
 //! `dividendExDate`), so most structs list `#[serde(rename)]` per field
 //! rather than a blanket `rename_all`.

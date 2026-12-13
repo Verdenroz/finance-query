@@ -1,7 +1,7 @@
 //! Heikin-Ashi candle transform.
 //!
 //! Unlike the rest of `indicators`, this doesn't compute an oscillator or
-//! overlay value — it transforms OHLC candles into smoothed "average bar"
+//! overlay value. It transforms OHLC candles into smoothed "average bar"
 //! candles that make the prevailing trend easier to read.
 
 use super::{IndicatorError, Result};
@@ -81,7 +81,7 @@ pub fn heikin_ashi_raw(
 /// Transform standard OHLC candles into Heikin-Ashi candles.
 ///
 /// Volume, timestamp, adjusted close, and provider id pass through
-/// unchanged — only open/high/low/close are recomputed.
+/// unchanged. Only open/high/low/close are recomputed.
 ///
 /// # Example
 ///

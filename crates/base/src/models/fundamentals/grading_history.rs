@@ -2,7 +2,7 @@
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route; FMP and Yahoo both implement it. Distinct from the aggregated
-//! [`RatingConsensus`](super::RatingConsensus) rollup — this is the
+//! [`RatingConsensus`](super::RatingConsensus) rollup: this is the
 //! individual upgrade/downgrade events behind that rollup.
 
 use chrono::NaiveDate;

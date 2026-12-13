@@ -51,9 +51,6 @@ pub struct BacktestConfig {
     /// Position sizing: fraction of equity per trade (0.0 - 1.0)
     pub position_size_fraction: f64,
 
-    /// Maximum number of concurrent positions (None = unlimited)
-    pub max_positions: Option<usize>,
-
     /// Allow short selling
     pub allow_short: bool,
 
@@ -77,10 +74,10 @@ pub struct BacktestConfig {
 
     /// Trailing stop distance as a fraction (0.01 = 1%).
     ///
-    /// For **long** positions: tracks the peak (highest) price since entry and
+    /// For long positions: tracks the peak (highest) price since entry and
     /// triggers an exit when the price drops this fraction below the peak.
     ///
-    /// For **short** positions: tracks the trough (lowest) price since entry and
+    /// For short positions: tracks the trough (lowest) price since entry and
     /// triggers an exit when the price rises this fraction above the trough.
     ///
     /// Checked before strategy signals each bar, same as `stop_loss_rate` and
@@ -106,10 +103,10 @@ pub struct BacktestConfig {
     pub bars_per_year: f64,
 
     // ── Broker simulation ────────────────────────────────────────────────────
-    /// Symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
+    /// Symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
     ///
-    /// On each fill, **half** the spread widens the entry price adversely and
-    /// **half** widens the exit price adversely (independent of [`slippage_rate`],
+    /// On each fill, half the spread widens the entry price adversely and
+    /// half widens the exit price adversely (independent of [`slippage_rate`],
     /// which models directional market impact). For example, a `0.0002` spread
     /// (2 bps) costs 1 bp on entry and 1 bp on exit.
     ///
@@ -118,25 +115,25 @@ pub struct BacktestConfig {
     /// [`slippage_rate`]: Self::slippage_rate
     pub spread_rate: f64,
 
-    /// Transaction tax as a fraction of trade value, applied on **buy** orders
-    /// only (0.0 – 1.0).
+    /// Transaction tax as a fraction of trade value, applied on buy orders
+    /// only (0.0 to 1.0).
     ///
     /// Models jurisdiction-specific purchase taxes such as the UK Stamp Duty
     /// Reserve Tax (0.5 %). Applied on:
     /// - Long entries (buying shares)
-    /// - Short exits (covering the short — i.e. buying to close)
+    /// - Short exits (covering the short, i.e. buying to close)
     ///
     /// Defaults to `0.0`.
     pub transaction_tax_rate: f64,
 
     /// Custom commission function `f(size, price) -> commission`.
     ///
-    /// When `Some`, **replaces** the flat [`commission`] + fractional
+    /// When `Some`, replaces the flat [`commission`] + fractional
     /// [`commission_rate`] fields. The function receives the fill quantity
     /// (`size`) and the fill price (`price`) and must return the total
     /// commission amount in the same currency as [`initial_capital`].
     ///
-    /// **Not serialized** — reconstruct after deserialization if needed.
+    /// Not serialized: reconstruct after deserialization if needed.
     ///
     /// [`commission`]: Self::commission
     /// [`commission_rate`]: Self::commission_rate
@@ -215,7 +212,6 @@ impl Default for BacktestConfig {
             commission_rate: 0.001,      // 0.1% per trade
             slippage_rate: 0.001,        // 0.1% slippage
             position_size_fraction: 1.0, // Use 100% of available capital
-            max_positions: Some(1),      // Single position at a time
             allow_short: false,
             min_signal_strength: 0.0,
             stop_loss_rate: None,

@@ -94,7 +94,7 @@ impl StockListingRequest {
         .to_string()
     }
 
-    /// Limit a page to 1–1000 directory entries.
+    /// Limit a page to 1 to 1000 directory entries.
     pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=1000).contains(&limit) {
             return Err(FinanceError::invalid_parameter(

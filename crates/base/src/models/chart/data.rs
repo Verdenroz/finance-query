@@ -163,11 +163,7 @@ impl Chart {
         &self,
         indicator: &impl crate::indicators::CustomIndicator,
     ) -> crate::indicators::Result<crate::indicators::IndicatorOutput> {
-        let no_series = std::collections::HashMap::new();
-        indicator.compute(&crate::indicators::IndicatorInput::new(
-            &self.candles,
-            &no_series,
-        ))
+        indicator.compute(&crate::indicators::IndicatorInput::new(&self.candles))
     }
 
     /// Calculate Simple Moving Average (SMA) on close prices.
@@ -350,7 +346,7 @@ impl Chart {
 
     /// Calculate classic (standard) Pivot Points.
     ///
-    /// Each bar's levels are derived from the **previous** bar's
+    /// Each bar's levels are derived from the previous bar's
     /// high/low/close; the first bar is `None`.
     pub fn pivot_points(
         &self,
@@ -381,7 +377,7 @@ impl Chart {
     ///
     /// Smooths price action to make the prevailing trend easier to read.
     /// Volume, timestamp, adjusted close, and provider id pass through
-    /// unchanged — only open/high/low/close are recomputed.
+    /// unchanged. Only open/high/low/close are recomputed.
     pub fn heikin_ashi(&self) -> crate::indicators::Result<Vec<crate::Candle>> {
         crate::indicators::heikin_ashi(&self.candles)
     }

@@ -75,7 +75,7 @@ pub struct GqlEdgarSubmissions {
 #[ComplexObject(rename_fields = "camelCase")]
 impl GqlEdgarSubmissions {
     /// Filing history. Can be large (hundreds+ of filings for established
-    /// companies) — paginated.
+    /// companies). Paginated.
     async fn filings(
         &self,
         #[graphql(desc = "Max filings to return; omitted = every matching filing in one page")]

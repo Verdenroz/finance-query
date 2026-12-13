@@ -1,5 +1,5 @@
 //! GraphQL types for the FUNDAMENTALS-capability analyst-consensus and ETF
-//! profile operations — provider-routed, distinct from Yahoo's quote-module
+//! profile operations, provider-routed, distinct from Yahoo's quote-module
 //! `recommendationTrend`/`gradingHistory` fields.
 
 use async_graphql::SimpleObject;

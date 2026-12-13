@@ -5,7 +5,7 @@ use tracing::info;
 use super::{ServiceError, ServiceResult};
 
 /// Aggregate upcoming financial events (earnings, dividends, options
-/// expirations, and — when `FRED_API_KEY` is set — economic releases) across
+/// expirations, and, when `FRED_API_KEY` is set, economic releases) across
 /// the given symbols into a single time-sorted list.
 pub async fn get_calendar(
     cache: &Cache,

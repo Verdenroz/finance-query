@@ -15,7 +15,7 @@ use crate::providers::Capability;
 domain_handle! {
     /// Symbol discovery backed by configured data providers.
     ///
-    /// Unlike `finance::search` — a Yahoo-only convenience shortcut —
+    /// Unlike `finance::search` (a Yahoo-only convenience shortcut),
     /// this routes through [`Capability::DISCOVERY`], so it honours the provider
     /// priority configured on `Providers::builder`
     /// and falls back across providers.
@@ -29,7 +29,7 @@ domain_handle! {
 impl Discovery {
     /// Fetch one independently addressable delisted page (zero-based).
     ///
-    /// `page` must be below 10,000 and `limit` in 1–100.
+    /// `page` must be below 10,000 and `limit` in 1 to 100.
     ///
     /// Callers fetching pages in parallel must check contiguous coverage,
     /// repeated records and the empty terminal page. Unlike
@@ -48,7 +48,7 @@ impl Discovery {
         )
     }
 
-    /// Fetch one delisted-stock page of 1–100 rows. Persist the returned cursor
+    /// Fetch one delisted-stock page of 1 to 100 rows. Persist the returned cursor
     /// with the records and pass it back with the same `limit`.
     pub async fn delisted_stocks_page(
         &self,
@@ -243,7 +243,7 @@ impl Discovery {
     /// Fetch the providers' whole listed-security universe.
     ///
     /// `active = false` asks for delisted securities instead. This is an
-    /// unfiltered dump — expect thousands of rows in one response — so prefer
+    /// unfiltered dump (expect thousands of rows in one response), so prefer
     /// [`search`](Self::search) when you have a query. Cached per `active`.
     /// EDGAR serves `active = true` keylessly from SEC's bulk ticker files
     /// (no exchange-listing history, so `active = false` isn't supported
@@ -278,7 +278,7 @@ impl Discovery {
 
     /// Run a screener query over the providers' universe.
     ///
-    /// Not cached — screen criteria are open-ended and results are
+    /// Not cached: screen criteria are open-ended and results are
     /// price-sensitive, so every call fetches fresh.
     pub async fn screener(&self, filters: &ScreenCriteria) -> Result<ScreenResults> {
         let filters = filters.clone();

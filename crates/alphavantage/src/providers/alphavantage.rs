@@ -1,6 +1,6 @@
 //! Alpha Vantage provider implementation.
 //!
-//! Thin delegate — all DTO→canonical conversion logic lives
+//! Thin delegate: all DTO→canonical conversion logic lives
 //! in the adapter functions under `crate::adapters::alphavantage::*`.
 
 use crate::adapters::alphavantage as av;
@@ -210,13 +210,12 @@ impl MarketProvider for AlphaVantageProvider {
 #[async_trait::async_trait]
 impl CalendarProvider for AlphaVantageProvider {
     /// Alpha Vantage serves live exchange open/closed status only. Other
-    /// kinds fall through to the next routed provider. `from`/`to` are
+    /// kinds fall through to the next routed provider. The range is
     /// ignored: this is a snapshot, not a dated event.
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        _from: &str,
-        _to: &str,
+        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         if kind != finance_query_base::models::calendar::market::CalendarKind::MarketStatus {
             return Err(self.not_supported(Operation::from_calendar(kind)));
@@ -226,7 +225,7 @@ impl CalendarProvider for AlphaVantageProvider {
 }
 
 /// `fetch_filings` is the trait's required primary operation, but Alpha
-/// Vantage publishes no raw SEC filing surface — only insider transactions —
+/// Vantage publishes no raw SEC filing surface (only insider transactions),
 /// so it reports `NotSupported` there and dispatch falls through to the next
 /// routed provider (EDGAR).
 #[async_trait::async_trait]
@@ -238,7 +237,7 @@ impl FilingsProvider for AlphaVantageProvider {
         Err(self.not_supported(Operation::Filings))
     }
 
-    /// A second route for the ownership surface alongside EDGAR — Alpha
+    /// A second route for the ownership surface alongside EDGAR, Alpha
     /// Vantage's `INSIDER_TRANSACTIONS` is coarser (no accession number, form
     /// type, or derivative/non-derivative distinction) but covers the same
     /// canonical [`InsiderTrade`](finance_query_base::models::filings::InsiderTrade) model.

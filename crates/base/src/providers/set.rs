@@ -174,7 +174,7 @@ impl ProviderSet {
 
     /// Call `f(p)`, retrying in place on `FinanceError::RateLimited` per
     /// `self.retry_policy`. With no policy configured this is
-    /// exactly `f(p).await` — zero behavior change for existing callers.
+    /// exactly `f(p).await`, zero behavior change for existing callers.
     async fn call_with_retry<T, F, Fut>(&self, p: &Arc<dyn ProviderAdapter>, f: &F) -> Result<T>
     where
         F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
@@ -264,7 +264,7 @@ impl ProviderSet {
                 let mut futs = futures::stream::FuturesUnordered::new();
                 for p in &candidates {
                     let id = p.id();
-                    // Capture `&f` (Copy) rather than `f` itself — `f: F` isn't
+                    // Capture `&f` (Copy) rather than `f` itself: `f: F` isn't
                     // necessarily `Copy`, and `async move` would otherwise try
                     // (and fail) to move it out on every loop iteration.
                     let f_ref = &f;

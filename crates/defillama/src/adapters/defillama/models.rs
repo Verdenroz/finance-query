@@ -3,14 +3,14 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 
-/// `GET /protocol/{slug}` — the full TVL history.
+/// `GET /protocol/{slug}`: the full TVL history.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct ProtocolResponse {
     #[serde(default)]
     pub tvl: Vec<TvlSnapshot>,
 }
 
-/// `GET /lite/protocols2` — every protocol's current TVL and its prior-period
+/// `GET /lite/protocols2`: every protocol's current TVL and its prior-period
 /// values, plus the parent groupings.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct LiteResponse {

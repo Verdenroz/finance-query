@@ -3,9 +3,11 @@
 use std::collections::HashMap;
 
 use crate::engine::SizingSeries;
+use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
 use crate::result::{EquityPoint, SignalRecord};
 use crate::strategy::Strategy;
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
 /// Per-symbol simulation state (private to the engine).
@@ -13,7 +15,7 @@ pub(super) struct SymbolState<S: Strategy> {
     pub(super) candles: Vec<Candle>,
     pub(super) dividends: Vec<Dividend>,
     pub(super) ts_index: HashMap<i64, usize>,
-    pub(super) indicators: HashMap<String, Vec<Option<f64>>>,
+    pub(super) indicators: SeriesMap,
     pub(super) sizing_series: SizingSeries,
     pub(super) strategy: S,
     pub(super) warmup: usize,
@@ -108,4 +110,24 @@ pub(super) fn close_at_or_before<S: Strategy>(
         Ok(idx) | Err(idx) if idx > 0 => Some(state.candles[idx.saturating_sub(1)].close),
         _ => None,
     }
+}
+
+#[inline]
+pub(super) fn symbol_state_mut<'a, S: Strategy>(
+    states: &'a mut HashMap<String, SymbolState<S>>,
+    symbol: &str,
+) -> Result<&'a mut SymbolState<S>> {
+    states
+        .get_mut(symbol)
+        .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
+}
+
+#[inline]
+pub(super) fn symbol_state<'a, S: Strategy>(
+    states: &'a HashMap<String, SymbolState<S>>,
+    symbol: &str,
+) -> Result<&'a SymbolState<S>> {
+    states
+        .get(symbol)
+        .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
 }

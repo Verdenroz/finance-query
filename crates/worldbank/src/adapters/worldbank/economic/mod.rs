@@ -8,7 +8,7 @@ use finance_query_base::support::common::periods;
 
 use super::models::WorldBankObservation;
 
-/// Country used when a series id names only an indicator — the World Bank's
+/// Country used when a series id names only an indicator, the World Bank's
 /// world aggregate, so a bare `"NY.GDP.MKTP.CD"` is still a valid series.
 pub(crate) const DEFAULT_COUNTRY: &str = "WLD";
 
@@ -50,7 +50,7 @@ pub(crate) fn normalize_date(period: &str) -> Option<NaiveDate> {
 
 /// Infer the reporting frequency from the shape of a period label.
 ///
-/// One label settles it — the World Bank never mixes base frequencies within
+/// One label settles it: the World Bank never mixes base frequencies within
 /// a single country/indicator series.
 pub(crate) fn infer_frequency(period: Option<&str>) -> Option<SeriesFrequency> {
     let first = period?;

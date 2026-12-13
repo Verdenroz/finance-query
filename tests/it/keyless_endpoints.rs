@@ -147,7 +147,7 @@ async fn nasdaq_endpoint_reaches_the_client_without_a_key() {
         .unwrap();
     let entries = providers
         .calendar()
-        .splits("2026-09-08", "2026-09-08")
+        .splits("2026-09-08".parse().unwrap(), "2026-09-08".parse().unwrap())
         .await
         .unwrap();
     assert!(entries.is_empty());

@@ -114,7 +114,7 @@ impl Tickers {
     /// Batch fetch recommendations for all symbols
     ///
     /// Fetches similar symbols for all symbols concurrently.
-    /// Recommendations are cached per (symbol, limit) tuple — different limits
+    /// Recommendations are cached per (symbol, limit) tuple: different limits
     /// produce different API responses and are cached independently.
     ///
     /// # Arguments

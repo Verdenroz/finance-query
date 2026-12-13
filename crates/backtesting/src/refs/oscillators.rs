@@ -119,7 +119,7 @@ indicator_ref! {
     StochasticDRef(k_period: usize, k_slow: usize, d_period: usize) = stochastic[1];
 }
 
-/// Stochastic RSI configuration — entry point for building K or D line refs.
+/// Stochastic RSI configuration: entry point for building K or D line refs.
 ///
 /// Use [`.k()`](StochasticRsiConfig::k) to reference the smoothed %K line and
 /// [`.d()`](StochasticRsiConfig::d) for the %D signal line.  Both resolve
@@ -266,14 +266,14 @@ mod tests {
         // stochastic_rsi() returns StochasticRsiConfig; .k()/.d() give line refs
         assert_eq!(
             stochastic_rsi(14, 14, 3, 3).k().key(),
-            "stoch_rsi_k_14_14_3_3"
+            "stochastic_rsi_k_14_14_3_3"
         );
         assert_eq!(
             stochastic_rsi(14, 14, 3, 3).d().key(),
-            "stoch_rsi_d_14_14_3_3"
+            "stochastic_rsi_d_14_14_3_3"
         );
-        assert_eq!(awesome_oscillator(5, 34).key(), "ao_5_34");
-        assert_eq!(choppiness_index(14).key(), "chop_14");
+        assert_eq!(awesome_oscillator(5, 34).key(), "awesome_oscillator_5_34");
+        assert_eq!(choppiness_index(14).key(), "choppiness_index_14");
     }
 
     #[test]

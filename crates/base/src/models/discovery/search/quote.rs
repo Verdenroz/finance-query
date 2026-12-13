@@ -2,6 +2,7 @@
 //!
 //! Represents individual stock/symbol search results
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
@@ -113,9 +114,13 @@ pub struct SearchQuote {
     /// Yahoo's record date for this hit (`YYYY-MM-DD`).
     ///
     /// Yahoo sends a recent date on every hit, so this is not the date the name changed.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub name_change_date: Option<String>,
+    pub name_change_date: Option<NaiveDate>,
 }
 
 #[cfg(test)]

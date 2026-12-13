@@ -2,7 +2,7 @@
 //!
 //! Massive runs one WebSocket cluster per asset class, so each class gets a
 //! purpose-built source instead of riding a single generic feed. Everything
-//! here reuses the existing [`MassiveStream`] adapter — the only Massive
+//! here reuses the existing [`MassiveStream`] adapter, the only Massive
 //! WebSocket client in the crate.
 
 mod book;
@@ -157,7 +157,7 @@ where
     }
 }
 
-/// `true` when a wire symbol — possibly an `O:AAPL*` wildcard — covers `key`.
+/// `true` when a wire symbol (possibly an `O:AAPL*` wildcard) covers `key`.
 fn covers(pattern: &str, key: &str) -> bool {
     match pattern.strip_suffix('*') {
         Some(prefix) => key.starts_with(prefix),

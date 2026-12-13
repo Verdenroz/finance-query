@@ -2,7 +2,7 @@
 //!
 //! Only `MajorIndex::Sp500`'s Wikipedia article carries an inline
 //! constituents table (`table#constituents`, confirmed against the live
-//! page) — the Nasdaq-100 and Dow Jones articles list their components only
+//! page). The Nasdaq-100 and Dow Jones articles list their components only
 //! inside a navbox template at the bottom of the page (ticker links grouped
 //! by sector, no headquarters/CIK/founding-year columns), a meaningfully
 //! different and thinner shape not worth a bespoke parser for. Both stay

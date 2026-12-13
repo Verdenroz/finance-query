@@ -12,7 +12,7 @@ const ROLLING_24H: usize = 1;
 
 /// Map a Kraken ticker onto the canonical [`CryptoQuote`].
 ///
-/// `change` is measured against **today's opening price** (00:00 UTC), not
+/// `change` is measured against today's opening price (00:00 UTC), not
 /// a price from exactly 24 hours ago: Kraken publishes the former and not the
 /// latter. Early in the UTC day the figure is therefore a short-window change.
 pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> CryptoQuote {

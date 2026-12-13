@@ -105,7 +105,7 @@ impl RootBatchQuery {
     }
 
     /// Batch sparkline data: one upstream call for multiple symbols, close
-    /// prices only — optimized for lightweight sparkline rendering.
+    /// prices only, optimized for lightweight sparkline rendering.
     async fn spark(
         &self,
         ctx: &Context<'_>,

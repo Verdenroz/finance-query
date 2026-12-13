@@ -67,7 +67,7 @@ pub fn ema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     let multiplier = 2.0 / (period as f64 + 1.0);
     let mut result = Vec::with_capacity(data.len());
 
-    // First EMA value is the SMA of the first `period` elements — computed inline
+    // First EMA value is the SMA of the first `period` elements, computed inline
     // (avoids calling sma() which would allocate a Vec<Option<f64>> of size N)
     let initial: f64 = data[..period].iter().sum::<f64>() / period as f64;
 

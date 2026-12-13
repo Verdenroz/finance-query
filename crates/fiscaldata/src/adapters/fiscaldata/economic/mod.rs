@@ -86,7 +86,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
 #[derive(Debug)]
 pub(super) enum Resolved<'a> {
     Curated(&'static CuratedSeries),
-    /// `"<dataset path>:<value column>"` — the escape hatch for the ~50
+    /// `"<dataset path>:<value column>"`: the escape hatch for the ~50
     /// datasets the curated list does not name.
     Passthrough {
         dataset: &'a str,

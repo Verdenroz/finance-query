@@ -71,7 +71,7 @@ pub fn now_unix_secs() -> i64 {
 /// retain cost across many inserts instead of running on every single write.
 ///
 /// This is a floor, not a ceiling: a handle whose working set is inherently
-/// larger — a `Tickers` basket keys one entry per symbol — raises it via
+/// larger (a `Tickers` basket keys one entry per symbol) raises it via
 /// [`eviction_threshold_for`], or the cache could never hold a full working set
 /// and would never produce a hit.
 pub const EVICTION_THRESHOLD: usize = 64;
@@ -155,7 +155,7 @@ impl<T> CacheEntry<T> {
 /// `threshold`. No-op when caching is off.
 ///
 /// `threshold` comes from [`eviction_threshold_for`] so a handle with a large
-/// working set — a `Tickers` basket of more than 32 symbols — can still hold
+/// working set (a `Tickers` basket of more than 32 symbols) can still hold
 /// every key it needs at once.
 pub fn cache_insert<K: Eq + Hash, V>(
     map: &mut HashMap<K, CacheEntry<V>>,

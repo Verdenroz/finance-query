@@ -25,6 +25,7 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
@@ -110,7 +111,7 @@ impl BoxedCondition {
 /// An optional regime filter can be set at any point in the chain via
 /// [`.regime_filter()`](StrategyBuilder::regime_filter). When set, the filter
 /// is evaluated on every bar; if it returns `false`, all entry signals are
-/// suppressed. Exit signals are **never** blocked by the regime filter.
+/// suppressed. Exit signals are never blocked by the regime filter.
 pub struct StrategyBuilder<E = (), X = ()> {
     name: String,
     entry_condition: E,
@@ -191,7 +192,7 @@ impl<E, X> StrategyBuilder<E, X> {
     /// Set a market regime filter.
     ///
     /// When set, entry signals (long and short) are suppressed on any bar
-    /// where the filter evaluates to `false`. Exit signals are **never**
+    /// where the filter evaluates to `false`. Exit signals are never
     /// blocked by the regime filter, ensuring open positions can always be
     /// closed regardless of market conditions.
     ///
@@ -349,7 +350,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             reqs.extend(rf.htf_requirements().iter().cloned());
         }
 
-        // Deduplicate by htf_key — same stretched array cannot be stored twice
+        // Deduplicate by htf_key: same stretched array cannot be stored twice
         let mut seen = HashSet::new();
         reqs.retain(|spec| seen.insert(spec.htf_key.clone()));
         reqs
@@ -404,7 +405,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
     }
 
     fn warmup_period(&self) -> usize {
-        // Explicit override wins — use it directly.
+        // Explicit override wins: use it directly.
         if let Some(n) = self.warmup_override {
             return n;
         }
@@ -427,21 +428,21 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         max_warmup + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
 
         // Check exit conditions first (for existing positions)
         if ctx.is_long() && self.exit_condition.evaluate(ctx) {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(self.exit_condition.description());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(self.exit_condition.description()));
         }
 
         if ctx.is_short()
             && let Some(ref exit) = self.short_exit_condition
             && exit.evaluate(ctx)
         {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(exit.description().to_string());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(exit.description().to_string()));
         }
 
         // Check entry conditions (when no position)
@@ -455,27 +456,26 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             if regime_ok {
                 // Long entry
                 if self.entry_condition.evaluate(ctx) {
-                    return Signal::long(candle.timestamp, candle.close)
-                        .with_reason(self.entry_condition.description());
+                    return Ok(Signal::long(candle.timestamp, candle.close)
+                        .with_reason(self.entry_condition.description()));
                 }
 
                 // Short entry
                 if let Some(ref entry) = self.short_entry_condition
                     && entry.evaluate(ctx)
                 {
-                    return Signal::short(candle.timestamp, candle.close)
-                        .with_reason(entry.description().to_string());
+                    return Ok(Signal::short(candle.timestamp, candle.close)
+                        .with_reason(entry.description().to_string()));
                 }
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     use super::*;
     use crate::condition::{always_false, always_true};
@@ -486,10 +486,7 @@ mod tests {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
     }
 
-    fn make_ctx<'a>(
-        candles: &'a [Candle],
-        indicators: &'a HashMap<String, Vec<Option<f64>>>,
-    ) -> StrategyContext<'a> {
+    fn make_ctx<'a>(candles: &'a [Candle], indicators: &'a SeriesMap) -> StrategyContext<'a> {
         StrategyContext {
             candles,
             index: 0,
@@ -552,11 +549,14 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
         // Entry should be blocked by the regime filter
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Hold);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Hold
+        );
     }
 
     #[test]
@@ -568,10 +568,13 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -582,10 +585,13 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -599,7 +605,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
 
         // Simulate an open long position using the public constructor
         let position = Position::new(
@@ -622,7 +628,10 @@ mod tests {
         };
 
         // Exit must fire even though regime filter is false
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Exit);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Exit
+        );
     }
 
     #[test]

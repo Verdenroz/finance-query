@@ -257,7 +257,7 @@ mod tests {
     #[test]
     fn error_envelope_maps_bodies_to_errors() {
         // `{"Error Message": <str>}` at HTTP 200 is FMP's error shape; anything
-        // else — including a top-level array — must pass through untouched.
+        // else (including a top-level array) must pass through untouched.
         let cases: [(&str, Option<&str>); 4] = [
             (r#"{"Error Message":""}"#, Some("")),
             (r#"[{"symbol":"AAPL"}]"#, None),

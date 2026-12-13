@@ -1,6 +1,7 @@
 //! Reference data endpoints: tickers, exchanges, conditions, market holidays, market status.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -274,7 +275,7 @@ pub(super) fn details_to_canonical(
         homepage_url: d.homepage_url,
         employees: d.total_employees,
         market_cap: d.market_cap,
-        list_date: d.list_date,
+        list_date: d.list_date.as_deref().and_then(parse_date),
         shares_outstanding: d
             .weighted_shares_outstanding
             .or(d.share_class_shares_outstanding)

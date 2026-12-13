@@ -1,6 +1,6 @@
 //! FMP aggregated analyst-consensus endpoints (price targets, rating rollup).
 //!
-//! These are the stable consensus endpoints — server-side rollups over the whole
+//! These are the stable consensus endpoints, server-side rollups over the whole
 //! analyst panel, as opposed to the raw per-analyst grade actions served by
 //! [`estimates`](super::estimates).
 

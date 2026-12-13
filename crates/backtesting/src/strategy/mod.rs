@@ -23,12 +23,12 @@ mod builder;
 mod ensemble;
 pub mod prebuilt;
 
-use std::collections::HashMap;
-
 use crate::condition::HtfIndicatorSpec;
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::SeriesMap;
 
 use super::position::{Position, PositionSide};
 use super::signal::Signal;
@@ -99,10 +99,10 @@ impl PositionExtremes {
 /// Read-only view of the engine's pre-computed indicator series, handed to
 /// [`Strategy::setup`].
 #[derive(Clone, Copy)]
-pub struct IndicatorSeries<'a>(&'a HashMap<String, Vec<Option<f64>>>);
+pub struct IndicatorSeries<'a>(&'a SeriesMap);
 
 impl<'a> IndicatorSeries<'a> {
-    pub(crate) fn new(series: &'a HashMap<String, Vec<Option<f64>>>) -> Self {
+    pub(crate) fn new(series: &'a SeriesMap) -> Self {
         Self(series)
     }
 
@@ -130,13 +130,13 @@ pub struct StrategyContext<'a> {
     /// Current portfolio equity
     pub equity: f64,
 
-    pub(crate) indicators: &'a HashMap<String, Vec<Option<f64>>>,
+    pub(crate) indicators: &'a SeriesMap,
 
     /// Price extremes since the open position was entered.
     ///
     /// `None` when no position is open, when no condition in the strategy
-    /// reads it, or when the context was built outside the engine's bar loop —
-    /// conditions that need it fall back to scanning from the entry bar.
+    /// reads it, or when the context was built outside the engine's bar loop.
+    /// Conditions that need it fall back to scanning from the entry bar.
     pub extremes: Option<&'a PositionExtremes>,
 
     // Index override for indicator lookups; `None` means `index`. `htf()`
@@ -283,7 +283,7 @@ impl<'a> StrategyContext<'a> {
 
     /// Check if indicator crossed above a threshold.
     ///
-    /// Returns `true` when `prev <= threshold` **and** `current > threshold`.
+    /// Returns `true` when `prev <= threshold` and `current > threshold`.
     /// The inclusive lower bound (`<=`) means a signal fires even when the
     /// previous bar sat exactly on the threshold, the same inclusive-previous
     /// convention [`crossed_above`](Self::crossed_above) uses for
@@ -300,7 +300,7 @@ impl<'a> StrategyContext<'a> {
 
     /// Check if indicator crossed below a threshold.
     ///
-    /// Returns `true` when `prev >= threshold` **and** `current < threshold`.
+    /// Returns `true` when `prev >= threshold` and `current < threshold`.
     /// See [`indicator_crossed_above`](Self::indicator_crossed_above) for the
     /// rationale behind the inclusive/exclusive choice on each side.
     pub fn indicator_crossed_below(&self, name: &str, threshold: f64) -> bool {
@@ -335,11 +335,11 @@ impl<'a> StrategyContext<'a> {
 ///         vec![Indicator::sma(self.sma_period)]
 ///     }
 ///
-///     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+///     fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
 ///         let sma = ctx.indicator(&format!("sma_{}", self.sma_period));
 ///         let close = ctx.close();
 ///
-///         match sma {
+///         Ok(match sma {
 ///             Some(sma_val) if close > sma_val && !ctx.has_position() => {
 ///                 Signal::long(ctx.timestamp(), close)
 ///             }
@@ -347,7 +347,7 @@ impl<'a> StrategyContext<'a> {
 ///                 Signal::exit(ctx.timestamp(), close)
 ///             }
 ///             _ => Signal::hold(),
-///         }
+///         })
 ///     }
 /// }
 /// ```
@@ -401,13 +401,21 @@ pub trait Strategy: Send + Sync {
     /// simulation loop.  Strategies may cache references into the indicator
     /// map here to avoid per-bar HashMap lookups.  The default implementation
     /// does nothing; pre-built strategies override this for performance.
-    fn setup(&mut self, _indicators: IndicatorSeries<'_>) {}
+    ///
+    /// # Errors
+    /// An error stops the run and is returned from the engine.
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) -> Result<()> {
+        Ok(())
+    }
 
     /// Called on each candle to generate a signal.
     ///
     /// Return `Signal::hold()` for no action, `Signal::long()` to enter long,
     /// `Signal::short()` to enter short, or `Signal::exit()` to close position.
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal;
+    ///
+    /// # Errors
+    /// An error stops the run and is returned from the engine.
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal>;
 
     /// Optional: minimum candles required before strategy can generate signals.
     /// Default is 1 (strategy can run from first candle).
@@ -422,8 +430,8 @@ pub trait Strategy: Send + Sync {
     /// `true`, so a strategy with no trailing condition pays nothing for the
     /// feature. Strategies built with [`StrategyBuilder`] compute this
     /// automatically. A raw implementation that uses `TrailingStop` or
-    /// `TrailingTakeProfit` still behaves correctly without overriding it —
-    /// those conditions fall back to scanning from the entry bar — but should
+    /// `TrailingTakeProfit` still behaves correctly without overriding it
+    /// (those conditions fall back to scanning from the entry bar), but should
     /// override it to avoid the O(bars²) fallback.
     ///
     /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder
@@ -448,10 +456,10 @@ impl Strategy for Box<dyn Strategy> {
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         (**self).series_keys(visit);
     }
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         (**self).setup(indicators)
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         (**self).on_candle(ctx)
     }
     fn warmup_period(&self) -> usize {
@@ -477,12 +485,12 @@ mod tests {
             vec![Indicator::sma(10)]
         }
 
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            if ctx.index == 5 {
+        fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+            Ok(if ctx.index == 5 {
                 Signal::long(ctx.timestamp(), ctx.close())
             } else {
                 Signal::hold()
-            }
+            })
         }
     }
 
@@ -501,7 +509,7 @@ mod tests {
             Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("fast".to_string(), vec![Some(9.0), Some(11.0)]);
         indicators.insert("slow".to_string(), vec![Some(10.0), Some(10.0)]);
 
@@ -527,7 +535,7 @@ mod tests {
             Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("fast".to_string(), vec![Some(10.0), Some(11.0)]);
         indicators.insert("slow".to_string(), vec![Some(10.0), Some(10.0)]);
 

@@ -29,7 +29,7 @@ pub async fn get_treasury_yields(cache: &Cache, year: u32) -> ServiceResult {
         .await
 }
 
-/// A series as it stood on `date` — FRED/ALFRED's point-in-time vintage view.
+/// A series as it stood on `date`. FRED/ALFRED's point-in-time vintage view.
 pub async fn get_series_as_of(
     cache: &Cache,
     providers: &Arc<Providers>,

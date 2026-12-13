@@ -1,14 +1,14 @@
-//! Binance public market data — keyless exchange-grade crypto.
+//! Binance public market data: keyless exchange-grade crypto.
 //!
-//! Requires the **`binance`** feature flag.
+//! Requires the `binance` feature flag.
 //!
 //! Talks to `data-api.binance.vision`, the market-data-only host: same public
 //! endpoints as `api.binance.com`, but no account or trading routes exist
 //! there, so there is no key to configure and none to leak.
 //!
 //! Serves two capabilities:
-//! - `CRYPTO` — rolling 24-hour quote per spot market.
-//! - `CHART` — arbitrary-interval OHLCV klines, which CoinGecko cannot give
+//! - `CRYPTO`: rolling 24-hour quote per spot market.
+//! - `CHART`: arbitrary-interval OHLCV klines, which CoinGecko cannot give
 //!   and the keyed providers charge for.
 //!
 //! # Regional availability
@@ -30,7 +30,7 @@ use finance_query_base::error::Result;
 use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Binance meters by request weight (6000/minute per IP);
-/// the endpoints used here are weight 1–2, so this stays far inside the quota.
+/// the endpoints used here are weight 1 to 2, so this stays far inside the quota.
 const BINANCE_RATE_PER_SEC: f64 = 10.0;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);

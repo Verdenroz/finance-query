@@ -2,7 +2,7 @@
 
 use super::{IndicatorError, Result};
 
-/// Internal O(N) SMA — returns only valid values as plain `f64` (no None padding).
+/// Internal O(N) SMA: returns only valid values as plain `f64` (no None padding).
 ///
 /// Length = `data.len() - (period - 1)`. Index `k` in the result corresponds to
 /// the window ending at `data[k + period - 1]`.

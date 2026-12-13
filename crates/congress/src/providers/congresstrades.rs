@@ -1,6 +1,6 @@
 //! Combined House + Senate PTR disclosures provider implementation.
 //!
-//! Keyless — available once either `housetrades` or `senatetrades` (or
+//! Keyless: available once either `housetrades` or `senatetrades` (or
 //! both) is compiled in. Serves only
 //! [`FilingsProvider::fetch_congressional_trades`]; every other
 //! `FilingsProvider` method stays the trait's `NotSupported` default, since
@@ -8,7 +8,7 @@
 //!
 //! When both features are compiled in, both sources are queried
 //! concurrently and merged; either one failing (a network error, or the
-//! Senate source getting blocked by Akamai — see
+//! Senate source getting blocked by Akamai. See
 //! `src/adapters/senatetrades/client.rs`) just drops that source's rows
 //! rather than failing the call. Only both failing (or the single compiled
 //! source failing, when just one is enabled) surfaces an error.

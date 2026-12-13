@@ -1,8 +1,8 @@
 //! Pluggable streaming-source abstraction.
 //!
 //! Separates the provider-specific transport + wire protocol (connect,
-//! subscribe, decode) from the generic machinery — reconnection, the
-//! subscription set, and the public stream handles. The trait is generic over
+//! subscribe, decode) from the generic machinery (reconnection, the
+//! subscription set, and the public stream handles). The trait is generic over
 //! the item type so price ticks, trade prints, order books and options
 //! contracts all reuse one reconnect loop.
 
@@ -94,7 +94,7 @@ where
 /// reconnect delay.
 ///
 /// `base_delay` is the same knob every builder's `.retry(Duration)` method has
-/// always exposed — the delay before the first reconnect attempt. Later
+/// always exposed, the delay before the first reconnect attempt. Later
 /// attempts grow by `multiplier` each time (capped at `max_delay`), with
 /// jitter applied so many concurrently-reconnecting streams don't retry in
 /// lockstep. `max_attempts` optionally stops the loop from reconnecting
@@ -158,7 +158,7 @@ impl ReconnectConfig {
     }
 
     /// How long a session must stay up before its failure resets the attempt
-    /// counter. Test hook — production uses the 60s default.
+    /// counter. Test hook: production uses the 60s default.
     #[cfg(test)]
     pub fn healthy_after(mut self, healthy_after: Duration) -> Self {
         self.healthy_after = healthy_after;
@@ -186,12 +186,12 @@ impl ReconnectConfig {
 ///
 /// `reconnect` is supplied by the caller rather than hard-coded so builders
 /// can tune the base delay and attempt cap without touching sources. A session
-/// that stays connected for `healthy_after` is treated as healthy — its
+/// that stays connected for `healthy_after` is treated as healthy. Its
 /// disconnect resets the backoff, so a single brief blip doesn't inherit a
 /// long delay accumulated from an earlier outage. That threshold is
 /// deliberately independent of `base_delay`: keying it to the (short) base
 /// delay would let a source that accepts the connection and then fails a few
-/// seconds in — auth rejection, subscription error, idle kill — reset the
+/// seconds in (auth rejection, subscription error, idle kill) reset the
 /// counter every cycle and reconnect forever despite `max_attempts`.
 #[doc(hidden)]
 pub async fn run_stream_loop<T>(
@@ -427,7 +427,7 @@ mod tests {
         assert!(apply_command(&StreamCommand::Close, &subs).await.is_none());
     }
 
-    /// A source whose session always fails immediately — for exercising the
+    /// A source whose session always fails immediately, for exercising the
     /// reconnect loop's `max_attempts` cap without waiting on real timeouts.
     struct AlwaysFailSource;
 
@@ -449,7 +449,7 @@ mod tests {
         }
     }
 
-    /// A source whose session survives briefly, then fails — the shape that
+    /// A source whose session survives briefly, then fails: the shape that
     /// used to defeat `max_attempts` by resetting the counter every cycle.
     struct BrieflyUpThenFailSource;
 
@@ -643,7 +643,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_session_shorter_than_healthy_after_still_counts_toward_max_attempts() {
-        // Sessions last ~20ms — longer than base_delay but well short of
+        // Sessions last ~20ms: longer than base_delay but well short of
         // healthy_after, so the attempt counter must keep climbing.
         let reconnect = ReconnectConfig::new(Duration::from_millis(1))
             .max_attempts(Some(2))

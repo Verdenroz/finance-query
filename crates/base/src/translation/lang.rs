@@ -18,7 +18,7 @@ impl Lang {
     /// Parse a BCP 47 language tag into a normalized [`Lang`].
     ///
     /// Returns an error if the tag is structurally invalid (the primary
-    /// subtag must be 2–3 ASCII letters).
+    /// subtag must be 2 to 3 ASCII letters).
     pub fn parse(tag: &str) -> Result<Self> {
         let mut primary = None;
         let mut script = None;

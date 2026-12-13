@@ -5,8 +5,8 @@ use super::{ServiceError, ServiceResult};
 
 /// Canonical slug identifiers accepted by the `sources` param on the `feeds`
 /// GraphQL field (and, transitively, REST's `/v2/feeds` and MCP's
-/// `get_feeds`), shared so all three surfaces validate against — and report
-/// errors listing — the exact same set.
+/// `get_feeds`), shared so all three surfaces validate against, and report
+/// errors listing, the exact same set.
 const FEED_SOURCE_SLUGS: &[&str] = &[
     "federal-reserve",
     "sec",

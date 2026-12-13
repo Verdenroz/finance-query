@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
 use finance_query::{
     Capability, Interval, PageCursor, PriceAdjustment, Provider, ProviderAdapter, ProviderCore,
     ProviderPage, Providers, SortOrder, StockBar, StockBarsRequest, StockListing,
@@ -78,7 +79,7 @@ impl finance_query::DiscoveryProvider for Paged {
 
     async fn fetch_ticker_changes(&self, id: &str) -> finance_query::Result<Vec<TickerChange>> {
         let mut change = TickerChange::default();
-        change.date = "2020-01-02".into();
+        change.date = NaiveDate::from_ymd_opt(2020, 1, 2).unwrap();
         change.ticker = id.into();
         Ok(vec![change])
     }

@@ -170,18 +170,18 @@ impl Strategy for LimitEntryTrailing {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         use crate::condition::Condition;
         if ctx.position.is_none() {
             if ctx.index == 0 {
-                return Signal::buy_limit(ctx.timestamp(), ctx.close(), self.limit);
+                return Ok(Signal::buy_limit(ctx.timestamp(), ctx.close(), self.limit));
             }
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
         if self.trail.evaluate(ctx) {
-            return ctx.signal_exit();
+            return Ok(ctx.signal_exit());
         }
-        Signal::hold()
+        Ok(Signal::hold())
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -198,7 +198,7 @@ fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
     let candles = vec![
         // bar 0: signal bar, queues the limit order
         Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000.0, None, None),
-        // bar 1: dips to 95 (fills), then spikes to 130 — the peak
+        // bar 1: dips to 95 (fills), then spikes to 130, the peak
         Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000.0, None, None),
         Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000.0, None, None),
         Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000.0, None, None),
@@ -612,13 +612,13 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
             vec![]
         }
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            match ctx.index {
+        fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+            Ok(match ctx.index {
                 0 => Signal::long(ctx.timestamp(), ctx.close()),
                 1 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
                 1 => Signal::buy_limit(ctx.timestamp(), ctx.close(), 90.0),
                 _ => Signal::hold(),
-            }
+            })
         }
     }
 
@@ -670,5 +670,40 @@ fn full_allocation_entry_is_not_rejected_by_rounding() {
                 "price {price} tax {tax_rate}"
             );
         }
+    }
+}
+
+struct FailingStrategy {
+    fail_setup: bool,
+}
+
+impl Strategy for FailingStrategy {
+    fn name(&self) -> &str {
+        "failing"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn setup(&mut self, _: crate::strategy::IndicatorSeries<'_>) -> crate::error::Result<()> {
+        if self.fail_setup {
+            return Err(BacktestError::strategy("setup failed"));
+        }
+        Ok(())
+    }
+
+    fn on_candle(&self, _: &StrategyContext) -> crate::error::Result<Signal> {
+        Err(BacktestError::strategy("on_candle failed"))
+    }
+}
+
+#[test]
+fn a_strategy_error_stops_the_run() {
+    let candles = make_candles(&[100.0, 101.0, 102.0]);
+    let engine = BacktestEngine::new(BacktestConfig::default());
+    for fail_setup in [true, false] {
+        let result = engine.run("TEST", &candles, FailingStrategy { fail_setup });
+        assert!(matches!(result, Err(BacktestError::Strategy(_))));
     }
 }

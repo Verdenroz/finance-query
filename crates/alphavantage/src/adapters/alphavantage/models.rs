@@ -1,6 +1,7 @@
 //! Shared types and deserialization helpers for Alpha Vantage responses.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize a string value to `Option<f64>`.
@@ -254,8 +255,8 @@ pub struct MarketStatusDTO {
 
 /// A single insider transaction record (`INSIDER_TRANSACTIONS`).
 ///
-/// Alpha Vantage's fields are coarser than a Form 3/4/5 line item — no
-/// accession number, form type, or derivative/non-derivative distinction —
+/// Alpha Vantage's fields are coarser than a Form 3/4/5 line item: no
+/// accession number, form type, or derivative/non-derivative distinction,
 /// so mapping into the canonical [`InsiderTrade`](finance_query_base::models::filings::InsiderTrade)
 /// leaves those fields `None`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -651,8 +652,8 @@ impl From<EarningsCalendarEntryDTO>
         init!(Self {
             symbol: d.symbol,
             name: d.name,
-            report_date: d.report_date,
-            fiscal_date_ending: d.fiscal_date_ending,
+            report_date: d.report_date.as_deref().and_then(parse_date),
+            fiscal_date_ending: d.fiscal_date_ending.as_deref().and_then(parse_date),
             estimate: d.estimate,
             currency: d.currency,
         })
@@ -680,7 +681,7 @@ impl From<IpoCalendarEntryDTO> for finance_query_base::models::calendar::IpoCale
         init!(Self {
             symbol: d.symbol,
             name: d.name,
-            ipo_date: d.ipo_date,
+            ipo_date: d.ipo_date.as_deref().and_then(parse_date),
             price_range: d.price_range,
             exchange: d.exchange,
         })

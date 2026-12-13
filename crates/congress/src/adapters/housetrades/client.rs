@@ -4,7 +4,7 @@
 //! credentials: a per-year bulk archive (`{year}FD.zip`, containing an index
 //! of every filing that year) and one PDF per filing (`ptr-pdfs/{year}/{doc_id}.pdf`).
 //! There is no per-symbol or per-filing-type query endpoint, and no structured
-//! per-filing data — every individual disclosure is a PDF, so the index is
+//! per-filing data. Every individual disclosure is a PDF, so the index is
 //! only ever used to find which filings to open.
 
 use std::sync::Arc;

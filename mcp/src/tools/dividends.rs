@@ -15,7 +15,7 @@ use crate::tools::helpers::split_symbols;
 /// flat shape with dividend `analytics` (CAGR, average payment, etc.) and
 /// paginated dividend history; multiple symbols return the batch
 /// `{dividends, errors}` shape (dividend entries only, no per-symbol analytics
-/// — the underlying batch query doesn't compute it).
+/// since the underlying batch query doesn't compute it).
 pub async fn get_dividends(
     schema: &FinanceSchema,
     symbols: String,
@@ -118,7 +118,7 @@ async fn get_many_dividends(
 
     let field_list = parse_fields(fields);
     // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike
-    // single-symbol GqlDividends) — needs its own nested sub-selection.
+    // single-symbol GqlDividends), so it needs its own nested sub-selection.
     let want_dividends = field_list
         .as_ref()
         .map(|fs| fs.iter().any(|f| f == "dividends"))

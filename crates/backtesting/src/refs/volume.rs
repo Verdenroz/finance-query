@@ -58,9 +58,12 @@ mod tests {
         assert_eq!(vwap().key(), "vwap");
         assert_eq!(mfi(14).key(), "mfi_14");
         assert_eq!(cmf(20).key(), "cmf_20");
-        assert_eq!(chaikin_oscillator().key(), "chaikin_osc");
-        assert_eq!(accumulation_distribution().key(), "ad");
-        assert_eq!(balance_of_power(Some(14)).key(), "bop_14");
-        assert_eq!(balance_of_power(None).key(), "bop");
+        assert_eq!(chaikin_oscillator().key(), "chaikin_oscillator");
+        assert_eq!(
+            accumulation_distribution().key(),
+            "accumulation_distribution"
+        );
+        assert_eq!(balance_of_power(Some(14)).key(), "balance_of_power_14");
+        assert_eq!(balance_of_power(None).key(), "balance_of_power");
     }
 }

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// One row of `otcMarket/regShoDaily`: a symbol's short volume on one trade
-/// date, **per reporting facility**. A symbol has one row per facility per
+/// date, per reporting facility. A symbol has one row per facility per
 /// day, so rows must be summed by date to get the consolidated figure.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

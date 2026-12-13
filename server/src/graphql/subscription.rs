@@ -1,4 +1,4 @@
-//! GraphQL `SubscriptionRoot` — real-time price and feed streams.
+//! GraphQL `SubscriptionRoot`: real-time price and feed streams.
 
 use std::collections::HashSet;
 use std::pin::Pin;
@@ -22,7 +22,7 @@ impl SubscriptionRoot {
     ///
     /// The stream yields a `GqlPriceUpdate` whenever the upstream Yahoo Finance
     /// WebSocket delivers a matching price tick. Symbols are ref-counted across
-    /// all active subscriptions — upstream subscribes only once per symbol.
+    /// all active subscriptions, so upstream subscribes only once per symbol.
     async fn price_stream(
         &self,
         ctx: &Context<'_>,
@@ -67,7 +67,7 @@ impl SubscriptionRoot {
     /// Subscribe to threshold-triggered price alerts.
     ///
     /// Same upstream as `priceStream`, but only ticks that satisfy one of the
-    /// supplied rules are sent — the predicate is evaluated here rather than
+    /// supplied rules are sent. The predicate is evaluated here rather than
     /// pushing every tick to the client. Symbols are derived from the rules
     /// and ref-counted through the same hub.
     async fn price_alerts(
@@ -133,10 +133,10 @@ impl SubscriptionRoot {
     /// given sources.
     ///
     /// RSS/Atom has no push transport of its own, so the stream is backed by
-    /// a shared poll loop (`finance_query::streaming::NewsStream`) — this
+    /// a shared poll loop (`finance_query::streaming::NewsStream`). This
     /// field yields entries as they're first seen (deduplicated by URL), same
     /// contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
-    /// active subscriptions — upstream polls each source only once.
+    /// active subscriptions, so upstream polls each source only once.
     async fn feed_stream(
         &self,
         ctx: &Context<'_>,

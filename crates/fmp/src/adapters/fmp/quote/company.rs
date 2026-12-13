@@ -1,6 +1,7 @@
 //! FMP company information endpoints.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -260,8 +261,8 @@ fn to_delisted_symbol_match(dto: DelistedCompanyDTO) -> Option<SymbolMatch> {
         market_cap_rank: None,
         thumbnail: None,
         image: None,
-        ipo_date: dto.ipo_date,
-        delisted_date: dto.delisted_date,
+        ipo_date: dto.ipo_date.as_deref().and_then(parse_date),
+        delisted_date: dto.delisted_date.as_deref().and_then(parse_date),
     }))
 }
 
@@ -278,6 +279,7 @@ pub async fn fetch_delisted_listing_status_response() -> Result<Vec<SymbolMatch>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[test]
     fn delisted_rows_without_a_symbol_are_skipped() {
@@ -308,8 +310,8 @@ mod tests {
         assert_eq!(out.name.as_deref(), Some("XYZ Corp"));
         assert_eq!(out.exchange.as_deref(), Some("NYSE"));
         assert_eq!(out.active, Some(false));
-        assert_eq!(out.ipo_date.as_deref(), Some("2001-01-01"));
-        assert_eq!(out.delisted_date.as_deref(), Some("2023-06-01"));
+        assert_eq!(out.ipo_date, NaiveDate::from_ymd_opt(2001, 1, 1));
+        assert_eq!(out.delisted_date, NaiveDate::from_ymd_opt(2023, 6, 1));
     }
 
     #[test]

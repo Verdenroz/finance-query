@@ -111,7 +111,7 @@ pub(crate) fn parse_ownership_document(
 /// Pick the filed ownership XML from a filing's index listing.
 ///
 /// The `xsl*/` entries are SEC's human-readable renderings of the same
-/// document, and `*-index.xml` is the directory itself — neither parses as an
+/// document, and `*-index.xml` is the directory itself. Neither parses as an
 /// ownership document.
 pub(crate) fn pick_ownership_xml(names: &[String]) -> Option<&String> {
     names.iter().find(|n| {
@@ -147,7 +147,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
                 let accession = filing.accession_number.clone();
                 match fetch_one(client, &cik, &accession).await {
                     Ok(t) => t,
-                    // One unparseable filing must not sink the whole history —
+                    // One unparseable filing must not sink the whole history:
                     // ownership XML schemas vary across two decades of filings.
                     Err(e) => {
                         tracing::debug!(target: log_target!(), "EDGAR insider filing {accession} skipped: {e}");
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(exercise.price_per_share, None);
     }
 
-    /// A Form 3 lists holdings, not transactions — an empty result is correct,
+    /// A Form 3 lists holdings, not transactions. An empty result is correct,
     /// not a parse failure.
     #[test]
     fn form_3_without_transactions_yields_no_rows() {

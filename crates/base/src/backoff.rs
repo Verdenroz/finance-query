@@ -56,7 +56,7 @@ impl BackoffParams {
 /// delay, so many concurrently-retrying callers don't retry in lockstep.
 ///
 /// Uses a tiny internal xorshift64 PRNG seeded by the caller rather than
-/// pulling in a `rand` dependency for this one call site — the jitter only
+/// pulling in a `rand` dependency for this one call site. The jitter only
 /// needs to be "random enough to desynchronize retries," not
 /// cryptographically strong.
 pub(crate) fn with_jitter(delay: Duration, jitter: f64, seed: &mut u64) -> Duration {

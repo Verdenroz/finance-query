@@ -11,8 +11,8 @@ use super::{IndicatorError, Result};
 /// * `highs` - High prices
 /// * `lows` - Low prices
 /// * `closes` - Close prices
-/// * `acceleration` - Acceleration factor (e.g., 0.02)
-/// * `maximum` - Maximum acceleration (e.g., 0.2)
+/// * `step` - Acceleration factor (e.g., 0.02)
+/// * `max` - Maximum acceleration (e.g., 0.2)
 ///
 /// # Example
 ///
@@ -28,8 +28,8 @@ pub fn parabolic_sar(
     highs: &[f64],
     lows: &[f64],
     closes: &[f64],
-    acceleration: f64,
-    maximum: f64,
+    step: f64,
+    max: f64,
 ) -> Result<Vec<Option<f64>>> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
@@ -44,7 +44,7 @@ pub fn parabolic_sar(
     let mut is_long = closes[1] > closes[0];
     let mut sar = if is_long { lows[0] } else { highs[0] };
     let mut ep = if is_long { highs[1] } else { lows[1] };
-    let mut af = acceleration;
+    let mut af = step;
 
     for i in 2..len {
         sar = sar + af * (ep - sar);
@@ -59,13 +59,13 @@ pub fn parabolic_sar(
             is_long = !is_long;
             sar = ep;
             ep = if is_long { highs[i] } else { lows[i] };
-            af = acceleration;
+            af = step;
         } else if is_long && highs[i] > ep {
             ep = highs[i];
-            af = (af + acceleration).min(maximum);
+            af = (af + step).min(max);
         } else if !is_long && lows[i] < ep {
             ep = lows[i];
-            af = (af + acceleration).min(maximum);
+            af = (af + step).min(max);
         }
 
         result[i] = Some(sar);

@@ -3,13 +3,13 @@
 //! Binance and Kraken both name markets as one concatenated string
 //! (`BTCUSDT`, `XBTUSD`) while the rest of the library speaks in CoinGecko-style
 //! ids (`bitcoin`) and tickers (`BTC`). The id table and the splitting rule are
-//! identical for both, so they live here — a coin added for one exchange then
+//! identical for both, so they live here. A coin added for one exchange then
 //! resolves on the other too. Each adapter keeps only what is genuinely its
 //! own: its quote-asset list and its exchange-specific asset aliases.
 
 /// CoinGecko-style ids for the majors, as `(id, ticker, display name)`.
 ///
-/// Deliberately partial — exchanges have no id concept, and mirroring
+/// Deliberately partial: exchanges have no id concept, and mirroring
 /// CoinGecko's full catalogue here would rot. Anything absent falls through as
 /// a ticker. A listed coin an exchange does not trade simply fails upstream as
 /// an unknown market, which is the same answer the user would get anyway.

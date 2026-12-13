@@ -283,12 +283,11 @@ impl FilingsProvider for MassiveProvider {
 impl CalendarProvider for MassiveProvider {
     /// Massive serves the holiday calendar only; other kinds fall through to
     /// the next routed provider. Holidays are date-bounded upstream (Massive
-    /// returns the upcoming set), so `from`/`to` are ignored.
+    /// returns the upcoming set), so the range is ignored.
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        _from: &str,
-        _to: &str,
+        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         if kind != finance_query_base::models::calendar::market::CalendarKind::MarketHoliday {
             return Err(self.not_supported(Operation::from_calendar(kind)));

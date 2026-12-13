@@ -102,7 +102,7 @@ export interface GqlBacktestMetrics {
   sharpeRatio?: number;
   shortTrades: number;
   sortinoRatio?: number;
-  sqn: number;
+  sqn?: number;
   tailRatio?: number;
   timeInMarket: number;
   totalCommission: number;
@@ -445,11 +445,11 @@ export interface GqlEdgarCik {
 
 export interface GqlEdgarFiling {
   accessionNumber: string;
-  filingDate: string;
+  filingDate?: string;
   form: string;
   primaryDocDescription: string;
   primaryDocument: string;
-  reportDate: string;
+  reportDate?: string;
   size: number;
 }
 

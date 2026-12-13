@@ -7,9 +7,9 @@ use std::time::Duration;
 ///
 /// When configured, a candidate provider that returns
 /// [`FinanceError::RateLimited`](crate::error::FinanceError::RateLimited) is
-/// retried in place — honoring the error's `retry_after` hint when present
+/// retried in place, honoring the error's `retry_after` hint when present
 /// (capped by `max_retry_after`), or this policy's own
-/// exponential-backoff-plus-jitter delay otherwise — up to `max_attempts`
+/// exponential-backoff-plus-jitter delay otherwise, up to `max_attempts`
 /// times before dispatch falls through to the next routed provider (or
 /// fails, if it was the last).
 ///
@@ -18,7 +18,7 @@ use std::time::Duration;
 /// (auth failures, 5xx, not-found, ...) is left to the existing
 /// sequential/parallel provider fallback.
 ///
-/// **Default is no retry** — a `Providers` built without
+/// Default is no retry: a `Providers` built without
 /// calling `.retry(..)` behaves exactly as before this policy existed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]

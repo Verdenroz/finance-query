@@ -1,6 +1,7 @@
 //! Calendar endpoints: earnings, IPO, stock split, dividend, and economic calendars.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -174,19 +175,21 @@ pub async fn economic_calendar(from: &str, to: &str) -> Result<Vec<EconomicCalen
 /// Fetch a market-wide calendar and map it to provider-neutral entries.
 pub async fn fetch_market_calendar_response(
     kind: finance_query_base::models::calendar::market::CalendarKind,
-    from: &str,
-    to: &str,
+    from: chrono::NaiveDate,
+    to: chrono::NaiveDate,
 ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
     use finance_query_base::models::calendar::market::{
         CalendarDetail, CalendarKind, MarketCalendarEntry,
     };
+
+    let (from, to) = (from.to_string(), to.to_string());
 
     let entry = |symbol: Option<String>, date: Option<String>, detail: CalendarDetail| {
         MarketCalendarEntry::new(symbol, date, detail)
     };
 
     Ok(match kind {
-        CalendarKind::Earnings => earnings_calendar(from, to)
+        CalendarKind::Earnings => earnings_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
@@ -205,7 +208,7 @@ pub async fn fetch_market_calendar_response(
                 )
             })
             .collect(),
-        CalendarKind::Ipo => ipo_calendar(from, to)
+        CalendarKind::Ipo => ipo_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
@@ -223,7 +226,7 @@ pub async fn fetch_market_calendar_response(
                 )
             })
             .collect(),
-        CalendarKind::Dividend => dividend_calendar(from, to)
+        CalendarKind::Dividend => dividend_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
@@ -233,14 +236,14 @@ pub async fn fetch_market_calendar_response(
                     init!(<CalendarDetail>::Dividend {
                         dividend: e.dividend,
                         adj_dividend: e.adj_dividend,
-                        record_date: e.record_date,
-                        payment_date: e.payment_date,
-                        declaration_date: e.declaration_date,
+                        record_date: e.record_date.as_deref().and_then(parse_date),
+                        payment_date: e.payment_date.as_deref().and_then(parse_date),
+                        declaration_date: e.declaration_date.as_deref().and_then(parse_date),
                     }),
                 )
             })
             .collect(),
-        CalendarKind::Split => stock_split_calendar(from, to)
+        CalendarKind::Split => stock_split_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
@@ -255,7 +258,7 @@ pub async fn fetch_market_calendar_response(
             })
             .collect(),
         // Economic releases are market-wide, so they carry no symbol.
-        CalendarKind::Economic => economic_calendar(from, to)
+        CalendarKind::Economic => economic_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {

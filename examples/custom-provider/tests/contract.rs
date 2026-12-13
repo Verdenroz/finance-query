@@ -183,8 +183,7 @@ impl CalendarProvider for Demo {
     async fn fetch_market_calendar(
         &self,
         _k: CalendarKind,
-        _f: &str,
-        _t: &str,
+        _r: Option<(finance_query::NaiveDate, finance_query::NaiveDate)>,
     ) -> Result<Vec<MarketCalendarEntry>> {
         Ok(vec![])
     }

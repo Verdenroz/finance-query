@@ -28,7 +28,7 @@ pub(crate) struct MappingResult {
     #[serde(default)]
     pub data: Option<Vec<FigiRecord>>,
     /// Set to `"No identifier found."` when the identifier is valid but
-    /// matches nothing — not an error.
+    /// matches nothing, not an error.
     #[serde(default)]
     pub warning: Option<String>,
     #[serde(default)]

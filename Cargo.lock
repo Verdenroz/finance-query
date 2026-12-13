@@ -2131,6 +2131,7 @@ dependencies = [
  "finance-query",
  "finance-query-derive",
  "polars",
+ "rustc-hash",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

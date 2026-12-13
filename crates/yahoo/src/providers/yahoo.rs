@@ -262,7 +262,7 @@ impl FundamentalsProvider for YahooProvider {
         ))
     }
 
-    /// Assembled from `assetProfile` and `price` — Yahoo has no single
+    /// Assembled from `assetProfile` and `price`. Yahoo has no single
     /// endpoint matching this shape's fields.
     async fn fetch_company_profile(
         &self,
@@ -322,7 +322,7 @@ impl FundamentalsProvider for YahooProvider {
         ))
     }
 
-    /// Assembled from `fundProfile`, `summaryDetail`, and `topHoldings` —
+    /// Assembled from `fundProfile`, `summaryDetail`, and `topHoldings`,
     /// modules already fetched on every quote call. Coverage is ragged
     /// against FMP/Alpha Vantage's own partial `EtfProfile` sources:
     /// `inception_date` stays unset since none of Yahoo's fund modules
@@ -343,7 +343,7 @@ impl FundamentalsProvider for YahooProvider {
         ))
     }
 
-    /// Computed locally from `fetch_financials`/`fetch_quote` — see
+    /// Computed locally from `fetch_financials`/`fetch_quote`: see
     /// `super::yahoo_ttm` for which fields are honestly derivable from a
     /// standard three-statement filing and which stay unset.
     async fn fetch_key_metrics_ttm(
@@ -353,7 +353,7 @@ impl FundamentalsProvider for YahooProvider {
         super::yahoo_ttm::fetch_key_metrics_ttm(&*self.client().await?, symbol).await
     }
 
-    /// Computed locally from `fetch_financials`/`fetch_quote` — see
+    /// Computed locally from `fetch_financials`/`fetch_quote`: see
     /// `super::yahoo_ttm` for which fields are honestly derivable from a
     /// standard three-statement filing and which stay unset.
     async fn fetch_ratios_ttm(
@@ -743,7 +743,7 @@ impl MarketProvider for YahooProvider {
     }
 
     /// Fans out over Yahoo's per-sector overview pages, one request per
-    /// sector — there's no bulk sector-performance endpoint. A sector that
+    /// sector. There's no bulk sector-performance endpoint. A sector that
     /// fails to fetch is dropped rather than failing the whole call.
     async fn fetch_sector_performance(
         &self,
@@ -780,8 +780,8 @@ impl MarketProvider for YahooProvider {
         .await
     }
 
-    /// Fans out over the 11 GICS sectors' equity screeners — there's no
-    /// bulk sector-P/E endpoint — aggregating each sector's constituent
+    /// Fans out over the 11 GICS sectors' equity screeners. There's no
+    /// bulk sector-P/E endpoint, so this aggregates each sector's constituent
     /// trailing P/E by median (more outlier-robust than a mean against
     /// mega-cap or negative-earnings names). Industry P/E stays unrouted:
     /// the same fan-out over ~160 industry slugs is too costly for one
@@ -960,7 +960,7 @@ fn price_to_commodity_quote(
 #[async_trait::async_trait]
 impl DiscoveryProvider for YahooProvider {
     /// Derived from Yahoo's fuzzy quote search rather than a dedicated
-    /// discovery endpoint — the same call `finance::search` makes, mapped
+    /// discovery endpoint, the same call `finance::search` makes, mapped
     /// onto the provider-neutral `SymbolMatch` shape.
     async fn fetch_symbol_search(
         &self,
@@ -1130,13 +1130,12 @@ fn screener_quotes_to_screener_matches(
 #[async_trait::async_trait]
 impl CalendarProvider for YahooProvider {
     /// Yahoo serves live exchange open/closed status only. Other kinds fall
-    /// through to the next routed provider. `from`/`to` are ignored: this is
+    /// through to the next routed provider. The range is ignored: this is
     /// a snapshot, not a dated event.
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        _from: &str,
-        _to: &str,
+        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         if kind != finance_query_base::models::calendar::market::CalendarKind::MarketStatus {
             return Err(self.not_supported(Operation::from_calendar(kind)));

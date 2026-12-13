@@ -129,7 +129,7 @@ pub struct GqlBacktestMetrics {
     pub max_idle_secs: i64,
     pub total_dividend_income: f64,
     pub kelly_criterion: Option<f64>,
-    pub sqn: f64,
+    pub sqn: Option<f64>,
     pub expectancy: f64,
     pub omega_ratio: Option<f64>,
     pub tail_ratio: Option<f64>,

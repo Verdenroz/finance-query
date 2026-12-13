@@ -24,7 +24,7 @@ fn build_calendar_selection(fields: Option<&[String]>) -> String {
 }
 
 /// Aggregate upcoming financial events (earnings, dividends, options
-/// expirations, and — when `FRED_API_KEY` is set — economic releases) across
+/// expirations, and, when `FRED_API_KEY` is set, economic releases) across
 /// the given symbols into a single time-sorted list.
 pub async fn get_calendar(
     schema: &FinanceSchema,

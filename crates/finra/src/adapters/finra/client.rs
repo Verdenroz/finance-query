@@ -79,7 +79,7 @@ impl FinraClient {
         let status = resp.status();
 
         // FINRA signals "matched nothing" with 204 and an empty body, which is
-        // not an error — the symbol simply had no reportable short volume.
+        // not an error: the symbol simply had no reportable short volume.
         if status == StatusCode::NO_CONTENT {
             return Ok(Vec::new());
         }

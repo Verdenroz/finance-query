@@ -92,19 +92,20 @@ pub(super) fn calculate_kelly(
 /// Van Tharp's System Quality Number.
 ///
 /// `(mean_R / std_R) * sqrt(n)` over per-trade returns as fractions.
-/// Uses sample standard deviation (n-1). Returns `0.0` for fewer than 2 trades.
-pub(super) fn calculate_sqn(returns: &[f64]) -> f64 {
+/// Uses sample standard deviation (n-1). `None` for fewer than 2 trades or zero
+/// deviation.
+pub(super) fn calculate_sqn(returns: &[f64]) -> Option<f64> {
     let n = returns.len();
     if n < 2 {
-        return 0.0;
+        return None;
     }
     let mean = returns.iter().sum::<f64>() / n as f64;
     let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
     let std_dev = variance.sqrt();
     if std_dev == 0.0 {
-        return 0.0;
+        return None;
     }
-    (mean / std_dev) * (n as f64).sqrt()
+    Some((mean / std_dev) * (n as f64).sqrt())
 }
 
 /// Omega Ratio using a threshold of 0.0.
@@ -121,12 +122,11 @@ pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
 
 /// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
 ///
-/// Returns `Some(0.0)` for fewer than 2 trades, `None` when `p5 == 0` and
-/// `p95 != 0`.
+/// `None` for fewer than 2 trades, or when `p5 == 0`.
 pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
     let n = returns.len();
     if n < 2 {
-        return Some(0.0);
+        return None;
     }
     let mut sorted = returns.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -145,7 +145,7 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
-/// returned in **percentage** units (0–100) to match standard tool output.
+/// returned in percentage units (0 to 100) to match standard tool output.
 ///
 /// Delegates to the shared `perf_metrics::ulcer_index`, which takes plain
 /// drawdown fractions rather than `EquityPoint` so it stays usable from the
@@ -380,11 +380,11 @@ pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
 /// Falls back to `fallback_bpy` when the slice has fewer than two points or
 /// its timestamp span is non-positive.
 pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f64) -> f64 {
-    if equity_slice.len() < 2 {
+    let [first, .., last] = equity_slice else {
         return fallback_bpy;
-    }
-    let first_ts = equity_slice.first().unwrap().timestamp as f64;
-    let last_ts = equity_slice.last().unwrap().timestamp as f64;
+    };
+    let first_ts = first.timestamp as f64;
+    let last_ts = last.timestamp as f64;
     let seconds_per_year = 365.25 * 24.0 * 3600.0;
     let years = (last_ts - first_ts) / seconds_per_year;
     if years <= 0.0 {
@@ -531,19 +531,19 @@ mod tests {
 
     #[test]
     fn test_sqn() {
-        // 10 trades all returning 1.0% -> std_dev=0 -> SQN=0
+        // 10 trades all returning 1.0% -> std_dev=0 -> SQN undefined
         let returns = vec![1.0; 10];
-        assert_eq!(calculate_sqn(&returns), 0.0);
+        assert_eq!(calculate_sqn(&returns), None);
 
-        // Fewer than 2 trades -> 0
-        assert_eq!(calculate_sqn(&[1.0]), 0.0);
-        assert_eq!(calculate_sqn(&[]), 0.0);
+        // Fewer than 2 trades -> None
+        assert_eq!(calculate_sqn(&[1.0]), None);
+        assert_eq!(calculate_sqn(&[]), None);
 
         // Known values: returns = [2, -1, 3, -1, 2], n=5
         // mean = 1.0, sample_std = sqrt(((1+4+4+4+1)/4)) = sqrt(14/4) = sqrt(3.5) ≈ 1.8708
         // SQN = (1.0 / 1.8708) * sqrt(5) ≈ 0.5345 * 2.2361 ≈ 1.1952
         let returns2 = vec![2.0, -1.0, 3.0, -1.0, 2.0];
-        let sqn = calculate_sqn(&returns2);
+        let sqn = calculate_sqn(&returns2).unwrap();
         assert!(
             (sqn - 1.1952).abs() < 0.001,
             "SQN should be ~1.195, got {sqn}"
@@ -568,8 +568,8 @@ mod tests {
 
     #[test]
     fn test_tail_ratio() {
-        // Fewer than 2 -> 0
-        assert_eq!(calculate_tail_ratio(&[1.0]), Some(0.0));
+        // Fewer than 2 -> undefined
+        assert_eq!(calculate_tail_ratio(&[1.0]), None);
 
         // 20 values: p5 at idx 1, p95 at idx 19
         // sorted: -10, -5, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 10
@@ -680,7 +680,7 @@ mod tests {
             .map(|i| equity_point(base + i * week_secs, 10000.0, 0.0))
             .collect();
         let bpy = infer_bars_per_year(&pts, 252.0);
-        // 103 return periods over ~2 years ≈ 51.5; accept 48–56 as reasonable
+        // 103 return periods over ~2 years ≈ 51.5; accept 48 to 56 as reasonable
         assert!(bpy > 48.0 && bpy < 56.0, "expected ~52, got {bpy}");
     }
 

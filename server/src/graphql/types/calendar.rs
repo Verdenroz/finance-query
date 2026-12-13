@@ -2,7 +2,7 @@
 //! options expirations, and (with `fred`) market-wide economic releases.
 //!
 //! `EventKind` is an internally-tagged Rust enum with distinct fields per
-//! variant — modeled here as a GraphQL union (one object type per variant)
+//! variant, modeled here as a GraphQL union (one object type per variant)
 //! rather than a flat object, since the variants don't share a field set.
 
 use async_graphql::{Json, SimpleObject, Union};
@@ -19,14 +19,14 @@ pub struct GqlEarningsEvent {
     pub is_estimate: bool,
 }
 
-/// Ex-dividend date — shares must be held before this date to receive the dividend.
+/// Ex-dividend date: shares must be held before this date to receive the dividend.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlExDividendEvent {
     pub amount: Option<f64>,
 }
 
-/// Dividend payment date — cash arrives in the account.
+/// Dividend payment date: cash arrives in the account.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlDividendPaymentEvent {
@@ -51,7 +51,7 @@ pub struct GqlEconomicReleaseEvent {
 }
 
 /// Fallback for `EventKind` variants added to the library after this schema
-/// was written — `EventKind` is `#[non_exhaustive]`, so this keeps the
+/// was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 /// conversion total instead of panicking on a future variant.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
@@ -121,7 +121,7 @@ impl From<finance_query::CalendarEvent> for GqlCalendarEvent {
     fn from(event: finance_query::CalendarEvent) -> Self {
         GqlCalendarEvent {
             timestamp: event.timestamp,
-            date: event.date,
+            date: event.date.to_string(),
             symbol: event.symbol,
             event: event.event.into(),
         }

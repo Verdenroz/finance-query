@@ -486,7 +486,7 @@ mod tests {
         let mut limiter = PerIpLimiter::new(10);
         let now = Instant::now();
         // Every entry is fresh (well inside IDLE_EVICTION), so the idle sweep
-        // frees nothing — the least-recently-seen one must still be evicted.
+        // frees nothing: the least-recently-seen one must still be evicted.
         // Staggered by milliseconds (not seconds) so even the oldest entry
         // stays well under the 600s IDLE_EVICTION threshold.
         for i in 0..MAX_TRACKED_CLIENTS as u32 {

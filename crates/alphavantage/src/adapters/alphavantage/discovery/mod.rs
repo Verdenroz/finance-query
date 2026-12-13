@@ -1,6 +1,7 @@
 //! DISCOVERY capability: symbol search and the listed-security universe.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use std::collections::BTreeSet;
 
 use crate::adapters::alphavantage::models::{ListingEntryDTO, SymbolMatchDTO};
@@ -51,15 +52,15 @@ pub(crate) fn to_symbol_match_from_listing(dto: ListingEntryDTO) -> SymbolMatch 
         market_cap_rank: None,
         thumbnail: None,
         image: None,
-        ipo_date: dto.ipo_date,
-        delisted_date: dto.delisting_date,
+        ipo_date: dto.ipo_date.as_deref().and_then(parse_date),
+        delisted_date: dto.delisting_date.as_deref().and_then(parse_date),
     })
 }
 
 /// Derive the distinct venue list from the listing-status universe.
 ///
 /// Alpha Vantage has no exchange endpoint; the listed-security CSV is the only
-/// place it names venues. Only `name` can be populated — the CSV carries no
+/// place it names venues. Only `name` can be populated. The CSV carries no
 /// MIC, locale, or venue type.
 pub(crate) fn listings_to_exchanges(listings: Vec<ListingEntryDTO>) -> Vec<ExchangeInfo> {
     let names: BTreeSet<String> = listings
@@ -88,7 +89,7 @@ pub async fn fetch_exchanges_response() -> Result<Vec<ExchangeInfo>> {
 
 /// Fetch the listed-security universe as symbol matches.
 ///
-/// * `active` — `true` for currently listed securities, `false` for delisted.
+/// * `active`: `true` for currently listed securities, `false` for delisted.
 pub async fn fetch_listing_status_response(active: bool) -> Result<Vec<SymbolMatch>> {
     let state = if active { "active" } else { "delisted" };
     let listings = crate::adapters::alphavantage::fundamentals::listing_status(Some(state)).await?;

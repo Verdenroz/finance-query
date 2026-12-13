@@ -206,7 +206,7 @@ impl PriceMerger {
     }
 }
 
-/// Intraday change against the session open — Massive's real-time feed carries
+/// Intraday change against the session open. Massive's real-time feed carries
 /// no previous close, so that field stays zero.
 fn recompute_change(snapshot: &mut PriceUpdate) {
     if snapshot.open_price > 0.0 && snapshot.price > 0.0 {

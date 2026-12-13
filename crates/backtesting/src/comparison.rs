@@ -24,7 +24,7 @@
 //!     .add("MACD Signal", result2)
 //!     .ranked_by(OptimizeMetric::SharpeRatio);
 //!
-//! println!("Winner: {}", report.winner());
+//! println!("Winner: {:?}", report.winner());
 //! for row in report.table() {
 //!     println!("{}: sharpe={:.2?} return={:.1}%", row.label, row.sharpe_ratio, row.total_return * 100.0);
 //! }
@@ -39,7 +39,7 @@ use super::result::BacktestResult;
 
 // ── ComparisonRow ────────────────────────────────────────────────────────────
 
-/// A single row in the comparison table — one strategy's key metrics.
+/// A single row in the comparison table. One strategy's key metrics.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,7 +73,7 @@ pub struct ComparisonRow {
     /// Calmar ratio, `None` when unbounded.
     pub calmar_ratio: Option<f64>,
 
-    /// Maximum drawdown as a fraction (0.0–1.0).
+    /// Maximum drawdown as a fraction (0.0 to 1.0).
     pub max_drawdown: f64,
 
     /// Win rate as a fraction (0.0-1.0): `winning_trades / total_trades`.
@@ -89,8 +89,8 @@ pub struct ComparisonRow {
     /// when unbounded.
     pub kelly_criterion: Option<f64>,
 
-    /// System Quality Number.
-    pub sqn: f64,
+    /// System Quality Number, `None` when unbounded or undefined.
+    pub sqn: Option<f64>,
 
     /// Expectancy in dollar terms per trade.
     pub expectancy: f64,
@@ -98,7 +98,7 @@ pub struct ComparisonRow {
     /// Omega Ratio, `None` when unbounded.
     pub omega_ratio: Option<f64>,
 
-    /// Time in market as a fraction (0.0–1.0).
+    /// Time in market as a fraction (0.0 to 1.0).
     pub time_in_market: f64,
 
     /// The score on the metric used to rank the comparison, `None` when the
@@ -160,7 +160,7 @@ impl BacktestComparison {
     /// Add a labelled backtest result.
     ///
     /// The `label` is an arbitrary human-readable name (e.g. `"SMA 10/50"`).
-    /// It does **not** have to match the strategy's internal name.
+    /// It does not have to match the strategy's internal name.
     pub fn add(mut self, label: impl Into<String>, result: BacktestResult) -> Self {
         self.entries.push((label.into(), result));
         self
@@ -168,7 +168,7 @@ impl BacktestComparison {
 
     /// Rank all added results by `metric` and return a [`ComparisonReport`].
     ///
-    /// Results are sorted **best-first** (highest score wins for all metrics
+    /// Results are sorted best-first (highest score wins for all metrics
     /// except [`OptimizeMetric::MinDrawdown`], which is already negated
     /// internally so that a lower drawdown yields a higher score).
     pub fn ranked_by(self, metric: OptimizeMetric) -> ComparisonReport {
@@ -217,9 +217,9 @@ pub struct ComparisonReport {
 impl ComparisonReport {
     /// Label of the best-performing strategy.
     ///
-    /// Returns `""` when the report contains no entries.
-    pub fn winner(&self) -> &str {
-        self.rows.first().map(|r| r.label.as_str()).unwrap_or("")
+    /// `None` when the report contains no entries.
+    pub fn winner(&self) -> Option<&str> {
+        self.rows.first().map(|r| r.label.as_str())
     }
 
     /// All rows sorted best-first (rank 1 = winner).
@@ -289,7 +289,7 @@ mod tests {
             max_idle_secs: 0,
             total_dividend_income: 0.0,
             kelly_criterion: Some(0.0),
-            sqn: 0.0,
+            sqn: None,
             expectancy: 0.0,
             omega_ratio: Some(1.0),
             tail_ratio: Some(1.0),
@@ -327,7 +327,7 @@ mod tests {
     fn empty_comparison() {
         let report = BacktestComparison::new().ranked_by(OptimizeMetric::SharpeRatio);
         assert!(report.is_empty());
-        assert_eq!(report.winner(), "");
+        assert_eq!(report.winner(), None);
         assert!(report.winner_row().is_none());
         assert_eq!(report.table().len(), 0);
     }
@@ -339,7 +339,7 @@ mod tests {
             .add("SMA 10/50", result)
             .ranked_by(OptimizeMetric::SharpeRatio);
 
-        assert_eq!(report.winner(), "SMA 10/50");
+        assert_eq!(report.winner(), Some("SMA 10/50"));
         assert_eq!(report.len(), 1);
         assert_eq!(report.table()[0].rank, 1);
     }
@@ -356,7 +356,7 @@ mod tests {
             .add("RSI Mean Rev", r3)
             .ranked_by(OptimizeMetric::SharpeRatio);
 
-        assert_eq!(report.winner(), "MACD Signal");
+        assert_eq!(report.winner(), Some("MACD Signal"));
         let table = report.table();
         assert_eq!(table[0].label, "MACD Signal");
         assert_eq!(table[1].label, "RSI Mean Rev");
@@ -376,7 +376,7 @@ mod tests {
             .add("MACD", r2)
             .ranked_by(OptimizeMetric::TotalReturn);
 
-        assert_eq!(report.winner(), "MACD");
+        assert_eq!(report.winner(), Some("MACD"));
     }
 
     #[test]
@@ -390,7 +390,7 @@ mod tests {
             .add("Low DD", r2)
             .ranked_by(OptimizeMetric::MinDrawdown);
 
-        assert_eq!(report.winner(), "Low DD");
+        assert_eq!(report.winner(), Some("Low DD"));
     }
 
     #[test]
@@ -404,7 +404,7 @@ mod tests {
             .add("B", r2)
             .ranked_by(OptimizeMetric::SharpeRatio);
 
-        assert_eq!(report.winner(), "A");
+        assert_eq!(report.winner(), Some("A"));
     }
 
     #[test]
@@ -451,7 +451,7 @@ mod tests {
             .add("unbounded", unbounded)
             .ranked_by(OptimizeMetric::ProfitFactor);
 
-        assert_eq!(report.winner(), "unbounded");
+        assert_eq!(report.winner(), Some("unbounded"));
         assert_eq!(report.table()[0].rank_score, None);
         assert_eq!(report.table()[1].rank_score, Some(50.0));
     }
@@ -467,7 +467,7 @@ mod tests {
             .add("unbounded", unbounded)
             .ranked_by(OptimizeMetric::SharpeRatio);
 
-        assert_eq!(report.winner(), "unbounded");
+        assert_eq!(report.winner(), Some("unbounded"));
         assert_eq!(report.table()[0].sharpe_ratio, None);
         assert_eq!(report.table()[1].rank_score, Some(3.0));
     }

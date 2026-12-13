@@ -1,4 +1,4 @@
-//! `FUNDAMENTALS` capability for FINRA — daily short-sale volume.
+//! `FUNDAMENTALS` capability for FINRA: daily short-sale volume.
 
 use finance_query_base::init;
 use std::collections::BTreeMap;

@@ -13,6 +13,7 @@ homepage = "https://verdenroz.github.io/finance-query/"
 
 # Internal crates are pinned with `=` so the facade can never resolve two copies.
 [workspace.dependencies]
+rustc-hash = "2.1.3"
 finance-query = { version = "=4.0.0", path = "." }
 finance-query-types = { version = "=4.0.0", path = "crates/types" }
 finance-query-base = { version = "=4.0.0", path = "crates/base" }

@@ -66,7 +66,7 @@ impl StockBarsRequest {
         self.sort = order;
         self
     }
-    /// Set the provider page size in 1–50000.
+    /// Set the provider page size in 1 to 50000.
     pub fn page_size(mut self, limit: u32) -> Result<Self> {
         if !(1..=50_000).contains(&limit) {
             return Err(FinanceError::invalid_parameter(

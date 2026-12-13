@@ -12,8 +12,8 @@ use crate::tools::gql::{
 };
 use crate::tools::helpers::range_to_gql;
 
-/// Splits a comma-separated symbols param into trimmed, non-empty entries —
-/// tolerates surrounding whitespace and doubled/trailing commas.
+/// Splits a comma-separated symbols param into trimmed, non-empty entries.
+/// Tolerates surrounding whitespace and doubled/trailing commas.
 fn parse_symbols(symbols: &str) -> Vec<String> {
     symbols
         .split(',')

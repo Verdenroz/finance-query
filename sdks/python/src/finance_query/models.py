@@ -118,7 +118,6 @@ class GqlBacktestMetrics:
     max_drawdown_bars: int
     max_idle_secs: int
     short_trades: int
-    sqn: float
     time_in_market: float
     total_commission: float
     total_dividend_income: float
@@ -137,6 +136,7 @@ class GqlBacktestMetrics:
     serenity_ratio: float | None = None
     sharpe_ratio: float | None = None
     sortino_ratio: float | None = None
+    sqn: float | None = None
     tail_ratio: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -692,12 +692,12 @@ class GqlEdgarCik:
 @dataclasses.dataclass(frozen=True)
 class GqlEdgarFiling:
     accession_number: str
-    filing_date: str
     form: str
     primary_doc_description: str
     primary_document: str
-    report_date: str
     size: int
+    filing_date: str | None = None
+    report_date: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "accession_number": "accessionNumber",

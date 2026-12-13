@@ -203,7 +203,7 @@ pub enum FinanceError {
         /// The specific operation that isn't implemented
         operation: Operation,
         /// Other providers whose `capabilities()` declare this operation
-        /// (informational — may still need a feature flag enabled and/or routing).
+        /// (informational: may still need a feature flag enabled and/or routing).
         candidates: Vec<Provider>,
     },
 
@@ -230,7 +230,7 @@ pub enum FinanceError {
         /// The capability no configured provider declared
         capability: Capability,
         /// Providers whose `capabilities()` declare this capability
-        /// (informational — may still need a feature flag enabled and/or routing).
+        /// (informational: may still need a feature flag enabled and/or routing).
         candidates: Vec<Provider>,
     },
 

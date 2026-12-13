@@ -7,7 +7,7 @@
 //!
 //! ## Features
 //!
-//! - **`ToDataFrame`**: Automatically implement DataFrame conversion for structs
+//! - `ToDataFrame`: Automatically implement DataFrame conversion for structs
 //!
 //! ## Usage
 //!
@@ -383,8 +383,8 @@ pub fn derive_to_dataframe(input: TokenStream) -> TokenStream {
 ///
 /// For structs generic over `F: Format` (e.g. `SummaryDetail<F: Format = Both>`), generates:
 ///
-/// - `impl From<Struct<Both>> for Struct<Raw>` — extracts `.raw` from each `FormattedValue` field
-/// - `impl From<Struct<Both>> for Struct<Pretty>` — extracts `.fmt` (or `.long_fmt`) instead
+/// - `impl From<Struct<Both>> for Struct<Raw>`: extracts `.raw` from each `FormattedValue` field
+/// - `impl From<Struct<Both>> for Struct<Pretty>`: extracts `.fmt` (or `.long_fmt`) instead
 /// - Convenience methods on `Struct<Both>`: `into_raw()`, `as_raw()`, `into_pretty()`, `as_pretty()`
 ///
 /// Field classification:

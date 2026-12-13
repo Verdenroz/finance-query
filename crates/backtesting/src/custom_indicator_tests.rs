@@ -86,15 +86,15 @@ impl Strategy for SmoothStrategy {
         })]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         let Some(smooth) = ctx.indicator(&format!("custom:smooth_{}", self.period)) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
-        match (ctx.close() > smooth, ctx.has_position()) {
+        Ok(match (ctx.close() > smooth, ctx.has_position()) {
             (true, false) => ctx.signal_long(),
             (false, true) => ctx.signal_exit(),
             _ => Signal::hold(),
-        }
+        })
     }
 
     fn warmup_period(&self) -> usize {
@@ -131,9 +131,8 @@ fn htf_custom_series_equals_manual_resample_compute_stretch() {
     let map = precompute(&candles, &strategy).unwrap();
 
     let weekly = resample(&candles, Interval::OneWeek, 0);
-    let no_series = Default::default();
     let smooth = Smooth { period: 3 }
-        .compute(&IndicatorInput::new(&weekly, &no_series))
+        .compute(&IndicatorInput::new(&weekly))
         .unwrap()
         .primary()
         .unwrap()
@@ -198,8 +197,9 @@ fn ensemble_forwards_htf_requirements_and_custom_series() {
         .build();
     let ensemble = EnsembleStrategy::new("mix")
         .add(htf_leg, 1.0)
+        .unwrap()
         .add(SmoothStrategy { period: 4 }, 1.0)
-        .build();
+        .unwrap();
 
     let htf_keys: Vec<String> = ensemble
         .htf_requirements()
@@ -292,12 +292,12 @@ impl<C: Condition> Strategy for UnforwardedHtf<C> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if !ctx.has_position() && self.0.evaluate(ctx) {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if !ctx.has_position() && self.0.evaluate(ctx) {
             ctx.signal_long()
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -482,8 +482,8 @@ impl Strategy for GapStrategy {
         vec![CustomSeries::new(SmaGap)]
     }
 
-    fn on_candle(&self, _: &StrategyContext) -> Signal {
-        Signal::hold()
+    fn on_candle(&self, _: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(Signal::hold())
     }
 }
 

@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +15,12 @@ pub struct EarningsCalendarEntry {
     pub name: Option<String>,
     /// Report date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub report_date: Option<NaiveDate>,
     /// Fiscal date ending.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub fiscal_date_ending: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub fiscal_date_ending: Option<NaiveDate>,
     /// Estimated EPS.
     pub estimate: Option<f64>,
     /// Currency.

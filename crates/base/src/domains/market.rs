@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::calendar::market::{CalendarKind, MarketCalendarEntry};
 use crate::models::chart::GroupedBars;
 use crate::models::market::performance::{
@@ -28,36 +28,44 @@ domain_handle! {
 }
 
 impl MarketCalendar {
-    /// Fetch a calendar of `kind` over `[from, to]` (`YYYY-MM-DD` dates).
+    /// Fetch a calendar of `kind` over the inclusive range `[from, to]`.
     ///
-    /// Cached per `(kind, from, to)`. Holiday and status kinds take no range, so
-    /// their dates are not validated.
+    /// Cached per `(kind, from, to)`. A `to` before `from` is an invalid
+    /// parameter.
     pub async fn fetch(
         &self,
         kind: CalendarKind,
-        from: &str,
-        to: &str,
+        from: NaiveDate,
+        to: NaiveDate,
     ) -> Result<Vec<MarketCalendarEntry>> {
-        if !matches!(
-            kind,
-            CalendarKind::MarketHoliday | CalendarKind::MarketStatus
-        ) {
-            crate::providers::stock_listing::date(from)?;
-            crate::providers::stock_listing::date(to)?;
+        if to < from {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
+            ));
         }
+        self.fetch_range(kind, Some((from, to))).await
+    }
+
+    async fn fetch_range(
+        &self,
+        kind: CalendarKind,
+        range: Option<(NaiveDate, NaiveDate)>,
+    ) -> Result<Vec<MarketCalendarEntry>> {
+        let (from, to) = range
+            .map(|(from, to)| (from.to_string(), to.to_string()))
+            .unwrap_or_default();
         let key = format!("{kind:?}\u{1f}{from}\u{1f}{to}");
         let providers = Arc::clone(&self.providers);
-        let (from, to) = (from.to_string(), to.to_string());
         self.cache
             .get_or_try(key, move || async move {
                 providers
                     .fetch(Capability::CALENDAR, move |p| {
-                        let (from, to) = (from.clone(), to.clone());
                         let p = p.clone();
                         async move {
                             p.as_calendar()
                                 .ok_or_else(|| p.not_supported(Operation::from_calendar(kind)))?
-                                .fetch_market_calendar(kind, &from, &to)
+                                .fetch_market_calendar(kind, range)
                                 .await
                         }
                     })
@@ -67,47 +75,59 @@ impl MarketCalendar {
     }
 
     /// Earnings releases scheduled or reported over `[from, to]`.
-    pub async fn earnings(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn earnings(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Earnings, from, to).await
     }
 
     /// Initial public offerings over `[from, to]`.
-    pub async fn ipos(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn ipos(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Ipo, from, to).await
     }
 
     /// Dividend payments over `[from, to]`.
-    pub async fn dividends(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn dividends(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Dividend, from, to).await
     }
 
     /// Stock splits over `[from, to]`.
-    pub async fn splits(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn splits(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Split, from, to).await
     }
 
     /// Macro-economic releases over `[from, to]`.
-    pub async fn economic(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn economic(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Economic, from, to).await
     }
 
     /// Upcoming market holidays and early closes. Providers return their
     /// upcoming set, so no date range is taken.
     pub async fn holidays(&self) -> Result<Vec<MarketCalendarEntry>> {
-        self.fetch(CalendarKind::MarketHoliday, "", "").await
+        self.fetch_range(CalendarKind::MarketHoliday, None).await
     }
 
     /// Live open/closed status per exchange. A snapshot rather than a dated
     /// event, so no date range is taken. Currently Alpha Vantage only.
     pub async fn market_status(&self) -> Result<Vec<MarketCalendarEntry>> {
-        self.fetch(CalendarKind::MarketStatus, "", "").await
+        self.fetch_range(CalendarKind::MarketStatus, None).await
     }
 }
 
 /// Market-wide performance statistics backed by configured data providers.
 ///
 /// Routes through [`crate::Capability::MARKET`]. Unlike `finance::sector` and
-/// `finance::market_summary` — Yahoo-only convenience shortcuts — these
+/// `finance::market_summary` (Yahoo-only convenience shortcuts), these
 /// honour the configured provider priority.
 pub struct Market {
     providers: Arc<ProviderSet>,
@@ -212,13 +232,13 @@ impl Market {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// in one call — "give me every ticker's OHLC for this
+    /// in one call: "give me every ticker's OHLC for this
     /// date" rather than one symbol at a time.
     ///
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
-    /// Currently Massive only. Not cached — one date is one request either way.
+    /// Currently Massive only. Not cached. One date is one request either way.
     pub async fn grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,

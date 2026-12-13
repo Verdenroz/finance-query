@@ -31,7 +31,7 @@ mod tests {
 
     #[test]
     fn test_power_keys() {
-        assert_eq!(elder_bull_power(13).key(), "elder_bull_13");
-        assert_eq!(elder_bear_power(13).key(), "elder_bear_13");
+        assert_eq!(elder_bull_power(13).key(), "elder_ray_bull_power_13");
+        assert_eq!(elder_bear_power(13).key(), "elder_ray_bear_power_13");
     }
 }

@@ -238,8 +238,8 @@ impl CorporateProvider for FmpProvider {
 }
 
 /// `fetch_filings` is the trait's required primary operation, but FMP
-/// publishes no raw SEC filing surface — only insider, congressional, and
-/// fails-to-deliver data — so it reports `NotSupported` there and dispatch
+/// publishes no raw SEC filing surface, only insider, congressional, and
+/// fails-to-deliver data, so it reports `NotSupported` there and dispatch
 /// falls through to EDGAR.
 #[async_trait::async_trait]
 impl FilingsProvider for FmpProvider {
@@ -339,9 +339,26 @@ impl CalendarProvider for FmpProvider {
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        from: &str,
-        to: &str,
+        range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+        use finance_query_base::models::calendar::market::CalendarKind;
+
+        if !matches!(
+            kind,
+            CalendarKind::Earnings
+                | CalendarKind::Ipo
+                | CalendarKind::Dividend
+                | CalendarKind::Split
+                | CalendarKind::Economic
+        ) {
+            return Err(self.not_supported(Operation::from_calendar(kind)));
+        }
+        let (from, to) = range.ok_or_else(|| {
+            finance_query_base::error::FinanceError::invalid_parameter(
+                "range",
+                "this calendar needs a date range",
+            )
+        })?;
         crate::adapters::fmp::market::calendars::fetch_market_calendar_response(kind, from, to)
             .await
     }

@@ -272,7 +272,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
         .position_size_fraction(0.5)         // use 50% of capital per trade
-        .max_positions(3)               // at most 3 concurrent positions
         .bars_per_year(252.0)           // for annualized metric calculations
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
@@ -522,7 +521,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Advanced statistics
     println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
-    println!("SQN:             {:.2}", result.metrics.sqn);
+    println!("SQN:             {:.2?}", result.metrics.sqn);
     println!("Expectancy:      {:.2}", result.metrics.expectancy);
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
@@ -533,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
+`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` use `None` for two cases: unbounded upward (a zero 5th-percentile return with a positive 95th, or zero deviation) and undefined (fewer than 2 trades), while `sharpe_ratio`, `sortino_ratio`, `profit_factor` and the other ratio fields use `None` only for unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
 
 ## Advanced result analysis
 
@@ -678,9 +677,12 @@ Add to or partially exit an existing position:
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let add_to_position    = Signal::scale_in(0.25, ts, px);   // add 25% of position size
-let reduce_position    = Signal::scale_out(0.50, ts, px);  // exit 50% of position
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let add_to_position = Signal::scale_in(0.25, ts, px)?;   // add 25% of position size
+    let reduce_position = Signal::scale_out(0.50, ts, px)?;  // exit 50% of position
+    Ok(())
+}
 ```
 
 ### Signal tags
@@ -709,10 +711,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     let ensemble = EnsembleStrategy::new("Ensemble")
-        .add(SmaCrossover::new(10, 50), 0.6)
-        .add(RsiReversal::new(14), 0.4)
-        .mode(EnsembleMode::WeightedMajority)
-        .build();
+        .add(SmaCrossover::new(10, 50), 0.6)?
+        .add(RsiReversal::new(14), 0.4)?
+        .mode(EnsembleMode::WeightedMajority);
 
     let result = ticker.backtest(ensemble, Interval::OneDay, TimeRange::OneYear, None).await?;
     Ok(())
@@ -820,7 +821,7 @@ let strategy = StrategyBuilder::new("Smoothed Trend")
 
 An indicator with several lines returns `IndicatorOutput::multi([("upper", upper), ("lower", lower)])` instead of a single series. Pick a line with `CustomRef::output`, as in `indicator(Channel { period: 20 }).output("upper")`; a ref over a multi-output indicator without `output` is an error. `Chart::custom` runs the same indicator outside a backtest, see [Indicators](indicators.md).
 
-An indicator that reads a built-in series lists it in `required_indicators()`. The engine computes those before the custom series, so returning `vec![Indicator::sma(20)]` makes `input.series("sma_20")` available in `compute`, under `htf()` as well. Outside a backtest `input.series` is always `None`.
+An indicator that reads a built-in series lists it in `required_indicators()`. The engine computes those before the custom series, so returning `vec![Indicator::sma(20)]` makes `input.series("sma_20")` available in `compute`, under `htf()` as well. Outside a backtest `input.series` is always `None`. Built-in series keys are `{function}_{params}`, or `{function}_{output}_{params}` for multi-output indicators, such as `sma_20`, `macd_signal_12_26_9` and `bollinger_bands_upper_20_2`.
 
 A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("custom:smoothed_10")`.
 
@@ -1041,7 +1042,7 @@ let report = BacktestComparison::new()
     .add("MACD Signal", result_macd)
     .ranked_by(OptimizeMetric::SharpeRatio);
 
-println!("Winner: {}", report.winner());
+println!("Winner: {:?}", report.winner());
 
 assert_eq!(report.table().len(), 3);
 for row in report.table() {

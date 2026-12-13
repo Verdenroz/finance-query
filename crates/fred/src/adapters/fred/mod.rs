@@ -1,6 +1,6 @@
 //! Macro-economic data sources: FRED API and US Treasury yield curve.
 //!
-//! Requires the **`macro`** feature flag.
+//! Requires the `macro` feature flag.
 //!
 //! # FRED (Federal Reserve Economic Data)
 //!
@@ -51,7 +51,7 @@ pub use models::ReleaseDate;
 /// FRED free-tier rate limit: 120 requests/minute = 2 req/sec.
 const FRED_RATE_PER_SEC: f64 = 2.0;
 
-// Only the API key, timeout, and rate-limiter are stored — NOT the reqwest::Client
+// Only the API key, timeout, and rate-limiter are stored. NOT the reqwest::Client
 // (runtime-bound; must be rebuilt per call but share the limiter for rate limits).
 provider_singleton_state!(
     name = FredSingleton,
@@ -89,12 +89,12 @@ pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()>
 /// Fetch all observations for a FRED data series.
 ///
 /// Common series IDs:
-/// - `"FEDFUNDS"` — Federal Funds Rate
-/// - `"CPIAUCSL"` — Consumer Price Index (all urban, seasonally adjusted)
-/// - `"UNRATE"` — Unemployment Rate
-/// - `"DGS10"` — 10-Year Treasury Constant Maturity Rate
-/// - `"M2SL"` — M2 Money Supply
-/// - `"GDP"` — US Gross Domestic Product
+/// - `"FEDFUNDS"`: Federal Funds Rate
+/// - `"CPIAUCSL"`: Consumer Price Index (all urban, seasonally adjusted)
+/// - `"UNRATE"`: Unemployment Rate
+/// - `"DGS10"`: 10-Year Treasury Constant Maturity Rate
+/// - `"M2SL"`: M2 Money Supply
+/// - `"GDP"`: US Gross Domestic Product
 ///
 /// # Errors
 ///
@@ -155,10 +155,14 @@ pub async fn release_dates() -> Result<Vec<ReleaseDate>> {
     build_client()?.release_dates(&today, "9999-12-31").await
 }
 
-/// Fetch scheduled economic-data release dates over `[from, to]`
-/// (`YYYY-MM-DD` dates).
-pub(crate) async fn release_dates_between(from: &str, to: &str) -> Result<Vec<ReleaseDate>> {
-    build_client()?.release_dates(from, to).await
+/// Fetch scheduled economic-data release dates over `[from, to]`.
+pub(crate) async fn release_dates_between(
+    from: chrono::NaiveDate,
+    to: chrono::NaiveDate,
+) -> Result<Vec<ReleaseDate>> {
+    build_client()?
+        .release_dates(&from.to_string(), &to.to_string())
+        .await
 }
 
 /// Fetch US Treasury yield curve data for the given year.
@@ -210,8 +214,8 @@ fn series_to_canonical(
 /// Fetch scheduled economic-data releases over `[from, to]` and map them to
 /// provider-neutral calendar entries.
 pub async fn fetch_market_calendar_response(
-    from: &str,
-    to: &str,
+    from: chrono::NaiveDate,
+    to: chrono::NaiveDate,
 ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
     Ok(release_dates_to_calendar_entries(
         release_dates_between(from, to).await?,

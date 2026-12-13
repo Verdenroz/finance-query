@@ -30,7 +30,7 @@ const DEFAULT_SERVER_HOST: &str = "0.0.0.0";
 /// Prefix of the embedded-server readiness line.
 ///
 /// An SDK that bundles this binary spawns it and has to learn where it
-/// bound — guessing a port races, so we bind first and say so afterwards.
+/// bound: guessing a port races, so we bind first and say so afterwards.
 /// Deliberately plain text on stdout: launchers scan for this prefix and
 /// ignore every other line, which is what lets the server log freely and
 /// costs us no dependency to participate.
@@ -98,7 +98,7 @@ async fn main() {
 /// A URL a client on this machine can actually reach.
 ///
 /// `0.0.0.0` means "every interface", which is not an address anything can
-/// connect *to* — an SDK handed that would fail on Windows and on any host
+/// connect *to*: an SDK handed that would fail on Windows and on any host
 /// with no default route.
 fn reachable_url(addr: SocketAddr) -> String {
     match addr.ip() {
@@ -111,7 +111,7 @@ fn reachable_url(addr: SocketAddr) -> String {
 
 /// Tell a waiting SDK launcher where we bound.
 ///
-/// Harmless when nobody is listening — one line on stdout — so it is
+/// Harmless when nobody is listening (one line on stdout), so it is
 /// unconditional rather than gated on an "am I embedded?" flag we would
 /// have to plumb through and keep honest.
 fn announce(base_url: &str) {
@@ -189,7 +189,7 @@ async fn create_app() -> Router {
 
     // Build router with routes
     api_router()
-        // GraphQL endpoints at root (not under /v2 — different versioning story)
+        // GraphQL endpoints at root (not under /v2, which has a different versioning story)
         .merge(graphql::graphql_routes(schema.clone()))
         .layer(Extension(schema))
         .layer(Extension(state))

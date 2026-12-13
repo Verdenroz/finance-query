@@ -11,9 +11,9 @@ use super::Condition;
 ///
 /// # Execution Model
 ///
-/// This condition evaluates at **bar close**: it fires when the closing price
-/// implies a loss ≥ `stop_loss_rate`. The resulting exit signal is deferred to the **next
-/// bar's open** (identical to all strategy-signal exits).
+/// This condition evaluates at bar close: it fires when the closing price
+/// implies a loss ≥ `stop_loss_rate`. The resulting exit signal is deferred to the next
+/// bar's open (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `min(open, stop_level)`), use
 /// [`BacktestConfig::stop_loss_rate`](crate::BacktestConfig::stop_loss_rate)
@@ -81,9 +81,9 @@ pub fn stop_loss(stop_loss_rate: f64) -> StopLoss {
 ///
 /// # Execution Model
 ///
-/// This condition evaluates at **bar close**: it fires when the closing price
-/// implies a gain ≥ `take_profit_rate`. The resulting exit signal is deferred to the **next
-/// bar's open** (identical to all strategy-signal exits).
+/// This condition evaluates at bar close: it fires when the closing price
+/// implies a gain ≥ `take_profit_rate`. The resulting exit signal is deferred to the next
+/// bar's open (identical to all strategy-signal exits).
 ///
 /// For intrabar detection (fill same bar at `max(open, target_level)`), use
 /// [`BacktestConfig::take_profit_rate`](crate::BacktestConfig::take_profit_rate) instead.
@@ -371,9 +371,9 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 ///
 /// # Execution Model
 ///
-/// The peak/trough is computed from bar **highs/lows** since entry, but the
-/// trigger test uses the **bar close**. The exit signal is deferred to the
-/// **next bar's open** (identical to all strategy-signal exits).
+/// The peak/trough is computed from bar highs/lows since entry, but the
+/// trigger test uses the bar close. The exit signal is deferred to the
+/// next bar's open (identical to all strategy-signal exits).
 ///
 /// For intrabar enforcement, use [`BacktestConfig::trailing_stop_rate`](crate::BacktestConfig::trailing_stop_rate) instead,
 /// which fills on the same bar when the trailing level is breached intraday.
@@ -748,7 +748,7 @@ mod tests {
     fn only_trailing_strategies_opt_into_extremes_tracking() {
         // The engine folds extremes per bar only when this reports true, so a
         // trailing condition that loses the flag silently falls back to the
-        // O(bars²) rescan this PR removed — and a strategy without one would
+        // O(bars²) rescan this PR removed, and a strategy without one would
         // otherwise pay for a value nothing reads.
         use crate::refs::*;
         use crate::strategy::{Strategy, StrategyBuilder};
@@ -807,7 +807,7 @@ mod tests {
             0.0,
             crate::signal::Signal::long(candles[entry_idx].timestamp, candles[entry_idx].close),
         );
-        let indicators = std::collections::HashMap::new();
+        let indicators = finance_query_types::indicators::SeriesMap::default();
         let scanned = PositionExtremes::from_candles(&candles[entry_idx..=index]).unwrap();
 
         for pct in [0.001, 0.01, 0.05, 0.5] {
@@ -897,7 +897,7 @@ mod tests {
     /// The `TrailingTakeProfit` fast path folds closes into a single extreme and
     /// evaluates `unrealized_return` once, instead of evaluating it per bar
     /// and folding the results. That is only exact because the function is
-    /// monotone in price — increasing for longs, decreasing for shorts. Pin it.
+    /// monotone in price, increasing for longs, decreasing for shorts. Pin it.
     #[test]
     fn peak_profit_from_extreme_close_matches_per_bar_fold() {
         use crate::position::{Position, PositionSide};

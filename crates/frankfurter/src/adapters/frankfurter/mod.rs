@@ -1,6 +1,6 @@
-//! Frankfurter — keyless ECB reference exchange rates.
+//! Frankfurter: keyless ECB reference exchange rates.
 //!
-//! Requires the **`frankfurter`** feature flag.
+//! Requires the `frankfurter` feature flag.
 //!
 //! `FOREX` was the one capability with no keyless route at all: Massive, FMP,
 //! and Alpha Vantage each need a key, so `providers.forex()` was unusable out
@@ -9,8 +9,8 @@
 //!
 //! # What this is and is not
 //!
-//! ECB reference rates are a **daily fix** published around 16:00 CET on
-//! TARGET working days — not a live market feed, and not a tradable two-way
+//! ECB reference rates are a daily fix published around 16:00 CET on
+//! TARGET working days: not a live market feed, and not a tradable two-way
 //! price. Quotes therefore carry a price with no bid/ask, and the timestamp is
 //! the publication date. Route `FOREX` to a keyed provider first if you need
 //! intraday rates.

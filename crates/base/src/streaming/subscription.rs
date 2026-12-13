@@ -24,7 +24,7 @@ struct SubscriptionHandle<T, C> {
     // A spare *receiver*, not a sender: minting new receivers via
     // `resubscribe()` needs some existing subscription to branch off of, but
     // a sender held here would keep the channel open even after the
-    // background task drops its own sender — the stream would never end.
+    // background task drops its own sender, and the stream would never end.
     resubscribe_source: broadcast::Receiver<T>,
     failure: Arc<OnceLock<FinanceError>>,
 }
@@ -97,7 +97,7 @@ where
         }
     }
 
-    /// Send a command to the background task (best-effort — dropped if the
+    /// Send a command to the background task (best-effort, dropped if the
     /// task has already ended).
     pub(crate) async fn send(&self, command: C) {
         let _ = self.handle.command_tx.send(command).await;

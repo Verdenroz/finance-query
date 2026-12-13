@@ -36,7 +36,7 @@ pub struct PerformanceMetrics {
     /// `None` when unbounded: positive mean excess return with no downside.
     pub sortino_ratio: Option<f64>,
 
-    /// Maximum drawdown as a fraction (0.0–1.0).
+    /// Maximum drawdown as a fraction (0.0 to 1.0).
     ///
     /// A value of `0.2` means the equity fell 20% from its peak at most.
     pub max_drawdown: f64,
@@ -157,15 +157,17 @@ pub struct PerformanceMetrics {
     /// distribution of per-trade returns. Interpretation:
     /// `>1.6` = below average, `>2.0` = average, `>2.5` = good,
     /// `>3.0` = excellent, `>5.0` = superb, `>7.0` = holy grail.
-    /// Returns `0.0` when fewer than 2 trades are available.
+    /// `None` in two cases: unbounded upward, when every trade return is
+    /// identical (zero deviation), and undefined, when fewer than 2 trades
+    /// are available.
     ///
-    /// **Note:** Van Tharp's original definition uses *R-multiples*
+    /// Note: Van Tharp's original definition uses *R-multiples*
     /// (profit/loss normalised by initial risk per trade, i.e. entry-to-stop
     /// distance). Since the engine does not track per-trade initial risk,
     /// this implementation uses `net_return` as a proxy. Values will
     /// therefore not match Van Tharp's published benchmarks exactly.
     /// At least 30 trades are recommended for statistical reliability.
-    pub sqn: f64,
+    pub sqn: Option<f64>,
 
     /// Expectancy: expected profit per trade in dollar terms.
     ///
@@ -180,9 +182,9 @@ pub struct PerformanceMetrics {
 
     /// Omega Ratio: probability-weighted ratio of gains to losses.
     ///
-    /// `Σ max(r, 0) / Σ max(-r, 0)` computed over **bar-by-bar periodic
-    /// returns** from the equity curve (consistent with Sharpe/Sortino),
-    /// using a threshold of `0.0`. More general than Sharpe — considers the
+    /// `Σ max(r, 0) / Σ max(-r, 0)` computed over bar-by-bar periodic
+    /// returns from the equity curve (consistent with Sharpe/Sortino),
+    /// using a threshold of `0.0`. More general than Sharpe, since it considers the
     /// full return distribution rather than only mean and standard deviation.
     /// `None` when unbounded: no negative-return bars and at least one
     /// positive one.
@@ -193,11 +195,11 @@ pub struct PerformanceMetrics {
     /// `abs(p95) / abs(p5)` of the trade return distribution using the
     /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
     /// A value `>1` means large wins are more extreme than large losses
-    /// (favourable asymmetry). `None` when unbounded: the 5th-percentile
-    /// return is zero and the 95th is not. `0.0` when fewer than 2 trades
-    /// exist.
+    /// (favourable asymmetry). `None` in two cases: unbounded upward, when
+    /// the 5th-percentile return is zero and the 95th is not, and undefined,
+    /// when fewer than 2 trades exist.
     ///
-    /// **Note:** Reliable interpretation requires at least ~20 trades;
+    /// Note: Reliable interpretation requires at least ~20 trades;
     /// with fewer trades the percentile estimates are dominated by
     /// individual outliers.
     pub tail_ratio: Option<f64>,
@@ -210,12 +212,12 @@ pub struct PerformanceMetrics {
     pub recovery_factor: Option<f64>,
 
     /// Ulcer Index: root-mean-square of drawdown depth across all bars,
-    /// expressed as a **percentage** (0–100), consistent with backtesting.py
-    /// and Peter Martin's original 1987 definition. It is the only 0–100 value
+    /// expressed as a percentage (0 to 100), consistent with backtesting.py
+    /// and Peter Martin's original 1987 definition. It is the only 0 to 100 value
     /// among the metrics; every other return or drawdown is a fraction.
     ///
     /// `sqrt(mean((drawdown × 100)²))` computed from the equity curve.
-    /// Unlike max drawdown, it penalises both depth and duration — a long
+    /// Unlike max drawdown, it penalises both depth and duration: a long
     /// shallow drawdown scores higher than a brief deep one. A lower value
     /// indicates a smoother equity curve.
     pub ulcer_index: f64,
@@ -278,10 +280,10 @@ impl PerformanceMetrics {
             max_idle_secs: 0,
             total_dividend_income: 0.0,
             kelly_criterion: Some(0.0),
-            sqn: 0.0,
+            sqn: None,
             expectancy: 0.0,
             omega_ratio: Some(0.0),
-            tail_ratio: Some(0.0),
+            tail_ratio: None,
             recovery_factor: Some(0.0),
             ulcer_index: 0.0,
             serenity_ratio: Some(0.0),
@@ -290,7 +292,7 @@ impl PerformanceMetrics {
 
     /// Calculate performance metrics from trades and equity curve.
     ///
-    /// `risk_free_rate` is the **annual** rate (e.g. `0.05` for 5%). It is
+    /// `risk_free_rate` is the annual rate (e.g. `0.05` for 5%). It is
     /// converted to a per-bar rate internally before computing Sharpe/Sortino.
     ///
     /// `bars_per_year` controls annualisation (e.g. `252.0` for daily US equity
@@ -424,10 +426,10 @@ impl PerformanceMetrics {
                 max_idle_secs: 0,
                 total_dividend_income: 0.0,
                 kelly_criterion: Some(0.0),
-                sqn: 0.0,
+                sqn: None,
                 expectancy: 0.0,
                 omega_ratio,
-                tail_ratio: Some(0.0),
+                tail_ratio: None,
                 recovery_factor,
                 ulcer_index,
                 serenity_ratio,
@@ -683,7 +685,7 @@ mod tests {
         );
 
         // SQN with 3 trades
-        assert!(m.sqn.is_finite(), "SQN should be finite");
+        assert!(m.sqn.unwrap().is_finite(), "SQN should be finite");
 
         // Dollar expectancy: win_rate=2/3, avg_win=$100+$200)/2=$150, avg_loss=-$50
         // = (2/3)*150 + (1/3)*(-50) = 100 - 16.67 ≈ 83.33

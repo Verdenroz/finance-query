@@ -84,7 +84,7 @@ fn select_exhibit(items: &[EdgarFilingIndexItem]) -> Option<&EdgarFilingIndexIte
 
 /// Some filers embed the SEC inline-viewer's own chrome (exhibit label,
 /// page number, filename) as visible text at the top of the exhibit HTML,
-/// ahead of the real headline — skip those lines rather than the content.
+/// ahead of the real headline: skip those lines rather than the content.
 fn is_viewer_chrome(line: &str) -> bool {
     let lower = line.to_ascii_lowercase();
     let caption_digits = lower
@@ -109,7 +109,7 @@ fn extract_title(text: &str) -> Option<String> {
 }
 
 /// Drop the inline-viewer chrome lines from the front of the body, not just
-/// when picking a title — the same junk otherwise leads every extracted
+/// when picking a title: the same junk otherwise leads every extracted
 /// press release's `text`.
 fn strip_leading_chrome(text: &str) -> String {
     let lines: Vec<&str> = text.lines().collect();

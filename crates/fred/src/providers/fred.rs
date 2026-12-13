@@ -67,19 +67,24 @@ impl EconomicProvider for FredProvider {
     }
 }
 
-/// FRED's release calendar covers `CalendarKind::Economic` only — it has no
+/// FRED's release calendar covers `CalendarKind::Economic` only. It has no
 /// earnings, IPO, dividend, split, or holiday data.
 #[async_trait::async_trait]
 impl CalendarProvider for FredProvider {
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        from: &str,
-        to: &str,
+        range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         if kind != finance_query_base::models::calendar::market::CalendarKind::Economic {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
+        let (from, to) = range.ok_or_else(|| {
+            finance_query_base::error::FinanceError::invalid_parameter(
+                "range",
+                "this calendar needs a date range",
+            )
+        })?;
         crate::adapters::fred::fetch_market_calendar_response(from, to).await
     }
 }

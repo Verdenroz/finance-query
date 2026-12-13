@@ -2,9 +2,10 @@
 //!
 //! Returned by the [`Capability::DISCOVERY`](finance_query_types::Capability::DISCOVERY)
 //! route via `Providers::discovery`. These are
-//! provider-neutral shapes — unlike [`SearchResults`](crate::SearchResults),
+//! provider-neutral shapes, unlike [`SearchResults`](crate::SearchResults),
 //! which mirrors Yahoo's response for the `finance::search` shortcut.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use finance_query_types::constants::sectors::Sector;
 use serde::{Deserialize, Serialize};
@@ -19,7 +20,7 @@ pub struct SymbolMatch {
     /// Ticker symbol, uppercased.
     pub symbol: String,
     /// Provider-native identifier, when the provider uses one distinct from
-    /// the ticker — e.g. the CoinGecko coin id (`"bitcoin"`), which is what
+    /// the ticker, e.g. the CoinGecko coin id (`"bitcoin"`), which is what
     /// `Providers::crypto` accepts. `None` for
     /// providers whose ticker *is* the identifier.
     pub id: Option<String>,
@@ -40,13 +41,21 @@ pub struct SymbolMatch {
     /// Full-size logo URL.
     pub image: Option<String>,
     /// Provider-reported IPO date, when available.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub ipo_date: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
+    pub ipo_date: Option<NaiveDate>,
     /// Provider-reported delisting date, when available.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub delisted_date: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
+    pub delisted_date: Option<NaiveDate>,
 }
 
 /// Detailed reference data for a single symbol.
@@ -80,7 +89,8 @@ pub struct SymbolDetails {
     pub market_cap: Option<f64>,
     /// Date the security was listed (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub list_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub list_date: Option<NaiveDate>,
     /// Shares outstanding, weighted across share classes.
     pub shares_outstanding: Option<i64>,
     /// Composite security identifier.
@@ -214,7 +224,7 @@ pub struct ScreenCriteria {
 }
 
 impl ScreenCriteria {
-    /// An empty filter set — matches the provider's default universe.
+    /// An empty filter set: matches the provider's default universe.
     pub fn new() -> Self {
         Self::default()
     }

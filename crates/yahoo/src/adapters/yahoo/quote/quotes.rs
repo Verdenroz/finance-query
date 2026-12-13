@@ -51,7 +51,7 @@ pub async fn fetch_with_fields(
     // Get client config for lang and region (read once)
     let config = client.config();
 
-    // Build parameters — static string literals avoid per-call allocations
+    // Build parameters: static string literals avoid per-call allocations
     let mut params: Vec<(&str, std::borrow::Cow<str>)> = vec![
         ("symbols", symbols.join(",").into()),
         (

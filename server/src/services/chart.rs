@@ -26,7 +26,7 @@ pub async fn get_chart(
     events: bool,
     patterns: bool,
 ) -> ServiceResult {
-    // Absolute date range path — not cached (unbounded key space)
+    // Absolute date range path: not cached (unbounded key space)
     if let Some(start) = start {
         let end = end.unwrap_or_else(now_unix_secs);
         let symbol = symbol.to_string();
@@ -72,7 +72,7 @@ pub async fn get_chart(
         return Ok(json);
     }
 
-    // Named range path — cached
+    // Named range path: cached
     let events_str = if events { "1" } else { "0" };
     let patterns_str = if patterns { "1" } else { "0" };
     let cache_key = Cache::key(

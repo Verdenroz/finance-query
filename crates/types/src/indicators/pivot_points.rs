@@ -1,7 +1,7 @@
 //! Pivot Points indicator (Standard and Fibonacci variants).
 //!
 //! Pivot points are classic intraday/swing support-resistance levels derived
-//! from the *previous* bar's high/low/close and held for the current bar —
+//! from the *previous* bar's high/low/close and held for the current bar,
 //! the same convention floor traders have used since well before charting
 //! software existed.
 
@@ -49,7 +49,7 @@ fn validate(highs: &[f64], lows: &[f64], closes: &[f64]) -> Result<()> {
 
 /// Calculate classic (standard) pivot points.
 ///
-/// Each bar's levels are derived from the **previous** bar's high/low/close;
+/// Each bar's levels are derived from the previous bar's high/low/close;
 /// the first bar has no prior bar and is therefore `None`.
 ///
 /// # Formula

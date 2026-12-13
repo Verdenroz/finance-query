@@ -126,7 +126,7 @@ indicator_ref! {
 /// Chikou Span reference: the close from `lagging` bars ago.
 ///
 /// This is the price level the chikou span is compared against at decision
-/// time, not the plot-aligned span itself — that array is stored shifted
+/// time, not the plot-aligned span itself. That array is stored shifted
 /// forward for charting (slot `j` holds `close[j + lagging]`) and would leak
 /// future closes if read directly at the current bar.
 ///
@@ -186,25 +186,28 @@ mod tests {
     use crate::refs::{IndicatorRefExt, price};
     use crate::strategy::StrategyBuilder;
     use finance_query_types::Candle;
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     #[test]
     fn test_ichimoku_keys() {
         let ich = ichimoku();
         assert_eq!(
             ich.conversion_line().key(),
-            "ichimoku_conversion_9_26_52_26_26"
+            "ichimoku_conversion_line_9_26_52_26_26"
         );
-        assert_eq!(ich.base_line().key(), "ichimoku_base_9_26_52_26_26");
+        assert_eq!(ich.base_line().key(), "ichimoku_base_line_9_26_52_26_26");
         assert_eq!(
             ich.leading_span_a().key(),
-            "ichimoku_leading_a_9_26_52_26_26"
+            "ichimoku_leading_span_a_9_26_52_26_26"
         );
         assert_eq!(
             ich.leading_span_b().key(),
-            "ichimoku_leading_b_9_26_52_26_26"
+            "ichimoku_leading_span_b_9_26_52_26_26"
         );
-        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_9_26_52_26_26");
+        assert_eq!(
+            ich.lagging_span().key(),
+            "ichimoku_lagging_span_9_26_52_26_26"
+        );
     }
 
     fn flat_candles(closes: &[f64]) -> Vec<Candle> {
@@ -219,7 +222,7 @@ mod tests {
     fn test_lagging_ref_reads_close_from_lagging_bars_ago() {
         let closes: Vec<f64> = (0..30).map(|i| i as f64).collect();
         let candles = flat_candles(&closes);
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let lagging_ref = ichimoku_custom(9, 26, 52, 5, 26).lagging_span();
 
         let ctx_at = |index: usize| StrategyContext {

@@ -2,7 +2,7 @@
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route; FMP is currently the only provider. These are provider-side rollups
-//! over the whole analyst panel — distinct from the raw per-analyst grade
+//! over the whole analyst panel, distinct from the raw per-analyst grade
 //! actions in [`UpgradeDowngradeHistory`](super::super::corporate::UpgradeDowngradeHistory).
 
 use finance_query_derive::Init;
@@ -55,7 +55,7 @@ pub struct PriceTargetSummary {
     pub all_time_avg: Option<f64>,
 }
 
-/// Consensus rating rollup — the analyst panel's grade distribution plus the
+/// Consensus rating rollup: the analyst panel's grade distribution plus the
 /// provider's headline recommendation.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]

@@ -44,14 +44,14 @@ impl FuturesContract {
     }
 
     /// Fetch weekly CFTC Commitments of Traders positioning for this futures
-    /// contract — long/short/spread broken down by trader category
+    /// contract, long/short/spread broken down by trader category
     /// (commercial hedgers, swap dealers, managed money, other reportables,
     /// small traders).
     ///
     /// Routed through `Capability::FUTURES`; only `Provider::Cftc`
     /// serves it, so route `FUTURES` to include it. CFTC covers physical
     /// commodities only (agriculture, energy, metals) via the disaggregated
-    /// futures-only report — the symbol is either a recognised Yahoo-style
+    /// futures-only report. The symbol is either a recognised Yahoo-style
     /// continuous futures root (`"GC=F"`, `"CL=F"`, …) or a raw CFTC
     /// `cftc_contract_market_code` passed straight through.
     pub async fn commitments_of_traders(

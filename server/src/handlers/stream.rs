@@ -1,18 +1,18 @@
-//! WebSocket /v2/stream — real-time price streaming.
+//! WebSocket /v2/stream: real-time price streaming.
 //!
 //! # Protocol
 //!
-//! **Subscribe to symbols:**
+//! Subscribe to symbols:
 //! ```json
 //! {"subscribe": ["AAPL", "NVDA", "TSLA"]}
 //! ```
 //!
-//! **Unsubscribe from symbols:**
+//! Unsubscribe from symbols:
 //! ```json
 //! {"unsubscribe": ["AAPL"]}
 //! ```
 //!
-//! **Subscribe to threshold alerts instead of every tick:**
+//! Subscribe to threshold alerts instead of every tick:
 //! ```json
 //! {"alerts": [{"symbol": "AAPL", "condition": "crossesAbove", "value": 200.0}]}
 //! ```
@@ -22,10 +22,10 @@
 //! While a rule set is active the socket emits `AlertEvent` objects rather
 //! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
 //!
-//! **Errors** arrive as `{"error": "..."}`. A failure of the upstream feed
+//! Errors arrive as `{"error": "..."}`. A failure of the upstream feed
 //! is sent the same way, and the server then closes the connection.
 //!
-//! **Receive price updates:**
+//! Receive price updates:
 //! ```json
 //! {
 //!   "id": "AAPL",
@@ -300,7 +300,7 @@ async fn run_send_task(
 
 /// Send one tick (or the alerts it fired); `false` once the socket is gone.
 ///
-/// Raw ticks reuse the hub's shared JSON — alert payloads are per-client by
+/// Raw ticks reuse the hub's shared JSON. Alert payloads are per-client by
 /// nature, but rare enough that serializing them here costs nothing.
 async fn deliver(
     sender: &mut SplitSink<WebSocket, Message>,
@@ -394,7 +394,7 @@ async fn apply_alerts(
         }
     };
 
-    // Alert symbols need their own upstream subscription — a client may alert
+    // Alert symbols need their own upstream subscription. A client may alert
     // on a symbol it never asked for ticks on.
     let extra: Vec<String> = parsed
         .iter()

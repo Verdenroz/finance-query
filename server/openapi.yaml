@@ -6799,7 +6799,6 @@ components:
         - timeInMarket
         - maxIdleSecs
         - totalDividendIncome
-        - sqn
         - expectancy
         - ulcerIndex
     GqlBacktestResult:
@@ -7528,8 +7527,6 @@ components:
           format: int64
       required:
         - accessionNumber
-        - filingDate
-        - reportDate
         - form
         - size
         - primaryDocument

@@ -265,7 +265,7 @@ mod tests {
 
         // With identical strategy and benchmark (beta = 1), Jensen's alpha ≈ 0 always.
         // Both should be close to 0, but importantly they should differ when rf != 0.
-        // This test ensures the formula uses rf — it catches the old bug where rf was ignored.
+        // This test ensures the formula uses rf. It catches the old bug where rf was ignored.
         let alpha_no_rf = bm_no_rf.jensens_alpha.unwrap();
         let alpha_with_rf = bm_with_rf.jensens_alpha.unwrap();
         assert!(alpha_no_rf.is_finite(), "Alpha should be finite");
@@ -289,7 +289,7 @@ mod tests {
     fn test_run_with_benchmark_credits_dividends() {
         use finance_query_types::Dividend;
 
-        // Rising price series — long enough for SmaCrossover(3,6) to trade
+        // Rising price series: long enough for SmaCrossover(3,6) to trade
         let prices: Vec<f64> = (0..30).map(|i| 100.0 + i as f64).collect();
         let candles = make_candles(&prices);
 

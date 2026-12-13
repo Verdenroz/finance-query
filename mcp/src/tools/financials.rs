@@ -21,7 +21,7 @@ const FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS: &[(&str, &str)] =
     SHARED_FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS;
 
 /// Build the `, metrics: [...]` argument suffix, or empty when no metrics
-/// were requested — mirrors the leading comma needed because it's always
+/// were requested. Mirrors the leading comma needed because it's always
 /// spliced after an already-present `statement`/`frequency` argument.
 fn build_metrics_arg(metric_list: Option<&[String]>) -> String {
     match metric_list {

@@ -1,4 +1,4 @@
-//! `FUTURES` capability for CFTC — Commitments of Traders positioning.
+//! `FUTURES` capability for CFTC: Commitments of Traders positioning.
 //!
 //! CFTC publishes no price quotes, so this adapter only ever serves
 //! [`fetch_commitments_of_traders_response`]; the provider bridge reports
@@ -18,7 +18,7 @@ use super::models::CotRow;
 /// used elsewhere in this library (e.g. `providers.futures("GC=F")`).
 ///
 /// Anything not listed here is treated as a literal CFTC contract code
-/// already — the passthrough form, e.g. `providers.futures("067651")` for
+/// already (the passthrough form), e.g. `providers.futures("067651")` for
 /// NYMEX WTI directly, or any other code from CFTC's own market list.
 const CURATED_CODES: &[(&str, &str)] = &[
     ("GC=F", "088691"), // Gold - COMMODITY EXCHANGE INC.

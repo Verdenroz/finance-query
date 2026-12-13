@@ -152,8 +152,8 @@ where
 /// Emit a public stream handle over [`SourceStream`].
 ///
 /// The handles differ only in item type and in the noun their add/remove
-/// methods use, so everything else — the newtype, `resubscribe`, `close` and
-/// the `Stream` impl — is generated here instead of copied per file.
+/// methods use, so everything else (the newtype, `resubscribe`, `close` and
+/// the `Stream` impl) is generated here instead of copied per file.
 #[cfg(any(feature = "massive", feature = "fred"))]
 #[macro_export]
 #[doc(hidden)]
@@ -239,7 +239,7 @@ macro_rules! stream_builder {
 
             /// Set the base delay before the first reconnection attempt
             /// (default: 3s). Later attempts grow exponentially from this,
-            /// capped and jittered — see [`Self::max_reconnect_attempts`] to
+            /// capped and jittered. See [`Self::max_reconnect_attempts`] to
             /// also cap how many attempts are made.
             pub fn retry(mut self, delay: ::std::time::Duration) -> Self {
                 self.retry_delay = delay;

@@ -1,21 +1,21 @@
 //! Sequential model-based (Bayesian) parameter optimisation.
 //!
 //! [`BayesianSearch`] finds near-optimal strategy parameters in far fewer
-//! backtests than exhaustive [`GridSearch`] — typically 50–200 evaluations
-//! instead of thousands — by building a statistical surrogate model of the
+//! backtests than exhaustive [`GridSearch`], typically 50 to 200 evaluations
+//! instead of thousands, by building a statistical surrogate model of the
 //! objective and directing search toward promising, under-explored regions.
 //!
-//! # Algorithm (SAMBO — Sequential Adaptive Model-Based Optimisation)
+//! # Algorithm (SAMBO, Sequential Adaptive Model-Based Optimisation)
 //!
-//! 1. **Exploration phase** — Sample `initial_points` parameter sets using
+//! 1. Exploration phase: Sample `initial_points` parameter sets using
 //!    [Latin Hypercube Sampling] (LHS) to guarantee good initial coverage of
 //!    the search space.
-//! 2. **Sequential phase** — Fit a [Nadaraya-Watson kernel regression]
+//! 2. Sequential phase: Fit a [Nadaraya-Watson kernel regression]
 //!    surrogate to all `(params, score)` observations. Generate `N_CANDIDATES`
 //!    random candidates and score each with the [Upper Confidence Bound] (UCB)
 //!    acquisition function `a(x) = μ(x) + β·σ(x)`. Run the backtest for the
 //!    highest-scoring candidate, add the observation, and repeat.
-//! 3. **Convergence** — Stop when `max_evaluations` is reached.
+//! 3. Convergence: Stop when `max_evaluations` is reached.
 //!
 //! [Latin Hypercube Sampling]: https://en.wikipedia.org/wiki/Latin_hypercube_sampling
 //! [Nadaraya-Watson kernel regression]: https://en.wikipedia.org/wiki/Kernel_regression
@@ -98,7 +98,7 @@ const MIN_OBSERVATIONS_FOR_PARALLEL: usize = 120;
 ///
 /// # Overfitting Warning
 ///
-/// Results are **in-sample only**. Follow up with [`WalkForwardConfig`] or a
+/// Results are in-sample only. Follow up with [`WalkForwardConfig`] or a
 /// held-out test window to obtain an unbiased out-of-sample estimate.
 ///
 /// [`WalkForwardConfig`]: super::super::walk_forward::WalkForwardConfig
@@ -148,7 +148,7 @@ impl BayesianSearch {
         self
     }
 
-    /// UCB exploration–exploitation coefficient β (default: 2.0).
+    /// UCB exploration/exploitation coefficient β (default: 2.0).
     ///
     /// Higher values drive broader exploration of uncertain regions;
     /// lower values concentrate search near already-good parameter sets.
@@ -284,12 +284,12 @@ impl BayesianSearch {
 
         for _ in 0..max_eval.saturating_sub(n_init) {
             let norm_point = if observations.len() < 2 {
-                // Too few observations for a reliable surrogate — fall back to random.
+                // Too few observations for a reliable surrogate: fall back to random.
                 (0..d).map(|_| rng.next_f64_positive()).collect()
             } else {
                 let surrogate = Surrogate::fit(&observations, beta);
                 // Draw every candidate serially into one flat buffer so the RNG
-                // consumption order — and hence seeded reproducibility — is
+                // consumption order, and hence seeded reproducibility, is
                 // identical to a per-candidate sequential scan.
                 let mut candidates = vec![0.0_f64; N_CANDIDATES * d];
                 for xi in candidates.iter_mut() {
@@ -447,7 +447,7 @@ fn denormalize(
 /// Each dimension is divided into `n` equal strata; exactly one sample is drawn
 /// from each stratum per dimension. Stratum assignments are independently
 /// shuffled across dimensions, giving good marginal coverage with low
-/// inter-dimension correlation — significantly better than IID uniform sampling.
+/// inter-dimension correlation, significantly better than IID uniform sampling.
 fn latin_hypercube_sample(n: usize, d: usize, rng: &mut Xorshift64) -> Vec<Vec<f64>> {
     if n == 0 {
         return vec![];
@@ -487,7 +487,7 @@ fn latin_hypercube_sample(n: usize, d: usize, rng: &mut Xorshift64) -> Vec<Vec<f
 /// Given observed `(x, y)` pairs (unit-hypercube coords and metric scores),
 /// models the objective surface as a Gaussian-kernel-weighted average.
 ///
-/// **Why kernel regression?** It is dependency-free, numerically stable,
+/// Why kernel regression? It is dependency-free, numerically stable,
 /// non-parametric, and the mean/variance formulas are five lines of arithmetic.
 /// The trade-off vs. a Gaussian Process is that it does not provide a
 /// calibrated predictive distribution, but UCB acquisition works well in
@@ -523,7 +523,7 @@ impl<'a> Surrogate<'a> {
 
     /// Nadaraya-Watson mean and weighted standard deviation at `x`.
     ///
-    /// Returns `(0.0, 1.0)` — maximum uncertainty — when all observations are
+    /// Returns `(0.0, 1.0)` (maximum uncertainty) when all observations are
     /// too distant to contribute meaningful kernel weight.
     ///
     /// Uses Chan's single-pass online weighted mean+variance algorithm,
