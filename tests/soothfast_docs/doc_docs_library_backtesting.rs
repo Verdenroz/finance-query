@@ -754,8 +754,8 @@ fn doc_block_line_971() {
             println!("Strategy return:   {:.2}%", result.metrics.total_return * 100.0);
             println!("Benchmark return:  {:.2}%", bench.benchmark_return * 100.0);
             println!("Buy & hold return: {:.2}%", bench.buy_and_hold_return * 100.0);
-            println!("Alpha: {:.4}", bench.jensens_alpha);
-            println!("Beta:  {:.4}", bench.beta);
+            println!("Alpha: {:.4?}", bench.jensens_alpha);
+            println!("Beta:  {:.4?}", bench.beta);
             println!("Information Ratio: {:.4?}", bench.information_ratio);
         }
         Ok(())
