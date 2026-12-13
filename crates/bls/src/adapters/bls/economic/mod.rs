@@ -79,7 +79,7 @@ pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries
             }))
         })
         .collect();
-    observations.sort_by(|a, b| a.date.cmp(&b.date));
+    observations.sort_by_key(|o| o.date);
 
     init!(EconomicSeries {
         series_id: series_id.to_string(),

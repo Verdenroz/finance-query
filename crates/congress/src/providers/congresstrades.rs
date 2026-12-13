@@ -49,7 +49,7 @@ fn merge_sources(
     {
         return Err(e);
     }
-    trades.sort_by(|a, b| b.transaction_date.cmp(&a.transaction_date));
+    trades.sort_by_key(|t| std::cmp::Reverse(t.transaction_date));
     Ok(trades)
 }
 

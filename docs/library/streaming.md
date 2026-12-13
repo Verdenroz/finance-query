@@ -420,7 +420,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 |-------|------|-------------|
 | `symbol` | `String` | OCC contract symbol |
 | `underlying_symbol` | `String` | Underlying symbol |
-| `expiration` | `Option<i64>` | Expiration as a Unix timestamp in seconds |
+| `expiration` | `Option<NaiveDate>` | Expiration date |
 | `strike` | `Option<f64>` | Strike price |
 | `option_type` | `Option<OptionType>` | Call or put |
 | `bid` | `Option<f64>` | Best bid |

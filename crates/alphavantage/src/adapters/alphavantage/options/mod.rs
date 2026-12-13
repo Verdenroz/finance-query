@@ -2,6 +2,7 @@
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 
 use super::build_client;
 use super::models::*;
@@ -107,8 +108,8 @@ pub async fn fetch_options_response(
     let mut expiration_dates_set = std::collections::HashSet::new();
 
     for contract in chain.contracts {
-        let exp_ts = parse_av_date(&contract.expiration).unwrap_or(0);
-        expiration_dates_set.insert(exp_ts);
+        let expiration = parse_date(&contract.expiration);
+        expiration_dates_set.extend(expiration);
 
         let contract_data = init!(finance_query_base::models::options::OptionContract {
             contract_symbol: contract.contractid,
@@ -122,7 +123,7 @@ pub async fn fetch_options_response(
             bid: contract.bid,
             ask: contract.ask,
             contract_size: None,
-            expiration: Some(exp_ts),
+            expiration,
             last_trade_date: None,
             implied_volatility: contract.implied_volatility,
             in_the_money: None,
@@ -135,7 +136,7 @@ pub async fn fetch_options_response(
         }
     }
 
-    let mut expiration_dates: Vec<i64> = expiration_dates_set.into_iter().collect();
+    let mut expiration_dates: Vec<chrono::NaiveDate> = expiration_dates_set.into_iter().collect();
     expiration_dates.sort();
 
     Ok(finance_query_base::providers::build_options(
@@ -145,17 +146,6 @@ pub async fn fetch_options_response(
         calls,
         puts,
     ))
-}
-
-/// Parse an Alpha Vantage date string (YYYY-MM-DD) to a Unix timestamp.
-fn parse_av_date(date_str: &str) -> Option<i64> {
-    if date_str.is_empty() {
-        return None;
-    }
-    chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d")
-        .ok()
-        .and_then(|d| d.and_hms_opt(0, 0, 0))
-        .map(|dt| dt.and_utc().timestamp())
 }
 
 /// Convert a Unix timestamp to a YYYY-MM-DD date string.

@@ -50,7 +50,7 @@ fn dei_employee_counts(facts: &CompanyFacts, symbol: &str) -> Result<Vec<Employe
         .iter()
         .map(|unit| to_employee_count(unit, symbol, facts.cik, &facts.entity_name))
         .collect();
-    out.sort_by(|a, b| b.period_of_report.cmp(&a.period_of_report));
+    out.sort_by_key(|e| std::cmp::Reverse(e.period_of_report));
     Ok(out)
 }
 

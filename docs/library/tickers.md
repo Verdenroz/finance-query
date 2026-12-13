@@ -622,7 +622,7 @@ AAPL: 5 recommendations
 Fetch options chains for all symbols concurrently.
 
 ```rust capture-output
-use finance_query::{Ticker, Tickers};
+use finance_query::Tickers;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -644,8 +644,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Fetch for a specific expiration date
-    let nearest = Ticker::new("AAPL").await?.nearest_expiration().await?;
-    let response = tickers.options(nearest).await?;
+    let later = response
+        .options
+        .get("AAPL")
+        .and_then(|options| options.expiration_dates().get(1).copied());
+    let response = tickers.options(later).await?;
     println!("Fetched options for {} symbols", response.options.len());
     Ok(())
 }

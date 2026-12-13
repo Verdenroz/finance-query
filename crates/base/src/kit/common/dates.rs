@@ -141,6 +141,62 @@ pub mod epoch_day {
     }
 }
 
+/// [`epoch_day`] for an optional date.
+pub mod epoch_day_opt {
+    use chrono::NaiveDate;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the date as UTC-midnight epoch seconds, or null.
+    pub fn serialize<S: Serializer>(
+        date: &Option<NaiveDate>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_some(&date.map(super::midnight_epoch))
+    }
+
+    /// Reads epoch seconds as the UTC calendar day they fall on; null and `0` are `None`.
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<NaiveDate>, D::Error> {
+        let seconds = Option::<i64>::deserialize(deserializer)?;
+        seconds
+            .filter(|&seconds| seconds != 0)
+            .map(|seconds| {
+                super::epoch_day_of(seconds)
+                    .ok_or_else(|| serde::de::Error::custom("epoch seconds out of range"))
+            })
+            .transpose()
+    }
+}
+
+/// [`epoch_day`] for a list of dates.
+pub mod epoch_day_vec {
+    use chrono::NaiveDate;
+    use serde::{Deserialize, Deserializer, Serializer, ser::SerializeSeq};
+
+    /// Writes each date as UTC-midnight epoch seconds.
+    pub fn serialize<S: Serializer>(dates: &[NaiveDate], serializer: S) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(dates.len()))?;
+        for date in dates {
+            seq.serialize_element(&super::midnight_epoch(*date))?;
+        }
+        seq.end()
+    }
+
+    /// Reads epoch seconds as the UTC calendar days they fall on.
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<NaiveDate>, D::Error> {
+        Vec::<i64>::deserialize(deserializer)?
+            .into_iter()
+            .map(|seconds| {
+                super::epoch_day_of(seconds)
+                    .ok_or_else(|| serde::de::Error::custom("epoch seconds out of range"))
+            })
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

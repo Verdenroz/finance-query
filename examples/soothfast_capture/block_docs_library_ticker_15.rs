@@ -12,7 +12,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // expiration_dates() and strikes() are methods
     println!("Available expiration dates:");
     for exp in options.expiration_dates() {
-        println!("  {}", exp); // Unix timestamp (i64)
+        println!("  {}", exp); // NaiveDate
     }
 
     // calls() and puts() return a Contracts collection
@@ -37,7 +37,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get options for a specific expiration date
-    if let Some(date) = ticker.nearest_expiration().await? {
+    if let Some(&date) = options.expiration_dates().get(1) {
         let options_dated = ticker.options(Some(date)).await?;
         println!(
             "\nExpiration {}: {} calls, {} puts",

@@ -167,7 +167,7 @@ pub async fn fetch_employee_count_response(symbol: &str) -> Result<Vec<EmployeeC
         .into_iter()
         .map(|d| to_employee_count(d, symbol))
         .collect();
-    out.sort_by(|a, b| b.period_of_report.cmp(&a.period_of_report));
+    out.sort_by_key(|e| std::cmp::Reverse(e.period_of_report));
     Ok(out)
 }
 

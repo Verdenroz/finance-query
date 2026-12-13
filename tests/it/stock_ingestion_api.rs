@@ -190,7 +190,7 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .stock_bars_page(&request, None)
         .await
         .unwrap();
-    assert_eq!(page.items[0].timestamp_ms, 1577973600123);
+    assert_eq!(page.items[0].timestamp, 1577973600);
     assert_eq!(page.items[0].volume, 123.75);
     assert_eq!(page.items[0].transactions, None);
     assert_eq!(page.items.len(), 2);
@@ -205,7 +205,7 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .stock_bars_page(&request, Some(&restored))
         .await
         .unwrap();
-    assert_eq!(last.items[0].timestamp_ms, 1577973720123);
+    assert_eq!(last.items[0].timestamp, 1577973720);
     assert!(last.next.is_none());
 
     let aggs = |from: &str, to: &str| format!("/v2/aggs/ticker/AAPL/range/1/minute/{from}/{to}");

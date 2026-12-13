@@ -42,6 +42,7 @@ use chrono::{DateTime, Utc};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use crate::kit::common::dates::midnight_epoch;
 use crate::models::options::Options;
 use crate::models::quote::{CalendarEvents, DefaultKeyStatistics};
 
@@ -254,11 +255,13 @@ pub fn uncounted_monthly_expirations(options: &Options, window: (i64, i64)) -> V
     options
         .expiration_dates()
         .into_iter()
-        .filter(|&ts| {
-            ts >= window.0
+        .filter_map(|date| {
+            let ts = midnight_epoch(date);
+            (ts >= window.0
                 && ts <= window.1
                 && is_monthly_expiration(ts)
-                && !counts.contains_key(&ts)
+                && !counts.contains_key(&date))
+            .then_some(ts)
         })
         .collect()
 }
@@ -336,12 +339,12 @@ pub fn build_symbol_events(
     if let Some(opts) = options {
         let mut counts = opts.contract_counts();
         counts.extend(extra_chains.iter().flat_map(Options::contract_counts));
-        for ts in opts
-            .expiration_dates()
-            .into_iter()
-            .filter(|&ts| in_window(ts) && is_monthly_expiration(ts))
-        {
-            let contract_count = counts.get(&ts).copied();
+        for date in opts.expiration_dates() {
+            let ts = midnight_epoch(date);
+            if !(in_window(ts) && is_monthly_expiration(ts)) {
+                continue;
+            }
+            let contract_count = counts.get(&date).copied();
             events.push(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),

@@ -4,6 +4,7 @@
 //! many contracts per underlying, each with its own quote, open interest and
 //! greeks — a shape a single-symbol price tick cannot carry.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -49,9 +50,10 @@ pub struct OptionContractUpdate {
     pub symbol: String,
     /// Underlying symbol parsed from the contract (e.g. `"AAPL"`).
     pub underlying_symbol: String,
-    /// Expiration date as a Unix timestamp (seconds).
-    #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
-    pub expiration: Option<i64>,
+    /// Expiration date (serialized as UTC-midnight Unix seconds).
+    #[serde(default, with = "crate::kit::common::dates::epoch_day_opt")]
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    pub expiration: Option<NaiveDate>,
     /// Strike price.
     pub strike: Option<f64>,
     /// Call or put.

@@ -88,15 +88,15 @@ fn window(
 }
 
 /// FMP reports minute bars in New York local time.
-fn new_york_ms(local: NaiveDateTime) -> Option<i64> {
+fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
     New_York
         .from_local_datetime(&local)
         .earliest()
-        .map(|t| t.timestamp_millis())
+        .map(|t| t.timestamp())
 }
 
 fn bar(
-    timestamp_ms: i64,
+    timestamp: i64,
     open: Option<f64>,
     high: Option<f64>,
     low: Option<f64>,
@@ -115,7 +115,7 @@ fn bar(
         return Err(invalid_row("a bar with non-finite values"));
     }
     Ok(init!(StockBar {
-        timestamp_ms,
+        timestamp,
         open,
         high,
         low,
@@ -140,7 +140,7 @@ fn minute_bars(
                 .filter(|d| (first..=last).contains(&d.date()))
                 .ok_or_else(|| invalid_row("a minute outside the requested window"))?;
             let timestamp =
-                new_york_ms(local).ok_or_else(|| invalid_row("an invalid local time"))?;
+                new_york_seconds(local).ok_or_else(|| invalid_row("an invalid local time"))?;
             bar(
                 timestamp, row.open, row.high, row.low, row.close, row.volume,
             )
@@ -168,7 +168,8 @@ fn daily_bars(
             let midnight = day
                 .and_hms_opt(0, 0, 0)
                 .ok_or_else(|| invalid_row("an invalid day"))?;
-            let timestamp = new_york_ms(midnight).ok_or_else(|| invalid_row("an invalid day"))?;
+            let timestamp =
+                new_york_seconds(midnight).ok_or_else(|| invalid_row("an invalid day"))?;
             bar(
                 timestamp, row.open, row.high, row.low, row.close, row.volume,
             )
@@ -228,7 +229,7 @@ pub(crate) async fn fetch_stock_bars_page(
             .await?;
         daily_bars(rows, window.first, window.last)?
     };
-    items.sort_by_key(|b| b.timestamp_ms);
+    items.sort_by_key(|b| b.timestamp);
     if !ascending {
         items.reverse();
     }
@@ -320,7 +321,7 @@ mod tests {
             NaiveDateTime::parse_from_str("2025-06-02 09:30:00", "%Y-%m-%d %H:%M:%S").unwrap();
         let winter =
             NaiveDateTime::parse_from_str("2025-01-02 09:30:00", "%Y-%m-%d %H:%M:%S").unwrap();
-        assert_eq!(new_york_ms(summer), Some(1_748_871_000_000));
-        assert_eq!(new_york_ms(winter), Some(1_735_828_200_000));
+        assert_eq!(new_york_seconds(summer), Some(1_748_871_000));
+        assert_eq!(new_york_seconds(winter), Some(1_735_828_200));
     }
 }

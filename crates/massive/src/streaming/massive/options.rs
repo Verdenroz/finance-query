@@ -30,7 +30,7 @@ const SNAPSHOT_CONCURRENCY: usize = 8;
 #[derive(Clone, Debug, PartialEq)]
 struct ContractParts {
     underlying: String,
-    expiration: i64,
+    expiration: chrono::NaiveDate,
     option_type: OptionType,
     strike: f64,
 }
@@ -66,10 +66,7 @@ fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
     let year = 2000 + date[0..2].parse::<i32>().ok()?;
     let month = date[2..4].parse::<u32>().ok()?;
     let day = date[4..6].parse::<u32>().ok()?;
-    let expiration = chrono::NaiveDate::from_ymd_opt(year, month, day)?
-        .and_hms_opt(0, 0, 0)?
-        .and_utc()
-        .timestamp();
+    let expiration = chrono::NaiveDate::from_ymd_opt(year, month, day)?;
 
     Some(ContractParts {
         underlying: underlying.to_string(),
@@ -313,8 +310,10 @@ mod tests {
         assert_eq!(parts.underlying, "AAPL");
         assert_eq!(parts.option_type, OptionType::Call);
         assert!((parts.strike - 150.0).abs() < 1e-9);
-        // 2025-01-17T00:00:00Z
-        assert_eq!(parts.expiration, 1737072000);
+        assert_eq!(
+            parts.expiration,
+            chrono::NaiveDate::from_ymd_opt(2025, 1, 17).unwrap()
+        );
     }
 
     #[test]

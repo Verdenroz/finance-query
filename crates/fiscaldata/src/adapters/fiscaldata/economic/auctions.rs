@@ -231,7 +231,7 @@ fn newest_schedule(rows: &[FiscalRow]) -> Vec<UpcomingAuction> {
         .take_while(|row| text(row, DATE_FIELD).as_deref() == Some(newest.as_str()))
         .filter_map(to_upcoming)
         .collect();
-    upcoming.sort_by(|a, b| a.auction_date.cmp(&b.auction_date));
+    upcoming.sort_by_key(|a| a.auction_date);
     upcoming
 }
 

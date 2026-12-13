@@ -133,7 +133,7 @@ async fn fetch_fails_to_deliver_with(
         periods_found += 1;
     }
 
-    records.sort_by(|a, b| a.date.cmp(&b.date));
+    records.sort_by_key(|r| r.date);
     Ok(records)
 }
 

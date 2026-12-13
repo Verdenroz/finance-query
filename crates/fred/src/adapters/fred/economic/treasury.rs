@@ -94,7 +94,7 @@ fn parse_csv(text: &str, year: u32) -> Result<Vec<TreasuryYield>> {
         }));
     }
 
-    yields.sort_by(|a, b| a.date.cmp(&b.date));
+    yields.sort_by_key(|y| y.date);
     Ok(yields)
 }
 
