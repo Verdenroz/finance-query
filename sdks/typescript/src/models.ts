@@ -102,7 +102,7 @@ export interface GqlBacktestMetrics {
   sharpeRatio?: number;
   shortTrades: number;
   sortinoRatio?: number;
-  sqn: number;
+  sqn?: number;
   tailRatio?: number;
   timeInMarket: number;
   totalCommission: number;
