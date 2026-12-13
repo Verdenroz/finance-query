@@ -150,7 +150,7 @@ pub(crate) fn to_market_snapshot(dto: UnifiedSnapshotDTO) -> MarketSnapshot {
         name: dto.name,
         asset_class: parse_asset_class(dto.asset_type.as_deref()),
         market_state: parse_market_state(dto.market_status.as_deref()),
-        last_price: dto.last_trade.and_then(|t| t.price),
+        price: dto.last_trade.and_then(|t| t.price),
         bid: dto.last_quote.as_ref().and_then(|q| q.bid),
         ask: dto.last_quote.and_then(|q| q.ask),
         open: session.as_ref().and_then(|s| s.open),
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.asset_class, Some(AssetClass::Stocks));
         assert_eq!(out.market_state, Some(MarketState::Closed));
-        assert_eq!(out.last_price, Some(227.5));
+        assert_eq!(out.price, Some(227.5));
         assert_eq!(out.bid, Some(227.4));
         assert_eq!(out.ask, Some(227.6));
         assert_eq!(out.previous_close, Some(226.0));
@@ -246,7 +246,7 @@ mod tests {
         assert_eq!(out.symbol.as_deref(), Some("TSLAAPL"));
         assert_eq!(out.error.as_deref(), Some("NOT_FOUND"));
         assert_eq!(out.message.as_deref(), Some("Ticker not found."));
-        assert!(out.last_price.is_none());
+        assert!(out.price.is_none());
     }
 
     #[test]

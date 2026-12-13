@@ -74,7 +74,7 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 `CryptoQuote`:
 
 - `volume_24h`, `high_24h`, `low_24h` come from the rolling 24-hour half of Kraken's `[today, last 24 hours]` arrays, not today's figures.
-- `change_24h` and `change_percent_24h` are measured against today's opening price (00:00 UTC). Kraken publishes no price from exactly 24 hours ago, so early in the UTC day this is a shorter-window change than the field name suggests.
+- `change` and `change_percent` are measured against today's opening price (00:00 UTC). Kraken publishes no price from exactly 24 hours ago, so early in the UTC day this is a shorter-window change than a full 24 hours.
 - `market_cap` and `circulating_supply` are always `None`. An exchange sees its own trades and has no figure for how much of an asset exists; route `CRYPTO` to CoinGecko for supply-side figures.
 <!-- /soothfast:bind -->
 

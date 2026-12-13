@@ -22,8 +22,8 @@ fn crypto_quote_to_canonical(
         price: q.and_then(|q| q.price),
         market_cap: q.and_then(|q| q.market_cap),
         volume_24h: q.and_then(|q| q.volume),
-        change_24h: q.and_then(|q| q.change),
-        change_percent_24h: q.and_then(|q| q.changes_percentage),
+        change: q.and_then(|q| q.change),
+        change_percent: q.and_then(|q| q.changes_percentage),
         high_24h: q.and_then(|q| q.day_high),
         low_24h: q.and_then(|q| q.day_low),
         circulating_supply: None,
@@ -91,8 +91,8 @@ mod tests {
         assert_eq!(quote.price, Some(43200.0));
         assert_eq!(quote.market_cap, Some(845000000000.0));
         assert_eq!(quote.volume_24h, Some(28000000000.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        assert_eq!(quote.change_percent_24h, Some(2.85));
+        assert_eq!(quote.change, Some(1200.0));
+        assert_eq!(quote.change_percent, Some(2.85));
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
     }

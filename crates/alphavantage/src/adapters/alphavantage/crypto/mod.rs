@@ -117,7 +117,7 @@ pub async fn fetch_crypto_quote_response(
 /// Map a daily time series to the canonical [`CryptoQuote`](finance_query_base::models::crypto::CryptoQuote),
 /// deriving 24h change from the two most recent entries.
 fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::crypto::CryptoQuote {
-    let (price, change_24h, change_percent_24h, high_24h, low_24h, volume_24h) =
+    let (price, change, change_percent, high_24h, low_24h, volume_24h) =
         if series.entries.len() >= 2 {
             let latest = &series.entries[0];
             let prev = &series.entries[1];
@@ -156,8 +156,8 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
         price,
         market_cap: None,
         volume_24h,
-        change_24h,
-        change_percent_24h,
+        change,
+        change_percent,
         high_24h,
         low_24h,
         circulating_supply: None,
@@ -188,8 +188,8 @@ mod tests {
         assert_eq!(quote.id, "BTC");
         assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        let pct = quote.change_percent_24h.unwrap();
+        assert_eq!(quote.change, Some(1200.0));
+        let pct = quote.change_percent.unwrap();
         assert!((pct - (1200.0 / 42000.0 * 100.0)).abs() < 1e-9);
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
@@ -202,8 +202,8 @@ mod tests {
             {"timestamp": "2024-01-15", "open": 1.0, "high": 1.0, "low": 1.0, "close": 5.0, "volume": 1.0},
             {"timestamp": "2024-01-14", "open": 0.0, "high": 0.0, "low": 0.0, "close": 0.0, "volume": 1.0}
         ])));
-        assert_eq!(quote.change_24h, Some(5.0));
-        assert_eq!(quote.change_percent_24h, Some(0.0));
+        assert_eq!(quote.change, Some(5.0));
+        assert_eq!(quote.change_percent, Some(0.0));
     }
 
     #[test]
@@ -212,8 +212,8 @@ mod tests {
             {"timestamp": "2024-01-15", "open": 42500.0, "high": 43500.0, "low": 41800.0, "close": 43200.0, "volume": 12345.67}
         ])));
         assert_eq!(quote.price, Some(43200.0));
-        assert!(quote.change_24h.is_none());
-        assert!(quote.change_percent_24h.is_none());
+        assert!(quote.change.is_none());
+        assert!(quote.change_percent.is_none());
         assert_eq!(quote.volume_24h, Some(12345.67));
     }
 
@@ -222,7 +222,7 @@ mod tests {
         let quote = series_to_quote(series(serde_json::json!([])));
         assert_eq!(quote.id, "BTC");
         assert!(quote.price.is_none());
-        assert!(quote.change_24h.is_none());
+        assert!(quote.change.is_none());
         assert!(quote.volume_24h.is_none());
     }
 
@@ -284,7 +284,7 @@ mod tests {
         let quote = series_to_quote(series);
         assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
+        assert_eq!(quote.change, Some(1200.0));
         assert_eq!(quote.volume_24h, Some(12345.67));
     }
 }

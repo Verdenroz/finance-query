@@ -339,10 +339,17 @@ impl WireQuery {
             });
         }
         let query = Self::new::<EquityField>("intradaymarketcap", operands);
+        if size.is_some_and(|n| n > ScreenerQuery::<EquityField>::MAX_COUNT) {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                format!(
+                    "must be at most {}",
+                    ScreenerQuery::<EquityField>::MAX_COUNT
+                ),
+            ));
+        }
         Ok(Self {
-            size: size.map_or(query.size, |n| {
-                n.min(ScreenerQuery::<EquityField>::MAX_SIZE)
-            }),
+            size: size.unwrap_or(query.size),
             ..query
         })
     }
@@ -366,7 +373,7 @@ impl WireQuery {
             Some(other) => vec![operand(other)?],
         };
         Ok(Self {
-            size: query.get_size(),
+            size: query.get_count(),
             offset: query.get_offset(),
             sort_type: match query.get_sort_order() {
                 SortOrder::Ascending => "ASC",
@@ -585,7 +592,7 @@ mod tests {
     #[test]
     fn nested_query_serializes_to_yahoo_body() {
         let query = EquityScreenerQuery::new()
-            .size(10)
+            .count(10)
             .unwrap()
             .sort_by(EquityField::PeRatio, SortOrder::Ascending)
             .filter(EquityRegion.is(Region::UnitedStates))
@@ -689,8 +696,13 @@ mod tests {
     }
 
     #[test]
-    fn provider_page_size_is_capped_at_the_query_maximum() {
-        let query = WireQuery::equity([], [], Some(500)).unwrap();
+    fn provider_page_size_above_the_query_maximum_is_rejected() {
+        let err = WireQuery::equity([], [], Some(251)).unwrap_err();
+        assert!(matches!(
+            err,
+            FinanceError::InvalidParameter { ref param, .. } if param == "limit"
+        ));
+        let query = WireQuery::equity([], [], Some(250)).unwrap();
         assert_eq!(serde_json::to_value(query).unwrap()["size"], 250);
     }
 

@@ -11,10 +11,10 @@ fn doc_block_line_24() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Top 25 day gainers
-        let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)).await?;
+        let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?).await?;
 
         // Most actively traded stocks
-        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)).await?;
+        let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(50)?).await?;
         println!("Most actives returned: {}", actives.quotes.len());
 
         // Process results
@@ -37,7 +37,7 @@ fn doc_block_line_93() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = EquityScreenerQuery::new()
-            .size(25)?
+            .count(25)?
             .sort_by(EquityField::MarketCap, SortOrder::Descending)
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::AvgVolume3M.gt(500_000.0))
@@ -45,7 +45,7 @@ fn doc_block_line_93() {
             .filter(EquityField::PeRatio.between(10.0, 25.0))
             .columns([EquityField::ReturnOnEquity]);
 
-        let page = finance::custom_screener(query).await?;
+        let page = finance::custom_screener(&query).await?;
         for row in &page.rows {
             println!(
                 "{}: ROE {:?}",
@@ -53,7 +53,7 @@ fn doc_block_line_93() {
                 row.get(EquityField::ReturnOnEquity)
             );
         }
-        println!("{} matches in total", page.total);
+        println!("{:?} matches in total", page.total);
         Ok(())
     }
 }
@@ -67,10 +67,10 @@ fn doc_block_line_165() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut query = EquityScreenerQuery::new()
-            .size(100)?
+            .count(100)?
             .filter(EquityField::MarketCap.gt(1_000_000_000.0));
         loop {
-            let page = finance::custom_screener(query.clone()).await?;
+            let page = finance::custom_screener(&query).await?;
             println!("{} rows from offset {}", page.rows.len(), page.offset);
             match query.page_after(&page) {
                 Some(next) => query = next,
@@ -89,7 +89,7 @@ fn doc_block_line_187() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let page = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+        let page = finance::custom_screener(&EquityScreenerQuery::most_shorted()).await?;
         println!("{} rows", page.rows.len());
 
         let _ = EquityScreenerQuery::high_dividend();
@@ -107,12 +107,12 @@ fn doc_block_line_203() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let query = FundScreenerQuery::new()
-            .size(10)?
+            .count(10)?
             .sort_by(FundField::PerformanceRating, SortOrder::Descending)
             .filter(FundField::RiskRating.lte(3.0))
             .columns([FundField::PerformanceRating, FundField::RiskRating]);
 
-        let page = finance::custom_screener(query).await?;
+        let page = finance::custom_screener(&query).await?;
         for row in &page.rows {
             println!("{}: {:?}", row.quote().symbol, row.get(FundField::RiskRating));
         }

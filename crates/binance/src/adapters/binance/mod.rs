@@ -156,8 +156,8 @@ mod tests {
         assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.name, "Bitcoin");
         assert_eq!(quote.price, Some(63317.6));
-        assert_eq!(quote.change_24h, Some(487.6));
-        assert_eq!(quote.change_percent_24h, Some(0.776));
+        assert_eq!(quote.change, Some(487.6));
+        assert_eq!(quote.change_percent, Some(0.776));
         assert_eq!(quote.high_24h, Some(63796.33));
         assert_eq!(quote.low_24h, Some(62830.0));
         // Quote-asset volume, the figure comparable to other providers.

@@ -118,7 +118,7 @@ fn market_snapshot_columns() {
         "name:str",
         "asset_class:enum",
         "market_state:enum",
-        "last_price:f64",
+        "price:f64",
         "bid:f64",
         "ask:f64",
         "open:f64",

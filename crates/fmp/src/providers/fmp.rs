@@ -318,7 +318,7 @@ impl DiscoveryProvider for FmpProvider {
     async fn fetch_screener(
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
-    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
+    ) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
         crate::adapters::fmp::discovery::screener::fetch_screener_response(filters).await
     }
 
