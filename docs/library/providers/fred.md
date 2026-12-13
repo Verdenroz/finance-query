@@ -115,7 +115,7 @@ Common FRED series IDs:
 
 `MacroObservation` fields:
 
-- `date: String`: date as `YYYY-MM-DD`
+- `date: NaiveDate`: observation date
 - `value: Option<f64>`: `None` when FRED reports a missing value
 
 <!-- /soothfast:bind -->

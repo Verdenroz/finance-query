@@ -464,7 +464,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Field | Type | Description |
 |-------|------|-------------|
 | `series_id` | `String` | Series identifier (e.g., `"FEDFUNDS"`) |
-| `date` | `String` | Observation date as `YYYY-MM-DD` |
+| `date` | `NaiveDate` | Observation date |
 | `value` | `Option<f64>` | Newly published value, or `None` when the source reports a gap |
 | `previous_value` | `Option<f64>` | Value this release replaced |
 | `revision` | `bool` | `true` when the same observation date was re-published with a new value |
