@@ -34,8 +34,8 @@ impl finance_query::ChartProvider for Paged {
         cursor: Option<&PageCursor>,
     ) -> finance_query::Result<ProviderPage<StockBar>> {
         assert_eq!(request.symbol(), "ACME");
-        assert_eq!(request.from(), "2020-01-02");
-        assert_eq!(request.to(), "2020-01-03");
+        assert_eq!(request.from(), crate::day("2020-01-02"));
+        assert_eq!(request.to(), crate::day("2020-01-03"));
         assert_eq!(request.interval(), Interval::OneDay);
         assert_eq!(request.adjustment(), PriceAdjustment::Unadjusted);
         assert_eq!(request.get_sort(), SortOrder::Ascending);
@@ -66,7 +66,7 @@ impl finance_query::DiscoveryProvider for Paged {
         request: &StockListingRequest,
         _: Option<&PageCursor>,
     ) -> finance_query::Result<ProviderPage<StockListing>> {
-        assert_eq!(request.as_of(), "2020-01-02");
+        assert_eq!(request.as_of(), crate::day("2020-01-02"));
         assert!(!request.active());
         assert_eq!(request.get_stock_type(), Some("CS"));
         assert_eq!(request.get_locale(), "us");
@@ -155,8 +155,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
     let providers = providers().await;
     let request = StockBarsRequest::new(
         "ACME",
-        "2020-01-02",
-        "2020-01-03",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-03"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -184,8 +184,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
 
     let other = StockBarsRequest::new(
         "OTHER",
-        "2020-01-02",
-        "2020-01-03",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-03"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -204,9 +204,7 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
 #[tokio::test]
 async fn a_custom_adapter_serves_listings_ticker_changes_and_stock_types() {
     let discovery = providers().await.discovery();
-    let request = StockListingRequest::new("2020-01-02", false)
-        .unwrap()
-        .stock_type("CS");
+    let request = StockListingRequest::new(crate::day("2020-01-02"), false).stock_type("CS");
 
     let listings = discovery.stock_listings_page(&request, None).await.unwrap();
     assert_eq!(listings.items[0].symbol, "OLD");
@@ -232,7 +230,7 @@ async fn a_page_labelled_as_another_provider_cannot_redirect_its_continuation() 
         .await
         .expect("builds")
         .discovery();
-    let request = StockListingRequest::new("2020-01-02", false).unwrap();
+    let request = StockListingRequest::new(crate::day("2020-01-02"), false);
 
     assert!(discovery.stock_listings_page(&request, None).await.is_err());
 }

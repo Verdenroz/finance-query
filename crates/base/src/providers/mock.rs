@@ -145,7 +145,7 @@ impl CorporateProvider for CountingProvider {
 
 #[async_trait::async_trait]
 impl OptionsProvider for CountingProvider {
-    async fn fetch_options(&self, _: &str, _: Option<i64>) -> Result<Options> {
+    async fn fetch_options(&self, _: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         Ok(Options {
             underlying_symbol: None,

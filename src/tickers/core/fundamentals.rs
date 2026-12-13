@@ -8,6 +8,7 @@ use crate::models::corporate::news::News;
 use crate::providers::Capability;
 use crate::providers::recommendation_from_similar;
 use crate::tickers::macros::batch_fetch_cached;
+use chrono::NaiveDate;
 use futures::stream::StreamExt;
 
 impl Tickers {
@@ -176,7 +177,7 @@ impl Tickers {
     ///
     /// # Arguments
     ///
-    /// * `date` - Optional expiration date (Unix timestamp). If None, fetches nearest expiration.
+    /// * `date` - Optional expiration date. If None, fetches nearest expiration.
     ///
     /// # Example
     ///
@@ -193,7 +194,7 @@ impl Tickers {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn options(&self, date: Option<i64>) -> Result<BatchOptionsResponse> {
+    pub async fn options(&self, date: Option<NaiveDate>) -> Result<BatchOptionsResponse> {
         batch_fetch_cached!(self;
             cache: options_cache,
             guard: map(options_fetch, date),

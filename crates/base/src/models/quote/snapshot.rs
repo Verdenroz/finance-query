@@ -80,7 +80,7 @@ pub struct MarketSnapshot {
     /// Trading session that market is in.
     pub market_state: Option<MarketState>,
     /// Most recent trade price.
-    pub last_price: Option<f64>,
+    pub price: Option<f64>,
     /// Best bid.
     pub bid: Option<f64>,
     /// Best ask.

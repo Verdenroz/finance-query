@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use chrono::NaiveDate;
 
 use super::{ServiceError, ServiceResult};
 
@@ -45,16 +46,16 @@ pub async fn search_edgar(
     cache: &Cache,
     query: &str,
     forms: Option<&str>,
-    start_date: Option<&str>,
-    end_date: Option<&str>,
+    start_date: Option<NaiveDate>,
+    end_date: Option<NaiveDate>,
     from: Option<usize>,
     size: Option<usize>,
 ) -> ServiceResult {
     let cache_parts = [
         query.to_string(),
         forms.unwrap_or_default().to_string(),
-        start_date.unwrap_or_default().to_string(),
-        end_date.unwrap_or_default().to_string(),
+        start_date.map(|d| d.to_string()).unwrap_or_default(),
+        end_date.map(|d| d.to_string()).unwrap_or_default(),
         from.map(|f| f.to_string()).unwrap_or_default(),
         size.map(|s| s.to_string()).unwrap_or_default(),
     ];
@@ -64,8 +65,6 @@ pub async fn search_edgar(
     );
     let query = query.to_string();
     let forms = forms.map(|s| s.to_string());
-    let start_date = start_date.map(|s| s.to_string());
-    let end_date = end_date.map(|s| s.to_string());
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {

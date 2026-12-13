@@ -30,7 +30,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get EPS from DefaultKeyStatistics (not FinancialData)
-    if let Some(stats) = ticker.key_stats().await? {
+    if let Some(stats) = ticker.default_key_statistics().await? {
         let eps = stats
             .trailing_eps
             .as_ref()

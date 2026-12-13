@@ -12,7 +12,7 @@ const ROLLING_24H: usize = 1;
 
 /// Map a Kraken ticker onto the canonical [`CryptoQuote`].
 ///
-/// `change_24h` is measured against **today's opening price** (00:00 UTC), not
+/// `change` is measured against **today's opening price** (00:00 UTC), not
 /// a price from exactly 24 hours ago: Kraken publishes the former and not the
 /// latter. Early in the UTC day the figure is therefore a short-window change.
 pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> CryptoQuote {
@@ -37,8 +37,8 @@ pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> Cr
         // An exchange knows what trades on it, not how much of an asset exists.
         market_cap: None,
         volume_24h: KrakenTicker::at(&ticker.v, ROLLING_24H),
-        change_24h: change,
-        change_percent_24h: change_percent,
+        change,
+        change_percent,
         high_24h: KrakenTicker::at(&ticker.h, ROLLING_24H),
         low_24h: KrakenTicker::at(&ticker.l, ROLLING_24H),
         circulating_supply: None,

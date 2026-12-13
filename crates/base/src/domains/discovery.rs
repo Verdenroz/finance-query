@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use crate::error::Result;
 use crate::models::discovery::reference::{
     ExchangeInfo, ScreenCriteria, ScreenResults, SymbolDetails, SymbolMatch,
@@ -123,9 +125,8 @@ impl Discovery {
             .await
     }
 
-    /// Fetch details as of YYYY-MM-DD, independently of undated detail cache entries.
-    pub async fn details_at(&self, symbol: &str, date: &str) -> Result<SymbolDetails> {
-        crate::providers::stock_listing::date(date)?;
+    /// Fetch details as of `date`, independently of undated detail cache entries.
+    pub async fn details_at(&self, symbol: &str, date: NaiveDate) -> Result<SymbolDetails> {
         let key = serde_json::to_string(&("details_at", symbol, date))?;
         self.details_cache
             .get_or_try(key, || async {

@@ -14,20 +14,24 @@
 /// Kelly Criterion: optimal fraction of capital to risk, given a win rate and
 /// average win/loss magnitudes (in percent).
 ///
-/// `W - (1 - W) / R` where `R = avg_win_pct / abs(avg_loss_pct)`.
+/// `W - (1 - W) / R` where `R = avg_win_percent / abs(avg_loss_percent)`.
 ///
 /// `None` when unbounded: no losses and positive wins. `Some(0.0)` for other
 /// degenerate inputs (no wins, or a zero win rate).
 #[doc(hidden)]
-pub fn kelly_criterion(win_rate: f64, avg_win_pct: f64, avg_loss_pct: f64) -> Option<f64> {
-    let abs_loss = avg_loss_pct.abs();
+pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f64) -> Option<f64> {
+    let abs_loss = avg_loss_percent.abs();
     if abs_loss == 0.0 {
-        return if avg_win_pct > 0.0 { None } else { Some(0.0) };
+        return if avg_win_percent > 0.0 {
+            None
+        } else {
+            Some(0.0)
+        };
     }
-    if avg_win_pct == 0.0 {
+    if avg_win_percent == 0.0 {
         return Some(0.0);
     }
-    let r = avg_win_pct / abs_loss;
+    let r = avg_win_percent / abs_loss;
     Some(win_rate - (1.0 - win_rate) / r)
 }
 

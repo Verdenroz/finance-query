@@ -323,7 +323,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For quote sub-modules (like `financial_data()` or `key_stats()`), the return type is still the Both format, so use `.raw` to access the numeric values.
+For quote sub-modules (like `financial_data()` or `default_key_statistics()`), the return type is still the Both format, so use `.raw` to access the numeric values.
 
 ## Provider configuration
 

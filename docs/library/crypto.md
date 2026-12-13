@@ -65,6 +65,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `CoinQuote` is returned by both `coingecko::coins` and `coingecko::coin`.
 
+`CoinQuote` names the 24 hour change `change_percent_24h`, while `CryptoQuote` (returned by the routed `Providers::crypto()` handle) names its 24 hour change fields `change` and `change_percent`.
+
 <!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
 | Field | Type | Description |
@@ -192,8 +194,8 @@ let quote = init!(CryptoQuote {
     price: Some(67234.50),
     market_cap: Some(1_325_000_000_000.0),
     volume_24h: Some(28_400_000_000.0),
-    change_24h: Some(1540.20),
-    change_percent_24h: Some(2.35),
+    change: Some(1540.20),
+    change_percent: Some(2.35),
     high_24h: Some(67800.0),
     low_24h: Some(65500.0),
     circulating_supply: Some(19_700_000.0),
