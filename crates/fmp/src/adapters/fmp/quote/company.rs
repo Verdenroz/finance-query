@@ -222,8 +222,8 @@ pub(crate) async fn fetch_delisted_stocks_page(
 }
 
 pub(crate) async fn fetch_delisted_stocks_page_at(
-    limit: u32,
     page: u32,
+    limit: u32,
 ) -> Result<Vec<SymbolMatch>> {
     check_delisted_page(page, limit)?;
     let client = crate::adapters::fmp::build_client()?;

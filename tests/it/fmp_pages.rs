@@ -82,18 +82,18 @@ async fn numbered_delisted_pages_are_independent_and_validate_bounds() {
     let client = client(&server).await;
     let discovery = client.discovery();
     let (later, earlier) = tokio::join!(
-        discovery.delisted_stocks_page_at(100, 2),
-        discovery.delisted_stocks_page_at(100, 0)
+        discovery.delisted_stocks_page_at(2, 100),
+        discovery.delisted_stocks_page_at(0, 100)
     );
     let later = later.unwrap();
     assert_eq!(later[0].symbol, "OLD");
     assert_eq!(later[0].ipo_date.as_deref(), Some("1980-12-12"));
     assert_eq!(later[0].delisted_date.as_deref(), Some("2003-01-02"));
     assert!(earlier.unwrap().is_empty());
-    for (limit, page) in [(100, 10000), (0, 0), (101, 0)] {
+    for (page, limit) in [(10000, 100), (0, 0), (0, 101)] {
         assert!(
             discovery
-                .delisted_stocks_page_at(limit, page)
+                .delisted_stocks_page_at(page, limit)
                 .await
                 .is_err()
         );
