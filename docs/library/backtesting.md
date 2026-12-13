@@ -677,9 +677,12 @@ Add to or partially exit an existing position:
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let add_to_position    = Signal::scale_in(0.25, ts, px);   // add 25% of position size
-let reduce_position    = Signal::scale_out(0.50, ts, px);  // exit 50% of position
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let add_to_position = Signal::scale_in(0.25, ts, px)?;   // add 25% of position size
+    let reduce_position = Signal::scale_out(0.50, ts, px)?;  // exit 50% of position
+    Ok(())
+}
 ```
 
 ### Signal tags
@@ -708,10 +711,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     let ensemble = EnsembleStrategy::new("Ensemble")
-        .add(SmaCrossover::new(10, 50), 0.6)
-        .add(RsiReversal::new(14), 0.4)
-        .mode(EnsembleMode::WeightedMajority)
-        .build();
+        .add(SmaCrossover::new(10, 50), 0.6)?
+        .add(RsiReversal::new(14), 0.4)?
+        .mode(EnsembleMode::WeightedMajority);
 
     let result = ticker.backtest(ensemble, Interval::OneDay, TimeRange::OneYear, None).await?;
     Ok(())

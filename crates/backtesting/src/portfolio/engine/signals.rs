@@ -214,7 +214,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
                                     signal.clone(),
                                 )
                             } else {
-                                state.position.as_mut().unwrap().partial_close(
+                                state.position.as_mut().unwrap().close_fraction(
                                     fraction,
                                     fill_candle.timestamp,
                                     exit_price,

@@ -9,11 +9,11 @@
 //! use finance_query::backtesting::{EnsembleStrategy, EnsembleMode, SmaCrossover, RsiReversal, MacdSignal};
 //!
 //! let strategy = EnsembleStrategy::new("Multi-Signal")
-//!     .add(SmaCrossover::new(10, 50), 1.0)
-//!     .add(RsiReversal::default(), 0.5)
-//!     .add(MacdSignal::default(), 1.0)
-//!     .mode(EnsembleMode::WeightedMajority)
-//!     .build();
+//!     .add(SmaCrossover::new(10, 50), 1.0)?
+//!     .add(RsiReversal::default(), 0.5)?
+//!     .add(MacdSignal::default(), 1.0)?
+//!     .mode(EnsembleMode::WeightedMajority);
+//! # Ok::<(), finance_query::backtesting::BacktestError>(())
 //! ```
 
 use std::collections::HashSet;
@@ -22,6 +22,7 @@ use finance_query_types::indicators::Indicator;
 
 use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
 use crate::condition::{HtfIndicatorSpec, dedup_indicators};
+use crate::error::{BacktestError, Result};
 use crate::indicator::CustomSeries;
 use crate::signal::{SignalDirection, SignalStrength};
 
@@ -79,8 +80,7 @@ pub enum EnsembleMode {
 
 /// A strategy that aggregates signals from multiple sub-strategies.
 ///
-/// Build with the fluent builder methods [`add`](Self::add), [`mode`](Self::mode),
-/// then finalise with [`build`](Self::build).
+/// Build with the fluent builder methods [`add`](Self::add) and [`mode`](Self::mode).
 ///
 /// All six [`SignalDirection`](crate::SignalDirection) variants are
 /// fully supported. In [`EnsembleMode::WeightedMajority`], `ScaleIn` and `ScaleOut`
@@ -108,21 +108,24 @@ impl EnsembleStrategy {
     /// Add a sub-strategy with the given weight.
     ///
     /// Weight is only meaningful for [`EnsembleMode::WeightedMajority`]; other
-    /// modes ignore it. Negative weights are treated as zero.
-    pub fn add<S: Strategy + 'static>(mut self, strategy: S, weight: f64) -> Self {
-        self.strategies.push((Box::new(strategy), weight.max(0.0)));
-        self
+    /// modes ignore it.
+    ///
+    /// # Errors
+    /// Returns an error if `weight` is negative or not finite.
+    pub fn add<S: Strategy + 'static>(mut self, strategy: S, weight: f64) -> Result<Self> {
+        if !weight.is_finite() || weight < 0.0 {
+            return Err(BacktestError::invalid_param(
+                "weight",
+                "must be a non-negative finite number",
+            ));
+        }
+        self.strategies.push((Box::new(strategy), weight));
+        Ok(self)
     }
 
     /// Set the voting mode.
     pub fn mode(mut self, mode: EnsembleMode) -> Self {
         self.mode = mode;
-        self
-    }
-
-    /// Finalise the ensemble. Returns `self` (all configuration happens in the
-    /// builder methods).
-    pub fn build(self) -> Self {
         self
     }
 
@@ -439,6 +442,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn add_rejects_negative_and_non_finite_weights() {
+        for weight in [-1.0, f64::NAN, f64::INFINITY] {
+            let strategy = FixedStrategy {
+                direction: SignalDirection::Long,
+                strength: 1.0,
+            };
+            assert!(EnsembleStrategy::new("t").add(strategy, weight).is_err());
+        }
+    }
+
     // A strategy that always emits the given direction
     struct FixedStrategy {
         direction: SignalDirection,
@@ -470,12 +484,12 @@ mod tests {
                     s
                 }
                 SignalDirection::ScaleIn => {
-                    let mut s = Signal::scale_in(0.1, ctx.timestamp(), ctx.close());
+                    let mut s = Signal::scale_in(0.1, ctx.timestamp(), ctx.close()).unwrap();
                     s.strength = SignalStrength::clamped(self.strength);
                     s
                 }
                 SignalDirection::ScaleOut => {
-                    let mut s = Signal::scale_out(0.5, ctx.timestamp(), ctx.close());
+                    let mut s = Signal::scale_out(0.5, ctx.timestamp(), ctx.close()).unwrap();
                     s.strength = SignalStrength::clamped(self.strength);
                     s
                 }
@@ -522,6 +536,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Long,
@@ -529,6 +544,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Short,
@@ -536,8 +552,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::AnySignal)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::AnySignal);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Long);
@@ -557,6 +573,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Long,
@@ -564,8 +581,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::Unanimous)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::Unanimous);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Long);
@@ -586,6 +603,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Short,
@@ -593,8 +611,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::Unanimous)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::Unanimous);
 
         let signal = ensemble.on_candle(&ctx);
         assert!(signal.is_hold());
@@ -614,6 +632,7 @@ mod tests {
                 },
                 2.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Short,
@@ -621,8 +640,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Long);
@@ -644,6 +663,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Short,
@@ -651,8 +671,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert!(signal.is_hold());
@@ -672,6 +692,7 @@ mod tests {
                 },
                 1.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Short,
@@ -679,8 +700,8 @@ mod tests {
                 },
                 1.0,
             )
-            .mode(EnsembleMode::StrongestSignal)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::StrongestSignal);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Short);
@@ -693,7 +714,7 @@ mod tests {
         let ind = empty_indicators();
         let ctx = make_ctx(&c, &ind);
 
-        let ensemble = EnsembleStrategy::new("empty").build();
+        let ensemble = EnsembleStrategy::new("empty");
         assert!(ensemble.on_candle(&ctx).is_hold());
     }
 
@@ -717,9 +738,11 @@ mod tests {
 
         let ensemble = EnsembleStrategy::new("test")
             .add(WarmupStrategy(10), 1.0)
+            .unwrap()
             .add(WarmupStrategy(25), 1.0)
+            .unwrap()
             .add(WarmupStrategy(5), 1.0)
-            .build();
+            .unwrap();
 
         assert_eq!(ensemble.warmup_period(), 25);
     }
@@ -741,6 +764,7 @@ mod tests {
                 },
                 2.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::Exit,
@@ -748,8 +772,8 @@ mod tests {
                 },
                 3.0,
             )
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Long);
@@ -783,6 +807,7 @@ mod tests {
                 },
                 2.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::ScaleIn,
@@ -790,8 +815,8 @@ mod tests {
                 },
                 3.0,
             )
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::ScaleIn);
@@ -832,15 +857,16 @@ mod tests {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                Signal::scale_out(self.fraction, ctx.timestamp(), ctx.close())
+                Signal::scale_out(self.fraction, ctx.timestamp(), ctx.close()).unwrap()
             }
         }
 
         let ensemble = EnsembleStrategy::new("test")
             .add(ScaleOutStrategy { fraction: 0.10 }, 1.0)
+            .unwrap()
             .add(ScaleOutStrategy { fraction: 0.50 }, 1.0)
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::ScaleOut);
@@ -863,6 +889,7 @@ mod tests {
                 },
                 2.0,
             )
+            .unwrap()
             .add(
                 FixedStrategy {
                     direction: SignalDirection::ScaleIn,
@@ -870,8 +897,8 @@ mod tests {
                 },
                 3.0,
             )
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .unwrap()
+            .mode(EnsembleMode::WeightedMajority);
 
         let signal = ensemble.on_candle(&ctx);
         assert_eq!(signal.direction, SignalDirection::Long);
@@ -900,11 +927,12 @@ mod tests {
                 IndStrategy(vec![Indicator::sma(10), Indicator::sma(20)]),
                 1.0,
             )
+            .unwrap()
             .add(
                 IndStrategy(vec![Indicator::sma(20), Indicator::rsi(14)]),
                 1.0,
             )
-            .build();
+            .unwrap();
 
         let indicators = ensemble.required_indicators();
         assert_eq!(
@@ -919,8 +947,9 @@ mod tests {
 
         let ensemble = EnsembleStrategy::new("test")
             .add(MacdSignal::new(12, 26, 9), 1.0)
+            .unwrap()
             .add(MacdSignal::new(5, 35, 5), 1.0)
-            .build();
+            .unwrap();
 
         let indicators = ensemble.required_indicators();
         assert_eq!(

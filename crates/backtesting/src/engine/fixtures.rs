@@ -207,7 +207,7 @@ impl Strategy for EnterScaleInExit {
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         match ctx.index {
             0 => Signal::long(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()).unwrap(),
             2 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
             _ => Signal::hold(),
         }
@@ -230,7 +230,7 @@ impl Strategy for EnterShortScaleIn {
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         match ctx.index {
             0 => Signal::short(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()).unwrap(),
             _ => Signal::hold(),
         }
     }
@@ -252,7 +252,9 @@ impl Strategy for EnterScaleOutExit {
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
         match ctx.index {
             0 => Signal::long(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_out(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => {
+                Signal::scale_out(0.5, ctx.timestamp(), ctx.close()).unwrap()
+            }
             2 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
             _ => Signal::hold(),
         }

@@ -198,8 +198,9 @@ fn ensemble_forwards_htf_requirements_and_custom_series() {
         .build();
     let ensemble = EnsembleStrategy::new("mix")
         .add(htf_leg, 1.0)
+        .unwrap()
         .add(SmoothStrategy { period: 4 }, 1.0)
-        .build();
+        .unwrap();
 
     let htf_keys: Vec<String> = ensemble
         .htf_requirements()
