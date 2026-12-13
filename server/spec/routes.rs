@@ -282,6 +282,8 @@ fn route_analysis_get_earnings_surprises() {}
 
 /// Get earnings call transcript
 ///
+/// Provider-routed. Returns whole-call text, the same type as the Yahoo-pinned `/v2/transcripts/{symbol}`.
+///
 /// Implements `handlers::analysis::get_earnings_transcript`.
 #[soothfast::route(
     spec = "openapi.yaml",
@@ -1181,6 +1183,8 @@ fn route_events_get_splits() {}
 
 /// Get earnings transcript
 ///
+/// Yahoo-pinned. Returns whole-call text; per-paragraph speaker attribution is available through GraphQL and MCP. `/v2/earnings-transcript/{symbol}` returns the same type through the routed provider.
+///
 /// Implements `handlers::transcripts::get_transcript`.
 #[soothfast::route(
     spec = "openapi.yaml",
@@ -1193,6 +1197,8 @@ fn route_events_get_splits() {}
 fn route_transcripts_get_transcript() {}
 
 /// Get all earnings transcripts
+///
+/// Yahoo-pinned. Returns whole-call text for each call.
 ///
 /// Implements `handlers::transcripts::get_transcripts`.
 #[soothfast::route(

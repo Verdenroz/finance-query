@@ -736,7 +736,7 @@ fn route_mcp_get_edgar_submissions() {}
 )]
 fn route_mcp_get_edgar_search() {}
 
-/// Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker, timestamp, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.
+/// Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker name, role, company, start, end, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.
 ///
 /// Implements `tools::FinanceTools::get_transcripts`.
 #[soothfast::route(

@@ -16,7 +16,10 @@ use super::gql_bridge::{build_rest_selection, execute_gql_rest};
 
 /// GET /v2/transcripts/{symbol}
 ///
-/// Returns earnings transcript for a symbol.
+/// Returns the Yahoo earnings transcript for a symbol as whole-call text.
+/// Per-paragraph speaker attribution is available through GraphQL and MCP.
+/// `/v2/earnings-transcript/{symbol}` returns the same type through the
+/// routed corporate provider.
 /// Query params:
 /// - `quarter` (optional): Fiscal quarter (Q1, Q2, Q3, Q4). Defaults to latest.
 /// - `year` (optional): Fiscal year. Defaults to latest.
@@ -65,7 +68,7 @@ pub(crate) async fn get_transcript(
 
 /// GET /v2/transcripts/{symbol}/all
 ///
-/// Returns all earnings transcripts for a symbol.
+/// Returns all Yahoo earnings transcripts for a symbol as whole-call text.
 /// Query params:
 /// - `limit` (optional): Maximum number of transcripts to return.
 pub(crate) async fn get_transcripts(
