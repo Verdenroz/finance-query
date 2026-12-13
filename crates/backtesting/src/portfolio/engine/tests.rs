@@ -315,7 +315,7 @@ fn symbols_keep_input_order() {
 
 #[test]
 fn test_max_total_positions_respected() {
-    // Two strongly trending symbols; with max_positions=1 only one should trade
+    // Two strongly trending symbols; with max_total_positions=1 only one should trade
     let prices = trending_prices(100, 100.0, 1.0);
     let symbol_data = vec![
         SymbolData::new("A", make_candles(&prices)),

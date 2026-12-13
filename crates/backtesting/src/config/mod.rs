@@ -51,9 +51,6 @@ pub struct BacktestConfig {
     /// Position sizing: fraction of equity per trade (0.0 - 1.0)
     pub position_size_fraction: f64,
 
-    /// Maximum number of concurrent positions (None = unlimited)
-    pub max_positions: Option<usize>,
-
     /// Allow short selling
     pub allow_short: bool,
 
@@ -215,7 +212,6 @@ impl Default for BacktestConfig {
             commission_rate: 0.001,      // 0.1% per trade
             slippage_rate: 0.001,        // 0.1% slippage
             position_size_fraction: 1.0, // Use 100% of available capital
-            max_positions: Some(1),      // Single position at a time
             allow_short: false,
             min_signal_strength: 0.0,
             stop_loss_rate: None,

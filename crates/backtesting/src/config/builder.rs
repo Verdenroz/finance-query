@@ -41,18 +41,6 @@ impl BacktestConfigBuilder {
         self
     }
 
-    /// Set maximum concurrent positions
-    pub fn max_positions(mut self, max: usize) -> Self {
-        self.config.max_positions = Some(max);
-        self
-    }
-
-    /// Allow unlimited concurrent positions
-    pub fn unlimited_positions(mut self) -> Self {
-        self.config.max_positions = None;
-        self
-    }
-
     /// Allow or disallow short selling
     pub fn allow_short(mut self, allow: bool) -> Self {
         self.config.allow_short = allow;

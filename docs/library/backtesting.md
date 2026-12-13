@@ -272,7 +272,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
         .position_size_fraction(0.5)         // use 50% of capital per trade
-        .max_positions(3)               // at most 3 concurrent positions
         .bars_per_year(252.0)           // for annualized metric calculations
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
