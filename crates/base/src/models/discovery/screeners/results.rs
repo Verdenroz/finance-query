@@ -75,8 +75,9 @@ impl<F: ScreenerField> ScreenerRow<F> {
 pub struct CustomScreenerResults<F: ScreenerField> {
     /// Matches on this page.
     pub rows: Vec<ScreenerRow<F>>,
-    /// Matches across all pages.
-    pub total: u64,
+    /// Matches across all pages, when Yahoo reports them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
     /// Index of the first row of this page.
     pub offset: u32,
     /// Records on this page, including skipped ones.
@@ -92,9 +93,12 @@ impl<F: ScreenerField> CustomScreenerResults<F> {
     }
 
     /// Offset of the next page, or `None` on the last page.
+    ///
+    /// Without a `total`, every non-empty page is followed by another until one comes back empty.
     pub fn next_offset(&self) -> Option<u32> {
         let next = self.offset.checked_add(self.size)?;
-        (self.size > 0 && u64::from(next) < self.total).then_some(next)
+        let more = self.total.is_none_or(|total| u64::from(next) < total);
+        (self.size > 0 && more).then_some(next)
     }
 }
 

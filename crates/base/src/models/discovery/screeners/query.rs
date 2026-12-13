@@ -144,7 +144,7 @@ impl<'de> Deserialize<'de> for SortOrder {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ScreenerQuery<F: ScreenerField> {
-    size: u32,
+    count: u32,
     offset: u32,
     sort_field: F,
     sort_order: SortOrder,
@@ -160,12 +160,12 @@ pub type FundScreenerQuery = ScreenerQuery<FundField>;
 
 impl<F: ScreenerField> ScreenerQuery<F> {
     /// Largest page the screener serves.
-    pub const MAX_SIZE: u32 = 250;
+    pub const MAX_COUNT: u32 = 250;
 
     /// Starts a query sorted by the default field, 25 rows from the top, with no filter.
     pub fn new() -> Self {
         Self {
-            size: 25,
+            count: 25,
             offset: 0,
             sort_field: F::DEFAULT_SORT,
             sort_order: SortOrder::Descending,
@@ -174,17 +174,17 @@ impl<F: ScreenerField> ScreenerQuery<F> {
         }
     }
 
-    /// Sets the page size.
+    /// Sets the number of rows per page.
     ///
-    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_SIZE`](Self::MAX_SIZE).
-    pub fn size(self, size: u32) -> crate::error::Result<Self> {
-        if size > Self::MAX_SIZE {
+    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_COUNT`](Self::MAX_COUNT).
+    pub fn count(self, count: u32) -> crate::error::Result<Self> {
+        if count > Self::MAX_COUNT {
             return Err(FinanceError::invalid_parameter(
-                "size",
-                format!("must be at most {}", Self::MAX_SIZE),
+                "count",
+                format!("must be at most {}", Self::MAX_COUNT),
             ));
         }
-        Ok(Self { size, ..self })
+        Ok(Self { count, ..self })
     }
 
     /// Sets the index of the first row.
@@ -222,8 +222,8 @@ impl<F: ScreenerField> ScreenerQuery<F> {
     }
 
     /// Rows per page.
-    pub fn get_size(&self) -> u32 {
-        self.size
+    pub fn get_count(&self) -> u32 {
+        self.count
     }
 
     /// Index of the first row.
@@ -303,7 +303,8 @@ struct SortWire<F> {
 #[serde(rename_all = "camelCase")]
 struct QueryOut<'a, F: ScreenerField> {
     quote_type: &'static str,
-    size: u32,
+    #[serde(rename = "size")]
+    count: u32,
     offset: u32,
     sort: SortWire<F>,
     columns: &'a [F],
@@ -315,7 +316,7 @@ impl<F: ScreenerField> Serialize for ScreenerQuery<F> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         QueryOut {
             quote_type: F::QUOTE_TYPE.as_str(),
-            size: self.size,
+            count: self.count,
             offset: self.offset,
             sort: SortWire {
                 field: self.sort_field,
@@ -347,7 +348,8 @@ struct SortIn<F: ScreenerField> {
 )]
 struct QueryIn<F: ScreenerField> {
     quote_type: Option<ScreenerQuoteType>,
-    size: Option<u32>,
+    #[serde(rename = "size")]
+    count: Option<u32>,
     offset: Option<u32>,
     sort: Option<SortIn<F>>,
     #[serde(default)]
@@ -364,10 +366,10 @@ impl<'de, F: ScreenerField> Deserialize<'de> for ScreenerQuery<F> {
                 F::QUOTE_TYPE.as_str()
             )));
         }
-        if wire.size.is_some_and(|size| size > Self::MAX_SIZE) {
+        if wire.count.is_some_and(|count| count > Self::MAX_COUNT) {
             return Err(serde::de::Error::custom(format!(
                 "size must be at most {}",
-                Self::MAX_SIZE
+                Self::MAX_COUNT
             )));
         }
         let query = Self::new();
@@ -379,7 +381,7 @@ impl<'de, F: ScreenerField> Deserialize<'de> for ScreenerQuery<F> {
                 )
             });
         Ok(Self {
-            size: wire.size.unwrap_or(query.size),
+            count: wire.count.unwrap_or(query.count),
             offset: wire.offset.unwrap_or(query.offset),
             sort_field,
             sort_order,
