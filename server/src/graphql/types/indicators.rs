@@ -146,7 +146,7 @@ pub struct GqlFibonacciLevels {
 ///
 /// Mirrors the library's `IndicatorsSummary`, which itself has
 /// `#[serde(rename_all = "camelCase")]` (its JSON keys are camelCase, e.g.
-/// `"sma10"`), this type must match that for deserialization, in addition
+/// `"sma10"`), so this type must match that for deserialization, in addition
 /// to using the same convention for its own GraphQL-facing field names.
 #[derive(SimpleObject, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]

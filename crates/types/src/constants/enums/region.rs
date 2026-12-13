@@ -272,7 +272,7 @@ impl Region {
             | Region::Sweden
             | Region::Denmark
             | Region::Finland => 3_600,
-            // UTC+2 (Athens, Tel Aviv, Moscow, note Russia stays UTC+3 year-round)
+            // UTC+2 (Athens, Tel Aviv, Moscow, but Russia stays UTC+3 year-round)
             Region::Greece | Region::Israel => 7_200,
             // UTC+3 (MOEX: no DST since 2014; Qatar/AST has no DST)
             Region::Turkey | Region::Russia | Region::Qatar => 10_800,

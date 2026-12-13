@@ -945,7 +945,7 @@ type GqlEdgarSubmissions {
 	insiderTransactionForIssuerExists: Int
 	"""
 	Filing history. Can be large (hundreds+ of filings for established
-	companies), paginated.
+	companies). Paginated.
 	"""
 	filings(
 		"""
@@ -1689,7 +1689,7 @@ All technical indicators for a symbol (latest values).
 
 Mirrors the library's `IndicatorsSummary`, which itself has
 `#[serde(rename_all = "camelCase")]` (its JSON keys are camelCase, e.g.
-`"sma10"`), this type must match that for deserialization, in addition
+`"sma10"`), so this type must match that for deserialization, in addition
 to using the same convention for its own GraphQL-facing field names.
 """
 type GqlIndicatorsSummary {
@@ -2305,7 +2305,7 @@ type GqlMarketTime {
 
 """
 Fallback for `CalendarDetail` variants added to the library after this
-schema was written, `CalendarDetail` is `#[non_exhaustive]`, so this
+schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 keeps the conversion total instead of panicking on a future variant.
 """
 type GqlMarketUnknownDetail {
@@ -2493,16 +2493,16 @@ type GqlOptionsExpirationEvent {
 """
 Pagination metadata for fields whose pagination genuinely happens at the
 *input* level (an `offset`/`size`-style arg the upstream API already
-consumes to fetch the requested slice directly, screener's `customScreener`,
+consumes to fetch the requested slice directly, as in screener's `customScreener`,
 EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-wrapping, that would just be redundant pagination vocabulary layered on
+wrapping: that would just be redundant pagination vocabulary layered on
 top of the offset/size that already did the real work) and add this as a
 `pageInfo` sibling field alongside their existing `total`/`totalHits`.
 
 A distinct type from `async_graphql::connection::PageInfo` (which is
 `#[graphql(internal)]` and doesn't derive `Clone`/`Debug`, so it isn't
-meant for reuse in ordinary struct fields), same shape, usable directly.
+meant for reuse in ordinary struct fields) with the same shape, usable directly.
 """
 type GqlPageInfo {
 	hasPreviousPage: Boolean!
@@ -3617,7 +3617,7 @@ type GqlSymbolDetails {
 """
 Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain
 payment list here (mirrors `BatchDividendsResponse.dividends:
-HashMap<String, Vec<Dividend>>`), batch dividends has no per-symbol
+HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol
 analytics, unlike the single-symbol `GqlDividends`.
 """
 type GqlSymbolDividends {
@@ -3655,7 +3655,7 @@ type GqlSymbolDividendsEdge {
 }
 
 """
-Wrapper for batch financials: `{symbol, statement}`, `statement` is every
+Wrapper for batch financials (`{symbol, statement}`), where `statement` is every
 line item in that symbol's statement, not a single one.
 """
 type GqlSymbolFinancials {
@@ -4379,7 +4379,7 @@ type GqlTvlPointEdge {
 
 """
 Fallback for `EventKind` variants added to the library after this schema
-was written, `EventKind` is `#[non_exhaustive]`, so this keeps the
+was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 conversion total instead of panicking on a future variant.
 """
 type GqlUnknownEvent {
@@ -5025,7 +5025,7 @@ type SubscriptionRoot {
 	
 	The stream yields a `GqlPriceUpdate` whenever the upstream Yahoo Finance
 	WebSocket delivers a matching price tick. Symbols are ref-counted across
-	all active subscriptions, upstream subscribes only once per symbol.
+	all active subscriptions, so upstream subscribes only once per symbol.
 	"""
 	priceStream(symbols: [String!]!): GqlPriceUpdate!
 	"""
@@ -5042,10 +5042,10 @@ type SubscriptionRoot {
 	given sources.
 	
 	RSS/Atom has no push transport of its own, so the stream is backed by
-	a shared poll loop (`finance_query::streaming::NewsStream`), this
+	a shared poll loop (`finance_query::streaming::NewsStream`). This
 	field yields entries as they're first seen (deduplicated by URL), same
 	contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
-	active subscriptions, upstream polls each source only once.
+	active subscriptions, so upstream polls each source only once.
 	"""
 	feedStream(sources: [String!], formType: String): GqlFeedEntry!
 }

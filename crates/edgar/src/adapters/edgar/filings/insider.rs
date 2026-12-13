@@ -147,7 +147,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
                 let accession = filing.accession_number.clone();
                 match fetch_one(client, &cik, &accession).await {
                     Ok(t) => t,
-                    // One unparseable filing must not sink the whole history,
+                    // One unparseable filing must not sink the whole history:
                     // ownership XML schemas vary across two decades of filings.
                     Err(e) => {
                         tracing::debug!(target: log_target!(), "EDGAR insider filing {accession} skipped: {e}");

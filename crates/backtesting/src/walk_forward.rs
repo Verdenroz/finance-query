@@ -158,7 +158,7 @@ impl WalkForwardConfig {
     ///
     /// Returns an error if there is not enough data for at least one complete
     /// window pair, or if the grid search or the out-of-sample simulation
-    /// fails on any window (fail-fast, a partial result is never returned).
+    /// fails on any window (fail-fast: a partial result is never returned).
     pub fn run<S, F>(
         &self,
         symbol: &str,

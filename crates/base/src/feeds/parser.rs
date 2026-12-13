@@ -3,7 +3,7 @@
 //! We only need to identify a fixed handful of well-known tag names such as
 //! `title`,`link`, `pubDate`/`published`/`updated`,
 //! `description`/`summary`/`content`/`content:encoded`) and the `href`
-//! attribute on `<link>`, a small enough surface that owning the tokenizer
+//! attribute on `<link>`: a small enough surface that owning the tokenizer
 //! outright removes an entire class of transitive dependency risk (see
 //! RUSTSEC-2026-0195, which lived in a third-party XML crate's namespace
 //! resolution, logic this parser never had and now cannot reintroduce).

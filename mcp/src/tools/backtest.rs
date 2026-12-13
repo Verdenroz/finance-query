@@ -111,7 +111,7 @@ fn resolve_strategy(p: &RunBacktestParams) -> Result<(Box<dyn Strategy>, bool), 
 /// Slice `items` starting at the offset encoded in `cursor` (default 0),
 /// returning up to `limit` (default [`DEFAULT_MCP_PAGE_SIZE`]) entries plus
 /// a `{hasNextPage, endCursor}` pair. `endCursor` here is simply the next
-/// page's start offset as a string, an implementation detail, not a
+/// page's start offset as a string: an implementation detail, not a
 /// guaranteed encoding, same as every other opaque MCP cursor in this crate.
 fn paginate<T: Serialize>(
     items: &[T],

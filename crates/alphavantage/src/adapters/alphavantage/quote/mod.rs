@@ -449,7 +449,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
 /// Fetch canonical quote summaries for many symbols in one request.
 ///
 /// Alpha Vantage's `REALTIME_BULK_QUOTES` takes up to 100 comma-separated
-/// symbols, so an N-symbol batch costs one request instead of N, material on
+/// symbols, so an N-symbol batch costs one request instead of N, which matters on
 /// the 25 req/day free tier. Note this endpoint is premium-only; on a free key
 /// it errors and `ProviderSet` falls back to per-symbol fetches.
 pub async fn fetch_quotes_batch_response(

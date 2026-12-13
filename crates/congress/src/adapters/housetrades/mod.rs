@@ -11,7 +11,7 @@
 //! this adapter can read; older or hand-signed ones are scanned images and
 //! are silently skipped rather than OCR'd. See [`filings`] for that boundary.
 //!
-//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`),
+//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`):
 //! `efdsearch.senate.gov` renders everything client-side behind Akamai bot
 //! protection, so it needs a real browser rather than a plain HTTP client.
 

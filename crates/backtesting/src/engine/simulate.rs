@@ -15,7 +15,7 @@ impl BacktestEngine {
 
     /// Internal simulation core. All public `run*` methods delegate here.
     ///
-    /// Assumes `candles` and `dividends` are already known to be ascending,
+    /// Assumes `candles` and `dividends` are already known to be ascending:
     /// the public entry points check that via [`validate_series_order`]. Sweeps
     /// run thousands of simulations over one series, so the O(n) scan is hoisted
     /// to the boundary rather than repeated per candidate.
@@ -121,7 +121,7 @@ impl BacktestEngine {
 
             // Check stop-loss / take-profit / trailing-stop on existing position.
             // The signal carries the intrabar fill price (stop/TP level with gap guard),
-            // so we execute on the current bar at that price, no next-bar deferral needed.
+            // so we execute on the current bar at that price with no next-bar deferral needed.
             if let Some(ref pos) = position
                 && let Some(exit_signal) = check_sl_tp(pos, candle, hwm, &self.config)
             {
@@ -684,7 +684,7 @@ impl BacktestEngine {
                 SignalDirection::Long | SignalDirection::Short
             ) =>
             {
-                // Reject short orders immediately if shorts are disabled,
+                // Reject short orders immediately if shorts are disabled:
                 // no point burning queue space for orders that can never fill.
                 if matches!(signal.direction, SignalDirection::Short) && !self.config.allow_short {
                     false
@@ -701,7 +701,7 @@ impl BacktestEngine {
                 }
             }
             _ => {
-                // Non-market Exit / ScaleIn / ScaleOut, execute as market.
+                // Non-market Exit / ScaleIn / ScaleOut: execute as market.
                 if let Some(fill_candle) = candles.get(i + 1) {
                     let sizing = SizingContext::default();
                     self.execute_signal(signal, fill_candle, position, cash, trades, &sizing)

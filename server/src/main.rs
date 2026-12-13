@@ -189,7 +189,7 @@ async fn create_app() -> Router {
 
     // Build router with routes
     api_router()
-        // GraphQL endpoints at root (not under /v2, different versioning story)
+        // GraphQL endpoints at root (not under /v2, which has a different versioning story)
         .merge(graphql::graphql_routes(schema.clone()))
         .layer(Extension(schema))
         .layer(Extension(state))

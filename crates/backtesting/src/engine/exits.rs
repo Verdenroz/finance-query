@@ -24,7 +24,7 @@ use finance_query_types::Candle;
 /// one checked wins: stop-loss → take-profit → trailing stop.
 ///
 /// In reality, the intrabar order of events is unknowable from OHLCV data
-/// alone, a bar could open through the take-profit level before touching
+/// alone: a bar could open through the take-profit level before touching
 /// the stop-loss, or vice versa.  The fixed priority errs on the side of
 /// pessimism (stop-loss before take-profit) for conservative simulation.
 /// Strategies with both SL and TP set should be aware of this ordering

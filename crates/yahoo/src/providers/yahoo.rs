@@ -781,7 +781,7 @@ impl MarketProvider for YahooProvider {
     }
 
     /// Fans out over the 11 GICS sectors' equity screeners. There's no
-    /// bulk sector-P/E endpoint, aggregating each sector's constituent
+    /// bulk sector-P/E endpoint, so this aggregates each sector's constituent
     /// trailing P/E by median (more outlier-robust than a mean against
     /// mega-cap or negative-earnings names). Industry P/E stays unrouted:
     /// the same fan-out over ~160 industry slugs is too costly for one

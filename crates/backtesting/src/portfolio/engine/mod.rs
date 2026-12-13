@@ -263,7 +263,7 @@ impl PortfolioEngine {
                 update_trailing_hwm(state.position.as_ref(), &mut state.hwm, candle);
             }
 
-            // Process auto-exits (SL/TP/trailing), execute on the current bar at the
+            // Process auto-exits (SL/TP/trailing) and execute on the current bar at the
             // fill price embedded in the signal (stop/TP level with gap guard).
             let mut exited_this_bar: HashSet<String> = HashSet::new();
             for (sym, exit_signal) in auto_exits {

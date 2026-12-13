@@ -51,7 +51,7 @@ pub struct GqlEconomicReleaseEvent {
 }
 
 /// Fallback for `EventKind` variants added to the library after this schema
-/// was written, `EventKind` is `#[non_exhaustive]`, so this keeps the
+/// was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 /// conversion total instead of panicking on a future variant.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]

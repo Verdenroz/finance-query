@@ -18,7 +18,7 @@ stream_handle! {
     /// Requires the `massive` feature and the `MASSIVE_API_KEY` environment
     /// variable set.
     /// This is a companion to [`PriceStream`](finance_query_base::streaming::PriceStream), not a
-    /// replacement, most consumers want the coalesced tick.
+    /// replacement: most consumers want the coalesced tick.
     ///
     /// # Example
     ///

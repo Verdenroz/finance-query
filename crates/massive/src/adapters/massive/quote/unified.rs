@@ -1,6 +1,6 @@
 //! Massive's unified cross-market snapshot (`GET /v3/snapshot`).
 //!
-//! One request covers stocks, options, FX, crypto, and indices, the
+//! One request covers stocks, options, FX, crypto, and indices, whereas the
 //! per-market snapshot endpoints each cost their own request and rate-limit
 //! unit, which matters on the 5 req/sec free tier.
 

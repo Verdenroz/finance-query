@@ -54,7 +54,7 @@ pub fn chaikin_oscillator(
         })
         .collect();
 
-    // ema_raw returns only valid values, no Option overhead
+    // ema_raw returns only valid values, with no Option overhead
     let ema3_raw = ema_raw(&ad_series, 3); // len = N-2, index k → orig k+2
     let ema10_raw = ema_raw(&ad_series, 10); // len = N-9, index k → orig k+9
 

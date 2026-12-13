@@ -109,7 +109,7 @@ fn extract_title(text: &str) -> Option<String> {
 }
 
 /// Drop the inline-viewer chrome lines from the front of the body, not just
-/// when picking a title, the same junk otherwise leads every extracted
+/// when picking a title: the same junk otherwise leads every extracted
 /// press release's `text`.
 fn strip_leading_chrome(text: &str) -> String {
     let lines: Vec<&str> = text.lines().collect();

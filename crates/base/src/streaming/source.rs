@@ -1,8 +1,8 @@
 //! Pluggable streaming-source abstraction.
 //!
 //! Separates the provider-specific transport + wire protocol (connect,
-//! subscribe, decode) from the generic machinery, reconnection, the
-//! subscription set, and the public stream handles. The trait is generic over
+//! subscribe, decode) from the generic machinery (reconnection, the
+//! subscription set, and the public stream handles). The trait is generic over
 //! the item type so price ticks, trade prints, order books and options
 //! contracts all reuse one reconnect loop.
 
@@ -158,7 +158,7 @@ impl ReconnectConfig {
     }
 
     /// How long a session must stay up before its failure resets the attempt
-    /// counter. Test hook, production uses the 60s default.
+    /// counter. Test hook: production uses the 60s default.
     #[cfg(test)]
     pub fn healthy_after(mut self, healthy_after: Duration) -> Self {
         self.healthy_after = healthy_after;
@@ -449,7 +449,7 @@ mod tests {
         }
     }
 
-    /// A source whose session survives briefly, then fails, the shape that
+    /// A source whose session survives briefly, then fails: the shape that
     /// used to defeat `max_attempts` by resetting the counter every cycle.
     struct BrieflyUpThenFailSource;
 

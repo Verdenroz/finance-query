@@ -76,7 +76,7 @@ impl RateLimiter {
     ///
     /// For provider health/budget introspection. Refills the
     /// estimate against elapsed time exactly like [`acquire`](Self::acquire),
-    /// but never mutates `last_refill` or consumes a token, a health check
+    /// but never mutates `last_refill` or consumes a token: a health check
     /// must not itself spend rate-limit budget. Uses `try_lock` rather than
     /// blocking: a momentary contention with a concurrent `acquire` just
     /// yields `None` instead of stalling a synchronous health snapshot.
@@ -131,7 +131,7 @@ mod tests {
     async fn test_sub_one_per_second_rate() {
         tokio::time::pause();
 
-        // 0.5 req/sec, bucket holds 1 token (clamped), refills at 0.5/sec
+        // 0.5 req/sec: bucket holds 1 token (clamped), refills at 0.5/sec
         let limiter = RateLimiter::new(0.5);
         limiter.acquire().await; // immediate (1 token available)
 

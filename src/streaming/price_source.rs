@@ -77,7 +77,7 @@ impl PriceStreamBuilder {
 
     /// Set the base delay before the first reconnection attempt (default:
     /// 3s). Later attempts grow exponentially from this, capped and
-    /// jittered, see [`Self::max_reconnect_attempts`] to also cap how many
+    /// jittered. See [`Self::max_reconnect_attempts`] to also cap how many
     /// attempts are made.
     pub fn retry(mut self, delay: Duration) -> Self {
         self.retry_delay = delay;

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// One instrument matching a security identifier.
 ///
-/// A single CUSIP or ISIN maps to many instruments. One per venue the
+/// A single CUSIP or ISIN maps to many instruments, one per venue the
 /// security trades on, which is why resolution returns a list. Entries that
 /// share a `composite_figi` are the same security on different venues; the
 /// `share_class_figi` groups share classes across countries.

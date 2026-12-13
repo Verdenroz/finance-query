@@ -135,7 +135,7 @@ fn aggs_to_candles(aggs: AggregateResponseDTO) -> Vec<Candle> {
 }
 
 /// Convert a grouped-daily (all-tickers-for-one-date) response into
-/// per-ticker candles. Bars without a `"T"` ticker field are skipped, that
+/// per-ticker candles. Bars without a `"T"` ticker field are skipped. That
 /// shouldn't happen for a grouped-daily response, but single-ticker
 /// range/prev responses (which lack `"T"`) share the same DTO.
 fn grouped_daily_to_candles(aggs: AggregateResponseDTO) -> Vec<(String, Candle)> {

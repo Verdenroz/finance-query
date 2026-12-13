@@ -9,7 +9,7 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BlsResponse {
     pub status: String,
-    /// Diagnostics. Populated even on `REQUEST_SUCCEEDED`, an unknown series
+    /// Diagnostics. Populated even on `REQUEST_SUCCEEDED`: an unknown series
     /// id comes back "succeeded" with the complaint in here and no data.
     #[serde(default)]
     pub message: Vec<String>,

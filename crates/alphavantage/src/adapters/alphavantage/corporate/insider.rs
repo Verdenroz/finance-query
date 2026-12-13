@@ -1,4 +1,4 @@
-//! Insider transactions (`INSIDER_TRANSACTIONS`), a second route for the
+//! Insider transactions (`INSIDER_TRANSACTIONS`): a second route for the
 //! ownership surface alongside EDGAR's Form 3/4/5 parsing.
 //!
 //! Alpha Vantage's fields are coarser than a primary-source filing line item

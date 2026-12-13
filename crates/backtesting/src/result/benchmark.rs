@@ -28,7 +28,7 @@ pub struct BenchmarkMetrics {
     /// years.  If the strategy and benchmark candles have different sampling
     /// frequencies (e.g., daily strategy vs. weekly benchmark), the aligned
     /// subset contains far fewer bars than the full backtest period and the
-    /// per-year estimate will be wrong, both `strategy_ann` and `benchmark_ann`
+    /// per-year estimate will be wrong: both `strategy_ann` and `benchmark_ann`
     /// are inflated by the same factor, but the risk-free rate is always the
     /// true annual rate, making alpha unreliable.
     ///

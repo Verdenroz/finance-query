@@ -1,7 +1,7 @@
 //! OpenFIGI v3 mapping HTTP client.
 //!
 //! Keyless by default. `OPENFIGI_API_KEY` is optional and only raises the
-//! quota, the endpoint and the response shape are identical either way.
+//! quota: the endpoint and the response shape are identical either way.
 
 use std::sync::Arc;
 use std::time::Duration;

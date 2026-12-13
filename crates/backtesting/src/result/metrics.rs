@@ -184,7 +184,7 @@ pub struct PerformanceMetrics {
     ///
     /// `Σ max(r, 0) / Σ max(-r, 0)` computed over bar-by-bar periodic
     /// returns from the equity curve (consistent with Sharpe/Sortino),
-    /// using a threshold of `0.0`. More general than Sharpe, considers the
+    /// using a threshold of `0.0`. More general than Sharpe, since it considers the
     /// full return distribution rather than only mean and standard deviation.
     /// `None` when unbounded: no negative-return bars and at least one
     /// positive one.
@@ -217,7 +217,7 @@ pub struct PerformanceMetrics {
     /// among the metrics; every other return or drawdown is a fraction.
     ///
     /// `sqrt(mean((drawdown × 100)²))` computed from the equity curve.
-    /// Unlike max drawdown, it penalises both depth and duration, a long
+    /// Unlike max drawdown, it penalises both depth and duration: a long
     /// shallow drawdown scores higher than a brief deep one. A lower value
     /// indicates a smoother equity curve.
     pub ulcer_index: f64,

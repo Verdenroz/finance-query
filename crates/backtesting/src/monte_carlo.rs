@@ -61,7 +61,7 @@ pub enum MonteCarloMethod {
     ///
     /// Like `BlockBootstrap` but block length is drawn from
     /// Geometric(1 / mean_block_size) at each step. Less sensitive to the choice
-    /// of block size than the fixed variant, a good default when you are
+    /// of block size than the fixed variant, so it is a good default when you are
     /// uncertain about the true autocorrelation length.
     #[non_exhaustive]
     StationaryBootstrap {
@@ -164,7 +164,7 @@ impl MonteCarloConfig {
         let trade_returns: Vec<f64> = result.trades.iter().map(|t| t.net_return).collect();
 
         if trade_returns.len() < 2 || self.num_simulations == 0 {
-            // Not enough trades to reshuffle, return degenerate result
+            // Not enough trades to reshuffle: return degenerate result
             let obs_return = result.metrics.total_return;
             let obs_dd = result.metrics.max_drawdown;
             let obs_sharpe = result.metrics.sharpe_ratio;
@@ -391,7 +391,7 @@ impl Xorshift64 {
 
     /// Generate a random `usize` in `[0, n)`.
     ///
-    /// Uses rejection sampling to eliminate modulo bias, otherwise the lower
+    /// Uses rejection sampling to eliminate modulo bias: otherwise the lower
     /// values of `[0, n)` would be slightly more probable when `n` is not a
     /// power of two (since `u64::MAX` is not evenly divisible by arbitrary `n`).
     pub(crate) fn next_usize(&mut self, n: usize) -> usize {

@@ -211,7 +211,7 @@ pub(crate) async fn get_spark(
 }
 
 /// Build the `spark { ... }` per-item selection set, expanding `meta` with its
-/// required nested sub-selection, mirrors `build_rest_chart_selection`.
+/// required nested sub-selection. Mirrors `build_rest_chart_selection`.
 fn build_rest_spark_selection(fields: Option<&str>) -> String {
     let top_selection = build_rest_selection(fields, GQL_SPARK_VALID_FIELDS);
     if !top_selection.contains("meta") {

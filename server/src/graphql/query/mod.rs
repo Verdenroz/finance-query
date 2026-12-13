@@ -4,7 +4,7 @@
 //! several ticker-scoped pieces) instead of one giant `#[Object]`/
 //! `#[ComplexObject]` impl. async-graphql's derive macros compile every field
 //! on a type into a single dispatch fn, so its stack frame is sized for the
-//! union of all fields, keeping each piece to a handful of fields keeps that
+//! union of all fields. Keeping each piece to a handful of fields keeps that
 //! frame small regardless of how large the schema grows overall.
 
 mod root_backtest;

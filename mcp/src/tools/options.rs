@@ -45,7 +45,7 @@ fn build_options_selection(fields: Option<&[String]>, limit: u32, cursor: Option
 }
 
 /// Build the `(date: <ts>)` argument clause for `options`, omitting the
-/// parens entirely when no expiration was given, `options()` with empty
+/// parens entirely when no expiration was given: `options()` with empty
 /// parens is invalid GraphQL syntax, not "no arguments".
 fn build_options_date_arg(expiration: Option<i64>) -> String {
     match expiration {

@@ -69,7 +69,7 @@ impl GqlDividends {
 
 /// Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain
 /// payment list here (mirrors `BatchDividendsResponse.dividends:
-/// HashMap<String, Vec<Dividend>>`), batch dividends has no per-symbol
+/// HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol
 /// analytics, unlike the single-symbol `GqlDividends`.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]

@@ -232,7 +232,7 @@ impl Market {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// in one call, "give me every ticker's OHLC for this
+    /// in one call: "give me every ticker's OHLC for this
     /// date" rather than one symbol at a time.
     ///
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)

@@ -114,7 +114,7 @@ pub trait CalendarProvider: ProviderCore {
     /// [`CalendarKind::MarketHoliday`](crate::models::calendar::market::CalendarKind::MarketHoliday)
     /// and [`CalendarKind::MarketStatus`](crate::models::calendar::market::CalendarKind::MarketStatus).
     ///
-    /// One method rather than one per kind, providers serve all kinds from the
+    /// One method rather than one per kind: providers serve all kinds from the
     /// same calendar family, and `Operation::from_calendar(kind)` still reports the precise
     /// [`Operation`] in `NotSupported` errors.
     async fn fetch_market_calendar(

@@ -19,7 +19,7 @@ impl BacktestResult {
     ///
     /// Sharpe and Sortino are computed from `window` return observations using
     /// sample variance (`n − 1` degrees of freedom).  Very small windows
-    /// produce extreme and unreliable values, at least 30 bars is a
+    /// produce extreme and unreliable values: at least 30 bars is a
     /// practical lower bound; 60 to 252 is typical for daily backtests.
     ///
     /// A window is `None` when its Sharpe is unbounded: positive mean excess
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn rolling_win_rate_window_equals_trade_count_returns_one_element() {
-        // L-2: boundary: window == trades.len() → exactly 1 element
+        // L-2: at the boundary, window == trades.len() → exactly 1 element
         let trades = vec![
             make_trade(10.0, 1.0, true),
             make_trade(-5.0, -0.5, true),

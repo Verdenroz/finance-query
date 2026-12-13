@@ -86,7 +86,7 @@ impl GdeltClient {
 
     /// GDELT states its throttle in a plain-text body ("Please limit requests
     /// to one every 5 seconds…") rather than a `Retry-After` header, so the
-    /// interval is recovered from the text and the body logged, staying
+    /// interval is recovered from the text and the body logged. Staying
     /// `RateLimited` keeps `is_retriable` and any retry policy working.
     fn map_error(status: StatusCode, body: &[u8]) -> FinanceError {
         match status {

@@ -80,7 +80,7 @@ pub(super) fn build_chart(
 }
 
 /// Resolve the requested symbol to a Binance market, or explain why it can't
-/// be, an unmappable symbol is an equity/index ticker that another provider
+/// be: an unmappable symbol is an equity/index ticker that another provider
 /// should serve, so it reports `NotSupported` rather than a hard failure.
 fn market_for(symbol: &str, operation: Operation) -> Result<String> {
     symbols::parse_market(symbol).ok_or_else(|| operation.not_supported(Provider::Binance))

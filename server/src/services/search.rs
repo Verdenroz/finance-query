@@ -102,7 +102,7 @@ pub async fn lookup(
                 super::translate(&mut result, lang.as_deref()).await?;
 
                 // Yahoo's lookup endpoint only returns a lightweight document
-                // shape (symbol/shortName/exchange/quoteType/price), enrich
+                // shape (symbol/shortName/exchange/quoteType/price): enrich
                 // each with a batch quote lookup so longName/changePercent/
                 // previousClose aren't null. `sector`/`industry` stay null even
                 // after enrichment: they live in Yahoo's assetProfile

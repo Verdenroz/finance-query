@@ -14,7 +14,7 @@
 //! metals) via a curated table of benchmark contracts, or any raw
 //! `cftc_contract_market_code` passed straight through. Financial futures (equity indices, rates,
 //! currencies) are reported separately by the CFTC in the Traders in
-//! Financial Futures report, which this adapter does not serve, the CFTC
+//! Financial Futures report, which this adapter does not serve. The CFTC
 //! itself has no price-quote data at all, so [`Provider::Cftc`](finance_query_base::Provider::Cftc)
 //! only ever answers [`FuturesContract::commitments_of_traders`](finance_query_base::FuturesContract::commitments_of_traders),
 //! reporting `NotSupported` for a plain quote.

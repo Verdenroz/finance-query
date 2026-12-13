@@ -1,7 +1,7 @@
 //! Heikin-Ashi candle transform.
 //!
 //! Unlike the rest of `indicators`, this doesn't compute an oscillator or
-//! overlay value, it transforms OHLC candles into smoothed "average bar"
+//! overlay value. It transforms OHLC candles into smoothed "average bar"
 //! candles that make the prevailing trend easier to read.
 
 use super::{IndicatorError, Result};

@@ -95,10 +95,10 @@ pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde
 // `escape_gql_string`/`gql_string_list_literal`/`unwrap_ticker_field`/
 // `unwrap_field`) live in `finance_query_server::graphql::fields`, shared with
 // the REST layer (`server/src/main.rs`) so the two transports can't drift on
-// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below,
+// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below stay local to this file:
 // MCP's curated "when `fields` is omitted" policy, deliberately smaller than
 // REST's (which defaults to everything) to keep responses small for an LLM
-// context window. It stays local to this file.
+// context window.
 
 /// Curated default field set for MCP `get_chart` when `fields` is omitted.
 pub const GQL_CHART_DEFAULT_FIELDS: &[&str] = &["symbol", "meta", "candles"];
@@ -138,18 +138,18 @@ pub const GQL_TRENDING_DEFAULT_FIELDS: &[&str] = GQL_TRENDING_VALID_FIELDS;
 pub const GQL_SPARK_DEFAULT_FIELDS: &[&str] = &["symbol", "timestamps", "closes"];
 
 /// Default fields for MCP `get_market_summary`/`get_fear_and_greed`, both
-/// tiny types, no bloat to curate away.
+/// tiny types with no bloat to curate away.
 pub const GQL_MARKET_SUMMARY_DEFAULT_FIELDS: &[&str] = GQL_MARKET_SUMMARY_VALID_FIELDS;
 pub const GQL_FEAR_AND_GREED_DEFAULT_FIELDS: &[&str] = GQL_FEAR_AND_GREED_VALID_FIELDS;
 
-/// Default fields for MCP `search`, quotes/news are the primary payload;
+/// Default fields for MCP `search`: quotes/news are the primary payload;
 /// count/totalTime metadata is dropped by default to keep responses small.
 pub const GQL_SEARCH_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes", "news"];
 
 /// Default fields for MCP `lookup`: the quote list is the whole point.
 pub const GQL_LOOKUP_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
 
-/// Default fields for MCP `screener`, the quote list; per-quote-item
+/// Default fields for MCP `screener`: the quote list; per-quote-item
 /// fields are always fully expanded (no sub-selection below `quotes`, same
 /// as REST) since `ScreenerQuote` items are the whole point of the call.
 pub const GQL_SCREENER_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
@@ -455,7 +455,7 @@ pub const GQL_INDUSTRY_DEFAULT_FIELDS: &[&str] = GQL_INDUSTRY_VALID_FIELDS;
 // ── `fields`/`metrics`/`concepts` CSV param parsing ──────────────────────────
 
 /// Parse a comma-separated tool param (`fields`, `metrics`, `concepts`, ...)
-/// into a trimmed, non-empty list, `None` stays `None` (caller didn't ask).
+/// into a trimmed, non-empty list. `None` stays `None` (caller didn't ask).
 pub fn parse_fields(csv: Option<String>) -> Option<Vec<String>> {
     csv.map(|f| {
         f.split(',')

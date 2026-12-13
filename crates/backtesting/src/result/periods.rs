@@ -58,7 +58,7 @@ impl BacktestResult {
     /// weekday, so consecutive equity points in each slice are roughly one
     /// *week* apart (for a daily-bar backtest).  `bars_per_year` is inferred
     /// from the calendar span of each slice so that annualisation matches the
-    /// actual sampling frequency, you do not need to adjust the config.
+    /// actual sampling frequency, so you do not need to adjust the config.
     /// The inferred value is approximately `52` for daily bars, `12` for
     /// weekly bars, and so on.
     ///
@@ -76,7 +76,7 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by weekday. O(N), avoids O(N × K) rescanning
+        // Pre-group equity curve by weekday: O(N), which avoids O(N × K) rescanning
         let mut equity_groups: HashMap<Weekday, Vec<EquityPoint>> = HashMap::new();
         for p in &self.equity_curve {
             if let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) {
@@ -158,7 +158,7 @@ impl BacktestResult {
                     &trades_vec,
                     &equity_slice,
                     initial_capital,
-                    // H-3: both zero: signal records are not partitioned
+                    // H-3: both zero, since signal records are not partitioned
                     // per period; callers should filter BacktestResult::signals
                     // directly if per-period signal counts are needed.
                     0,
@@ -336,7 +336,7 @@ mod tests {
 
         // The inferred bpy from 103 weekly returns over ~2 years ≈ 52.
         // With bpy=252, Sharpe would be sqrt(252/52) ≈ 2.2× larger.
-        // We only assert the result is finite and present, correctness of
+        // We only assert the result is finite and present: correctness of
         // the specific ratio is covered by infer_bars_per_year unit behaviour.
         assert!(by_dow.contains_key(&Weekday::Mon));
         let s = by_dow[&Weekday::Mon].sharpe_ratio;

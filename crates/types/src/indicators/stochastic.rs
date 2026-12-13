@@ -20,7 +20,7 @@ pub struct StochasticResult {
 ///
 /// Returns (%K, %D) where:
 /// - Raw %K = (Close − Lowest Low) / (Highest High − Lowest Low) × 100
-/// - Slow %K = SMA(Raw %K, k_slow), set `k_slow = 1` for no smoothing
+/// - Slow %K = SMA(Raw %K, k_slow) (set `k_slow = 1` for no smoothing)
 /// - %D = SMA(Slow %K, d_period)
 ///
 /// # Arguments
@@ -128,7 +128,7 @@ pub fn stochastic(
         (slow_k, slow_valid_start)
     };
 
-    // Step 3: %D = SMA of slow_dense, eliminates slow_k_values extraction allocation
+    // Step 3: %D = SMA of slow_dense, which eliminates slow_k_values extraction allocation
     let d_raw = sma_raw(&slow_dense, d_period);
     let d_off = slow_k_valid_start + d_period - 1;
     let mut d_values = vec![None; len];
@@ -195,9 +195,9 @@ mod tests {
         let highs: Vec<f64> = closes.iter().map(|&c| c + 0.5).collect();
         let lows: Vec<f64> = closes.iter().map(|&c| c - 0.5).collect();
 
-        // fast: no k_slow smoothing, reads raw %K at each bar
+        // fast: no k_slow smoothing, so it reads raw %K at each bar
         let fast = stochastic(&highs, &lows, &closes, 5, 1, 3).unwrap();
-        // slow: SMA(3) over raw %K, averages three oscillating values
+        // slow: SMA(3) over raw %K, which averages three oscillating values
         let slow = stochastic(&highs, &lows, &closes, 5, 3, 3).unwrap();
 
         // Both must be valid at index 10; slow starts at 4 + (3-1) = 6

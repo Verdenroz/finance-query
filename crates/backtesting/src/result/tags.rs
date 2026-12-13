@@ -90,7 +90,7 @@ impl BacktestResult {
         }
 
         // H-2: infer effective bars_per_year from the synthetic curve's
-        // calendar span, avoids inflating Sharpe for sparsely-firing tags.
+        // calendar span, which avoids inflating Sharpe for sparsely-firing tags.
         let bpy = infer_bars_per_year(&equity_curve, self.config.bars_per_year);
         let metrics = PerformanceMetrics::calculate(
             &trades_vec,

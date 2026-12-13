@@ -196,7 +196,7 @@ impl Position {
     /// `cash` with the sale proceeds (`cash += entry_price × quantity`), so
     /// the correct running equity is `cash + current_value(price)`.  As the
     /// price falls the negative value grows less negative, and the net equity
-    /// rises, exactly the expected profit behaviour for a short.
+    /// rises, which is exactly the expected profit behaviour for a short.
     ///
     /// If you need the raw notional exposure (always positive), use
     /// `self.quantity * current_price` directly.

@@ -107,7 +107,7 @@ impl Tickers {
             }
         }
 
-        // Move into cache, then clone for response, avoids double-clone
+        // Move into cache, then clone for response, which avoids double-clone
         if self.cache_mode.enabled() {
             let mut cache = self.chart_cache.write().await;
             let cache_keys: Vec<_> = parsed_charts

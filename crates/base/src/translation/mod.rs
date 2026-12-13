@@ -19,7 +19,7 @@
 //!    process-wide.
 //!
 //! Without any backend, free-form fields are left in English while
-//! dictionary terms are still translated, enabling `translation` alone
+//! dictionary terms are still translated, so enabling `translation` alone
 //! never breaks responses.
 //!
 //! # Example
@@ -248,7 +248,7 @@ mod tests {
     }
 
     // An uncovered language ("sw": no opus-mt package, not in the dictionary)
-    // must degrade gracefully, text stays English, no error on the request.
+    // must degrade gracefully: text stays English, no error on the request.
     #[cfg(feature = "translation-offline")]
     #[tokio::test]
     async fn unsupported_offline_language_degrades_gracefully() {

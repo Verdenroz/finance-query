@@ -61,7 +61,7 @@ pub enum EnsembleMode {
     /// the total-potential denominator.
     ///
     /// Note on vote splitting: `Exit` and `Short` are counted as independent
-    /// factions, if their combined intent would dominate but each falls below
+    /// factions: if their combined intent would dominate but each falls below
     /// `Long` individually, the ensemble may maintain a long position despite the
     /// majority wanting to exit. Document your ensemble weights accordingly.
     #[default]

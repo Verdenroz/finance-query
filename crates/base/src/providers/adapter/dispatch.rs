@@ -28,7 +28,7 @@ pub trait ProviderAdapter: ProviderCore {
         Ok(())
     }
 
-    /// Best-effort estimate of remaining rate-limit budget, tokens
+    /// Best-effort estimate of remaining rate-limit budget: tokens
     /// currently available in this provider's own token bucket, for
     /// `Providers::health`. Peeking never consumes a
     /// token.

@@ -135,8 +135,8 @@ pub struct StrategyContext<'a> {
     /// Price extremes since the open position was entered.
     ///
     /// `None` when no position is open, when no condition in the strategy
-    /// reads it, or when the context was built outside the engine's bar loop,
-    /// conditions that need it fall back to scanning from the entry bar.
+    /// reads it, or when the context was built outside the engine's bar loop.
+    /// Conditions that need it fall back to scanning from the entry bar.
     pub extremes: Option<&'a PositionExtremes>,
 
     // Index override for indicator lookups; `None` means `index`. `htf()`
@@ -430,8 +430,8 @@ pub trait Strategy: Send + Sync {
     /// `true`, so a strategy with no trailing condition pays nothing for the
     /// feature. Strategies built with [`StrategyBuilder`] compute this
     /// automatically. A raw implementation that uses `TrailingStop` or
-    /// `TrailingTakeProfit` still behaves correctly without overriding it,
-    /// those conditions fall back to scanning from the entry bar, but should
+    /// `TrailingTakeProfit` still behaves correctly without overriding it
+    /// (those conditions fall back to scanning from the entry bar), but should
     /// override it to avoid the O(bars²) fallback.
     ///
     /// [`StrategyBuilder`]: crate::strategy::StrategyBuilder

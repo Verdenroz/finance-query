@@ -7,7 +7,7 @@
 //! no `BLS_API_KEY` set the keyless v1 route is used (25 queries/day per IP,
 //! ~3 years of history); setting a free key upgrades every call to v2 (500
 //! queries/day, 20 years, plus series titles from the catalog). Nothing else
-//! changes, the same series ids and the same response type either way.
+//! changes: the same series ids and the same response type either way.
 //!
 //! # Series identifiers
 //!

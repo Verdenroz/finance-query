@@ -1,5 +1,5 @@
 //! Keyless provider services: GDELT global news search and CFTC Commitments
-//! of Traders. Both call the library's keyless shortcut modules directly,
+//! of Traders. Both call the library's keyless shortcut modules directly:
 //! neither needs an API key or provider routing.
 
 use std::sync::Arc;

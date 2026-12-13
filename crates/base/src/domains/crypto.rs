@@ -31,8 +31,8 @@ impl CryptoCoin {
         )
     }
 
-    /// Fetch total value locked for this handle read as a **DeFi protocol
-    /// slug** (e.g. `providers.crypto("aave")`).
+    /// Fetch total value locked for this handle read as a DeFi protocol
+    /// slug (e.g. `providers.crypto("aave")`).
     ///
     /// Routed through `Capability::CRYPTO`; only DefiLlama serves it, so route
     /// `CRYPTO` to include `Provider::DefiLlama`.

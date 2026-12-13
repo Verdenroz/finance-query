@@ -133,7 +133,7 @@ impl GridSearch {
             results,
             best,
             skipped_errors,
-            // GridSearch runs all combinations in parallel, no sequential ordering,
+            // GridSearch runs all combinations in parallel with no sequential ordering,
             // so the convergence curve is meaningless and left empty.
             convergence_curve: vec![],
             n_evaluations,

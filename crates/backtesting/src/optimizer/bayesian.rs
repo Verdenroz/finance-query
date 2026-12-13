@@ -284,7 +284,7 @@ impl BayesianSearch {
 
         for _ in 0..max_eval.saturating_sub(n_init) {
             let norm_point = if observations.len() < 2 {
-                // Too few observations for a reliable surrogate, fall back to random.
+                // Too few observations for a reliable surrogate: fall back to random.
                 (0..d).map(|_| rng.next_f64_positive()).collect()
             } else {
                 let surrogate = Surrogate::fit(&observations, beta);

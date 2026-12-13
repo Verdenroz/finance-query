@@ -270,7 +270,7 @@ fn prior_uptrend(candles: &[Candle], i: usize) -> bool {
 
 fn is_doji(c: &Candle) -> bool {
     let r = range(c);
-    // A four-price doji (O=H=L=C) has zero range, still a valid doji.
+    // A four-price doji (O=H=L=C) has zero range but is still a valid doji.
     r == 0.0 || body(c) <= r * DOJI_BODY_RATIO
 }
 

@@ -161,7 +161,7 @@ macro_rules! domain_handle {
         }
     };
 
-    // Two-key chartable variant (e.g. forex pairs), two identifier fields
+    // Two-key chartable variant (e.g. forex pairs): two identifier fields
     // with their own accessors instead of one shared field/accessor.
     (
         $(#[$meta:meta])*
@@ -364,7 +364,7 @@ macro_rules! dispatch_via {
     }};
 }
 
-/// Fetch via the provider dispatch, single symbol field, no extra args.
+/// Fetch via the provider dispatch for a single symbol field, no extra args.
 /// Routes through the handle's cache. Use inside a method body.
 /// `$acc` is the `ProviderAdapter` capability accessor (e.g. `as_economic`)
 /// and `$op` the [`Operation`](crate::providers::Operation) reported when a
@@ -396,7 +396,7 @@ macro_rules! fetch_via {
     }};
 }
 
-/// Fetch via the provider dispatch, two identifier fields (e.g. forex's
+/// Fetch via the provider dispatch for two identifier fields (e.g. forex's
 /// `from`/`to`), cached under the empty-string key. Use inside a method body.
 macro_rules! fetch_via_two {
     ($self:expr, $field1:ident, $field2:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {{

@@ -58,7 +58,7 @@ pub(crate) fn build_rest_composite_selection(
 
 // Build a GraphQL selection set from an optional comma-separated `fields` param.
 // When `fields` is None, empty, or matches no `valid_fields` entry, selects
-// all `valid_fields`, an empty selection set is invalid GraphQL syntax, so a
+// all `valid_fields`: an empty selection set is invalid GraphQL syntax, so a
 // caller typo must fall back rather than produce a hard parse error.
 pub(crate) fn build_rest_selection(fields: Option<&str>, valid_fields: &[&str]) -> String {
     let requested: Vec<&str> = match fields {

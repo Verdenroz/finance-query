@@ -118,7 +118,7 @@ async fn get_many_dividends(
 
     let field_list = parse_fields(fields);
     // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike
-    // single-symbol GqlDividends), needs its own nested sub-selection.
+    // single-symbol GqlDividends), so it needs its own nested sub-selection.
     let want_dividends = field_list
         .as_ref()
         .map(|fs| fs.iter().any(|f| f == "dividends"))

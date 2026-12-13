@@ -42,7 +42,7 @@ pub fn coppock_curve(
         });
     }
 
-    // Build only the valid ROC sums (starting from index roc_period), no leading zeros
+    // Build only the valid ROC sums (starting from index roc_period), with no leading zeros
     let valid_roc_sums: Vec<f64> = (roc_period..data.len())
         .map(|i| {
             let roc_long = if data[i - long_roc] != 0.0 {

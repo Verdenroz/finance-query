@@ -1163,7 +1163,7 @@ impl Quote<Both> {
             net_share_purchase_activity: response.net_share_purchase_activity.as_deref().cloned(),
             sec_filings: response.sec_filings.as_deref().cloned(),
             // Financial statement history is fetched via the dedicated financials() endpoint
-            // (timeseries API), not from quoteSummary, always None here.
+            // (timeseries API), not from quoteSummary, so it is always None here.
             balance_sheet_history: None,
             balance_sheet_history_quarterly: None,
             cashflow_statement_history: None,

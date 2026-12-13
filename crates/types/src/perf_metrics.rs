@@ -1,6 +1,6 @@
 //! Shared performance-metric math for `risk` and `backtesting`.
 //!
-//! `risk` and `backtesting` are independent optional features, `backtesting`
+//! `risk` and `backtesting` are independent optional features: `backtesting`
 //! does not (and should not) depend on `risk`, but both already imply
 //! `indicators`. Formulas that both modules need (Omega Ratio, Kelly
 //! Criterion, Ulcer Index, Information Ratio, tracking error) live here,

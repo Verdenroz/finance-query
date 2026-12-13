@@ -6,7 +6,7 @@
 //! trades on a non-UTC exchange (e.g. Tokyo, Hong Kong) to ensure weekly and
 //! monthly bucket boundaries align with the local calendar.
 //!
-//! # How it works, fast path (engine pre-computation)
+//! # How it works: fast path (engine pre-computation)
 //!
 //! When the strategy is built with [`StrategyBuilder`], the engine pre-computes
 //! all HTF indicator arrays once before the main simulation loop:
@@ -374,7 +374,7 @@ mod tests {
             .collect()
     }
 
-    /// Rises, falls, then rises again, enough regime changes to produce
+    /// Rises, falls, then rises again: enough regime changes to produce
     /// multiple weekly HTF crossings of the SMA.
     fn zigzag_prices(n: usize) -> Vec<f64> {
         (0..n)

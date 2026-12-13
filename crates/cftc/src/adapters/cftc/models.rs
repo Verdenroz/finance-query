@@ -3,7 +3,7 @@
 //! `publicreporting.cftc.gov`'s Socrata API serves every numeric column as a
 //! JSON string (Socrata's `number` column type round-trips through strings),
 //! so every figure here is `Option<String>` and parsed on the way to the
-//! canonical model. Only the columns this adapter maps are modelled, the
+//! canonical model. Only the columns this adapter maps are modelled: the
 //! full dataset carries well over a hundred (old/other/all variants,
 //! percent-of-open-interest, trader counts, concentration ratios, …).
 

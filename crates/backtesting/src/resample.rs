@@ -73,7 +73,7 @@ pub fn base_to_htf_index(base_candles: &[Candle], htf_candles: &[Candle]) -> Vec
     for base in base_candles {
         // Advance past any HTF bars whose period has fully closed by this bar.
         // `<=` includes the bar where htf.timestamp == base.timestamp, i.e. the
-        // last constituent bar of the HTF period, that bar IS completed at this
+        // last constituent bar of the HTF period: that bar IS completed at this
         // point, so it should be visible.
         while htf_idx < htf_candles.len() && htf_candles[htf_idx].timestamp <= base.timestamp {
             last_completed = Some(htf_idx);

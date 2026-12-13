@@ -88,7 +88,7 @@ pub enum OrderType {
         /// Maximum price accepted for a long entry.
         limit_price: f64,
     },
-    /// Stop buy (breakout), fill if `candle.high ≥ stop_price`.
+    /// Stop buy (breakout): fill if `candle.high ≥ stop_price`.
     #[non_exhaustive]
     BuyStop {
         /// Price level that triggers a long entry.
@@ -100,7 +100,7 @@ pub enum OrderType {
         /// Minimum price accepted for a short entry.
         limit_price: f64,
     },
-    /// Stop sell (breakdown), fill if `candle.low ≤ stop_price`.
+    /// Stop sell (breakdown): fill if `candle.low ≤ stop_price`.
     #[non_exhaustive]
     SellStop {
         /// Price level that triggers a short entry.
@@ -614,7 +614,7 @@ impl Signal {
         })
     }
 
-    /// Create a limit buy order, enter long when price pulls back to `limit_price`.
+    /// Create a limit buy order: enter long when price pulls back to `limit_price`.
     ///
     /// The order is queued as a pending order and fills on the first subsequent
     /// bar where `candle.low ≤ limit_price`.  Fill price is `limit_price`, or the
@@ -647,7 +647,7 @@ impl Signal {
         }
     }
 
-    /// Create a stop buy order (breakout entry), enter long when price breaks above
+    /// Create a stop buy order (breakout entry): enter long when price breaks above
     /// `stop_price`.
     ///
     /// Fills on the first subsequent bar where `candle.high ≥ stop_price`.  Fill
@@ -681,7 +681,7 @@ impl Signal {
         }
     }
 
-    /// Create a limit sell order, enter short when price rallies to `limit_price`.
+    /// Create a limit sell order: enter short when price rallies to `limit_price`.
     ///
     /// Fills on the first subsequent bar where `candle.high ≥ limit_price`.  Fill
     /// price is `limit_price`, or the bar's open if a gap-up open is already at or
@@ -714,7 +714,7 @@ impl Signal {
         }
     }
 
-    /// Create a stop sell order (breakdown entry), enter short when price breaks
+    /// Create a stop sell order (breakdown entry): enter short when price breaks
     /// below `stop_price`.
     ///
     /// Fills on the first subsequent bar where `candle.low ≤ stop_price`.  Fill
@@ -1023,7 +1023,7 @@ mod tests {
             Some(108.0)
         );
 
-        // Gap-up: open above limit: fill at open
+        // Gap-up: open above limit, so fill at open
         let candle = make_candle(110.0, 112.0, 108.0, 111.0);
         assert_eq!(
             OrderType::SellLimit { limit_price: 108.0 }.try_fill(&candle),
@@ -1048,7 +1048,7 @@ mod tests {
             Some(100.0)
         );
 
-        // Gap-down: open below stop: fill at open
+        // Gap-down: open below stop, so fill at open
         let candle = make_candle(98.0, 102.0, 96.0, 99.0);
         assert_eq!(
             OrderType::SellStop { stop_price: 100.0 }.try_fill(&candle),

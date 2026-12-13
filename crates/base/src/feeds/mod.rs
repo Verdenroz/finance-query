@@ -145,7 +145,7 @@ pub enum FeedSource {
     FinancialPost,
     /// Financial Times Lex: short daily market commentary column
     FtLex,
-    /// The Big Picture (Ritholtz), macro finance analysis and commentary
+    /// The Big Picture (Ritholtz): macro finance analysis and commentary
     RitholtzBigPicture,
     /// Custom feed URL
     Custom(String),

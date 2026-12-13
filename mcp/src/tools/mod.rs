@@ -942,7 +942,7 @@ impl FinanceTools {
         #[allow(unused_mut)]
         let mut tool_router = Self::tool_router();
         // Each feature-gated tool group lives in its own `#[tool_router]`-annotated
-        // impl block (see below) with its own named router, merged in here,
+        // impl block (see below) with its own named router, merged in here:
         // `#[tool_router]` naively scans every `#[tool]`-attributed method in its
         // impl block at the token level, ignoring any `#[cfg]` on the method
         // itself, so gating has to happen at the impl-block boundary instead.
@@ -1781,7 +1781,7 @@ impl FinanceTools {
 // Every `#[tool]` param struct must (a) deserialize when only its required
 // fields are present, defaulting every `Option<T>` to `None`, and (b)
 // preserve every field's value when the caller supplies all of them. These
-// are the two contracts an LLM caller actually relies on, no network, no
+// are the two contracts an LLM caller actually relies on. No network, no
 // schema execution, just serde against canned JSON.
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(900);
 const CHANNEL_CAPACITY: usize = 128;
 
 /// Concurrent FRED polls per tick: the adapter's own limiter still paces
-/// them, this only stops one slow series from serialising the rest.
+/// them, and this only stops one slow series from serialising the rest.
 const POLL_CONCURRENCY: usize = 8;
 
 /// A newly published (or revised) observation for an economic series.

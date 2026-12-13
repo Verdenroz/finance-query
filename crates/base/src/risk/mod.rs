@@ -114,7 +114,7 @@ pub fn returns(candles: &[Candle]) -> Vec<f64> {
         .collect()
 }
 
-/// Trading calendar used to annualise risk ratios, different asset classes
+/// Trading calendar used to annualise risk ratios: different asset classes
 /// have different period counts per year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TradingCalendar {

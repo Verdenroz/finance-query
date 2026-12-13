@@ -35,7 +35,7 @@ pub struct YahooClient {
     /// The key this client is cached under, when it came from the shared session
     /// cache. Stored rather than recomputed: `session::key_for` reads the
     /// *current* runtime, which for a handle used from a second runtime is not
-    /// the one that cached this client, invalidating by a recomputed key would
+    /// the one that cached this client, so invalidating by a recomputed key would
     /// evict the wrong entry and leave the broken session in place.
     session_key: Option<super::session::SessionKey>,
 }
@@ -97,7 +97,7 @@ impl YahooClient {
         } else {
             // 403 with no mention of the crumb: an IP block or abuse throttle.
             // Refreshing would cost a handshake, a retry, and an invalidated
-            // shared session per blocked request, worst exactly when throttled.
+            // shared session per blocked request, which is worst exactly when throttled.
             FinanceError::provider_error(Provider::Yahoo, format!("HTTP {status}"))
         }
     }
@@ -195,7 +195,7 @@ impl YahooClient {
     ///
     /// Returns the transport or response error rather than folding it into
     /// `(None, None)`. Callers cache the result, and a successful "this symbol
-    /// has no logo" is cacheable where a failed request is not, collapsing the
+    /// has no logo" is cacheable where a failed request is not. Collapsing the
     /// two made every logo-less symbol refetch on every call.
     ///
     /// # Arguments
@@ -212,7 +212,7 @@ impl YahooClient {
         .await?;
 
         // A symbol Yahoo knows nothing about is a legitimate empty answer, not
-        // a failure, it caches like any other resolved lookup.
+        // a failure. It caches like any other resolved lookup.
         let Some(result) = json
             .get("quoteResponse")
             .and_then(|qr| qr.get("result"))

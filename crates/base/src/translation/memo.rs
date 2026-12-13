@@ -17,7 +17,7 @@ const MAX_MEMO_TEXT_LEN: usize = 8192;
 const MAX_MEMO_ENTRIES: usize = 4096;
 
 /// Nested so `get` can borrow both keys instead of allocating an owned tuple to
-/// probe the map, the whole point of the cache is that a hit costs nothing.
+/// probe the map: the whole point of the cache is that a hit costs nothing.
 /// `entries` tracks the total across languages so the cap check stays O(1).
 #[derive(Default)]
 struct Memo {

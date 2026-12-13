@@ -1,4 +1,4 @@
-//! Symbol search (`/search`), CoinGecko as an additional keyless route for
+//! Symbol search (`/search`): CoinGecko as an additional keyless route for
 //! [`Capability::DISCOVERY`](finance_query_base::providers::Capability::DISCOVERY),
 //! alongside FMP/Massive/Alpha Vantage.
 
@@ -17,7 +17,7 @@ use super::models::SearchCoinDTO;
 /// `exchange`/`currency` stay `None`; a returned coin is presumed tradable.
 fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {
     init!(SymbolMatch {
-        // Fall back to the id only when CoinGecko omits the ticker outright,
+        // Fall back to the id only when CoinGecko omits the ticker outright:
         // `symbol` is non-optional and an empty string would be worse.
         symbol: dto
             .symbol
@@ -65,7 +65,7 @@ mod tests {
             large: Some("https://example.com/large.png".to_string()),
         };
         let out = to_symbol_match(dto);
-        // Ticker in `symbol`, CoinGecko id in `id`, matches every other
+        // Ticker in `symbol`, CoinGecko id in `id`: matches every other
         // DISCOVERY provider's use of `symbol`.
         assert_eq!(out.symbol, "BTC");
         assert_eq!(out.id.as_deref(), Some("bitcoin"));

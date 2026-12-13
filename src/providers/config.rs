@@ -267,7 +267,7 @@ impl Providers {
     /// outcomes recorded in-process for that provider (recency window is
     /// internal and unspecified beyond "recent"), plus a best-effort
     /// rate-limit budget estimate where the provider exposes one. Purely
-    /// observational, it does not affect routing or retries.
+    /// observational: it does not affect routing or retries.
     ///
     /// EDGAR and, with the `fred` feature, FRED are registered in every set
     /// even when not configured, so they appear here regardless.
@@ -513,7 +513,7 @@ impl ProvidersBuilder {
     /// Opt into retrying `FinanceError::RateLimited` errors during dispatch
     /// See [`RetryPolicy`] for the exact semantics.
     ///
-    /// Default is no retry: omitting this call preserves the exact
+    /// Default is no retry. Omitting this call preserves the exact
     /// prior behavior: a `RateLimited` error is treated like any other
     /// failure and dispatch moves straight to the next routed provider.
     ///

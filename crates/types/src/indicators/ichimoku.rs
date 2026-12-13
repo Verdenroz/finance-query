@@ -81,7 +81,7 @@ pub fn ichimoku(
     let mut leading_span_b = vec![None; len];
     let mut lagging_span = vec![None; len];
 
-    // Single pass with 6 inline deques, loads highs[i]/lows[i] once per iteration.
+    // Single pass with 6 inline deques, which loads highs[i]/lows[i] once per iteration.
     let conv_off = conversion - 1;
     let base_off = base - 1;
     let span_b_off = span_b_period - 1;

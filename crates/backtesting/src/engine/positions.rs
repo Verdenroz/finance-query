@@ -540,9 +540,9 @@ mod tests {
         // overstate gross PnL.
         //
         // Setup:
-        //   bar 0, long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
-        //   bar 1, scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
-        //   bar 2, exit signal, fill bar 3 @ $110
+        //   bar 0: long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
+        //   bar 1: scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
+        //   bar 2: exit signal, fill bar 3 @ $110
         //   No commission/slippage so PnL is pure price × qty arithmetic.
         let prices = [100.0, 100.0, 100.0, 110.0, 110.0];
         let candles = make_candles(&prices);

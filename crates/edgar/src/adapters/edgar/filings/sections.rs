@@ -37,7 +37,7 @@ static EIGHT_K_ITEM: LazyLock<Regex> =
 static EXHIBIT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)ex-?\d").unwrap());
 
 /// Matches SEC's auto-generated per-fact XBRL viewer pages ("R1.htm",
-/// "R23.htm"), these can be larger than the actual filed document.
+/// "R23.htm"). These can be larger than the actual filed document.
 static XBRL_VIEWER_PAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^r\d+\.html?$").unwrap());
 

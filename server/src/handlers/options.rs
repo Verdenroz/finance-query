@@ -79,7 +79,7 @@ pub(crate) async fn get_options(
     Path(symbol): Path<String>,
     Query(params): Query<OptionsQuery>,
 ) -> impl IntoResponse {
-    // Parens must be omitted entirely when there's no argument, `options()`
+    // Parens must be omitted entirely when there's no argument: `options()`
     // with empty parens is invalid GraphQL syntax, not "no arguments".
     let date_arg = match params.date {
         Some(ts) => format!("(date: {ts})"),

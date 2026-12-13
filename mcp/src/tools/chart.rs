@@ -21,7 +21,7 @@ fn build_chart_selection(
     cursor: Option<&str>,
 ) -> String {
     // Resolve the field list once, then read `meta`/`candles` membership
-    // directly off it, cheaper and clearer than rebuilding a selection
+    // directly off it, which is cheaper and clearer than rebuilding a selection
     // string just to `.contains()`-scan it.
     let chosen: Vec<&str> = match fields {
         Some(fs) if !fs.is_empty() => fs
@@ -89,7 +89,7 @@ fn build_chart_selection(
 
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat chart shape (and honors `start`/`end`), multiple symbols return the
-/// batch `{charts, errors}` shape (`start`/`end` are ignored for batch, the
+/// batch `{charts, errors}` shape (`start`/`end` are ignored for batch: the
 /// underlying batch query only supports `interval`/`range`).
 #[allow(clippy::too_many_arguments)]
 pub async fn get_chart(

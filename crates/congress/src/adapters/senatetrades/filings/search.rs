@@ -12,7 +12,7 @@ use super::super::client::{
 use super::super::models::SenateFilingEntry;
 use super::cell_text;
 
-/// Rows per DataTable page once bumped up via its own JS API, the default
+/// Rows per DataTable page once bumped up via its own JS API. The default
 /// is 25; the largest built-in option is 100, which keeps every recent
 /// filing to one page load instead of walking pagination.
 const PAGE_LENGTH: &str = "100";

@@ -76,7 +76,7 @@ pub fn sortino_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64
 /// Compute the Omega Ratio at a `0.0` threshold: probability-weighted ratio
 /// of gains to losses over the full return distribution.
 ///
-/// `Σ max(r, 0) / Σ max(-r, 0)`. More general than Sharpe, considers the
+/// `Σ max(r, 0) / Σ max(-r, 0)`. More general than Sharpe, since it considers the
 /// full return distribution rather than only mean and standard deviation.
 /// `None` when unbounded: no negative returns and at least one positive.
 /// `Some(0.0)` when there are neither.
@@ -102,7 +102,7 @@ pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f6
 /// return series, expressed as a percentage (0 to 100).
 ///
 /// Unlike [`max_drawdown`](super::max_drawdown), penalises both depth and
-/// duration of drawdowns, a long shallow drawdown scores higher than a
+/// duration of drawdowns: a long shallow drawdown scores higher than a
 /// brief deep one.
 pub fn ulcer_index(returns: &[f64]) -> f64 {
     crate::perf_metrics::ulcer_index(&super::drawdown::drawdown_series(returns))

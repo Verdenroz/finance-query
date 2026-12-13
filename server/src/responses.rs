@@ -2,7 +2,7 @@
 //! types.
 //!
 //! Most REST endpoints serialize `graphql::types::*` shapes directly; the
-//! types here cover the rest, system endpoints, the shared error body, and
+//! types here cover the rest: system endpoints, the shared error body, and
 //! open-schema envelopes for endpoints whose payload varies by path param.
 //! They live in the lib so `cargo soothfast spec gen` can resolve them from
 //! the lib's rustdoc JSON.

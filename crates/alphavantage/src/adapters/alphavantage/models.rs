@@ -255,7 +255,7 @@ pub struct MarketStatusDTO {
 
 /// A single insider transaction record (`INSIDER_TRANSACTIONS`).
 ///
-/// Alpha Vantage's fields are coarser than a Form 3/4/5 line item, no
+/// Alpha Vantage's fields are coarser than a Form 3/4/5 line item: no
 /// accession number, form type, or derivative/non-derivative distinction,
 /// so mapping into the canonical [`InsiderTrade`](finance_query_base::models::filings::InsiderTrade)
 /// leaves those fields `None`.
