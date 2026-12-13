@@ -261,10 +261,7 @@ components:
         exchange:
           description: "Exchange code (e.g., \"NMS\", \"NYQ\"), absent when not provided."
           type: string
-        expiration:
-          description: "Expiry as Unix seconds, absent when not provided."
-          type: integer
-          format: int64
+        expiration: {}
         fromCurrency:
           description: "Base currency of a forex or crypto pair, absent when not provided."
           type: string
