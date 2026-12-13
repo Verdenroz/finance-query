@@ -843,7 +843,9 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   (#1048).
 - `BenchmarkMetrics.tracking_error` is `Option<f64>`, and `None` (`null`
   in JSON) where it was `0.0` because fewer than 2 bars aligned with the
-  benchmark (#1051).
+  benchmark (#1051). `beta` and `jensens_alpha` are `Option<f64>` too:
+  `beta` is `None` in the same case and for a benchmark with no variance,
+  and `jensens_alpha` is `None` whenever `beta` is (#1054).
 - Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
   (#1042):
 
