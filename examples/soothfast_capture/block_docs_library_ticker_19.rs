@@ -10,7 +10,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let transcript = finance::yahoo_transcript(ticker.symbol(), None, None).await?;
 
     println!(
-        "Transcript for {} - Q{} {}",
+        "Transcript for {} - {} {}",
         ticker.symbol(),
         transcript.quarter(),
         transcript.year()

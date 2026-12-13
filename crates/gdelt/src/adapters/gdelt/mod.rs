@@ -1,11 +1,10 @@
-//! GDELT DOC 2.0 — keyless global news search and monitoring.
+//! GDELT DOC 2.0: keyless global news search and monitoring.
 //!
-//! Requires the **`gdelt`** feature flag.
+//! Requires the `gdelt` feature flag.
 //!
-//! News previously came from Yahoo (a scraper, fragile to page changes) or
-//! Alpha Vantage (keyed, 25 req/day). GDELT indexes worldwide online news
-//! across 65 languages, updated roughly every 15 minutes, entirely keyless —
-//! closing that gap for the news slice of `Capability::CORPORATE`.
+//! GDELT indexes worldwide online news across 65 languages, updated roughly
+//! every 15 minutes, with no API key. It serves the news slice of
+//! `Capability::CORPORATE`.
 //!
 //! # Query derivation
 //!

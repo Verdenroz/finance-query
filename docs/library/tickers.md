@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `.proxy(str)` | Set proxy URL |
 | `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10) |
 | `.logo()` | Include company logo URLs in quote responses |
-| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds) |
+| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds); `.cache_forever()` keeps it for the handle's lifetime |
 | `.no_cache()` | Disable caching, so every call fetches fresh data |
 
 <!-- /soothfast:bind -->
@@ -135,7 +135,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! note "Spark is Yahoo-only"
-    `sparks()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It will always use the Yahoo client regardless of the configured provider set.
+    `sparks()` is dispatched under the `CHART` capability, and Yahoo is the only built-in provider with a batch spark endpoint. Providers without one are skipped, so keep Yahoo in the `CHART` route if you call `sparks()`.
 
 See [Multi-Provider Architecture](providers/index.md) for full details on providers and fetch strategies.
 
@@ -670,7 +670,7 @@ AAPL: 23 expirations
 ## Batch indicators
 
 !!! note "Feature flag required"
-    This feature requires the `indicators` feature flag to be enabled:
+    Batch indicators require the `indicators` feature:
 
     ```toml
     [dependencies]
@@ -839,7 +839,7 @@ After removing: ["AAPL", "GOOGL", "NVDA"]
 
 ## Individual access
 
-You can also access individual symbols from the `Tickers` instance. If the data is already cached from a batch operation, it returns immediately. If not, it triggers a batch fetch (for quotes) or single fetch (for charts).
+You can also access individual symbols from the `Tickers` instance. If the data is already cached from a batch operation, it returns immediately. If not, `quote()` and `chart()` each run the matching batch fetch for every symbol and return the requested one.
 
 ```rust capture-output
 use finance_query::format::Raw;
@@ -900,7 +900,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Or clear selectively:
     tickers.clear_quote_cache().await; // Quotes only
-    tickers.clear_chart_cache().await; // Charts, sparks, and events
+    tickers.clear_chart_cache().await; // Charts, sparks, events and indicator summaries
 
     println!(
         "response1={} response2={} response3={}",
@@ -920,13 +920,13 @@ response1=2 response2=2 response3=2
 |--------|--------|
 | `clear_cache()` | All cached data (quotes, charts, financials, news, etc.) |
 | `clear_quote_cache()` | Quote data only |
-| `clear_chart_cache()` | Charts, spark data, and events (dividends/splits/capital gains) |
+| `clear_chart_cache()` | Charts, spark data, events (dividends/splits/capital gains) and, with the `indicators` feature, indicator summaries |
 
 ## Best practices
 
 !!! tip "Optimize batch operations"
     - Group symbols. Use `Tickers` whenever you need data for multiple symbols (e.g., a portfolio or watchlist).
-    - Handle partial failures. Always check the `errors` map in responses. One invalid symbol shouldn't fail the entire batch.
+    - Handle partial failures. Check the `errors` map in every response. An invalid symbol is reported there and does not fail the batch.
     - Reuse instances. Keep the `Tickers` instance alive to benefit from caching across multiple operations.
 
     ```rust no_run
@@ -951,7 +951,7 @@ response1=2 response2=2 response3=2
             println!("{}: ${:.2}", symbol, price);
         }
 
-        // Second operation - uses cached data (no network request)
+        // Second operation: charts are cached separately from quotes, so this fetches
         let charts_response = tickers.charts(Interval::OneDay, TimeRange::OneMonth).await?;
         Ok(())
     }

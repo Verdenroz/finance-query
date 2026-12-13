@@ -20,7 +20,7 @@ pub use data::Quote;
 pub use enums::{MarketState, QuoteType, RecommendationKey};
 pub use formatted_value::FormattedValue;
 
-// ── Re-exports from new canonical locations (backward compat within crate) ───
+// Re-exports of quoteSummary modules from their canonical modules
 
 // From fundamentals/
 pub use crate::models::fundamentals::{

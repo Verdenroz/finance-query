@@ -1,9 +1,9 @@
-# Real-time Streaming
+# Real-time streaming
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: streaming](https://docs.rs/finance-query/latest/finance_query/streaming/index.html)
 
-Subscribe to live price updates via WebSocket. The streaming API uses a Flow-like `Stream` interface compatible with Rust's `futures` ecosystem.
+Subscribe to live price updates via WebSocket. Every stream handle implements the `Stream` trait from Rust's `futures` ecosystem.
 
 ## Quick start
 
@@ -279,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Alerts
 
-`AlertExt::alerts` wraps any `PriceStream` (or any `Stream<Item = PriceUpdate>`) and yields an `AlertEvent` only when a rule fires, so you stop filtering every tick by hand. Each `AlertRule` pairs a symbol with an `AlertCondition`; a rule fires once unless you call `repeating()`, which re-arms it whenever the condition stops holding.
+`AlertExt::alerts` wraps any `PriceStream` (or any `Stream<Item = Result<PriceUpdate>>`) and yields an `AlertEvent` only when a rule fires, so you stop filtering every tick by hand. Each `AlertRule` pairs a symbol with an `AlertCondition`; a rule fires once unless you call `repeating()`, which re-arms it whenever the condition stops holding.
 
 ```rust no_run covers=finance_query::streaming::AlertEvent
 use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
@@ -474,7 +474,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next steps
 
-- [Ticker API](ticker.md) - Fetch snapshot quotes and historical data for the same symbols
-- [Feeds](feeds.md) - The one-shot `fetch`/`fetch_all` API that `NewsStream` polls under the hood
-- [Finance Module](finance.md) - Market summary, trending tickers, and sector data
-- [Configuration](configuration.md) - Proxy and timeout settings that apply to the WebSocket connection
+- [Ticker API](ticker.md): Fetch snapshot quotes and historical data for the same symbols
+- [Feeds](feeds.md): The one-shot `fetch`/`fetch_all` API that `NewsStream` polls under the hood
+- [Finance Module](finance.md): Market summary, trending tickers, and sector data
+- [Configuration](configuration.md): Proxy and timeout settings that apply to the WebSocket connection

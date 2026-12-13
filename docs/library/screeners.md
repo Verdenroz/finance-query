@@ -3,7 +3,7 @@
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: finance::screener](https://docs.rs/finance-query/latest/finance_query/finance/fn.screener.html)
 
-The screener API lets you filter stocks and mutual funds by more than 80 typed fields. FinanceQuery supports both Yahoo Finance's predefined screeners and a typed custom screener query builder with a boolean filter tree, typed fields and typed results.
+The screener API lets you filter stocks and mutual funds by more than 80 typed fields. FinanceQuery supports Yahoo Finance's predefined screeners and a custom screener query builder with a boolean filter tree and typed fields and results.
 
 ## Choosing a screener API
 
@@ -125,7 +125,7 @@ Rows also carry the categorical values Yahoo reports. `row.category(EquitySector
 
 ### Conditions
 
-Numeric fields take `gt`, `gte`, `lt`, `lte`, `eq` and `between`. Percent fields are percent points, so `ForwardDividendYield.gt(3.0)` means a yield above 3%. Screener filter and result fields are percent points, while the ratio fields of `Quote` are fractions, so a `ScreenerQuote` dividend yield of `0.003` is 0.3% and a `ChangePercent` of `1.5` is +1.5%.
+Numeric fields take `gt`, `gte`, `lt`, `lte`, `eq` and `between`. Percent fields are percent points, so `ForwardDividendYield.gt(3.0)` means a yield above 3%. Screener filter fields and requested columns are percent points, so a `ChangePercent` of `1.5` is +1.5%. The dividend yields on `ScreenerQuote` are fractions, as on `Quote`, so a yield of `0.003` is 0.3%.
 
 ```rust capture-output
 use finance_query::{EquityField, EquityScreenerQuery, ScreenerFilter};
