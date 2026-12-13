@@ -1,7 +1,7 @@
 //! Economic-release streaming.
 //!
-//! Macro data has no push transport — series are revised on a publication
-//! calendar — so this is a poll loop that emits a purpose-built
+//! Macro data has no push transport: series are revised on a publication
+//! calendar, so this is a poll loop that emits a purpose-built
 //! [`SeriesUpdate`] only when a series' latest observation actually
 //! changes, rather than pushing an unrelated price-tick shape.
 
@@ -23,10 +23,10 @@ use crate::providers::{Capability, Operation, Provider, ProviderSet, solo_set};
 /// Default interval between polls of all subscribed series.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(900);
 
-/// Channel capacity — macro releases are rare compared to price ticks.
+/// Channel capacity: macro releases are rare compared to price ticks.
 const CHANNEL_CAPACITY: usize = 128;
 
-/// Concurrent FRED polls per tick — the adapter's own limiter still paces
+/// Concurrent FRED polls per tick: the adapter's own limiter still paces
 /// them, this only stops one slow series from serialising the rest.
 const POLL_CONCURRENCY: usize = 8;
 
@@ -308,7 +308,7 @@ fn ends_stream(e: &FinanceError) -> bool {
 
 /// Decide whether an observation is worth emitting.
 ///
-/// The first poll of a series only records a baseline — emitting there would
+/// The first poll of a series only records a baseline: emitting there would
 /// report every subscribe as a fresh release.
 fn classify(
     series_id: &str,

@@ -167,8 +167,8 @@ impl Tickers {
     /// time-sorted list.
     ///
     /// Merges earnings, dividend, and standard-monthly options-expiration events
-    /// for every symbol — plus, when an `ECONOMIC` provider serves release dates, major economic releases
-    /// (CPI, NFP, GDP, …) — within the forward window `[now, now + range]`,
+    /// for every symbol, plus, when an `ECONOMIC` provider serves release dates, major economic releases
+    /// (CPI, NFP, GDP, …), within the forward window `[now, now + range]`,
     /// sorted ascending by timestamp.
     ///
     /// Best-effort per symbol: a symbol whose quote or options fetch fails
@@ -348,7 +348,7 @@ impl Tickers {
             }
         }
 
-        // Always store events — they are derived data, not TTL-bounded cache
+        // Always store events: they are derived data, not TTL-bounded cache
         if !parsed_events.is_empty() {
             let mut events_cache = self.events_cache.write().await;
             for (symbol, events) in parsed_events {

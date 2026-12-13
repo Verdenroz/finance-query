@@ -110,7 +110,7 @@ impl TickerBuilder {
     /// Obtain a handle from any existing `Ticker` via [`Ticker::client_handle`].
     ///
     /// When set, the builder's `config`, `timeout`, `proxy`, `lang`, and `region`
-    /// settings are ignored — the shared session's configuration is used instead.
+    /// settings are ignored. The shared session's configuration is used instead.
     pub fn client(mut self, handle: ClientHandle) -> Self {
         self.shared_client = Some(handle);
         self
@@ -126,7 +126,7 @@ impl TickerBuilder {
         self.cache_mode = CacheMode::Lifetime;
         self
     }
-    /// Disable caching — every call fetches fresh data.
+    /// Disable caching: every call fetches fresh data.
     ///
     /// By default a `Ticker` caches each response for 60 seconds, so
     /// repeated accessor calls within that window reuse one fetch.
@@ -533,7 +533,7 @@ impl Ticker {
         }
         let data = ticker_fetch!(self, CORPORATE, as_corporate, News, fetch_news)?;
         let news = data;
-        // Score titles before translation — VADER is English-lexicon based.
+        // Score titles before translation: VADER is English-lexicon based.
         #[cfg(feature = "sentiment")]
         let news = {
             let mut news = news;
@@ -697,7 +697,7 @@ impl Ticker {
 
     /// Get SEC EDGAR filing history for this symbol.
     ///
-    /// Always uses EDGAR directly — this is an EDGAR-specific API (CIK-based submission
+    /// Always uses EDGAR directly: this is an EDGAR-specific API (CIK-based submission
     /// history and XBRL company facts) that no other provider replicates. For routable
     /// provider-agnostic filing data use [`filings`](Self::filings) instead.
     pub async fn edgar_submissions(&self) -> Result<EdgarSubmissions> {
@@ -728,7 +728,7 @@ impl Ticker {
 
     /// Get SEC EDGAR company facts (structured XBRL financial data).
     ///
-    /// Always uses EDGAR directly — XBRL `us-gaap`/`ifrs`/`dei` fact data is unique
+    /// Always uses EDGAR directly: XBRL `us-gaap`/`ifrs`/`dei` fact data is unique
     /// to the SEC's EDGAR API. For routable filing data use [`filings`](Self::filings).
     pub async fn edgar_company_facts(&self) -> Result<CompanyFacts> {
         {
@@ -875,7 +875,7 @@ impl Ticker {
     ///
     /// A TTM snapshot is a single always-current rollup, so callers do not need
     /// to fetch the latest fiscal period and reason about whether it is still
-    /// current — see [`financials`](Self::financials) for the period series.
+    /// current. See [`financials`](Self::financials) for the period series.
     pub async fn key_metrics_ttm(&self) -> Result<crate::models::fundamentals::KeyMetricsTtm> {
         ticker_fetch!(
             self,
@@ -1147,8 +1147,8 @@ impl Ticker {
     /// time-sorted list.
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
-    /// monthly options expirations, plus — when an `ECONOMIC` provider serves
-    /// release dates — a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
+    /// monthly options expirations, plus, when an `ECONOMIC` provider serves
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
     /// the forward window `[now, now + range]` and sorted ascending by
     /// timestamp.
     ///

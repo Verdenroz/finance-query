@@ -191,7 +191,7 @@ impl Tickers {
             Err(error) => (Default::default(), Some(error)),
         };
 
-        // Assemble SymbolData slices — skip symbols with no chart data
+        // Assemble SymbolData slices: skip symbols with no chart data
         let symbol_data: Vec<SymbolData> = self
             .symbols
             .iter()

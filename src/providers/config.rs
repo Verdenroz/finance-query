@@ -230,7 +230,7 @@ impl Providers {
     ///
     /// Routes series search and category/release browsing through
     /// [`Capability::ECONOMIC`](crate::Capability::ECONOMIC). Unlike
-    /// [`economic`](Self::economic) it takes no series id — it is how you find
+    /// [`economic`](Self::economic) it takes no series id. It is how you find
     /// one.
     ///
     /// Compiled in unconditionally. With no built-in provider for this
@@ -255,7 +255,7 @@ impl Providers {
 
     /// Create a [`Filings`](crate::Filings) handle backed by this provider set.
     ///
-    /// Always available — EDGAR is auto-injected when no other FILINGS provider
+    /// Always available: EDGAR is auto-injected when no other FILINGS provider
     /// is configured.
     pub fn filings(&self, symbol: impl Into<String>) -> crate::domains::Filings {
         crate::domains::Filings::with_providers(symbol.into().into(), Arc::clone(&self.set))
@@ -267,7 +267,7 @@ impl Providers {
     /// outcomes recorded in-process for that provider (recency window is
     /// internal and unspecified beyond "recent"), plus a best-effort
     /// rate-limit budget estimate where the provider exposes one. Purely
-    /// observational — it does not affect routing or retries.
+    /// observational, it does not affect routing or retries.
     ///
     /// EDGAR and, with the `fred` feature, FRED are registered in every set
     /// even when not configured, so they appear here regardless.
@@ -513,7 +513,7 @@ impl ProvidersBuilder {
     /// Opt into retrying `FinanceError::RateLimited` errors during dispatch
     /// See [`RetryPolicy`] for the exact semantics.
     ///
-    /// **Default is no retry** — omitting this call preserves the exact
+    /// Default is no retry: omitting this call preserves the exact
     /// prior behavior: a `RateLimited` error is treated like any other
     /// failure and dispatch moves straight to the next routed provider.
     ///
