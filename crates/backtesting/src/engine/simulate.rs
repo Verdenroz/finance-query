@@ -433,10 +433,8 @@ impl BacktestEngine {
         // Close any open position at end if configured
         if self.config.close_at_end
             && let Some(pos) = position.take()
+            && let Some(last_candle) = candles.last()
         {
-            let last_candle = candles
-                .last()
-                .expect("candles non-empty: position open implies loop ran");
             let exit_price_slipped = self
                 .config
                 .apply_exit_slippage(last_candle.close, pos.is_long());
@@ -471,15 +469,11 @@ impl BacktestEngine {
         }
 
         // Final equity
-        let final_equity = if let Some(ref pos) = position {
-            cash + pos.current_value(
-                candles
-                    .last()
-                    .expect("candles non-empty: position open implies loop ran")
-                    .close,
-            ) + pos.unreinvested_dividends
-        } else {
-            cash
+        let final_equity = match (&position, candles.last()) {
+            (Some(pos), Some(last_candle)) => {
+                cash + pos.current_value(last_candle.close) + pos.unreinvested_dividends
+            }
+            _ => cash,
         };
 
         if let Some(last_candle) = candles.last() {

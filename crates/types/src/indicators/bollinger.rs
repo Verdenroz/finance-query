@@ -48,11 +48,7 @@ pub struct BollingerBandsResult {
 /// assert_eq!(result.middle.len(), prices.len());
 /// assert_eq!(result.lower.len(), prices.len());
 /// ```
-pub fn bollinger_bands(
-    data: &[f64],
-    period: usize,
-    std_dev: f64,
-) -> Result<BollingerBandsResult> {
+pub fn bollinger_bands(data: &[f64], period: usize, std_dev: f64) -> Result<BollingerBandsResult> {
     if period == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "Period must be greater than 0".to_string(),

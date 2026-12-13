@@ -173,7 +173,7 @@ impl EnsembleStrategy {
             return Signal::hold();
         };
 
-        let dir = first_dir.unwrap();
+        let dir = sig.direction;
         let avg_strength = total_strength / active_count as f64;
         let original_reason = sig.reason.take();
         sig.strength = SignalStrength::clamped(avg_strength);

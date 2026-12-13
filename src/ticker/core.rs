@@ -239,9 +239,9 @@ fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<Fin
 #[cfg(feature = "backtesting")]
 fn note_dividend_failure(result: &mut backtesting::BacktestResult, error: Option<FinanceError>) {
     if let Some(error) = error {
-        result
-            .diagnostics
-            .push(format!("dividend fetch failed, dividend income omitted: {error}"));
+        result.diagnostics.push(format!(
+            "dividend fetch failed, dividend income omitted: {error}"
+        ));
     }
 }
 

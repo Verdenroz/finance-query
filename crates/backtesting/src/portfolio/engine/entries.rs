@@ -4,13 +4,14 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::engine::{BacktestEngine, within_buying_power};
+use crate::error::Result;
 use crate::position::{Position, PositionSide};
 use crate::result::SignalRecord;
 use crate::signal::{Signal, SignalDirection};
 use crate::strategy::Strategy;
 
 use super::super::config::PortfolioConfig;
-use super::state::{SymbolState, compute_buying_power};
+use super::state::{SymbolState, compute_buying_power, symbol_state, symbol_state_mut};
 
 /// Open queued entries strongest-first against the shared buying power.
 #[allow(clippy::too_many_arguments)]
@@ -23,7 +24,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
     initial_capital: f64,
     n_symbols: usize,
     cash: &mut f64,
-) {
+) -> Result<()> {
     // --- Step 3: Open entry positions (highest strength first) ----------
     // Sort: strength desc, then symbol asc for determinism
     pending_entries.sort_by(|(sym_a, sig_a), (sym_b, sig_b)| {
@@ -46,7 +47,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // Capture next bar's open to fill at next-bar open, avoiding
         // same-bar close-fill bias (mirrors single-symbol engine).
         let (has_position, signal_price, fill_open, fill_ts) = {
-            let state = states.get(&sym).unwrap();
+            let state = symbol_state(states, &sym)?;
             let idx = state.ts_index[&timestamp];
             let signal_price = state.candles[idx].close;
             let next = state.candles.get(idx + 1).map(|c| (c.open, c.timestamp));
@@ -64,7 +65,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
 
         // No next bar — signal unexecuted (last candle in series).
         let (Some(fill_open), Some(fill_ts)) = (fill_open, fill_ts) else {
-            states.get_mut(&sym).unwrap().signals.push(SignalRecord {
+            symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,
                 direction: signal.direction,
@@ -80,7 +81,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         if let Some(max) = config.max_total_positions
             && positions_open >= max
         {
-            states.get_mut(&sym).unwrap().signals.push(SignalRecord {
+            symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,
                 direction: signal.direction,
@@ -93,7 +94,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         }
 
         if signal.direction == SignalDirection::Short && !config.base.allow_short {
-            states.get_mut(&sym).unwrap().signals.push(SignalRecord {
+            symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,
                 direction: signal.direction,
@@ -115,7 +116,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // The active sizing scheme's fraction for this entry, from the
         // symbol's own series and closed trades as of the signal bar.
         let fraction = {
-            let state = states.get(&sym).unwrap();
+            let state = symbol_state(states, &sym)?;
             let idx = state.ts_index[&timestamp];
             let ctx = helper_engine.build_sizing_context(idx, &state.sizing_series, &state.trades);
             config.base.sizing_fraction(entry_price, &ctx)
@@ -126,7 +127,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
             config.allocation_target(&sym, buying_power, initial_capital, n_symbols, fraction);
 
         if target_capital <= 0.0 {
-            states.get_mut(&sym).unwrap().signals.push(SignalRecord {
+            symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,
                 direction: signal.direction,
@@ -174,7 +175,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // A short consumes buying power by its notional just like a
         // long, even though it credits cash instead of debiting it.
         if !within_buying_power(entry_cost, buying_power) {
-            states.get_mut(&sym).unwrap().signals.push(SignalRecord {
+            symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,
                 direction: signal.direction,
@@ -198,7 +199,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
             PositionSide::Short
         };
 
-        let state = states.get_mut(&sym).unwrap();
+        let state = symbol_state_mut(states, &sym)?;
         state.position = Some(Position::new_with_tax(
             side,
             fill_ts,
@@ -221,4 +222,5 @@ pub(super) fn open_pending_entries<S: Strategy>(
         });
         positions_open += 1;
     }
+    Ok(())
 }

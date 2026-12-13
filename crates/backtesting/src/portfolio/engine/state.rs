@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::engine::SizingSeries;
+use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
 use crate::result::{EquityPoint, SignalRecord};
 use crate::strategy::Strategy;
@@ -108,4 +109,22 @@ pub(super) fn close_at_or_before<S: Strategy>(
         Ok(idx) | Err(idx) if idx > 0 => Some(state.candles[idx.saturating_sub(1)].close),
         _ => None,
     }
+}
+
+pub(super) fn symbol_state_mut<'a, S: Strategy>(
+    states: &'a mut HashMap<String, SymbolState<S>>,
+    symbol: &str,
+) -> Result<&'a mut SymbolState<S>> {
+    states
+        .get_mut(symbol)
+        .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
+}
+
+pub(super) fn symbol_state<'a, S: Strategy>(
+    states: &'a HashMap<String, SymbolState<S>>,
+    symbol: &str,
+) -> Result<&'a SymbolState<S>> {
+    states
+        .get(symbol)
+        .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
 }

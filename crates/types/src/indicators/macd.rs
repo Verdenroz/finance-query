@@ -48,12 +48,7 @@ pub struct MacdResult {
 /// assert_eq!(result.signal.len(), prices.len());
 /// assert_eq!(result.histogram.len(), prices.len());
 /// ```
-pub fn macd(
-    data: &[f64],
-    fast: usize,
-    slow: usize,
-    signal: usize,
-) -> Result<MacdResult> {
+pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<MacdResult> {
     if fast == 0 || slow == 0 || signal == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "All periods must be greater than 0".to_string(),

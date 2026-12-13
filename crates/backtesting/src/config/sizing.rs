@@ -151,7 +151,10 @@ impl BacktestConfig {
                 }
                 _ => budget,
             },
-            PositionSizing::VolatilityTarget { target_vol_fraction, .. } => match ctx.recent_volatility {
+            PositionSizing::VolatilityTarget {
+                target_vol_fraction,
+                ..
+            } => match ctx.recent_volatility {
                 Some(vol) if vol > 0.0 => target_vol_fraction / vol,
                 _ => budget,
             },

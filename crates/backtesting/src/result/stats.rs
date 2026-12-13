@@ -380,11 +380,11 @@ pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
 /// Falls back to `fallback_bpy` when the slice has fewer than two points or
 /// its timestamp span is non-positive.
 pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f64) -> f64 {
-    if equity_slice.len() < 2 {
+    let [first, .., last] = equity_slice else {
         return fallback_bpy;
-    }
-    let first_ts = equity_slice.first().unwrap().timestamp as f64;
-    let last_ts = equity_slice.last().unwrap().timestamp as f64;
+    };
+    let first_ts = first.timestamp as f64;
+    let last_ts = last.timestamp as f64;
     let seconds_per_year = 365.25 * 24.0 * 3600.0;
     let years = (last_ts - first_ts) / seconds_per_year;
     if years <= 0.0 {
