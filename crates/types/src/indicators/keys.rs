@@ -48,11 +48,12 @@ impl Indicator {
                     format!("{fast}_{slow}_{signal}")
                 })
             }
-            Self::BollingerBands { period, std_dev } => {
-                named("bollinger_bands", &["upper", "middle", "lower"], output, || {
-                    format!("{period}_{std_dev}")
-                })
-            }
+            Self::BollingerBands { period, std_dev } => named(
+                "bollinger_bands",
+                &["upper", "middle", "lower"],
+                output,
+                || format!("{period}_{std_dev}"),
+            ),
             Self::Atr { period } => single(output, || format!("atr_{period}")),
             Self::Obv { .. } => single(output, || "obv".to_string()),
             Self::Vwap { .. } => single(output, || "vwap".to_string()),
@@ -66,7 +67,9 @@ impl Indicator {
                 offset,
                 sigma,
             } => single(output, || format!("alma_{period}_{offset}_{sigma}")),
-            Self::McginleyDynamic { period } => single(output, || format!("mcginley_dynamic_{period}")),
+            Self::McginleyDynamic { period } => {
+                single(output, || format!("mcginley_dynamic_{period}"))
+            }
             Self::Stochastic {
                 k_period,
                 k_slow,
@@ -124,7 +127,9 @@ impl Indicator {
                 output,
                 || format!("{conversion}_{base}_{span_b}_{lagging}_{displacement}"),
             ),
-            Self::ParabolicSar { step, max } => single(output, || format!("parabolic_sar_{step}_{max}")),
+            Self::ParabolicSar { step, max } => {
+                single(output, || format!("parabolic_sar_{step}_{max}"))
+            }
             Self::ElderRay { period } => {
                 named("elder_ray", &["bull_power", "bear_power"], output, || {
                     format!("{period}")
@@ -134,20 +139,28 @@ impl Indicator {
                 period,
                 atr_period,
                 multiplier,
-            } => named("keltner_channels", &["upper", "middle", "lower"], output, || {
-                format!("{period}_{atr_period}_{multiplier}")
-            }),
-            Self::DonchianChannels { period } => {
-                named("donchian_channels", &["upper", "middle", "lower"], output, || {
-                    format!("{period}")
-                })
-            }
+            } => named(
+                "keltner_channels",
+                &["upper", "middle", "lower"],
+                output,
+                || format!("{period}_{atr_period}_{multiplier}"),
+            ),
+            Self::DonchianChannels { period } => named(
+                "donchian_channels",
+                &["upper", "middle", "lower"],
+                output,
+                || format!("{period}"),
+            ),
             Self::TrueRange { .. } => single(output, || "true_range".to_string()),
-            Self::ChoppinessIndex { period } => single(output, || format!("choppiness_index_{period}")),
+            Self::ChoppinessIndex { period } => {
+                single(output, || format!("choppiness_index_{period}"))
+            }
             Self::Mfi { period } => single(output, || format!("mfi_{period}")),
             Self::Cmf { period } => single(output, || format!("cmf_{period}")),
             Self::ChaikinOscillator { .. } => single(output, || "chaikin_oscillator".to_string()),
-            Self::AccumulationDistribution { .. } => single(output, || "accumulation_distribution".to_string()),
+            Self::AccumulationDistribution { .. } => {
+                single(output, || "accumulation_distribution".to_string())
+            }
             Self::BalanceOfPower { period } => single(output, || {
                 period.map_or_else(
                     || "balance_of_power".to_string(),
@@ -155,7 +168,9 @@ impl Indicator {
                 )
             }),
             Self::PivotPointsStandard { .. } => outputs("pivot_points", &PIVOT_OUTPUTS, output),
-            Self::PivotPointsFibonacci { .. } => outputs("fibonacci_pivot_points", &PIVOT_OUTPUTS, output),
+            Self::PivotPointsFibonacci { .. } => {
+                outputs("fibonacci_pivot_points", &PIVOT_OUTPUTS, output)
+            }
             Self::HeikinAshi { .. } => {
                 outputs("heikin_ashi", &["open", "high", "low", "close"], output)
             }

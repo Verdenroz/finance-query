@@ -204,7 +204,10 @@ mod tests {
             ich.leading_span_b().key(),
             "ichimoku_leading_span_b_9_26_52_26_26"
         );
-        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_span_9_26_52_26_26");
+        assert_eq!(
+            ich.lagging_span().key(),
+            "ichimoku_lagging_span_9_26_52_26_26"
+        );
     }
 
     fn flat_candles(closes: &[f64]) -> Vec<Candle> {

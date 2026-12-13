@@ -29,6 +29,7 @@ use super::result::BacktestResult;
 /// A single parameter value — either an integer period or a float multiplier.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum ParamValue {
     /// Integer parameter (e.g. a period length)
     Int(i64),
@@ -222,8 +223,9 @@ impl ParamRange {
 /// [`MinDrawdown`]: OptimizeMetric::MinDrawdown
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum OptimizeMetric {
-    /// Maximise total return percentage
+    /// Maximise total return
     TotalReturn,
     /// Maximise Sharpe ratio (risk-adjusted, uses `risk_free_rate` from config)
     SharpeRatio,
@@ -353,4 +355,42 @@ pub(crate) fn sort_results_best_first(results: &mut [OptimizationResult], metric
             (false, false) => sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn param_value_serializes_as_a_bare_number_and_round_trips() {
+        assert_eq!(serde_json::to_string(&ParamValue::Int(5)).unwrap(), "5");
+        assert_eq!(
+            serde_json::to_string(&ParamValue::Float(5.0)).unwrap(),
+            "5.0"
+        );
+        for value in [
+            ParamValue::Int(-3),
+            ParamValue::Float(2.5),
+            ParamValue::Float(5.0),
+        ] {
+            let json = serde_json::to_string(&value).unwrap();
+            assert_eq!(serde_json::from_str::<ParamValue>(&json).unwrap(), value);
+        }
+    }
+
+    #[test]
+    fn optimize_metric_serializes_snake_case_and_round_trips() {
+        for (metric, name) in [
+            (OptimizeMetric::TotalReturn, "total_return"),
+            (OptimizeMetric::SharpeRatio, "sharpe_ratio"),
+            (OptimizeMetric::MinDrawdown, "min_drawdown"),
+            (OptimizeMetric::OmegaRatio, "omega_ratio"),
+        ] {
+            assert_eq!(serde_json::to_value(metric).unwrap(), name);
+            assert_eq!(
+                serde_json::from_value::<OptimizeMetric>(name.into()).unwrap(),
+                metric
+            );
+        }
+    }
 }

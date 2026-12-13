@@ -28,7 +28,11 @@ use super::result::BacktestResult;
 /// Choose based on your strategy's autocorrelation characteristics.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum MonteCarloMethod {
     /// Random IID shuffle (Fisher-Yates). Default.
     ///
@@ -605,6 +609,32 @@ fn run_simulation(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn method_serializes_snake_case_and_round_trips() {
+        for (method, json) in [
+            (
+                MonteCarloMethod::IidShuffle,
+                serde_json::json!({"type": "iid_shuffle"}),
+            ),
+            (
+                MonteCarloMethod::BlockBootstrap { block_size: 3 },
+                serde_json::json!({"type": "block_bootstrap", "blockSize": 3}),
+            ),
+            (
+                MonteCarloMethod::StationaryBootstrap { mean_block_size: 4 },
+                serde_json::json!({"type": "stationary_bootstrap", "meanBlockSize": 4}),
+            ),
+            (
+                MonteCarloMethod::Parametric,
+                serde_json::json!({"type": "parametric"}),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(&method).unwrap(), json);
+            let back: MonteCarloMethod = serde_json::from_value(json).unwrap();
+            assert_eq!(format!("{back:?}"), format!("{method:?}"));
+        }
+    }
     use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
     use crate::signal::Signal;
     use crate::{BacktestConfig, PositionSide, Trade};

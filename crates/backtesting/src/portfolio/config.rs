@@ -9,6 +9,7 @@ use crate::error::{BacktestError, Result};
 /// Controls how capital is divided among symbols when opening new positions.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(tag = "type", content = "weights", rename_all = "snake_case")]
 pub enum RebalanceMode {
     /// Use the base config's `position_size_fraction` of current available cash for each trade.
     ///
@@ -180,6 +181,31 @@ impl PortfolioConfig {
 mod tests {
     use super::*;
     use crate::config::PositionSizing;
+
+    #[test]
+    fn rebalance_mode_serializes_snake_case_and_round_trips() {
+        for (mode, json) in [
+            (
+                RebalanceMode::AvailableCapital,
+                serde_json::json!({"type": "available_capital"}),
+            ),
+            (
+                RebalanceMode::EqualWeight,
+                serde_json::json!({"type": "equal_weight"}),
+            ),
+            (
+                RebalanceMode::CustomWeights(HashMap::from([("AAPL".to_string(), 0.5)])),
+                serde_json::json!({"type": "custom_weights", "weights": {"AAPL": 0.5}}),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(&mode).unwrap(), json);
+            let back: RebalanceMode = serde_json::from_value(json).unwrap();
+            assert_eq!(
+                serde_json::to_value(&back).unwrap(),
+                serde_json::to_value(&mode).unwrap()
+            );
+        }
+    }
 
     #[test]
     fn test_default_config_validates() {

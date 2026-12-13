@@ -129,10 +129,7 @@ impl Strategy for SmaCrossover {
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
-        vec![
-            Indicator::sma(self.fast),
-            Indicator::sma(self.slow),
-        ]
+        vec![Indicator::sma(self.fast), Indicator::sma(self.slow)]
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) {
@@ -1079,7 +1076,10 @@ mod tests {
             "donchian_channels_middle_3".to_string(),
             vec![Some(100.0), Some(101.0)],
         );
-        indicators.insert("donchian_channels_lower_3".to_string(), vec![Some(90.0), Some(91.0)]);
+        indicators.insert(
+            "donchian_channels_lower_3".to_string(),
+            vec![Some(90.0), Some(91.0)],
+        );
 
         let position = Position::new(
             PositionSide::Short,
