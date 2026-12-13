@@ -19,8 +19,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
 
+    let day: chrono::NaiveDate = "2026-08-24".parse()?;
     let calendar = providers.calendar();
-    for entry in calendar.earnings("2026-08-24", "2026-08-24").await? {
+    for entry in calendar.earnings(day, day).await? {
         if let CalendarDetail::Earnings { eps_estimated, time, .. } = entry.detail {
             println!(
                 "{}: est. EPS {:?} ({})",

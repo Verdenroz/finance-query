@@ -8,7 +8,6 @@ use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
-use crate::kit::common::date_range::parse_date_range;
 use crate::models::calendar::market::{
     CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
 };
@@ -28,20 +27,15 @@ impl CalendarProvider for LocalMarketCalendarProvider {
     async fn fetch_market_calendar(
         &self,
         kind: CalendarKind,
-        from: &str,
-        to: &str,
+        range: Option<(NaiveDate, NaiveDate)>,
     ) -> Result<Vec<MarketCalendarEntry>> {
         if kind != CalendarKind::MarketHoliday {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
-        if from.is_empty() || to.is_empty() {
+        let (start, end) = range.unwrap_or_else(|| {
             let today = Utc::now().date_naive();
-            return Ok(holidays_in_range(
-                today,
-                today.with_year(today.year() + 1).unwrap_or(today),
-            ));
-        }
-        let (start, end) = parse_date_range(from, to)?;
+            (today, today.with_year(today.year() + 1).unwrap_or(today))
+        });
         Ok(holidays_in_range(start, end))
     }
 }
@@ -260,7 +254,10 @@ mod tests {
     async fn range_query_returns_sorted_entries_within_bounds() {
         let provider = LocalMarketCalendarProvider;
         let entries = provider
-            .fetch_market_calendar(CalendarKind::MarketHoliday, "2026-01-01", "2026-01-31")
+            .fetch_market_calendar(
+                CalendarKind::MarketHoliday,
+                Some((ymd(2026, 1, 1), ymd(2026, 1, 31))),
+            )
             .await
             .unwrap();
         assert_eq!(entries.len(), 2, "New Year's Day + MLK Day");
@@ -276,22 +273,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn empty_from_or_to_default_to_upcoming_holidays_instead_of_erroring() {
+    async fn no_range_defaults_to_upcoming_holidays() {
         let provider = LocalMarketCalendarProvider;
-        for (from, to) in [("", ""), ("2026-01-01", ""), ("", "2026-01-31")] {
-            let entries = provider
-                .fetch_market_calendar(CalendarKind::MarketHoliday, from, to)
-                .await
-                .unwrap();
-            assert!(!entries.is_empty());
-        }
+        let entries = provider
+            .fetch_market_calendar(CalendarKind::MarketHoliday, None)
+            .await
+            .unwrap();
+        assert!(!entries.is_empty());
     }
 
     #[tokio::test]
     async fn other_calendar_kinds_are_not_supported() {
         let provider = LocalMarketCalendarProvider;
         let err = provider
-            .fetch_market_calendar(CalendarKind::Earnings, "2026-01-01", "2026-01-31")
+            .fetch_market_calendar(
+                CalendarKind::Earnings,
+                Some((ymd(2026, 1, 1), ymd(2026, 1, 31))),
+            )
             .await
             .unwrap_err();
         assert!(matches!(

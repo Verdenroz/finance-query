@@ -121,7 +121,7 @@ impl From<finance_query::CalendarEvent> for GqlCalendarEvent {
     fn from(event: finance_query::CalendarEvent) -> Self {
         GqlCalendarEvent {
             timestamp: event.timestamp,
-            date: event.date,
+            date: event.date.to_string(),
             symbol: event.symbol,
             event: event.event.into(),
         }

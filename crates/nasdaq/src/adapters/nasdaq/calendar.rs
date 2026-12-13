@@ -9,7 +9,6 @@ use finance_query_base::models::calendar::market::{
     CalendarDetail, CalendarKind, MarketCalendarEntry,
 };
 use finance_query_base::providers::Operation;
-use finance_query_base::support::common::date_range::parse_date_range;
 
 /// Earnings/dividends/splits are fetched one day at a time; cap the range so
 /// a broad request doesn't fan out into hundreds of HTTP calls.
@@ -20,8 +19,8 @@ const MAX_MONTHS_PER_RANGE: i64 = 13;
 
 pub(crate) async fn fetch_market_calendar_response(
     kind: CalendarKind,
-    from: &str,
-    to: &str,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Result<Vec<MarketCalendarEntry>> {
     match kind {
         CalendarKind::Earnings => {
@@ -52,8 +51,8 @@ pub(crate) async fn fetch_market_calendar_response(
     }
 }
 
-async fn ipo_calendar(from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
-    let (start, end) = parse_date_range(from, to)?;
+async fn ipo_calendar(start: NaiveDate, end: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
+    ensure_ordered(start, end)?;
     let months = months_between(start, end, MAX_MONTHS_PER_RANGE)?;
 
     let fetches = months.into_iter().map(|month| async move {
@@ -89,8 +88,8 @@ async fn ipo_calendar(from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> 
 }
 
 async fn day_range<F, Fut>(
-    from: &str,
-    to: &str,
+    start: NaiveDate,
+    end: NaiveDate,
     max_days: i64,
     fetch_day: F,
 ) -> Result<Vec<MarketCalendarEntry>>
@@ -98,7 +97,7 @@ where
     F: Fn(String) -> Fut,
     Fut: std::future::Future<Output = Result<Vec<MarketCalendarEntry>>>,
 {
-    let (start, end) = parse_date_range(from, to)?;
+    ensure_ordered(start, end)?;
     if (end - start).num_days() + 1 > max_days {
         return Err(FinanceError::invalid_parameter(
             "to",
@@ -134,6 +133,16 @@ where
         .collect())
 }
 
+fn ensure_ordered(start: NaiveDate, end: NaiveDate) -> Result<()> {
+    if start > end {
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            "must not be before `from`",
+        ));
+    }
+    Ok(())
+}
+
 fn months_between(start: NaiveDate, end: NaiveDate, max_months: i64) -> Result<Vec<String>> {
     let months = (end.year() as i64 - start.year() as i64) * 12
         + (end.month() as i64 - start.month() as i64)
@@ -165,16 +174,16 @@ fn date_in_range(date: &str, start: NaiveDate, end: NaiveDate) -> bool {
     NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok_and(|d| d >= start && d <= end)
 }
 
-fn parse_mdy(s: &str) -> Option<String> {
+fn parse_mdy(s: &str) -> Option<NaiveDate> {
     let mut parts = s.trim().split('/');
     let month: u32 = parts.next()?.parse().ok()?;
     let day: u32 = parts.next()?.parse().ok()?;
     let year: i32 = parts.next()?.parse().ok()?;
-    NaiveDate::from_ymd_opt(year, month, day).map(|d| d.format("%Y-%m-%d").to_string())
+    NaiveDate::from_ymd_opt(year, month, day)
 }
 
 /// Parse Nasdaq's `Mon/YYYY` fiscal-quarter label to the last calendar day.
-fn parse_month_year_to_last_day(s: &str) -> Option<String> {
+fn parse_month_year_to_last_day(s: &str) -> Option<NaiveDate> {
     let (month_str, year_str) = s.trim().split_once('/')?;
     let year: i32 = year_str.parse().ok()?;
     let month = match month_str.to_ascii_lowercase().as_str() {
@@ -197,9 +206,7 @@ fn parse_month_year_to_last_day(s: &str) -> Option<String> {
     } else {
         NaiveDate::from_ymd_opt(year, month + 1, 1)?
     };
-    first_of_next
-        .pred_opt()
-        .map(|d| d.format("%Y-%m-%d").to_string())
+    first_of_next.pred_opt()
 }
 
 /// Parses amounts such as `$1.42`, `-$0.12`, `($0.12)` and `$1,234,567`; `N/A` is `None`.
@@ -254,7 +261,10 @@ fn earnings_entry(date: &str, row: NasdaqEarningsRow) -> MarketCalendarEntry {
 fn dividend_entry(row: NasdaqDividendRow) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         row.symbol,
-        row.ex_date.as_deref().and_then(parse_mdy),
+        row.ex_date
+            .as_deref()
+            .and_then(parse_mdy)
+            .map(|d| d.to_string()),
         init!(<CalendarDetail>::Dividend {
             dividend: row.dividend_rate,
             adj_dividend: None,
@@ -283,7 +293,10 @@ fn split_entry(row: NasdaqSplitRow) -> MarketCalendarEntry {
         .unwrap_or((None, None));
     MarketCalendarEntry::new(
         row.symbol,
-        row.execution_date.as_deref().and_then(parse_mdy),
+        row.execution_date
+            .as_deref()
+            .and_then(parse_mdy)
+            .map(|d| d.to_string()),
         init!(<CalendarDetail>::Split {
             numerator,
             denominator,
@@ -298,7 +311,8 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
         .or(row.expected_price_date.as_deref())
         .or(row.withdraw_date.as_deref())
         .or(row.filed_date.as_deref())
-        .and_then(parse_mdy);
+        .and_then(parse_mdy)
+        .map(|d| d.to_string());
     MarketCalendarEntry::new(
         row.proposed_ticker_symbol,
         date,
@@ -319,8 +333,8 @@ mod tests {
 
     #[test]
     fn mdy_dates_parse_regardless_of_padding() {
-        assert_eq!(parse_mdy("8/25/2026"), Some("2026-08-25".to_string()));
-        assert_eq!(parse_mdy("9/08/2026"), Some("2026-09-08".to_string()));
+        assert_eq!(parse_mdy("8/25/2026"), NaiveDate::from_ymd_opt(2026, 8, 25));
+        assert_eq!(parse_mdy("9/08/2026"), NaiveDate::from_ymd_opt(2026, 9, 8));
         assert_eq!(parse_mdy("not-a-date"), None);
     }
 
@@ -328,16 +342,16 @@ mod tests {
     fn fiscal_quarter_labels_map_to_month_end() {
         assert_eq!(
             parse_month_year_to_last_day("Jul/2026"),
-            Some("2026-07-31".to_string())
+            NaiveDate::from_ymd_opt(2026, 7, 31)
         );
         assert_eq!(
             parse_month_year_to_last_day("Feb/2024"),
-            Some("2024-02-29".to_string()),
+            NaiveDate::from_ymd_opt(2024, 2, 29),
             "leap year"
         );
         assert_eq!(
             parse_month_year_to_last_day("Dec/2026"),
-            Some("2026-12-31".to_string()),
+            NaiveDate::from_ymd_opt(2026, 12, 31),
             "year rollover"
         );
         assert_eq!(parse_month_year_to_last_day("garbage"), None);
@@ -359,9 +373,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_range_over_the_day_cap_is_rejected() {
-        let err = day_range("2026-01-01", "2026-12-31", MAX_DAYS_PER_RANGE, |_| async {
-            Ok(Vec::new())
-        })
+        let err = day_range(
+            NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
+            MAX_DAYS_PER_RANGE,
+            |_| async { Ok(Vec::new()) },
+        )
         .await
         .unwrap_err();
         assert!(matches!(err, FinanceError::InvalidParameter { .. }));
@@ -369,7 +386,11 @@ mod tests {
 
     #[test]
     fn to_before_from_is_rejected() {
-        let err = parse_date_range("2026-08-25", "2026-08-01").unwrap_err();
+        let err = ensure_ordered(
+            NaiveDate::from_ymd_opt(2026, 8, 25).unwrap(),
+            NaiveDate::from_ymd_opt(2026, 8, 1).unwrap(),
+        )
+        .unwrap_err();
         assert!(matches!(err, FinanceError::InvalidParameter { .. }));
     }
 
@@ -420,7 +441,7 @@ mod tests {
             panic!("expected Earnings detail");
         };
         assert_eq!((eps, eps_estimated), (Some(1.62), Some(1.50)));
-        assert_eq!(fiscal_date_ending.as_deref(), Some("2026-06-30"));
+        assert_eq!(fiscal_date_ending, NaiveDate::from_ymd_opt(2026, 6, 30));
         assert_eq!(time.as_deref(), Some("amc"));
         assert_eq!(company.as_deref(), Some("Apple Inc."));
         assert_eq!(estimate_count, Some(14));
@@ -459,7 +480,7 @@ mod tests {
         assert_eq!(time.as_deref(), Some("bmo"));
         assert_eq!((eps, surprise_percent), (None, None));
         assert_eq!(previous_eps, Some(6.41));
-        assert_eq!(previous_report_date.as_deref(), Some("2025-10-15"));
+        assert_eq!(previous_report_date, NaiveDate::from_ymd_opt(2025, 10, 15));
         assert_eq!(market_cap, None);
     }
 
@@ -524,8 +545,8 @@ mod tests {
                 ..
             } => {
                 assert_eq!(dividend, Some(0.63));
-                assert_eq!(payment_date.as_deref(), Some("2026-09-10"));
-                assert_eq!(declaration_date.as_deref(), Some("2026-08-22"));
+                assert_eq!(payment_date, NaiveDate::from_ymd_opt(2026, 9, 10));
+                assert_eq!(declaration_date, NaiveDate::from_ymd_opt(2026, 8, 22));
             }
             other => panic!("expected Dividend detail, got {other:?}"),
         }

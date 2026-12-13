@@ -1,6 +1,11 @@
+use chrono::NaiveDate;
 use finance_query::{CalendarDetail, CalendarKind, Capability, Provider, Providers};
 use mockito::{Matcher, Server};
 use serde_json::json;
+
+fn day(date: &str) -> NaiveDate {
+    date.parse().unwrap()
+}
 
 #[cfg(feature = "fmp")]
 async fn fmp_serves(
@@ -27,7 +32,7 @@ async fn fmp_serves(
         .unwrap();
     let entries = providers
         .calendar()
-        .fetch(kind, "2024-01-01", "2024-01-31")
+        .fetch(kind, day("2024-01-01"), day("2024-01-31"))
         .await
         .unwrap();
     mock.assert_async().await;
@@ -151,7 +156,7 @@ async fn fred_serves_economic() {
         .unwrap();
     let entries = providers
         .calendar()
-        .economic("2024-02-01", "2024-02-29")
+        .economic(day("2024-02-01"), day("2024-02-29"))
         .await
         .unwrap();
     assert!(matches!(entries[0].detail, CalendarDetail::Economic { .. }));
@@ -196,24 +201,37 @@ async fn yahoo_serves_market_status() {
 }
 
 #[tokio::test]
-async fn calendar_rejects_a_malformed_range_date() {
+async fn calendar_serves_holidays_without_a_range() {
     let providers = Providers::builder()
         .providers([Provider::LocalMarketCalendar])
         .route(Capability::CALENDAR, [Provider::LocalMarketCalendar])
         .build()
         .await
         .unwrap();
-    for (from, to) in [("2026-13-01", "2026-12-31"), ("2026-12-01", "tomorrow")] {
-        let result = providers
-            .calendar()
-            .fetch(CalendarKind::Earnings, from, to)
-            .await;
-        assert!(matches!(
-            result,
-            Err(finance_query::FinanceError::InvalidParameter { .. })
-        ));
-    }
     assert!(providers.calendar().holidays().await.is_ok());
+}
+
+#[tokio::test]
+async fn calendar_rejects_a_range_that_ends_before_it_starts() {
+    let providers = Providers::builder()
+        .providers([Provider::LocalMarketCalendar])
+        .route(Capability::CALENDAR, [Provider::LocalMarketCalendar])
+        .build()
+        .await
+        .unwrap();
+    let err = providers
+        .calendar()
+        .fetch(
+            CalendarKind::MarketHoliday,
+            day("2026-12-31"),
+            day("2026-12-01"),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        finance_query::FinanceError::InvalidParameter { .. }
+    ));
 }
 
 #[tokio::test]
@@ -226,7 +244,11 @@ async fn local_calendar_serves_market_holidays() {
         .unwrap();
     let entries = providers
         .calendar()
-        .fetch(CalendarKind::MarketHoliday, "2026-12-01", "2026-12-31")
+        .fetch(
+            CalendarKind::MarketHoliday,
+            day("2026-12-01"),
+            day("2026-12-31"),
+        )
         .await
         .unwrap();
     assert!(
@@ -253,7 +275,11 @@ async fn unsupported_kind_falls_through_to_the_next_provider() {
         .unwrap();
     let entries = providers
         .calendar()
-        .fetch(CalendarKind::MarketHoliday, "2026-12-01", "2026-12-31")
+        .fetch(
+            CalendarKind::MarketHoliday,
+            day("2026-12-01"),
+            day("2026-12-31"),
+        )
         .await
         .unwrap();
     assert!(
@@ -269,8 +295,8 @@ async fn nasdaq_serves(
     query: (&str, &str),
     body: serde_json::Value,
     kind: CalendarKind,
-    from: &str,
-    to: &str,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Vec<finance_query::MarketCalendarEntry> {
     let mut server = Server::new_async().await;
     let mock = server
@@ -300,8 +326,8 @@ async fn nasdaq_serves_earnings() {
         ("date", "2026-08-25"),
         json!({"data": {"rows": [{"symbol": "BMO", "fiscalQuarterEnding": "Jul/2026"}]}}),
         CalendarKind::Earnings,
-        "2026-08-25",
-        "2026-08-25",
+        day("2026-08-25"),
+        day("2026-08-25"),
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Earnings { .. }));
@@ -320,8 +346,8 @@ async fn nasdaq_serves_ipos() {
             "withdrawn": {"rows": []}
         }}),
         CalendarKind::Ipo,
-        "2026-08-01",
-        "2026-08-31",
+        day("2026-08-01"),
+        day("2026-08-31"),
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Ipo { .. }));
@@ -337,8 +363,8 @@ async fn nasdaq_serves_dividends() {
             {"symbol": "CDW", "dividend_Ex_Date": "8/25/2026", "dividend_Rate": 0.63}
         ]}}}),
         CalendarKind::Dividend,
-        "2026-08-25",
-        "2026-08-25",
+        day("2026-08-25"),
+        day("2026-08-25"),
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Dividend { .. }));
@@ -354,8 +380,8 @@ async fn nasdaq_serves_splits() {
             {"symbol": "APH", "ratio": "2 : 1", "executionDate": "9/08/2026"}
         ]}}),
         CalendarKind::Split,
-        "2026-09-08",
-        "2026-09-08",
+        day("2026-09-08"),
+        day("2026-09-08"),
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Split { .. }));

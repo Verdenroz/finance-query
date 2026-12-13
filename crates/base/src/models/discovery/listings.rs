@@ -1,5 +1,6 @@
 //! Complete listing identity.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,8 @@ pub struct StockListing {
     pub share_class_figi: Option<String>,
     /// Provider-reported listing date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub list_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub list_date: Option<NaiveDate>,
     /// Provider-reported delisting timestamp.
     pub delisted_utc: Option<String>,
 }
@@ -44,7 +46,7 @@ pub struct StockListing {
 pub struct TickerChange {
     /// First day under this ticker (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: String,
+    pub date: NaiveDate,
     /// The ticker from that day.
     pub ticker: String,
 }

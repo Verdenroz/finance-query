@@ -210,13 +210,12 @@ impl MarketProvider for AlphaVantageProvider {
 #[async_trait::async_trait]
 impl CalendarProvider for AlphaVantageProvider {
     /// Alpha Vantage serves live exchange open/closed status only. Other
-    /// kinds fall through to the next routed provider. `from`/`to` are
+    /// kinds fall through to the next routed provider. The range is
     /// ignored: this is a snapshot, not a dated event.
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        _from: &str,
-        _to: &str,
+        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
         if kind != finance_query_base::models::calendar::market::CalendarKind::MarketStatus {
             return Err(self.not_supported(Operation::from_calendar(kind)));
