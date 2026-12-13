@@ -134,15 +134,13 @@ impl RootDiscoveryQuery {
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<GqlScreenerResults> {
         let state = ctx.data::<AppState>()?;
-        let json = crate::services::market::get_screener(
-            &state.cache,
-            screener.into(),
-            finance_query::ScreenerOptions::new()
-                .count(count)
-                .offset(offset),
-        )
-        .await
-        .map_err(to_gql_error)?;
+        let options = finance_query::ScreenerOptions::new()
+            .count(count)
+            .map_err(|e| to_gql_error(Box::new(e)))?
+            .offset(offset);
+        let json = crate::services::market::get_screener(&state.cache, screener.into(), options)
+            .await
+            .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);
         from_gql_json(json)
     }

@@ -105,7 +105,7 @@ async fn market_services_reach_the_mocked_yahoo_and_map_errors() {
         .scope(market::get_screener(
             &cache,
             Screener::DayGainers,
-            ScreenerOptions::new().count(5),
+            ScreenerOptions::new().count(5).unwrap(),
         ))
         .await
         .unwrap();
