@@ -997,14 +997,14 @@ mod tests {
         let candles = vec![make_candle(1, 100.0), make_candle(2, 115.0)];
         let mut indicators = HashMap::new();
         indicators.insert(
-            "donchian_upper_3".to_string(),
+            "donchian_channels_upper_3".to_string(),
             vec![Some(110.0), Some(112.0)],
         );
         indicators.insert(
-            "donchian_middle_3".to_string(),
+            "donchian_channels_middle_3".to_string(),
             vec![Some(100.0), Some(101.0)],
         );
-        indicators.insert("donchian_lower_3".to_string(), vec![Some(90.0), Some(91.0)]);
+        indicators.insert("donchian_channels_lower_3".to_string(), vec![Some(90.0), Some(91.0)]);
 
         let position = Position::new(
             PositionSide::Short,

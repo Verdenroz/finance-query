@@ -7,24 +7,21 @@ fn single(output: usize, key: impl FnOnce() -> String) -> Option<String> {
 }
 
 fn named(
-    id: &str,
+    stem: &str,
     names: &[&str],
     output: usize,
     params: impl FnOnce() -> String,
 ) -> Option<String> {
     names
         .get(output)
-        .map(|name| format!("{id}_{name}_{}", params()))
+        .map(|name| format!("{stem}_{name}_{}", params()))
 }
 
-fn pivot_key(prefix: &str, output: usize) -> Option<String> {
-    match output {
-        0 => Some(prefix.to_string()),
-        n => ["r1", "r2", "r3", "s1", "s2", "s3"]
-            .get(n - 1)
-            .map(|level| format!("{prefix}_{level}")),
-    }
+fn outputs(stem: &str, names: &[&str], output: usize) -> Option<String> {
+    names.get(output).map(|name| format!("{stem}_{name}"))
 }
+
+const PIVOT_OUTPUTS: [&str; 7] = ["pivot", "r1", "r2", "r3", "s1", "s2", "s3"];
 
 impl Indicator {
     /// The key of one series this indicator produces, by output index, or
@@ -52,7 +49,7 @@ impl Indicator {
                 })
             }
             Self::BollingerBands { period, std_dev } => {
-                named("bollinger", &["upper", "middle", "lower"], output, || {
+                named("bollinger_bands", &["upper", "middle", "lower"], output, || {
                     format!("{period}_{std_dev}")
                 })
             }
@@ -69,7 +66,7 @@ impl Indicator {
                 offset,
                 sigma,
             } => single(output, || format!("alma_{period}_{offset}_{sigma}")),
-            Self::McginleyDynamic { period } => single(output, || format!("mcginley_{period}")),
+            Self::McginleyDynamic { period } => single(output, || format!("mcginley_dynamic_{period}")),
             Self::Stochastic {
                 k_period,
                 k_slow,
@@ -82,7 +79,7 @@ impl Indicator {
                 stoch_period,
                 k_period,
                 d_period,
-            } => named("stoch_rsi", &["k", "d"], output, || {
+            } => named("stochastic_rsi", &["k", "d"], output, || {
                 format!("{rsi_period}_{stoch_period}_{k_period}_{d_period}")
             }),
             Self::Cci { period } => single(output, || format!("cci_{period}")),
@@ -91,14 +88,14 @@ impl Indicator {
             Self::Momentum { period } => single(output, || format!("momentum_{period}")),
             Self::Cmo { period } => single(output, || format!("cmo_{period}")),
             Self::AwesomeOscillator { fast, slow } => {
-                single(output, || format!("ao_{fast}_{slow}"))
+                single(output, || format!("awesome_oscillator_{fast}_{slow}"))
             }
             Self::CoppockCurve {
                 long_roc,
                 short_roc,
                 wma_period,
             } => single(output, || {
-                format!("coppock_{long_roc}_{short_roc}_{wma_period}")
+                format!("coppock_curve_{long_roc}_{short_roc}_{wma_period}")
             }),
             Self::Adx { period } => single(output, || format!("adx_{period}")),
             Self::Aroon { period } => {
@@ -117,54 +114,68 @@ impl Indicator {
                 displacement,
             } => named(
                 "ichimoku",
-                &["conversion", "base", "leading_a", "leading_b", "lagging"],
+                &[
+                    "conversion_line",
+                    "base_line",
+                    "leading_span_a",
+                    "leading_span_b",
+                    "lagging_span",
+                ],
                 output,
                 || format!("{conversion}_{base}_{span_b}_{lagging}_{displacement}"),
             ),
-            Self::ParabolicSar { step, max } => single(output, || format!("psar_{step}_{max}")),
-            Self::ElderRay { period } => ["elder_bull", "elder_bear"]
-                .get(output)
-                .map(|name| format!("{name}_{period}")),
+            Self::ParabolicSar { step, max } => single(output, || format!("parabolic_sar_{step}_{max}")),
+            Self::ElderRay { period } => {
+                named("elder_ray", &["bull_power", "bear_power"], output, || {
+                    format!("{period}")
+                })
+            }
             Self::KeltnerChannels {
                 period,
                 atr_period,
                 multiplier,
-            } => named("keltner", &["upper", "middle", "lower"], output, || {
+            } => named("keltner_channels", &["upper", "middle", "lower"], output, || {
                 format!("{period}_{atr_period}_{multiplier}")
             }),
             Self::DonchianChannels { period } => {
-                named("donchian", &["upper", "middle", "lower"], output, || {
+                named("donchian_channels", &["upper", "middle", "lower"], output, || {
                     format!("{period}")
                 })
             }
             Self::TrueRange { .. } => single(output, || "true_range".to_string()),
-            Self::ChoppinessIndex { period } => single(output, || format!("chop_{period}")),
+            Self::ChoppinessIndex { period } => single(output, || format!("choppiness_index_{period}")),
             Self::Mfi { period } => single(output, || format!("mfi_{period}")),
             Self::Cmf { period } => single(output, || format!("cmf_{period}")),
-            Self::ChaikinOscillator { .. } => single(output, || "chaikin_osc".to_string()),
-            Self::AccumulationDistribution { .. } => single(output, || "ad".to_string()),
+            Self::ChaikinOscillator { .. } => single(output, || "chaikin_oscillator".to_string()),
+            Self::AccumulationDistribution { .. } => single(output, || "accumulation_distribution".to_string()),
             Self::BalanceOfPower { period } => single(output, || {
-                period.map_or_else(|| "bop".to_string(), |p| format!("bop_{p}"))
+                period.map_or_else(
+                    || "balance_of_power".to_string(),
+                    |p| format!("balance_of_power_{p}"),
+                )
             }),
-            Self::PivotPointsStandard { .. } => pivot_key("pivot", output),
-            Self::PivotPointsFibonacci { .. } => pivot_key("fib_pivot", output),
-            Self::HeikinAshi { .. } => ["open", "high", "low", "close"]
-                .get(output)
-                .map(|name| format!("ha_{name}")),
+            Self::PivotPointsStandard { .. } => outputs("pivot_points", &PIVOT_OUTPUTS, output),
+            Self::PivotPointsFibonacci { .. } => outputs("fibonacci_pivot_points", &PIVOT_OUTPUTS, output),
+            Self::HeikinAshi { .. } => {
+                outputs("heikin_ashi", &["open", "high", "low", "close"], output)
+            }
             Self::ZigZag { deviation_rate } => {
                 single(output, || format!("zigzag_{deviation_rate}"))
             }
-            Self::FibonacciRetracement { period } => [
-                "swing_high",
-                "swing_low",
-                "23_6",
-                "38_2",
-                "50",
-                "61_8",
-                "78_6",
-            ]
-            .get(output)
-            .map(|level| format!("fib_{period}_{level}")),
+            Self::FibonacciRetracement { period } => named(
+                "fibonacci_retracement",
+                &[
+                    "swing_high",
+                    "swing_low",
+                    "level_23_6",
+                    "level_38_2",
+                    "level_50",
+                    "level_61_8",
+                    "level_78_6",
+                ],
+                output,
+                || format!("{period}"),
+            ),
         }
     }
 
@@ -172,6 +183,13 @@ impl Indicator {
     ///
     /// Every parameter is part of the key, so two parameterizations never
     /// share one. The backtesting engine stores each series under its key.
+    ///
+    /// A key starts with the indicator's function name (`parabolic_sar`,
+    /// `awesome_oscillator`), the same name its summary field carries.
+    /// Single-output keys are `{name}_{params}`. Multi-output keys are
+    /// `{name}_{output}_{params}`, with `output` the field name of the
+    /// indicator's result type (`bollinger_bands_upper_20_2`). Indicators
+    /// without parameters drop the parameter part.
     ///
     /// # Examples
     ///
@@ -207,6 +225,115 @@ mod tests {
                 assert_eq!(indicator.key(output).as_ref(), Some(key));
             }
             assert_eq!(indicator.key(keys.len()), None);
+        }
+    }
+
+    fn stem(indicator: &Indicator) -> &'static str {
+        match indicator {
+            Indicator::Sma { .. } => "sma",
+            Indicator::Ema { .. } => "ema",
+            Indicator::Rsi { .. } => "rsi",
+            Indicator::Macd { .. } => "macd",
+            Indicator::BollingerBands { .. } => "bollinger_bands",
+            Indicator::Atr { .. } => "atr",
+            Indicator::Obv { .. } => "obv",
+            Indicator::Vwap { .. } => "vwap",
+            Indicator::Wma { .. } => "wma",
+            Indicator::Dema { .. } => "dema",
+            Indicator::Tema { .. } => "tema",
+            Indicator::Hma { .. } => "hma",
+            Indicator::Vwma { .. } => "vwma",
+            Indicator::Alma { .. } => "alma",
+            Indicator::McginleyDynamic { .. } => "mcginley_dynamic",
+            Indicator::Stochastic { .. } => "stochastic",
+            Indicator::StochasticRsi { .. } => "stochastic_rsi",
+            Indicator::Cci { .. } => "cci",
+            Indicator::WilliamsR { .. } => "williams_r",
+            Indicator::Roc { .. } => "roc",
+            Indicator::Momentum { .. } => "momentum",
+            Indicator::Cmo { .. } => "cmo",
+            Indicator::AwesomeOscillator { .. } => "awesome_oscillator",
+            Indicator::CoppockCurve { .. } => "coppock_curve",
+            Indicator::Adx { .. } => "adx",
+            Indicator::Aroon { .. } => "aroon",
+            Indicator::Supertrend { .. } => "supertrend",
+            Indicator::Ichimoku { .. } => "ichimoku",
+            Indicator::ParabolicSar { .. } => "parabolic_sar",
+            Indicator::ElderRay { .. } => "elder_ray",
+            Indicator::KeltnerChannels { .. } => "keltner_channels",
+            Indicator::DonchianChannels { .. } => "donchian_channels",
+            Indicator::TrueRange { .. } => "true_range",
+            Indicator::ChoppinessIndex { .. } => "choppiness_index",
+            Indicator::Mfi { .. } => "mfi",
+            Indicator::Cmf { .. } => "cmf",
+            Indicator::ChaikinOscillator { .. } => "chaikin_oscillator",
+            Indicator::AccumulationDistribution { .. } => "accumulation_distribution",
+            Indicator::BalanceOfPower { .. } => "balance_of_power",
+            Indicator::PivotPointsStandard { .. } => "pivot_points",
+            Indicator::PivotPointsFibonacci { .. } => "fibonacci_pivot_points",
+            Indicator::HeikinAshi { .. } => "heikin_ashi",
+            Indicator::ZigZag { .. } => "zigzag",
+            Indicator::FibonacciRetracement { .. } => "fibonacci_retracement",
+        }
+    }
+
+    #[test]
+    fn every_key_starts_with_the_indicator_function_name() {
+        let indicators = [
+            Indicator::sma(20),
+            Indicator::ema(20),
+            Indicator::rsi(14),
+            Indicator::macd(12, 26, 9),
+            Indicator::bollinger_bands(20, 2.0),
+            Indicator::atr(14),
+            Indicator::obv(),
+            Indicator::vwap(),
+            Indicator::wma(20),
+            Indicator::dema(20),
+            Indicator::tema(20),
+            Indicator::hma(20),
+            Indicator::vwma(20),
+            Indicator::alma(9, 0.85, 6.0),
+            Indicator::mcginley_dynamic(20),
+            Indicator::stochastic(14, 1, 3),
+            Indicator::stochastic_rsi(14, 14, 3, 3),
+            Indicator::cci(20),
+            Indicator::williams_r(14),
+            Indicator::roc(12),
+            Indicator::momentum(10),
+            Indicator::cmo(14),
+            Indicator::awesome_oscillator(5, 34),
+            Indicator::coppock_curve(14, 11, 10),
+            Indicator::adx(14),
+            Indicator::aroon(25),
+            Indicator::supertrend(10, 3.0),
+            Indicator::ichimoku(9, 26, 52, 26, 26),
+            Indicator::parabolic_sar(0.02, 0.2),
+            Indicator::elder_ray(13),
+            Indicator::keltner_channels(20, 10, 2.0),
+            Indicator::donchian_channels(20),
+            Indicator::true_range(),
+            Indicator::choppiness_index(14),
+            Indicator::mfi(14),
+            Indicator::cmf(20),
+            Indicator::chaikin_oscillator(),
+            Indicator::accumulation_distribution(),
+            Indicator::balance_of_power(Some(14)),
+            Indicator::balance_of_power(None),
+            Indicator::pivot_points_standard(),
+            Indicator::pivot_points_fibonacci(),
+            Indicator::heikin_ashi(),
+            Indicator::zigzag(0.05),
+            Indicator::fibonacci_retracement(20),
+        ];
+        for indicator in &indicators {
+            let stem = stem(indicator);
+            for key in indicator.keys() {
+                assert!(
+                    key == stem || key.starts_with(&format!("{stem}_")),
+                    "{key} does not start with {stem}"
+                );
+            }
         }
     }
 }

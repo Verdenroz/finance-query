@@ -193,18 +193,18 @@ mod tests {
         let ich = ichimoku();
         assert_eq!(
             ich.conversion_line().key(),
-            "ichimoku_conversion_9_26_52_26_26"
+            "ichimoku_conversion_line_9_26_52_26_26"
         );
-        assert_eq!(ich.base_line().key(), "ichimoku_base_9_26_52_26_26");
+        assert_eq!(ich.base_line().key(), "ichimoku_base_line_9_26_52_26_26");
         assert_eq!(
             ich.leading_span_a().key(),
-            "ichimoku_leading_a_9_26_52_26_26"
+            "ichimoku_leading_span_a_9_26_52_26_26"
         );
         assert_eq!(
             ich.leading_span_b().key(),
-            "ichimoku_leading_b_9_26_52_26_26"
+            "ichimoku_leading_span_b_9_26_52_26_26"
         );
-        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_9_26_52_26_26");
+        assert_eq!(ich.lagging_span().key(), "ichimoku_lagging_span_9_26_52_26_26");
     }
 
     fn flat_candles(closes: &[f64]) -> Vec<Candle> {

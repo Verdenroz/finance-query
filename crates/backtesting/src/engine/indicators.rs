@@ -518,8 +518,8 @@ mod tests {
         .unwrap();
 
         assert_eq!(map.len(), 14);
-        assert_ne!(map["fib_20_swing_high"], map["fib_50_swing_high"]);
-        assert_ne!(map["fib_20_50"], map["fib_50_50"]);
+        assert_ne!(map["fibonacci_retracement_swing_high_20"], map["fibonacci_retracement_swing_high_50"]);
+        assert_ne!(map["fibonacci_retracement_level_50_20"], map["fibonacci_retracement_level_50_50"]);
     }
 
     #[test]
