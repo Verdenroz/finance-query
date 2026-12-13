@@ -12,7 +12,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // All subsequent module accesses -> 0 API calls (same Ticker instance)
     let financial_data = ticker.financial_data().await?; // no network
     let profile = ticker.asset_profile().await?; // no network
-    let stats = ticker.key_stats().await?; // no network
+    let stats = ticker.default_key_statistics().await?; // no network
 
     println!(
         "price={} financial_data={} asset_profile={} key_stats={}",
