@@ -1,9 +1,9 @@
 //! Fully local machine-translation backend (feature `translation-offline`).
 //!
-//! Runs **opus-mt bilingual** models (one English→target model per language)
+//! Runs opus-mt bilingual models (one English→target model per language)
 //! on CPU via CTranslate2 (`ct2rs`) with int8 weights. Models are distributed
 //! as Argos Translate packages (the engine behind LibreTranslate): a small
-//! (~80–210 MB) zip bundling a CTranslate2 model directory and a shared
+//! (~80 to 210 MB) zip bundling a CTranslate2 model directory and a shared
 //! SentencePiece tokenizer. The required language's package is downloaded from
 //! the Argos package server on first use and cached locally; every subsequent
 //! run is fully offline. No API key is required.
@@ -52,7 +52,7 @@ const PRELOAD_ENV: &str = "FINANCE_QUERY_TRANSLATION_PRELOAD";
 /// resolve special tokens. All opus-mt models share the Marian convention
 /// (`</s>` is both EOS and the decoder start; the SentencePiece tokenizer
 /// appends source EOS itself, so `add_source_eos` is false). No `model_type`
-/// is set — the architecture lives in `model.bin`, and forcing `marian` would
+/// is set, the architecture lives in `model.bin`, and forcing `marian` would
 /// make CTranslate2 demand dual source/target vocabularies (Argos ships one
 /// `shared_vocabulary.txt`).
 const MARIAN_CONFIG_JSON: &str = r#"{
@@ -238,7 +238,7 @@ fn extract_package(bytes: &[u8], dest: &Path) -> Result<(PathBuf, PathBuf)> {
     }
 
     // Older packages omit config.json; CTranslate2 needs one. Newer packages
-    // ship their own (with the correct decoder-start token) — keep it.
+    // ship their own (with the correct decoder-start token), keep it.
     let config = model_dir.join("config.json");
     if !config.exists() {
         std::fs::write(&config, MARIAN_CONFIG_JSON).map_err(translation_error)?;
@@ -263,7 +263,7 @@ fn load_translator(primary: &str, stem: &'static str) -> Result<OpusTranslator> 
     }
 
     // Pin int8 (Argos weights are int8) so every language shares one dnnl GEMM
-    // path — uniform precision keeps the cross-language latency spread tight.
+    // path, uniform precision keeps the cross-language latency spread tight.
     let config = Config {
         compute_type: ComputeType::INT8,
         num_threads_per_replica: threads(),
@@ -340,7 +340,7 @@ impl TranslationBackend for OpusMtBackend {
 
         let results = tokio::task::spawn_blocking(move || {
             // Length-sort + token-batch so latency tracks real tokens, not
-            // padding to the longest sentence — the cross-language spread driver.
+            // padding to the longest sentence, the cross-language spread driver.
             let options = TranslationOptions {
                 beam_size: 1,
                 disable_unk: true,

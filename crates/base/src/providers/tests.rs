@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::*;
 use crate::error::{FinanceError, Result};
 
-/// A CHART-capable provider that does not implement spark — exercises the
+/// A CHART-capable provider that does not implement spark, exercises the
 /// default trait method and proves spark now dispatches through the set.
 struct NoSparkProvider;
 
@@ -353,7 +353,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
 }
 
 /// A [`ChartProvider`] that returns `RateLimited` for its first
-/// `fail_times` calls, then succeeds — for exercising [`RetryPolicy`].
+/// `fail_times` calls, then succeeds: for exercising [`RetryPolicy`].
 struct FlakyChartProvider {
     id: Provider,
     fail_times: usize,
@@ -504,7 +504,7 @@ async fn health_reflects_failures_and_recovers_after_success() {
 }
 
 /// A provider that only implements `as_quote`, so a CHART dispatch hits
-/// its `NotSupported` path — which must not count against its health.
+/// its `NotSupported` path, which must not count against its health.
 struct QuoteOnlyProvider;
 
 impl ProviderCore for QuoteOnlyProvider {

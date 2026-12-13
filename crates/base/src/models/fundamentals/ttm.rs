@@ -2,7 +2,7 @@
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route; FMP is currently the only provider. A TTM snapshot is a single
-//! always-current rollup — unlike [`FinancialStatement`](super::FinancialStatement),
+//! always-current rollup, unlike [`FinancialStatement`](super::FinancialStatement),
 //! it is not indexed by fiscal period, so callers do not need to know whether
 //! the latest filed period is still current.
 //!
@@ -10,7 +10,7 @@
 //! straight into these types instead of through a field-identical DTO; aliases
 //! are deserialize-only, so serialized output drops the suffix.
 //!
-//! Per-share metrics live on [`FinancialRatiosTtm`], not [`KeyMetricsTtm`] —
+//! Per-share metrics live on [`FinancialRatiosTtm`], not [`KeyMetricsTtm`],
 //! FMP's stable tier serves them from `ratios-ttm`.
 
 use finance_query_derive::Init;

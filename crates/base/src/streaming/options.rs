@@ -2,7 +2,7 @@
 //!
 //! A dedicated stream type rather than a reuse of [`PriceUpdate`]: a chain is
 //! many contracts per underlying, each with its own quote, open interest and
-//! greeks — a shape a single-symbol price tick cannot carry.
+//! greeks, a shape a single-symbol price tick cannot carry.
 
 use chrono::NaiveDate;
 use finance_query_derive::Init;

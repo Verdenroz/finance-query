@@ -1,7 +1,7 @@
-//! Domain-specific query handles — non-equity asset classes.
+//! Domain-specific query handles: non-equity asset classes.
 //!
 //! These types are constructable only through `Providers`
-//! factory methods — they share the same provider connections and configuration.
+//! factory methods. They share the same provider connections and configuration.
 //!
 //! Each handle maps to a [`Capability`](crate::Capability) and routes through
 //! the multi-provider dispatch system, making multi-source aggregation
@@ -80,7 +80,7 @@ impl<V: Clone> DomainCache<V> {
 /// a string accessor, and an optional response cache (`.cache(ttl)`).
 /// Callers add fetch methods manually.
 macro_rules! domain_handle {
-    // Chartable variant — adds a `Chart` response cache read by `chart()`.
+    // Chartable variant: adds a `Chart` response cache read by `chart()`.
     // `extra:` declares further per-response caches for methods whose return
     // type differs from the handle's main one; `.cache(ttl)` covers them all.
     (
@@ -142,7 +142,7 @@ macro_rules! domain_handle {
                 self
             }
 
-            /// Disable caching — every call fetches fresh data.
+            /// Disable caching: every call fetches fresh data.
             pub fn no_cache(mut self) -> Self {
                 let mode = crate::utils::CacheMode::Off;
                 self.cache = crate::domains::DomainCache::new(mode);
@@ -161,7 +161,7 @@ macro_rules! domain_handle {
         }
     };
 
-    // Two-key chartable variant (e.g. forex pairs) — two identifier fields
+    // Two-key chartable variant (e.g. forex pairs), two identifier fields
     // with their own accessors instead of one shared field/accessor.
     (
         $(#[$meta:meta])*
@@ -213,7 +213,7 @@ macro_rules! domain_handle {
                 self
             }
 
-            /// Disable caching — every call fetches fresh data.
+            /// Disable caching: every call fetches fresh data.
             pub fn no_cache(mut self) -> Self {
                 let mode = crate::utils::CacheMode::Off;
                 self.cache = crate::domains::DomainCache::new(mode);
@@ -269,7 +269,7 @@ macro_rules! domain_handle {
                 self
             }
 
-            /// Disable caching — every call fetches fresh data.
+            /// Disable caching: every call fetches fresh data.
             pub fn no_cache(mut self) -> Self {
                 self.cache = crate::domains::DomainCache::new(crate::utils::CacheMode::Off);
                 self
@@ -282,7 +282,7 @@ macro_rules! domain_handle {
         }
     };
 
-    // Market-wide variant — no identifier field, since these handles describe
+    // Market-wide variant: no identifier field, since these handles describe
     // the market rather than one instrument. Takes one or more named response
     // caches; `.cache(ttl)` / `.no_cache()` reset all of them together. `cfg:`
     // is a slot rather than a plain attribute because the gate has to reach the
@@ -330,7 +330,7 @@ macro_rules! domain_handle {
                 self
             }
 
-            /// Disable caching — every call fetches fresh data.
+            /// Disable caching: every call fetches fresh data.
             pub fn no_cache(mut self) -> Self {
                 let mode = crate::utils::CacheMode::Off;
                 $(self.$cache = crate::domains::DomainCache::new(mode);)+
@@ -364,7 +364,7 @@ macro_rules! dispatch_via {
     }};
 }
 
-/// Fetch via the provider dispatch — single symbol field, no extra args.
+/// Fetch via the provider dispatch, single symbol field, no extra args.
 /// Routes through the handle's cache. Use inside a method body.
 /// `$acc` is the `ProviderAdapter` capability accessor (e.g. `as_economic`)
 /// and `$op` the [`Operation`](crate::providers::Operation) reported when a
@@ -396,7 +396,7 @@ macro_rules! fetch_via {
     }};
 }
 
-/// Fetch via the provider dispatch — two identifier fields (e.g. forex's
+/// Fetch via the provider dispatch, two identifier fields (e.g. forex's
 /// `from`/`to`), cached under the empty-string key. Use inside a method body.
 macro_rules! fetch_via_two {
     ($self:expr, $field1:ident, $field2:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {{

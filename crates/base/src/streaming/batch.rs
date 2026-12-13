@@ -21,11 +21,11 @@ const DEFAULT_MAX_BATCH: usize = 512;
 /// A stream that yields `Result<Vec<T>>` batches collected over a time window.
 ///
 /// A batch is emitted when the window since the batch's first item elapses, or
-/// as soon as `max_items` is reached — whichever comes first. Empty batches are
+/// as soon as `max_items` is reached, whichever comes first. Empty batches are
 /// never emitted, and any partial batch is flushed when the source ends. An
 /// error from the source is yielded after the items that preceded it.
 ///
-/// Boxed rather than a plain newtype so the handle stays `Unpin` — callers
+/// Boxed rather than a plain newtype so the handle stays `Unpin`. Callers
 /// `.next()` it directly, without pinning it first.
 pub struct Batched<S>
 where

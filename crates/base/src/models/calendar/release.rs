@@ -57,7 +57,7 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
 /// Drop FRED "no-data" phantom fills.
 ///
 /// Queried with `include_release_dates_with_no_data`, FRED returns one row per
-/// calendar day for releases that lack scheduled-date data — notably the FOMC
+/// calendar day for releases that lack scheduled-date data, notably the FOMC
 /// Press Release, which comes back as a run of ~30 consecutive daily rows. No
 /// genuine macro release recurs on consecutive days, so any date inside a run
 /// of 3+ consecutive calendar days for the same release is a phantom fill and
@@ -145,8 +145,8 @@ mod tests {
 
     #[test]
     fn drops_phantom_daily_fills_keeps_real_schedules() {
-        // FOMC (id 101): FRED returns one phantom row per day, Jul 10–20 (11
-        // consecutive days) — all must be dropped. CPI (id 10): a single real
+        // FOMC (id 101): FRED returns one phantom row per day, Jul 10 to 20 (11
+        // consecutive days). All must be dropped. CPI (id 10): a single real
         // scheduled date survives. Jobless Claims (id 180): weekly (7-day gaps)
         // survive as isolated dates.
         let mut releases = Vec::new();

@@ -39,7 +39,7 @@ pub(crate) mod parser;
 
 /// Cached User-Agent string, computed once from the environment.
 ///
-/// Only the configuration (UA string) is stored as a singleton — not the
+/// Only the configuration (UA string) is stored as a singleton, not the
 /// `reqwest::Client` itself. `reqwest::Client` internally spawns hyper
 /// connection-pool tasks on whichever tokio runtime first uses it; when that
 /// runtime is dropped (e.g. after a `#[tokio::test]`), those tasks die and
@@ -51,7 +51,7 @@ const FEED_TIMEOUT_SECONDS: u64 = 30;
 
 fn feed_user_agent() -> &'static str {
     FEED_UA.get_or_init(|| {
-        // SEC EDGAR requires "app/version (email)" — nothing else in the UA.
+        // SEC EDGAR requires "app/version (email)". Nothing else in the UA.
         // Other sites accept any reasonable UA. We use the email format when
         // EDGAR_EMAIL is set (same env var as the edgar module), falling back
         // to a github URL for environments without EDGAR configured.
@@ -89,7 +89,7 @@ pub enum FeedSource {
     FederalReserve,
     /// SEC press releases (enforcement actions, rule changes)
     SecPressReleases,
-    /// SEC EDGAR filing feed — specify form type (e.g., `"10-K"`, `"8-K"`)
+    /// SEC EDGAR filing feed: specify form type (e.g., `"10-K"`, `"8-K"`)
     SecFilings(String),
     /// MarketWatch top stories
     MarketWatch,
@@ -113,39 +113,39 @@ pub enum FeedSource {
     Cfpb,
     /// Wall Street Journal Markets top stories
     WsjMarkets,
-    /// Fortune — business and finance news
+    /// Fortune: business and finance news
     Fortune,
-    /// Business Wire — official corporate press releases (earnings, dividends, M&A)
+    /// Business Wire: official corporate press releases (earnings, dividends, M&A)
     BusinessWire,
-    /// CoinDesk — cryptocurrency and blockchain news
+    /// CoinDesk: cryptocurrency and blockchain news
     CoinDesk,
-    /// CoinTelegraph — cryptocurrency news and analysis
+    /// CoinTelegraph: cryptocurrency news and analysis
     CoinTelegraph,
-    /// TechCrunch — startup, VC, and tech industry news
+    /// TechCrunch: startup, VC, and tech industry news
     TechCrunch,
-    /// Hacker News — community-curated tech posts with 100+ points
+    /// Hacker News: community-curated tech posts with 100+ points
     HackerNews,
-    /// OilPrice.com — crude oil, natural gas, and energy geopolitics
+    /// OilPrice.com: crude oil, natural gas, and energy geopolitics
     OilPrice,
-    /// Calculated Risk — housing starts, mortgage rates, and macro data
+    /// Calculated Risk: housing starts, mortgage rates, and macro data
     CalculatedRisk,
-    /// South China Morning Post — China business, regulation, and trade
+    /// South China Morning Post: China business, regulation, and trade
     Scmp,
-    /// Nikkei Asia — Japanese and Asian business news
+    /// Nikkei Asia: Japanese and Asian business news
     NikkeiAsia,
-    /// Bank of England — UK monetary policy, rate decisions, and regulatory notices
+    /// Bank of England: UK monetary policy, rate decisions, and regulatory notices
     BankOfEngland,
-    /// VentureBeat — AI funding rounds and enterprise technology
+    /// VentureBeat: AI funding rounds and enterprise technology
     VentureBeat,
-    /// Y Combinator Blog — startup ecosystem announcements (low-frequency)
+    /// Y Combinator Blog: startup ecosystem announcements (low-frequency)
     YCombinator,
-    /// The Economist — global economics and market analysis
+    /// The Economist: global economics and market analysis
     TheEconomist,
-    /// Financial Post — Canadian market and business news
+    /// Financial Post: Canadian market and business news
     FinancialPost,
-    /// Financial Times Lex — short daily market commentary column
+    /// Financial Times Lex: short daily market commentary column
     FtLex,
-    /// The Big Picture (Ritholtz) — macro finance analysis and commentary
+    /// The Big Picture (Ritholtz), macro finance analysis and commentary
     RitholtzBigPicture,
     /// Custom feed URL
     Custom(String),

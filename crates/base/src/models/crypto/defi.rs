@@ -1,7 +1,7 @@
 //! DeFi / on-chain models.
 //!
 //! Populated by the DefiLlama adapter. These describe *protocols and chains*
-//! rather than tradable instruments, so they live beside — not inside —
+//! rather than tradable instruments, so they live beside, not inside,
 //! [`CryptoQuote`](crate::CryptoQuote).
 
 use finance_query_derive::Init;

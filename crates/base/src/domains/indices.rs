@@ -56,7 +56,7 @@ impl Index {
     }
 
     /// Fetch the index's current constituents (major indices only). Not
-    /// cached — constituent lists change rarely but the call is uncommon.
+    /// cached. Constituent lists change rarely but the call is uncommon.
     pub async fn constituents(&self) -> Result<Vec<crate::models::indices::IndexConstituent>> {
         let index = self.major_index()?;
         self.providers

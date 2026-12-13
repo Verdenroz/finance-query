@@ -127,7 +127,7 @@ impl MarketCalendar {
 /// Market-wide performance statistics backed by configured data providers.
 ///
 /// Routes through [`crate::Capability::MARKET`]. Unlike `finance::sector` and
-/// `finance::market_summary` — Yahoo-only convenience shortcuts — these
+/// `finance::market_summary` (Yahoo-only convenience shortcuts), these
 /// honour the configured provider priority.
 pub struct Market {
     providers: Arc<ProviderSet>,
@@ -232,13 +232,13 @@ impl Market {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// in one call — "give me every ticker's OHLC for this
+    /// in one call, "give me every ticker's OHLC for this
     /// date" rather than one symbol at a time.
     ///
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
-    /// Currently Massive only. Not cached — one date is one request either way.
+    /// Currently Massive only. Not cached. One date is one request either way.
     pub async fn grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,

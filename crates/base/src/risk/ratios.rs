@@ -10,7 +10,7 @@
 /// # Arguments
 ///
 /// * `returns` - Per-period returns as fractions (e.g., daily returns)
-/// * `risk_free_rate` - Risk-free rate **per period** (e.g., 0.0001 for daily ≈ 2.5% annual)
+/// * `risk_free_rate` - Risk-free rate per period (e.g., 0.0001 for daily ≈ 2.5% annual)
 /// * `periods_per_year` - Trading periods in a year (252 for daily, 52 for weekly)
 ///
 /// Returns `None` when fewer than 2 observations or standard deviation is zero.
@@ -76,7 +76,7 @@ pub fn sortino_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64
 /// Compute the Omega Ratio at a `0.0` threshold: probability-weighted ratio
 /// of gains to losses over the full return distribution.
 ///
-/// `Σ max(r, 0) / Σ max(-r, 0)`. More general than Sharpe — considers the
+/// `Σ max(r, 0) / Σ max(-r, 0)`. More general than Sharpe, considers the
 /// full return distribution rather than only mean and standard deviation.
 /// `None` when unbounded: no negative returns and at least one positive.
 /// `Some(0.0)` when there are neither.
@@ -99,10 +99,10 @@ pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f6
 }
 
 /// Compute the Ulcer Index: root-mean-square of drawdown depth across a
-/// return series, expressed as a percentage (0–100).
+/// return series, expressed as a percentage (0 to 100).
 ///
 /// Unlike [`max_drawdown`](super::max_drawdown), penalises both depth and
-/// duration of drawdowns — a long shallow drawdown scores higher than a
+/// duration of drawdowns, a long shallow drawdown scores higher than a
 /// brief deep one.
 pub fn ulcer_index(returns: &[f64]) -> f64 {
     crate::perf_metrics::ulcer_index(&super::drawdown::drawdown_series(returns))
@@ -150,7 +150,7 @@ pub struct WinLossStats {
 
 /// Derive win-rate and average win/loss percentages from a return series,
 /// treating each period as if it were a discrete "trade" (a positive-return
-/// period is a win, a negative-return period is a loss) — the natural
+/// period is a win, a negative-return period is a loss), the natural
 /// analogue of backtesting trade statistics for a plain returns series with
 /// no explicit trade log. Feeds [`kelly_criterion`].
 ///

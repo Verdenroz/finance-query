@@ -37,7 +37,7 @@ pub mod ws_tls;
 ///
 /// We use a conservative set: the unreserved characters per RFC 3986
 /// (`ALPHA / DIGIT / "-" / "." / "_" / "~"`) are left as-is, everything
-/// else — including sub-delims, gen-delims, and `/` — is encoded. Notably
+/// else (including sub-delims, gen-delims, and `/`) is encoded. Notably
 /// this does NOT apply dot-segment resolution, so `".."` survives as
 /// literal `..` rather than collapsing the URL path.
 const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
@@ -94,7 +94,7 @@ pub(crate) fn user_agent() -> String {
     )
 }
 
-/// Build a keyless adapter's HTTP client. Deliberately constructed per call —
+/// Build a keyless adapter's HTTP client. Deliberately constructed per call,
 /// a `reqwest::Client` is bound to the runtime that first drives it, so a
 /// cached one fails with hyper `DispatchGone` once that runtime is dropped.
 pub fn keyless_http_client(timeout: std::time::Duration) -> Result<reqwest::Client> {

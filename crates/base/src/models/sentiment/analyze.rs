@@ -4,7 +4,7 @@ use super::score::Sentiment;
 use std::sync::OnceLock;
 use vader_sentiment::SentimentIntensityAnalyzer;
 
-/// Single shared analyzer — `new()` rebinds the lexicon refs, so reuse it.
+/// Single shared analyzer: `new()` rebinds the lexicon refs, so reuse it.
 fn analyzer() -> &'static SentimentIntensityAnalyzer<'static> {
     static ANALYZER: OnceLock<SentimentIntensityAnalyzer<'static>> = OnceLock::new();
     ANALYZER.get_or_init(SentimentIntensityAnalyzer::new)
@@ -12,7 +12,7 @@ fn analyzer() -> &'static SentimentIntensityAnalyzer<'static> {
 
 /// Score a single piece of text.
 ///
-/// Lexicon lookup is O(tokens) — typically well under a millisecond per
+/// Lexicon lookup is O(tokens), typically well under a millisecond per
 /// headline. Empty/whitespace text scores [`Sentiment::neutral`].
 pub fn analyze(text: &str) -> Sentiment {
     if text.trim().is_empty() {

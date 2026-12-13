@@ -3,10 +3,10 @@
 //! We only need to identify a fixed handful of well-known tag names such as
 //! `title`,`link`, `pubDate`/`published`/`updated`,
 //! `description`/`summary`/`content`/`content:encoded`) and the `href`
-//! attribute on `<link>` — a small enough surface that owning the tokenizer
+//! attribute on `<link>`, a small enough surface that owning the tokenizer
 //! outright removes an entire class of transitive dependency risk (see
 //! RUSTSEC-2026-0195, which lived in a third-party XML crate's namespace
-//! resolution — logic this parser never had and now cannot reintroduce).
+//! resolution, logic this parser never had and now cannot reintroduce).
 //! There is also no DTD/entity-expansion support (only the 5 predefined XML
 //! entities + numeric character refs, each capped at 10 bytes), so billion-laughs-style
 //! entity bombs aren't a parseable construct here at all.
@@ -14,7 +14,7 @@
 //! Input is assumed to already be valid UTF-8 (it comes from
 //! `reqwest::Response::text()`, which performs charset decoding), so byte
 //! offsets from ASCII delimiter scans (`<`, `>`, `&`, `;`, quotes) are always
-//! safe UTF-8 boundaries — none of those bytes can appear inside a
+//! safe UTF-8 boundaries. None of those bytes can appear inside a
 //! multi-byte UTF-8 continuation sequence.
 
 use chrono::DateTime;
@@ -161,7 +161,7 @@ pub fn trim_ascii(bytes: &[u8]) -> &[u8] {
 
 /// Decode the 5 predefined XML entities and numeric character references
 /// (`&#NN;` / `&#xHH;`). Unrecognized or malformed entities are left as a
-/// literal `&` rather than erroring — real-world feeds are inconsistent here.
+/// literal `&` rather than erroring. Real-world feeds are inconsistent here.
 pub fn unescape(raw: &[u8]) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut i = 0;

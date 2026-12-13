@@ -1,11 +1,11 @@
 //! Standalone risk analytics.
 //!
-//! Requires the **`risk`** feature flag (which implies **`indicators`**).
+//! Requires the `risk` feature flag (which implies `indicators`).
 //!
 //! Provides Value at Risk, Conditional VaR (Expected Shortfall),
 //! Sharpe/Sortino/Calmar ratios, Omega Ratio, Kelly Criterion, beta, max
 //! drawdown, Ulcer Index, Information Ratio, and tracking error as standalone
-//! metrics — independent of the backtesting engine.
+//! metrics, independent of the backtesting engine.
 //!
 //! # Quick Start
 //!
@@ -58,7 +58,7 @@ pub struct RiskSummary {
     pub var_99: f64,
     /// 1-day parametric VaR at 95% confidence (assumes normally distributed returns)
     pub parametric_var_95: f64,
-    /// 1-day historical Conditional VaR (Expected Shortfall) at 95% confidence —
+    /// 1-day historical Conditional VaR (Expected Shortfall) at 95% confidence,
     /// the average loss in the worst 5% of historical periods.
     pub cvar_95: f64,
     /// 1-day historical Conditional VaR at 99% confidence.
@@ -91,7 +91,7 @@ pub struct RiskSummary {
     /// `None` when no recovery occurred within the data window.
     pub max_drawdown_recovery_periods: Option<u64>,
     /// Ulcer Index: root-mean-square of drawdown depth across all periods,
-    /// expressed as a percentage (0–100). Penalises both depth and duration of
+    /// expressed as a percentage (0 to 100). Penalises both depth and duration of
     /// drawdowns, unlike `max_drawdown` which only reports the worst single one.
     pub ulcer_index: f64,
     /// Information Ratio vs benchmark: annualised mean excess return divided by
@@ -114,7 +114,7 @@ pub fn returns(candles: &[Candle]) -> Vec<f64> {
         .collect()
 }
 
-/// Trading calendar used to annualise risk ratios — different asset classes
+/// Trading calendar used to annualise risk ratios, different asset classes
 /// have different period counts per year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TradingCalendar {
@@ -144,7 +144,7 @@ impl TradingCalendar {
     }
 }
 
-/// Number of `interval` periods in a trading year for the given calendar — the
+/// Number of `interval` periods in a trading year for the given calendar, the
 /// annualisation factor for Sharpe/Sortino/Calmar. Day/week/month/quarter are
 /// exact; intraday scales the daily count by the session length.
 pub(crate) fn periods_per_year(interval: crate::Interval, cal: TradingCalendar) -> f64 {

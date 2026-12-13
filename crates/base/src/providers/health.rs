@@ -11,7 +11,7 @@ const WINDOW: usize = 20;
 /// Snapshot of one provider's recent health and (where derivable) remaining
 /// rate-limit budget.
 ///
-/// Purely observational — computed from the last `WINDOW` dispatch
+/// Purely observational: computed from the last `WINDOW` dispatch
 /// outcomes recorded in-process by [`super::ProviderSet`]; it is not a
 /// circuit breaker and does not itself change dispatch behavior (routing and
 /// [`RetryPolicy`](super::retry::RetryPolicy) are unaffected by it).

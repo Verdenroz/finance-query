@@ -1,6 +1,6 @@
 //! Financial event calendar models.
 //!
-//! A [`CalendarEvent`](crate::CalendarEvent) is a single upcoming financial event — earnings,
+//! A [`CalendarEvent`](crate::CalendarEvent) is a single upcoming financial event, earnings,
 //! ex-dividend/dividend-payment, options expiration, or (with the `fred`
 //! feature) a market-wide economic-data release.
 //!
@@ -80,19 +80,19 @@ pub enum EventKind {
         /// Whether the date is an estimate (Yahoo flags upcoming dates as such).
         is_estimate: bool,
     },
-    /// Ex-dividend date — shares must be held before this date to receive the dividend.
+    /// Ex-dividend date: shares must be held before this date to receive the dividend.
     ExDividend {
         /// Most recent declared dividend per share. The upcoming amount may differ.
         amount: Option<f64>,
     },
-    /// Dividend payment date — cash arrives in the account.
+    /// Dividend payment date: cash arrives in the account.
     DividendPayment {
         /// Most recent declared dividend per share. The upcoming amount may differ.
         amount: Option<f64>,
     },
     /// Standard monthly options expiration (3rd Friday) for this ticker.
     ///
-    /// Only standard monthly expirations are surfaced — daily and weekly
+    /// Only standard monthly expirations are surfaced. Daily and weekly
     /// expirations are omitted to keep the calendar focused on the dates that
     /// carry meaningful open interest.
     OptionsExpiration {
@@ -266,7 +266,7 @@ pub fn uncounted_monthly_expirations(options: &Options, window: (i64, i64)) -> V
 /// payment dates because Yahoo publishes no forward amount. `extra_chains` are
 /// chains fetched for further expirations, merged into the contract counts. Only events whose timestamp
 /// falls within `window` (`[start, end]`, inclusive) are emitted. The result is
-/// **not** sorted — callers merge across symbols and sort once.
+/// not sorted. Callers merge across symbols and sort once.
 #[doc(hidden)]
 pub fn build_symbol_events(
     symbol: &str,
@@ -348,7 +348,7 @@ pub fn build_symbol_events(
     events
 }
 
-/// Whether a timestamp falls on a standard monthly options expiration — the
+/// Whether a timestamp falls on a standard monthly options expiration, the
 /// third Friday of the month (a Friday with day-of-month in 15..=21).
 fn is_monthly_expiration(timestamp: i64) -> bool {
     use chrono::{Datelike, Weekday};

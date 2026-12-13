@@ -36,7 +36,7 @@ impl CryptoCoin {
     ///
     /// Routed through `Capability::CRYPTO`; only DefiLlama serves it, so route
     /// `CRYPTO` to include `Provider::DefiLlama`.
-    /// The id is a protocol slug here, not a coin id — most DefiLlama slugs
+    /// The id is a protocol slug here, not a coin id. Most DefiLlama slugs
     /// happen to match their CoinGecko id, but not all do. The response is
     /// cached on the handle, so a repeat call costs nothing.
     pub async fn tvl(&self) -> Result<crate::models::crypto::defi::ProtocolTvl> {
@@ -80,7 +80,7 @@ impl CryptoCoin {
     /// With the `coingecko` feature, `.route(Capability::CHART,
     /// [Provider::CoinGecko])` serves history keylessly by coin id. CoinGecko
     /// picks its own bar granularity from the requested range, so `interval` is
-    /// advisory there, and its OHLC endpoint carries no volume — those candles
+    /// advisory there, and its OHLC endpoint carries no volume. Those candles
     /// report `volume: 0`.
     pub async fn chart(
         &self,
@@ -147,8 +147,8 @@ impl CryptoCoin {
     }
 }
 
-/// Build the `CHART` route symbol `"{ID}-{VS}"`, uppercased (e.g. `"BTC-USD"`)
-/// — the Yahoo crypto convention, valid when the handle id is the coin ticker.
+/// Build the `CHART` route symbol `"{ID}-{VS}"`, uppercased (e.g. `"BTC-USD"`),
+/// the Yahoo crypto convention, valid when the handle id is the coin ticker.
 fn chart_symbol(id: &str, vs_currency: &str) -> String {
     format!("{}-{}", id.to_uppercase(), vs_currency.to_uppercase())
 }

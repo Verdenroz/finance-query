@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 /// Contains extensive statistical data including valuation metrics, share data, and financial ratios.
 ///
 /// The type parameter `F` controls how numeric fields are represented:
-/// - `DefaultKeyStatistics` / `DefaultKeyStatistics<Both>` — **default**; fields hold `FormattedValue<T>`
-/// - `DefaultKeyStatistics<Raw>` — fields hold `T` directly (e.g. `Option<f64>`)
-/// - `DefaultKeyStatistics<Pretty>` — fields hold `Option<String>` (human-readable)
+/// - `DefaultKeyStatistics` / `DefaultKeyStatistics<Both>`: default; fields hold `FormattedValue<T>`
+/// - `DefaultKeyStatistics<Raw>`: fields hold `T` directly (e.g. `Option<f64>`)
+/// - `DefaultKeyStatistics<Pretty>`: fields hold `Option<String>` (human-readable)
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, FormatConvert, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

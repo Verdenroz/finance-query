@@ -4,7 +4,7 @@ use super::{Capability, Provider};
 use crate::error::FinanceError;
 use crate::models::calendar::market::CalendarKind;
 
-/// A single provider-adapter operation — finer-grained than [`Capability`]
+/// A single provider-adapter operation: finer-grained than [`Capability`]
 /// (e.g. `Chart`, `ChartRange`, and `Spark` all fall under `Capability::CHART`).
 ///
 /// Used in [`crate::FinanceError::NotSupported`] to say exactly which method a
@@ -93,7 +93,7 @@ pub enum Operation {
     SectorPe,
     /// Price/earnings ratios by industry.
     IndustryPe,
-    /// Market movers — gainers, losers, most active.
+    /// Market movers: gainers, losers, most active.
     MarketMovers,
     /// Historical sector performance.
     SectorPerformanceHistory,

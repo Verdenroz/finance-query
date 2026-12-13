@@ -5,7 +5,7 @@
 //! `OnceLock` set exactly once (via `init`/`init_with`), and builds a
 //! fresh `reqwest`-backed client per call by reading that state back out
 //! (`reqwest::Client` is runtime-bound, so it can't itself be cached in the
-//! singleton — see the FRED/EDGAR module docs for the full rationale). These
+//! singleton. See the FRED/EDGAR module docs for the full rationale). These
 //! macros generate the identical boilerplate; the public `init`/
 //! `init_with` functions (and their doc comments) stay hand-written
 //! at each call site since their docs genuinely differ per provider.
@@ -185,7 +185,7 @@ macro_rules! provider_build_client {
     };
 }
 
-/// Generates the process-global shared rate limiter for a **keyless** adapter.
+/// Generates the process-global shared rate limiter for a keyless adapter.
 ///
 /// Keyless sources have no API key to store, so the only state that must
 /// outlive a single call is the token bucket. As with the keyed singletons the

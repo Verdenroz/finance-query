@@ -1,7 +1,7 @@
 //! SEC filing query handle.
 //!
 //! Created via `Providers::filings`. Always
-//! available — backed by EDGAR (keyless) with optional Massive fallback.
+//! available, backed by EDGAR (keyless) with optional Massive fallback.
 
 use crate::error::Result;
 
@@ -70,7 +70,7 @@ impl Filings {
     /// EDGAR only). Not cached.
     ///
     /// Searches filing *text*, so it answers "which filings mention this"
-    /// rather than "what has this company filed" — the query shape
+    /// rather than "what has this company filed", the query shape
     /// [`get`](Self::get) cannot express.
     pub async fn search_all(
         &self,
@@ -109,7 +109,7 @@ impl Filings {
     /// fallbacks with no accession number or form type).
     ///
     /// `limit` caps how many *filings* are read on EDGAR, not how many
-    /// transactions come back — one Form 4 can report several lines. Each
+    /// transactions come back. One Form 4 can report several lines. Each
     /// EDGAR filing costs two extra requests, so keep it modest. Not cached.
     pub async fn insider_trades(
         &self,
@@ -134,7 +134,7 @@ impl Filings {
     /// FILINGS route (currently EDGAR only).
     ///
     /// The handle's symbol identifies the *filer*, so this is only meaningful
-    /// for listed institutional managers (e.g. `BRK-B`) — an issuer that files
+    /// for listed institutional managers (e.g. `BRK-B`). An issuer that files
     /// no 13F errors rather than returning an empty list. Not cached.
     pub async fn institutional_holdings(
         &self,

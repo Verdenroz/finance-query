@@ -1,6 +1,6 @@
 //! Conditional Value at Risk (CVaR / Expected Shortfall) calculations.
 //!
-//! CVaR is the average loss in the tail beyond the VaR threshold — a more
+//! CVaR is the average loss in the tail beyond the VaR threshold, a more
 //! conservative tail-risk measure than VaR, which only reports the
 //! threshold loss itself rather than the average loss beyond it.
 

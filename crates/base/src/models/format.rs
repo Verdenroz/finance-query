@@ -5,8 +5,8 @@
 //!
 //! | `F`      | `F::Value<f64>`         | Access pattern            |
 //! |----------|-------------------------|---------------------------|
-//! | [`Both`] | `FormattedValue<f64>`   | `.raw` / `.fmt` / `.long_fmt` (**default**) |
-//! | [`Raw`]  | `f64`                   | direct — no unwrapping |
+//! | [`Both`] | `FormattedValue<f64>`   | `.raw` / `.fmt` / `.long_fmt` (default) |
+//! | [`Raw`]  | `f64`                   | direct, no unwrapping |
 //! | [`Pretty`] | `String`              | human-readable string     |
 //!
 //! # Quick start
@@ -32,7 +32,7 @@ mod sealed {
 
 /// Marker trait that controls how [`FormattedValue`](super::quote::FormattedValue) fields are typed.
 ///
-/// Sealed — only [`Both`], [`Raw`], and [`Pretty`] implement this trait.
+/// Sealed: only [`Both`], [`Raw`], and [`Pretty`] implement this trait.
 pub trait Format: sealed::Sealed + Clone + std::fmt::Debug + PartialEq + 'static {
     /// The concrete field type for a numeric value of type `T`.
     type Value<T: Clone + std::fmt::Debug + PartialEq + serde::Serialize + for<'de> serde::Deserialize<'de>>: Clone
@@ -52,7 +52,7 @@ pub trait Format: sealed::Sealed + Clone + std::fmt::Debug + PartialEq + 'static
     ) -> Option<T>;
 }
 
-/// Full format — fields hold `FormattedValue<T>` with `raw`, `fmt`, and `long_fmt`.
+/// Full format: fields hold `FormattedValue<T>` with `raw`, `fmt`, and `long_fmt`.
 ///
 /// This is the default format parameter, so a bare [`Quote`](super::quote::Quote) is
 /// `Quote<Both>`. This is the form that can be deserialized directly from
@@ -60,7 +60,7 @@ pub trait Format: sealed::Sealed + Clone + std::fmt::Debug + PartialEq + 'static
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Both;
 
-/// Raw format — fields hold `T` directly (e.g. `f64`, `i64`).
+/// Raw format: fields hold `T` directly (e.g. `f64`, `i64`).
 ///
 /// Obtain via `Ticker::quote::<Raw>()`,
 /// [`Quote::into_raw`](super::quote::Quote::into_raw), or
@@ -69,7 +69,7 @@ pub struct Both;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Raw;
 
-/// Pretty format — fields hold an `Option<String>` with the human-readable representation.
+/// Pretty format: fields hold an `Option<String>` with the human-readable representation.
 ///
 /// Obtain via [`Quote::into_pretty`](super::quote::Quote::into_pretty).
 /// Falls back to `long_fmt` when `fmt` is absent.

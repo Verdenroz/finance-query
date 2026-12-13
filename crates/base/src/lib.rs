@@ -142,19 +142,19 @@ pub use providers::{
 /// be a breaking change here, because downstream impls use this attribute.
 pub use async_trait::async_trait;
 
-// Domain-specific query handles — constructable via Providers factory methods.
+// Domain-specific query handles: constructable via Providers factory methods.
 pub use domains::CryptoCoin;
 pub use domains::ForexPair;
 pub use domains::{EconomicCatalog, EconomicIndicator};
 
-// Remaining Capability handles — indices, futures, commodities, filings, discovery
+// Remaining Capability handles: indices, futures, commodities, filings, discovery
 pub use domains::Commodity;
 pub use domains::Discovery;
 pub use domains::Filings;
 pub use domains::FuturesContract;
 pub use domains::Index;
 pub use domains::Snapshot;
-// `Market` is unconditional — its grouped-daily/crypto methods route through
+// `Market` is unconditional: its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
 // requiring fmp/massive/alphavantage.
 pub use domains::Market;
@@ -311,7 +311,7 @@ pub use models::discovery::screeners::{
 pub mod streaming;
 
 // ============================================================================
-// Format type parameters — phantom types for compile-time format selection
+// Format type parameters: phantom types for compile-time format selection
 // ============================================================================
 
 /// Compile-time format type parameters for [`Quote`] and other

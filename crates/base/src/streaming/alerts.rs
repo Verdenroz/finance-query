@@ -40,7 +40,7 @@ pub enum AlertCondition {
 
 /// Which predicate an [`AlertCondition`] applies, without its threshold.
 ///
-/// Deliberately **exhaustive** (no `#[non_exhaustive]`): transports that
+/// Deliberately exhaustive (no `#[non_exhaustive]`): transports that
 /// project a condition onto a flat `kind` + `value` pair must fail to compile
 /// when a predicate is added, rather than silently degrading it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -280,7 +280,7 @@ struct RuleState {
 /// hub, for instance) can apply alerts without re-wrapping the stream.
 pub struct AlertEvaluator {
     rules: Vec<RuleState>,
-    /// Symbols any rule watches — a shared feed carries far more than these,
+    /// Symbols any rule watches: a shared feed carries far more than these,
     /// and untracked ids must not accumulate history.
     watched: HashSet<String>,
     last_price: HashMap<String, f64>,
