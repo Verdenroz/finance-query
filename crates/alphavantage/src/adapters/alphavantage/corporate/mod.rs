@@ -234,7 +234,7 @@ pub async fn fetch_news_response(
                 title: a.title,
                 link: a.url,
                 source: a.source,
-                image_url: String::new(),
+                image: String::new(),
                 published_at: finance_query_base::models::corporate::news::News::parse_published_at(
                     &a.time_published,
                     now,

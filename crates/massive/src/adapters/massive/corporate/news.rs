@@ -90,7 +90,7 @@ pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
                 title: a.title.unwrap_or_default(),
                 link: a.article_url.unwrap_or_default(),
                 source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
-                image_url: String::new(),
+                image: String::new(),
                 published_at: News::parse_published_at(&time, now),
                 time,
                 provider_id: Some(Provider::Massive),

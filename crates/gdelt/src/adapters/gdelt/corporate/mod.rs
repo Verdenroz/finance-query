@@ -71,7 +71,7 @@ pub(crate) fn to_news_at(article: GdeltArticle, now: DateTime<Utc>) -> News {
         title: article.title.unwrap_or_default(),
         link: article.url,
         source: article.domain.unwrap_or_default(),
-        image_url: article.socialimage.unwrap_or_default(),
+        image: article.socialimage.unwrap_or_default(),
         published_at: article
             .seendate
             .as_deref()
@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(news.title, "");
         assert_eq!(news.link, "https://example.com/a");
         assert_eq!(news.source, "");
-        assert_eq!(news.image_url, "");
+        assert_eq!(news.image, "");
         assert_eq!(news.time, "");
         assert_eq!(news.provider_id, Some(finance_query_base::Provider::Gdelt));
     }

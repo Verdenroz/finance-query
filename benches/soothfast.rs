@@ -1956,8 +1956,8 @@ fn risk_kelly_criterion(returns: &[f64]) {
     let wl = win_loss_stats(keep(returns));
     keep(kelly_criterion(
         wl.win_rate,
-        wl.avg_win_pct,
-        wl.avg_loss_pct,
+        wl.avg_win_percent,
+        wl.avg_loss_percent,
     ));
 }
 

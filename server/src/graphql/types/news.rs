@@ -18,7 +18,7 @@ pub struct GqlNews {
     pub title: String,
     pub link: String,
     pub source: String,
-    pub image_url: String,
+    pub image: String,
     pub time: String,
     /// Sentiment score for this article's title (VADER lexicon-based); `null`
     /// if the `sentiment` feature isn't compiled in.

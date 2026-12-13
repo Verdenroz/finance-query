@@ -121,9 +121,9 @@ mod tests {
             .collect();
         assert_eq!(news[0].link, "https://example.com/news/aapl-earnings");
         assert_eq!(news[0].source, "example.com");
-        assert_eq!(news[0].image_url, "https://example.com/img.jpg");
+        assert_eq!(news[0].image, "https://example.com/img.jpg");
         // No socialimage on the second article — must not become "null".
-        assert_eq!(news[1].image_url, "");
+        assert_eq!(news[1].image, "");
     }
 
     #[tokio::test]

@@ -217,7 +217,7 @@ pub(crate) fn compute_risk_summary_with_periods(
 
     let omega = omega_ratio(&returns);
     let wl = win_loss_stats(&returns);
-    let kelly = kelly_criterion(wl.win_rate, wl.avg_win_pct, wl.avg_loss_pct);
+    let kelly = kelly_criterion(wl.win_rate, wl.avg_win_percent, wl.avg_loss_percent);
 
     let sharpe = stats.and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year));
     let sortino = sortino_ratio(&returns, 0.0, periods_per_year);
