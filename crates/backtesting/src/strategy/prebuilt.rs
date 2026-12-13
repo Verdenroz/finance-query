@@ -84,9 +84,9 @@ impl IndicatorSlot {
 #[derive(Debug, Clone)]
 pub struct SmaCrossover {
     /// Fast SMA period
-    pub fast_period: usize,
+    fast: usize,
     /// Slow SMA period
-    pub slow_period: usize,
+    slow: usize,
     fast_key: String,
     slow_key: String,
     fast_slot: IndicatorSlot,
@@ -95,15 +95,25 @@ pub struct SmaCrossover {
 
 impl SmaCrossover {
     /// Create a new SMA crossover strategy
-    pub fn new(fast_period: usize, slow_period: usize) -> Self {
+    pub fn new(fast: usize, slow: usize) -> Self {
         Self {
-            fast_period,
-            slow_period,
-            fast_key: Indicator::sma(fast_period).key(0).unwrap_or_default(),
-            slow_key: Indicator::sma(slow_period).key(0).unwrap_or_default(),
+            fast,
+            slow,
+            fast_key: Indicator::sma(fast).key(0).unwrap_or_default(),
+            slow_key: Indicator::sma(slow).key(0).unwrap_or_default(),
             fast_slot: IndicatorSlot::default(),
             slow_slot: IndicatorSlot::default(),
         }
+    }
+
+    /// Fast SMA period
+    pub fn fast(&self) -> usize {
+        self.fast
+    }
+
+    /// Slow SMA period
+    pub fn slow(&self) -> usize {
+        self.slow
     }
 }
 
@@ -120,8 +130,8 @@ impl Strategy for SmaCrossover {
 
     fn required_indicators(&self) -> Vec<Indicator> {
         vec![
-            Indicator::sma(self.fast_period),
-            Indicator::sma(self.slow_period),
+            Indicator::sma(self.fast),
+            Indicator::sma(self.slow),
         ]
     }
 
@@ -135,7 +145,7 @@ impl Strategy for SmaCrossover {
     }
 
     fn warmup_period(&self) -> usize {
-        self.slow_period.max(self.fast_period) + 1
+        self.slow.max(self.fast) + 1
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
@@ -204,11 +214,11 @@ impl Strategy for SmaCrossover {
 #[derive(Debug, Clone)]
 pub struct RsiReversal {
     /// RSI period
-    pub period: usize,
+    period: usize,
     /// Oversold threshold (default 30)
-    pub oversold: f64,
+    oversold: f64,
     /// Overbought threshold (default 70)
-    pub overbought: f64,
+    overbought: f64,
     rsi_key: String,
     rsi_slot: IndicatorSlot,
 }
@@ -230,6 +240,21 @@ impl RsiReversal {
         self.oversold = oversold;
         self.overbought = overbought;
         self
+    }
+
+    /// RSI period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Oversold threshold
+    pub fn oversold(&self) -> f64 {
+        self.oversold
+    }
+
+    /// Overbought threshold
+    pub fn overbought(&self) -> f64 {
+        self.overbought
     }
 }
 
@@ -343,11 +368,11 @@ impl Strategy for RsiReversal {
 #[derive(Debug, Clone)]
 pub struct MacdSignal {
     /// Fast EMA period
-    pub fast: usize,
+    fast: usize,
     /// Slow EMA period
-    pub slow: usize,
+    slow: usize,
     /// Signal line period
-    pub signal: usize,
+    signal: usize,
     line_key: String,
     sig_key: String,
     line_slot: IndicatorSlot,
@@ -367,6 +392,21 @@ impl MacdSignal {
             line_slot: IndicatorSlot::default(),
             sig_slot: IndicatorSlot::default(),
         }
+    }
+
+    /// Fast EMA period
+    pub fn fast(&self) -> usize {
+        self.fast
+    }
+
+    /// Slow EMA period
+    pub fn slow(&self) -> usize {
+        self.slow
+    }
+
+    /// Signal line period
+    pub fn signal(&self) -> usize {
+        self.signal
     }
 }
 
@@ -470,11 +510,11 @@ impl Strategy for MacdSignal {
 #[derive(Debug, Clone)]
 pub struct BollingerMeanReversion {
     /// SMA period for middle band
-    pub period: usize,
+    period: usize,
     /// Standard deviation multiplier
-    pub std_dev: f64,
+    std_dev: f64,
     /// Exit at middle band (true) or upper/lower band (false)
-    pub exit_at_middle: bool,
+    exit_at_middle: bool,
     lower_key: String,
     middle_key: String,
     upper_key: String,
@@ -504,6 +544,21 @@ impl BollingerMeanReversion {
     pub fn exit_at_middle(mut self, at_middle: bool) -> Self {
         self.exit_at_middle = at_middle;
         self
+    }
+
+    /// SMA period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Standard deviation multiplier
+    pub fn std_dev(&self) -> f64 {
+        self.std_dev
+    }
+
+    /// Whether the exit triggers at the middle band
+    pub fn exits_at_middle(&self) -> bool {
+        self.exit_at_middle
     }
 }
 
@@ -625,9 +680,9 @@ impl Strategy for BollingerMeanReversion {
 #[derive(Debug, Clone)]
 pub struct SupertrendFollow {
     /// ATR period
-    pub period: usize,
+    period: usize,
     /// ATR multiplier
-    pub multiplier: f64,
+    multiplier: f64,
     uptrend_key: String,
     uptrend_slot: IndicatorSlot,
 }
@@ -643,6 +698,16 @@ impl SupertrendFollow {
                 .unwrap_or_default(),
             uptrend_slot: IndicatorSlot::default(),
         }
+    }
+
+    /// ATR period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// ATR multiplier
+    pub fn multiplier(&self) -> f64 {
+        self.multiplier
     }
 }
 
@@ -726,9 +791,9 @@ impl Strategy for SupertrendFollow {
 #[derive(Debug, Clone)]
 pub struct DonchianBreakout {
     /// Channel period
-    pub period: usize,
+    period: usize,
     /// Use middle channel for exit (true) or opposite channel (false)
-    pub exit_at_middle: bool,
+    exit_at_middle: bool,
     upper_key: String,
     middle_key: String,
     lower_key: String,
@@ -757,6 +822,16 @@ impl DonchianBreakout {
     pub fn exit_at_middle(mut self, at_middle: bool) -> Self {
         self.exit_at_middle = at_middle;
         self
+    }
+
+    /// Channel lookback period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Whether the exit triggers at the middle band
+    pub fn exits_at_middle(&self) -> bool {
+        self.exit_at_middle
     }
 }
 
@@ -882,15 +957,15 @@ mod tests {
     #[test]
     fn test_sma_crossover_default() {
         let s = SmaCrossover::default();
-        assert_eq!(s.fast_period, 10);
-        assert_eq!(s.slow_period, 20);
+        assert_eq!(s.fast(), 10);
+        assert_eq!(s.slow(), 20);
     }
 
     #[test]
     fn test_sma_crossover_custom() {
         let s = SmaCrossover::new(5, 15);
-        assert_eq!(s.fast_period, 5);
-        assert_eq!(s.slow_period, 15);
+        assert_eq!(s.fast(), 5);
+        assert_eq!(s.slow(), 15);
     }
 
     #[test]
