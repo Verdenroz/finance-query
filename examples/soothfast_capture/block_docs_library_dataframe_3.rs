@@ -9,19 +9,19 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Dividends
     let dividends = ticker.dividends(TimeRange::OneYear).await?;
     let div_df = Dividend::vec_to_dataframe(&dividends)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("dividends: {:?}", div_df.shape());
 
     // Splits
     let splits = ticker.splits(TimeRange::Max).await?;
     let split_df = Split::vec_to_dataframe(&splits)?;
-    // Columns: timestamp, ratio
+    // Columns include timestamp and ratio
     println!("splits: {:?}", split_df.shape());
 
     // Capital gains (AAPL is a stock, not a fund, so this is typically empty)
     let gains = ticker.capital_gains(TimeRange::FiveYears).await?;
     let gains_df = CapitalGain::vec_to_dataframe(&gains)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("capital gains: {:?}", gains_df.shape());
     Ok(())
 }

@@ -1,4 +1,4 @@
-# DataFrame Support
+# DataFrame support
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query: ToDataFrame](https://docs.rs/finance-query/latest/finance_query/derive.ToDataFrame.html)
@@ -122,7 +122,7 @@ Chart DataFrame columns:
 
 <!-- /soothfast:bind -->
 
-`Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
+`Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none or the name is not recognised). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
 
 ### Quote data
 
@@ -156,13 +156,13 @@ shape: (1, 154)
 └────────┴──────────┴────────────┴────────────┴───┴────────────┴───────────┴───────────┴───────────┘
 ```
 
-A quote DataFrame has 30+ columns, including:
+A quote DataFrame has more than 150 columns, including:
 
 - `symbol`, `short_name`, `exchange`
 - `regular_market_price`, `regular_market_change`, `regular_market_change_percent`
 - `market_cap`, `volume`, `average_volume`
 - `fifty_two_week_high`, `fifty_two_week_low`
-- `pe_ratio`, `eps`, `dividend_yield`
+- `trailing_pe`, `trailing_eps`, `dividend_yield`
 
 ### Corporate events
 
@@ -178,19 +178,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Dividends
     let dividends = ticker.dividends(TimeRange::OneYear).await?;
     let div_df = Dividend::vec_to_dataframe(&dividends)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("dividends: {:?}", div_df.shape());
 
     // Splits
     let splits = ticker.splits(TimeRange::Max).await?;
     let split_df = Split::vec_to_dataframe(&splits)?;
-    // Columns: timestamp, ratio
+    // Columns include timestamp and ratio
     println!("splits: {:?}", split_df.shape());
 
     // Capital gains (AAPL is a stock, not a fund, so this is typically empty)
     let gains = ticker.capital_gains(TimeRange::FiveYears).await?;
     let gains_df = CapitalGain::vec_to_dataframe(&gains)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("capital gains: {:?}", gains_df.shape());
     Ok(())
 }
@@ -976,7 +976,7 @@ use finance_query::{Ticker, format::Both};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let quote = ticker.quote::<Both>().await?;
-    let df = quote.to_dataframe()?; // 1 row, 30+ columns
+    let df = quote.to_dataframe()?; // 1 row, one column per quote field
     println!("{} columns", df.width());
     Ok(())
 }

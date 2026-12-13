@@ -213,10 +213,10 @@ Tools that take a symbol also accept a comma-separated list where noted, and the
 | `get_price_target_summary` | Price-target counts and averages per window |
 | `get_grading_actions` | Analyst upgrades and downgrades |
 
-### Technical indicators (57 values)
+### Technical indicators (56 values)
 | Tool | Description |
 |------|-------------|
-| `get_indicators` | All 57 indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more symbols |
+| `get_indicators` | All 56 indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more symbols |
 
 ### Options
 | Tool | Description |

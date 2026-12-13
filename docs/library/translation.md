@@ -286,6 +286,6 @@ The other finance-query frontends use the same pipeline:
 
 ## Next steps
 
-- [Ticker API](ticker.md) - Full Ticker method reference
-- [Batch Tickers](tickers.md) - Multi-symbol operations
-- [Configuration](configuration.md) - Builder knobs including `.lang()` and `.region()`
+- [Ticker API](ticker.md): Full Ticker method reference
+- [Batch Tickers](tickers.md): Multi-symbol operations
+- [Configuration](configuration.md): Builder knobs including `.lang()` and `.region()`

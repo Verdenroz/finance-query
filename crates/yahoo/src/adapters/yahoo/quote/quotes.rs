@@ -216,8 +216,7 @@ fn lenient_symbol<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result
     Ok(lenient_string(d)?.unwrap_or_default())
 }
 
-/// Missing and explicitly-null containers both collapse to the default, matching
-/// the chained `.get(..).and_then(..)` the `Value` walk used to do.
+/// Missing and explicitly-null containers both collapse to the default.
 fn null_to_default<'de, D, T>(d: D) -> std::result::Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
