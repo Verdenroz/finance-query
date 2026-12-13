@@ -1036,10 +1036,10 @@ fn doc_block_line_1266() {
         .method(MonteCarloMethod::IidShuffle)
         .run(&result);
 
-    assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
-    println!("Return p5:  {:.2}%", mc.total_return_dist.p5 * 100.0);
-    println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
-    println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
+    assert!(mc.total_return.p5 <= mc.total_return.p95);
+    println!("Return p5:  {:.2}%", mc.total_return.p5 * 100.0);
+    println!("Return p50: {:.2}%", mc.total_return.p50 * 100.0);
+    println!("Return p95: {:.2}%", mc.total_return.p95 * 100.0);
     println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
     println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 }

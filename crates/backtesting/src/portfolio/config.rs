@@ -56,7 +56,7 @@ pub struct PortfolioConfig {
     /// Maximum fraction of initial capital that can be allocated to a single symbol (0.0 – 1.0).
     ///
     /// `None` = no per-symbol cap (default).
-    pub max_allocation_per_symbol: Option<f64>,
+    pub max_symbol_fraction: Option<f64>,
 
     /// Maximum number of concurrent open positions across all symbols.
     ///
@@ -79,8 +79,8 @@ impl PortfolioConfig {
     }
 
     /// Cap the fraction of initial capital allocated to any single symbol.
-    pub fn max_allocation_per_symbol(mut self, fraction: f64) -> Self {
-        self.max_allocation_per_symbol = Some(fraction);
+    pub fn max_symbol_fraction(mut self, fraction: f64) -> Self {
+        self.max_symbol_fraction = Some(fraction);
         self
     }
 
@@ -100,11 +100,11 @@ impl PortfolioConfig {
     pub fn validate(&self, num_symbols: usize) -> Result<()> {
         self.base.validate()?;
 
-        if let Some(cap) = self.max_allocation_per_symbol
+        if let Some(cap) = self.max_symbol_fraction
             && !(0.0..=1.0).contains(&cap)
         {
             return Err(BacktestError::invalid_param(
-                "max_allocation_per_symbol",
+                "max_symbol_fraction",
                 "must be between 0.0 and 1.0",
             ));
         }
@@ -169,7 +169,7 @@ impl PortfolioConfig {
 
         // Apply per-symbol cap
         let cap = self
-            .max_allocation_per_symbol
+            .max_symbol_fraction
             .map(|fraction| initial_capital * fraction)
             .unwrap_or(f64::MAX);
 
@@ -228,7 +228,7 @@ mod tests {
 
         let sized = BacktestConfig::builder()
             .position_sizing(PositionSizing::VolatilityTarget {
-                target_vol: 0.01,
+                target_vol_fraction: 0.01,
                 lookback: 20,
             })
             .build()
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn test_max_allocation_cap() {
-        let config = PortfolioConfig::default().max_allocation_per_symbol(0.3);
+        let config = PortfolioConfig::default().max_symbol_fraction(0.3);
         // EqualWeight would give 50% for 2 symbols; cap should reduce to 30%
         let config = config
             .rebalance(RebalanceMode::EqualWeight)
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_validation_invalid_cap() {
-        let config = PortfolioConfig::default().max_allocation_per_symbol(1.5);
+        let config = PortfolioConfig::default().max_symbol_fraction(1.5);
         assert!(config.validate(1).is_err());
     }
 }

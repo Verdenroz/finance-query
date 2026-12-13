@@ -32,14 +32,14 @@ impl_frame_enum!(Sample {
 });
 
 enum SimulatedMetric {
-    TotalReturnDist,
+    TotalReturn,
     MaxDrawdown,
     SharpeRatio,
     ProfitFactor,
 }
 
 impl_frame_enum!(SimulatedMetric {
-    TotalReturnDist => "total_return_dist",
+    TotalReturn => "total_return",
     MaxDrawdown => "max_drawdown",
     SharpeRatio => "sharpe_ratio",
     ProfitFactor => "profit_factor",
@@ -91,14 +91,14 @@ impl ComparisonReport {
 impl MonteCarloResult {
     /// Converts the metric distributions to a polars DataFrame, one row per metric.
     ///
-    /// Columns are `metric` (enum: `total_return_dist`, `max_drawdown`, `sharpe_ratio`,
+    /// Columns are `metric` (enum: `total_return`, `max_drawdown`, `sharpe_ratio`,
     /// `profit_factor`) and `p5`, `p25`, `p50`, `p75`, `p95`, `mean` (f64, null
     /// where an unbounded Sharpe or profit factor makes the value unbounded).
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let stats = [
             (
-                SimulatedMetric::TotalReturnDist,
-                self.total_return_dist.clone().map(Some),
+                SimulatedMetric::TotalReturn,
+                self.total_return.clone().map(Some),
             ),
             (
                 SimulatedMetric::MaxDrawdown,
@@ -447,7 +447,7 @@ mod tests {
         let report = MonteCarloResult {
             num_simulations: 10,
             method: MonteCarloMethod::default(),
-            total_return_dist: stats(1.0),
+            total_return: stats(1.0),
             max_drawdown: stats(2.0),
             sharpe_ratio: stats(3.0).map(Some),
             profit_factor: stats(4.0).map(Some),

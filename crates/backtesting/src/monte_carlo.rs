@@ -12,7 +12,7 @@
 //! let mc = MonteCarloConfig::default()
 //!     .method(MonteCarloMethod::block_bootstrap(10))
 //!     .run(&result);
-//! println!("Median return: {:.2}%", mc.total_return_dist.p50 * 100.0);
+//! println!("Median return: {:.2}%", mc.total_return.p50 * 100.0);
 //! println!("5th pct drawdown: {:.2}%", mc.max_drawdown.p5 * 100.0);
 //! ```
 
@@ -172,7 +172,7 @@ impl MonteCarloConfig {
             return MonteCarloResult {
                 num_simulations: self.num_simulations,
                 method: self.method.clone(),
-                total_return_dist: PercentileStats::constant(obs_return),
+                total_return: PercentileStats::constant(obs_return),
                 max_drawdown: PercentileStats::constant(obs_dd),
                 sharpe_ratio: PercentileStats::constant(obs_sharpe),
                 profit_factor: PercentileStats::constant(obs_pf),
@@ -238,7 +238,7 @@ impl MonteCarloConfig {
         MonteCarloResult {
             num_simulations: self.num_simulations,
             method: self.method.clone(),
-            total_return_dist: PercentileStats::from_sorted(&mut sim_returns),
+            total_return: PercentileStats::from_sorted(&mut sim_returns),
             max_drawdown: PercentileStats::from_sorted(&mut sim_drawdowns),
             sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes)
                 .map(|sharpe| sharpe.is_finite().then_some(sharpe)),
@@ -334,7 +334,7 @@ pub struct MonteCarloResult {
     pub method: MonteCarloMethod,
 
     /// Distribution of total return as a fraction (`0.05` means +5%) across simulations
-    pub total_return_dist: PercentileStats,
+    pub total_return: PercentileStats,
 
     /// Distribution of maximum drawdown (0.0–1.0) across simulations
     pub max_drawdown: PercentileStats,
@@ -726,7 +726,7 @@ mod tests {
         let mc1 = config.run(&result);
         let mc2 = config.run(&result);
 
-        assert!((mc1.total_return_dist.p50 - mc2.total_return_dist.p50).abs() < f64::EPSILON);
+        assert!((mc1.total_return.p50 - mc2.total_return.p50).abs() < f64::EPSILON);
         assert!((mc1.max_drawdown.p50 - mc2.max_drawdown.p50).abs() < f64::EPSILON);
     }
 
@@ -745,10 +745,10 @@ mod tests {
             .seed(1)
             .run(&result);
 
-        assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p25);
-        assert!(mc.total_return_dist.p25 <= mc.total_return_dist.p50);
-        assert!(mc.total_return_dist.p50 <= mc.total_return_dist.p75);
-        assert!(mc.total_return_dist.p75 <= mc.total_return_dist.p95);
+        assert!(mc.total_return.p5 <= mc.total_return.p25);
+        assert!(mc.total_return.p25 <= mc.total_return.p50);
+        assert!(mc.total_return.p50 <= mc.total_return.p75);
+        assert!(mc.total_return.p75 <= mc.total_return.p95);
         assert!(mc.max_drawdown.p5 <= mc.max_drawdown.p95);
     }
 
@@ -758,8 +758,8 @@ mod tests {
         let mc = MonteCarloConfig::default().run(&result);
 
         // With only 1 trade there's nothing to resample — all percentiles equal observed
-        assert_eq!(mc.total_return_dist.p5, mc.total_return_dist.p50);
-        assert_eq!(mc.total_return_dist.p50, mc.total_return_dist.p95);
+        assert_eq!(mc.total_return.p5, mc.total_return.p50);
+        assert_eq!(mc.total_return.p50, mc.total_return.p95);
     }
 
     #[test]
@@ -768,7 +768,7 @@ mod tests {
         let result = minimal_result(trades);
         let mc = MonteCarloConfig::default().seed(99).run(&result);
 
-        let spread = mc.total_return_dist.p95 - mc.total_return_dist.p5;
+        let spread = mc.total_return.p95 - mc.total_return.p5;
         assert!(
             spread < 1e-6,
             "expected tight spread for identical trades, got {spread}"
@@ -781,9 +781,9 @@ mod tests {
         let mc = MonteCarloConfig::default().num_simulations(0).run(&result);
 
         assert_eq!(mc.num_simulations, 0);
-        assert_eq!(mc.total_return_dist.p5, mc.total_return_dist.p50);
-        assert_eq!(mc.total_return_dist.p50, mc.total_return_dist.p95);
-        assert_eq!(mc.total_return_dist.p50, result.metrics.total_return);
+        assert_eq!(mc.total_return.p5, mc.total_return.p50);
+        assert_eq!(mc.total_return.p50, mc.total_return.p95);
+        assert_eq!(mc.total_return.p50, result.metrics.total_return);
     }
 
     // ── BlockBootstrap ──────────────────────────────────────────────────────
@@ -805,8 +805,8 @@ mod tests {
             .seed(7)
             .run(&result);
 
-        assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p50);
-        assert!(mc.total_return_dist.p50 <= mc.total_return_dist.p95);
+        assert!(mc.total_return.p5 <= mc.total_return.p50);
+        assert!(mc.total_return.p50 <= mc.total_return.p95);
     }
 
     #[test]
@@ -818,7 +818,7 @@ mod tests {
         let mc1 = config.run(&result);
         let mc2 = config.run(&result);
 
-        assert!((mc1.total_return_dist.p50 - mc2.total_return_dist.p50).abs() < f64::EPSILON);
+        assert!((mc1.total_return.p50 - mc2.total_return.p50).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -836,8 +836,8 @@ mod tests {
             .run(&result);
 
         // All identical trades → both should give the same tight distribution
-        let iid_spread = iid.total_return_dist.p95 - iid.total_return_dist.p5;
-        let bb_spread = bb.total_return_dist.p95 - bb.total_return_dist.p5;
+        let iid_spread = iid.total_return.p95 - iid.total_return.p5;
+        let bb_spread = bb.total_return.p95 - bb.total_return.p5;
         assert!(iid_spread < 1e-6, "iid spread {iid_spread}");
         assert!(bb_spread < 1e-6, "bb spread {bb_spread}");
     }
@@ -861,8 +861,8 @@ mod tests {
             .seed(5)
             .run(&result);
 
-        assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p50);
-        assert!(mc.total_return_dist.p50 <= mc.total_return_dist.p95);
+        assert!(mc.total_return.p5 <= mc.total_return.p50);
+        assert!(mc.total_return.p50 <= mc.total_return.p95);
     }
 
     #[test]
@@ -874,7 +874,7 @@ mod tests {
         let mc1 = config.run(&result);
         let mc2 = config.run(&result);
 
-        assert!((mc1.total_return_dist.p50 - mc2.total_return_dist.p50).abs() < f64::EPSILON);
+        assert!((mc1.total_return.p50 - mc2.total_return.p50).abs() < f64::EPSILON);
     }
 
     // ── Parametric ──────────────────────────────────────────────────────────
@@ -895,10 +895,10 @@ mod tests {
             .seed(3)
             .run(&result);
 
-        assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p25);
-        assert!(mc.total_return_dist.p25 <= mc.total_return_dist.p50);
-        assert!(mc.total_return_dist.p50 <= mc.total_return_dist.p75);
-        assert!(mc.total_return_dist.p75 <= mc.total_return_dist.p95);
+        assert!(mc.total_return.p5 <= mc.total_return.p25);
+        assert!(mc.total_return.p25 <= mc.total_return.p50);
+        assert!(mc.total_return.p50 <= mc.total_return.p75);
+        assert!(mc.total_return.p75 <= mc.total_return.p95);
     }
 
     #[test]
@@ -910,7 +910,7 @@ mod tests {
         let mc1 = config.run(&result);
         let mc2 = config.run(&result);
 
-        assert!((mc1.total_return_dist.p50 - mc2.total_return_dist.p50).abs() < f64::EPSILON);
+        assert!((mc1.total_return.p50 - mc2.total_return.p50).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -923,7 +923,7 @@ mod tests {
             .seed(1)
             .run(&result);
 
-        let spread = mc.total_return_dist.p95 - mc.total_return_dist.p5;
+        let spread = mc.total_return.p95 - mc.total_return.p5;
         assert!(
             spread < 1e-6,
             "expected tight spread for zero-variance trades, got {spread}"

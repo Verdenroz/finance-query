@@ -426,12 +426,12 @@ impl BacktestConfig {
                 }
             }
             PositionSizing::VolatilityTarget {
-                target_vol,
+                target_vol_fraction,
                 lookback,
             } => {
-                if !(0.0..=1.0).contains(&target_vol) {
+                if !(0.0..=1.0).contains(&target_vol_fraction) {
                     return Err(BacktestError::invalid_param(
-                        "position_sizing.target_vol",
+                        "position_sizing.target_vol_fraction",
                         "must be between 0.0 and 1.0",
                     ));
                 }
@@ -530,7 +530,7 @@ mod tests {
         );
         assert!(
             sizing(PositionSizing::VolatilityTarget {
-                target_vol: 0.01,
+                target_vol_fraction: 0.01,
                 lookback: 1,
             })
             .is_err()
