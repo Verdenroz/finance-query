@@ -85,22 +85,22 @@
 //!
 //! The strategy builder supports all indicators via [`refs`]:
 //!
-//! - **Moving Averages**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
-//! - **Oscillators**: `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
-//! - **Trend**: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
-//! - **Volatility**: `atr`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
-//! - **Volume**: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
-//! - **Price**: `price`, `close`, `open`, `high`, `low`, `volume`, `relative_volume`, `typical_price`, `median_price`, `price_change_rate`, `gap_rate`, `candle_range`, `candle_body`, `is_bullish`, `is_bearish`
-//! - **Custom**: `custom`, `indicator` (see [`CustomIndicator`]), `constant`, and the `add`, `sub`, `mul`, `div`, `abs`, `lag`, `highest`, `lowest` combinators
+//! - Moving Averages: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
+//! - Oscillators: `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
+//! - Trend: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
+//! - Volatility: `atr`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
+//! - Volume: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+//! - Price: `price`, `close`, `open`, `high`, `low`, `volume`, `relative_volume`, `typical_price`, `median_price`, `price_change_rate`, `gap_rate`, `candle_range`, `candle_body`, `is_bullish`, `is_bearish`
+//! - Custom: `custom`, `indicator` (see [`CustomIndicator`]), `constant`, and the `add`, `sub`, `mul`, `div`, `abs`, `lag`, `highest`, `lowest` combinators
 //!
 //! # Available Conditions
 //!
 //! Build conditions via [`condition`]:
 //!
-//! - **Comparisons**: `above()`, `below()`, `crosses_above()`, `crosses_below()`, `between()`, `equals()`
-//! - **Composites**: `and()`, `or()`, `not()`
-//! - **Position Management**: `stop_loss()`, `take_profit()`, `trailing_stop()`, `trailing_take_profit()`
-//! - **Position State**: `has_position()`, `no_position()`, `is_long()`, `is_short()`, `in_profit()`, `in_loss()`
+//! - Comparisons: `above()`, `below()`, `crosses_above()`, `crosses_below()`, `between()`, `equals()`
+//! - Composites: `and()`, `or()`, `not()`
+//! - Position Management: `stop_loss()`, `take_profit()`, `trailing_stop()`, `trailing_take_profit()`
+//! - Position State: `has_position()`, `no_position()`, `is_long()`, `is_short()`, `in_profit()`, `in_loss()`
 
 macro_rules! log_target {
     () => {

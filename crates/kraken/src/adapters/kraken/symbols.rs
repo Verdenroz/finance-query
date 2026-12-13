@@ -3,7 +3,7 @@
 //! Kraken predates most ticker conventions and kept its own: Bitcoin is
 //! `XBT`, Dogecoin is `XDG`, and older pairs carry `X`/`Z` class prefixes
 //! (`XXBTZUSD`). Callers should never have to know that, so every spelling is
-//! translated here. Only the Kraken-specific aliasing lives in this file — the
+//! translated here. Only the Kraken-specific aliasing lives in this file: the
 //! coin id table is shared with Binance in [`finance_query_base::support::common::coins`].
 
 use finance_query_base::support::common::coins;

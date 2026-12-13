@@ -1,4 +1,4 @@
-//! Nasdaq provider (keyless) — earnings, IPO, dividend, split calendars.
+//! Nasdaq provider (keyless): earnings, IPO, dividend, split calendars.
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Operation;

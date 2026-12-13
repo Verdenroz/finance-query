@@ -35,7 +35,7 @@ pub struct EquityPoint {
     pub timestamp: i64,
     /// Portfolio equity at this point
     pub equity: f64,
-    /// Current drawdown from peak as a fraction (0.0–1.0).
+    /// Current drawdown from peak as a fraction (0.0 to 1.0).
     ///
     /// `0.0` = equity is at its running all-time high; `0.2` = 20% below peak.
     pub drawdown: f64,

@@ -4,7 +4,7 @@
 //! positioning by trader category: commercial hedgers (producer/merchant),
 //! swap dealers, managed money (large speculators), other reportables, and
 //! small traders (the "nonreportable" residual below CFTC reporting
-//! thresholds). Source: the disaggregated futures-only combined report —
+//! thresholds). Source: the disaggregated futures-only combined report,
 //! physical commodities only (agriculture, energy, metals). Equity, rate,
 //! and currency futures are reported separately by the CFTC in the Traders
 //! in Financial Futures report, which is not covered here.
@@ -38,7 +38,7 @@ pub struct CommitmentsOfTraders {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct CotObservation {
-    /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
+    /// Report date (`YYYY-MM-DD`), the Tuesday the report is as of.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(with = "crate::kit::common::dates::iso_date")]
     pub report_date: NaiveDate,

@@ -6,7 +6,7 @@ use finance_query::{Providers, Ticker};
 use super::{ServiceError, ServiceResult};
 
 /// Each analysis type gets its own straight-line async fn (rather than one fn
-/// with a match over all 4 awaiting different `Ticker` accessors) — a single
+/// with a match over all 4 awaiting different `Ticker` accessors), because a single
 /// multi-branch async closure must size its generator state for the union of
 /// every branch's locals/await-points at once, which under this workspace's
 /// `opt-level=0` (un-inlined) dev profile risks overflowing the worker stack.

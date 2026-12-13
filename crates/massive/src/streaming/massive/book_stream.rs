@@ -9,14 +9,14 @@ use finance_query_base::support::streaming::handle::{
 };
 use finance_query_base::support::streaming::source::ReconnectConfig;
 
-/// Channel capacity — book updates are large but less frequent than prints.
+/// Channel capacity: book updates are large but less frequent than prints.
 const CHANNEL_CAPACITY: usize = 1024;
 
 stream_handle! {
     /// A subscription to level-2 order-book depth.
     ///
-    /// Backed by Massive's crypto level-2 feed (`XL2`) — the one cluster that
-    /// publishes depth — so pairs are crypto pairs (`"BTC-USD"`). Requires the
+    /// Backed by Massive's crypto level-2 feed (`XL2`), the one cluster that
+    /// publishes depth, so pairs are crypto pairs (`"BTC-USD"`). Requires the
     /// `massive` feature and the `MASSIVE_API_KEY` environment variable set.
     ///
     /// # Example

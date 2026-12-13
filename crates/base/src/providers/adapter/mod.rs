@@ -1,4 +1,4 @@
-//! Provider adapter traits — one trait per [`Capability`].
+//! Provider adapter traits: one trait per [`Capability`].
 //!
 //! A provider bridge implements [`ProviderCore`] plus the capability traits it
 //! actually serves, then overrides the matching `as_*` accessors on

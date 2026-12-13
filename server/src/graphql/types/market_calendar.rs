@@ -3,7 +3,7 @@
 //! (`Tickers::calendar()`), these span the whole market over a date range.
 //!
 //! `CalendarDetail` is an internally-tagged Rust enum with distinct fields
-//! per variant — modeled here as a GraphQL union, mirroring the
+//! per variant, modeled here as a GraphQL union, mirroring the
 //! `GqlEventKind` pattern in `types/calendar.rs`.
 
 use async_graphql::{Enum, Json, SimpleObject, Union};
@@ -111,7 +111,7 @@ pub struct GqlMarketEconomicDetail {
 }
 
 /// Fallback for `CalendarDetail` variants added to the library after this
-/// schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+/// schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 /// keeps the conversion total instead of panicking on a future variant.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]

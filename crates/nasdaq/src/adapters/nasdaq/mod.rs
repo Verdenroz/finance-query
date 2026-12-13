@@ -1,12 +1,12 @@
-//! Nasdaq — keyless market-wide earnings/IPO/dividend/split calendars.
+//! Nasdaq: keyless market-wide earnings/IPO/dividend/split calendars.
 //!
-//! Requires the **`nasdaq`** feature flag.
+//! Requires the `nasdaq` feature flag.
 //!
 //! `api.nasdaq.com`'s public calendar endpoints back this adapter, the same
 //! undocumented API several third-party calendar wrappers already rely on.
 //! Earnings, dividends, and splits are queried per calendar day; IPOs per
 //! calendar month, since Nasdaq takes no date-range parameter for any of
-//! them — a `[from, to]` calendar request fans out into one request per
+//! them. A `[from, to]` calendar request fans out into one request per
 //! day/month in range (see `calendar` for the range-iteration and mapping
 //! logic, and `client` for the browser-`User-Agent` requirement).
 

@@ -810,7 +810,7 @@ impl StreamHub {
 
 /// Process-wide hub that maintains a single upstream `NewsStream`, polling
 /// RSS/Atom sources on an interval (RSS/Atom has no push transport of its
-/// own — see `finance_query::streaming::NewsStream`).
+/// own: see `finance_query::streaming::NewsStream`).
 ///
 /// Multiple downstream WebSocket/GraphQL clients can subscribe/unsubscribe to
 /// sources. Sources are ref-counted by URL (mirroring `StreamHub`'s symbol

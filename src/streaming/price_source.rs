@@ -14,7 +14,7 @@ use super::yahoo::YahooStreamSource;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum PriceSource {
-    /// Yahoo Finance WebSocket — keyless, all asset classes (default).
+    /// Yahoo Finance WebSocket: keyless, all asset classes (default).
     #[default]
     Yahoo,
     /// Massive real-time cluster for one asset class. Requires the
@@ -77,7 +77,7 @@ impl PriceStreamBuilder {
 
     /// Set the base delay before the first reconnection attempt (default:
     /// 3s). Later attempts grow exponentially from this, capped and
-    /// jittered — see [`Self::max_reconnect_attempts`] to also cap how many
+    /// jittered. See [`Self::max_reconnect_attempts`] to also cap how many
     /// attempts are made.
     pub fn retry(mut self, delay: Duration) -> Self {
         self.retry_delay = delay;

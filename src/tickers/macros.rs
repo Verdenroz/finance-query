@@ -89,16 +89,16 @@ macro_rules! define_batch_response {
 /// # Bindings in `fetch:`
 ///
 /// The caller chooses identifier names via `fetch: |client, symbol| expr`:
-/// - `client: Arc<YahooClient>` — cloned per-future from `$self.client`
-/// - `symbol: Arc<str>` — the symbol being fetched
+/// - `client: Arc<YahooClient>`: cloned per-future from `$self.client`
+/// - `symbol: Arc<str>`: the symbol being fetched
 ///
 /// The fetch expression must evaluate to `crate::error::Result<V>` where `V`
 /// is the value type stored in the cache / response.
 ///
 /// # Guard variants
 ///
-/// - `simple($field)` — acquires `$self.$field.lock().await` directly
-/// - `map($field, $key)` — acquires via `Self::get_fetch_guard(&$self.$field, $key)`
+/// - `simple($field)`: acquires `$self.$field.lock().await` directly
+/// - `map($field, $key)`: acquires via `Self::get_fetch_guard(&$self.$field, $key)`
 ///
 /// # Example
 ///

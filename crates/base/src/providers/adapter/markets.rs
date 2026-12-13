@@ -5,7 +5,7 @@ use crate::error::Result;
 
 use super::ProviderCore;
 
-/// [`crate::Capability::DISCOVERY`] — symbol search, reference data, exchanges,
+/// [`crate::Capability::DISCOVERY`]: symbol search, reference data, exchanges,
 /// screeners.
 #[async_trait::async_trait]
 pub trait DiscoveryProvider: ProviderCore {
@@ -105,7 +105,7 @@ pub trait DiscoveryProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::CALENDAR`] — market-wide calendars.
+/// [`crate::Capability::CALENDAR`]: market-wide calendars.
 #[async_trait::async_trait]
 pub trait CalendarProvider: ProviderCore {
     /// Fetch a market-wide calendar over the inclusive `range` of dates.
@@ -114,7 +114,7 @@ pub trait CalendarProvider: ProviderCore {
     /// [`CalendarKind::MarketHoliday`](crate::models::calendar::market::CalendarKind::MarketHoliday)
     /// and [`CalendarKind::MarketStatus`](crate::models::calendar::market::CalendarKind::MarketStatus).
     ///
-    /// One method rather than one per kind — providers serve all kinds from the
+    /// One method rather than one per kind: providers serve all kinds from the
     /// same calendar family, and `Operation::from_calendar(kind)` still reports the precise
     /// [`Operation`] in `NotSupported` errors.
     async fn fetch_market_calendar(
@@ -124,7 +124,7 @@ pub trait CalendarProvider: ProviderCore {
     ) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>>;
 }
 
-/// [`crate::Capability::MARKET`] — sector/industry performance and movers.
+/// [`crate::Capability::MARKET`]: sector/industry performance and movers.
 ///
 /// Movers is the required primary (every current implementor serves it);
 /// the sector/industry statistics default to `NotSupported` since coverage
@@ -167,7 +167,7 @@ pub trait MarketProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::CRYPTO`] — cryptocurrency quotes.
+/// [`crate::Capability::CRYPTO`]: cryptocurrency quotes.
 #[async_trait::async_trait]
 pub trait CryptoProvider: ProviderCore {
     /// Fetch a quote for one coin, priced in `vs_currency`.
@@ -212,7 +212,7 @@ pub trait CryptoProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::ECONOMIC`] — macro-economic data series.
+/// [`crate::Capability::ECONOMIC`]: macro-economic data series.
 #[async_trait::async_trait]
 pub trait EconomicProvider: ProviderCore {
     /// Fetch observations for one macro-economic series.
@@ -222,7 +222,7 @@ pub trait EconomicProvider: ProviderCore {
     ) -> Result<crate::models::economic::EconomicSeries>;
 
     /// Fetch a series as it stood on `date` rather than as
-    /// currently revised — the point-in-time view backtests need.
+    /// currently revised, the point-in-time view backtests need.
     ///
     /// Among the built-in providers, only FRED serves this.
     async fn fetch_economic_series_as_of(
@@ -303,7 +303,7 @@ pub trait EconomicProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::FOREX`] — currency-pair quotes.
+/// [`crate::Capability::FOREX`]: currency-pair quotes.
 #[async_trait::async_trait]
 pub trait ForexProvider: ProviderCore {
     /// Fetch the exchange rate for one currency pair.
@@ -322,7 +322,7 @@ pub trait ForexProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::INDICES`] — stock market index quotes.
+/// [`crate::Capability::INDICES`]: stock market index quotes.
 #[async_trait::async_trait]
 pub trait IndicesProvider: ProviderCore {
     /// Fetch a quote for one market index.
@@ -345,7 +345,7 @@ pub trait IndicesProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::FUTURES`] — futures contract quotes.
+/// [`crate::Capability::FUTURES`]: futures contract quotes.
 #[async_trait::async_trait]
 pub trait FuturesProvider: ProviderCore {
     /// Fetch a quote for one futures contract.
@@ -364,7 +364,7 @@ pub trait FuturesProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::COMMODITIES`] — commodity price quotes.
+/// [`crate::Capability::COMMODITIES`]: commodity price quotes.
 #[async_trait::async_trait]
 pub trait CommoditiesProvider: ProviderCore {
     /// Fetch a quote for one commodity.

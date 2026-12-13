@@ -38,7 +38,7 @@ mod quotes;
 
 pub use quotes::BatchQuotesAs;
 
-// Type aliases — MapCache wraps values in CacheEntry for TTL support.
+// Type aliases: MapCache wraps values in CacheEntry for TTL support.
 type MapCache<K, V> = RwLock<HashMap<K, CacheEntry<V>>>;
 type ChartCacheKey = (Arc<str>, Interval, TimeRange);
 type QuoteCache = MapCache<Arc<str>, Quote>;
@@ -53,7 +53,7 @@ type SparkCache = MapCache<SparkCacheKey, Spark>;
 #[cfg(feature = "indicators")]
 type IndicatorsCache = MapCache<(Arc<str>, Interval, TimeRange), indicators::IndicatorsSummary>;
 
-// Fetch guards for request deduplication — prevent concurrent duplicate fetches
+// Fetch guards for request deduplication: prevent concurrent duplicate fetches
 type FetchGuard = Arc<tokio::sync::Mutex<()>>;
 type FetchGuardMap<K> = Arc<RwLock<HashMap<K, FetchGuard>>>;
 
@@ -230,7 +230,7 @@ impl TickersBuilder {
         self
     }
 
-    /// Disable caching — every call fetches fresh data.
+    /// Disable caching: every call fetches fresh data.
     ///
     /// By default a `Tickers` handle caches each response for 60 seconds,
     /// so repeated calls within that window reuse one fetch.

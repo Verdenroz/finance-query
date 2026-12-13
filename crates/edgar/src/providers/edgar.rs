@@ -1,7 +1,7 @@
 //! SEC EDGAR provider implementation.
 //!
 //! Provides free, keyless SEC filing access via the EDGAR adapter.
-//! Always available — no API key required (needs `EDGAR_EMAIL` env var
+//! Always available: no API key required (needs `EDGAR_EMAIL` env var
 //! or an `edgar::init()` call before use).
 
 use finance_query_base::error::Result;
@@ -82,7 +82,7 @@ impl FilingsProvider for EdgarProvider {
     }
 }
 
-/// EDGAR has no general news feed — only 8-K exhibit press releases.
+/// EDGAR has no general news feed, only 8-K exhibit press releases.
 #[async_trait::async_trait]
 impl CorporateProvider for EdgarProvider {
     async fn fetch_news(
@@ -128,7 +128,7 @@ impl CorporateProvider for EdgarProvider {
     }
 }
 
-/// EDGAR has no free-text symbol search — only the bulk ticker listing.
+/// EDGAR has no free-text symbol search, only the bulk ticker listing.
 #[async_trait::async_trait]
 impl DiscoveryProvider for EdgarProvider {
     async fn fetch_symbol_search(

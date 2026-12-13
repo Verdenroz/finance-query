@@ -389,7 +389,7 @@ mod tests {
             .app_name("test-app")
             .build()
             .unwrap();
-        // Client was constructed successfully — User-Agent was set
+        // Client was constructed successfully: User-Agent was set
         // (reqwest doesn't expose the User-Agent after construction,
         // so we verify indirectly via successful build)
         drop(client);

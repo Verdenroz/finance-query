@@ -7,7 +7,7 @@ use super::{IndicatorError, Result, rsi::rsi_raw, sma::sma_raw, stochastic::Stoc
 /// Calculate Stochastic RSI.
 ///
 /// Applies the Stochastic formula to RSI values, then optionally smooths the
-/// result into %K and %D lines — matching the TradingView "Stoch RSI" indicator.
+/// result into %K and %D lines, matching the TradingView "Stoch RSI" indicator.
 ///
 /// Steps:
 /// 1. Compute RSI with `rsi_period`.

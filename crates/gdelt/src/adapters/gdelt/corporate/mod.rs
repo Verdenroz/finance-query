@@ -1,4 +1,4 @@
-//! `CORPORATE` capability for GDELT — news only. GDELT has no corporate
+//! `CORPORATE` capability for GDELT: news only. GDELT has no corporate
 //! calendar (earnings/dividends/splits), so this adapter never implements
 //! `fetch_events`.
 
@@ -25,8 +25,8 @@ const MIN_PHRASE_LEN: usize = 5;
 
 /// Build the DOC 2.0 `query` parameter for a ticker symbol.
 ///
-/// GDELT has no ticker vocabulary of its own — [`Ticker::news`](finance_query_base::Ticker::news)
-/// only ever hands this a bare symbol, never a company name — so the symbol
+/// GDELT has no ticker vocabulary of its own: [`Ticker::news`](finance_query_base::Ticker::news)
+/// only ever hands this a bare symbol, never a company name, so the symbol
 /// itself, quoted for an exact phrase match, is the search term. This
 /// favours precision over recall: it surfaces articles that print the
 /// ticker verbatim (common in financial press, e.g. `"(NASDAQ: AAPL)"`)

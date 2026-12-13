@@ -440,7 +440,7 @@ fn compute_htf_indicators(
         return Ok(SeriesMap::default());
     }
 
-    // Group by (interval, utc_offset_secs) — one resample per unique pair.
+    // Group by (interval, utc_offset_secs): one resample per unique pair.
     type Group = (Vec<HtfIndicatorSpec>, Vec<CustomSeries>);
     let mut by_interval: HashMap<(Interval, i64), Group> = HashMap::new();
     for spec in specs {

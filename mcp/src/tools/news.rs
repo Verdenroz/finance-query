@@ -53,7 +53,7 @@ pub async fn get_news(
     let lang_arg = build_lang_arg(lang.as_deref());
     // `count` bounds the overall upstream fetch (kept at its historical value
     // of 10, unchanged); `first`/`after` paginate a page out of that fetched
-    // pool — the two are independent GraphQL args on the same field.
+    // pool: the two are independent GraphQL args on the same field.
     let conn_args = build_conn_args(limit, cursor.as_deref());
 
     // Per-symbol and general news hit different root fields, so unwrap

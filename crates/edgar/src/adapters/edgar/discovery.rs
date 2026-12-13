@@ -27,7 +27,7 @@ fn to_symbol_match(entry: CompanyTickerEntry, exchange: Option<&String>) -> Symb
     })
 }
 
-/// Fetch canonical listing status. `active = false` is not supported — SEC's
+/// Fetch canonical listing status. `active = false` is not supported. SEC's
 /// bulk ticker files carry no delisted-securities history.
 pub async fn fetch_listing_status_response(active: bool) -> Result<Vec<SymbolMatch>> {
     if !active {

@@ -8,7 +8,7 @@
 //!
 //! # Licence
 //!
-//! FINRA's Query API is free for **non-commercial** use. Commercial use needs
+//! FINRA's Query API is free for non-commercial use. Commercial use needs
 //! an agreement with FINRA; that is a licensing question, not a technical one,
 //! and this adapter does not change it.
 
@@ -106,7 +106,7 @@ mod tests {
 
         // Four raw rows across two dates collapse to two daily figures.
         assert_eq!(series.len(), 2);
-        // Chronological despite the payload being out of order — FINRA rejects
+        // Chronological despite the payload being out of order. FINRA rejects
         // server-side sorting on a date-range query.
         assert_eq!(series[0].date, NaiveDate::from_ymd_opt(2026, 7, 28));
         assert_eq!(series[1].date, NaiveDate::from_ymd_opt(2026, 7, 29));
@@ -137,7 +137,7 @@ mod tests {
 
     #[tokio::test]
     async fn no_content_means_an_empty_series_not_an_error() {
-        // FINRA answers "matched nothing" with 204 and an empty body — a
+        // FINRA answers "matched nothing" with 204 and an empty body, a
         // symbol with no reportable short volume, not a failure.
         let mut server = mockito::Server::new_async().await;
         let _m = server

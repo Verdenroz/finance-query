@@ -1,5 +1,5 @@
 //! Executive compensation extracted from DEF 14A proxy statements' Summary
-//! Compensation Table (Item 402(c) of Regulation S-K) — a plain HTML table,
+//! Compensation Table (Item 402(c) of Regulation S-K), a plain HTML table,
 //! not XBRL-tagged, whose exact column set varies by filer (e.g. Apple
 //! omits Bonus/Option Awards entirely; some filers add a pension-value
 //! column this parser doesn't model). Best-effort: unrecognized columns are
@@ -23,7 +23,7 @@ static BLOCK_BREAK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)</?(?:br|div|p)(?:\s[^>]*)?/?>").unwrap());
 
 /// A cell holding only footnote markers (e.g. `(3)(4)`) attached to the
-/// figure in an adjacent cell — filtered out like the other empty spacer
+/// figure in an adjacent cell, filtered out like the other empty spacer
 /// cells these tables pad column widths with.
 static FOOTNOTE_MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\(\d{1,3}\))+$").unwrap());
@@ -83,7 +83,7 @@ fn parse_dollar(s: &str) -> Option<f64> {
         .flatten()
 }
 
-/// Non-empty, non-footnote-marker cell text for one `<tr>` — the same
+/// Non-empty, non-footnote-marker cell text for one `<tr>`, the same
 /// "skip the invisible spacer columns" filtering these SEC tables need for
 /// both header and data rows.
 fn row_cells(row_html: &str) -> Vec<String> {
@@ -96,7 +96,7 @@ fn row_cells(row_html: &str) -> Vec<String> {
 
 /// Index and cells of the first row carrying real content. Some filers open
 /// a table with a `<tr>` of self-closing, content-less `<td/>` cells that
-/// exist only to hint column widths via CSS — that row precedes the real
+/// exist only to hint column widths via CSS. That row precedes the real
 /// header and must be skipped, not read as it.
 fn first_nonempty_row(rows: &[html::Element<'_>]) -> Option<(usize, Vec<String>)> {
     rows.iter().enumerate().find_map(|(i, r)| {
@@ -106,7 +106,7 @@ fn first_nonempty_row(rows: &[html::Element<'_>]) -> Option<(usize, Vec<String>)
 }
 
 /// Find the Summary Compensation Table by header shape rather than by
-/// searching for the heading text — the heading phrase also appears in the
+/// searching for the heading text. The heading phrase also appears in the
 /// table of contents and cross-references, none of which precede a table
 /// with this column set.
 fn find_summary_compensation_table<'a>(page: &'a str) -> Option<html::Element<'a>> {
@@ -214,7 +214,7 @@ pub async fn fetch_executive_compensation_response(
     };
 
     // Uses the registrant's own CIK, not the accession number's filer-agent
-    // prefix — proxy statements are often filed through a third-party agent.
+    // prefix. Proxy statements are often filed through a third-party agent.
     let accession_no_dashes = filing.accession_number.replace('-', "");
     let url = format!(
         "https://www.sec.gov/Archives/edgar/data/{}/{accession_no_dashes}/{}",

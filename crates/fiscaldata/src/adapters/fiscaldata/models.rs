@@ -34,7 +34,7 @@ pub(crate) struct FiscalResponse {
 }
 
 /// The error body FiscalData returns for a malformed query (bad field name,
-/// unparseable filter, …) — served with a non-2xx status.
+/// unparseable filter, …), served with a non-2xx status.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct FiscalError {
     #[serde(default)]

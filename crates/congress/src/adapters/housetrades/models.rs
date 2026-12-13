@@ -10,7 +10,7 @@
 pub(super) struct PtrIndexEntry {
     pub last: String,
     pub first: String,
-    /// `"AL04"` — two-letter state plus zero-padded district.
+    /// `"AL04"`: two-letter state plus zero-padded district.
     pub state_dst: String,
     pub year: i32,
     /// As filed, `M/D/YYYY`.

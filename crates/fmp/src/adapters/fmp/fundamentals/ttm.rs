@@ -5,7 +5,7 @@
 //! and FMP handles partial periods and restatements server-side.
 //!
 //! FMP's `*TTM`-suffixed keys deserialize straight into the public models via
-//! their `serde` aliases — see [`finance_query_base::models::fundamentals`].
+//! their `serde` aliases, see [`finance_query_base::models::fundamentals`].
 
 use crate::adapters::fmp::{build_client, first_or_missing};
 use finance_query_base::error::Result;

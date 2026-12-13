@@ -147,7 +147,7 @@ pub struct TreasuryAuctionQuery {
 }
 
 impl TreasuryAuctionQuery {
-    /// An unrestricted query — the most recent auctions of every type.
+    /// An unrestricted query: the most recent auctions of every type.
     pub fn new() -> Self {
         Self::default()
     }

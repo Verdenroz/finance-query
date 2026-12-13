@@ -107,7 +107,7 @@ impl Tickers {
             }
         }
 
-        // Move into cache, then clone for response — avoids double-clone
+        // Move into cache, then clone for response, which avoids double-clone
         if self.cache_mode.enabled() {
             let mut cache = self.chart_cache.write().await;
             let cache_keys: Vec<_> = parsed_charts
@@ -161,7 +161,7 @@ impl Tickers {
     /// Batch fetch chart data for a custom date range for all symbols concurrently.
     ///
     /// Unlike [`charts()`](Self::charts) which uses predefined time ranges,
-    /// this method accepts absolute start/end timestamps. Results are **not cached**
+    /// this method accepts absolute start/end timestamps. Results are not cached
     /// since custom ranges have unbounded key space.
     ///
     /// # Arguments

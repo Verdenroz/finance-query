@@ -512,7 +512,7 @@ pub async fn trending(
 
 /// Fetch the current CNN Fear & Greed Index from Alternative.me.
 ///
-/// Returns a 0–100 sentiment score and its classification. No API key required.
+/// Returns a 0 to 100 sentiment score and its classification. No API key required.
 ///
 /// # Examples
 ///
@@ -529,7 +529,7 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
     yahoo::market::fear_and_greed::fetch().await
 }
 
-/// Fetch the crypto Fear & Greed Index from Alternative.me — current value
+/// Fetch the crypto Fear & Greed Index from Alternative.me, current value
 /// plus up to `limit - 1` historical readings (newest first).
 ///
 /// Alternative.me's index specifically tracks crypto (Bitcoin) market

@@ -11,7 +11,7 @@ pub enum ExchangeCode {
     Ncm,
     /// NASDAQ Global Market ("NGM")
     Ngm,
-    /// NASDAQ Global Select Market ("NMS") — primary NASDAQ tier
+    /// NASDAQ Global Select Market ("NMS"), primary NASDAQ tier
     Nms,
     /// New York Stock Exchange ("NYQ")
     Nyq,
@@ -20,7 +20,7 @@ pub enum ExchangeCode {
     /// OTC Pink Sheets / OTC Markets ("PNK")
     Pnk,
     // ── US Funds ──────────────────────────────────────────────────────────
-    /// NASDAQ — used for US mutual funds ("NAS")
+    /// NASDAQ: used for US mutual funds ("NAS")
     Nas,
     // ── International ─────────────────────────────────────────────────────
     /// Australian Securities Exchange ("ASX")

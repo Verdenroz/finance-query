@@ -63,7 +63,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
             continue;
         }
 
-        // No next bar — signal unexecuted (last candle in series).
+        // No next bar: signal unexecuted (last candle in series).
         let (Some(fill_open), Some(fill_ts)) = (fill_open, fill_ts) else {
             symbol_state_mut(states, &sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
@@ -77,7 +77,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
             continue;
         };
 
-        // Capacity check — safe to mutate now that the immutable borrow is gone
+        // Capacity check: safe to mutate now that the immutable borrow is gone
         if let Some(max) = config.max_total_positions
             && positions_open >= max
         {
@@ -143,11 +143,11 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // `target_capital` after all entry-side frictions are paid.
         //
         // Entry-side frictions:
-        //   • flat commission  — reserved upfront from effective_target
-        //   • % commission     — folded into denominator (entry only; exit
+        //   • flat commission: reserved upfront from effective_target
+        //   • % commission: folded into denominator (entry only; exit
         //                        commission is paid from close proceeds)
-        //   • half spread      — already embedded in entry_price above
-        //   • transaction tax  — buy orders only (long entries); folded
+        //   • half spread: already embedded in entry_price above
+        //   • transaction tax: buy orders only (long entries); folded
         //                        into denominator because it scales with
         //                        quantity and cannot be subtracted upfront
         //

@@ -2,7 +2,7 @@
 //!
 //! Canonical public types for cryptocurrency quotes from multiple providers.
 
-/// DeFi protocol and chain models — DefiLlama.
+/// DeFi protocol and chain models. DefiLlama.
 pub mod defi;
 
 use finance_query_derive::Init;

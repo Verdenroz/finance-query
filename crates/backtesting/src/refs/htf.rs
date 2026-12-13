@@ -6,13 +6,13 @@
 //! trades on a non-UTC exchange (e.g. Tokyo, Hong Kong) to ensure weekly and
 //! monthly bucket boundaries align with the local calendar.
 //!
-//! # How it works — fast path (engine pre-computation)
+//! # How it works: fast path (engine pre-computation)
 //!
 //! When the strategy is built with [`StrategyBuilder`], the engine pre-computes
 //! all HTF indicator arrays once before the main simulation loop:
 //!
 //! 1. Collects [`HtfIndicatorSpec`]s from `HtfCondition::htf_requirements()`.
-//! 2. Resamples the full candle history to each unique HTF interval **once**.
+//! 2. Resamples the full candle history to each unique HTF interval once.
 //! 3. Computes the inner indicators on the resampled data.
 //! 4. Stretches results back to base-timeframe length via `base_to_htf_index`.
 //! 5. Stores stretched arrays under `htf_key`, read with `ctx.indicator(key)`.
@@ -32,7 +32,7 @@
 //!
 //! If the pre-computed arrays are not found in `ctx.indicators` (e.g. a raw
 //! [`Strategy`] implementation that doesn't forward `htf_requirements()`), the
-//! condition falls back to dynamic resampling — O(n) per bar, O(n²) total —
+//! condition falls back to dynamic resampling (O(n) per bar, O(n²) total)
 //! with the same context shape as the fast path. One divergence is inherent:
 //! the fallback sees only candles up to the current bar, so it counts an HTF
 //! bar as completed one base bar later than the fast path does on the bucket's
@@ -109,7 +109,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         // condition's crossover helpers (indicator_prev / crossed_above etc.) work
         // correctly, then evaluate with indicator_index pinned to the curr slot.
         if self.specs.is_empty() && self.customs.is_empty() {
-            // Pure price condition — no HTF series needed.
+            // Pure price condition: no HTF series needed.
             // Evaluate directly so price() reads from the current base bar.
             return self.inner.evaluate(ctx);
         }
@@ -298,8 +298,8 @@ impl<C: Condition> HtfCondition<C> {
 ///
 /// # Arguments
 ///
-/// * `interval` – Target higher timeframe (e.g. `Interval::OneWeek`)
-/// * `cond` – Any condition to evaluate on the HTF candles
+/// * `interval`: Target higher timeframe (e.g. `Interval::OneWeek`)
+/// * `cond`: Any condition to evaluate on the HTF candles
 ///
 /// # Example
 ///
@@ -324,9 +324,9 @@ pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
 ///
 /// # Arguments
 ///
-/// * `interval` – Target higher timeframe (e.g. `Interval::OneWeek`)
-/// * `region`   – Exchange region used to derive the UTC offset
-/// * `cond`     – Any condition to evaluate on the HTF candles
+/// * `interval`: Target higher timeframe (e.g. `Interval::OneWeek`)
+/// * `region`: Exchange region used to derive the UTC offset
+/// * `cond`: Any condition to evaluate on the HTF candles
 ///
 /// # Example
 ///
@@ -374,7 +374,7 @@ mod tests {
             .collect()
     }
 
-    /// Rises, falls, then rises again — enough regime changes to produce
+    /// Rises, falls, then rises again: enough regime changes to produce
     /// multiple weekly HTF crossings of the SMA.
     fn zigzag_prices(n: usize) -> Vec<f64> {
         (0..n)

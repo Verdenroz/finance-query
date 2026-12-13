@@ -1,4 +1,4 @@
-//! Nasdaq calendar endpoints — fan-out range iteration for day-at-a-time and month-at-a-time APIs.
+//! Nasdaq calendar endpoints: fan-out range iteration for day-at-a-time and month-at-a-time APIs.
 
 use chrono::{Datelike, NaiveDate};
 

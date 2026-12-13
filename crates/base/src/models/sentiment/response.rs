@@ -9,16 +9,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum FearGreedLabel {
-    /// 0–24: Extreme Fear
+    /// 0 to 24: Extreme Fear
     #[serde(rename = "Extreme Fear")]
     ExtremeFear,
-    /// 25–44: Fear
+    /// 25 to 44: Fear
     Fear,
-    /// 45–55: Neutral
+    /// 45 to 55: Neutral
     Neutral,
-    /// 56–75: Greed
+    /// 56 to 75: Greed
     Greed,
-    /// 76–100: Extreme Greed
+    /// 76 to 100: Extreme Greed
     #[serde(rename = "Extreme Greed")]
     ExtremeGreed,
 }
@@ -59,7 +59,7 @@ finance_query_types::impl_frame_enum!(FearGreedLabel {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct FearAndGreed {
-    /// Index value (0–100)
+    /// Index value (0 to 100)
     pub value: u8,
     /// Human-readable classification of the value
     pub classification: FearGreedLabel,

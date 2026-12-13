@@ -55,7 +55,7 @@ async fn main() -> Result<()> {
         }
     });
 
-    // MCP is stateless — never connect to Redis, always fetch fresh.
+    // MCP is stateless: never connect to Redis, always fetch fresh.
     let cache = Cache::new(None).await;
     let providers = finance_query_server::build_providers().await?;
     let state = AppState {

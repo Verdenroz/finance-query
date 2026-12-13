@@ -2,7 +2,7 @@
 //!
 //! Served through the [`Capability::FUNDAMENTALS`](finance_query_types::Capability::FUNDAMENTALS)
 //! route through Yahoo, Alpha Vantage, or FMP. Scoped to identity
-//! and classification fields — valuation ratios and earnings figures live in
+//! and classification fields. Valuation ratios and earnings figures live in
 //! [`KeyMetricsTtm`](super::KeyMetricsTtm), [`RatingConsensus`](super::RatingConsensus),
 //! and [`EarningsSurprise`](super::EarningsSurprise) instead of being duplicated here.
 

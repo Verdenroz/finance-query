@@ -1,4 +1,4 @@
-//! REST route handlers, one module per domain — mirrors the domain split
+//! REST route handlers, one module per domain. Mirrors the domain split
 //! already used by `finance_query_server::services` and by
 //! `mcp/src/tools/`. `support`/`gql_bridge` hold helpers shared
 //! across 2+ domain modules; anything used by only one domain lives there

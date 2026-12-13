@@ -48,7 +48,7 @@ pub(crate) async fn get_forex(
 
 /// GET /v2/forex/news
 ///
-/// Market-wide forex news. Currently FMP only — requires `FMP_API_KEY`.
+/// Market-wide forex news. Currently FMP only, requires `FMP_API_KEY`.
 pub(crate) async fn get_forex_news(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<MarketNewsQuery>,

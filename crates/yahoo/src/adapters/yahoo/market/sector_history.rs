@@ -2,7 +2,7 @@
 //!
 //! Yahoo's sector overview pages (`sectors.rs`) carry only today's change,
 //! no lookback. This fans out to each of the 11 GICS sectors' SPDR ETF
-//! daily chart and computes day-over-day close deltas locally instead — a
+//! daily chart and computes day-over-day close deltas locally instead, a
 //! proxy for the sector's own aggregate move, not FMP's own methodology,
 //! and without an `exchange` breakdown.
 

@@ -329,7 +329,7 @@ fn test_max_total_positions_respected() {
         .run(&symbol_data, |_| SmaCrossover::new(5, 20))
         .unwrap();
 
-    // At any time only one symbol should be open — total concurrent positions ≤ 1
+    // At any time only one symbol should be open: total concurrent positions ≤ 1
     for snapshot in &result.allocation_history {
         assert!(
             snapshot.positions.len() <= 1,

@@ -45,9 +45,9 @@
 //! ## Lazy Loading and Caching
 //!
 //! The library fetches on demand and caches by default:
-//! - **Quote data**: all quote modules fetched together on first property access, then reused
-//! - **Chart data**: fetched and cached per (interval, range) combination
-//! - **Recommendations**: fetched once and cached
+//! - Quote data: all quote modules fetched together on first property access, then reused
+//! - Chart data: fetched and cached per (interval, range) combination
+//! - Recommendations: fetched once and cached
 //!
 //! A handle caches each response for 60 seconds by default. Use `.cache(ttl)`
 //! on the builder to change that window, or `.no_cache()` to fetch fresh on
@@ -65,7 +65,7 @@ pub use finance_query_base::error;
 /// Non-symbol-specific operations (search, lookup, screeners, market data, etc.).
 pub mod finance;
 pub mod edgar {
-    //! SEC EDGAR API client (keyless — always available, no feature flag needed).
+    //! SEC EDGAR API client (keyless, always available, no feature flag needed).
     //!
     //!
     //! Requires a one-time [`init`] call with a contact email address.
@@ -183,7 +183,7 @@ pub mod openfigi {
     //! Security-identifier resolution via OpenFIGI (requires `openfigi`
     //! feature, keyless).
     //!
-    //! Resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it —
+    //! Resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it,
     //! the missing step for any dataset that identifies holdings by CUSIP
     //! rather than ticker, such as 13F filings.
     //!
@@ -218,7 +218,7 @@ pub mod defillama {
     //! Market-wide DeFi data via DefiLlama (requires `defillama` feature, keyless).
     //!
     //! Chain rankings and stablecoin supplies describe the market as a whole,
-    //! not one asset, so there is no symbol handle to hang them off — they sit
+    //! not one asset, so there is no symbol handle to hang them off. They sit
     //! at the crate root the way [`edgar`](crate::edgar) and
     //! [`fred`](crate::fred) do.
     //!
@@ -282,7 +282,7 @@ pub use chrono::NaiveDate;
 pub use client_handle::ClientHandle;
 pub use ticker::{Ticker, TickerBuilder};
 
-// Domain-specific query handles — constructable via Providers factory methods.
+// Domain-specific query handles: constructable via Providers factory methods.
 /// Created via [`Providers::crypto`].
 pub use domains::CryptoCoin;
 /// Created via [`Providers::economic_catalog`].
@@ -292,7 +292,7 @@ pub use domains::EconomicIndicator;
 /// Created via [`Providers::forex`].
 pub use domains::ForexPair;
 
-// Remaining Capability handles — indices, futures, commodities, filings, discovery
+// Remaining Capability handles: indices, futures, commodities, filings, discovery
 /// Created via [`Providers::commodity`].
 pub use domains::Commodity;
 /// Created via [`Providers::discovery`].
@@ -305,7 +305,7 @@ pub use domains::FuturesContract;
 pub use domains::Index;
 /// Created via [`Providers::snapshot`].
 pub use domains::Snapshot;
-// `Market` is unconditional — its grouped-daily/crypto methods route through
+// `Market` is unconditional: its grouped-daily/crypto methods route through
 // CHART/CRYPTO, which have their own (broader) per-method gating rather than
 // requiring fmp/massive/alphavantage.
 /// Created via [`Providers::market`].
@@ -474,7 +474,7 @@ pub use models::discovery::screeners::{
 pub mod streaming;
 
 // ============================================================================
-// Format type parameters — phantom types for compile-time format selection
+// Format type parameters: phantom types for compile-time format selection
 // ============================================================================
 
 pub use finance_query_base::format;

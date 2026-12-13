@@ -378,7 +378,7 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
 /// Remove consecutive-duplicate timestamps (and corresponding entries in all
 /// parallel arrays) after merging chunked responses. Yahoo's daily/weekly
 /// bars are monotonically non-decreasing per chunk, so duplicates only ever
-/// arise at chunk boundaries — a single forward scan is sufficient.
+/// arise at chunk boundaries. A single forward scan is sufficient.
 fn dedup_timestamps_in_place(merged: &mut serde_json::Value) -> Result<()> {
     let result = merged
         .get_mut("chart")
@@ -688,7 +688,7 @@ mod tests {
 
     #[test]
     fn test_1h_reroutes_to_dates() {
-        // Beyond 2y (730 days), Yahoo won't return 1h data — reroute with 730d lookback
+        // Beyond 2y (730 days), Yahoo won't return 1h data: reroute with 730d lookback
         for range in [TimeRange::FiveYears, TimeRange::TenYears, TimeRange::Max] {
             assert!(
                 !uses_native_range(Interval::OneHour, range),

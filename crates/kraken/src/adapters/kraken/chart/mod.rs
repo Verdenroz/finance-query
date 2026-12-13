@@ -67,7 +67,7 @@ pub(super) fn build_chart(
     crypto_chart(&EXCHANGE, symbol, quote_currency, candles, interval, range)
 }
 
-/// Resolve the requested symbol to a Kraken pair, or report `NotSupported` —
+/// Resolve the requested symbol to a Kraken pair, or report `NotSupported`:
 /// an unmappable symbol is an equity/index ticker another provider should
 /// serve, not a hard failure.
 fn pair_for(symbol: &str, operation: Operation) -> Result<String> {
@@ -77,7 +77,7 @@ fn pair_for(symbol: &str, operation: Operation) -> Result<String> {
 /// Fetch candles for `symbol` over `range` at `interval`.
 ///
 /// Kraken caps `/OHLC` at ~720 candles ending at now, and `since` only moves
-/// the window's start forward — there is no way to page further back. A range
+/// the window's start forward, so there is no way to page further back. A range
 /// wider than 720 candles therefore returns the most recent 720.
 pub(crate) async fn fetch_chart_response(
     symbol: &str,

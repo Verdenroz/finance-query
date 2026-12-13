@@ -22,7 +22,7 @@ use finance_query_base::support::streaming::update::OptionType;
 
 use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
 
-/// Concurrent chain snapshots per refresh tick — Massive's own rate limiter
+/// Concurrent chain snapshots per refresh tick. Massive's own rate limiter
 /// still paces the requests.
 const SNAPSHOT_CONCURRENCY: usize = 8;
 
@@ -139,7 +139,7 @@ impl SessionHandler<OptionContractUpdate> for ContractMerger {
     }
 
     /// A wildcard subscription accumulates one entry per contract in the
-    /// chain — thousands per underlying if never pruned.
+    /// chain, thousands per underlying if never pruned.
     fn on_unsubscribe(&mut self, removed: &[String]) {
         prune_symbols(&mut self.contracts, AssetClass::Options, removed);
     }
@@ -221,10 +221,10 @@ async fn refresh_snapshots(
 
     loop {
         ticker.tick().await;
-        // Snapshot the set first — never hold the lock across the HTTP call.
+        // Snapshot the set first: never hold the lock across the HTTP call.
         let subscribed: Vec<String> = subscriptions.read().await.iter().cloned().collect();
 
-        // Independent HTTP calls — serialising them would make one refresh
+        // Independent HTTP calls: serialising them would make one refresh
         // tick take as long as the sum of every underlying's round-trip.
         let sender = &broadcast_tx;
         futures::stream::iter(underlyings(subscribed))

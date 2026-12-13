@@ -36,8 +36,8 @@ pub(crate) use define_quote_accessors;
 /// `$acc` is the [`ProviderAdapter`](crate::providers::ProviderAdapter)
 /// capability accessor (e.g. `as_fundamentals`) and `$op` the
 /// [`Operation`](crate::providers::Operation) reported when a routed provider
-/// lacks it. Extra `$arg`s are passed after the symbol and must be `Copy` —
-/// dispatch may call the closure once per routed provider.
+/// lacks it. Extra `$arg`s are passed after the symbol and must be `Copy`,
+/// because dispatch may call the closure once per routed provider.
 macro_rules! ticker_fetch {
     ($self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident $(, $arg:expr)* $(,)?) => {{
         let __sym = $self.symbol.clone();

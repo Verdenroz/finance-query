@@ -264,11 +264,11 @@ impl MassiveStreamBuilder {
     /// Add subscription channels.
     ///
     /// Channel prefixes:
-    /// - `T.*` — Trades (e.g., `"T.AAPL"`)
-    /// - `Q.*` — Quotes (e.g., `"Q.AAPL"`)
-    /// - `A.*` — Per-second aggregates (e.g., `"A.AAPL"`)
-    /// - `AM.*` — Per-minute aggregates (e.g., `"AM.AAPL"`)
-    /// - `V.*` — Index values, `indices` cluster only (e.g., `"V.I:SPX"`)
+    /// - `T.*`: Trades (e.g., `"T.AAPL"`)
+    /// - `Q.*`: Quotes (e.g., `"Q.AAPL"`)
+    /// - `A.*`: Per-second aggregates (e.g., `"A.AAPL"`)
+    /// - `AM.*`: Per-minute aggregates (e.g., `"AM.AAPL"`)
+    /// - `V.*`: Index values, `indices` cluster only (e.g., `"V.I:SPX"`)
     pub fn subscribe(mut self, channels: &[&str]) -> Self {
         self.subscriptions
             .extend(channels.iter().map(|s| s.to_string()));
@@ -576,7 +576,7 @@ pub(crate) fn parse_messages(text: &str) -> Vec<MassiveMessage> {
 mod tests {
     use super::*;
 
-    /// First parsed event of a frame — most cases here send a single event.
+    /// First parsed event of a frame. Most cases here send a single event.
     fn first(text: &str) -> MassiveMessage {
         parse_messages(text).into_iter().next().expect("no events")
     }

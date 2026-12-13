@@ -127,7 +127,7 @@ pub fn max_drawdown_span(candles: &[Candle]) -> Option<DrawdownSpan> {
 /// synthetic cumulative-equity curve `max_drawdown` uses internally.
 ///
 /// Returned length is `returns.len() + 1` (includes the starting point,
-/// always `0.0`). Used to feed `perf_metrics::ulcer_index` — kept separate
+/// always `0.0`). Used to feed `perf_metrics::ulcer_index` and kept separate
 /// from `max_drawdown` itself since that function also tracks peak/trough
 /// indices for recovery-period detection that ulcer index doesn't need.
 pub(crate) fn drawdown_series(returns: &[f64]) -> Vec<f64> {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn test_no_recovery() {
-        // Steady decline — never recovers
+        // Steady decline: never recovers
         let returns = vec![-0.05_f64; 10];
         let r = max_drawdown(&returns);
         assert!(r.max_drawdown > 0.0);

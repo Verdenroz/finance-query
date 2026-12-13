@@ -1,6 +1,6 @@
 //! CoinGecko cryptocurrency data.
 //!
-//! Requires the **`coingecko`** feature flag.
+//! Requires the `coingecko` feature flag.
 //!
 //! Uses the CoinGecko public API (no key required, 30 req/min free tier).
 //! Rate limiting is handled automatically via a process-global client.

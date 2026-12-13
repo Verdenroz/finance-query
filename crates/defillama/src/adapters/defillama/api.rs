@@ -10,7 +10,7 @@ pub async fn chains() -> Result<Vec<ChainTvl>> {
 
 /// Fetch circulating supply for every tracked stablecoin, largest first.
 ///
-/// Supplies are denominated in the coin's pegged asset — read `peg_type`
+/// Supplies are denominated in the coin's pegged asset: read `peg_type`
 /// before summing across coins pegged to different currencies.
 pub async fn stablecoins() -> Result<Vec<StablecoinSupply>> {
     super::stablecoins().await

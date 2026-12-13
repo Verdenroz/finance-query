@@ -1,9 +1,9 @@
-//! Wikipedia — keyless index constituent lists.
+//! Wikipedia: keyless index constituent lists.
 //!
-//! Requires the **`wikipedia`** feature flag.
+//! Requires the `wikipedia` feature flag.
 //!
 //! Table-scrapes "List of S&P 500 companies" for current constituents and
-//! "Historical components of the S&P 500" for constituent-change history —
+//! "Historical components of the S&P 500" for constituent-change history,
 //! the only tracked index with inline tables for either (see `indices` for
 //! why Nasdaq-100/Dow Jones stay unrouted). Reuses the crate's
 //! dependency-free HTML element matcher (`finance_query_base::support::scrapers::html`), the same
@@ -18,7 +18,7 @@ use client::WikipediaClient;
 use finance_query_base::error::Result;
 use finance_query_base::support::singleton::keyless_limiter;
 
-/// Self-imposed pacing. These are static, rarely-changing pages — there's no
+/// Self-imposed pacing. These are static, rarely-changing pages. There's no
 /// reason to hit them often even discounting Wikipedia's own tolerance.
 const WIKIPEDIA_RATE_PER_SEC: f64 = 1.0;
 

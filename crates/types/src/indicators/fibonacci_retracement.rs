@@ -38,14 +38,14 @@ pub struct FibonacciLevels {
 ///
 /// For each bar, the swing high/low are the highest high and lowest low over
 /// the trailing `period` bars (inclusive), and the standard retracement
-/// levels are interpolated between them (0% = swing high, 100% = swing low —
+/// levels are interpolated between them (0% = swing high, 100% = swing low,
 /// the conventional orientation for retracing a preceding up-move).
 ///
 /// # Arguments
 ///
 /// * `highs` - High prices
 /// * `lows` - Low prices
-/// * `period` - Lookback window size (typically 50–100)
+/// * `period` - Lookback window size (typically 50 to 100)
 ///
 /// # Example
 ///

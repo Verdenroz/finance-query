@@ -1,7 +1,7 @@
 //! Employee headcount extracted from EDGAR's XBRL company facts.
 //!
 //! `dei:EntityNumberOfEmployees` is a voluntary cover-page tag that most
-//! filers, including large caps like Apple, don't use — absence here is a
+//! filers, including large caps like Apple, don't use. Absence here is a
 //! real "not reported" result, not a parsing failure.
 
 use crate::adapters::edgar::company_facts_for_symbol;

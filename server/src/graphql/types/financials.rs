@@ -23,7 +23,7 @@ pub struct GqlFinancialDataPoint {
     pub value: f64,
 }
 
-/// Wrapper for batch financials: `{symbol, statement}` — `statement` is every
+/// Wrapper for batch financials (`{symbol, statement}`), where `statement` is every
 /// line item in that symbol's statement, not a single one.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]

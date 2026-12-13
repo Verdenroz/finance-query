@@ -2,7 +2,7 @@
 //!
 //! Returned by the [`Capability::DISCOVERY`](finance_query_types::Capability::DISCOVERY)
 //! route via `Providers::discovery`. These are
-//! provider-neutral shapes — unlike [`SearchResults`](crate::SearchResults),
+//! provider-neutral shapes, unlike [`SearchResults`](crate::SearchResults),
 //! which mirrors Yahoo's response for the `finance::search` shortcut.
 
 use chrono::NaiveDate;
@@ -20,7 +20,7 @@ pub struct SymbolMatch {
     /// Ticker symbol, uppercased.
     pub symbol: String,
     /// Provider-native identifier, when the provider uses one distinct from
-    /// the ticker — e.g. the CoinGecko coin id (`"bitcoin"`), which is what
+    /// the ticker, e.g. the CoinGecko coin id (`"bitcoin"`), which is what
     /// `Providers::crypto` accepts. `None` for
     /// providers whose ticker *is* the identifier.
     pub id: Option<String>,
@@ -224,7 +224,7 @@ pub struct ScreenCriteria {
 }
 
 impl ScreenCriteria {
-    /// An empty filter set — matches the provider's default universe.
+    /// An empty filter set: matches the provider's default universe.
     pub fn new() -> Self {
         Self::default()
     }

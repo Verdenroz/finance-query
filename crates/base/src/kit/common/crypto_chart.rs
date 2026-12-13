@@ -22,7 +22,7 @@ pub struct CryptoExchange {
 
 /// Assemble a [`Chart`] around a crypto candle series.
 ///
-/// `quote_currency` is the pair's quote asset in the library's spelling — each
+/// `quote_currency` is the pair's quote asset in the library's spelling. Each
 /// exchange derives it from its own market symbol before calling.
 pub fn crypto_chart(
     exchange: &CryptoExchange,

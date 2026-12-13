@@ -2,7 +2,7 @@
 //! types.
 //!
 //! Most REST endpoints serialize `graphql::types::*` shapes directly; the
-//! types here cover the rest — system endpoints, the shared error body, and
+//! types here cover the rest: system endpoints, the shared error body, and
 //! open-schema envelopes for endpoints whose payload varies by path param.
 //! They live in the lib so `cargo soothfast spec gen` can resolve them from
 //! the lib's rustdoc JSON.
@@ -49,14 +49,14 @@ pub struct ApiError {
     pub status: u16,
 }
 
-/// Body of `GET /v2/analysis/{symbol}/{type}` — the shape depends on the
+/// Body of `GET /v2/analysis/{symbol}/{type}`: the shape depends on the
 /// `{type}` path param (recommendations, upgrades-downgrades,
 /// earnings-estimate, earnings-history), so the schema is deliberately open.
 #[derive(Serialize)]
 #[serde(transparent)]
 pub struct AnalysisResponse(pub serde_json::Value);
 
-/// Body of `GET /v2/holders/{symbol}/{type}` — the shape depends on the
+/// Body of `GET /v2/holders/{symbol}/{type}`: the shape depends on the
 /// `{type}` path param (major, institutional, mutualfund,
 /// insider-transactions, insider-purchases, insider-roster), so the schema
 /// is deliberately open.
@@ -64,8 +64,8 @@ pub struct AnalysisResponse(pub serde_json::Value);
 #[serde(transparent)]
 pub struct HoldersResponse(pub serde_json::Value);
 
-/// Outbound message on `/v2/stream`: a live price tick, or — while a
-/// client's alert rules are active — a fired alert event instead of the raw
+/// Outbound message on `/v2/stream`: a live price tick, or, while a
+/// client's alert rules are active, a fired alert event instead of the raw
 /// tick. Schema-only: `deliver()` in `handlers::stream` sends each variant's
 /// JSON directly rather than constructing this type.
 #[derive(Serialize)]

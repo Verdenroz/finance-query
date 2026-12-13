@@ -1,7 +1,7 @@
-//! House of Representatives Periodic Transaction Report (PTR) disclosures —
+//! House of Representatives Periodic Transaction Report (PTR) disclosures,
 //! keyless, from the primary source.
 //!
-//! Requires the **`housetrades`** feature flag.
+//! Requires the `housetrades` feature flag.
 //!
 //! The STOCK Act of 2012 requires members to disclose trades over $1,000
 //! within 45 days via a Periodic Transaction Report. The House Clerk
@@ -9,9 +9,9 @@
 //! `disclosures-clerk.house.gov` (see `client` for the resource shape).
 //! Filings typed through fd.house.gov's e-filing system carry a text layer
 //! this adapter can read; older or hand-signed ones are scanned images and
-//! are silently skipped rather than OCR'd — see [`filings`] for that boundary.
+//! are silently skipped rather than OCR'd. See [`filings`] for that boundary.
 //!
-//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`) —
+//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`):
 //! `efdsearch.senate.gov` renders everything client-side behind Akamai bot
 //! protection, so it needs a real browser rather than a plain HTTP client.
 

@@ -99,16 +99,16 @@ impl BacktestConfigBuilder {
     /// Set the number of bars per calendar year for annualisation.
     ///
     /// Defaults to `252.0` (US equity daily bars). Common values:
-    /// - `252.0` — daily US equity
-    /// - `52.0` — weekly
-    /// - `12.0` — monthly
-    /// - `252.0 * 6.5` (≈ 1638) — hourly (6.5-hour trading day)
+    /// - `252.0`: daily US equity
+    /// - `52.0`: weekly
+    /// - `12.0`: monthly
+    /// - `252.0 * 6.5` (≈ 1638): hourly (6.5-hour trading day)
     pub fn bars_per_year(mut self, n: f64) -> Self {
         self.config.bars_per_year = n;
         self
     }
 
-    /// Set symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
+    /// Set symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
     ///
     /// Half the spread is applied adversely on entry and half on exit,
     /// independent of [`slippage_rate`](BacktestConfig::slippage_rate).

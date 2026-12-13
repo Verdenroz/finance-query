@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 /// One instrument matching a security identifier.
 ///
-/// A single CUSIP or ISIN maps to **many** instruments — one per venue the
-/// security trades on — which is why resolution returns a list. Entries that
+/// A single CUSIP or ISIN maps to many instruments, one per venue the
+/// security trades on, which is why resolution returns a list. Entries that
 /// share a `composite_figi` are the same security on different venues; the
 /// `share_class_figi` groups share classes across countries.
 ///
@@ -27,7 +27,7 @@ pub struct SecurityMapping {
     pub ticker: Option<String>,
     /// Security name (usually the issuer).
     pub name: Option<String>,
-    /// Exchange code — `"US"` for the composite, otherwise a venue code.
+    /// Exchange code: `"US"` for the composite, otherwise a venue code.
     pub exchange_code: Option<String>,
     /// FIGI of the country-level composite this instrument rolls up to.
     pub composite_figi: Option<String>,

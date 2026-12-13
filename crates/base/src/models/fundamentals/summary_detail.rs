@@ -22,9 +22,9 @@ where
 /// Contains detailed information about price, volume, market cap, and other trading data.
 ///
 /// The type parameter `F` controls how numeric fields are represented:
-/// - `SummaryDetail` / `SummaryDetail<Both>` — **default**; fields hold `FormattedValue<T>`
-/// - `SummaryDetail<Raw>` — fields hold `T` directly (e.g. `Option<f64>`)
-/// - `SummaryDetail<Pretty>` — fields hold `Option<String>` (human-readable)
+/// - `SummaryDetail` / `SummaryDetail<Both>`: default; fields hold `FormattedValue<T>`
+/// - `SummaryDetail<Raw>`: fields hold `T` directly (e.g. `Option<f64>`)
+/// - `SummaryDetail<Pretty>`: fields hold `Option<String>` (human-readable)
 ///
 /// Obtain converted views via [`Quote::as_raw`](super::super::quote::Quote::as_raw) or call
 /// `.as_raw()` / `.into_raw()` on a `SummaryDetail<Both>` directly.

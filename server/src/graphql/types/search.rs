@@ -41,7 +41,7 @@ pub struct GqlSearchNews {
     #[graphql(name = "type")]
     #[serde(rename = "type")]
     pub news_type: Option<String>,
-    /// Opaque nested thumbnail object (resolutions/urls) — not curated further.
+    /// Opaque nested thumbnail object (resolutions/urls), not curated further.
     pub thumbnail: Option<Json<serde_json::Value>>,
     pub related_tickers: Option<Vec<String>>,
 }

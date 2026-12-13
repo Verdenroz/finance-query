@@ -145,7 +145,7 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
-/// returned in **percentage** units (0–100) to match standard tool output.
+/// returned in percentage units (0 to 100) to match standard tool output.
 ///
 /// Delegates to the shared `perf_metrics::ulcer_index`, which takes plain
 /// drawdown fractions rather than `EquityPoint` so it stays usable from the
@@ -680,7 +680,7 @@ mod tests {
             .map(|i| equity_point(base + i * week_secs, 10000.0, 0.0))
             .collect();
         let bpy = infer_bars_per_year(&pts, 252.0);
-        // 103 return periods over ~2 years ≈ 51.5; accept 48–56 as reasonable
+        // 103 return periods over ~2 years ≈ 51.5; accept 48 to 56 as reasonable
         assert!(bpy > 48.0 && bpy < 56.0, "expected ~52, got {bpy}");
     }
 

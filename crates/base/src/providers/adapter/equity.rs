@@ -6,7 +6,7 @@ use crate::models::quote::QuoteSummaryResponse;
 
 use super::ProviderCore;
 
-/// [`crate::Capability::QUOTE`] — single and batch equity quotes.
+/// [`crate::Capability::QUOTE`]: single and batch equity quotes.
 #[async_trait::async_trait]
 pub trait QuoteProvider: ProviderCore {
     /// Fetch every quote module this provider serves for one symbol.
@@ -42,7 +42,7 @@ pub trait QuoteProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::CHART`] — historical OHLCV candles and sparklines.
+/// [`crate::Capability::CHART`]: historical OHLCV candles and sparklines.
 #[async_trait::async_trait]
 pub trait ChartProvider: ProviderCore {
     /// Download one lossless stock-bar page with an explicit price policy.
@@ -85,7 +85,7 @@ pub trait ChartProvider: ProviderCore {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// in a single request — market-wide rather than
+    /// in a single request, market-wide rather than
     /// symbol-scoped. Returns `(symbol, candle)` pairs.
     ///
     /// Among the built-in providers, only Massive serves this.
@@ -119,7 +119,7 @@ pub trait ChartProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::FUNDAMENTALS`] — financial statements and share-supply data.
+/// [`crate::Capability::FUNDAMENTALS`]: financial statements and share-supply data.
 #[async_trait::async_trait]
 pub trait FundamentalsProvider: ProviderCore {
     /// Fetch one financial statement at one reporting frequency.
@@ -230,7 +230,7 @@ pub trait FundamentalsProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::CORPORATE`] — news, corporate events, similar-symbol
+/// [`crate::Capability::CORPORATE`]: news, corporate events, similar-symbol
 /// recommendations.
 #[async_trait::async_trait]
 pub trait CorporateProvider: ProviderCore {
@@ -296,7 +296,7 @@ pub trait CorporateProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::OPTIONS`] — options chains.
+/// [`crate::Capability::OPTIONS`]: options chains.
 #[async_trait::async_trait]
 pub trait OptionsProvider: ProviderCore {
     /// Fetch the options chain for one symbol.
@@ -307,7 +307,7 @@ pub trait OptionsProvider: ProviderCore {
     ) -> Result<crate::models::options::Options>;
 }
 
-/// [`crate::Capability::FILINGS`] — SEC filing data.
+/// [`crate::Capability::FILINGS`]: SEC filing data.
 #[async_trait::async_trait]
 pub trait FilingsProvider: ProviderCore {
     /// Fetch regulatory filings for one symbol.

@@ -41,7 +41,7 @@ impl GqlCommitmentsOfTraders {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlCotObservation {
-    /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
+    /// Report date (`YYYY-MM-DD`), the Tuesday the report is as of.
     pub report_date: String,
     pub open_interest: Option<f64>,
     pub producer_merchant_long: Option<f64>,

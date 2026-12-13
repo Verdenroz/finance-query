@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 /// Contains financial ratios, margins, cash flow, and analyst recommendations.
 ///
 /// The type parameter `F` controls how numeric fields are represented:
-/// - `FinancialData` / `FinancialData<Both>` — **default**; fields hold `FormattedValue<T>`
-/// - `FinancialData<Raw>` — fields hold `T` directly (e.g. `Option<f64>`)
-/// - `FinancialData<Pretty>` — fields hold `Option<String>` (human-readable)
+/// - `FinancialData` / `FinancialData<Both>`: default; fields hold `FormattedValue<T>`
+/// - `FinancialData<Raw>`: fields hold `T` directly (e.g. `Option<f64>`)
+/// - `FinancialData<Pretty>`: fields hold `Option<String>` (human-readable)
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, FormatConvert, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

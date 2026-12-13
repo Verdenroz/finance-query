@@ -123,8 +123,8 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
 
 /// Condition: indicator crosses above another reference or a constant.
 ///
-/// True when the indicator was **at or below** the other on the previous bar
-/// (`prev <= other_prev`) and is **strictly above** it on the current bar
+/// True when the indicator was at or below the other on the previous bar
+/// (`prev <= other_prev`) and is strictly above it on the current bar
 /// (`curr > other_curr`). The inclusive previous-bar test prevents missing a
 /// crossover when the two touch exactly before separating.
 #[derive(Clone)]
@@ -183,8 +183,8 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
 
 /// Condition: indicator crosses below another reference or a constant.
 ///
-/// True when the indicator was **at or above** the other on the previous bar
-/// (`prev >= other_prev`) and is **strictly below** it on the current bar
+/// True when the indicator was at or above the other on the previous bar
+/// (`prev >= other_prev`) and is strictly below it on the current bar
 /// (`curr < other_curr`). The inclusive previous-bar test prevents missing a
 /// crossover when the two touch exactly before separating.
 #[derive(Clone)]

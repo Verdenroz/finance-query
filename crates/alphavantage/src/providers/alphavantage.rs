@@ -1,6 +1,6 @@
 //! Alpha Vantage provider implementation.
 //!
-//! Thin delegate — all DTO→canonical conversion logic lives
+//! Thin delegate: all DTO→canonical conversion logic lives
 //! in the adapter functions under `crate::adapters::alphavantage::*`.
 
 use crate::adapters::alphavantage as av;
@@ -225,7 +225,7 @@ impl CalendarProvider for AlphaVantageProvider {
 }
 
 /// `fetch_filings` is the trait's required primary operation, but Alpha
-/// Vantage publishes no raw SEC filing surface — only insider transactions —
+/// Vantage publishes no raw SEC filing surface (only insider transactions),
 /// so it reports `NotSupported` there and dispatch falls through to the next
 /// routed provider (EDGAR).
 #[async_trait::async_trait]
@@ -237,7 +237,7 @@ impl FilingsProvider for AlphaVantageProvider {
         Err(self.not_supported(Operation::Filings))
     }
 
-    /// A second route for the ownership surface alongside EDGAR — Alpha
+    /// A second route for the ownership surface alongside EDGAR, Alpha
     /// Vantage's `INSIDER_TRANSACTIONS` is coarser (no accession number, form
     /// type, or derivative/non-derivative distinction) but covers the same
     /// canonical [`InsiderTrade`](finance_query_base::models::filings::InsiderTrade) model.

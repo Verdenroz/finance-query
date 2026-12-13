@@ -17,7 +17,7 @@ use finance_query_base::support::common::keyless_http_client;
 use finance_query_base::support::rate_limiter::RateLimiter;
 
 /// The disaggregated futures-only combined report (Socrata dataset
-/// `72hh-3qpy`) — what "Commitments of Traders" means for the physical
+/// `72hh-3qpy`). This is what "Commitments of Traders" means for the physical
 /// commodities it covers (agriculture, energy, metals). Financial futures
 /// (equity indices, rates, currencies) are reported separately by the CFTC
 /// in the Traders in Financial Futures report, which this adapter does not
