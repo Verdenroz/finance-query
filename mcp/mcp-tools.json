@@ -424,7 +424,7 @@
           },
           "quarter": {
             "description": "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers\nwith no \"latest\" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted",
-            "$ref": "#/$defs/Quarter"
+            "$ref": "#/$defs/FiscalQuarter"
           },
           "symbol": {
             "description": "Stock ticker symbol",
@@ -440,8 +440,8 @@
           "symbol"
         ],
         "$defs": {
-          "Quarter": {
-            "description": "Fiscal quarter for `GET /v2/transcripts/{symbol}`.",
+          "FiscalQuarter": {
+            "description": "A fiscal quarter, as used to select an earnings call.",
             "type": "string",
             "enum": [
               "Q1",
