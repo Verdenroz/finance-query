@@ -888,9 +888,7 @@ fn screener_quotes_to_movers(
         .map(|q| {
             init!(
                 finance_query_base::models::market::performance::MoverQuote {
-                    name: Some(q.short_name.clone())
-                        .filter(|s| !s.is_empty())
-                        .or(q.long_name),
+                    name: q.short_name.or(q.long_name),
                     symbol: q.symbol,
                     price: q.regular_market_price.raw,
                     change: q.regular_market_change.raw,
@@ -1010,13 +1008,12 @@ impl DiscoveryProvider for YahooProvider {
     async fn fetch_screener(
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
-    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
-        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
+    ) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
+        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire_page};
         use finance_query_base::models::discovery::screeners::EquityField;
 
         let region = filters
-            .country
-            .as_deref()
+            .get_country()
             .map(|country| {
                 country
                     .parse::<finance_query_types::constants::Region>()
@@ -1024,9 +1021,9 @@ impl DiscoveryProvider for YahooProvider {
                     .map_err(|_| self.not_supported(Operation::Screener))
             })
             .transpose()?;
-        if filters.actively_trading.is_some()
-            || filters.is_etf.is_some()
-            || filters.is_fund.is_some()
+        if filters.get_actively_trading().is_some()
+            || filters.get_is_etf().is_some()
+            || filters.get_is_fund().is_some()
         {
             return Err(self.not_supported(Operation::Screener));
         }
@@ -1035,11 +1032,11 @@ impl DiscoveryProvider for YahooProvider {
             (
                 "sector",
                 filters
-                    .sector
+                    .get_sector()
                     .map(|sector| sector.display_name().to_string()),
             ),
-            ("industry", filters.industry.clone()),
-            ("exchange", filters.exchange.clone()),
+            ("industry", filters.get_industry().map(String::from)),
+            ("exchange", filters.get_exchange().map(String::from)),
             ("region", region),
         ]
         .into_iter()
@@ -1047,16 +1044,35 @@ impl DiscoveryProvider for YahooProvider {
         let ranges = [
             (
                 EquityField::MarketCap,
-                filters.market_cap_min,
-                filters.market_cap_max,
+                filters.get_market_cap_min(),
+                filters.get_market_cap_max(),
             ),
-            (EquityField::Price, filters.price_min, filters.price_max),
-            (EquityField::Beta, filters.beta_min, filters.beta_max),
-            (EquityField::Volume, filters.volume_min, None),
+            (
+                EquityField::Price,
+                filters.get_price_min(),
+                filters.get_price_max(),
+            ),
+            (
+                EquityField::Beta,
+                filters.get_beta_min(),
+                filters.get_beta_max(),
+            ),
+            (EquityField::Volume, filters.get_volume_min(), None),
         ];
-        let query = WireQuery::equity(strings, ranges, filters.limit)?;
-        let quotes = fetch_wire(&*self.client().await?, &query).await?;
-        Ok(screener_quotes_to_screener_matches(quotes))
+        let query = WireQuery::equity(strings, ranges, filters.get_limit())?;
+        let page = fetch_wire_page(&*self.client().await?, &query).await?;
+        Ok(init!(
+            finance_query_base::models::discovery::reference::ScreenResults {
+                total: page.total,
+                offset: page.offset,
+                rows: screener_quotes_to_screener_matches(
+                    page.rows
+                        .into_iter()
+                        .map(|row| row.quote().clone())
+                        .collect()
+                ),
+            }
+        ))
     }
 }
 
@@ -1095,14 +1111,14 @@ fn screener_quotes_to_screener_matches(
             init!(
                 finance_query_base::models::discovery::reference::ScreenMatch {
                     symbol: q.symbol,
-                    name: Some(q.short_name).filter(|s| !s.is_empty()).or(q.long_name),
+                    name: q.short_name.or(q.long_name),
                     price: q.regular_market_price.raw,
                     market_cap: q.market_cap.and_then(|v| v.raw).map(|v| v as f64),
                     sector: None,
                     industry: None,
                     beta: None,
                     volume: q.regular_market_volume.and_then(|v| v.raw),
-                    exchange: Some(q.exchange),
+                    exchange: q.exchange,
                     country: None,
                     is_etf: Some(q.quote_type == finance_query_base::models::quote::QuoteType::Etf),
                     is_actively_trading: None,
