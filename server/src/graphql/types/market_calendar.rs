@@ -152,13 +152,13 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 eps_estimated,
                 revenue,
                 revenue_estimated,
-                fiscal_date_ending,
+                fiscal_date_ending: fiscal_date_ending.map(|d| d.to_string()),
                 time,
                 company,
                 estimate_count,
                 surprise_percent,
                 previous_eps,
-                previous_report_date,
+                previous_report_date: previous_report_date.map(|d| d.to_string()),
                 market_cap,
             }),
             finance_query::CalendarDetail::Ipo {
@@ -187,9 +187,9 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
             } => GqlMarketCalendarDetail::Dividend(GqlMarketDividendDetail {
                 dividend,
                 adj_dividend,
-                record_date,
-                payment_date,
-                declaration_date,
+                record_date: record_date.map(|d| d.to_string()),
+                payment_date: payment_date.map(|d| d.to_string()),
+                declaration_date: declaration_date.map(|d| d.to_string()),
             }),
             finance_query::CalendarDetail::Split {
                 numerator,

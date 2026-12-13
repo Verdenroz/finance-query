@@ -1,6 +1,7 @@
 //! DISCOVERY capability: symbol search and the listed-security universe.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use std::collections::BTreeSet;
 
 use crate::adapters::alphavantage::models::{ListingEntryDTO, SymbolMatchDTO};
@@ -51,8 +52,8 @@ pub(crate) fn to_symbol_match_from_listing(dto: ListingEntryDTO) -> SymbolMatch 
         market_cap_rank: None,
         thumbnail: None,
         image: None,
-        ipo_date: dto.ipo_date,
-        delisted_date: dto.delisting_date,
+        ipo_date: dto.ipo_date.as_deref().and_then(parse_date),
+        delisted_date: dto.delisting_date.as_deref().and_then(parse_date),
     })
 }
 

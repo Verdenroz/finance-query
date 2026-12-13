@@ -161,9 +161,15 @@ async fn massive_ticker_changes_follow_a_figi_through_renames() {
         .unwrap();
     let pairs: Vec<_> = changes
         .iter()
-        .map(|c| (c.date.as_str(), c.ticker.as_str()))
+        .map(|c| (c.date.to_string(), c.ticker.as_str()))
         .collect();
-    assert_eq!(pairs, [("2012-05-18", "FB"), ("2022-06-09", "META")]);
+    assert_eq!(
+        pairs,
+        [
+            ("2012-05-18".to_string(), "FB"),
+            ("2022-06-09".to_string(), "META")
+        ]
+    );
     events.assert_async().await;
 }
 

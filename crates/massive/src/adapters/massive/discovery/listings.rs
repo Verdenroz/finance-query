@@ -7,6 +7,7 @@ use crate::adapters::massive::models::{PaginatedResponseDTO, StockTypeDTO};
 use crate::adapters::massive::{build_client, invalid_page};
 use finance_query_base::init;
 use finance_query_base::providers::stock_listing::date;
+use finance_query_base::support::common::dates::parse_date;
 use finance_query_base::{
     FinanceError, PageCursor, Provider, ProviderPage, Result, StockListing, StockListingRequest,
     StockType, SymbolDetails, TickerChange,
@@ -43,7 +44,7 @@ fn listing_to_canonical(row: TickerRefDTO) -> Result<StockListing> {
         cik: row.cik,
         composite_figi: row.composite_figi,
         share_class_figi: row.share_class_figi,
-        list_date: row.list_date,
+        list_date: row.list_date.as_deref().and_then(parse_date),
         delisted_utc: row.delisted_utc,
     }))
 }
@@ -149,11 +150,11 @@ pub(crate) async fn fetch_symbol_details_at(
     {
         return Err(invalid_page("ticker"));
     }
-    let details = details_to_canonical(symbol, body)?;
-    validate_delisting(details.delisted_utc.as_deref())?;
-    if let Some(list_date) = &details.list_date {
+    if let Some(list_date) = body.results.as_ref().and_then(|r| r.list_date.as_ref()) {
         date(list_date).map_err(|_| invalid_page("list_date"))?;
     }
+    let details = details_to_canonical(symbol, body)?;
+    validate_delisting(details.delisted_utc.as_deref())?;
     Ok(details)
 }
 
@@ -200,18 +201,22 @@ pub(crate) async fn fetch_ticker_changes(id: &str) -> Result<Vec<TickerChange>> 
         .into_iter()
         .filter(|event| event.kind.as_deref() == Some("ticker_change"))
         .map(|event| {
-            let date = event.date.filter(|d| date(d).is_ok());
+            let day = event
+                .date
+                .as_deref()
+                .filter(|d| date(d).is_ok())
+                .and_then(parse_date);
             let ticker = event
                 .ticker_change
                 .and_then(|change| change.ticker)
                 .filter(|t| !t.is_empty());
-            match (date, ticker) {
-                (Some(date), Some(ticker)) => Ok(init!(TickerChange { date, ticker })),
+            match (day, ticker) {
+                (Some(day), Some(ticker)) => Ok(init!(TickerChange { date: day, ticker })),
                 _ => Err(invalid_page("ticker_change")),
             }
         })
         .collect::<Result<Vec<_>>>()?;
-    changes.sort_by(|a, b| a.date.cmp(&b.date));
+    changes.sort_by_key(|change| change.date);
     Ok(changes)
 }
 

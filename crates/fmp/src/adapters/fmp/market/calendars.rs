@@ -1,6 +1,7 @@
 //! Calendar endpoints: earnings, IPO, stock split, dividend, and economic calendars.
 
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -233,9 +234,9 @@ pub async fn fetch_market_calendar_response(
                     init!(<CalendarDetail>::Dividend {
                         dividend: e.dividend,
                         adj_dividend: e.adj_dividend,
-                        record_date: e.record_date,
-                        payment_date: e.payment_date,
-                        declaration_date: e.declaration_date,
+                        record_date: e.record_date.as_deref().and_then(parse_date),
+                        payment_date: e.payment_date.as_deref().and_then(parse_date),
+                        declaration_date: e.declaration_date.as_deref().and_then(parse_date),
                     }),
                 )
             })

@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +15,8 @@ pub struct IpoCalendarEntry {
     pub name: Option<String>,
     /// IPO date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub ipo_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub ipo_date: Option<NaiveDate>,
     /// Price range (e.g., `"$15-$17"`).
     pub price_range: Option<String>,
     /// Exchange.

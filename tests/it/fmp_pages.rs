@@ -1,4 +1,5 @@
 #![cfg(feature = "fmp")]
+use chrono::NaiveDate;
 use finance_query::{Capability, Provider, Providers};
 use mockito::{Matcher, Server};
 
@@ -37,7 +38,10 @@ async fn delisted_page_resumes_and_rejects_mismatched_or_repeated_continuations(
         .delisted_stocks_page(100, None)
         .await
         .unwrap();
-    assert_eq!(page.items[0].ipo_date.as_deref(), Some("1980-12-12"));
+    assert_eq!(
+        page.items[0].ipo_date,
+        NaiveDate::from_ymd_opt(1980, 12, 12)
+    );
     let cursor = serde_json::to_string(&page.next.unwrap()).unwrap();
     assert!(!cursor.contains("fixture"));
     let cursor = serde_json::from_str(&cursor).unwrap();
@@ -87,8 +91,8 @@ async fn numbered_delisted_pages_are_independent_and_validate_bounds() {
     );
     let later = later.unwrap();
     assert_eq!(later[0].symbol, "OLD");
-    assert_eq!(later[0].ipo_date.as_deref(), Some("1980-12-12"));
-    assert_eq!(later[0].delisted_date.as_deref(), Some("2003-01-02"));
+    assert_eq!(later[0].ipo_date, NaiveDate::from_ymd_opt(1980, 12, 12));
+    assert_eq!(later[0].delisted_date, NaiveDate::from_ymd_opt(2003, 1, 2));
     assert!(earlier.unwrap().is_empty());
     for (page, limit) in [(10000, 100), (0, 0), (0, 101)] {
         assert!(

@@ -5,6 +5,7 @@
 //! market over a date range, unlike [`CalendarEvent`](crate::CalendarEvent),
 //! which builds a per-symbol timeline from already-fetched Yahoo quote data.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -89,7 +90,8 @@ pub enum CalendarDetail {
         /// Consensus revenue estimate.
         revenue_estimated: Option<f64>,
         /// End of the fiscal period being reported (`YYYY-MM-DD`).
-        fiscal_date_ending: Option<String>,
+        #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+        fiscal_date_ending: Option<NaiveDate>,
         /// Time of day for the release (e.g. `"amc"`, `"bmo"`).
         time: Option<String>,
         /// Company name.
@@ -101,7 +103,8 @@ pub enum CalendarDetail {
         /// EPS reported for the same quarter a year earlier.
         previous_eps: Option<f64>,
         /// Date of the same quarter's release a year earlier (`YYYY-MM-DD`).
-        previous_report_date: Option<String>,
+        #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+        previous_report_date: Option<NaiveDate>,
         /// Market capitalisation when the calendar was read.
         market_cap: Option<f64>,
     },
@@ -129,11 +132,14 @@ pub enum CalendarDetail {
         /// Split-adjusted dividend amount per share.
         adj_dividend: Option<f64>,
         /// Record date (`YYYY-MM-DD`).
-        record_date: Option<String>,
+        #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+        record_date: Option<NaiveDate>,
         /// Payment date (`YYYY-MM-DD`).
-        payment_date: Option<String>,
+        #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+        payment_date: Option<NaiveDate>,
         /// Declaration date (`YYYY-MM-DD`).
-        declaration_date: Option<String>,
+        #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+        declaration_date: Option<NaiveDate>,
     },
     /// A stock split.
     #[non_exhaustive]
@@ -334,12 +340,12 @@ impl MarketCalendarEntry {
                 payload_column!(entries, detail, CalendarDetail, eps_estimated: f64, Earnings),
                 payload_column!(entries, detail, CalendarDetail, revenue: f64, Earnings),
                 payload_column!(entries, detail, CalendarDetail, revenue_estimated: f64, Earnings),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "fiscal_date_ending".into(),
                     entries.iter().map(|e| match &e.detail {
                         CalendarDetail::Earnings {
                             fiscal_date_ending, ..
-                        } => fiscal_date_ending.as_deref(),
+                        } => fiscal_date_ending.as_ref(),
                         _ => None,
                     }),
                 ),
@@ -349,13 +355,13 @@ impl MarketCalendarEntry {
                 payload_column!(entries, detail, CalendarDetail, estimate_count: u32, Earnings),
                 payload_column!(entries, detail, CalendarDetail, surprise_percent: f64, Earnings),
                 payload_column!(entries, detail, CalendarDetail, previous_eps: f64, Earnings),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "previous_report_date".into(),
                     entries.iter().map(|e| match &e.detail {
                         CalendarDetail::Earnings {
                             previous_report_date,
                             ..
-                        } => previous_report_date.as_deref(),
+                        } => previous_report_date.as_ref(),
                         _ => None,
                     }),
                 ),
@@ -366,26 +372,26 @@ impl MarketCalendarEntry {
                 payload_column!(entries, detail, CalendarDetail, price_range: String, Ipo),
                 payload_column!(entries, detail, CalendarDetail, dividend: f64, Dividend),
                 payload_column!(entries, detail, CalendarDetail, adj_dividend: f64, Dividend),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "record_date".into(),
                     entries.iter().map(|e| match &e.detail {
-                        CalendarDetail::Dividend { record_date, .. } => record_date.as_deref(),
+                        CalendarDetail::Dividend { record_date, .. } => record_date.as_ref(),
                         _ => None,
                     }),
                 ),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "payment_date".into(),
                     entries.iter().map(|e| match &e.detail {
-                        CalendarDetail::Dividend { payment_date, .. } => payment_date.as_deref(),
+                        CalendarDetail::Dividend { payment_date, .. } => payment_date.as_ref(),
                         _ => None,
                     }),
                 ),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "declaration_date".into(),
                     entries.iter().map(|e| match &e.detail {
                         CalendarDetail::Dividend {
                             declaration_date, ..
-                        } => declaration_date.as_deref(),
+                        } => declaration_date.as_ref(),
                         _ => None,
                     }),
                 ),

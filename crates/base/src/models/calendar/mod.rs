@@ -38,11 +38,11 @@ pub use ipo_entry::IpoCalendarEntry;
 
 pub(crate) mod release;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-use crate::kit::common::dates::midnight_epoch;
+use crate::kit::common::dates::{epoch_day_of, midnight_epoch};
 use crate::models::options::Options;
 use crate::models::quote::{CalendarEvents, DefaultKeyStatistics};
 
@@ -53,8 +53,8 @@ use crate::models::quote::{CalendarEvents, DefaultKeyStatistics};
 pub struct CalendarEvent {
     /// Unix timestamp (seconds) when the event occurs.
     pub timestamp: i64,
-    /// ISO 8601 date string for display (e.g. `"2026-01-23"`).
-    pub date: String,
+    /// UTC calendar day of the event.
+    pub date: NaiveDate,
     /// Ticker symbol this event belongs to. `None` for market-wide events.
     pub symbol: Option<String>,
     /// The specific event.
@@ -111,12 +111,12 @@ pub enum EventKind {
 }
 
 impl CalendarEvent {
-    /// Construct an event, deriving the ISO date string from the timestamp.
+    /// Construct an event, deriving the date from the timestamp.
     #[doc(hidden)]
     pub fn new(timestamp: i64, symbol: Option<String>, event: EventKind) -> Self {
         Self {
             timestamp,
-            date: iso_date(timestamp),
+            date: epoch_day_of(timestamp).unwrap_or_default(),
             symbol,
             event,
         }
@@ -157,7 +157,7 @@ impl CalendarEvent {
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, str_date};
+        use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, naive_date};
         use polars::prelude::*;
 
         let (name, series_id) = release_fields(events);
@@ -170,7 +170,7 @@ impl CalendarEvent {
                     false,
                     events.iter().map(|e| Some(e.timestamp)),
                 ),
-                str_date("date".into(), events.iter().map(|e| Some(e.date.as_str()))),
+                naive_date("date".into(), events.iter().map(|e| Some(&e.date))),
                 Series::new(
                     "symbol".into(),
                     events
@@ -232,14 +232,6 @@ fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&s
             _ => (None, None),
         })
         .unzip()
-}
-
-/// Format a Unix-second timestamp as an ISO `YYYY-MM-DD` UTC date string.
-#[doc(hidden)]
-pub fn iso_date(timestamp: i64) -> String {
-    DateTime::<Utc>::from_timestamp(timestamp, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_default()
 }
 
 /// Most recent declared per-share dividend from the quote's key statistics.
@@ -394,8 +386,9 @@ mod tests {
     }
 
     #[test]
-    fn iso_date_formats_utc() {
-        assert_eq!(iso_date(1_772_000_000), "2026-02-25");
+    fn new_derives_the_utc_date_from_the_timestamp() {
+        let event = CalendarEvent::new(1_772_000_000, None, EventKind::ExDividend { amount: None });
+        assert_eq!(event.date, NaiveDate::from_ymd_opt(2026, 2, 25).unwrap());
     }
 
     #[test]
