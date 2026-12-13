@@ -6799,7 +6799,6 @@ components:
         - timeInMarket
         - maxIdleSecs
         - totalDividendIncome
-        - sqn
         - expectancy
         - ulcerIndex
     GqlBacktestResult:
