@@ -604,7 +604,7 @@ pub struct ForexNewsParams {
 pub struct OptionsParams {
     /// Stock ticker symbol
     pub symbol: String,
-    /// Expiration date as Unix timestamp in seconds (optional; defaults to nearest expiration)
+    /// Expiration as Unix timestamp in seconds, read as the UTC calendar day it falls on (optional; defaults to nearest expiration)
     pub expiration: Option<i64>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
