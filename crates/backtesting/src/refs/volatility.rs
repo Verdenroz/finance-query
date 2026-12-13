@@ -187,24 +187,24 @@ mod tests {
     #[test]
     fn test_bollinger_keys() {
         let bb = bollinger_bands(20, 2.0);
-        assert_eq!(bb.upper().key(), "bollinger_upper_20_2");
-        assert_eq!(bb.middle().key(), "bollinger_middle_20_2");
-        assert_eq!(bb.lower().key(), "bollinger_lower_20_2");
+        assert_eq!(bb.upper().key(), "bollinger_bands_upper_20_2");
+        assert_eq!(bb.middle().key(), "bollinger_bands_middle_20_2");
+        assert_eq!(bb.lower().key(), "bollinger_bands_lower_20_2");
     }
 
     #[test]
     fn test_donchian_keys() {
         let dc = donchian_channels(20);
-        assert_eq!(dc.upper().key(), "donchian_upper_20");
-        assert_eq!(dc.middle().key(), "donchian_middle_20");
-        assert_eq!(dc.lower().key(), "donchian_lower_20");
+        assert_eq!(dc.upper().key(), "donchian_channels_upper_20");
+        assert_eq!(dc.middle().key(), "donchian_channels_middle_20");
+        assert_eq!(dc.lower().key(), "donchian_channels_lower_20");
     }
 
     #[test]
     fn test_keltner_keys() {
         let kc = keltner_channels(20, 10, 2.0);
-        assert_eq!(kc.upper().key(), "keltner_upper_20_10_2");
-        assert_eq!(kc.middle().key(), "keltner_middle_20_10_2");
-        assert_eq!(kc.lower().key(), "keltner_lower_20_10_2");
+        assert_eq!(kc.upper().key(), "keltner_channels_upper_20_10_2");
+        assert_eq!(kc.middle().key(), "keltner_channels_middle_20_10_2");
+        assert_eq!(kc.lower().key(), "keltner_channels_lower_20_10_2");
     }
 }

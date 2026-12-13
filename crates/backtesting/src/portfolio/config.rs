@@ -9,6 +9,7 @@ use crate::error::{BacktestError, Result};
 /// Controls how capital is divided among symbols when opening new positions.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(tag = "type", content = "weights", rename_all = "snake_case")]
 pub enum RebalanceMode {
     /// Use the base config's `position_size_fraction` of current available cash for each trade.
     ///
@@ -55,7 +56,7 @@ pub struct PortfolioConfig {
     /// Maximum fraction of initial capital that can be allocated to a single symbol (0.0 – 1.0).
     ///
     /// `None` = no per-symbol cap (default).
-    pub max_allocation_per_symbol: Option<f64>,
+    pub max_symbol_fraction: Option<f64>,
 
     /// Maximum number of concurrent open positions across all symbols.
     ///
@@ -78,8 +79,8 @@ impl PortfolioConfig {
     }
 
     /// Cap the fraction of initial capital allocated to any single symbol.
-    pub fn max_allocation_per_symbol(mut self, fraction: f64) -> Self {
-        self.max_allocation_per_symbol = Some(fraction);
+    pub fn max_symbol_fraction(mut self, fraction: f64) -> Self {
+        self.max_symbol_fraction = Some(fraction);
         self
     }
 
@@ -99,11 +100,11 @@ impl PortfolioConfig {
     pub fn validate(&self, num_symbols: usize) -> Result<()> {
         self.base.validate()?;
 
-        if let Some(cap) = self.max_allocation_per_symbol
+        if let Some(cap) = self.max_symbol_fraction
             && !(0.0..=1.0).contains(&cap)
         {
             return Err(BacktestError::invalid_param(
-                "max_allocation_per_symbol",
+                "max_symbol_fraction",
                 "must be between 0.0 and 1.0",
             ));
         }
@@ -168,7 +169,7 @@ impl PortfolioConfig {
 
         // Apply per-symbol cap
         let cap = self
-            .max_allocation_per_symbol
+            .max_symbol_fraction
             .map(|fraction| initial_capital * fraction)
             .unwrap_or(f64::MAX);
 
@@ -180,6 +181,31 @@ impl PortfolioConfig {
 mod tests {
     use super::*;
     use crate::config::PositionSizing;
+
+    #[test]
+    fn rebalance_mode_serializes_snake_case_and_round_trips() {
+        for (mode, json) in [
+            (
+                RebalanceMode::AvailableCapital,
+                serde_json::json!({"type": "available_capital"}),
+            ),
+            (
+                RebalanceMode::EqualWeight,
+                serde_json::json!({"type": "equal_weight"}),
+            ),
+            (
+                RebalanceMode::CustomWeights(HashMap::from([("AAPL".to_string(), 0.5)])),
+                serde_json::json!({"type": "custom_weights", "weights": {"AAPL": 0.5}}),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(&mode).unwrap(), json);
+            let back: RebalanceMode = serde_json::from_value(json).unwrap();
+            assert_eq!(
+                serde_json::to_value(&back).unwrap(),
+                serde_json::to_value(&mode).unwrap()
+            );
+        }
+    }
 
     #[test]
     fn test_default_config_validates() {
@@ -229,7 +255,7 @@ mod tests {
 
     #[test]
     fn test_max_allocation_cap() {
-        let config = PortfolioConfig::default().max_allocation_per_symbol(0.3);
+        let config = PortfolioConfig::default().max_symbol_fraction(0.3);
         // EqualWeight would give 50% for 2 symbols; cap should reduce to 30%
         let config = config
             .rebalance(RebalanceMode::EqualWeight)
@@ -259,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_validation_invalid_cap() {
-        let config = PortfolioConfig::default().max_allocation_per_symbol(1.5);
+        let config = PortfolioConfig::default().max_symbol_fraction(1.5);
         assert!(config.validate(1).is_err());
     }
 }

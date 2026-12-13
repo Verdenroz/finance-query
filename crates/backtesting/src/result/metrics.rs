@@ -157,7 +157,9 @@ pub struct PerformanceMetrics {
     /// distribution of per-trade returns. Interpretation:
     /// `>1.6` = below average, `>2.0` = average, `>2.5` = good,
     /// `>3.0` = excellent, `>5.0` = superb, `>7.0` = holy grail.
-    /// Returns `0.0` when fewer than 2 trades are available.
+    /// `None` in two cases: unbounded upward, when every trade return is
+    /// identical (zero deviation), and undefined, when fewer than 2 trades
+    /// are available.
     ///
     /// **Note:** Van Tharp's original definition uses *R-multiples*
     /// (profit/loss normalised by initial risk per trade, i.e. entry-to-stop
@@ -165,7 +167,7 @@ pub struct PerformanceMetrics {
     /// this implementation uses `net_return` as a proxy. Values will
     /// therefore not match Van Tharp's published benchmarks exactly.
     /// At least 30 trades are recommended for statistical reliability.
-    pub sqn: f64,
+    pub sqn: Option<f64>,
 
     /// Expectancy: expected profit per trade in dollar terms.
     ///
@@ -193,9 +195,9 @@ pub struct PerformanceMetrics {
     /// `abs(p95) / abs(p5)` of the trade return distribution using the
     /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
     /// A value `>1` means large wins are more extreme than large losses
-    /// (favourable asymmetry). `None` when unbounded: the 5th-percentile
-    /// return is zero and the 95th is not. `0.0` when fewer than 2 trades
-    /// exist.
+    /// (favourable asymmetry). `None` in two cases: unbounded upward, when
+    /// the 5th-percentile return is zero and the 95th is not, and undefined,
+    /// when fewer than 2 trades exist.
     ///
     /// **Note:** Reliable interpretation requires at least ~20 trades;
     /// with fewer trades the percentile estimates are dominated by
@@ -278,10 +280,10 @@ impl PerformanceMetrics {
             max_idle_secs: 0,
             total_dividend_income: 0.0,
             kelly_criterion: Some(0.0),
-            sqn: 0.0,
+            sqn: None,
             expectancy: 0.0,
             omega_ratio: Some(0.0),
-            tail_ratio: Some(0.0),
+            tail_ratio: None,
             recovery_factor: Some(0.0),
             ulcer_index: 0.0,
             serenity_ratio: Some(0.0),
@@ -424,10 +426,10 @@ impl PerformanceMetrics {
                 max_idle_secs: 0,
                 total_dividend_income: 0.0,
                 kelly_criterion: Some(0.0),
-                sqn: 0.0,
+                sqn: None,
                 expectancy: 0.0,
                 omega_ratio,
-                tail_ratio: Some(0.0),
+                tail_ratio: None,
                 recovery_factor,
                 ulcer_index,
                 serenity_ratio,
@@ -683,7 +685,7 @@ mod tests {
         );
 
         // SQN with 3 trades
-        assert!(m.sqn.is_finite(), "SQN should be finite");
+        assert!(m.sqn.unwrap().is_finite(), "SQN should be finite");
 
         // Dollar expectancy: win_rate=2/3, avg_win=$100+$200)/2=$150, avg_loss=-$50
         // = (2/3)*150 + (1/3)*(-50) = 100 - 16.67 ≈ 83.33

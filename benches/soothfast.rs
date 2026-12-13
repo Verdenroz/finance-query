@@ -1222,15 +1222,16 @@ fn bt_walk_forward(input: &(BacktestConfig, Vec<Candle>)) {
     group = "backtesting",
     setup = backtest_inputs,
     alloc = 310,
-    covers = "finance_query::backtesting::EnsembleStrategy::build"
+    covers = "finance_query::backtesting::EnsembleStrategy::add"
 )]
 fn bt_ensemble(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
     let strategy = EnsembleStrategy::new("ensemble")
         .add(SmaCrossover::new(10, 20), 2.0)
+        .unwrap()
         .add(RsiReversal::new(14), 1.0)
-        .mode(EnsembleMode::WeightedMajority)
-        .build();
+        .unwrap()
+        .mode(EnsembleMode::WeightedMajority);
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
 }

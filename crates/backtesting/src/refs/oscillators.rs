@@ -266,14 +266,14 @@ mod tests {
         // stochastic_rsi() returns StochasticRsiConfig; .k()/.d() give line refs
         assert_eq!(
             stochastic_rsi(14, 14, 3, 3).k().key(),
-            "stoch_rsi_k_14_14_3_3"
+            "stochastic_rsi_k_14_14_3_3"
         );
         assert_eq!(
             stochastic_rsi(14, 14, 3, 3).d().key(),
-            "stoch_rsi_d_14_14_3_3"
+            "stochastic_rsi_d_14_14_3_3"
         );
-        assert_eq!(awesome_oscillator(5, 34).key(), "ao_5_34");
-        assert_eq!(choppiness_index(14).key(), "chop_14");
+        assert_eq!(awesome_oscillator(5, 34).key(), "awesome_oscillator_5_34");
+        assert_eq!(choppiness_index(14).key(), "choppiness_index_14");
     }
 
     #[test]

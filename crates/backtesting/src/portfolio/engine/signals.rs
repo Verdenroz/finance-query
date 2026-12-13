@@ -2,12 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::error::Result;
 use crate::result::SignalRecord;
 use crate::signal::{Signal, SignalDirection};
 use crate::strategy::{Strategy, StrategyContext};
 
 use super::super::config::PortfolioConfig;
-use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity};
+use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, symbol_state_mut};
 
 /// Evaluate each active strategy on the current bar and dispatch its signal:
 /// exits and scale signals execute against the next bar, entries are returned
@@ -19,7 +20,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
     exited_this_bar: &HashSet<String>,
     timestamp: i64,
     cash: &mut f64,
-) -> Vec<(String, Signal)> {
+) -> Result<Vec<(String, Signal)>> {
     // --- Step 2: Collect strategy signals --------------------------------
     let mut pending_entries: Vec<(String, Signal)> = Vec::new();
 
@@ -32,7 +33,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
         // Scope the mutable borrow to extract candle_idx; `continue` propagates
         // to the enclosing `for` loop even from inside a plain block.
         let candle_idx = {
-            let state = states.get_mut(sym).unwrap();
+            let state = symbol_state_mut(states, sym)?;
             let idx = state.ts_index[&timestamp];
             if idx < state.warmup.saturating_sub(1) {
                 continue;
@@ -45,7 +46,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
         let buying_power = compute_buying_power(*cash, states, timestamp, config.base.max_leverage);
 
         // Re-acquire the mutable borrow for strategy evaluation and signal dispatch
-        let state = states.get_mut(sym).unwrap();
+        let state = symbol_state_mut(states, sym)?;
 
         let ctx = StrategyContext {
             candles: &state.candles[..=candle_idx],
@@ -57,11 +58,11 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             indicator_index: None,
         };
 
-        let signal = state.strategy.on_candle(&ctx);
-
-        if signal.is_hold() {
+        let outcome = state.strategy.on_candle(&ctx);
+        if outcome.as_ref().is_ok_and(Signal::is_hold) {
             continue;
         }
+        let signal = outcome?;
         if signal.strength.value() < config.base.min_signal_strength {
             state.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
@@ -138,12 +139,11 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             SignalDirection::ScaleIn => {
                 let fraction = signal.scale_fraction.unwrap_or(0.0).clamp(0.0, 1.0);
                 let executed = fraction > 0.0
-                    && state.position.is_some()
                     && state
-                        .candles
-                        .get(candle_idx + 1)
-                        .is_some_and(|fill_candle| {
-                            let pos = state.position.as_mut().unwrap();
+                        .position
+                        .as_mut()
+                        .zip(state.candles.get(candle_idx + 1))
+                        .is_some_and(|(pos, fill_candle)| {
                             let is_long = pos.is_long();
                             let fill_price = config.base.apply_entry_spread(
                                 config.base.apply_entry_slippage(fill_candle.open, is_long),
@@ -183,19 +183,18 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             }
             SignalDirection::ScaleOut => {
                 let fraction = signal.scale_fraction.unwrap_or(0.0).clamp(0.0, 1.0);
-                let executed = fraction > 0.0 && {
-                    // Extract position metadata before any mutable borrow.
-                    let pos_meta = state.position.as_ref().map(|p| (p.is_long(), p.quantity));
-                    match (state.candles.get(candle_idx + 1), pos_meta) {
-                        (Some(fill_candle), Some((is_long, qty_full))) => {
+                let executed = match (fraction > 0.0, state.candles.get(candle_idx + 1)) {
+                    (true, Some(fill_candle)) => match state.position.take() {
+                        Some(mut pos) => {
+                            let is_long = pos.is_long();
                             let exit_price = config.base.apply_exit_spread(
                                 config.base.apply_exit_slippage(fill_candle.open, is_long),
                                 is_long,
                             );
                             let qty_to_close = if fraction >= 1.0 {
-                                qty_full
+                                pos.quantity
                             } else {
-                                qty_full * fraction
+                                pos.quantity * fraction
                             };
                             let commission =
                                 config.base.calculate_commission(qty_to_close, exit_price);
@@ -203,7 +202,6 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
                                 .base
                                 .calculate_transaction_tax(exit_price * qty_to_close, !is_long);
                             let trade = if fraction >= 1.0 {
-                                let pos = state.position.take().unwrap();
                                 state.hwm = None;
                                 state.extremes = None;
                                 pos.close_with_tax(
@@ -214,14 +212,16 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
                                     signal.clone(),
                                 )
                             } else {
-                                state.position.as_mut().unwrap().partial_close(
+                                let trade = pos.close_fraction(
                                     fraction,
                                     fill_candle.timestamp,
                                     exit_price,
                                     commission,
                                     exit_tax,
                                     signal.clone(),
-                                )
+                                );
+                                state.position = Some(pos);
+                                trade
                             };
                             if trade.is_long() {
                                 *cash +=
@@ -234,8 +234,9 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
                             state.trades.push(trade);
                             true
                         }
-                        _ => false,
-                    }
+                        None => false,
+                    },
+                    _ => false,
                 };
                 state.signals.push(SignalRecord {
                     timestamp: signal.timestamp,
@@ -251,5 +252,5 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
         }
     }
 
-    pending_entries
+    Ok(pending_entries)
 }

@@ -26,9 +26,9 @@ pub struct MacdResult {
 /// # Arguments
 ///
 /// * `data` - Price data (typically close prices)
-/// * `fast_period` - Fast EMA period (typically 12)
-/// * `slow_period` - Slow EMA period (typically 26)
-/// * `signal_period` - Signal line EMA period (typically 9)
+/// * `fast` - Fast EMA period (typically 12)
+/// * `slow` - Slow EMA period (typically 26)
+/// * `signal` - Signal line EMA period (typically 9)
 ///
 /// # Formula
 ///
@@ -48,25 +48,20 @@ pub struct MacdResult {
 /// assert_eq!(result.signal.len(), prices.len());
 /// assert_eq!(result.histogram.len(), prices.len());
 /// ```
-pub fn macd(
-    data: &[f64],
-    fast_period: usize,
-    slow_period: usize,
-    signal_period: usize,
-) -> Result<MacdResult> {
-    if fast_period == 0 || slow_period == 0 || signal_period == 0 {
+pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<MacdResult> {
+    if fast == 0 || slow == 0 || signal == 0 {
         return Err(IndicatorError::InvalidPeriod(
             "All periods must be greater than 0".to_string(),
         ));
     }
 
-    if fast_period >= slow_period {
+    if fast >= slow {
         return Err(IndicatorError::InvalidPeriod(
             "Fast period must be less than slow period".to_string(),
         ));
     }
 
-    let min_data_points = slow_period + signal_period;
+    let min_data_points = slow + signal;
     if data.len() < min_data_points {
         return Err(IndicatorError::InsufficientData {
             need: min_data_points,
@@ -75,12 +70,12 @@ pub fn macd(
     }
 
     // Compute EMAs using raw variant (no Option/None padding)
-    let fast_raw = ema_raw(data, fast_period); // len = N - (fast_period-1)
-    let slow_raw = ema_raw(data, slow_period); // len = N - (slow_period-1)
+    let fast_raw = ema_raw(data, fast); // len = N - (fast-1)
+    let slow_raw = ema_raw(data, slow); // len = N - (slow-1)
 
-    // MACD line: fast - slow, valid from original index slow_period - 1
-    // fast_raw[k + (slow_period - fast_period)] aligns with slow_raw[k]
-    let shift = slow_period - fast_period;
+    // MACD line: fast - slow, valid from original index slow - 1
+    // fast_raw[k + (slow - fast)] aligns with slow_raw[k]
+    let shift = slow - fast;
     let macd_values: Vec<f64> = slow_raw
         .iter()
         .enumerate()
@@ -88,11 +83,11 @@ pub fn macd(
         .collect();
 
     // Signal line: EMA of MACD values
-    let signal_raw = ema_raw(&macd_values, signal_period);
+    let signal_raw = ema_raw(&macd_values, signal);
 
     // Build full-length output vectors
-    let macd_start = slow_period - 1;
-    let signal_start = macd_start + signal_period - 1;
+    let macd_start = slow - 1;
+    let signal_start = macd_start + signal - 1;
     let n = data.len();
 
     let mut macd_line = vec![None; n];

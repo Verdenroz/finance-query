@@ -186,8 +186,10 @@ impl Tickers {
         let (charts, dividends_map) =
             tokio::join!(self.charts(interval, range), self.dividends(range));
         let charts = charts.map_err(backtesting::BacktestError::chart)?;
-        // Treat errors as "no dividends" — dividend processing is best-effort
-        let dividends_map = dividends_map.map(|b| b.dividends).unwrap_or_default();
+        let (dividends_map, dividend_error) = match dividends_map {
+            Ok(batch) => (batch.dividends, None),
+            Err(error) => (Default::default(), Some(error)),
+        };
 
         // Assemble SymbolData slices — skip symbols with no chart data
         let symbol_data: Vec<SymbolData> = self
@@ -202,7 +204,15 @@ impl Tickers {
             .collect();
 
         let engine = PortfolioEngine::new(config);
-        engine.run(&symbol_data, factory)
+        let mut result = engine.run(&symbol_data, factory)?;
+        if let Some(error) = dividend_error {
+            for symbol in result.symbols.values_mut() {
+                symbol.diagnostics.push(format!(
+                    "dividend fetch failed, dividend income omitted: {error}"
+                ));
+            }
+        }
+        Ok(result)
     }
 }
 

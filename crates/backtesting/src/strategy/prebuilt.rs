@@ -29,6 +29,7 @@
 use finance_query_types::indicators::Indicator;
 
 use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
+use crate::error::Result;
 use crate::signal::SignalStrength;
 
 // ── Per-key pointer cache ─────────────────────────────────────────────────────
@@ -84,9 +85,9 @@ impl IndicatorSlot {
 #[derive(Debug, Clone)]
 pub struct SmaCrossover {
     /// Fast SMA period
-    pub fast_period: usize,
+    fast: usize,
     /// Slow SMA period
-    pub slow_period: usize,
+    slow: usize,
     fast_key: String,
     slow_key: String,
     fast_slot: IndicatorSlot,
@@ -95,15 +96,25 @@ pub struct SmaCrossover {
 
 impl SmaCrossover {
     /// Create a new SMA crossover strategy
-    pub fn new(fast_period: usize, slow_period: usize) -> Self {
+    pub fn new(fast: usize, slow: usize) -> Self {
         Self {
-            fast_period,
-            slow_period,
-            fast_key: Indicator::sma(fast_period).key(0).unwrap_or_default(),
-            slow_key: Indicator::sma(slow_period).key(0).unwrap_or_default(),
+            fast,
+            slow,
+            fast_key: Indicator::sma(fast).key(0).unwrap_or_default(),
+            slow_key: Indicator::sma(slow).key(0).unwrap_or_default(),
             fast_slot: IndicatorSlot::default(),
             slow_slot: IndicatorSlot::default(),
         }
+    }
+
+    /// Fast SMA period
+    pub fn fast(&self) -> usize {
+        self.fast
+    }
+
+    /// Slow SMA period
+    pub fn slow(&self) -> usize {
+        self.slow
     }
 }
 
@@ -119,30 +130,28 @@ impl Strategy for SmaCrossover {
     }
 
     fn required_indicators(&self) -> Vec<Indicator> {
-        vec![
-            Indicator::sma(self.fast_period),
-            Indicator::sma(self.slow_period),
-        ]
+        vec![Indicator::sma(self.fast), Indicator::sma(self.slow)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.fast_key) {
             self.fast_slot.set(v);
         }
         if let Some(v) = indicators.get(&self.slow_key) {
             self.slow_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
-        self.slow_period.max(self.fast_period) + 1
+        self.slow.max(self.fast) + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let i = ctx.index;
         if i == 0 {
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
 
         // Use cached pointer (0 HashMap lookups); fall back to map lookup if
@@ -154,7 +163,7 @@ impl Strategy for SmaCrossover {
         let slow_vals = unsafe { self.slow_slot.get() }
             .or_else(|| ctx.indicators.get(&self.slow_key).map(Vec::as_slice));
         let (Some(fast_vals), Some(slow_vals)) = (fast_vals, slow_vals) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
@@ -164,34 +173,33 @@ impl Strategy for SmaCrossover {
             get(fast_vals, i - 1),
             get(slow_vals, i - 1),
         ) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         // Bullish crossover: fast crosses above slow
         if fp <= sp && fn_ > sn {
             if ctx.is_short() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("SMA bullish crossover - close short");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("SMA bullish crossover - close short"));
             }
             if !ctx.has_position() {
-                return Signal::long(candle.timestamp, candle.close)
-                    .with_reason("SMA bullish crossover");
+                return Ok(Signal::long(candle.timestamp, candle.close)
+                    .with_reason("SMA bullish crossover"));
             }
         }
 
         // Bearish crossover: fast crosses below slow
         if fp >= sp && fn_ < sn {
             if ctx.is_long() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("SMA bearish crossover - close long");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("SMA bearish crossover - close long"));
             }
             if !ctx.has_position() {
-                return Signal::short(candle.timestamp, candle.close)
-                    .with_reason("SMA bearish crossover");
+                return Ok(Signal::short(candle.timestamp, candle.close)
+                    .with_reason("SMA bearish crossover"));
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -204,11 +212,11 @@ impl Strategy for SmaCrossover {
 #[derive(Debug, Clone)]
 pub struct RsiReversal {
     /// RSI period
-    pub period: usize,
+    period: usize,
     /// Oversold threshold (default 30)
-    pub oversold: f64,
+    oversold: f64,
     /// Overbought threshold (default 70)
-    pub overbought: f64,
+    overbought: f64,
     rsi_key: String,
     rsi_slot: IndicatorSlot,
 }
@@ -231,6 +239,21 @@ impl RsiReversal {
         self.overbought = overbought;
         self
     }
+
+    /// RSI period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Oversold threshold
+    pub fn oversold(&self) -> f64 {
+        self.oversold
+    }
+
+    /// Overbought threshold
+    pub fn overbought(&self) -> f64 {
+        self.overbought
+    }
 }
 
 impl Default for RsiReversal {
@@ -248,17 +271,18 @@ impl Strategy for RsiReversal {
         vec![Indicator::rsi(self.period)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.rsi_key) {
             self.rsi_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
         self.period + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let i = ctx.index;
 
@@ -266,11 +290,11 @@ impl Strategy for RsiReversal {
         let rsi_vals = unsafe { self.rsi_slot.get() }
             .or_else(|| ctx.indicators.get(&self.rsi_key).map(Vec::as_slice));
         let Some(rsi_vals) = rsi_vals else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
         let get = |idx: usize| rsi_vals.get(idx).and_then(|&v| v);
         let Some(rsi_val) = get(i) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
         let rsi_prev = if i > 0 { get(i - 1) } else { None };
 
@@ -289,17 +313,17 @@ impl Strategy for RsiReversal {
                 SignalStrength::weak()
             };
             if ctx.is_short() {
-                return Signal::exit(candle.timestamp, candle.close)
+                return Ok(Signal::exit(candle.timestamp, candle.close)
                     .with_strength(strength)
                     .with_reason(format!(
                         "RSI crossed above {:.0} - close short",
                         self.oversold
-                    ));
+                    )));
             }
             if !ctx.has_position() {
-                return Signal::long(candle.timestamp, candle.close)
+                return Ok(Signal::long(candle.timestamp, candle.close)
                     .with_strength(strength)
-                    .with_reason(format!("RSI crossed above {:.0}", self.oversold));
+                    .with_reason(format!("RSI crossed above {:.0}", self.oversold)));
             }
         }
 
@@ -316,21 +340,20 @@ impl Strategy for RsiReversal {
                 SignalStrength::weak()
             };
             if ctx.is_long() {
-                return Signal::exit(candle.timestamp, candle.close)
+                return Ok(Signal::exit(candle.timestamp, candle.close)
                     .with_strength(strength)
                     .with_reason(format!(
                         "RSI crossed below {:.0} - close long",
                         self.overbought
-                    ));
+                    )));
             }
             if !ctx.has_position() {
-                return Signal::short(candle.timestamp, candle.close)
+                return Ok(Signal::short(candle.timestamp, candle.close)
                     .with_strength(strength)
-                    .with_reason(format!("RSI crossed below {:.0}", self.overbought));
+                    .with_reason(format!("RSI crossed below {:.0}", self.overbought)));
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -343,11 +366,11 @@ impl Strategy for RsiReversal {
 #[derive(Debug, Clone)]
 pub struct MacdSignal {
     /// Fast EMA period
-    pub fast: usize,
+    fast: usize,
     /// Slow EMA period
-    pub slow: usize,
+    slow: usize,
     /// Signal line period
-    pub signal: usize,
+    signal: usize,
     line_key: String,
     sig_key: String,
     line_slot: IndicatorSlot,
@@ -368,6 +391,21 @@ impl MacdSignal {
             sig_slot: IndicatorSlot::default(),
         }
     }
+
+    /// Fast EMA period
+    pub fn fast(&self) -> usize {
+        self.fast
+    }
+
+    /// Slow EMA period
+    pub fn slow(&self) -> usize {
+        self.slow
+    }
+
+    /// Signal line period
+    pub fn signal(&self) -> usize {
+        self.signal
+    }
 }
 
 impl Default for MacdSignal {
@@ -385,24 +423,25 @@ impl Strategy for MacdSignal {
         vec![Indicator::macd(self.fast, self.slow, self.signal)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.line_key) {
             self.line_slot.set(v);
         }
         if let Some(v) = indicators.get(&self.sig_key) {
             self.sig_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
         self.slow + self.signal
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let i = ctx.index;
         if i == 0 {
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
 
         // SAFETY: see SmaCrossover::on_candle.
@@ -411,7 +450,7 @@ impl Strategy for MacdSignal {
         let sig_vals = unsafe { self.sig_slot.get() }
             .or_else(|| ctx.indicators.get(&self.sig_key).map(Vec::as_slice));
         let (Some(line_vals), Some(sig_vals)) = (line_vals, sig_vals) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
@@ -421,35 +460,34 @@ impl Strategy for MacdSignal {
             get(line_vals, i - 1),
             get(sig_vals, i - 1),
         ) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         // MACD line and signal line are stored separately by the engine
         // Bullish crossover
         if lp <= sp && ln > sn {
             if ctx.is_short() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("MACD bullish crossover - close short");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("MACD bullish crossover - close short"));
             }
             if !ctx.has_position() {
-                return Signal::long(candle.timestamp, candle.close)
-                    .with_reason("MACD bullish crossover");
+                return Ok(Signal::long(candle.timestamp, candle.close)
+                    .with_reason("MACD bullish crossover"));
             }
         }
 
         // Bearish crossover
         if lp >= sp && ln < sn {
             if ctx.is_long() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("MACD bearish crossover - close long");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("MACD bearish crossover - close long"));
             }
             if !ctx.has_position() {
-                return Signal::short(candle.timestamp, candle.close)
-                    .with_reason("MACD bearish crossover");
+                return Ok(Signal::short(candle.timestamp, candle.close)
+                    .with_reason("MACD bearish crossover"));
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -470,11 +508,11 @@ impl Strategy for MacdSignal {
 #[derive(Debug, Clone)]
 pub struct BollingerMeanReversion {
     /// SMA period for middle band
-    pub period: usize,
+    period: usize,
     /// Standard deviation multiplier
-    pub std_dev: f64,
+    std_dev: f64,
     /// Exit at middle band (true) or upper/lower band (false)
-    pub exit_at_middle: bool,
+    exit_at_middle: bool,
     lower_key: String,
     middle_key: String,
     upper_key: String,
@@ -505,6 +543,21 @@ impl BollingerMeanReversion {
         self.exit_at_middle = at_middle;
         self
     }
+
+    /// SMA period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Standard deviation multiplier
+    pub fn std_dev(&self) -> f64 {
+        self.std_dev
+    }
+
+    /// Whether the exit triggers at the middle band
+    pub fn exits_at_middle(&self) -> bool {
+        self.exit_at_middle
+    }
 }
 
 impl Default for BollingerMeanReversion {
@@ -522,7 +575,7 @@ impl Strategy for BollingerMeanReversion {
         vec![Indicator::bollinger_bands(self.period, self.std_dev)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.lower_key) {
             self.lower_slot.set(v);
         }
@@ -532,13 +585,14 @@ impl Strategy for BollingerMeanReversion {
         if let Some(v) = indicators.get(&self.upper_key) {
             self.upper_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
         self.period
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let close = candle.close;
         let i = ctx.index;
@@ -553,20 +607,21 @@ impl Strategy for BollingerMeanReversion {
         let (Some(lower_vals), Some(middle_vals), Some(upper_vals)) =
             (lower_vals, middle_vals, upper_vals)
         else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(lower_val), Some(middle_val), Some(upper_val)) =
             (get(lower_vals, i), get(middle_vals, i), get(upper_vals, i))
         else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         // Long entry: price at or below lower band
         if close <= lower_val && !ctx.has_position() {
-            return Signal::long(candle.timestamp, close)
-                .with_reason("Price at lower Bollinger Band");
+            return Ok(
+                Signal::long(candle.timestamp, close).with_reason("Price at lower Bollinger Band")
+            );
         }
 
         // Long exit
@@ -577,21 +632,22 @@ impl Strategy for BollingerMeanReversion {
                 upper_val
             };
             if close >= exit_level {
-                return Signal::exit(candle.timestamp, close).with_reason(format!(
+                return Ok(Signal::exit(candle.timestamp, close).with_reason(format!(
                     "Price reached {} Bollinger Band",
                     if self.exit_at_middle {
                         "middle"
                     } else {
                         "upper"
                     }
-                ));
+                )));
             }
         }
 
         // Short entry: price at or above upper band
         if close >= upper_val && !ctx.has_position() {
-            return Signal::short(candle.timestamp, close)
-                .with_reason("Price at upper Bollinger Band");
+            return Ok(
+                Signal::short(candle.timestamp, close).with_reason("Price at upper Bollinger Band")
+            );
         }
 
         // Short exit
@@ -602,18 +658,17 @@ impl Strategy for BollingerMeanReversion {
                 lower_val
             };
             if close <= exit_level {
-                return Signal::exit(candle.timestamp, close).with_reason(format!(
+                return Ok(Signal::exit(candle.timestamp, close).with_reason(format!(
                     "Price reached {} Bollinger Band",
                     if self.exit_at_middle {
                         "middle"
                     } else {
                         "lower"
                     }
-                ));
+                )));
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -625,9 +680,9 @@ impl Strategy for BollingerMeanReversion {
 #[derive(Debug, Clone)]
 pub struct SupertrendFollow {
     /// ATR period
-    pub period: usize,
+    period: usize,
     /// ATR multiplier
-    pub multiplier: f64,
+    multiplier: f64,
     uptrend_key: String,
     uptrend_slot: IndicatorSlot,
 }
@@ -643,6 +698,16 @@ impl SupertrendFollow {
                 .unwrap_or_default(),
             uptrend_slot: IndicatorSlot::default(),
         }
+    }
+
+    /// ATR period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// ATR multiplier
+    pub fn multiplier(&self) -> f64 {
+        self.multiplier
     }
 }
 
@@ -661,17 +726,18 @@ impl Strategy for SupertrendFollow {
         vec![Indicator::supertrend(self.period, self.multiplier)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.uptrend_key) {
             self.uptrend_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
         self.period + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let i = ctx.index;
 
@@ -679,11 +745,11 @@ impl Strategy for SupertrendFollow {
         let vals = unsafe { self.uptrend_slot.get() }
             .or_else(|| ctx.indicators.get(&self.uptrend_key).map(Vec::as_slice));
         let Some(vals) = vals else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
         let get = |idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(now), Some(prev)) = (get(i), if i > 0 { get(i - 1) } else { None }) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let is_uptrend = now > 0.5;
@@ -692,28 +758,27 @@ impl Strategy for SupertrendFollow {
         // Trend changed to bullish
         if is_uptrend && !was_uptrend {
             if ctx.is_short() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("SuperTrend turned bullish - close short");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("SuperTrend turned bullish - close short"));
             }
             if !ctx.has_position() {
-                return Signal::long(candle.timestamp, candle.close)
-                    .with_reason("SuperTrend turned bullish");
+                return Ok(Signal::long(candle.timestamp, candle.close)
+                    .with_reason("SuperTrend turned bullish"));
             }
         }
 
         // Trend changed to bearish
         if !is_uptrend && was_uptrend {
             if ctx.is_long() {
-                return Signal::exit(candle.timestamp, candle.close)
-                    .with_reason("SuperTrend turned bearish - close long");
+                return Ok(Signal::exit(candle.timestamp, candle.close)
+                    .with_reason("SuperTrend turned bearish - close long"));
             }
             if !ctx.has_position() {
-                return Signal::short(candle.timestamp, candle.close)
-                    .with_reason("SuperTrend turned bearish");
+                return Ok(Signal::short(candle.timestamp, candle.close)
+                    .with_reason("SuperTrend turned bearish"));
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -726,9 +791,9 @@ impl Strategy for SupertrendFollow {
 #[derive(Debug, Clone)]
 pub struct DonchianBreakout {
     /// Channel period
-    pub period: usize,
+    period: usize,
     /// Use middle channel for exit (true) or opposite channel (false)
-    pub exit_at_middle: bool,
+    exit_at_middle: bool,
     upper_key: String,
     middle_key: String,
     lower_key: String,
@@ -758,6 +823,16 @@ impl DonchianBreakout {
         self.exit_at_middle = at_middle;
         self
     }
+
+    /// Channel lookback period
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
+    /// Whether the exit triggers at the middle band
+    pub fn exits_at_middle(&self) -> bool {
+        self.exit_at_middle
+    }
 }
 
 impl Default for DonchianBreakout {
@@ -775,7 +850,7 @@ impl Strategy for DonchianBreakout {
         vec![Indicator::donchian_channels(self.period)]
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         if let Some(v) = indicators.get(&self.upper_key) {
             self.upper_slot.set(v);
         }
@@ -785,13 +860,14 @@ impl Strategy for DonchianBreakout {
         if let Some(v) = indicators.get(&self.lower_key) {
             self.lower_slot.set(v);
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
         self.period
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
         let close = candle.close;
         let i = ctx.index;
@@ -806,13 +882,13 @@ impl Strategy for DonchianBreakout {
         let (Some(upper_vals), Some(middle_vals), Some(lower_vals)) =
             (upper_vals, middle_vals, lower_vals)
         else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
         let get = |vals: &[Option<f64>], idx: usize| vals.get(idx).and_then(|&v| v);
         let (Some(_upper_val), Some(middle_val), Some(_lower_val)) =
             (get(upper_vals, i), get(middle_vals, i), get(lower_vals, i))
         else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
         let prev_upper = if i > 0 { get(upper_vals, i - 1) } else { None };
         let prev_lower = if i > 0 { get(lower_vals, i - 1) } else { None };
@@ -828,12 +904,12 @@ impl Strategy for DonchianBreakout {
             && close > prev_up
         {
             if ctx.is_short() {
-                return Signal::exit(candle.timestamp, close)
-                    .with_reason("Donchian upper channel breakout - close short");
+                return Ok(Signal::exit(candle.timestamp, close)
+                    .with_reason("Donchian upper channel breakout - close short"));
             }
             if !ctx.has_position() {
-                return Signal::long(candle.timestamp, close)
-                    .with_reason("Donchian upper channel breakout");
+                return Ok(Signal::long(candle.timestamp, close)
+                    .with_reason("Donchian upper channel breakout"));
             }
         }
 
@@ -843,28 +919,27 @@ impl Strategy for DonchianBreakout {
             && close < prev_low
         {
             if ctx.is_long() {
-                return Signal::exit(candle.timestamp, close)
-                    .with_reason("Donchian lower channel breakdown - close long");
+                return Ok(Signal::exit(candle.timestamp, close)
+                    .with_reason("Donchian lower channel breakdown - close long"));
             }
             if !ctx.has_position() {
-                return Signal::short(candle.timestamp, close)
-                    .with_reason("Donchian lower channel breakdown");
+                return Ok(Signal::short(candle.timestamp, close)
+                    .with_reason("Donchian lower channel breakdown"));
             }
         }
 
         // Exit long at middle
         if ctx.is_long() && self.exit_at_middle && close <= middle_val {
-            return Signal::exit(candle.timestamp, close)
-                .with_reason("Price reached Donchian middle channel");
+            return Ok(Signal::exit(candle.timestamp, close)
+                .with_reason("Price reached Donchian middle channel"));
         }
 
         // Exit short at middle
         if ctx.is_short() && self.exit_at_middle && close >= middle_val {
-            return Signal::exit(candle.timestamp, close)
-                .with_reason("Price reached Donchian middle channel");
+            return Ok(Signal::exit(candle.timestamp, close)
+                .with_reason("Price reached Donchian middle channel"));
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -873,7 +948,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
@@ -882,15 +957,15 @@ mod tests {
     #[test]
     fn test_sma_crossover_default() {
         let s = SmaCrossover::default();
-        assert_eq!(s.fast_period, 10);
-        assert_eq!(s.slow_period, 20);
+        assert_eq!(s.fast(), 10);
+        assert_eq!(s.slow(), 20);
     }
 
     #[test]
     fn test_sma_crossover_custom() {
         let s = SmaCrossover::new(5, 15);
-        assert_eq!(s.fast_period, 5);
-        assert_eq!(s.slow_period, 15);
+        assert_eq!(s.fast(), 5);
+        assert_eq!(s.slow(), 15);
     }
 
     #[test]
@@ -971,7 +1046,7 @@ mod tests {
 
         let strategy = SmaCrossover::new(5, 10);
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("sma_5".to_string(), vec![Some(10.0), Some(11.0)]);
         indicators.insert("sma_10".to_string(), vec![Some(10.0), Some(10.0)]);
 
@@ -986,7 +1061,7 @@ mod tests {
         };
 
         // fast was exactly equal to slow (10 == 10), now above (11 > 10)
-        let signal = strategy.on_candle(&ctx);
+        let signal = strategy.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
     }
 
@@ -995,16 +1070,19 @@ mod tests {
         let strategy = DonchianBreakout::new(3).exit_at_middle(false);
 
         let candles = vec![make_candle(1, 100.0), make_candle(2, 115.0)];
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert(
-            "donchian_upper_3".to_string(),
+            "donchian_channels_upper_3".to_string(),
             vec![Some(110.0), Some(112.0)],
         );
         indicators.insert(
-            "donchian_middle_3".to_string(),
+            "donchian_channels_middle_3".to_string(),
             vec![Some(100.0), Some(101.0)],
         );
-        indicators.insert("donchian_lower_3".to_string(), vec![Some(90.0), Some(91.0)]);
+        indicators.insert(
+            "donchian_channels_lower_3".to_string(),
+            vec![Some(90.0), Some(91.0)],
+        );
 
         let position = Position::new(
             PositionSide::Short,
@@ -1025,7 +1103,7 @@ mod tests {
             indicator_index: None,
         };
 
-        let signal = strategy.on_candle(&ctx);
+        let signal = strategy.on_candle(&ctx).unwrap();
         assert!(signal.is_exit());
     }
 
@@ -1035,7 +1113,7 @@ mod tests {
 
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
 
-        let mut deep_indicators = HashMap::new();
+        let mut deep_indicators = SeriesMap::default();
         deep_indicators.insert("rsi_14".to_string(), vec![Some(15.0), Some(31.0)]);
         let deep_ctx = StrategyContext {
             candles: &candles,
@@ -1046,10 +1124,10 @@ mod tests {
             extremes: None,
             indicator_index: None,
         };
-        let deep_signal = strategy.on_candle(&deep_ctx);
+        let deep_signal = strategy.on_candle(&deep_ctx).unwrap();
         assert_eq!(deep_signal.strength, SignalStrength::strong());
 
-        let mut shallow_indicators = HashMap::new();
+        let mut shallow_indicators = SeriesMap::default();
         shallow_indicators.insert("rsi_14".to_string(), vec![Some(28.0), Some(31.0)]);
         let shallow_ctx = StrategyContext {
             candles: &candles,
@@ -1060,7 +1138,7 @@ mod tests {
             extremes: None,
             indicator_index: None,
         };
-        let shallow_signal = strategy.on_candle(&shallow_ctx);
+        let shallow_signal = strategy.on_candle(&shallow_ctx).unwrap();
         assert_eq!(shallow_signal.strength, SignalStrength::weak());
     }
 }

@@ -99,7 +99,7 @@ impl PortfolioEngine {
             }
             let strategy_name = strategy.name().to_string();
             let indicators = precompute(&data.candles, &strategy)?;
-            strategy.setup(IndicatorSeries::new(&indicators));
+            strategy.setup(IndicatorSeries::new(&indicators))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles
@@ -196,7 +196,9 @@ impl PortfolioEngine {
                     if gross_total > 0.0 {
                         cash -= interest;
                         for (sym, gross) in grosses {
-                            if let Some(pos) = states.get_mut(&sym).unwrap().position.as_mut() {
+                            if let Some(pos) =
+                                symbol_state_mut(&mut states, &sym)?.position.as_mut()
+                            {
                                 pos.accrue_financing_cost(interest * gross / gross_total);
                             }
                         }
@@ -208,7 +210,7 @@ impl PortfolioEngine {
             let mut auto_exits: Vec<(String, Signal)> = Vec::new();
 
             for &sym in &active_symbols {
-                let state = states.get_mut(sym).unwrap();
+                let state = symbol_state_mut(&mut states, sym)?;
                 let candle_idx = state.ts_index[&timestamp];
                 let close = state.candles[candle_idx].close;
 
@@ -265,7 +267,7 @@ impl PortfolioEngine {
             // fill price embedded in the signal (stop/TP level with gap guard).
             let mut exited_this_bar: HashSet<String> = HashSet::new();
             for (sym, exit_signal) in auto_exits {
-                let state = states.get_mut(&sym).unwrap();
+                let state = symbol_state_mut(&mut states, &sym)?;
                 let fill_price = exit_signal.price;
                 if execute_forced_exit(
                     &self.config.base,
@@ -319,7 +321,7 @@ impl PortfolioEngine {
                     };
                     let exit_signal = Signal::exit(timestamp, close)
                         .with_reason("Margin call: equity below maintenance margin requirement");
-                    let state = states.get_mut(&sym).unwrap();
+                    let state = symbol_state_mut(&mut states, &sym)?;
                     execute_forced_exit(
                         &self.config.base,
                         state,
@@ -340,7 +342,7 @@ impl PortfolioEngine {
                 &exited_this_bar,
                 timestamp,
                 &mut cash,
-            );
+            )?;
 
             // --- Step 3: Open entry positions (highest strength first) ----------
             open_pending_entries(
@@ -352,7 +354,7 @@ impl PortfolioEngine {
                 initial_capital,
                 n_symbols,
                 &mut cash,
-            );
+            )?;
 
             // --- Step 4: Record portfolio equity and allocation snapshot --------
             let portfolio_equity = compute_portfolio_equity(cash, &states, timestamp);
@@ -374,7 +376,7 @@ impl PortfolioEngine {
 
             // Record per-symbol equity curves for symbols active this bar
             for &sym in &active_symbols {
-                let state = states.get_mut(sym).unwrap();
+                let state = symbol_state_mut(&mut states, sym)?;
                 let candle_idx = state.ts_index[&timestamp];
                 let close = state.candles[candle_idx].close;
                 let unrealized = state
@@ -429,7 +431,9 @@ impl PortfolioEngine {
         if self.config.base.close_at_end {
             for state in states.values_mut() {
                 if let Some(pos) = state.position.take() {
-                    let last_candle = state.candles.last().unwrap();
+                    let last_candle = state.candles.last().ok_or_else(|| {
+                        BacktestError::position("open position on a symbol without candles")
+                    })?;
                     let exit_price_slipped = self
                         .config
                         .base
@@ -515,7 +519,7 @@ use self::entries::open_pending_entries;
 use self::exits::execute_forced_exit;
 use self::report::{build_portfolio_result, sync_terminal_equity_point};
 use self::signals::dispatch_bar_signals;
-use self::state::{SymbolState, close_at_or_before, compute_portfolio_equity};
+use self::state::{SymbolState, close_at_or_before, compute_portfolio_equity, symbol_state_mut};
 use crate::engine::check_sl_tp;
 
 #[cfg(test)]

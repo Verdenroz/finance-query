@@ -5,6 +5,9 @@ use std::collections::HashMap;
 use super::{Indicator, Result};
 use crate::Candle;
 
+#[doc(hidden)]
+pub type SeriesMap = HashMap<String, Vec<Option<f64>>, rustc_hash::FxBuildHasher>;
+
 /// A user-defined indicator.
 ///
 /// Compute it on a chart with `Chart::custom`, or hand it to the backtesting
@@ -69,13 +72,24 @@ impl CustomIndicator for Box<dyn CustomIndicator> {
 #[non_exhaustive]
 pub struct IndicatorInput<'a> {
     candles: &'a [Candle],
-    series: &'a HashMap<String, Vec<Option<f64>>>,
+    series: Option<&'a SeriesMap>,
 }
 
 impl<'a> IndicatorInput<'a> {
-    /// Build an input from candles and the series already computed for them.
-    pub fn new(candles: &'a [Candle], series: &'a HashMap<String, Vec<Option<f64>>>) -> Self {
-        Self { candles, series }
+    /// Build an input from candles, with no computed series.
+    pub fn new(candles: &'a [Candle]) -> Self {
+        Self {
+            candles,
+            series: None,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn __with_series(candles: &'a [Candle], series: &'a SeriesMap) -> Self {
+        Self {
+            candles,
+            series: Some(series),
+        }
     }
 
     /// The candle history the indicator runs over.
@@ -86,7 +100,7 @@ impl<'a> IndicatorInput<'a> {
     /// A series computed before this one, by key. Always `None` outside a
     /// backtest.
     pub fn series(&self, key: &str) -> Option<&'a [Option<f64>]> {
-        self.series.get(key).map(Vec::as_slice)
+        self.series?.get(key).map(Vec::as_slice)
     }
 }
 

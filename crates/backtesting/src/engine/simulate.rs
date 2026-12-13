@@ -38,7 +38,7 @@ impl BacktestEngine {
 
         // Let the strategy cache direct pointers into the indicator map, eliminating
         // per-bar HashMap lookups in on_candle.
-        strategy.setup(IndicatorSeries::new(&indicators));
+        strategy.setup(IndicatorSeries::new(&indicators))?;
 
         let sizing_series = self.compute_sizing_series(candles);
 
@@ -323,13 +323,13 @@ impl BacktestEngine {
                 indicator_index: None,
             };
 
-            // Get strategy signal
-            let signal = strategy.on_candle(&ctx);
-
-            // Skip hold signals
-            if signal.is_hold() {
+            // Holds are skipped by reference: moving the Signal out of the Result
+            // on every bar costs a 216-byte copy.
+            let outcome = strategy.on_candle(&ctx);
+            if outcome.as_ref().is_ok_and(Signal::is_hold) {
                 continue;
             }
+            let signal = outcome?;
 
             // Check signal strength threshold
             if signal.strength.value() < self.config.min_signal_strength {
@@ -392,7 +392,7 @@ impl BacktestEngine {
                     extremes: None,
                     indicator_index: None,
                 };
-                let follow = strategy.on_candle(&ctx2);
+                let follow = strategy.on_candle(&ctx2)?;
                 if !follow.is_hold() && follow.strength.value() >= self.config.min_signal_strength {
                     let follow_executed = self.dispatch_entry_signal(
                         &follow,
@@ -433,10 +433,8 @@ impl BacktestEngine {
         // Close any open position at end if configured
         if self.config.close_at_end
             && let Some(pos) = position.take()
+            && let Some(last_candle) = candles.last()
         {
-            let last_candle = candles
-                .last()
-                .expect("candles non-empty: position open implies loop ran");
             let exit_price_slipped = self
                 .config
                 .apply_exit_slippage(last_candle.close, pos.is_long());
@@ -471,15 +469,11 @@ impl BacktestEngine {
         }
 
         // Final equity
-        let final_equity = if let Some(ref pos) = position {
-            cash + pos.current_value(
-                candles
-                    .last()
-                    .expect("candles non-empty: position open implies loop ran")
-                    .close,
-            ) + pos.unreinvested_dividends
-        } else {
-            cash
+        let final_equity = match (&position, candles.last()) {
+            (Some(pos), Some(last_candle)) => {
+                cash + pos.current_value(last_candle.close) + pos.unreinvested_dividends
+            }
+            _ => cash,
         };
 
         if let Some(last_candle) = candles.last() {

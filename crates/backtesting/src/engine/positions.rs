@@ -155,7 +155,7 @@ impl BacktestEngine {
             .config
             .calculate_transaction_tax(exit_price * qty_closed, !is_long);
 
-        let trade = pos.partial_close(
+        let trade = pos.close_fraction(
             fraction,
             candle.timestamp,
             exit_price,
@@ -400,12 +400,14 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                match ctx.index {
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(match ctx.index {
                     0 => Signal::long(ctx.timestamp(), ctx.close()),
-                    1 if ctx.has_position() => Signal::scale_out(1.0, ctx.timestamp(), ctx.close()),
+                    1 if ctx.has_position() => {
+                        Signal::scale_out(1.0, ctx.timestamp(), ctx.close()).unwrap()
+                    }
                     _ => Signal::hold(),
-                }
+                })
             }
         }
 
@@ -437,12 +439,12 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                match ctx.index {
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(match ctx.index {
                     0 => Signal::long(ctx.timestamp(), ctx.close()),
                     1 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
                     _ => Signal::hold(),
-                }
+                })
             }
         }
 
@@ -469,12 +471,12 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                if ctx.index == 0 {
-                    Signal::scale_in(0.5, ctx.timestamp(), ctx.close())
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(if ctx.index == 0 {
+                    Signal::scale_in(0.5, ctx.timestamp(), ctx.close()).unwrap()
                 } else {
                     Signal::hold()
-                }
+                })
             }
         }
 
@@ -506,12 +508,12 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                if ctx.index == 0 {
-                    Signal::scale_out(0.5, ctx.timestamp(), ctx.close())
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(if ctx.index == 0 {
+                    Signal::scale_out(0.5, ctx.timestamp(), ctx.close()).unwrap()
                 } else {
                     Signal::hold()
-                }
+                })
             }
         }
 

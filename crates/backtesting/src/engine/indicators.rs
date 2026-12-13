@@ -7,6 +7,7 @@ use crate::resample::{base_to_htf_index, resample};
 use crate::strategy::Strategy;
 use finance_query_types::Candle;
 use finance_query_types::constants::Interval;
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::indicators::{self, Indicator};
 
 use super::custom::compute_custom;
@@ -304,9 +305,9 @@ fn pivot_series(pv: &[Option<indicators::PivotPoints>]) -> Vec<Series> {
 pub(crate) fn compute_for_candles(
     candles: &[Candle],
     required: Vec<Indicator>,
-) -> Result<HashMap<String, Vec<Option<f64>>>> {
+) -> Result<SeriesMap> {
     if required.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(SeriesMap::default());
     }
 
     let mut unique: Vec<Indicator> = Vec::with_capacity(required.len());
@@ -372,10 +373,7 @@ pub(crate) fn compute_for_candles(
 ///
 /// Built-ins run first on their own path, so a strategy with no custom series
 /// returns before touching anything custom.
-pub(crate) fn precompute<S: Strategy>(
-    candles: &[Candle],
-    strategy: &S,
-) -> Result<HashMap<String, Vec<Option<f64>>>> {
+pub(crate) fn precompute<S: Strategy>(candles: &[Candle], strategy: &S) -> Result<SeriesMap> {
     let (scoped, base): (Vec<_>, Vec<_>) = strategy
         .custom_indicators()
         .into_iter()
@@ -417,7 +415,7 @@ pub(crate) fn compute_htf_map(
     htf_candles: &[Candle],
     specs: &[HtfIndicatorSpec],
     customs: &[CustomSeries],
-) -> Result<HashMap<String, Vec<Option<f64>>>> {
+) -> Result<SeriesMap> {
     let required: Vec<Indicator> = specs.iter().map(|spec| spec.indicator.clone()).collect();
 
     let mut computed = compute_for_candles(htf_candles, required)?;
@@ -437,9 +435,9 @@ fn compute_htf_indicators(
     candles: &[Candle],
     specs: Vec<HtfIndicatorSpec>,
     customs: &[CustomSeries],
-) -> Result<HashMap<String, Vec<Option<f64>>>> {
+) -> Result<SeriesMap> {
     if specs.is_empty() && customs.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(SeriesMap::default());
     }
 
     // Group by (interval, utc_offset_secs) — one resample per unique pair.
@@ -462,7 +460,7 @@ fn compute_htf_indicators(
         }
     }
 
-    let mut result = HashMap::new();
+    let mut result = SeriesMap::default();
     for ((interval, utc_offset_secs), (specs, customs)) in by_interval {
         let htf_candles = resample(candles, interval, utc_offset_secs);
         if htf_candles.is_empty() {
@@ -518,8 +516,14 @@ mod tests {
         .unwrap();
 
         assert_eq!(map.len(), 14);
-        assert_ne!(map["fib_20_swing_high"], map["fib_50_swing_high"]);
-        assert_ne!(map["fib_20_50"], map["fib_50_50"]);
+        assert_ne!(
+            map["fibonacci_retracement_swing_high_20"],
+            map["fibonacci_retracement_swing_high_50"]
+        );
+        assert_ne!(
+            map["fibonacci_retracement_level_50_20"],
+            map["fibonacci_retracement_level_50_50"]
+        );
     }
 
     #[test]

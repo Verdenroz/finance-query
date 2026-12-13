@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::signal::Signal;
+use super::error::Result;
+use super::signal::{Signal, validated_fraction};
 
 /// Position direction
 #[non_exhaustive]
@@ -342,6 +343,9 @@ impl Position {
     /// * `commission` – Exit-side commission for this close.
     /// * `exit_tax`   – Exit-side transaction tax for this close.
     /// * `signal`     – Signal that triggered the partial exit.
+    ///
+    /// # Errors
+    /// Returns an error if `fraction` is not in `0.0..=1.0`.
     #[must_use = "the returned Trade must be used to update cash and record the partial close"]
     pub fn partial_close(
         &mut self,
@@ -351,8 +355,20 @@ impl Position {
         commission: f64,
         exit_tax: f64,
         signal: Signal,
+    ) -> Result<Trade> {
+        let fraction = validated_fraction(fraction)?;
+        Ok(self.close_fraction(fraction, exit_ts, exit_price, commission, exit_tax, signal))
+    }
+
+    pub(crate) fn close_fraction(
+        &mut self,
+        fraction: f64,
+        exit_ts: i64,
+        exit_price: f64,
+        commission: f64,
+        exit_tax: f64,
+        signal: Signal,
     ) -> Trade {
-        let fraction = fraction.clamp(0.0, 1.0);
         let qty_closed = self.quantity * fraction;
         let qty_remaining = self.quantity - qty_closed;
         let entry_qty_closed = self.entry_quantity * fraction;
@@ -854,6 +870,25 @@ mod tests {
     // ── partial_close ─────────────────────────────────────────────────────────
 
     #[test]
+    fn test_partial_close_rejects_fractions_outside_unit_range() {
+        let mut pos = Position::new(
+            PositionSide::Long,
+            1000,
+            100.0,
+            10.0,
+            0.0,
+            make_entry_signal(),
+        );
+        for fraction in [-0.5, 1.5, f64::NAN] {
+            assert!(
+                pos.partial_close(fraction, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+                    .is_err()
+            );
+        }
+        assert!((pos.quantity - 10.0).abs() < 1e-10);
+    }
+
+    #[test]
     fn test_partial_close_reduces_quantity() {
         let mut pos = Position::new(
             PositionSide::Long,
@@ -864,7 +899,9 @@ mod tests {
             make_entry_signal(),
         );
 
-        let trade = pos.partial_close(0.5, 2000, 110.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(0.5, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         // 50% of 10 shares closed = 5 shares remaining
         assert!((pos.quantity - 5.0).abs() < 1e-10);
@@ -888,7 +925,9 @@ mod tests {
 
         // Close 50% at $120 → closed 5 shares, gross PnL = (120-100)*5 = $100
         // net_return = pnl / (entry_price * qty_closed) = 100 / 500 = 0.20
-        let trade = pos.partial_close(0.5, 2000, 120.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(0.5, 2000, 120.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert!((trade.pnl - 100.0).abs() < 1e-10);
         assert!((trade.net_return - 0.20).abs() < 1e-4);
@@ -905,8 +944,12 @@ mod tests {
             make_entry_signal(),
         );
 
-        let t1 = pos.partial_close(0.25, 1000, 110.0, 0.0, 0.0, make_exit_signal());
-        let t2 = pos.partial_close(0.25, 2000, 115.0, 0.0, 0.0, make_exit_signal());
+        let t1 = pos
+            .partial_close(0.25, 1000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
+        let t2 = pos
+            .partial_close(0.25, 2000, 115.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert_eq!(t1.scale_sequence, 0);
         assert_eq!(t2.scale_sequence, 1);
@@ -928,7 +971,9 @@ mod tests {
         );
 
         // fraction = 1.0 → qty_remaining = 0
-        let trade = pos.partial_close(1.0, 2000, 110.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(1.0, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert!((pos.quantity - 0.0).abs() < 1e-10);
         assert!((trade.quantity - 10.0).abs() < 1e-10);
@@ -985,7 +1030,9 @@ mod tests {
             make_entry_signal(),
         );
 
-        let _partial = pos.partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal());
+        let _partial = pos
+            .partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         assert!((pos.entry_quantity - 10.0).abs() < 1e-10);
 
         let trade = pos.close(2000, 120.0, 0.0, make_exit_signal());
@@ -1014,7 +1061,9 @@ mod tests {
         // Entry price = (100*10 + 120*10) / 20 = 110, qty = 20
 
         // Scale out 50% at $130
-        let partial_trade = pos.partial_close(0.5, 2000, 130.0, 0.0, 0.0, make_exit_signal());
+        let partial_trade = pos
+            .partial_close(0.5, 2000, 130.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         // closed 10 shares; gross PnL = (130 - 110) * 10 = $200
         assert!((partial_trade.pnl - 200.0).abs() < 1e-10);
         assert!((pos.quantity - 10.0).abs() < 1e-10);
@@ -1064,7 +1113,9 @@ mod tests {
 
         pos.credit_dividend(100.0, 110.0, true);
 
-        let partial = pos.partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal());
+        let partial = pos
+            .partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         let final_trade = pos.close(2000, 110.0, 0.0, make_exit_signal());
         let proceeds = partial.exit_value() + final_trade.exit_value();
 

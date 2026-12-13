@@ -17,12 +17,12 @@ impl Strategy for EnterShortHold {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -41,14 +41,14 @@ impl Strategy for TimedLongStrategy {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == self.entry_idx && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == self.entry_idx && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else if ctx.index == self.exit_idx && ctx.has_position() {
             Signal::exit(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -111,15 +111,15 @@ impl Strategy for FirstBarDirectionalEntry {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             match self.direction {
                 SignalDirection::Short => Signal::short(ctx.timestamp(), ctx.close()),
                 _ => Signal::long(ctx.timestamp(), ctx.close()),
             }
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -254,12 +254,12 @@ impl Strategy for FirstBarLongElseHold {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if self.enabled && ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if self.enabled && ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -315,7 +315,7 @@ fn symbols_keep_input_order() {
 
 #[test]
 fn test_max_total_positions_respected() {
-    // Two strongly trending symbols; with max_positions=1 only one should trade
+    // Two strongly trending symbols; with max_total_positions=1 only one should trade
     let prices = trending_prices(100, 100.0, 1.0);
     let symbol_data = vec![
         SymbolData::new("A", make_candles(&prices)),
