@@ -944,7 +944,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         |rows| {
             non_empty(rows, "unified snapshots")?;
             text(rows[0].symbol.as_deref(), "symbol")?;
-            number(rows[0].last_price, "last_price")
+            number(rows[0].price, "price")
         },
     )
     .await;
