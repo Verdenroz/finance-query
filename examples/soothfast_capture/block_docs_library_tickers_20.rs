@@ -23,7 +23,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Or clear selectively:
     tickers.clear_quote_cache().await; // Quotes only
-    tickers.clear_chart_cache().await; // Charts, sparks, and events
+    tickers.clear_chart_cache().await; // Charts, sparks, events and indicator summaries
 
     println!(
         "response1={} response2={} response3={}",

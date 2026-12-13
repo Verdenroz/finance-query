@@ -104,7 +104,7 @@ Language and region should match. A mismatched pair (e.g., `de-DE` with `US` reg
 
 ### Timeout
 
-Set HTTP request timeout (default: 30 seconds):
+Set the HTTP request timeout (default: 10 seconds):
 
 ```rust no_run
 use finance_query::Ticker;
@@ -143,11 +143,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Supports:
+Proxy schemes:
 
 - HTTP proxies: `http://proxy.example.com:8080`
 - HTTPS proxies: `https://proxy.example.com:8080`
-- SOCKS5 proxies: `socks5://proxy.example.com:1080`
+- SOCKS proxies are not supported: the HTTP client is built without SOCKS support
 
 ## Batch operations (`Tickers`)
 
@@ -466,7 +466,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ```
 
 !!! tip "Configure timeouts and proxies"
-    - Set timeouts to fit the network. The default is 30s; increase it for slow connections.
+    - Set timeouts to fit the network. The default is 10s; increase it for slow connections.
     - Share configuration. Create one config and reuse it across tickers.
     - Choose an interval that fits the analysis:
         - Intraday analysis: 1m, 5m, 15m
@@ -491,6 +491,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Next steps
 
-- [Getting started](getting-started.md) - Feature flags and initial setup
-- [Ticker API](ticker.md) - Full single-symbol API reference
-- [Batch Tickers](tickers.md) - Batch operations with shared configuration
+- [Getting started](getting-started.md): Feature flags and initial setup
+- [Ticker API](ticker.md): Full single-symbol API reference
+- [Batch Tickers](tickers.md): Batch operations with shared configuration

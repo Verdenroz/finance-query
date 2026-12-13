@@ -2,11 +2,12 @@
 //! the Quartr payload inside it is snake_case.
 
 use finance_query_base::init;
-use finance_query_base::models::corporate::transcript::{
-    Paragraph, Sentence, SpeakerData, SpeakerMapping, Transcript, TranscriptContent,
-    TranscriptData, TranscriptMetadata, Word,
+use finance_query_base::models::corporate::earnings_transcript::{
+    EarningsTranscript, TranscriptParagraph,
 };
+use finance_query_base::support::common::dates::epoch_day_of;
 use serde::Deserialize;
+use std::collections::HashMap;
 
 /// Top-level transcript response.
 #[derive(Debug, Deserialize)]
@@ -15,14 +16,43 @@ pub(super) struct TranscriptDTO {
     /// Speakers and transcript text.
     transcript_content: TranscriptContentDTO,
     /// Call metadata.
-    transcript_metadata: TranscriptMetadata,
+    transcript_metadata: TranscriptMetadataDTO,
 }
 
-impl From<TranscriptDTO> for Transcript {
-    fn from(d: TranscriptDTO) -> Self {
-        init!(Transcript {
-            transcript_content: d.transcript_content.into(),
-            transcript_metadata: d.transcript_metadata,
+impl TranscriptDTO {
+    pub(super) fn into_transcript(self, symbol: &str, url: Option<String>) -> EarningsTranscript {
+        let speakers: HashMap<i32, SpeakerDataDTO> = self
+            .transcript_content
+            .speaker_mapping
+            .into_iter()
+            .map(|m| (m.speaker, m.speaker_data))
+            .collect();
+        let data = self.transcript_content.transcript.unwrap_or_default();
+        let paragraphs = data
+            .paragraphs
+            .into_iter()
+            .map(|p| {
+                let speaker = speakers.get(&p.speaker);
+                init!(TranscriptParagraph {
+                    speaker: speaker.and_then(|s| s.name.clone()),
+                    role: speaker.and_then(|s| s.role.clone()),
+                    company: speaker.and_then(|s| s.company.clone()),
+                    start: p.start,
+                    end: p.end,
+                    text: p.text,
+                })
+            })
+            .collect();
+        let meta = self.transcript_metadata;
+        init!(EarningsTranscript {
+            symbol: Some(symbol.to_string()),
+            quarter: meta.fiscal_period.parse().ok(),
+            year: Some(meta.fiscal_year),
+            date: epoch_day_of(meta.date).filter(|_| meta.date != 0),
+            title: Some(meta.title).filter(|t| !t.is_empty()),
+            url,
+            text: data.text,
+            paragraphs,
         })
     }
 }
@@ -30,13 +60,6 @@ impl From<TranscriptDTO> for Transcript {
 /// Speakers plus the full transcript.
 #[derive(Debug, Deserialize)]
 struct TranscriptContentDTO {
-    /// Quartr company id.
-    company_id: i64,
-    /// Event id.
-    event_id: i64,
-    /// Transcript format version.
-    #[serde(default)]
-    version: Option<String>,
     /// Speaker id to speaker details.
     #[serde(default)]
     speaker_mapping: Vec<SpeakerMappingDTO>,
@@ -45,58 +68,39 @@ struct TranscriptContentDTO {
     transcript: Option<TranscriptDataDTO>,
 }
 
-impl From<TranscriptContentDTO> for TranscriptContent {
-    fn from(d: TranscriptContentDTO) -> Self {
-        init!(TranscriptContent {
-            company_id: d.company_id,
-            event_id: d.event_id,
-            version: d.version,
-            speaker_mapping: d.speaker_mapping.into_iter().map(Into::into).collect(),
-            transcript: d.transcript.map(Into::into),
-        })
-    }
-}
-
 /// One speaker id and their details.
 #[derive(Debug, Deserialize)]
 struct SpeakerMappingDTO {
     /// Speaker id referenced by paragraphs.
     speaker: i32,
     /// Speaker details.
-    speaker_data: SpeakerData,
+    speaker_data: SpeakerDataDTO,
 }
 
-impl From<SpeakerMappingDTO> for SpeakerMapping {
-    fn from(d: SpeakerMappingDTO) -> Self {
-        init!(SpeakerMapping {
-            speaker: d.speaker,
-            speaker_data: d.speaker_data,
-        })
-    }
+/// A speaker's name, role and company.
+#[derive(Debug, Deserialize)]
+struct SpeakerDataDTO {
+    #[serde(default)]
+    company: Option<String>,
+    #[serde(default, deserialize_with = "non_empty")]
+    name: Option<String>,
+    #[serde(default)]
+    role: Option<String>,
+}
+
+fn non_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.filter(|s| !s.is_empty()))
 }
 
 /// Full text and paragraphs.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct TranscriptDataDTO {
-    /// Speakers in the call.
-    #[serde(default)]
-    number_of_speakers: i32,
     /// Full text.
     #[serde(default)]
     text: String,
     /// Paragraphs, one speaker each.
     #[serde(default)]
     paragraphs: Vec<ParagraphDTO>,
-}
-
-impl From<TranscriptDataDTO> for TranscriptData {
-    fn from(d: TranscriptDataDTO) -> Self {
-        init!(TranscriptData {
-            number_of_speakers: d.number_of_speakers,
-            text: d.text,
-            paragraphs: d.paragraphs.into_iter().map(Into::into).collect(),
-        })
-    }
 }
 
 /// A paragraph spoken by one speaker.
@@ -110,106 +114,73 @@ struct ParagraphDTO {
     end: f64,
     #[serde(default)]
     text: String,
-    #[serde(default)]
-    sentences: Vec<SentenceDTO>,
 }
 
-impl From<ParagraphDTO> for Paragraph {
-    fn from(d: ParagraphDTO) -> Self {
-        init!(Paragraph {
-            speaker: d.speaker,
-            start: d.start,
-            end: d.end,
-            text: d.text,
-            sentences: d.sentences.into_iter().map(Into::into).collect(),
-        })
-    }
-}
-
-/// A sentence with word timings.
+/// Call metadata.
 #[derive(Debug, Deserialize)]
-struct SentenceDTO {
+#[serde(rename_all = "camelCase")]
+struct TranscriptMetadataDTO {
+    /// Call date, Unix seconds.
     #[serde(default)]
-    start: f64,
+    date: i64,
+    /// Fiscal period such as "Q4".
     #[serde(default)]
-    end: f64,
+    fiscal_period: String,
     #[serde(default)]
-    text: String,
+    fiscal_year: i32,
+    /// Title such as "Q4 2025".
     #[serde(default)]
-    words: Vec<WordDTO>,
-}
-
-impl From<SentenceDTO> for Sentence {
-    fn from(d: SentenceDTO) -> Self {
-        init!(Sentence {
-            start: d.start,
-            end: d.end,
-            text: d.text,
-            words: d.words.into_iter().map(Into::into).collect(),
-        })
-    }
-}
-
-/// A timed word.
-#[derive(Debug, Deserialize)]
-struct WordDTO {
-    #[serde(default)]
-    word: String,
-    #[serde(default)]
-    punctuated_word: String,
-    #[serde(default)]
-    start: f64,
-    #[serde(default)]
-    end: f64,
-    #[serde(default)]
-    confidence: f64,
-}
-
-impl From<WordDTO> for Word {
-    fn from(d: WordDTO) -> Self {
-        init!(Word {
-            word: d.word,
-            punctuated_word: d.punctuated_word,
-            start: d.start,
-            end: d.end,
-            confidence: d.confidence,
-        })
-    }
+    title: String,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::FiscalQuarter;
 
     #[test]
-    fn reads_the_snake_case_quartr_payload() {
+    fn maps_the_snake_case_quartr_payload_into_the_neutral_transcript() {
         let dto: TranscriptDTO = serde_json::from_str(
             r#"{
                 "transcriptContent": {
                     "company_id": 4742,
                     "event_id": 369370,
-                    "speaker_mapping": [{"speaker": 0, "speaker_data": {"name": "Tim Cook"}}],
+                    "speaker_mapping": [
+                        {"speaker": 0, "speaker_data": {"name": "Tim Cook", "role": "CEO", "company": "Apple"}}
+                    ],
                     "transcript": {
                         "number_of_speakers": 1,
                         "text": "Hi.",
-                        "paragraphs": [{"speaker": 0, "sentences": [
-                            {"words": [{"word": "hi", "punctuated_word": "Hi."}]}
-                        ]}]
+                        "paragraphs": [
+                            {"speaker": 0, "start": 1.5, "end": 2.0, "text": "Hi."},
+                            {"speaker": 7, "text": "Who?"}
+                        ]
                     }
                 },
-                "transcriptMetadata": {"fiscalPeriod": "Q4", "fiscalYear": 2025}
+                "transcriptMetadata": {
+                    "date": 1761858000, "fiscalPeriod": "Q4", "fiscalYear": 2025, "title": "Q4 2025"
+                }
             }"#,
         )
         .unwrap();
-        let transcript = Transcript::from(dto);
+        let transcript = dto.into_transcript("AAPL", Some("https://example.com".into()));
 
-        assert_eq!(transcript.transcript_content.company_id, 4742);
-        assert_eq!(transcript.speaker_name(0), Some("Tim Cook"));
-        let data = transcript.transcript_content.transcript.unwrap();
-        assert_eq!(data.number_of_speakers, 1);
+        assert_eq!(transcript.symbol.as_deref(), Some("AAPL"));
+        assert_eq!(transcript.quarter, Some(FiscalQuarter::Q4));
+        assert_eq!(transcript.year, Some(2025));
         assert_eq!(
-            data.paragraphs[0].sentences[0].words[0].punctuated_word,
-            "Hi."
+            transcript.date,
+            chrono::NaiveDate::from_ymd_opt(2025, 10, 30)
         );
+        assert_eq!(transcript.title.as_deref(), Some("Q4 2025"));
+        assert_eq!(transcript.text, "Hi.");
+        assert_eq!(
+            transcript.paragraphs[0].speaker.as_deref(),
+            Some("Tim Cook")
+        );
+        assert_eq!(transcript.paragraphs[0].role.as_deref(), Some("CEO"));
+        assert_eq!(transcript.paragraphs[0].company.as_deref(), Some("Apple"));
+        assert_eq!(transcript.paragraphs[0].start, 1.5);
+        assert_eq!(transcript.paragraphs[1].speaker, None);
     }
 }

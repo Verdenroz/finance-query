@@ -7,7 +7,7 @@ The `FuturesContract` handle fetches quote, chart, and history data for futures 
 
 ## Getting a handle
 
-`Providers::builder().build()` with no `.route()` call already serves futures quotes, because Yahoo is the default for every capability. Yahoo resolves futures symbols the same way it resolves equities (e.g. `"ES=F"` for the E-mini S&P 500):
+`Providers::builder().build()` with no `.route()` call already serves futures quotes, because Yahoo is the default for unrouted capabilities. Yahoo resolves futures symbols the same way it resolves equities (e.g. `"ES=F"` for the E-mini S&P 500):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};

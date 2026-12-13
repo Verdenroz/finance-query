@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The series ID is a FRED series identifier such as `"GDP"`, `"FEDFUNDS"`, or `"CPIAUCSL"`. See the [FRED series catalog](https://fred.stlouisfed.org/categories) for the full list of 800k+ available series.
 
-!!! note "FRED API Key"
+!!! note "FRED API key"
     FRED requires an API key. Initialise it once before building your `Providers` instance:
     ```rust no_run feature=fred
     use finance_query::fred;

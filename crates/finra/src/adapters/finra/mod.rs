@@ -1,11 +1,10 @@
-//! FINRA — free daily short-sale volume from the primary source.
+//! FINRA: free daily short-sale volume from the primary source.
 //!
-//! Requires the **`finra`** feature flag.
+//! Requires the `finra` feature flag.
 //!
-//! `Ticker::short_volume()` previously needed Massive. FINRA publishes the
-//! same daily aggregated short volume itself, free and without credentials,
-//! through the `otcMarket/regShoDaily` dataset — so routing `FUNDAMENTALS`
-//! here gives the method a keyless provider.
+//! FINRA publishes daily aggregated short volume, free and without
+//! credentials, through the `otcMarket/regShoDaily` dataset. Routing
+//! `FUNDAMENTALS` here gives `Ticker::short_volume()` a keyless provider.
 //!
 //! # Licence
 //!

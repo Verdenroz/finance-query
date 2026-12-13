@@ -160,7 +160,10 @@ pub(crate) async fn fetch_earnings_transcript_response(
             quarter: Some(quarter),
             year: Some(year),
             date: None,
+            title: None,
+            url: None,
             text: dto.transcript,
+            paragraphs: Vec::new(),
         }
     ))
 }

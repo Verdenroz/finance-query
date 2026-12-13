@@ -42,16 +42,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Four ways to calculate indicators
 
-Finance Query has four ways to calculate indicators, each for a different use case:
+Each approach suits a different use case:
 
 !!! tip "Decision matrix"
 
-    | Approach | Use Case | Custom Periods | Data Source | Caching |
+    | Approach | Use case | Custom periods | Data source | Caching |
     |----------|----------|----------------|-------------|---------|
-    | Summary API | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
-    | Chart Methods | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
-    | `Ticker::indicator` | One indicator of any kind, custom parameters | ✓ Yes | Automatic | ✗ No |
-    | Direct Functions | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
+    | Summary API | Multiple indicators, dashboards | No, fixed only | Automatic | Yes |
+    | Chart methods | Few indicators, custom periods | Yes | Chart data | No |
+    | `Ticker::indicator` | One indicator of any kind, custom parameters | Yes | Automatic | No |
+    | Direct functions | Advanced, backtesting, custom data | Yes | Any Vec<f64> | No |
 
 
 ### 1. Summary API
@@ -290,7 +290,7 @@ Exponential Moving Averages (EMA):
 Weighted Moving Averages (WMA):
 `wma_10`, `wma_20`, `wma_50`, `wma_100`, `wma_200`
 
-Advanced Moving Averages:
+Other moving averages:
 
 - `dema_20` - Double Exponential Moving Average
 - `tema_20` - Triple Exponential Moving Average

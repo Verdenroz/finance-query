@@ -7,7 +7,7 @@ The `Index` handle fetches quotes, charts, and constituents for major stock mark
 
 ## Setup
 
-`Providers::builder().build()` with no `.route()` call already serves index quotes, because Yahoo is the default for every capability. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
+`Providers::builder().build()` with no `.route()` call already serves index quotes, because Yahoo is the default for unrouted capabilities. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};

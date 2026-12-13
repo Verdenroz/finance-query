@@ -9,29 +9,30 @@ use crate::adapters::yahoo::wire::QuoteTypeResponse;
 use crate::scrapers::yahoo_earnings::{EarningsCall, scrape_earnings_calls};
 use finance_query_base::FiscalQuarter;
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::init;
-use finance_query_base::models::corporate::transcript::{Transcript, TranscriptWithMeta};
+use finance_query_base::models::corporate::earnings_transcript::EarningsTranscript;
 
 /// Fetch earnings call transcript by event ID and company ID (low-level)
 ///
 /// Most users should use `fetch_for_symbol` instead.
 pub(crate) async fn fetch(
     client: &YahooClient,
-    event_id: &str,
+    symbol: &str,
+    call: &EarningsCall,
     company_id: &str,
-) -> Result<Transcript> {
+) -> Result<EarningsTranscript> {
     let url = "https://finance.yahoo.com/xhr/transcript";
 
     let params = [
         ("eventType", "earnings_call"),
         ("quartrId", company_id),
-        ("eventId", event_id),
+        ("eventId", &call.event_id),
         ("lang", &client.config().lang),
         ("region", &client.config().region),
     ];
 
     let response = client.request_with_params(url, &params).await?;
-    Ok(response.json::<TranscriptDTO>().await?.into())
+    let dto = response.json::<TranscriptDTO>().await?;
+    Ok(dto.into_transcript(symbol, Some(call.url.clone())))
 }
 
 /// Get the quartr_id (company ID) for a symbol
@@ -68,11 +69,11 @@ pub async fn fetch_for_symbol(
     symbol: &str,
     quarter: Option<FiscalQuarter>,
     year: Option<i32>,
-) -> Result<Transcript> {
+) -> Result<EarningsTranscript> {
     let quartr_id = get_quartr_id(client, symbol).await?;
     let calls = scrape_earnings_calls(client.config().origin.as_deref(), symbol).await?;
     let call = find_matching_call(&calls, quarter, year)?;
-    fetch(client, &call.event_id, &quartr_id).await
+    fetch(client, symbol, call, &quartr_id).await
 }
 
 /// Fetch multiple earnings transcripts for a symbol
@@ -86,7 +87,7 @@ pub async fn fetch_all_for_symbol(
     client: &YahooClient,
     symbol: &str,
     limit: Option<usize>,
-) -> Result<Vec<TranscriptWithMeta>> {
+) -> Result<Vec<EarningsTranscript>> {
     let quartr_id = get_quartr_id(client, symbol).await?;
     let calls = scrape_earnings_calls(client.config().origin.as_deref(), symbol).await?;
 
@@ -101,15 +102,8 @@ pub async fn fetch_all_for_symbol(
         .map(|call| {
             let quartr_id = quartr_id.clone();
             async move {
-                match fetch(client, &call.event_id, &quartr_id).await {
-                    Ok(transcript) => Some(init!(TranscriptWithMeta {
-                        event_id: call.event_id,
-                        quarter: call.quarter,
-                        year: call.year,
-                        title: call.title,
-                        url: call.url,
-                        transcript,
-                    })),
+                match fetch(client, symbol, &call, &quartr_id).await {
+                    Ok(transcript) => Some(transcript),
                     Err(e) => {
                         tracing::warn!(target: log_target!(),
                             "Failed to fetch transcript for Q{} {}: {}",
@@ -248,7 +242,7 @@ mod tests {
         assert!(result.is_ok(), "Failed: {:?}", result.err());
 
         let transcript = result.unwrap();
-        assert!(!transcript.text().is_empty());
-        println!("Quarter: {} {}", transcript.quarter(), transcript.year());
+        assert!(!transcript.text.is_empty());
+        println!("Quarter: {:?} {:?}", transcript.quarter, transcript.year);
     }
 }

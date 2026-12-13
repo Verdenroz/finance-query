@@ -69,10 +69,10 @@ SearchOptions methods:
 
 SearchResults fields:
 
-- `quotes` - Vec of matching quotes
-- `news` - Vec of related news articles
-- `research_reports` - Optional research reports
-- `recommendations` - Recommended symbols
+- `quotes`: Vec of matching quotes
+- `news`: Vec of related news articles
+- `research_reports`: Research reports, empty unless enabled
+- `count`, `total_time`: Optional result count and search time in milliseconds
 
 <!-- soothfast:claim finance_query::de_search.perfcnt.instructions < 72000 -->
 - Deserializing a search response costs under 72 thousand CPU
@@ -313,11 +313,11 @@ Fetched 9 Europe, 12 Asia-Pacific indices
 
 Available regions:
 
-- `Americas` - ^DJI, ^GSPC, ^IXIC, ^RUT, etc.
-- `Europe` - ^FTSE, ^GDAXI, ^FCHI, etc.
-- `AsiaPacific` - ^N225, ^HSI, 000001.SS, etc.
-- `MiddleEastAfrica` - ^TA125.TA, etc.
-- `Currencies` - Major currency pairs
+- `Americas`: ^DJI, ^GSPC, ^IXIC, ^RUT, etc.
+- `Europe`: ^FTSE, ^GDAXI, ^FCHI, etc.
+- `AsiaPacific`: ^N225, ^HSI, 000001.SS, etc.
+- `MiddleEastAfrica`: ^TA125.TA, etc.
+- `Currencies`: Major currency pairs
 
 ## Screeners
 
@@ -540,13 +540,13 @@ Industry: Semiconductors
 
 Common industry keys:
 
-- `"semiconductors"` - Semiconductor manufacturers
-- `"software-infrastructure"` - Software infrastructure
-- `"software-application"` - Application software
-- `"electronic-components"` - Electronic components
-- `"consumer-electronics"` - Consumer electronics
-- `"communication-equipment"` - Communication equipment
-- `"internet-content-information"` - Internet content & information
+- `"semiconductors"`: Semiconductor manufacturers
+- `"software-infrastructure"`: Software infrastructure
+- `"software-application"`: Application software
+- `"electronic-components"`: Electronic components
+- `"consumer-electronics"`: Consumer electronics
+- `"communication-equipment"`: Communication equipment
+- `"internet-content-information"`: Internet content & information
 
 To discover more industry keys, use the `sector()` function and check the `industries` field.
 
@@ -629,15 +629,14 @@ use finance_query::{FiscalQuarter, finance};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get the latest transcript
     let latest = finance::yahoo_transcript("AAPL", None, None).await?;
-    println!("Quarter: {} {}", latest.quarter(), latest.year());
-    println!(
-        "Speakers: {}",
-        latest.transcript_content.speaker_mapping.len()
-    );
+    if let (Some(quarter), Some(year)) = (latest.quarter, latest.year) {
+        println!("Quarter: {quarter} {year}");
+    }
+    println!("Paragraphs: {}", latest.paragraphs.len());
 
     // Get specific quarter
     let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
-    println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
+    println!("Title: {}", q4_2024.title.as_deref().unwrap_or("?"));
 
     // Get all available transcripts
     let all = finance::yahoo_transcripts("MSFT", None).await?;
@@ -646,12 +645,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get only recent transcripts
     let recent = finance::yahoo_transcripts("NVDA", Some(5)).await?;
     for t in &recent {
-        println!(
-            "{}: {} {}",
-            t.title,
-            t.transcript.quarter(),
-            t.transcript.year()
-        );
+        println!("{}: {:?}", t.title.as_deref().unwrap_or("?"), t.date);
     }
     Ok(())
 }
@@ -898,15 +892,6 @@ Venezuela - Caracas Stock Exchange (suffix: .CR)
 Vietnam - Ho Chi Minh City Stock Exchange (suffix: .VN)
 ```
 
-Example output:
-```
-United States - NYSE (suffix: )
-United States - NASDAQ (suffix: )
-Taiwan - Taiwan (suffix: .TW)
-France - Paris (suffix: .PA)
-Germany - XETRA (suffix: .DE)
-```
-
 ### Currencies
 
 Get list of available currency pairs:
@@ -1092,11 +1077,11 @@ BRL: BRL
 
 ## Next steps
 
-- [Screeners](screeners.md) - Full typed screener query builder with all 80+ `EquityField` variants
-- [Ticker API](ticker.md) - Symbol-specific operations
-- [Batch Tickers](tickers.md) - Efficient multi-symbol operations
-- [FRED & Treasury](providers/fred.md) - Macro-economic data (requires `fred` feature)
-- [Crypto](providers/coingecko.md) - CoinGecko cryptocurrency data (requires `coingecko` feature)
-- [Feeds](feeds.md) - RSS/Atom news aggregation
-- [DataFrame Support](dataframe.md) - Convert responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Regional settings and network options
+- [Screeners](screeners.md): Full typed screener query builder with all 80+ `EquityField` variants
+- [Ticker API](ticker.md): Symbol-specific operations
+- [Batch Tickers](tickers.md): Efficient multi-symbol operations
+- [FRED & Treasury](providers/fred.md): Macro-economic data (requires `fred` feature)
+- [Crypto](providers/coingecko.md): CoinGecko cryptocurrency data (requires `coingecko` feature)
+- [Feeds](feeds.md): RSS/Atom news aggregation
+- [DataFrame Support](dataframe.md): Convert responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Regional settings and network options

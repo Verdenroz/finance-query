@@ -46,7 +46,7 @@ fn doc_block_line_935() {
                 println!("{}: ${:.2}", symbol, price);
             }
 
-            // Second operation - uses cached data (no network request)
+            // Second operation: charts are cached separately from quotes, so this fetches
             let charts_response = tickers.charts(Interval::OneDay, TimeRange::OneMonth).await?;
             Ok(())
         }

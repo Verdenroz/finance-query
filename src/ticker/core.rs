@@ -980,11 +980,12 @@ impl Ticker {
         )
     }
 
-    /// Fetch an earnings call transcript, provider-neutral shape, via the
-    /// configured [`Capability::CORPORATE`] provider (Yahoo or Alpha
-    /// Vantage). `quarter` and `year` narrow to a specific call; Alpha
-    /// Vantage requires both, Yahoo defaults to the latest when omitted.
-    /// Distinct from the Yahoo-only, richer
+    /// Fetch an earnings call transcript via the configured
+    /// [`Capability::CORPORATE`] provider (Yahoo or Alpha Vantage). `quarter`
+    /// and `year` narrow to a specific call; Alpha Vantage requires both,
+    /// Yahoo defaults to the latest when omitted. Paragraphs are filled only
+    /// when the provider reports them. For a Yahoo-pinned fetch that also
+    /// scores sentiment, see
     /// [`finance::yahoo_transcript`](crate::finance::yahoo_transcript).
     pub async fn earnings_transcript(
         &self,

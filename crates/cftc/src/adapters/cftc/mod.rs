@@ -1,12 +1,10 @@
-//! CFTC Commitments of Traders — keyless weekly futures positioning.
+//! CFTC Commitments of Traders: keyless weekly futures positioning.
 //!
-//! Requires the **`cftc`** feature flag.
+//! Requires the `cftc` feature flag.
 //!
-//! Nothing in the library exposed positioning data (long/short/spread by
-//! trader category) before this adapter; `Capability::FUTURES` previously
-//! meant Massive-only price quotes. The CFTC publishes its weekly
-//! Commitments of Traders reports itself, keylessly, through
-//! `publicreporting.cftc.gov`'s Socrata API — this adapter serves the
+//! Serves positioning data (long, short and spread by trader category). The
+//! CFTC publishes its weekly Commitments of Traders reports without a key
+//! through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the
 //! disaggregated futures-only combined report, the one most commonly meant
 //! by "COT data" for physical commodities.
 //!

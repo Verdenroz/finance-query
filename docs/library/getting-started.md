@@ -304,17 +304,17 @@ See [Risk Analytics](risk.md) for portfolio risk metrics.
 
 Start here:
 
-- [Ticker API](ticker.md) - Single symbol operations
-- [Multi-Provider Architecture](providers/index.md) - Configure and combine data providers
-- [Technical Indicators](indicators.md) - RSI, MACD, Bollinger Bands, and more
-- [Backtesting](backtesting.md) - Test trading strategies
+- [Ticker API](ticker.md): Single symbol operations
+- [Multi-Provider Architecture](providers/index.md): Configure and combine data providers
+- [Technical Indicators](indicators.md): RSI, MACD, Bollinger Bands, and more
+- [Backtesting](backtesting.md): Test trading strategies
 
 Advanced:
 
-- [Batch Tickers](tickers.md) - Multi-symbol efficiency
-- [Finance Module](finance.md) - Market-wide searches
-- [DataFrame Support](dataframe.md) - Data analysis with Polars
-- [Configuration](configuration.md) - Regional settings and customization
-- [Real-time Streaming](streaming.md) - WebSocket price feeds
-- [SEC EDGAR](providers/edgar.md) - SEC filings and XBRL data
-- [Risk Analytics](risk.md) - Portfolio risk metrics
+- [Batch Tickers](tickers.md): Multi-symbol efficiency
+- [Finance Module](finance.md): Market-wide searches
+- [DataFrame Support](dataframe.md): Data analysis with Polars
+- [Configuration](configuration.md): Regional settings and customization
+- [Real-time Streaming](streaming.md): WebSocket price feeds
+- [SEC EDGAR](providers/edgar.md): SEC filings and XBRL data
+- [Risk Analytics](risk.md): Portfolio risk metrics

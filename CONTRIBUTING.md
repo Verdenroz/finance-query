@@ -16,13 +16,9 @@ This document covers how to report issues, set up a development environment, and
 - [Commit message format](#commit-message-format)
 - [Release process](#release-process)
 
----
-
 ## Code of conduct
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating you agree to abide by its terms. Report violations to harveytseng2@gmail.com.
-
----
 
 ## Reporting bugs
 
@@ -36,13 +32,9 @@ Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose)
 - Actual vs. expected behavior.
 - Rust version (`rustc --version`) and OS.
 
----
-
 ## Reporting security vulnerabilities
 
 Do not open a public issue for security vulnerabilities. See [SECURITY.md](SECURITY.md) for the private disclosure process.
-
----
 
 ## Suggesting features
 
@@ -54,13 +46,11 @@ Open a [new issue](https://github.com/Verdenroz/finance-query/issues/new/choose)
 
 For large changes (new providers, new public API surface, architectural shifts), open an issue for discussion before writing code. That avoids wasted effort if the direction does not fit the project.
 
----
-
 ## Development setup
 
 Prerequisites:
 
-- Rust stable toolchain, installed via [rustup](https://rustup.rs/)
+- Rust stable toolchain, 1.99 or newer, installed via [rustup](https://rustup.rs/)
 - `cargo` (comes with Rust)
 - Docker (optional, for testing the server image)
 
@@ -83,8 +73,6 @@ Optional API keys (set in your shell environment for integration tests):
 | `EDGAR_EMAIL` | SEC EDGAR (any valid email) |
 
 Yahoo Finance and CoinGecko require no keys.
-
----
 
 ## Building and testing
 
@@ -120,8 +108,6 @@ Test categories:
 
 All tests must pass before a PR is merged.
 
----
-
 ## Design principles
 
 Every change is weighed on developer experience and maintainability. When they conflict, these rules decide, in order:
@@ -130,18 +116,14 @@ Every change is weighed on developer experience and maintainability. When they c
 2. Everyday changes stay simple. Adding a field, a provider, or a feature should touch as few files as it does today. A change that makes this harder needs a measured benefit to justify it.
 3. Claimed gains are measured. Compile-time, performance, and maintainability improvements are backed by numbers (`cargo build --timings`, soothfast claims and gates).
 
----
-
 ## Code style
 
 - Run `cargo fmt --all` before committing. CI enforces formatting.
 - Run `cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings`. All warnings are errors in CI. The `prek` pre-push hook runs a narrower `cargo clippy --workspace` with no features, so passing it does not mean CI passes.
 - Public API items must have doc comments (`///`). See existing items for tone and style.
-- Every `rust` code block in `docs/library/*.md` is compiled by a generated test in `tests/soothfast_docs/`. After editing Rust blocks, run `cargo soothfast docs gen-tests -p finance-query`.
+- Every `rust` code block in `docs/library/*.md`, `docs/index.md` and `README.md` is compiled by a generated test in `tests/soothfast_docs/`. After editing Rust blocks, or moving their line numbers, run `cargo soothfast docs gen-tests -p finance-query`.
 - No `unwrap()` or `expect()` in library code outside of tests; use `?` and `FinanceError`.
 - Prefer small, focused commits. One logical change per commit.
-
----
 
 ## Submitting a pull request
 
@@ -149,7 +131,7 @@ Every change is weighed on developer experience and maintainability. When they c
    ```bash
    git checkout -b feat/my-feature
    ```
-2. Make your changes, including tests for any new behaviour.
+2. Make your changes, including tests for any new behavior.
 3. Run `prek` and `make test` locally. Fix any issues.
 4. Push your branch and open a PR against `master`.
 5. Fill in the PR description: what changed, why, and how you tested it.
@@ -158,8 +140,6 @@ Every change is weighed on developer experience and maintainability. When they c
 PRs that add features or fix bugs should include tests. PRs that only touch documentation or CI do not require new tests.
 
 For the `finance-query` library, breaking API changes require a semver major bump and a CHANGELOG entry. Discuss breaking changes in an issue first.
-
----
 
 ## Commit message format
 
@@ -177,8 +157,6 @@ feat: add Massive chart adapter
 fix: handle empty response from Yahoo fundamentals endpoint
 security: pin GitHub Actions to commit SHAs
 ```
-
----
 
 ## Release process
 

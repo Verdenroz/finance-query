@@ -6,7 +6,7 @@ use finance_query::{Ticker, format::Both};
 pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let quote = ticker.quote::<Both>().await?;
-    let df = quote.to_dataframe()?; // 1 row, 30+ columns
+    let df = quote.to_dataframe()?; // 1 row, one column per quote field
     println!("{} columns", df.width());
     Ok(())
 }
