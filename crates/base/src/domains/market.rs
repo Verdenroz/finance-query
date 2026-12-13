@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::calendar::market::{CalendarKind, MarketCalendarEntry};
 use crate::models::chart::GroupedBars;
 use crate::models::market::performance::{
@@ -30,13 +30,20 @@ domain_handle! {
 impl MarketCalendar {
     /// Fetch a calendar of `kind` over the inclusive range `[from, to]`.
     ///
-    /// Cached per `(kind, from, to)`.
+    /// Cached per `(kind, from, to)`. A `to` before `from` is an invalid
+    /// parameter.
     pub async fn fetch(
         &self,
         kind: CalendarKind,
         from: NaiveDate,
         to: NaiveDate,
     ) -> Result<Vec<MarketCalendarEntry>> {
+        if to < from {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
+            ));
+        }
         self.fetch_range(kind, Some((from, to))).await
     }
 

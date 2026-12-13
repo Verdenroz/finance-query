@@ -212,6 +212,29 @@ async fn calendar_serves_holidays_without_a_range() {
 }
 
 #[tokio::test]
+async fn calendar_rejects_a_range_that_ends_before_it_starts() {
+    let providers = Providers::builder()
+        .providers([Provider::LocalMarketCalendar])
+        .route(Capability::CALENDAR, [Provider::LocalMarketCalendar])
+        .build()
+        .await
+        .unwrap();
+    let err = providers
+        .calendar()
+        .fetch(
+            CalendarKind::MarketHoliday,
+            day("2026-12-31"),
+            day("2026-12-01"),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        finance_query::FinanceError::InvalidParameter { .. }
+    ));
+}
+
+#[tokio::test]
 async fn local_calendar_serves_market_holidays() {
     let providers = Providers::builder()
         .providers([Provider::LocalMarketCalendar])
