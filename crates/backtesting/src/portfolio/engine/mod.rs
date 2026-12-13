@@ -99,7 +99,7 @@ impl PortfolioEngine {
             }
             let strategy_name = strategy.name().to_string();
             let indicators = precompute(&data.candles, &strategy)?;
-            strategy.setup(IndicatorSeries::new(&indicators));
+            strategy.setup(IndicatorSeries::new(&indicators))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles

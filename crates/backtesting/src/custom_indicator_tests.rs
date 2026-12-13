@@ -86,15 +86,15 @@ impl Strategy for SmoothStrategy {
         })]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         let Some(smooth) = ctx.indicator(&format!("custom:smooth_{}", self.period)) else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
-        match (ctx.close() > smooth, ctx.has_position()) {
+        Ok(match (ctx.close() > smooth, ctx.has_position()) {
             (true, false) => ctx.signal_long(),
             (false, true) => ctx.signal_exit(),
             _ => Signal::hold(),
-        }
+        })
     }
 
     fn warmup_period(&self) -> usize {
@@ -293,12 +293,12 @@ impl<C: Condition> Strategy for UnforwardedHtf<C> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if !ctx.has_position() && self.0.evaluate(ctx) {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if !ctx.has_position() && self.0.evaluate(ctx) {
             ctx.signal_long()
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -483,8 +483,8 @@ impl Strategy for GapStrategy {
         vec![CustomSeries::new(SmaGap)]
     }
 
-    fn on_candle(&self, _: &StrategyContext) -> Signal {
-        Signal::hold()
+    fn on_candle(&self, _: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(Signal::hold())
     }
 }
 

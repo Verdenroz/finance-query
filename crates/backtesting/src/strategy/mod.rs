@@ -26,6 +26,7 @@ pub mod prebuilt;
 use std::collections::HashMap;
 
 use crate::condition::HtfIndicatorSpec;
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
@@ -335,11 +336,11 @@ impl<'a> StrategyContext<'a> {
 ///         vec![Indicator::sma(self.sma_period)]
 ///     }
 ///
-///     fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+///     fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
 ///         let sma = ctx.indicator(&format!("sma_{}", self.sma_period));
 ///         let close = ctx.close();
 ///
-///         match sma {
+///         Ok(match sma {
 ///             Some(sma_val) if close > sma_val && !ctx.has_position() => {
 ///                 Signal::long(ctx.timestamp(), close)
 ///             }
@@ -347,7 +348,7 @@ impl<'a> StrategyContext<'a> {
 ///                 Signal::exit(ctx.timestamp(), close)
 ///             }
 ///             _ => Signal::hold(),
-///         }
+///         })
 ///     }
 /// }
 /// ```
@@ -401,13 +402,21 @@ pub trait Strategy: Send + Sync {
     /// simulation loop.  Strategies may cache references into the indicator
     /// map here to avoid per-bar HashMap lookups.  The default implementation
     /// does nothing; pre-built strategies override this for performance.
-    fn setup(&mut self, _indicators: IndicatorSeries<'_>) {}
+    ///
+    /// # Errors
+    /// An error stops the run and is returned from the engine.
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) -> Result<()> {
+        Ok(())
+    }
 
     /// Called on each candle to generate a signal.
     ///
     /// Return `Signal::hold()` for no action, `Signal::long()` to enter long,
     /// `Signal::short()` to enter short, or `Signal::exit()` to close position.
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal;
+    ///
+    /// # Errors
+    /// An error stops the run and is returned from the engine.
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal>;
 
     /// Optional: minimum candles required before strategy can generate signals.
     /// Default is 1 (strategy can run from first candle).
@@ -448,10 +457,10 @@ impl Strategy for Box<dyn Strategy> {
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         (**self).series_keys(visit);
     }
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         (**self).setup(indicators)
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         (**self).on_candle(ctx)
     }
     fn warmup_period(&self) -> usize {
@@ -477,12 +486,12 @@ mod tests {
             vec![Indicator::sma(10)]
         }
 
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            if ctx.index == 5 {
+        fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+            Ok(if ctx.index == 5 {
                 Signal::long(ctx.timestamp(), ctx.close())
             } else {
                 Signal::hold()
-            }
+            })
         }
     }
 

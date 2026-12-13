@@ -58,7 +58,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             indicator_index: None,
         };
 
-        let signal = state.strategy.on_candle(&ctx);
+        let signal = state.strategy.on_candle(&ctx)?;
 
         if signal.is_hold() {
             continue;

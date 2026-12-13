@@ -38,7 +38,7 @@ impl BacktestEngine {
 
         // Let the strategy cache direct pointers into the indicator map, eliminating
         // per-bar HashMap lookups in on_candle.
-        strategy.setup(IndicatorSeries::new(&indicators));
+        strategy.setup(IndicatorSeries::new(&indicators))?;
 
         let sizing_series = self.compute_sizing_series(candles);
 
@@ -324,7 +324,7 @@ impl BacktestEngine {
             };
 
             // Get strategy signal
-            let signal = strategy.on_candle(&ctx);
+            let signal = strategy.on_candle(&ctx)?;
 
             // Skip hold signals
             if signal.is_hold() {
@@ -392,7 +392,7 @@ impl BacktestEngine {
                     extremes: None,
                     indicator_index: None,
                 };
-                let follow = strategy.on_candle(&ctx2);
+                let follow = strategy.on_candle(&ctx2)?;
                 if !follow.is_hold() && follow.strength.value() >= self.config.min_signal_strength {
                     let follow_executed = self.dispatch_entry_signal(
                         &follow,

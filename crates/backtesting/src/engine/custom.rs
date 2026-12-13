@@ -168,12 +168,12 @@ mod tests {
             self.customs.clone()
         }
 
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            match (ctx.indicator("custom:flag"), ctx.has_position()) {
+        fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+            Ok(match (ctx.indicator("custom:flag"), ctx.has_position()) {
                 (Some(f), false) if f > 0.0 => ctx.signal_long(),
                 (Some(f), true) if f < 0.0 => ctx.signal_exit(),
                 _ => Signal::hold(),
-            }
+            })
         }
     }
 

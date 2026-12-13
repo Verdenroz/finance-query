@@ -131,17 +131,17 @@ impl EnsembleStrategy {
 
     // ── voting helpers ────────────────────────────────────────────────────────
 
-    fn any_signal(&self, ctx: &StrategyContext) -> Signal {
+    fn any_signal(&self, ctx: &StrategyContext) -> Result<Signal> {
         for (strategy, _) in &self.strategies {
-            let signal = strategy.on_candle(ctx);
+            let signal = strategy.on_candle(ctx)?;
             if !signal.is_hold() {
-                return signal;
+                return Ok(signal);
             }
         }
-        Signal::hold()
+        Ok(Signal::hold())
     }
 
-    fn unanimous(&self, ctx: &StrategyContext) -> Signal {
+    fn unanimous(&self, ctx: &StrategyContext) -> Result<Signal> {
         // Evaluated iteratively — no allocations in the hot path.
         // As soon as any two active sub-strategies disagree we bail out early.
         let mut first_dir: Option<SignalDirection> = None;
@@ -150,7 +150,7 @@ impl EnsembleStrategy {
         let mut active_count = 0_usize;
 
         for (strategy, _) in &self.strategies {
-            let signal = strategy.on_candle(ctx);
+            let signal = strategy.on_candle(ctx)?;
             if signal.is_hold() {
                 continue;
             }
@@ -165,12 +165,12 @@ impl EnsembleStrategy {
                     total_strength += signal.strength.value();
                     active_count += 1;
                 }
-                _ => return Signal::hold(), // disagreement — short-circuit
+                _ => return Ok(Signal::hold()), // disagreement — short-circuit
             }
         }
 
         let Some(mut sig) = first_signal else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let dir = sig.direction;
@@ -183,16 +183,16 @@ impl EnsembleStrategy {
             self.strategies.len(),
             original_reason.as_deref().unwrap_or(&dir.to_string())
         ));
-        sig
+        Ok(sig)
     }
 
-    fn weighted_majority(&self, ctx: &StrategyContext) -> Signal {
+    fn weighted_majority(&self, ctx: &StrategyContext) -> Result<Signal> {
         // Denominator = sum of ALL strategy weights (total potential conviction).
         // Prevents a lone weak voter from being artificially amplified when
         // the majority of sub-strategies abstain.
         let total_potential: f64 = self.strategies.iter().map(|(_, w)| *w).sum();
         if total_potential < f64::EPSILON {
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
 
         let mut long_weight = 0.0_f64;
@@ -216,7 +216,7 @@ impl EnsembleStrategy {
         let has_position = ctx.has_position();
 
         for (strategy, weight) in &self.strategies {
-            let signal = strategy.on_candle(ctx);
+            let signal = strategy.on_candle(ctx)?;
             // Vote score = static weight × dynamic conviction
             let score = weight * signal.strength.value();
             match signal.direction {
@@ -265,7 +265,7 @@ impl EnsembleStrategy {
         let total_active =
             long_weight + short_weight + exit_weight + scale_in_weight + scale_out_weight;
         if total_active < f64::EPSILON {
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
 
         // Determine winner (strict majority across all five directions; ties → Hold)
@@ -300,11 +300,11 @@ impl EnsembleStrategy {
         {
             (best_scale_out, scale_out_weight)
         } else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         let Some((mut sig, _)) = winner else {
-            return Signal::hold();
+            return Ok(Signal::hold());
         };
 
         // Strength = winner score / total potential (not just active votes).
@@ -322,16 +322,24 @@ impl EnsembleStrategy {
             "WeightedMajority: long={long_weight:.2} short={short_weight:.2} \
              exit={exit_weight:.2} scale_in={scale_in_weight:.2} scale_out={scale_out_weight:.2}"
         ));
-        sig
+        Ok(sig)
     }
 
-    fn strongest_signal(&self, ctx: &StrategyContext) -> Signal {
-        self.strategies
-            .iter()
-            .map(|(s, _)| s.on_candle(ctx))
-            .filter(|s| !s.is_hold())
-            .max_by(|a, b| a.strength.value().total_cmp(&b.strength.value()))
-            .unwrap_or_else(Signal::hold)
+    fn strongest_signal(&self, ctx: &StrategyContext) -> Result<Signal> {
+        let mut strongest: Option<Signal> = None;
+        for (strategy, _) in &self.strategies {
+            let signal = strategy.on_candle(ctx)?;
+            if signal.is_hold() {
+                continue;
+            }
+            if strongest
+                .as_ref()
+                .is_none_or(|best| signal.strength.value() >= best.strength.value())
+            {
+                strongest = Some(signal);
+            }
+        }
+        Ok(strongest.unwrap_or_else(Signal::hold))
     }
 }
 
@@ -381,10 +389,11 @@ impl Strategy for EnsembleStrategy {
             .collect()
     }
 
-    fn setup(&mut self, indicators: IndicatorSeries<'_>) {
+    fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
         for (strategy, _) in &mut self.strategies {
-            strategy.setup(indicators);
+            strategy.setup(indicators)?;
         }
+        Ok(())
     }
 
     fn warmup_period(&self) -> usize {
@@ -401,9 +410,9 @@ impl Strategy for EnsembleStrategy {
             .any(|(s, _)| s.tracks_position_extremes())
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         if self.strategies.is_empty() {
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
         match self.mode {
             EnsembleMode::AnySignal => self.any_signal(ctx),
@@ -466,8 +475,8 @@ mod tests {
         fn required_indicators(&self) -> Vec<Indicator> {
             vec![]
         }
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            match self.direction {
+        fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+            Ok(match self.direction {
                 SignalDirection::Long => {
                     let mut s = Signal::long(ctx.timestamp(), ctx.close());
                     s.strength = SignalStrength::clamped(self.strength);
@@ -494,7 +503,7 @@ mod tests {
                     s
                 }
                 _ => Signal::hold(),
-            }
+            })
         }
     }
 
@@ -555,7 +564,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::AnySignal);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
     }
 
@@ -584,7 +593,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::Unanimous);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
         assert!((signal.strength.value() - 0.8).abs() < 1e-9); // avg of 1.0 and 0.6
     }
@@ -614,7 +623,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::Unanimous);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert!(signal.is_hold());
     }
 
@@ -643,7 +652,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
         // strength = 2.0 / 3.0
         assert!((signal.strength.value() - 2.0 / 3.0).abs() < 1e-9);
@@ -674,7 +683,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert!(signal.is_hold());
     }
 
@@ -703,7 +712,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::StrongestSignal);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Short);
         assert!((signal.strength.value() - 0.9).abs() < 1e-9);
     }
@@ -715,7 +724,7 @@ mod tests {
         let ctx = make_ctx(&c, &ind);
 
         let ensemble = EnsembleStrategy::new("empty");
-        assert!(ensemble.on_candle(&ctx).is_hold());
+        assert!(ensemble.on_candle(&ctx).unwrap().is_hold());
     }
 
     #[test]
@@ -728,8 +737,8 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, _ctx: &StrategyContext) -> Signal {
-                Signal::hold()
+            fn on_candle(&self, _ctx: &StrategyContext) -> Result<Signal> {
+                Ok(Signal::hold())
             }
             fn warmup_period(&self) -> usize {
                 self.0
@@ -775,7 +784,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
         // strength = 2.0 / 5.0 = 0.4 (exit weight counts in denominator even when
         // its vote is discarded, correctly suppressing overconfidence)
@@ -818,7 +827,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::ScaleIn);
         // strength = 3.0 / 5.0
         assert!((signal.strength.value() - 0.6).abs() < 1e-9);
@@ -856,8 +865,8 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                Signal::scale_out(self.fraction, ctx.timestamp(), ctx.close()).unwrap()
+            fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+                Ok(Signal::scale_out(self.fraction, ctx.timestamp(), ctx.close()).unwrap())
             }
         }
 
@@ -868,7 +877,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::ScaleOut);
         let frac = signal.scale_fraction.expect("scale_fraction must be set");
         assert!((frac - 0.30).abs() < 1e-9, "expected 0.30, got {frac}");
@@ -900,7 +909,7 @@ mod tests {
             .unwrap()
             .mode(EnsembleMode::WeightedMajority);
 
-        let signal = ensemble.on_candle(&ctx);
+        let signal = ensemble.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
         // strength = 2.0 / 5.0 = 0.4 (scale_in weight counts in denominator even
         // when its vote is discarded while flat)
@@ -917,8 +926,8 @@ mod tests {
             fn required_indicators(&self) -> Vec<Indicator> {
                 self.0.clone()
             }
-            fn on_candle(&self, _ctx: &StrategyContext) -> Signal {
-                Signal::hold()
+            fn on_candle(&self, _ctx: &StrategyContext) -> Result<Signal> {
+                Ok(Signal::hold())
             }
         }
 

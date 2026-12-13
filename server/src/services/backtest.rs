@@ -401,16 +401,20 @@ mod tests {
             self.inner.required_indicators()
         }
 
-        fn setup(&mut self, indicators: finance_query::backtesting::IndicatorSeries<'_>) {
+        fn setup(
+            &mut self,
+            indicators: finance_query::backtesting::IndicatorSeries<'_>,
+        ) -> finance_query::backtesting::Result<()> {
             self.started.lock().unwrap().send(()).unwrap();
             self.release.lock().unwrap().recv().unwrap();
-            self.inner.setup(indicators);
+            self.inner.setup(indicators)?;
+            Ok(())
         }
 
         fn on_candle(
             &self,
             ctx: &finance_query::backtesting::StrategyContext,
-        ) -> finance_query::backtesting::Signal {
+        ) -> finance_query::backtesting::Result<finance_query::backtesting::Signal> {
             self.inner.on_candle(ctx)
         }
 

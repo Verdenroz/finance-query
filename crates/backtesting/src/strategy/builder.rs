@@ -25,6 +25,7 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
@@ -427,21 +428,21 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         max_warmup + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
 
         // Check exit conditions first (for existing positions)
         if ctx.is_long() && self.exit_condition.evaluate(ctx) {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(self.exit_condition.description());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(self.exit_condition.description()));
         }
 
         if ctx.is_short()
             && let Some(ref exit) = self.short_exit_condition
             && exit.evaluate(ctx)
         {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(exit.description().to_string());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(exit.description().to_string()));
         }
 
         // Check entry conditions (when no position)
@@ -455,21 +456,20 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             if regime_ok {
                 // Long entry
                 if self.entry_condition.evaluate(ctx) {
-                    return Signal::long(candle.timestamp, candle.close)
-                        .with_reason(self.entry_condition.description());
+                    return Ok(Signal::long(candle.timestamp, candle.close)
+                        .with_reason(self.entry_condition.description()));
                 }
 
                 // Short entry
                 if let Some(ref entry) = self.short_entry_condition
                     && entry.evaluate(ctx)
                 {
-                    return Signal::short(candle.timestamp, candle.close)
-                        .with_reason(entry.description().to_string());
+                    return Ok(Signal::short(candle.timestamp, candle.close)
+                        .with_reason(entry.description().to_string()));
                 }
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
@@ -556,7 +556,10 @@ mod tests {
         let ctx = make_ctx(&candles, &indicators);
 
         // Entry should be blocked by the regime filter
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Hold);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Hold
+        );
     }
 
     #[test]
@@ -571,7 +574,10 @@ mod tests {
         let indicators = HashMap::new();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -585,7 +591,10 @@ mod tests {
         let indicators = HashMap::new();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -622,7 +631,10 @@ mod tests {
         };
 
         // Exit must fire even though regime filter is false
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Exit);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Exit
+        );
     }
 
     #[test]
