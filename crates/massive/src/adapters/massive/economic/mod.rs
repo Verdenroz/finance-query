@@ -3,8 +3,9 @@
 use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::economic::{EconomicSeries, MacroObservation};
+use finance_query_base::support::common::dates::parse_date;
 
 use super::build_client;
 use super::models::PaginatedResponseDTO;
@@ -85,7 +86,6 @@ pub async fn treasury_yields(
 
 /// Fetch economic series (canonical) by series ID.
 pub async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
-    use finance_query_base::error::FinanceError;
     let params: &[(&str, &str)] = &[];
     let paginated = match series_id {
         "inflation" => inflation(params).await?,
@@ -99,21 +99,24 @@ pub async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicS
             ));
         }
     };
-    Ok(points_to_series(series_id, paginated.results))
+    points_to_series(series_id, paginated.results)
 }
 
 /// Map economic data points to the canonical [`EconomicSeries`].
-fn points_to_series(series_id: &str, results: Option<Vec<EconomicDataPointDTO>>) -> EconomicSeries {
-    init!(EconomicSeries {
-        series_id: series_id.to_string(),
-        title: None,
-        units: None,
-        frequency: None,
-        observations: results
-            .unwrap_or_default()
-            .into_iter()
-            .map(|d| init!(MacroObservation {
-                date: d.date.unwrap_or_default(),
+fn points_to_series(
+    series_id: &str,
+    results: Option<Vec<EconomicDataPointDTO>>,
+) -> Result<EconomicSeries> {
+    let observations = results
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| {
+            let date =
+                d.date.as_deref().and_then(parse_date).ok_or_else(|| {
+                    FinanceError::response_structure("date", "missing or malformed")
+                })?;
+            Ok(init!(MacroObservation {
+                date,
                 value: match series_id {
                     "inflation" => d.cpi_year_over_year.or(d.cpi),
                     "inflation_expectations" => d.market_10_year.or(d.model_10_year),
@@ -122,8 +125,15 @@ fn points_to_series(series_id: &str, results: Option<Vec<EconomicDataPointDTO>>)
                     _ => None,
                 },
             }))
-            .collect(),
-    })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(init!(EconomicSeries {
+        series_id: series_id.to_string(),
+        title: None,
+        units: None,
+        frequency: None,
+        observations,
+    }))
 }
 
 #[cfg(test)]
@@ -138,26 +148,32 @@ mod tests {
         ]))
         .unwrap();
 
-        let series = points_to_series("inflation", Some(points));
+        let series = points_to_series("inflation", Some(points)).unwrap();
         assert_eq!(series.series_id, "inflation");
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].date, "2024-01-01");
+        assert_eq!(series.observations[0].date.to_string(), "2024-01-01");
         assert_eq!(series.observations[0].value, Some(3.4));
     }
 
     #[test]
-    fn points_to_series_defaults_missing_date_and_value() {
+    fn points_to_series_defaults_missing_value() {
         let points: Vec<EconomicDataPointDTO> =
-            serde_json::from_value(serde_json::json!([{}])).unwrap();
-        let series = points_to_series("labor_market", Some(points));
+            serde_json::from_value(serde_json::json!([{"date": "2024-01-01"}])).unwrap();
+        let series = points_to_series("labor_market", Some(points)).unwrap();
         assert_eq!(series.observations.len(), 1);
-        assert_eq!(series.observations[0].date, "");
         assert_eq!(series.observations[0].value, None);
     }
 
     #[test]
+    fn points_to_series_rejects_a_missing_date() {
+        let points: Vec<EconomicDataPointDTO> =
+            serde_json::from_value(serde_json::json!([{}])).unwrap();
+        assert!(points_to_series("labor_market", Some(points)).is_err());
+    }
+
+    #[test]
     fn points_to_series_none_results_yields_empty() {
-        let series = points_to_series("treasury_yields", None);
+        let series = points_to_series("treasury_yields", None).unwrap();
         assert!(series.observations.is_empty());
     }
 

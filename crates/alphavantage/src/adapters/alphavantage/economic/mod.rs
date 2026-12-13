@@ -2,6 +2,7 @@
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 
 use super::build_client;
 use super::models::*;
@@ -163,7 +164,7 @@ pub async fn fetch_economic_series_response(
         }
     };
 
-    Ok(dto_to_series(func_name, dto))
+    dto_to_series(func_name, dto)
 }
 
 /// Map an economic series DTO to the canonical
@@ -172,27 +173,38 @@ pub async fn fetch_economic_series_response(
 fn dto_to_series(
     func_name: &str,
     dto: EconomicSeriesDTO,
-) -> finance_query_base::models::economic::EconomicSeries {
-    init!(finance_query_base::models::economic::EconomicSeries {
-        series_id: func_name.to_string(),
-        title: Some(dto.name),
-        units: if dto.unit.is_empty() {
-            None
-        } else {
-            Some(dto.unit)
-        },
-        frequency: (!dto.interval.is_empty()).then(|| dto.interval.parse().unwrap_or_default()),
-        observations: dto
-            .data
-            .into_iter()
-            .map(
-                |dp| init!(finance_query_base::models::economic::MacroObservation {
-                    date: dp.date,
+) -> Result<finance_query_base::models::economic::EconomicSeries> {
+    let observations = dto
+        .data
+        .into_iter()
+        .map(|dp| {
+            let date = parse_date(&dp.date).ok_or_else(|| {
+                finance_query_base::error::FinanceError::response_structure(
+                    "data.date",
+                    format!("malformed date {:?}", dp.date),
+                )
+            })?;
+            Ok(init!(
+                finance_query_base::models::economic::MacroObservation {
+                    date,
                     value: dp.value,
-                })
-            )
-            .collect(),
-    })
+                }
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(init!(
+        finance_query_base::models::economic::EconomicSeries {
+            series_id: func_name.to_string(),
+            title: Some(dto.name),
+            units: if dto.unit.is_empty() {
+                None
+            } else {
+                Some(dto.unit)
+            },
+            frequency: (!dto.interval.is_empty()).then(|| dto.interval.parse().unwrap_or_default()),
+            observations,
+        }
+    ))
 }
 
 #[cfg(test)]
@@ -213,13 +225,13 @@ mod tests {
         }))
         .unwrap();
 
-        let series = dto_to_series("REAL_GDP", dto);
+        let series = dto_to_series("REAL_GDP", dto).unwrap();
         assert_eq!(series.series_id, "REAL_GDP");
         assert_eq!(series.title.as_deref(), Some("Real Gross Domestic Product"));
         assert_eq!(series.units.as_deref(), Some("billions of dollars"));
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].date, "2023-01-01");
+        assert_eq!(series.observations[0].date.to_string(), "2023-01-01");
         assert_eq!(series.observations[0].value, Some(22403.435));
         assert_eq!(series.observations[1].value, None);
     }
@@ -233,7 +245,7 @@ mod tests {
             "data": []
         }))
         .unwrap();
-        let series = dto_to_series("CPI", dto);
+        let series = dto_to_series("CPI", dto).unwrap();
         assert!(series.units.is_none());
         assert!(series.frequency.is_none());
         assert!(series.observations.is_empty());
@@ -284,7 +296,7 @@ mod tests {
         assert_eq!(dto.data.len(), 2);
         assert!(dto.data[1].value.is_none(), "\".\" parses to None");
 
-        let series = dto_to_series("REAL_GDP", dto);
+        let series = dto_to_series("REAL_GDP", dto).unwrap();
         assert_eq!(series.series_id, "REAL_GDP");
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations[0].value, Some(22403.435));

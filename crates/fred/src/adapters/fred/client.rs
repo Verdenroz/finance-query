@@ -2,6 +2,7 @@
 
 use finance_query_base::init;
 use finance_query_base::providers::Provider;
+use finance_query_base::support::common::dates::parse_date;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -177,16 +178,21 @@ impl FredClient {
             })?
             .iter()
             .filter_map(|obs| {
-                let date = obs.get("date")?.as_str()?.to_string();
+                let date = obs.get("date")?.as_str()?;
                 let raw = obs.get("value")?.as_str()?;
                 let value = if raw == "." {
                     None
                 } else {
                     raw.parse::<f64>().ok()
                 };
-                Some(init!(MacroObservation { date, value }))
+                Some(parse_date(date).map(|date| init!(MacroObservation { date, value })))
             })
-            .collect();
+            .map(|obs| {
+                obs.ok_or_else(|| {
+                    FinanceError::response_structure("observations.date", "malformed date")
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         Ok(init!(MacroSeries {
             id: series_id.to_string(),

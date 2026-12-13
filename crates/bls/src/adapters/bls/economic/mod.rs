@@ -1,5 +1,6 @@
 //! `ECONOMIC` capability for the BLS Public Data API.
 
+use chrono::NaiveDate;
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
@@ -11,8 +12,8 @@ use super::models::BlsSeries;
 /// A BLS period label resolved to a date and a reporting frequency.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Period {
-    /// `YYYY-MM-DD` start of the period.
-    pub date: String,
+    /// Start of the period.
+    pub date: NaiveDate,
     pub frequency: SeriesFrequency,
 }
 
@@ -26,19 +27,19 @@ pub(super) fn resolve_period(year: &str, period: &str) -> Option<Period> {
     let n: u32 = n.parse().ok()?;
     match kind {
         "M" if (1..=12).contains(&n) => Some(Period {
-            date: periods::month_start(year, n),
+            date: periods::month_start(year, n)?,
             frequency: SeriesFrequency::Monthly,
         }),
         "Q" if (1..=4).contains(&n) => Some(Period {
-            date: periods::quarter_start(year, n),
+            date: periods::quarter_start(year, n)?,
             frequency: SeriesFrequency::Quarterly,
         }),
         "S" if (1..=2).contains(&n) => Some(Period {
-            date: half_start(year, n),
+            date: half_start(year, n)?,
             frequency: SeriesFrequency::Semiannual,
         }),
         "A" => Some(Period {
-            date: periods::year_start(year),
+            date: periods::year_start(year)?,
             frequency: SeriesFrequency::Annual,
         }),
         // M13 / Q05 / S03 are annual aggregates, and anything else is a period
@@ -47,7 +48,7 @@ pub(super) fn resolve_period(year: &str, period: &str) -> Option<Period> {
     }
 }
 
-fn half_start(year: &str, half: u32) -> String {
+fn half_start(year: &str, half: u32) -> Option<NaiveDate> {
     periods::month_start(year, (half - 1) * 6 + 1)
 }
 
@@ -104,7 +105,7 @@ mod tests {
 
     #[test]
     fn halves_start_in_january_and_july() {
-        assert_eq!(half_start("2026", 1), "2026-01-01");
-        assert_eq!(half_start("2026", 2), "2026-07-01");
+        assert_eq!(half_start("2026", 1), NaiveDate::from_ymd_opt(2026, 1, 1));
+        assert_eq!(half_start("2026", 2), NaiveDate::from_ymd_opt(2026, 7, 1));
     }
 }

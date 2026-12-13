@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `name` | `Option<String>` | Human-readable contract name |
 | `underlying` | `Option<String>` | Underlying asset (e.g., `"S&P 500"`) |
 | `exchange` | `Option<String>` | Exchange where the contract trades |
-| `expiration_date` | `Option<String>` | Contract expiry as `YYYY-MM-DD` |
+| `expiration_date` | `Option<NaiveDate>` | Contract expiry date |
 | `price` | `Option<f64>` | Current contract price |
 | `change` | `Option<f64>` | Price change |
 | `change_percent` | `Option<f64>` | Price change as a percentage (e.g. `9.62` for 9.62%) |
@@ -72,7 +72,7 @@ This field-verification helper compiles as a real test, so the table above
 cannot drift from the type:
 
 ```rust capture-output covers=finance_query::FuturesQuote
-use finance_query::{FuturesQuote, init};
+use finance_query::{FuturesQuote, NaiveDate, init};
 
 // `FuturesQuote` is #[non_exhaustive] outside the crate, so build it with `init!`.
 // With live data: `providers.futures("ES=F").quote().await?`.
@@ -81,7 +81,7 @@ let quote = init!(FuturesQuote {
     name: Some("E-mini S&P 500 Jun 2026".to_string()),
     underlying: Some("S&P 500".to_string()),
     exchange: Some("CME".to_string()),
-    expiration_date: Some("2026-06-19".to_string()),
+    expiration_date: NaiveDate::from_ymd_opt(2026, 6, 19),
     price: Some(5432.25),
     change: Some(12.50),
     change_percent: Some(0.23),
@@ -95,7 +95,7 @@ fn verify_futures_quote_fields(q: FuturesQuote) {
     let _: Option<String> = q.name;
     let _: Option<String> = q.underlying;
     let _: Option<String> = q.exchange;
-    let _: Option<String> = q.expiration_date;
+    let _: Option<NaiveDate> = q.expiration_date;
     let _: Option<f64> = q.price;
     let _: Option<f64> = q.change;
     let _: Option<f64> = q.change_percent;

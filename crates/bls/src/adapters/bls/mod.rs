@@ -50,6 +50,10 @@ pub(crate) use economic::fetch_economic_series_response;
 #[cfg(test)]
 mod tests {
     use super::economic::{parse_value, resolve_period, to_canonical};
+
+    fn day(value: &str) -> chrono::NaiveDate {
+        value.parse().unwrap()
+    }
     use super::*;
     use finance_query_base::error::FinanceError;
     use finance_query_base::models::economic::SeriesFrequency;
@@ -101,21 +105,42 @@ mod tests {
 
     #[test]
     fn monthly_quarterly_and_annual_periods_resolve_to_period_starts() {
-        assert_eq!(resolve_period("2026", "M01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "M12").unwrap().date, "2026-12-01");
+        assert_eq!(
+            resolve_period("2026", "M01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "M12").unwrap().date,
+            day("2026-12-01")
+        );
         assert_eq!(
             resolve_period("2026", "M06").unwrap().frequency,
             SeriesFrequency::Monthly
         );
-        assert_eq!(resolve_period("2026", "Q01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "Q04").unwrap().date, "2026-10-01");
+        assert_eq!(
+            resolve_period("2026", "Q01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "Q04").unwrap().date,
+            day("2026-10-01")
+        );
         assert_eq!(
             resolve_period("2026", "Q02").unwrap().frequency,
             SeriesFrequency::Quarterly
         );
-        assert_eq!(resolve_period("2026", "S01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "S02").unwrap().date, "2026-07-01");
-        assert_eq!(resolve_period("2026", "A01").unwrap().date, "2026-01-01");
+        assert_eq!(
+            resolve_period("2026", "S01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "S02").unwrap().date,
+            day("2026-07-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "A01").unwrap().date,
+            day("2026-01-01")
+        );
         assert_eq!(
             resolve_period("2026", "A01").unwrap().frequency,
             SeriesFrequency::Annual
@@ -162,9 +187,9 @@ mod tests {
         assert_eq!(series.frequency, Some(SeriesFrequency::Monthly));
         // The M13 annual average is dropped; three monthly rows remain.
         assert_eq!(series.observations.len(), 3);
-        assert_eq!(series.observations[0].date, "2026-01-01");
+        assert_eq!(series.observations[0].date, day("2026-01-01"));
         assert_eq!(series.observations[0].value, None, "\"-\" parses to None");
-        assert_eq!(series.observations[2].date, "2026-03-01");
+        assert_eq!(series.observations[2].date, day("2026-03-01"));
         assert_eq!(series.observations[2].value, Some(330.213));
         // No catalog on the keyless route, so no title is invented.
         assert_eq!(series.title, None);

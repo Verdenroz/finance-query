@@ -4,9 +4,11 @@
 //! [`fetch_commitments_of_traders_response`]; the provider bridge reports
 //! `NotSupported` for a plain futures quote.
 
+use finance_query_base::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::futures::cot::{CommitmentsOfTraders, CotObservation};
+use finance_query_base::support::common::dates::parse_date;
 
 use super::models::CotRow;
 
@@ -54,16 +56,21 @@ fn parse_f64(value: &Option<String>) -> Option<f64> {
 
 /// The report date column arrives as a full timestamp
 /// (`"2026-07-28T00:00:00.000"`); only the date part is documented.
-fn report_date(row: &CotRow) -> String {
+fn report_date(row: &CotRow) -> Result<NaiveDate> {
     row.report_date_as_yyyy_mm_dd
         .as_deref()
-        .map(|d| d.split('T').next().unwrap_or(d).to_string())
-        .unwrap_or_default()
+        .and_then(parse_date)
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "report_date_as_yyyy_mm_dd",
+                "missing or malformed report date",
+            )
+        })
 }
 
-fn to_observation(row: &CotRow) -> CotObservation {
-    init!(CotObservation {
-        report_date: report_date(row),
+fn to_observation(row: &CotRow) -> Result<CotObservation> {
+    Ok(init!(CotObservation {
+        report_date: report_date(row)?,
         open_interest: parse_f64(&row.open_interest_all),
         producer_merchant_long: parse_f64(&row.prod_merc_positions_long),
         producer_merchant_short: parse_f64(&row.prod_merc_positions_short),
@@ -80,7 +87,7 @@ fn to_observation(row: &CotRow) -> CotObservation {
         total_reportable_short: parse_f64(&row.tot_rept_positions_short),
         nonreportable_long: parse_f64(&row.nonrept_positions_long_all),
         nonreportable_short: parse_f64(&row.nonrept_positions_short_all),
-    })
+    }))
 }
 
 /// Map raw rows (newest-first, the API's own order) onto the canonical
@@ -103,7 +110,10 @@ pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<Commit
         .last()
         .and_then(|r| r.cftc_contract_market_code.clone())
         .unwrap_or_default();
-    let observations = rows.iter().map(to_observation).collect();
+    let observations = rows
+        .iter()
+        .map(to_observation)
+        .collect::<Result<Vec<_>>>()?;
 
     Ok(init!(CommitmentsOfTraders {
         symbol: symbol.to_string(),
@@ -142,7 +152,7 @@ mod tests {
         let row = CotRow {
             market_and_exchange_names: None,
             cftc_contract_market_code: None,
-            report_date_as_yyyy_mm_dd: None,
+            report_date_as_yyyy_mm_dd: Some("2026-07-28T00:00:00.000".to_string()),
             open_interest_all: None,
             prod_merc_positions_long: Some("not-a-number".to_string()),
             prod_merc_positions_short: None,
@@ -160,7 +170,7 @@ mod tests {
             nonrept_positions_long_all: None,
             nonrept_positions_short_all: None,
         };
-        let obs = to_observation(&row);
+        let obs = to_observation(&row).unwrap();
         assert_eq!(obs.open_interest, None);
         assert_eq!(obs.producer_merchant_long, None);
     }
@@ -169,7 +179,12 @@ mod tests {
     fn report_date_trims_the_time_of_day_component() {
         let mut row = blank_row();
         row.report_date_as_yyyy_mm_dd = Some("2026-07-28T00:00:00.000".to_string());
-        assert_eq!(report_date(&row), "2026-07-28");
+        assert_eq!(report_date(&row).unwrap().to_string(), "2026-07-28");
+    }
+
+    #[test]
+    fn a_row_without_a_report_date_is_a_structure_error() {
+        assert!(report_date(&blank_row()).is_err());
     }
 
     #[test]
@@ -203,8 +218,8 @@ mod tests {
         );
         assert_eq!(series.cftc_contract_market_code, "088691");
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].report_date, "2026-07-14");
-        assert_eq!(series.observations[1].report_date, "2026-07-28");
+        assert_eq!(series.observations[0].report_date.to_string(), "2026-07-14");
+        assert_eq!(series.observations[1].report_date.to_string(), "2026-07-28");
     }
 
     fn blank_row() -> CotRow {

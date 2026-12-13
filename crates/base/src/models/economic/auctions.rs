@@ -5,6 +5,7 @@
 //! have been announced or settled; [`UpcomingAuction`] covers the announced
 //! schedule ahead of the auction date.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +30,7 @@ use super::TreasurySecurityType;
 pub struct TreasuryAuction {
     /// Date the row was published (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub record_date: String,
+    pub record_date: NaiveDate,
     /// CUSIP of the security offered.
     pub cusip: String,
     /// Security class.
@@ -38,13 +39,13 @@ pub struct TreasuryAuction {
     pub security_term: String,
     /// Date the auction was held (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub auction_date: String,
+    pub auction_date: NaiveDate,
     /// Date the security settles (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub issue_date: String,
+    pub issue_date: NaiveDate,
     /// Date the security matures (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub maturity_date: String,
+    pub maturity_date: NaiveDate,
     /// Whether the auction reopens an existing security rather than issuing a
     /// new one.
     pub reopening: Option<bool>,
@@ -95,7 +96,7 @@ pub struct TreasuryAuction {
 pub struct UpcomingAuction {
     /// Date the schedule was published (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub record_date: String,
+    pub record_date: NaiveDate,
     /// Security class.
     pub security_type: TreasurySecurityType,
     /// Term as Treasury states it (e.g. `"13-Week"`).
@@ -108,13 +109,13 @@ pub struct UpcomingAuction {
     pub offering_amount: Option<f64>,
     /// Date Treasury announces the auction's terms (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub announcement_date: String,
+    pub announcement_date: NaiveDate,
     /// Date the auction will be held (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub auction_date: String,
+    pub auction_date: NaiveDate,
     /// Date the security will settle (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub issue_date: String,
+    pub issue_date: NaiveDate,
 }
 
 /// Which auctions `EconomicCatalog::treasury_auctions` should return.

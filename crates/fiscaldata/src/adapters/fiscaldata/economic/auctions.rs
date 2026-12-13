@@ -4,11 +4,13 @@
 //! every auction from announcement through settlement, and
 //! `upcoming_auctions` holds the forward schedule.
 
+use finance_query_base::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::economic::{
     TreasuryAuction, TreasuryAuctionQuery, TreasurySecurityType, UpcomingAuction,
 };
+use finance_query_base::support::common::dates::parse_date;
 
 use super::super::client::{DATE_FIELD, RowQuery};
 use super::super::models::FiscalRow;
@@ -111,6 +113,10 @@ fn text(row: &FiscalRow, field: &str) -> Option<String> {
     (!raw.is_empty() && !raw.eq_ignore_ascii_case("null")).then(|| raw.to_string())
 }
 
+fn date(row: &FiscalRow, field: &str) -> Option<NaiveDate> {
+    parse_date(&text(row, field)?)
+}
+
 fn number(row: &FiscalRow, field: &str) -> Option<f64> {
     parse_value(row.get(field)?)
 }
@@ -130,13 +136,13 @@ fn security_type(row: &FiscalRow) -> Option<TreasurySecurityType> {
 
 fn to_auction(row: &FiscalRow) -> Option<TreasuryAuction> {
     Some(init!(TreasuryAuction {
-        record_date: text(row, DATE_FIELD)?,
+        record_date: date(row, DATE_FIELD)?,
         cusip: text(row, "cusip")?,
         security_type: security_type(row)?,
         security_term: text(row, "security_term")?,
-        auction_date: text(row, "auction_date")?,
-        issue_date: text(row, "issue_date")?,
-        maturity_date: text(row, "maturity_date")?,
+        auction_date: date(row, "auction_date")?,
+        issue_date: date(row, "issue_date")?,
+        maturity_date: date(row, "maturity_date")?,
         reopening: flag(row, "reopening"),
         auction_format: text(row, "auction_format"),
         interest_rate: number(row, "int_rate"),
@@ -159,15 +165,15 @@ fn to_auction(row: &FiscalRow) -> Option<TreasuryAuction> {
 
 fn to_upcoming(row: &FiscalRow) -> Option<UpcomingAuction> {
     Some(init!(UpcomingAuction {
-        record_date: text(row, DATE_FIELD)?,
+        record_date: date(row, DATE_FIELD)?,
         security_type: security_type(row)?,
         security_term: text(row, "security_term")?,
         cusip: text(row, "cusip")?,
         reopening: flag(row, "reopening"),
         offering_amount: number(row, "offering_amt"),
-        announcement_date: text(row, "announcemt_date")?,
-        auction_date: text(row, "auction_date")?,
-        issue_date: text(row, "issue_date")?,
+        announcement_date: date(row, "announcemt_date")?,
+        auction_date: date(row, "auction_date")?,
+        issue_date: date(row, "issue_date")?,
     }))
 }
 
@@ -337,7 +343,7 @@ mod tests {
         let auction = to_auction(&bill_row()).unwrap();
         assert_eq!(auction.cusip, "912797UK1");
         assert_eq!(auction.security_type, TreasurySecurityType::Bill);
-        assert_eq!(auction.maturity_date, "2026-10-15");
+        assert_eq!(auction.maturity_date.to_string(), "2026-10-15");
         assert_eq!(auction.reopening, Some(true));
         assert_eq!(auction.bid_to_cover_ratio, Some(2.85));
         assert_eq!(auction.high_discnt_rate, Some(3.735));
@@ -367,11 +373,11 @@ mod tests {
         assert_eq!(
             schedule
                 .iter()
-                .map(|a| a.auction_date.as_str())
+                .map(|a| a.auction_date.to_string())
                 .collect::<Vec<_>>(),
             ["2026-09-10", "2026-09-14"]
         );
-        assert_eq!(schedule[0].announcement_date, "2026-09-10");
+        assert_eq!(schedule[0].announcement_date.to_string(), "2026-09-10");
         assert_eq!(schedule[0].reopening, Some(false));
         assert_eq!(schedule[0].offering_amount, None);
     }
