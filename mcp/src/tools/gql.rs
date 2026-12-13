@@ -40,12 +40,11 @@ pub use finance_query_server::graphql::fields::{
     GQL_RECOMMENDATION_TREND_VALID_FIELDS, GQL_RECOMMENDATION_VALID_FIELDS,
     GQL_RISK_FACTOR_VALID_FIELDS, GQL_SCREENER_RESULTS_VALID_FIELDS,
     GQL_SEARCH_RESULTS_VALID_FIELDS, GQL_SECTOR_VALID_FIELDS, GQL_SPARK_VALID_FIELDS,
-    GQL_SPLIT_VALID_FIELDS, GQL_TRANSCRIPT_VALID_FIELDS, GQL_TREASURY_AUCTION_VALID_FIELDS,
-    GQL_TREASURY_YIELD_VALID_FIELDS, GQL_TRENDING_VALID_FIELDS, GQL_UPCOMING_AUCTION_VALID_FIELDS,
-    INDICATOR_COMPOSITE_FIELDS, INDUSTRY_COMPOSITE_FIELDS, LOOKUP_RESULTS_COMPOSITE_FIELDS,
-    MACRO_SERIES_COMPOSITE_FIELDS, MARKET_CALENDAR_DETAIL_UNION_SELECTION,
-    MARKET_HOURS_COMPOSITE_FIELDS, NEWS_COMPOSITE_FIELDS, OPTIONS_COMPOSITE_FIELDS,
-    RECOMMENDATION_COMPOSITE_FIELDS, SCREENER_RESULTS_COMPOSITE_FIELDS,
+    GQL_SPLIT_VALID_FIELDS, GQL_TREASURY_AUCTION_VALID_FIELDS, GQL_TREASURY_YIELD_VALID_FIELDS,
+    GQL_TRENDING_VALID_FIELDS, GQL_UPCOMING_AUCTION_VALID_FIELDS, INDICATOR_COMPOSITE_FIELDS,
+    INDUSTRY_COMPOSITE_FIELDS, LOOKUP_RESULTS_COMPOSITE_FIELDS, MACRO_SERIES_COMPOSITE_FIELDS,
+    MARKET_CALENDAR_DETAIL_UNION_SELECTION, MARKET_HOURS_COMPOSITE_FIELDS, NEWS_COMPOSITE_FIELDS,
+    OPTIONS_COMPOSITE_FIELDS, RECOMMENDATION_COMPOSITE_FIELDS, SCREENER_RESULTS_COMPOSITE_FIELDS,
     SEARCH_RESULTS_COMPOSITE_FIELDS, SECTOR_COMPOSITE_FIELDS, escape_gql_string,
     gql_string_list_literal, unwrap_field, unwrap_ticker_field,
 };
@@ -415,10 +414,30 @@ pub const GQL_EDGAR_FACTS_DEFAULT_FIELDS: &[&str] = &["concept", "unit", "dataPo
 
 // ── Transcripts ──────────────────────────────────────────────────────────────
 
-/// Default fields: excludes nothing at the top level (the bloat-avoidance
-/// happens inside the `transcript` composite sub-selection, which stops at
-/// paragraph-text level and excludes sentence/word-level timing data).
-pub const GQL_TRANSCRIPT_DEFAULT_FIELDS: &[&str] = GQL_TRANSCRIPT_VALID_FIELDS;
+/// Fields selectable on `get_transcripts`: the flat transcript fields plus the
+/// paginated `paragraphs` connection.
+pub const GQL_TRANSCRIPT_VALID_FIELDS: &[&str] = &[
+    "symbol",
+    "quarter",
+    "year",
+    "date",
+    "title",
+    "url",
+    "text",
+    "paragraphs",
+];
+
+/// Default fields: paragraphs stand in for the whole-call `text` blob, which
+/// can run tens of thousands of tokens.
+pub const GQL_TRANSCRIPT_DEFAULT_FIELDS: &[&str] = &[
+    "symbol",
+    "quarter",
+    "year",
+    "date",
+    "title",
+    "url",
+    "paragraphs",
+];
 
 // ── Sector / Industry (market-wide, top-level QueryRoot fields) ────────────
 //

@@ -9,12 +9,12 @@ use crate::AppState;
 use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
     analysis::{
-        GqlEarningsHistory, GqlEarningsSurpriseHistory, GqlEarningsTranscript, GqlEarningsTrend,
-        GqlRecommendationTrend, GqlUpgradeDowngradeHistory,
+        GqlEarningsHistory, GqlEarningsSurpriseHistory, GqlEarningsTrend, GqlRecommendationTrend,
+        GqlUpgradeDowngradeHistory,
     },
     company_profile::GqlCompanyProfile,
     edgar::{GqlEdgarFiling, GqlEdgarSubmissions, GqlFactConcept, GqlFactDataPoint},
-    transcript::{GqlTranscript, GqlTranscriptWithMeta},
+    transcript::GqlEarningsTranscript,
 };
 
 pub(super) struct TickerAnalysisQuery {
@@ -81,9 +81,9 @@ impl TickerAnalysisQuery {
         .await
     }
 
-    /// Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-    /// Vantage). Distinct from [`transcript`](Self::transcript)'s
-    /// Yahoo-only, richer shape.
+    /// Earnings call transcript from the routed corporate provider (Yahoo or
+    /// Alpha Vantage). Unlike [`transcript`](Self::transcript), which is
+    /// always Yahoo, it has no paragraphs for providers that only return text.
     async fn earnings_transcript(
         &self,
         ctx: &Context<'_>,
@@ -239,7 +239,7 @@ impl TickerAnalysisQuery {
         #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
             String,
         >,
-    ) -> Result<GqlTranscript> {
+    ) -> Result<GqlEarningsTranscript> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_gql(crate::services::transcripts::get_transcript(
@@ -260,7 +260,7 @@ impl TickerAnalysisQuery {
         #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
             String,
         >,
-    ) -> Result<Vec<GqlTranscriptWithMeta>> {
+    ) -> Result<Vec<GqlEarningsTranscript>> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_gql(crate::services::transcripts::get_transcripts(

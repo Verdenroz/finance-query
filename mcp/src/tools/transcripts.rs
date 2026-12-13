@@ -7,17 +7,15 @@ use crate::tools::gql::{
     escape_gql_string, execute_query, parse_fields, unwrap_ticker_field, wrap_nested_connection,
 };
 
-/// Same `transcript` sub-selection as `TRANSCRIPT_COMPOSITE_FIELDS` in the
-/// shared `fields.rs`, but requesting paginated `paragraphs` instead of the
-/// unbounded whole-call `text` blob — a full transcript can run tens of
-/// thousands of tokens, far past MCP's response-size budget.
-fn transcript_selection(paragraph_limit: u32, paragraph_cursor: Option<&str>) -> String {
+/// Paginated `paragraphs` sub-selection; the whole-call `text` blob can run
+/// tens of thousands of tokens, far past MCP's response-size budget.
+fn paragraphs_selection(paragraph_limit: u32, paragraph_cursor: Option<&str>) -> String {
     let mut args = vec![format!("first: {paragraph_limit}")];
     if let Some(c) = paragraph_cursor {
         args.push(format!("after: \"{}\"", escape_gql_string(c)));
     }
     format!(
-        "{{ transcriptContent {{ companyId eventId version speakerMapping {{ speaker speakerData {{ company name role }} }} transcript {{ numberOfSpeakers paragraphs({}) {{ edges {{ node {{ speaker start end text }} }} pageInfo {{ hasNextPage hasPreviousPage startCursor endCursor }} }} }} }} transcriptMetadata {{ date eventId eventType fiscalPeriod fiscalYear isLatest s3Url title transcriptId transcriptType updated }} }}",
+        "({}) {{ edges {{ node {{ speaker role company start end text }} }} pageInfo {{ hasNextPage hasPreviousPage startCursor endCursor }} }}",
         args.join(", ")
     )
 }
@@ -54,14 +52,13 @@ fn choose_transcript_fields(field_list: Option<&[String]>) -> Vec<&str> {
 }
 
 /// Build the top-level transcript selection set, splicing the paginated
-/// `transcript_nested` sub-selection in wherever `transcript` was chosen.
-fn build_transcript_field_selection(chosen: &[&str], transcript_nested: &str) -> String {
+/// `paragraphs_nested` sub-selection in after `paragraphs`.
+fn build_transcript_field_selection(chosen: &[&str], paragraphs_nested: &str) -> String {
     let mut selection = String::from("{ ");
     for f in chosen {
         selection.push_str(f);
-        if *f == "transcript" {
-            selection.push(' ');
-            selection.push_str(transcript_nested);
+        if *f == "paragraphs" {
+            selection.push_str(paragraphs_nested);
         }
         selection.push(' ');
     }
@@ -82,11 +79,11 @@ pub async fn get_transcripts(
     let args_str = build_transcripts_args(limit, lang.as_deref());
     let field_list = parse_fields(fields);
     let chosen = choose_transcript_fields(field_list.as_deref());
-    let transcript_nested = transcript_selection(
+    let paragraphs_nested = paragraphs_selection(
         paragraph_limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE),
         paragraph_cursor.as_deref(),
     );
-    let selection = build_transcript_field_selection(&chosen, &transcript_nested);
+    let selection = build_transcript_field_selection(&chosen, &paragraphs_nested);
 
     let query = format!(
         "query GetTranscripts($symbol: String!) {{ ticker(symbol: $symbol) {{ transcripts{args_str} {selection} }} }}"
@@ -97,13 +94,7 @@ pub async fn get_transcripts(
     let mut data = unwrap_ticker_field(json, "transcripts");
     if let Some(list) = data.as_array_mut() {
         for item in list.iter_mut() {
-            if let Some(inner) = item
-                .get_mut("transcript")
-                .and_then(|t| t.get_mut("transcriptContent"))
-                .and_then(|c| c.get_mut("transcript"))
-            {
-                *inner = wrap_nested_connection(inner.take(), "paragraphs");
-            }
+            *item = wrap_nested_connection(item.take(), "paragraphs");
         }
     }
     Ok(CallToolResult::success(vec![
@@ -120,24 +111,22 @@ mod tests {
     }
 
     #[test]
-    fn transcript_selection_includes_first_and_no_cursor_by_default() {
-        let sel = transcript_selection(25, None);
-        assert!(sel.contains("paragraphs(first: 25)"));
+    fn paragraphs_selection_includes_first_and_no_cursor_by_default() {
+        let sel = paragraphs_selection(25, None);
+        assert!(sel.starts_with("(first: 25) {"));
         assert!(!sel.contains("after:"));
     }
 
     #[test]
-    fn transcript_selection_includes_escaped_cursor_when_present() {
-        let sel = transcript_selection(10, Some("has\"quote"));
-        assert!(sel.contains("paragraphs(first: 10, after: \"has\\\"quote\")"));
+    fn paragraphs_selection_includes_escaped_cursor_when_present() {
+        let sel = paragraphs_selection(10, Some("has\"quote"));
+        assert!(sel.starts_with("(first: 10, after: \"has\\\"quote\") {"));
     }
 
     #[test]
-    fn transcript_selection_contains_expected_structure() {
-        let sel = transcript_selection(25, None);
-        assert!(sel.contains("transcriptContent"));
-        assert!(sel.contains("speakerMapping"));
-        assert!(sel.contains("transcriptMetadata"));
+    fn paragraphs_selection_requests_speaker_and_start_time() {
+        let sel = paragraphs_selection(25, None);
+        assert!(sel.contains("speaker role company start end text"));
     }
 
     #[test]
@@ -205,13 +194,14 @@ mod tests {
 
     #[test]
     fn build_transcript_field_selection_wraps_fields_in_braces() {
-        let sel = build_transcript_field_selection(&["title", "quarter"], "{ nested }");
+        let sel = build_transcript_field_selection(&["title", "quarter"], "(first: 1) { nested }");
         assert_eq!(sel, "{ title quarter }");
     }
 
     #[test]
-    fn build_transcript_field_selection_splices_nested_selection_after_transcript() {
-        let sel = build_transcript_field_selection(&["title", "transcript"], "{ nested }");
-        assert_eq!(sel, "{ title transcript { nested } }");
+    fn build_transcript_field_selection_splices_nested_selection_after_paragraphs() {
+        let sel =
+            build_transcript_field_selection(&["title", "paragraphs"], "(first: 1) { nested }");
+        assert_eq!(sel, "{ title paragraphs(first: 1) { nested } }");
     }
 }

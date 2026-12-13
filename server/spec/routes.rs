@@ -1188,7 +1188,7 @@ fn route_events_get_splits() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}",
     params = "EarningsTranscriptQuery",
-    response = "GqlTranscript"
+    response = "GqlEarningsTranscript"
 )]
 fn route_transcripts_get_transcript() {}
 
@@ -1201,7 +1201,7 @@ fn route_transcripts_get_transcript() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}/all",
     params = "EarningsTranscriptsQuery",
-    response = "[GqlTranscriptWithMeta]"
+    response = "[GqlEarningsTranscript]"
 )]
 fn route_transcripts_get_transcripts() {}
 

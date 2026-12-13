@@ -183,9 +183,9 @@ name = "transcripts"
 shape = false
 path = "/v2/transcripts/AAPL"
 assert = [
-  "transcriptContent.companyId > 0",
-  "transcriptContent.eventId > 0",
-  "transcriptContent.speakerMapping#len >= 1",
+  "symbol exists",
+  "title exists",
+  "text exists",
 ]
 
 # Yahoo attaches `dispSecIndFlag` to the top-ranked hit alone, and only when

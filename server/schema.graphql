@@ -818,12 +818,31 @@ type GqlEarningsSurpriseHistory {
 	surprises: [GqlEarningsSurprise!]!
 }
 
+"""
+A call transcript. `paragraphs` is a paginated connection because a full
+call's `text` can be tens of thousands of tokens.
+"""
 type GqlEarningsTranscript {
 	symbol: String
 	quarter: String
 	year: Int
 	date: String
+	title: String
+	url: String
 	text: String!
+	"""
+	Paragraphs in speaking order, with the speaker's name and start time.
+	"""
+	paragraphs(
+		"""
+		Max paragraphs to return; omitted = every paragraph in one page
+		"""
+		first: Int,
+		"""
+		Opaque continuation cursor from a previous page's endCursor
+		"""
+		after: String
+	): GqlTranscriptParagraphConnection!
 }
 
 type GqlEarningsTrend {
@@ -2492,43 +2511,6 @@ type GqlPageInfo {
 	endCursor: String
 }
 
-type GqlParagraph {
-	speaker: Int!
-	start: Float!
-	end: Float!
-	text: String!
-	sentences: [GqlSentence!]!
-}
-
-type GqlParagraphConnection {
-	"""
-	Information to aid in pagination.
-	"""
-	pageInfo: PageInfo!
-	"""
-	A list of edges.
-	"""
-	edges: [GqlParagraphEdge!]!
-	"""
-	A list of nodes.
-	"""
-	nodes: [GqlParagraph!]!
-}
-
-"""
-An edge in a connection.
-"""
-type GqlParagraphEdge {
-	"""
-	The item at the end of the edge
-	"""
-	node: GqlParagraph!
-	"""
-	A cursor for use in pagination
-	"""
-	cursor: String!
-}
-
 type GqlPerformingCompany {
 	symbol: String!
 	name: String
@@ -3396,13 +3378,6 @@ type GqlSectorResearchReport {
 	investmentRating: String
 }
 
-type GqlSentence {
-	start: Float!
-	end: Float!
-	text: String!
-	words: [GqlWord!]!
-}
-
 """
 Lexicon-based sentiment score for a news article's title.
 """
@@ -3498,17 +3473,6 @@ plus any per-symbol fetch errors.
 type GqlSparkBatch {
 	sparks: [GqlSpark!]!
 	errors: [GqlBatchError!]!
-}
-
-type GqlSpeakerData {
-	company: String
-	name: String!
-	role: String
-}
-
-type GqlSpeakerMapping {
-	speaker: Int!
-	speakerData: GqlSpeakerData!
 }
 
 """
@@ -3915,9 +3879,9 @@ type GqlTicker {
 	"""
 	earningsSurprises: GqlEarningsSurpriseHistory!
 	"""
-	Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-	Vantage). Distinct from [`transcript`](Self::transcript)'s
-	Yahoo-only, richer shape.
+	Earnings call transcript from the routed corporate provider (Yahoo or
+	Alpha Vantage). Unlike [`transcript`](Self::transcript), which is
+	always Yahoo, it has no paragraphs for providers that only return text.
 	"""
 	earningsTranscript(
 		"""
@@ -3962,7 +3926,7 @@ type GqlTicker {
 		Target language for translated text fields (BCP 47)
 		"""
 		lang: String
-	): GqlTranscript!
+	): GqlEarningsTranscript!
 	"""
 	Earnings call transcripts for this symbol.
 	"""
@@ -3971,7 +3935,7 @@ type GqlTicker {
 		Target language for translated text fields (BCP 47)
 		"""
 		lang: String
-	): [GqlTranscriptWithMeta!]!
+	): [GqlEarningsTranscript!]!
 	"""
 	Congressional trading disclosures for this symbol (FMP when
 	`FMP_API_KEY` is set, falling back to keyless House PTR disclosures
@@ -4170,60 +4134,42 @@ type GqlTradeSignal {
 	tags: [String!]!
 }
 
-type GqlTranscript {
-	transcriptContent: GqlTranscriptContent!
-	transcriptMetadata: GqlTranscriptMetadata!
-}
-
-type GqlTranscriptContent {
-	companyId: Int!
-	eventId: Int!
-	version: String
-	speakerMapping: [GqlSpeakerMapping!]!
-	transcript: GqlTranscriptData
-}
-
-type GqlTranscriptData {
-	numberOfSpeakers: Int!
+type GqlTranscriptParagraph {
+	speaker: String
+	role: String
+	company: String
+	start: Float!
+	end: Float!
 	text: String!
-	"""
-	Per-paragraph breakdown (speaker, start/end timestamp, text). A full
-	call's `text` blob can be tens of thousands of tokens — paginate
-	through paragraphs instead when only part of the call is needed.
-	"""
-	paragraphs(
-		"""
-		Max paragraphs to return; omitted = every paragraph in one page
-		"""
-		first: Int,
-		"""
-		Opaque continuation cursor from a previous page's endCursor
-		"""
-		after: String
-	): GqlParagraphConnection!
 }
 
-type GqlTranscriptMetadata {
-	date: Int!
-	eventId: Int!
-	eventType: String!
-	fiscalPeriod: String!
-	fiscalYear: Int!
-	isLatest: Boolean!
-	s3Url: String!
-	title: String!
-	transcriptId: Int!
-	transcriptType: String!
-	updated: Int!
+type GqlTranscriptParagraphConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [GqlTranscriptParagraphEdge!]!
+	"""
+	A list of nodes.
+	"""
+	nodes: [GqlTranscriptParagraph!]!
 }
 
-type GqlTranscriptWithMeta {
-	eventId: String!
-	quarter: String
-	year: Int
-	title: String!
-	url: String!
-	transcript: GqlTranscript!
+"""
+An edge in a connection.
+"""
+type GqlTranscriptParagraphEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: GqlTranscriptParagraph!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
 }
 
 """
@@ -4496,14 +4442,6 @@ enum GqlValueFormat {
 	RAW
 	PRETTY
 	BOTH
-}
-
-type GqlWord {
-	word: String!
-	punctuatedWord: String!
-	start: Float!
-	end: Float!
-	confidence: Float!
 }
 
 """

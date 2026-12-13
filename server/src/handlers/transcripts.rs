@@ -6,17 +6,13 @@ use axum::{
 };
 use finance_query_server::graphql::{
     self,
-    fields::{
-        GQL_TRANSCRIPT_SINGLE_VALID_FIELDS, GQL_TRANSCRIPT_VALID_FIELDS,
-        TRANSCRIPT_COMPOSITE_FIELDS, TRANSCRIPT_SINGLE_COMPOSITE_FIELDS, escape_gql_string,
-        unwrap_ticker_field,
-    },
+    fields::{GQL_EARNINGS_TRANSCRIPT_VALID_FIELDS, escape_gql_string, unwrap_ticker_field},
 };
 use finance_query_server::lang;
 use finance_query_server::params::{EarningsTranscriptQuery, EarningsTranscriptsQuery};
 use tracing::info;
 
-use super::gql_bridge::{build_rest_composite_selection, execute_gql_rest};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest};
 
 /// GET /v2/transcripts/{symbol}
 ///
@@ -45,11 +41,7 @@ pub(crate) async fn get_transcript(
     } else {
         format!("({})", args.join(", "))
     };
-    let selection = build_rest_composite_selection(
-        None,
-        GQL_TRANSCRIPT_SINGLE_VALID_FIELDS,
-        TRANSCRIPT_SINGLE_COMPOSITE_FIELDS,
-    );
+    let selection = build_rest_selection(None, GQL_EARNINGS_TRANSCRIPT_VALID_FIELDS);
     let query = format!(
         "query GetTranscript($symbol: String!) {{ ticker(symbol: $symbol) {{ transcript{args_str} {selection} }} }}"
     );
@@ -91,11 +83,7 @@ pub(crate) async fn get_transcripts(
     } else {
         format!("({})", args.join(", "))
     };
-    let selection = build_rest_composite_selection(
-        None,
-        GQL_TRANSCRIPT_VALID_FIELDS,
-        TRANSCRIPT_COMPOSITE_FIELDS,
-    );
+    let selection = build_rest_selection(None, GQL_EARNINGS_TRANSCRIPT_VALID_FIELDS);
     let query = format!(
         "query GetTranscripts($symbol: String!) {{ ticker(symbol: $symbol) {{ transcripts{args_str} {selection} }} }}"
     );

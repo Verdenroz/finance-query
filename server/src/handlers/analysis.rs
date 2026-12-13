@@ -344,10 +344,9 @@ pub(crate) async fn get_etf_profile(
 
 /// GET /v2/earnings-transcript/{symbol}
 ///
-/// Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-/// Vantage), distinct from `/v2/transcripts/{symbol}`'s richer Yahoo-only
-/// shape. Query: `quarter`, `year` (both required for Alpha Vantage; Yahoo
-/// defaults to latest when omitted).
+/// Earnings call transcript from the routed corporate provider (Yahoo or
+/// Alpha Vantage). Query: `quarter`, `year` (both required for Alpha
+/// Vantage; Yahoo defaults to latest when omitted).
 pub(crate) async fn get_earnings_transcript(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
