@@ -174,7 +174,7 @@ fn query_deserializes_the_documented_body() {
     });
     let query: EquityScreenerQuery = serde_json::from_value(body).unwrap();
     let expected = EquityScreenerQuery::new()
-        .size(50)
+        .count(50)
         .unwrap()
         .columns([EquityField::ReturnOnEquity])
         .filter(nested());
@@ -212,11 +212,11 @@ fn query_rejects_oversized_pages_and_other_quote_types() {
 #[test]
 fn query_size_above_the_maximum_is_invalid() {
     assert!(matches!(
-        EquityScreenerQuery::new().size(251),
+        EquityScreenerQuery::new().count(251),
         Err(FinanceError::InvalidParameter { .. })
     ));
     assert_eq!(
-        EquityScreenerQuery::new().size(250).unwrap().get_size(),
+        EquityScreenerQuery::new().count(250).unwrap().get_count(),
         250
     );
 }
@@ -361,11 +361,21 @@ fn sort_takes_a_partial_object_and_rejects_everything_else() {
     }
 }
 
-fn page(offset: u32, size: u32, total: u64) -> CustomScreenerResults<EquityField> {
+fn page(
+    offset: u32,
+    size: u32,
+    total: impl Into<Option<u64>>,
+) -> CustomScreenerResults<EquityField> {
     serde_json::from_value(
-        json!({"rows": [], "total": total, "offset": offset, "size": size, "skipped": 0}),
+        json!({"rows": [], "total": total.into(), "offset": offset, "size": size, "skipped": 0}),
     )
     .unwrap()
+}
+
+#[test]
+fn an_unknown_total_pages_until_a_page_is_empty() {
+    assert_eq!(page(0, 25, None).next_offset(), Some(25));
+    assert_eq!(page(25, 0, None).next_offset(), None);
 }
 
 #[test]
@@ -378,7 +388,7 @@ fn pages_know_whether_more_follow() {
 
 #[test]
 fn page_after_moves_the_offset_and_keeps_the_rest() {
-    let query = EquityScreenerQuery::most_shorted().size(25).unwrap();
+    let query = EquityScreenerQuery::most_shorted().count(25).unwrap();
     let next = query.page_after(&page(0, 25, 60)).unwrap();
     assert_eq!(next.get_offset(), 25);
     assert_eq!(next.get_filter(), query.get_filter());

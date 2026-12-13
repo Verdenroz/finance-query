@@ -3,8 +3,8 @@
 /// Passed to `finance::screener()` to select one of the 15 built-in Yahoo Finance screeners
 /// (equity or fund).
 ///
-/// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum path extraction, JSON) takes the same spellings parsing does.
+/// The `alias`es cover the shorthands [`FromStr`](std::str::FromStr) accepts. `FromStr`
+/// also accepts underscores and any letter case, which serde does not.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

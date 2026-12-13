@@ -1,12 +1,15 @@
 //! Options for predefined screeners.
 
+use crate::error::{FinanceError, Result};
+
 /// Paging options for a predefined screener.
 ///
 /// ```
 /// # use finance_query_base as finance_query;
 /// use finance_query::ScreenerOptions;
 ///
-/// let options = ScreenerOptions::new().count(50).offset(50);
+/// let options = ScreenerOptions::new().count(50)?.offset(50);
+/// # Ok::<(), finance_query::FinanceError>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -34,9 +37,16 @@ impl ScreenerOptions {
     }
 
     /// Set the number of results.
-    pub fn count(mut self, count: u32) -> Self {
-        self.count = count;
-        self
+    ///
+    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_COUNT`](Self::MAX_COUNT).
+    pub fn count(self, count: u32) -> Result<Self> {
+        if count > Self::MAX_COUNT {
+            return Err(FinanceError::invalid_parameter(
+                "count",
+                format!("must be at most {}", Self::MAX_COUNT),
+            ));
+        }
+        Ok(Self { count, ..self })
     }
 
     /// Set the index of the first result.

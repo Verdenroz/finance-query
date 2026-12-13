@@ -275,6 +275,11 @@ pub enum StreamErrorKind {
     Protocol,
     /// The peer closed the connection
     Closed,
+    /// The consumer fell behind and the stream skipped updates.
+    ///
+    /// The only stream error that does not end the stream: the next item is
+    /// the oldest update still buffered.
+    Lagged,
 }
 
 impl std::fmt::Display for StreamErrorKind {
@@ -283,6 +288,7 @@ impl std::fmt::Display for StreamErrorKind {
             Self::Connect => "connection failed",
             Self::Protocol => "protocol error",
             Self::Closed => "connection closed",
+            Self::Lagged => "consumer lagged",
         })
     }
 }
