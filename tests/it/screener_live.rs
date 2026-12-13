@@ -9,7 +9,7 @@ use finance_query::{
 const NO_BOUND: f64 = -1.0;
 
 async fn page<F: CustomScreenerField>(query: ScreenerQuery<F>) -> CustomScreenerResults<F> {
-    finance::custom_screener(query).await.unwrap()
+    finance::custom_screener(&query).await.unwrap()
 }
 
 async fn field_findings<F: CustomScreenerField>(
@@ -26,7 +26,7 @@ async fn field_findings<F: CustomScreenerField>(
             .columns([field])
             .size(50)
             .unwrap();
-        match finance::custom_screener(filtered).await {
+        match finance::custom_screener(&filtered).await {
             Err(e) => findings.push(format!("{name}: filter rejected: {e}")),
             Ok(p) if p.rows.is_empty() => findings.push(format!("{name}: filter matched nothing")),
             Ok(p) if p.rows.iter().all(|r| r.get(field).is_none()) => {
@@ -38,7 +38,7 @@ async fn field_findings<F: CustomScreenerField>(
             .sort_by(field, SortOrder::Descending)
             .size(5)
             .unwrap();
-        if let Err(e) = finance::custom_screener(sorted).await {
+        if let Err(e) = finance::custom_screener(&sorted).await {
             findings.push(format!("{name}: sort rejected: {e}"));
         }
     }
@@ -332,7 +332,7 @@ async fn every_categorical_value_matches_rows() {
             .filter(FundCategory.is(c))
             .size(1)
             .unwrap();
-        match finance::custom_screener(q).await {
+        match finance::custom_screener(&q).await {
             Ok(p) if p.total == 0 => empty.push(format!("fund category {}", c.as_str())),
             Ok(_) => {}
             Err(e) => rejected.push(format!("fund category {}: {e}", c.as_str())),
@@ -343,7 +343,7 @@ async fn every_categorical_value_matches_rows() {
             .filter(EquityPeerGroup.is(c))
             .size(1)
             .unwrap();
-        match finance::custom_screener(q).await {
+        match finance::custom_screener(&q).await {
             Ok(p) if p.total == 0 => empty.push(format!("peer group {}", c.as_str())),
             Ok(_) => {}
             Err(e) => rejected.push(format!("peer group {}: {e}", c.as_str())),
@@ -354,7 +354,7 @@ async fn every_categorical_value_matches_rows() {
             .filter(EquityIndustry.is(c))
             .size(1)
             .unwrap();
-        match finance::custom_screener(q).await {
+        match finance::custom_screener(&q).await {
             Ok(p) if p.total == 0 => empty.push(format!("industry {c:?}")),
             Ok(_) => {}
             Err(e) => rejected.push(format!("industry {c:?}: {e}")),
@@ -377,7 +377,7 @@ async fn round_trip<F: CustomScreenerField>(fresh: fn() -> ScreenerQuery<F>, req
         let filter: Result<ScreenerFilter<F>, _> =
             serde_json::from_value(serde_json::json!({"field": name, "op": "is", "value": value}));
         let Ok(filter) = filter else { continue };
-        match finance::custom_screener(fresh().filter(filter).size(1).unwrap()).await {
+        match finance::custom_screener(&fresh().filter(filter).size(1).unwrap()).await {
             Ok(p) if p.total > 0 => *seen.entry(name.clone()).or_default() += 1,
             Ok(_) => failures.push(format!("{name}={value}: matched nothing")),
             Err(e) => failures.push(format!("{name}={value}: {e}")),

@@ -333,7 +333,7 @@ async fn custom_screener_returns_requested_columns_from_a_mock() {
         .filter(EquityRegion.is(Region::UnitedStates))
         .columns([EquityField::ReturnOnEquity]);
     let page = providers
-        .scope(finance::custom_screener(query))
+        .scope(finance::custom_screener(&query))
         .await
         .unwrap();
     assert_eq!(page.rows[0].quote().symbol, "AAPL");
@@ -406,7 +406,7 @@ async fn probe_custom_screener_percent_filter_units() {
             .unwrap()
             .filter(EquityRegion.is(Region::UnitedStates))
             .filter(EquityField::ForwardDividendYield.gt(threshold));
-        let page = finance::custom_screener(query).await.unwrap();
+        let page = finance::custom_screener(&query).await.unwrap();
         println!(
             "forward dividend yield gt {threshold}: total {}",
             page.total

@@ -404,7 +404,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(EquityField::MarketCap.gt(10_000_000_000.0))
         .filter(EquityField::AvgVolume3M.gt(1_000_000.0));
 
-    let results = finance::custom_screener(query).await?;
+    let results = finance::custom_screener(&query).await?;
     println!("Found {} stocks", results.rows.len());
     Ok(())
 }

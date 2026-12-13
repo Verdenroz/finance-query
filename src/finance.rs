@@ -142,15 +142,15 @@ mod sealed {
 pub trait CustomScreenerField: crate::ScreenerField + sealed::Sealed {
     #[doc(hidden)]
     fn run(
-        query: crate::ScreenerQuery<Self>,
+        query: &crate::ScreenerQuery<Self>,
     ) -> impl std::future::Future<Output = Result<crate::CustomScreenerResults<Self>>> + Send;
 }
 
 async fn run_custom_screener<F: yahoo::discovery::screeners::WireField>(
-    query: crate::ScreenerQuery<F>,
+    query: &crate::ScreenerQuery<F>,
 ) -> Result<crate::CustomScreenerResults<F>> {
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
-    yahoo::discovery::screeners::fetch_custom(&client, &query).await
+    yahoo::discovery::screeners::fetch_custom(&client, query).await
 }
 
 macro_rules! custom_screener_field {
@@ -160,7 +160,7 @@ macro_rules! custom_screener_field {
 
             impl CustomScreenerField for $field {
                 fn run(
-                    query: crate::ScreenerQuery<Self>,
+                    query: &crate::ScreenerQuery<Self>,
                 ) -> impl std::future::Future<Output = Result<crate::CustomScreenerResults<Self>>> + Send {
                     run_custom_screener(query)
                 }
@@ -195,7 +195,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 ///     .filter(EquityField::MarketCap.gt(10_000_000_000.0))
 ///     .columns([EquityField::ReturnOnEquity]);
 ///
-/// let page = finance::custom_screener(query).await?;
+/// let page = finance::custom_screener(&query).await?;
 /// for row in &page.rows {
 ///     println!("{}: ROE {:?}", row.quote().symbol, row.get(EquityField::ReturnOnEquity));
 /// }
@@ -203,7 +203,7 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 /// # }
 /// ```
 pub async fn custom_screener<F: CustomScreenerField>(
-    query: crate::ScreenerQuery<F>,
+    query: &crate::ScreenerQuery<F>,
 ) -> Result<crate::CustomScreenerResults<F>> {
     F::run(query).await
 }

@@ -45,7 +45,7 @@ fn doc_block_line_93() {
             .filter(EquityField::PeRatio.between(10.0, 25.0))
             .columns([EquityField::ReturnOnEquity]);
 
-        let page = finance::custom_screener(query).await?;
+        let page = finance::custom_screener(&query).await?;
         for row in &page.rows {
             println!(
                 "{}: ROE {:?}",
@@ -70,7 +70,7 @@ fn doc_block_line_165() {
             .size(100)?
             .filter(EquityField::MarketCap.gt(1_000_000_000.0));
         loop {
-            let page = finance::custom_screener(query.clone()).await?;
+            let page = finance::custom_screener(&query).await?;
             println!("{} rows from offset {}", page.rows.len(), page.offset);
             match query.page_after(&page) {
                 Some(next) => query = next,
@@ -89,7 +89,7 @@ fn doc_block_line_187() {
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let page = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
+        let page = finance::custom_screener(&EquityScreenerQuery::most_shorted()).await?;
         println!("{} rows", page.rows.len());
 
         let _ = EquityScreenerQuery::high_dividend();
@@ -112,7 +112,7 @@ fn doc_block_line_203() {
             .filter(FundField::RiskRating.lte(3.0))
             .columns([FundField::PerformanceRating, FundField::RiskRating]);
 
-        let page = finance::custom_screener(query).await?;
+        let page = finance::custom_screener(&query).await?;
         for row in &page.rows {
             println!("{}: {:?}", row.quote().symbol, row.get(FundField::RiskRating));
         }
