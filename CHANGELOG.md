@@ -335,6 +335,32 @@ let open = *market_state == Some(MarketState::Regular);
   `streaming`, and `LookupOptions`, `LookupType` and `SearchOptions` are at
   the root where they were under `finance` (#1041).
 
+- The raw Yahoo transcript types are gone: `Transcript`,
+  `TranscriptWithMeta`, `TranscriptContent`, `TranscriptData`,
+  `TranscriptMetadata`, `SpeakerMapping`, `SpeakerData`, `Paragraph`,
+  `Sentence` and `Word`. `finance::yahoo_transcript` returns
+  `EarningsTranscript` and `finance::yahoo_transcripts` a
+  `Vec<EarningsTranscript>`, the type `Ticker::earnings_transcript` already
+  returned. `EarningsTranscript` gains `title`, `url` and `paragraphs`, a
+  `Vec<TranscriptParagraph>` with `speaker`, `role`, `company`, `start`,
+  `end`, `text` and `sentiment`. Each paragraph names its speaker, so the
+  speaker mapping and its integer indices are not needed. Sentence and word
+  timing, the Yahoo ids and `s3_url` have no replacement.
+  `overall_sentiment` and `score_sentiment` are on `EarningsTranscript`
+  (#1062):
+
+```rust
+// 3.4
+let t = finance::earnings_transcript("AAPL", None, None).await?;
+println!("{} {}", t.quarter(), t.year());
+for (p, name) in t.paragraphs_with_speakers() { /* ... */ }
+
+// 4.0
+let t = finance::yahoo_transcript("AAPL", None, None).await?;
+println!("{:?} {:?}", t.quarter, t.year);
+for p in &t.paragraphs { /* p.speaker: Option<String> */ }
+```
+
 - A few names now match their siblings (#1058):
 
 | 3.4 | 4.0 |
@@ -1142,6 +1168,31 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
   total, where it read `0`. `shortName` and `exchange` on a screener quote
   are nullable too. The request key stays `size` (#1059).
+- `GET /v2/transcripts/{symbol}`, `/v2/transcripts/{symbol}/all`, GraphQL
+  `transcript` and `transcripts`, and the MCP `get_transcripts` tool return
+  the same flat transcript as `/v2/earnings-transcript/{symbol}`:
+  `symbol`, `quarter`, `year`, `date`, `title`, `url` and `text`. The
+  `transcriptContent` and `transcriptMetadata` trees are gone, with
+  `s3Url`, `transcriptId`, `eventId`, `companyId`, `version`, `isLatest`,
+  `updated`, `eventType`, `transcriptType`, `numberOfSpeakers` and
+  `speakerMapping`. GraphQL and MCP page through `paragraphs`, each with
+  the speaker's `speaker`, `role` and `company` where it had an integer
+  index; REST returns the whole-call `text` only, as before.
+  `/v2/earnings-transcript/{symbol}`, `earningsTranscript` and
+  `get_earnings_transcript` gain `title` and `url` (#1062).
+
+```json
+// 3.4, GET /v2/transcripts/{symbol}
+{"transcriptContent": {"companyId": 1, "eventId": 2, "version": "1.0.0",
+  "speakerMapping": [{"speaker": 0, "speakerData": {"company": "Apple", "name": "Tim Cook", "role": "CEO"}}],
+  "transcript": {"numberOfSpeakers": 12, "text": "..."}},
+ "transcriptMetadata": {"date": 1761858000, "fiscalPeriod": "Q4", "fiscalYear": 2025, "title": "Q4 2025"}}
+
+// 4.0
+{"symbol": "AAPL", "quarter": "Q4", "year": 2025, "date": "2025-10-30", "title": "Q4 2025",
+ "url": "https://finance.yahoo.com/quote/AAPL/earnings/...", "text": "..."}
+```
+
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->

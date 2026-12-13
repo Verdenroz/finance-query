@@ -107,8 +107,8 @@ read the renamed fields must update; none are aliased.
   `massive`, and a `provider` parameter accepts `massive` or `polygon`.
   The server reads `MASSIVE_API_KEY`, then `POLYGON_API_KEY`, so a
   deployment that sets the old variable keeps working (#989).
-- **Cache keys carry a format segment** (`v2:f6:`), so entries written by a
-  3.x server are never read after a deploy (#991, #1028, #1058).
+- **Cache keys carry a format segment** (`v2:f7:`), so entries written by a
+  3.x server are never read after a deploy (#991, #1028, #1058, #1062).
 - `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
   strategy as `strategy: {id, params}` and the execution settings in a
   separate `config`, where `strategy` was the id and one `params` object
@@ -182,6 +182,18 @@ read the renamed fields must update; none are aliased.
   nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
   total, where it read `0`. `shortName` and `exchange` on a screener quote
   are nullable too. The request key stays `size` (#1059).
+- `GET /v2/transcripts/{symbol}`, `/v2/transcripts/{symbol}/all` and
+  GraphQL `transcript` and `transcripts` return the flat transcript that
+  `/v2/earnings-transcript/{symbol}` returns: `symbol`, `quarter`, `year`,
+  `date`, `title`, `url` and `text`. The `transcriptContent` and
+  `transcriptMetadata` trees are gone, with `s3Url`, `transcriptId`,
+  `eventId`, `companyId`, `version`, `isLatest`, `updated`, `eventType`,
+  `transcriptType`, `numberOfSpeakers` and `speakerMapping`. GraphQL pages
+  through `paragraphs`, each with `speaker`, `role` and `company`; REST
+  returns the whole-call `text` only, as before. `/v2/transcripts` is
+  always Yahoo and `/v2/earnings-transcript` is provider-routed.
+  `/v2/earnings-transcript/{symbol}` and `earningsTranscript` gain `title`
+  and `url` (#1062).
 
 ### Fixed
 

@@ -98,6 +98,14 @@ tool set and tool names are unchanged.
 - `custom_screener` results report `total` as `null` when Yahoo sends no
   total, where it read `0`, and a screener quote's `shortName` and
   `exchange` can be `null` (#1059).
+- `get_transcripts` returns flat transcripts: `symbol`, `quarter`, `year`,
+  `date`, `title`, `url`, and `paragraphs` paged with `paragraph_limit` and
+  `paragraph_cursor`. A paragraph carries the speaker's `speaker`, `role`
+  and `company` where it carried an integer index into `speakerMapping`.
+  The `transcript` tree, `eventId` and the metadata block are gone, and
+  `fields` takes `symbol`, `quarter`, `year`, `date`, `title`, `url`,
+  `text` and `paragraphs`. `get_earnings_transcript` gains `title` and
+  `url` (#1062).
 
 ### Fixed
 
