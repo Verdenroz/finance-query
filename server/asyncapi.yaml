@@ -177,19 +177,20 @@ components:
       description: A single entry from an RSS/Atom feed.
       type: object
       properties:
-        published:
+        link:
           type: string
+        publishedAt:
+          type: integer
+          format: int64
         source:
           type: string
         summary:
           type: string
         title:
           type: string
-        url:
-          type: string
       required:
         - title
-        - url
+        - link
         - source
     MarketHoursType:
       description: Market hours type enumeration
