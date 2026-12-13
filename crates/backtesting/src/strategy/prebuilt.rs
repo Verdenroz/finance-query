@@ -948,7 +948,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
@@ -1046,7 +1046,7 @@ mod tests {
 
         let strategy = SmaCrossover::new(5, 10);
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("sma_5".to_string(), vec![Some(10.0), Some(11.0)]);
         indicators.insert("sma_10".to_string(), vec![Some(10.0), Some(10.0)]);
 
@@ -1070,7 +1070,7 @@ mod tests {
         let strategy = DonchianBreakout::new(3).exit_at_middle(false);
 
         let candles = vec![make_candle(1, 100.0), make_candle(2, 115.0)];
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert(
             "donchian_channels_upper_3".to_string(),
             vec![Some(110.0), Some(112.0)],
@@ -1113,7 +1113,7 @@ mod tests {
 
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
 
-        let mut deep_indicators = HashMap::new();
+        let mut deep_indicators = SeriesMap::default();
         deep_indicators.insert("rsi_14".to_string(), vec![Some(15.0), Some(31.0)]);
         let deep_ctx = StrategyContext {
             candles: &candles,
@@ -1127,7 +1127,7 @@ mod tests {
         let deep_signal = strategy.on_candle(&deep_ctx).unwrap();
         assert_eq!(deep_signal.strength, SignalStrength::strong());
 
-        let mut shallow_indicators = HashMap::new();
+        let mut shallow_indicators = SeriesMap::default();
         shallow_indicators.insert("rsi_14".to_string(), vec![Some(28.0), Some(31.0)]);
         let shallow_ctx = StrategyContext {
             candles: &candles,

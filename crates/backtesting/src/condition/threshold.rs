@@ -807,7 +807,7 @@ mod tests {
             0.0,
             crate::signal::Signal::long(candles[entry_idx].timestamp, candles[entry_idx].close),
         );
-        let indicators = std::collections::HashMap::new();
+        let indicators = finance_query_types::indicators::SeriesMap::default();
         let scanned = PositionExtremes::from_candles(&candles[entry_idx..=index]).unwrap();
 
         for pct in [0.001, 0.01, 0.05, 0.5] {

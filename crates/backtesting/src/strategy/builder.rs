@@ -475,7 +475,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     use super::*;
     use crate::condition::{always_false, always_true};
@@ -486,10 +486,7 @@ mod tests {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
     }
 
-    fn make_ctx<'a>(
-        candles: &'a [Candle],
-        indicators: &'a HashMap<String, Vec<Option<f64>>>,
-    ) -> StrategyContext<'a> {
+    fn make_ctx<'a>(candles: &'a [Candle], indicators: &'a SeriesMap) -> StrategyContext<'a> {
         StrategyContext {
             candles,
             index: 0,
@@ -552,7 +549,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
         // Entry should be blocked by the regime filter
@@ -571,7 +568,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
         assert_eq!(
@@ -588,7 +585,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
         assert_eq!(
@@ -608,7 +605,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
 
         // Simulate an open long position using the public constructor
         let position = Position::new(

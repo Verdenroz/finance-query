@@ -7,7 +7,6 @@
 //! [`StrategyContext::indicator`](crate::StrategyContext::indicator) under
 //! `custom:{key}`, or `custom:{key}:{output}` for a named output.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use finance_query_types::Candle;
@@ -18,13 +17,10 @@ use finance_query_types::indicators::{
 };
 
 use crate::error::Result;
+use finance_query_types::indicators::SeriesMap;
 
 pub(crate) trait SeriesSource: Send + Sync {
-    fn compute(
-        &self,
-        candles: &[Candle],
-        computed: &HashMap<String, Vec<Option<f64>>>,
-    ) -> Result<IndicatorOutput>;
+    fn compute(&self, candles: &[Candle], computed: &SeriesMap) -> Result<IndicatorOutput>;
 
     fn warmup_bars(&self) -> usize;
 
@@ -40,12 +36,10 @@ pub(crate) trait SeriesSource: Send + Sync {
 struct UserSeries<I>(I);
 
 impl<I: CustomIndicator> SeriesSource for UserSeries<I> {
-    fn compute(
-        &self,
-        candles: &[Candle],
-        computed: &HashMap<String, Vec<Option<f64>>>,
-    ) -> Result<IndicatorOutput> {
-        Ok(self.0.compute(&IndicatorInput::new(candles, computed))?)
+    fn compute(&self, candles: &[Candle], computed: &SeriesMap) -> Result<IndicatorOutput> {
+        Ok(self
+            .0
+            .compute(&IndicatorInput::__with_series(candles, computed))?)
     }
 
     fn warmup_bars(&self) -> usize {
@@ -165,7 +159,7 @@ impl CustomSeries {
     pub(crate) fn compute(
         &self,
         candles: &[Candle],
-        computed: &HashMap<String, Vec<Option<f64>>>,
+        computed: &SeriesMap,
     ) -> Result<IndicatorOutput> {
         self.source.compute(candles, computed)
     }

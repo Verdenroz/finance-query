@@ -4,7 +4,7 @@ use std::collections::hash_map::Entry;
 use crate::error::{BacktestError, Result};
 use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
-use finance_query_types::indicators::IndicatorOutput;
+use finance_query_types::indicators::{IndicatorOutput, SeriesMap};
 
 type Series = Vec<Option<f64>>;
 
@@ -72,7 +72,7 @@ impl Computed {
 /// computation.
 pub(super) fn compute_custom(
     candles: &[Candle],
-    computed: &mut HashMap<String, Series>,
+    computed: &mut SeriesMap,
     specs: &[CustomSeries],
 ) -> Result<()> {
     let mut seen: HashMap<&str, bool> = HashMap::with_capacity(specs.len());

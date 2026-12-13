@@ -186,7 +186,7 @@ mod tests {
     use crate::refs::{IndicatorRefExt, price};
     use crate::strategy::StrategyBuilder;
     use finance_query_types::Candle;
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     #[test]
     fn test_ichimoku_keys() {
@@ -222,7 +222,7 @@ mod tests {
     fn test_lagging_ref_reads_close_from_lagging_bars_ago() {
         let closes: Vec<f64> = (0..30).map(|i| i as f64).collect();
         let candles = flat_candles(&closes);
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let lagging_ref = ichimoku_custom(9, 26, 52, 5, 26).lagging_span();
 
         let ctx_at = |index: usize| StrategyContext {

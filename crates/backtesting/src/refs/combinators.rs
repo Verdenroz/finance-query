@@ -13,7 +13,7 @@
 //! windowed combinator over a price ref is the exception: `htf(1wk,
 //! close().highest(4))` is the highest close of the last four weekly bars.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 
 use finance_query_types::Candle;
@@ -23,6 +23,7 @@ use super::IndicatorRef;
 use crate::error::{BacktestError, Result};
 use crate::indicator::{CustomSeries, SeriesSource};
 use crate::strategy::StrategyContext;
+use finance_query_types::indicators::SeriesMap;
 
 /// A value that can stand in for an indicator reference: any reference, or an
 /// `f64` constant.
@@ -297,11 +298,7 @@ struct WindowSource<R> {
 }
 
 impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
-    fn compute(
-        &self,
-        candles: &[Candle],
-        computed: &HashMap<String, Vec<Option<f64>>>,
-    ) -> Result<IndicatorOutput> {
+    fn compute(&self, candles: &[Candle], computed: &SeriesMap) -> Result<IndicatorOutput> {
         if self.n == 0 && !matches!(self.kind, WindowKind::Lag) {
             return Err(BacktestError::invalid_param(
                 self.kind.name(),
@@ -423,7 +420,7 @@ mod tests {
         custom("gappy", move |_| values.clone())
     }
 
-    fn eval<R: IndicatorRef>(r: &R, map: &HashMap<String, Vec<Option<f64>>>) -> Option<f64> {
+    fn eval<R: IndicatorRef>(r: &R, map: &SeriesMap) -> Option<f64> {
         let candles = wavy_candles(1);
         let ctx = StrategyContext {
             candles: &candles,
@@ -513,7 +510,7 @@ mod tests {
 
     #[test]
     fn division_by_zero_is_none() {
-        let map = HashMap::from([
+        let map = SeriesMap::from_iter([
             ("custom:num".to_string(), vec![Some(4.0)]),
             ("custom:zero".to_string(), vec![Some(0.0)]),
         ]);

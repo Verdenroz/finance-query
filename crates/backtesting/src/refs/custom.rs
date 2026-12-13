@@ -10,13 +10,13 @@ use finance_query_types::indicators::{
     CustomIndicator, Indicator, IndicatorInput, IndicatorOutput, Result,
 };
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::IndicatorRef;
 use crate::error::{BacktestError, Result as BacktestResult};
 use crate::indicator::{CustomSeries, SeriesSource};
 use crate::strategy::StrategyContext;
+use finance_query_types::indicators::SeriesMap;
 
 /// Reference to a user-defined series.
 ///
@@ -69,7 +69,7 @@ impl SeriesSource for AliasSource {
     fn compute(
         &self,
         _candles: &[Candle],
-        computed: &HashMap<String, Vec<Option<f64>>>,
+        computed: &SeriesMap,
     ) -> BacktestResult<IndicatorOutput> {
         computed
             .get(&self.source_key)

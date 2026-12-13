@@ -131,9 +131,8 @@ fn htf_custom_series_equals_manual_resample_compute_stretch() {
     let map = precompute(&candles, &strategy).unwrap();
 
     let weekly = resample(&candles, Interval::OneWeek, 0);
-    let no_series = Default::default();
     let smooth = Smooth { period: 3 }
-        .compute(&IndicatorInput::new(&weekly, &no_series))
+        .compute(&IndicatorInput::new(&weekly))
         .unwrap()
         .primary()
         .unwrap()

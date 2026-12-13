@@ -23,13 +23,12 @@ mod builder;
 mod ensemble;
 pub mod prebuilt;
 
-use std::collections::HashMap;
-
 use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
 use crate::indicator::CustomSeries;
 use finance_query_types::Candle;
 use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::SeriesMap;
 
 use super::position::{Position, PositionSide};
 use super::signal::Signal;
@@ -100,10 +99,10 @@ impl PositionExtremes {
 /// Read-only view of the engine's pre-computed indicator series, handed to
 /// [`Strategy::setup`].
 #[derive(Clone, Copy)]
-pub struct IndicatorSeries<'a>(&'a HashMap<String, Vec<Option<f64>>>);
+pub struct IndicatorSeries<'a>(&'a SeriesMap);
 
 impl<'a> IndicatorSeries<'a> {
-    pub(crate) fn new(series: &'a HashMap<String, Vec<Option<f64>>>) -> Self {
+    pub(crate) fn new(series: &'a SeriesMap) -> Self {
         Self(series)
     }
 
@@ -131,7 +130,7 @@ pub struct StrategyContext<'a> {
     /// Current portfolio equity
     pub equity: f64,
 
-    pub(crate) indicators: &'a HashMap<String, Vec<Option<f64>>>,
+    pub(crate) indicators: &'a SeriesMap,
 
     /// Price extremes since the open position was entered.
     ///
@@ -510,7 +509,7 @@ mod tests {
             Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("fast".to_string(), vec![Some(9.0), Some(11.0)]);
         indicators.insert("slow".to_string(), vec![Some(10.0), Some(10.0)]);
 
@@ -536,7 +535,7 @@ mod tests {
             Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
         ];
 
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("fast".to_string(), vec![Some(10.0), Some(11.0)]);
         indicators.insert("slow".to_string(), vec![Some(10.0), Some(10.0)]);
 

@@ -436,16 +436,13 @@ mod tests {
     use crate::strategy::Strategy;
     use finance_query_types::Candle;
     use finance_query_types::indicators::Indicator;
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     fn make_candle(ts: i64, price: f64) -> Candle {
         Candle::__new(ts, price, price, price, price, 1000.0, None, None)
     }
 
-    fn make_ctx<'a>(
-        candles: &'a [Candle],
-        indicators: &'a HashMap<String, Vec<Option<f64>>>,
-    ) -> StrategyContext<'a> {
+    fn make_ctx<'a>(candles: &'a [Candle], indicators: &'a SeriesMap) -> StrategyContext<'a> {
         StrategyContext {
             candles,
             index: candles.len() - 1,
@@ -515,7 +512,7 @@ mod tests {
 
     fn make_ctx_with_position<'a>(
         candles: &'a [Candle],
-        indicators: &'a HashMap<String, Vec<Option<f64>>>,
+        indicators: &'a SeriesMap,
         position: &'a crate::Position,
     ) -> StrategyContext<'a> {
         StrategyContext {
@@ -533,8 +530,8 @@ mod tests {
         vec![make_candle(1, 100.0), make_candle(2, 101.0)]
     }
 
-    fn empty_indicators() -> HashMap<String, Vec<Option<f64>>> {
-        HashMap::new()
+    fn empty_indicators() -> SeriesMap {
+        SeriesMap::default()
     }
 
     #[test]

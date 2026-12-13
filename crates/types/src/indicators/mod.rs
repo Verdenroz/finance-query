@@ -109,6 +109,8 @@ pub use choppiness_index::choppiness_index;
 pub use cmf::cmf;
 pub use cmo::cmo;
 pub use coppock_curve::coppock_curve;
+#[doc(hidden)]
+pub use custom::SeriesMap;
 pub use custom::{CustomIndicator, IndicatorInput, IndicatorOutput};
 pub use dema::dema;
 pub use donchian_channels::{DonchianChannelsResult, donchian_channels};

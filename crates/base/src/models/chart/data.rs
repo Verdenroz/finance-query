@@ -163,11 +163,7 @@ impl Chart {
         &self,
         indicator: &impl crate::indicators::CustomIndicator,
     ) -> crate::indicators::Result<crate::indicators::IndicatorOutput> {
-        let no_series = std::collections::HashMap::new();
-        indicator.compute(&crate::indicators::IndicatorInput::new(
-            &self.candles,
-            &no_series,
-        ))
+        indicator.compute(&crate::indicators::IndicatorInput::new(&self.candles))
     }
 
     /// Calculate Simple Moving Average (SMA) on close prices.

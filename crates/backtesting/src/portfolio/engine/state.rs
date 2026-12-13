@@ -7,6 +7,7 @@ use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
 use crate::result::{EquityPoint, SignalRecord};
 use crate::strategy::Strategy;
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
 /// Per-symbol simulation state (private to the engine).
@@ -14,7 +15,7 @@ pub(super) struct SymbolState<S: Strategy> {
     pub(super) candles: Vec<Candle>,
     pub(super) dividends: Vec<Dividend>,
     pub(super) ts_index: HashMap<i64, usize>,
-    pub(super) indicators: HashMap<String, Vec<Option<f64>>>,
+    pub(super) indicators: SeriesMap,
     pub(super) sizing_series: SizingSeries,
     pub(super) strategy: S,
     pub(super) warmup: usize,
