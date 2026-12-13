@@ -2592,16 +2592,11 @@
         "quotes[].twoHundredDayAverage": "always",
         "quotes[].twoHundredDayAverageChange": "always",
         "quotes[].twoHundredDayAverageChangePercent": "always",
+        "total": "always",
         "type": "always"
       },
       "uncovered": [
-        "pageInfo",
-        "pageInfo.endCursor",
-        "pageInfo.hasNextPage",
-        "pageInfo.hasPreviousPage",
-        "pageInfo.startCursor",
-        "quotes[].fiftyTwoWeekChange",
-        "total"
+        "quotes[].fiftyTwoWeekChange"
       ]
     },
     "search": {
