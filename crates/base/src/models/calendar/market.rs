@@ -39,7 +39,7 @@ pub enum CalendarKind {
     /// Market holidays and early closes.
     MarketHoliday,
     /// Live exchange open/closed status — a snapshot, not a dated event, so
-    /// providers serving it ignore the `from`/`to` range.
+    /// it takes no date range.
     MarketStatus,
 }
 

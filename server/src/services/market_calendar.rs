@@ -10,19 +10,13 @@ use super::{ServiceError, ServiceResult};
 const DEFAULT_WINDOW_DAYS: u64 = 6;
 
 /// An omitted `from` becomes `today`; an omitted `to` becomes six days after `from`.
-fn window(from: &str, to: &str, today: NaiveDate) -> (String, String) {
-    let from = if from.is_empty() {
-        today.to_string()
-    } else {
-        from.to_string()
-    };
-    let to = if to.is_empty() {
-        NaiveDate::parse_from_str(&from, "%Y-%m-%d")
-            .map(|start| (start + Days::new(DEFAULT_WINDOW_DAYS)).to_string())
-            .unwrap_or_default()
-    } else {
-        to.to_string()
-    };
+fn window(
+    from: Option<NaiveDate>,
+    to: Option<NaiveDate>,
+    today: NaiveDate,
+) -> (NaiveDate, NaiveDate) {
+    let from = from.unwrap_or(today);
+    let to = to.unwrap_or_else(|| from + Days::new(DEFAULT_WINDOW_DAYS));
     (from, to)
 }
 
@@ -34,11 +28,14 @@ pub async fn get_market_calendar(
     cache: &Cache,
     providers: &Arc<Providers>,
     kind: CalendarKind,
-    from: &str,
-    to: &str,
+    from: Option<NaiveDate>,
+    to: Option<NaiveDate>,
 ) -> ServiceResult {
     let (from, to) = window(from, to, Utc::now().date_naive());
-    let cache_key = Cache::key("market-calendar", &[&format!("{kind:?}"), &from, &to]);
+    let cache_key = Cache::key(
+        "market-calendar",
+        &[&format!("{kind:?}"), &from.to_string(), &to.to_string()],
+    );
     let providers = Arc::clone(providers);
 
     cache
@@ -47,7 +44,7 @@ pub async fn get_market_calendar(
             cache::ttl::HISTORICAL,
             cache::is_market_open(),
             || async move {
-                let entries = providers.calendar().fetch(kind, &from, &to).await?;
+                let entries = providers.calendar().fetch(kind, from, to).await?;
                 serde_json::to_value(&entries).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -62,27 +59,31 @@ mod tests {
         NaiveDate::from_ymd_opt(2026, 11, 15).unwrap()
     }
 
+    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
     #[test]
     fn omitted_dates_default_to_the_week_ahead() {
         assert_eq!(
-            window("", "", today()),
-            ("2026-11-15".to_string(), "2026-11-21".to_string())
+            window(None, None, today()),
+            (date(2026, 11, 15), date(2026, 11, 21))
         );
     }
 
     #[test]
     fn omitted_to_follows_the_given_from() {
         assert_eq!(
-            window("2026-12-30", "", today()),
-            ("2026-12-30".to_string(), "2027-01-05".to_string())
+            window(Some(date(2026, 12, 30)), None, today()),
+            (date(2026, 12, 30), date(2027, 1, 5))
         );
     }
 
     #[test]
     fn given_dates_pass_through_unchanged() {
         assert_eq!(
-            window("2026-01-01", "2026-01-31", today()),
-            ("2026-01-01".to_string(), "2026-01-31".to_string())
+            window(Some(date(2026, 1, 1)), Some(date(2026, 1, 31)), today()),
+            (date(2026, 1, 1), date(2026, 1, 31))
         );
     }
 }

@@ -9,7 +9,6 @@ use finance_query_base::models::calendar::market::{
     CalendarDetail, CalendarKind, MarketCalendarEntry,
 };
 use finance_query_base::providers::Operation;
-use finance_query_base::support::common::date_range::parse_date_range;
 
 /// Earnings/dividends/splits are fetched one day at a time; cap the range so
 /// a broad request doesn't fan out into hundreds of HTTP calls.
@@ -20,8 +19,8 @@ const MAX_MONTHS_PER_RANGE: i64 = 13;
 
 pub(crate) async fn fetch_market_calendar_response(
     kind: CalendarKind,
-    from: &str,
-    to: &str,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Result<Vec<MarketCalendarEntry>> {
     match kind {
         CalendarKind::Earnings => {
@@ -52,8 +51,8 @@ pub(crate) async fn fetch_market_calendar_response(
     }
 }
 
-async fn ipo_calendar(from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
-    let (start, end) = parse_date_range(from, to)?;
+async fn ipo_calendar(start: NaiveDate, end: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
+    ensure_ordered(start, end)?;
     let months = months_between(start, end, MAX_MONTHS_PER_RANGE)?;
 
     let fetches = months.into_iter().map(|month| async move {
@@ -89,8 +88,8 @@ async fn ipo_calendar(from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> 
 }
 
 async fn day_range<F, Fut>(
-    from: &str,
-    to: &str,
+    start: NaiveDate,
+    end: NaiveDate,
     max_days: i64,
     fetch_day: F,
 ) -> Result<Vec<MarketCalendarEntry>>
@@ -98,7 +97,7 @@ where
     F: Fn(String) -> Fut,
     Fut: std::future::Future<Output = Result<Vec<MarketCalendarEntry>>>,
 {
-    let (start, end) = parse_date_range(from, to)?;
+    ensure_ordered(start, end)?;
     if (end - start).num_days() + 1 > max_days {
         return Err(FinanceError::invalid_parameter(
             "to",
@@ -132,6 +131,16 @@ where
         .into_iter()
         .flatten()
         .collect())
+}
+
+fn ensure_ordered(start: NaiveDate, end: NaiveDate) -> Result<()> {
+    if start > end {
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            "must not be before `from`",
+        ));
+    }
+    Ok(())
 }
 
 fn months_between(start: NaiveDate, end: NaiveDate, max_months: i64) -> Result<Vec<String>> {
@@ -364,9 +373,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_range_over_the_day_cap_is_rejected() {
-        let err = day_range("2026-01-01", "2026-12-31", MAX_DAYS_PER_RANGE, |_| async {
-            Ok(Vec::new())
-        })
+        let err = day_range(
+            NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
+            MAX_DAYS_PER_RANGE,
+            |_| async { Ok(Vec::new()) },
+        )
         .await
         .unwrap_err();
         assert!(matches!(err, FinanceError::InvalidParameter { .. }));
@@ -374,7 +386,11 @@ mod tests {
 
     #[test]
     fn to_before_from_is_rejected() {
-        let err = parse_date_range("2026-08-25", "2026-08-01").unwrap_err();
+        let err = ensure_ordered(
+            NaiveDate::from_ymd_opt(2026, 8, 25).unwrap(),
+            NaiveDate::from_ymd_opt(2026, 8, 1).unwrap(),
+        )
+        .unwrap_err();
         assert!(matches!(err, FinanceError::InvalidParameter { .. }));
     }
 

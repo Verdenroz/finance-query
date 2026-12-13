@@ -863,7 +863,11 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
     ] {
         m.check(
             "fetch_market_calendar_response",
-            market::calendars::fetch_market_calendar_response(kind, &from, &to),
+            market::calendars::fetch_market_calendar_response(
+                kind,
+                from.parse().unwrap(),
+                to.parse().unwrap(),
+            ),
             |rows| {
                 non_empty(rows, "calendar entries")?;
                 text(rows[0].date.as_deref(), "date")

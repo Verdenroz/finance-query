@@ -6,7 +6,7 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{from_gql_json, to_gql_error};
+use crate::graphql::error::{from_gql_json, optional_date, to_gql_error};
 use crate::graphql::types::commodity_futures::GqlIndexConstituentChange;
 use crate::graphql::types::sector::GqlSectorPerformanceHistory;
 use crate::graphql::types::{
@@ -32,12 +32,14 @@ impl RootCommodityQuery {
         #[graphql(default)] to: String,
     ) -> Result<Vec<GqlMarketCalendarEntry>> {
         let state = ctx.data::<AppState>()?;
+        let from = optional_date("from", Some(from.as_str()))?;
+        let to = optional_date("to", Some(to.as_str()))?;
         let json = crate::services::market_calendar::get_market_calendar(
             &state.cache,
             &state.providers,
             kind.into(),
-            &from,
-            &to,
+            from,
+            to,
         )
         .await
         .map_err(to_gql_error)?;

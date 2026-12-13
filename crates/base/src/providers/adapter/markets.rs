@@ -108,7 +108,11 @@ pub trait DiscoveryProvider: ProviderCore {
 /// [`crate::Capability::CALENDAR`] — market-wide calendars.
 #[async_trait::async_trait]
 pub trait CalendarProvider: ProviderCore {
-    /// Fetch a market-wide calendar over `[from, to]` (`YYYY-MM-DD` dates).
+    /// Fetch a market-wide calendar over the inclusive `range` of dates.
+    ///
+    /// `range` is `None` for kinds that take no dates, such as
+    /// [`CalendarKind::MarketHoliday`](crate::models::calendar::market::CalendarKind::MarketHoliday)
+    /// and [`CalendarKind::MarketStatus`](crate::models::calendar::market::CalendarKind::MarketStatus).
     ///
     /// One method rather than one per kind — providers serve all kinds from the
     /// same calendar family, and `Operation::from_calendar(kind)` still reports the precise
@@ -116,8 +120,7 @@ pub trait CalendarProvider: ProviderCore {
     async fn fetch_market_calendar(
         &self,
         kind: crate::models::calendar::market::CalendarKind,
-        from: &str,
-        to: &str,
+        range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>>;
 }
 
