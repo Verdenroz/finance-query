@@ -77,6 +77,7 @@ fn dividends_splits_to_events(
     divs: DividendHistoryResponseDTO,
     splits: SplitHistoryResponseDTO,
 ) -> finance_query_base::models::chart::events::ChartEvents {
+    use finance_query_base::init;
     use finance_query_base::models::chart::events::{ChartEvents, DividendEvent, SplitEvent};
     let mut chart_events = ChartEvents::default();
     chart_events.dividends = divs
@@ -90,10 +91,10 @@ fn dividends_splits_to_events(
                 .timestamp();
             Some((
                 ts.to_string(),
-                DividendEvent {
+                init!(DividendEvent {
                     date: ts,
                     amount: d.adj_dividend.or(d.dividend).unwrap_or(0.0),
-                },
+                }),
             ))
         })
         .collect();
@@ -110,12 +111,12 @@ fn dividends_splits_to_events(
             let denominator = s.denominator.unwrap_or(1.0);
             Some((
                 ts.to_string(),
-                SplitEvent {
+                init!(SplitEvent {
                     date: ts,
                     numerator,
                     denominator,
                     split_ratio: format!("{}:{}", numerator, denominator),
-                },
+                }),
             ))
         })
         .collect();

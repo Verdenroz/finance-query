@@ -305,7 +305,8 @@ pub const GQL_SPARK_VALID_FIELDS: &[&str] = &[
 ];
 
 /// Valid GraphQL field names for `GqlNews`.
-pub const GQL_NEWS_VALID_FIELDS: &[&str] = &["title", "link", "source", "img", "time", "sentiment"];
+pub const GQL_NEWS_VALID_FIELDS: &[&str] =
+    &["title", "link", "source", "image", "time", "sentiment"];
 
 /// `sentiment` is composite (`GqlSentiment`) and needs its own nested sub-selection.
 pub const NEWS_COMPOSITE_FIELDS: &[(&str, &str)] = &[("sentiment", "{ label score confidence }")];

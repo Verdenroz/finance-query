@@ -31,10 +31,10 @@ pub struct CryptoQuote {
     pub market_cap: Option<f64>,
     /// 24-hour trading volume
     pub volume_24h: Option<f64>,
-    /// 24-hour absolute price change
-    pub change_24h: Option<f64>,
-    /// 24-hour price change percentage
-    pub change_percent_24h: Option<f64>,
+    /// Absolute price change over the trailing 24 hours
+    pub change: Option<f64>,
+    /// Price change over the trailing 24 hours, in percent points
+    pub change_percent: Option<f64>,
     /// 24-hour high
     pub high_24h: Option<f64>,
     /// 24-hour low

@@ -1180,7 +1180,7 @@ impl Ticker {
             None => Vec::new(),
         };
         let dividend_amount = self
-            .key_stats()
+            .default_key_statistics()
             .await?
             .as_ref()
             .and_then(crate::models::calendar::last_dividend_value);
@@ -1237,7 +1237,7 @@ super::macros::define_quote_accessors! {
     /// Analyst targets, margins, cash, debt and other headline financials.
     financial_data -> FinancialData, financial_data,
     /// Valuation and share statistics such as enterprise value, float and short interest.
-    key_stats -> DefaultKeyStatistics, default_key_statistics,
+    default_key_statistics -> DefaultKeyStatistics, default_key_statistics,
     /// Company profile: sector, industry, address, business summary and officers.
     asset_profile -> AssetProfile, asset_profile,
     /// Upcoming earnings and dividend dates.
@@ -1259,9 +1259,9 @@ super::macros::define_quote_accessors! {
     /// Largest mutual fund holders.
     fund_ownership -> FundOwnership, fund_ownership,
     /// Share of the company held by insiders and institutions.
-    major_holders -> MajorHoldersBreakdown, major_holders_breakdown,
+    major_holders_breakdown -> MajorHoldersBreakdown, major_holders_breakdown,
     /// Net insider share purchases over the reporting period.
-    share_purchase_activity -> NetSharePurchaseActivity, net_share_purchase_activity,
+    net_share_purchase_activity -> NetSharePurchaseActivity, net_share_purchase_activity,
     /// Instrument type, exchange and time zone.
     quote_type -> QuoteTypeData, quote_type,
     /// Short company profile: sector, industry, address and business summary.
@@ -1269,7 +1269,7 @@ super::macros::define_quote_accessors! {
     /// Recent SEC filings.
     sec_filings -> SecFilings, sec_filings,
     /// Analyst upgrades and downgrades.
-    grading_history -> UpgradeDowngradeHistory, upgrade_downgrade_history,
+    upgrade_downgrade_history -> UpgradeDowngradeHistory, upgrade_downgrade_history,
     /// Fund returns over trailing and annual periods.
     fund_performance -> FundPerformance, fund_performance,
     /// Fund family, category, fees and management.
