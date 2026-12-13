@@ -160,6 +160,20 @@ pub struct ScreenMatch {
     pub is_fund: Option<bool>,
 }
 
+/// One page of a provider-routed screen.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ScreenResults {
+    /// Matches on this page.
+    pub rows: Vec<ScreenMatch>,
+    /// Matches across all pages, when the provider reports them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+    /// Index of the first row of this page.
+    pub offset: u32,
+}
+
 /// Criteria for a provider-routed screen.
 ///
 /// All fields are optional; unset filters are omitted from the request. Build

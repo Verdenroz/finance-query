@@ -273,7 +273,7 @@ async fn routed_screen_maps_country_to_the_region_condition() {
         .screener(&ScreenCriteria::new().country("GB"))
         .await
         .unwrap();
-    assert!(!matches.is_empty());
+    assert!(!matches.rows.is_empty());
     crumb.assert_async().await;
     screener.assert_async().await;
 }

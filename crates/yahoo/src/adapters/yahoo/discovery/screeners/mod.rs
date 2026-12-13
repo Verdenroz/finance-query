@@ -35,12 +35,19 @@ pub async fn fetch_custom<F: WireField>(
     decode::decode_page(body, query.get_columns())
 }
 
+pub(crate) async fn fetch_wire_page(
+    client: &YahooClient,
+    query: &WireQuery,
+) -> Result<CustomScreenerResults<EquityField>> {
+    let body = client.custom_screener_raw(query).await?;
+    decode::decode_page::<EquityField>(body, &[])
+}
+
 pub(crate) async fn fetch_wire(
     client: &YahooClient,
     query: &WireQuery,
 ) -> Result<Vec<ScreenerQuote>> {
-    let body = client.custom_screener_raw(query).await?;
-    let page = decode::decode_page::<EquityField>(body, &[])?;
+    let page = fetch_wire_page(client, query).await?;
     Ok(page
         .rows
         .into_iter()

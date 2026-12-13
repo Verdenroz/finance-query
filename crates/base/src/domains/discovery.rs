@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::error::Result;
 use crate::models::discovery::reference::{
-    ExchangeInfo, ScreenCriteria, ScreenMatch, SymbolDetails, SymbolMatch,
+    ExchangeInfo, ScreenCriteria, ScreenResults, SymbolDetails, SymbolMatch,
 };
 use crate::providers::Capability;
 
@@ -279,7 +279,7 @@ impl Discovery {
     ///
     /// Not cached — screen criteria are open-ended and results are
     /// price-sensitive, so every call fetches fresh.
-    pub async fn screener(&self, filters: &ScreenCriteria) -> Result<Vec<ScreenMatch>> {
+    pub async fn screener(&self, filters: &ScreenCriteria) -> Result<ScreenResults> {
         let filters = filters.clone();
         dispatch_via!(
             self,

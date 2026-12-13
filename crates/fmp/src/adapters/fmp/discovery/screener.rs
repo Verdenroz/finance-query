@@ -171,12 +171,12 @@ fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
 /// Run a screener query and return provider-neutral matches.
 pub async fn fetch_screener_response(
     filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
-) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
-    use finance_query_base::models::discovery::reference::ScreenMatch;
+) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
+    use finance_query_base::models::discovery::reference::{ScreenMatch, ScreenResults};
     let owned = screener_query(filters);
     let params: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let results = stock_screener(&params).await?;
-    Ok(results
+    let rows = results
         .into_iter()
         .filter_map(|r| {
             Some(init!(ScreenMatch {
@@ -195,7 +195,12 @@ pub async fn fetch_screener_response(
                 is_fund: r.is_fund,
             }))
         })
-        .collect())
+        .collect();
+    Ok(init!(ScreenResults {
+        rows,
+        total: None,
+        offset: 0,
+    }))
 }
 
 #[cfg(test)]

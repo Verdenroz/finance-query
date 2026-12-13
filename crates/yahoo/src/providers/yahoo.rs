@@ -1017,8 +1017,8 @@ impl DiscoveryProvider for YahooProvider {
     async fn fetch_screener(
         &self,
         filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
-    ) -> Result<Vec<finance_query_base::models::discovery::reference::ScreenMatch>> {
-        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire};
+    ) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
+        use crate::adapters::yahoo::discovery::screeners::{WireQuery, fetch_wire_page};
         use finance_query_base::models::discovery::screeners::EquityField;
 
         let region = filters
@@ -1069,8 +1069,19 @@ impl DiscoveryProvider for YahooProvider {
             (EquityField::Volume, filters.get_volume_min(), None),
         ];
         let query = WireQuery::equity(strings, ranges, filters.get_limit())?;
-        let quotes = fetch_wire(&*self.client().await?, &query).await?;
-        Ok(screener_quotes_to_screener_matches(quotes))
+        let page = fetch_wire_page(&*self.client().await?, &query).await?;
+        Ok(init!(
+            finance_query_base::models::discovery::reference::ScreenResults {
+                total: page.total,
+                offset: page.offset,
+                rows: screener_quotes_to_screener_matches(
+                    page.rows
+                        .into_iter()
+                        .map(|row| row.quote().clone())
+                        .collect()
+                ),
+            }
+        ))
     }
 }
 

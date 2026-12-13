@@ -15,7 +15,7 @@ Three APIs screen the market, and they answer different questions.
 | Custom screener | Your own conditions over typed Yahoo fields, with sorting, extra columns and paging | `finance::custom_screener(&ScreenerQuery)` |
 | Routed screen | A basic market cap, price, beta, volume and sector screen that any provider with the `Discovery` capability can answer, such as FMP | `providers.discovery().screener(&ScreenCriteria)` |
 
-The routed screen returns `ScreenMatch` values in a provider-neutral shape. `ScreenCriteria::sector` takes a `Sector`. Its industry and exchange filters stay strings because each provider spells them differently.
+The routed screen returns a `ScreenResults` with `rows` of `ScreenMatch` values in a provider-neutral shape, the `offset` of the page and a `total` that is `None` when the provider reports none. FMP reports no total, and the routed screen has no input offset. `ScreenCriteria::sector` takes a `Sector`. Its industry and exchange filters stay strings because each provider spells them differently.
 
 ## Predefined screeners
 
