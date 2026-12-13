@@ -812,7 +812,7 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   `stochastic_` and others) are unchanged. `{p}` is the parameter list,
   which keeps its order (#1060):
 
-| Key before #1060 | 4.0 |
+| 3.4 | 4.0 |
 |---|---|
 | `mcginley_{p}` | `mcginley_dynamic_{p}` |
 | `stoch_rsi_k_{p}`, `stoch_rsi_d_{p}` | `stochastic_rsi_k_{p}`, `stochastic_rsi_d_{p}` |
