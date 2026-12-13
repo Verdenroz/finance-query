@@ -974,8 +974,8 @@ Frequencies:
 ## Options data
 
 Get options chains. `options(None)` returns only the nearest expiration, while
-`expiration_dates()` lists every available one. Pass one of those timestamps to
-`options(Some(ts))` to fetch another expiration:
+`expiration_dates()` lists every available one. `nearest_expiration()` returns
+the date `options(None)` loads, and `options(Some(date))` takes a `NaiveDate`:
 
 ```rust capture-output
 #[tokio::main]
@@ -1015,12 +1015,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get options for a specific expiration date
-    let exp_dates = options.expiration_dates();
-    if exp_dates.len() > 1 {
-        let options_dated = ticker.options(Some(exp_dates[1])).await?;
+    if let Some(date) = ticker.nearest_expiration().await? {
+        let options_dated = ticker.options(Some(date)).await?;
         println!(
             "\nExpiration {}: {} calls, {} puts",
-            exp_dates[1],
+            date,
             options_dated.calls().len(),
             options_dated.puts().len()
         );
@@ -1816,8 +1815,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Same date -> cached
     let current_again = ticker.options(None).await?;
 
-    // Different date -> new API call
-    let future_options = ticker.options(Some(1735689600)).await?;
+    // An explicit date is its own cache entry -> new API call
+    let nearest = ticker.nearest_expiration().await?;
+    let future_options = ticker.options(nearest).await?;
 
     println!(
         "current contracts: {}",

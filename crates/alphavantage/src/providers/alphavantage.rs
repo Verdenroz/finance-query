@@ -11,6 +11,7 @@ use finance_query_base::providers::{
     DiscoveryProvider, EconomicProvider, FilingsProvider, ForexProvider, FundamentalsProvider,
     MarketProvider, Operation, OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_base::support::common::dates::midnight_epoch;
 
 #[doc(hidden)]
 pub struct AlphaVantageProvider;
@@ -148,9 +149,9 @@ impl OptionsProvider for AlphaVantageProvider {
     async fn fetch_options(
         &self,
         symbol: &str,
-        date: Option<i64>,
+        date: Option<chrono::NaiveDate>,
     ) -> Result<finance_query_base::models::options::Options> {
-        av::fetch_options_response(symbol, date).await
+        av::fetch_options_response(symbol, date.map(midnight_epoch)).await
     }
 }
 

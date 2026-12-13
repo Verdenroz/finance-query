@@ -5,6 +5,7 @@
 //! [`EdgarSearchResults`](super::EdgarSearchResults), which mirrors EDGAR's raw
 //! Elasticsearch envelope — this is the flattened shape the routed API returns.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +15,10 @@ use serde::{Deserialize, Serialize};
 pub struct FilingSearchFilters {
     /// Restrict to these form types (e.g. `["10-K", "8-K"]`).
     pub forms: Option<Vec<String>>,
-    /// Earliest filing date, `YYYY-MM-DD`.
-    pub start_date: Option<String>,
-    /// Latest filing date, `YYYY-MM-DD`.
-    pub end_date: Option<String>,
+    /// Earliest filing date.
+    pub start_date: Option<NaiveDate>,
+    /// Latest filing date.
+    pub end_date: Option<NaiveDate>,
     /// Restrict to a single filer's CIK (zero-padded or not).
     pub cik: Option<String>,
     /// Maximum hits to return. Providers cap this; EDGAR's ceiling is 100.
@@ -33,15 +34,15 @@ impl FilingSearchFilters {
         self
     }
 
-    /// Restrict the search to filings on or after `date` (`YYYY-MM-DD`).
-    pub fn from(mut self, date: impl Into<String>) -> Self {
-        self.start_date = Some(date.into());
+    /// Restrict the search to filings on or after `date`.
+    pub fn from(mut self, date: NaiveDate) -> Self {
+        self.start_date = Some(date);
         self
     }
 
-    /// Restrict the search to filings on or before `date` (`YYYY-MM-DD`).
-    pub fn to(mut self, date: impl Into<String>) -> Self {
-        self.end_date = Some(date.into());
+    /// Restrict the search to filings on or before `date`.
+    pub fn to(mut self, date: NaiveDate) -> Self {
+        self.end_date = Some(date);
         self
     }
 

@@ -57,9 +57,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .with_body(r#"{"status":"OK","results":[]}"#)
         .create_async()
         .await;
-    let request = StockListingRequest::new("2020-01-02", false)
-        .unwrap()
-        .stock_type("CS");
+    let request = StockListingRequest::new(crate::day("2020-01-02"), false).stock_type("CS");
     let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
@@ -81,9 +79,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .unwrap();
     assert!(page.items.is_empty());
     assert!(page.next.is_none());
-    let changed = StockListingRequest::new("2020-01-03", false)
-        .unwrap()
-        .stock_type("CS");
+    let changed = StockListingRequest::new(crate::day("2020-01-03"), false).stock_type("CS");
     assert!(
         client
             .discovery()
@@ -118,9 +114,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
         .create_async()
         .await;
     let client = providers(&server, Provider::Massive).await;
-    let request = StockListingRequest::new("2020-01-02", true)
-        .unwrap()
-        .stock_type("CS");
+    let request = StockListingRequest::new(crate::day("2020-01-02"), true).stock_type("CS");
     let page = client
         .discovery()
         .stock_listings_page(&request, None)
@@ -185,8 +179,8 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
     let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "AAPL",
-        "2020-01-02",
-        "2020-01-02",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-02"),
         Interval::OneMinute,
         PriceAdjustment::Unadjusted,
     )
@@ -292,7 +286,7 @@ async fn stock_ingestion_details_and_types_use_real_public_routes() {
     let client = providers(&server, Provider::Massive).await;
     let row = client
         .discovery()
-        .details_at("BRK.B", "2020-01-02")
+        .details_at("BRK.B", crate::day("2020-01-02"))
         .await
         .unwrap();
     assert_eq!(row.share_class_figi.as_deref(), Some("F2"));
@@ -401,7 +395,7 @@ async fn stock_ingestion_counted_empty_listings_are_an_empty_page() {
             .create_async()
             .await;
         let client = providers(&server, Provider::Massive).await;
-        let request = StockListingRequest::new("2020-01-02", false).unwrap();
+        let request = StockListingRequest::new(crate::day("2020-01-02"), false);
         let page = client.discovery().stock_listings_page(&request, None).await;
         if empty {
             let page = page.unwrap();
@@ -429,8 +423,8 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
         let client = providers(&server, Provider::Massive).await;
         let request = StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-02",
+            crate::day("2020-01-02"),
+            crate::day("2020-01-02"),
             Interval::OneDay,
             PriceAdjustment::Unadjusted,
         )
@@ -474,8 +468,8 @@ async fn stock_ingestion_final_empty_page_and_optional_profile_fields() {
     let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "NEW",
-        "2020-01-01",
-        "2020-01-02",
+        crate::day("2020-01-01"),
+        crate::day("2020-01-02"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -520,7 +514,7 @@ async fn stock_ingestion_failures_never_become_empty_history() {
         let client = providers(&server, Provider::Massive).await;
         let error = client
             .discovery()
-            .details_at("AAPL", "2020-01-01")
+            .details_at("AAPL", crate::day("2020-01-01"))
             .await
             .unwrap_err();
         assert!(!format!("{error:?}").contains("fixture-"));
@@ -623,12 +617,11 @@ fn stock_ingestion_compatibility_with_older_serialized_models() {
             .get("compositeFigi")
             .is_none()
     );
-    assert!(StockListingRequest::new("2020-02-30", true).is_err());
     assert!(
         StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-01",
+            crate::day("2020-01-02"),
+            crate::day("2020-01-01"),
             Interval::OneDay,
             PriceAdjustment::Unadjusted
         )
@@ -728,8 +721,8 @@ async fn stock_ingestion_continuation_never_falls_back_even_with_parallel_routes
         .await;
     let request = StockBarsRequest::new(
         "NEW",
-        "2020-01-01",
-        "2020-01-02",
+        crate::day("2020-01-01"),
+        crate::day("2020-01-02"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )

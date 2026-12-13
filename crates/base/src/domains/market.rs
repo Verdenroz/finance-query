@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use crate::error::Result;
 use crate::models::calendar::market::{CalendarKind, MarketCalendarEntry};
 use crate::models::chart::GroupedBars;
@@ -210,15 +212,14 @@ impl Market {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// (`YYYY-MM-DD`) in one call — "give me every ticker's OHLC for this
+    /// in one call — "give me every ticker's OHLC for this
     /// date" rather than one symbol at a time.
     ///
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
     /// Currently Massive only. Not cached — one date is one request either way.
-    pub async fn grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    pub async fn grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -226,15 +227,14 @@ impl Market {
             GroupedDaily,
             fetch_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
-    /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn crypto_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    /// in one call. See [`grouped_daily`](Self::grouped_daily).
+    pub async fn crypto_grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -242,15 +242,14 @@ impl Market {
             CryptoGroupedDaily,
             fetch_crypto_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
-    /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn forex_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    /// in one call. See [`grouped_daily`](Self::grouped_daily).
+    pub async fn forex_grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -258,7 +257,7 @@ impl Market {
             ForexGroupedDaily,
             fetch_forex_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
