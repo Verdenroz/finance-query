@@ -194,6 +194,12 @@ read the renamed fields must update; none are aliased.
   always Yahoo and `/v2/earnings-transcript` is provider-routed.
   `/v2/earnings-transcript/{symbol}` and `earningsTranscript` gain `title`
   and `url` (#1062).
+- A date argument that is not a valid date is a 400: `asOf` on
+  `fredSeries` and `/v2/fred/series/{id}`, `startDate` and `endDate` on
+  the EDGAR search, and an options `date` outside the range of valid
+  timestamps. A blank value still means the argument was not given. The
+  options `date` stays epoch seconds and is read as the UTC day it falls
+  on (#1061).
 
 ### Fixed
 

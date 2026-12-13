@@ -106,6 +106,10 @@ tool set and tool names are unchanged.
   `fields` takes `symbol`, `quarter`, `year`, `date`, `title`, `url`,
   `text` and `paragraphs`. `get_earnings_transcript` gains `title` and
   `url` (#1062).
+- `get_fred_series` with an `as_of` that is not a `YYYY-MM-DD` date, and
+  `get_edgar_search` with such a `start_date` or `end_date`, return an
+  invalid-params error where the value used to go to the provider. The
+  `get_options` `expiration` is read as the UTC day it falls on (#1061).
 
 ### Fixed
 

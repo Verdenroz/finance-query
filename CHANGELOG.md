@@ -378,6 +378,40 @@ for p in &t.paragraphs { /* p.speaker: Option<String> */ }
   `CapitalGainEvent`, `ChartResult`, `ChartIndicators`, `QuoteIndicator`,
   `AdjCloseIndicator` and `GroupedBars` are `#[non_exhaustive]`.
 
+**Dates**
+
+- A calendar date is a `chrono::NaiveDate`, re-exported as
+  `finance_query::NaiveDate`. It was a `YYYY-MM-DD` string in most places
+  and epoch seconds for option expirations. An instant, such as a quote
+  time or a candle timestamp, is still `i64` epoch seconds. Parameters
+  that took a date now take one (#1061):
+
+| Item | 3.4 | 4.0 |
+|---|---|---|
+| `Ticker::options`, `Tickers::options` | `date: Option<i64>` | `Option<NaiveDate>` |
+| `Ticker::nearest_expiration` | `Result<Option<i64>>` | `Result<Option<NaiveDate>>` |
+| `Market::grouped_daily`, `crypto_grouped_daily`, `forex_grouped_daily` | `date: &str` | `NaiveDate` |
+| `Discovery::details_at`, `EconomicIndicator::as_of` | `date: &str` | `NaiveDate` |
+| `StockBarsRequest::new`, and its `from()` and `to()` getters | `&str` | `NaiveDate` |
+| `StockListingRequest::new` | `(&str, bool) -> Result<Self>` | `(NaiveDate, bool) -> Self` |
+| `StockListingRequest::as_of` | `&str` | `NaiveDate` |
+| `FilingSearchFilters::from`, `to` | `impl Into<String>` | `NaiveDate` |
+| `FilingSearchFilters::start_date`, `end_date` | `Option<String>` | `Option<NaiveDate>` |
+
+```rust
+// 3.4
+let vintage = gdp.as_of("2020-06-30").await?;
+// 4.0
+let vintage = gdp.as_of("2020-06-30".parse()?).await?;
+```
+
+  A custom provider updates the same parameters on
+  `OptionsProvider::fetch_options`, `ChartProvider::fetch_grouped_daily`,
+  `fetch_crypto_grouped_daily` and `fetch_forex_grouped_daily`,
+  `DiscoveryProvider::fetch_symbol_details_at` and
+  `EconomicProvider::fetch_economic_series_as_of`. `chart_range` still
+  takes epoch seconds.
+
 **Screeners**
 
 - `finance::custom_screener` takes a typed `&ScreenerQuery` and returns
@@ -1193,6 +1227,12 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
  "url": "https://finance.yahoo.com/quote/AAPL/earnings/...", "text": "..."}
 ```
 
+- A date argument that is not a valid date is a 400: `asOf` on
+  `fredSeries`, `startDate` and `endDate` on `edgarSearch`, and an options
+  `date` outside the range of valid timestamps. A blank value still means
+  the argument was not given. The options `date` stays epoch seconds and is
+  read as the UTC day it falls on. Argument names and types are unchanged
+  (#1061).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
