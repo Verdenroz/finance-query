@@ -2315,7 +2315,7 @@ type GqlNews {
 	title: String!
 	link: String!
 	source: String!
-	img: String!
+	imageUrl: String!
 	time: String!
 	"""
 	Sentiment score for this article's title (VADER lexicon-based); `null`

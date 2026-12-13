@@ -453,7 +453,7 @@ mod tests {
             "title".into(),
             "link".into(),
             "source".into(),
-            "img".into(),
+            "image_url".into(),
             "time".into(),
         );
         let df = news.to_dataframe().unwrap();
@@ -463,7 +463,7 @@ mod tests {
                 ("title", DataType::String),
                 ("link", DataType::String),
                 ("source", DataType::String),
-                ("img", DataType::String),
+                ("image_url", DataType::String),
                 ("time", DataType::String),
                 ("published_at", crate::__dataframe::datetime_dtype()),
                 ("provider_id", provider_dtype()),
@@ -485,7 +485,7 @@ mod tests {
             "title".into(),
             "link".into(),
             "source".into(),
-            "img".into(),
+            "image_url".into(),
             "time".into(),
         );
         assert_eq!(schema(&news.to_dataframe().unwrap())[7..], sentiment);

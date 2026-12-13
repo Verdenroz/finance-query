@@ -620,7 +620,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             text(Some(a.title.as_str()), "title")?;
             text(Some(a.link.as_str()), "link")?;
             text(Some(a.time.as_str()), "time")?;
-            text(Some(a.img.as_str()), "img")
+            text(Some(a.image_url.as_str()), "image_url")
         },
     )
     .await;

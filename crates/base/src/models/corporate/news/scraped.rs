@@ -21,7 +21,7 @@ pub struct News {
     pub source: String,
 
     /// Thumbnail image URL
-    pub img: String,
+    pub image_url: String,
 
     /// Relative time when the news was published (e.g., "1 hour ago", "2 days ago")
     #[cfg_attr(
@@ -54,12 +54,18 @@ pub struct News {
 impl News {
     /// Create a new News article
     #[doc(hidden)]
-    pub fn new(title: String, link: String, source: String, img: String, time: String) -> Self {
+    pub fn new(
+        title: String,
+        link: String,
+        source: String,
+        image_url: String,
+        time: String,
+    ) -> Self {
         Self {
             title,
             link,
             source,
-            img,
+            image_url,
             published_at: Self::parse_published_at(&time, Utc::now()),
             time,
             provider_id: None,
