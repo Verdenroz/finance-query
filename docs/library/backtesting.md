@@ -521,7 +521,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Advanced statistics
     println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
-    println!("SQN:             {:.2}", result.metrics.sqn);
+    println!("SQN:             {:.2?}", result.metrics.sqn);
     println!("Expectancy:      {:.2}", result.metrics.expectancy);
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
@@ -532,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark.
+`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` are also `None` with fewer than 2 trades, and `sqn` is `None` when every trade return is identical. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark.
 
 ## Advanced result analysis
 
@@ -1042,7 +1042,7 @@ let report = BacktestComparison::new()
     .add("MACD Signal", result_macd)
     .ranked_by(OptimizeMetric::SharpeRatio);
 
-println!("Winner: {}", report.winner());
+println!("Winner: {:?}", report.winner());
 
 assert_eq!(report.table().len(), 3);
 for row in report.table() {

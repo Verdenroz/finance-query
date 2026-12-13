@@ -390,7 +390,7 @@ fn doc_block_line_476() {
 
         // Advanced statistics
         println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
-        println!("SQN:             {:.2}", result.metrics.sqn);
+        println!("SQN:             {:.2?}", result.metrics.sqn);
         println!("Expectancy:      {:.2}", result.metrics.expectancy);
         println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
         println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
@@ -809,7 +809,7 @@ fn doc_block_line_1002() {
         .add("MACD Signal", result_macd)
         .ranked_by(OptimizeMetric::SharpeRatio);
 
-    println!("Winner: {}", report.winner());
+    println!("Winner: {:?}", report.winner());
 
     assert_eq!(report.table().len(), 3);
     for row in report.table() {
