@@ -47,5 +47,7 @@ pub struct BenchmarkMetrics {
 
     /// Tracking error: annualised standard deviation of (strategy − benchmark)
     /// periodic returns, as a fraction. The denominator of `information_ratio`.
-    pub tracking_error: f64,
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark.
+    pub tracking_error: Option<f64>,
 }

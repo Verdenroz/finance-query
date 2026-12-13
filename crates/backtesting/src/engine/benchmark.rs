@@ -64,7 +64,7 @@ pub(super) fn compute_benchmark_metrics(
             jensens_alpha: 0.0,
             beta: 0.0,
             information_ratio: None,
-            tracking_error: 0.0,
+            tracking_error: None,
         };
     }
 
@@ -111,7 +111,7 @@ pub(super) fn compute_benchmark_metrics(
             jensens_alpha: 0.0,
             beta: 0.0,
             information_ratio: None,
-            tracking_error: 0.0,
+            tracking_error: None,
         };
     }
 
@@ -136,8 +136,7 @@ pub(super) fn compute_benchmark_metrics(
         &aligned_strategy,
         &aligned_benchmark,
         bars_per_year,
-    )
-    .unwrap_or(0.0);
+    );
 
     BenchmarkMetrics {
         symbol: benchmark_symbol.to_string(),
@@ -267,6 +266,7 @@ mod tests {
         // Both should be close to 0, but importantly they should differ when rf != 0.
         // This test ensures the formula uses rf — it catches the old bug where rf was ignored.
         assert!(bm_no_rf.jensens_alpha.is_finite(), "Alpha should be finite");
+        assert!(bm_no_rf.tracking_error.is_some_and(f64::is_finite));
         assert!(
             bm_with_rf.jensens_alpha.is_finite(),
             "Alpha should be finite with rf"
@@ -354,6 +354,7 @@ mod tests {
         let benchmark = result.benchmark.unwrap();
         assert!((benchmark.beta - 0.0).abs() < 1e-12);
         assert_eq!(benchmark.information_ratio, None);
+        assert_eq!(benchmark.tracking_error, None);
         assert!(
             (benchmark.jensens_alpha - 0.0).abs() < 1e-12,
             "alpha should be 0.0 with no timestamp overlap, got {}",
