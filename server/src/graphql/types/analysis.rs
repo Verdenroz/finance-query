@@ -174,17 +174,3 @@ pub struct GqlEarningsSurprise {
     pub surprise: Option<f64>,
     pub surprise_percent: Option<f64>,
 }
-
-// ── Earnings Call Transcript ────────────────────────────────────────────────
-// Provider-neutral, distinct from the richer Yahoo-only `GqlTranscript`.
-
-#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
-#[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
-pub struct GqlEarningsTranscript {
-    pub symbol: Option<String>,
-    pub quarter: Option<String>,
-    pub year: Option<i32>,
-    pub date: Option<String>,
-    pub text: String,
-}

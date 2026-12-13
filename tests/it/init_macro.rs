@@ -296,14 +296,15 @@ fn generic_enum_variant_in_generic_fn() {
 
 #[test]
 fn builds_a_base_model_marked_non_exhaustive() {
-    let word = init!(finance_query::Word {
-        word: "up".to_string(),
-        punctuated_word: "Up.".to_string(),
+    let paragraph = init!(finance_query::TranscriptParagraph {
+        speaker: Some("Cook".to_string()),
+        role: None,
+        company: None,
         start: 0.0,
         end: 0.5,
-        confidence: 0.9,
+        text: "Up.".to_string(),
     });
-    assert_eq!(word.punctuated_word, "Up.");
+    assert_eq!(paragraph.text, "Up.");
 }
 
 #[cfg(feature = "indicators")]
