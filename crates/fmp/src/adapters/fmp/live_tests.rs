@@ -708,7 +708,9 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |rows| {
             let e = first(rows, "employee count")?;
             count(e.employee_count, "employee_count")?;
-            text(e.period_of_report.as_deref(), "period_of_report")
+            e.period_of_report
+                .map(|_| ())
+                .ok_or_else(|| "period_of_report is null".to_string())
         },
     )
     .await;

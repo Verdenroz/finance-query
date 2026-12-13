@@ -497,7 +497,7 @@ pub async fn fetch_filings_response(
             };
             init!(ProviderFiling {
                 accession_number: Some(f.accession_number),
-                filing_date: Some(f.filing_date),
+                filing_date: f.filing_date,
                 filing_type: Some(f.form),
                 filing_url: url,
                 company_name: company_name.clone(),

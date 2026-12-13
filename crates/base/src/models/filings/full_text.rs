@@ -78,10 +78,12 @@ pub struct FilingSearchHit {
     pub form: Option<String>,
     /// Filing date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filed_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filed_date: Option<NaiveDate>,
     /// Period the filing covers (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub period_ending: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub period_ending: Option<NaiveDate>,
     /// Relevance score assigned by the provider's search index.
     pub score: Option<f64>,
     /// Direct URL to the matching document, when it can be derived.

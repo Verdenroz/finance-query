@@ -3,6 +3,7 @@
 //! Models for the filing history and company metadata from
 //! `https://data.sec.gov/submissions/CIK{padded}.json`.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -152,13 +153,20 @@ pub struct EdgarFilingRecent {
     #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
     pub accession_number: Vec<String>,
 
-    /// Filing dates (YYYY-MM-DD)
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub filing_date: Vec<String>,
+    /// Filing dates; `None` where EDGAR sent a malformed value, so the list stays
+    /// index-aligned with the other arrays
+    #[serde(
+        default,
+        deserialize_with = "crate::kit::common::dates::lenient_date_vec"
+    )]
+    pub filing_date: Vec<Option<NaiveDate>>,
 
-    /// Report dates (YYYY-MM-DD, may be empty for some form types)
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub report_date: Vec<String>,
+    /// Report dates, `None` for form types that have none
+    #[serde(
+        default,
+        deserialize_with = "crate::kit::common::dates::lenient_date_vec"
+    )]
+    pub report_date: Vec<Option<NaiveDate>>,
 
     /// Acceptance date-times
     #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
@@ -201,7 +209,7 @@ impl EdgarFilingRecent {
     /// if let Some(filings) = &submissions.filings {
     ///     if let Some(recent) = &filings.recent {
     ///         for filing in recent.to_filings() {
-    ///             println!("{}: {} ({})", filing.filing_date, filing.form, filing.primary_doc_description);
+    ///             println!("{:?}: {} ({})", filing.filing_date, filing.form, filing.primary_doc_description);
     ///         }
     ///     }
     /// }
@@ -212,8 +220,8 @@ impl EdgarFilingRecent {
         (0..len)
             .map(|i| EdgarFiling {
                 accession_number: self.accession_number.get(i).cloned().unwrap_or_default(),
-                filing_date: self.filing_date.get(i).cloned().unwrap_or_default(),
-                report_date: self.report_date.get(i).cloned().unwrap_or_default(),
+                filing_date: self.filing_date.get(i).copied().flatten(),
+                report_date: self.report_date.get(i).copied().flatten(),
                 acceptance_date_time: self
                     .acceptance_date_time
                     .get(i)
@@ -273,10 +281,12 @@ pub struct EdgarFiling {
     pub accession_number: String,
     /// Filing date (YYYY-MM-DD)
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: String,
-    /// Report date (YYYY-MM-DD)
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
+    /// Report date (YYYY-MM-DD), empty for some form types
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: String,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub report_date: Option<NaiveDate>,
     /// Acceptance date-time
     #[cfg_attr(feature = "dataframe", dataframe(datetime))]
     pub acceptance_date_time: String,
@@ -355,8 +365,8 @@ mod tests {
     fn test_edgar_filing_dataframe_conversion() {
         let filings_data = EdgarFilingRecent {
             accession_number: vec!["0000320193-24-000123".to_string()],
-            filing_date: vec!["2024-11-01".to_string()],
-            report_date: vec!["2024-09-28".to_string()],
+            filing_date: vec![NaiveDate::from_ymd_opt(2024, 11, 1)],
+            report_date: vec![NaiveDate::from_ymd_opt(2024, 9, 28)],
             acceptance_date_time: vec!["2024-11-01T16:30:00.000Z".to_string()],
             form: vec!["10-K".to_string()],
             size: vec![15000000],
@@ -466,7 +476,7 @@ mod tests {
         let recent = filings.recent.as_ref().unwrap();
         // Empty strings should be filtered out from Vec<String>
         assert_eq!(recent.accession_number, vec!["123"]);
-        assert_eq!(recent.report_date, Vec::<String>::new()); // Empty string filtered out
+        assert_eq!(recent.report_date, vec![None]);
         assert_eq!(recent.acceptance_date_time, Vec::<String>::new()); // Empty string filtered out
         assert_eq!(recent.primary_doc_description, Vec::<String>::new()); // Empty string filtered out
 
@@ -480,8 +490,8 @@ mod tests {
     fn test_edgar_filing_url() {
         let filing = EdgarFiling {
             accession_number: "0000320193-25-000079".to_string(),
-            filing_date: "2025-10-30".to_string(),
-            report_date: "2025-09-27".to_string(),
+            filing_date: NaiveDate::from_ymd_opt(2025, 10, 30),
+            report_date: Some(NaiveDate::from_ymd_opt(2025, 9, 27).unwrap()),
             acceptance_date_time: String::new(),
             form: "10-K".to_string(),
             size: 15000000,
@@ -505,8 +515,8 @@ mod tests {
     fn test_edgar_filing_url_with_different_cik() {
         let filing = EdgarFiling {
             accession_number: "0000950170-25-100235".to_string(),
-            filing_date: "2025-08-01".to_string(),
-            report_date: "2025-06-30".to_string(),
+            filing_date: NaiveDate::from_ymd_opt(2025, 8, 1),
+            report_date: Some(NaiveDate::from_ymd_opt(2025, 6, 30).unwrap()),
             acceptance_date_time: String::new(),
             form: "10-K".to_string(),
             size: 8000000,

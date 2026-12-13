@@ -49,9 +49,11 @@ fn zip_url(base: &str, period: &str) -> String {
     format!("{base}/files/data/fails-deliver-data/cnsfails{period}.zip")
 }
 
-/// `SETTLEMENT DATE` (`YYYYMMDD`) to `YYYY-MM-DD`; malformed values pass through as `None`.
-fn format_settlement_date(raw: &str) -> Option<String> {
-    (raw.len() == 8).then(|| format!("{}-{}-{}", &raw[0..4], &raw[4..6], &raw[6..8]))
+/// `SETTLEMENT DATE` (`YYYYMMDD`); malformed values pass through as `None`.
+fn parse_settlement_date(raw: &str) -> Option<NaiveDate> {
+    (raw.len() == 8)
+        .then(|| NaiveDate::parse_from_str(raw, "%Y%m%d").ok())
+        .flatten()
 }
 
 /// Parse one period's `SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE`
@@ -73,7 +75,7 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
             let name = description.trim();
             Some(init!(FailToDeliver {
                 symbol: Some(sym.to_string()),
-                date: format_settlement_date(date),
+                date: parse_settlement_date(date),
                 quantity: quantity.trim().parse().ok(),
                 price: price.trim().parse().ok(),
                 name: (!name.is_empty()).then(|| name.to_string()),
@@ -170,7 +172,7 @@ mod tests {
         let rows = parse_rows(text, "AAPL");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].symbol.as_deref(), Some("AAPL"));
-        assert_eq!(rows[0].date.as_deref(), Some("2025-06-02"));
+        assert_eq!(rows[0].date, NaiveDate::from_ymd_opt(2025, 6, 2));
         assert_eq!(rows[0].quantity, Some(69.0));
         assert!((rows[0].price.unwrap() - 201.70).abs() < 1e-9);
         assert_eq!(rows[0].name.as_deref(), Some("APPLE INC;COM NPV"));

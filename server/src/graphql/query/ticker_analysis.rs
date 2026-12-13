@@ -165,14 +165,14 @@ impl TickerAnalysisQuery {
                     data_points: data_points
                         .iter()
                         .map(|dp| GqlFactDataPoint {
-                            start: dp.start.clone(),
-                            end: dp.end.clone(),
+                            start: dp.start.map(|d| d.to_string()),
+                            end: dp.end.map(|d| d.to_string()),
                             val: dp.val,
                             accn: dp.accn.clone(),
                             fy: dp.fy,
                             fp: dp.fp.clone(),
                             form: dp.form.clone(),
-                            filed: dp.filed.clone(),
+                            filed: dp.filed.map(|d| d.to_string()),
                             frame: dp.frame.clone(),
                         })
                         .collect(),
@@ -198,8 +198,8 @@ impl TickerAnalysisQuery {
                     .into_iter()
                     .map(|f| GqlEdgarFiling {
                         accession_number: f.accession_number,
-                        filing_date: f.filing_date,
-                        report_date: f.report_date,
+                        filing_date: f.filing_date.map(|d| d.to_string()),
+                        report_date: f.report_date.map(|d| d.to_string()),
                         form: f.form,
                         size: f.size as i64,
                         primary_document: f.primary_document,
