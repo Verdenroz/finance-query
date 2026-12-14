@@ -5,17 +5,10 @@
 //!
 //! # Overview
 //!
-//! A `StreamSource` trait abstracts the provider-specific transport and wire
-//! protocol. Yahoo (`YahooStreamSource`) is the reference implementation,
-//! with additional providers (e.g. Massive) supported through the same
-//! abstraction.
-//!
-//! This module handles:
-//!
-//! - Provider-agnostic reconnection logic
-//! - Subscription management with automatic heartbeats
-//! - Protobuf message decoding (Yahoo)
-//! - A clean Stream API for consuming updates
+//! [`PriceStream`] yields a [`PriceUpdate`] per tick from the backend named by
+//! [`PriceSource`]: Yahoo by default, or a Massive cluster with the `massive`
+//! feature, chosen through [`PriceStreamBuilder::source`]. Every backend
+//! reconnects and resubscribes on its own after a dropped connection.
 //!
 //! # Example
 //!

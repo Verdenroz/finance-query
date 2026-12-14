@@ -1,8 +1,7 @@
 //! Streaming client providing a Stream-based API for real-time price updates.
 //!
-//! Backed by a pluggable [`StreamSource`](super::source::StreamSource). Yahoo
-//! is the default implementation, with additional providers (e.g. Massive)
-//! supported through the same abstraction.
+//! Yahoo is the default backend; [`PriceSource`](super::PriceSource) selects
+//! another.
 
 use crate::error::Result;
 use std::pin::Pin;
