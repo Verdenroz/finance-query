@@ -81,7 +81,7 @@
     },
     {
       "name": "get_calendar",
-      "description": "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.",
+      "description": "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and, when FRED is configured, market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -643,7 +643,7 @@
     },
     {
       "name": "get_fear_and_greed",
-      "description": "Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100).",
+      "description": "Get the crypto Fear & Greed Index: market sentiment from extreme fear (0) to extreme greed (100).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1012,7 +1012,7 @@
     },
     {
       "name": "get_indicators",
-      "description": "Get all 42 technical analysis indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.",
+      "description": "Get all 56 technical analysis indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1964,7 +1964,7 @@
     },
     {
       "name": "get_spark",
-      "description": "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols.",
+      "description": "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_chart; use it when you only need price direction/trend across many symbols.",
       "inputSchema": {
         "type": "object",
         "properties": {

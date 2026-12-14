@@ -1411,8 +1411,8 @@ export class Client {
   }
 
   /** Get earnings call transcript */
-  getEarningsTranscript(symbol: string, options: GetEarningsTranscriptOptions = {}): Promise<models.GqlEarningsTranscript> {
-    return this.transport.request<models.GqlEarningsTranscript>("GET", `/v2/earnings-transcript/${pathSeg(symbol)}`, {
+  getEarningsTranscript(symbol: string, options: GetEarningsTranscriptOptions = {}): Promise<models.EarningsTranscriptResponse> {
+    return this.transport.request<models.EarningsTranscriptResponse>("GET", `/v2/earnings-transcript/${pathSeg(symbol)}`, {
       query: queryOf(options),
     });
   }
@@ -1948,15 +1948,15 @@ export class Client {
   }
 
   /** Get earnings transcript */
-  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.GqlEarningsTranscript> {
-    return this.transport.request<models.GqlEarningsTranscript>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
+  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.EarningsTranscriptResponse> {
+    return this.transport.request<models.EarningsTranscriptResponse>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
       query: queryOf(options),
     });
   }
 
   /** Get all earnings transcripts */
-  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.GqlEarningsTranscript[]> {
-    return this.transport.request<models.GqlEarningsTranscript[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
+  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.EarningsTranscriptResponse[]> {
+    return this.transport.request<models.EarningsTranscriptResponse[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
       query: queryOf(options),
     });
   }
