@@ -55,7 +55,7 @@ pub(crate) fn decode_predefined(raw: Value, screener: Screener) -> Result<Screen
             .collect(),
         screener,
         description: result.description,
-        last_updated: result.last_updated,
+        last_updated: result.last_updated.map(|ms| ms / 1000),
         total: result.total,
     }))
 }
@@ -455,5 +455,15 @@ mod tests {
         assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
         assert!((raw(&quote.dividend_yield) - 0.0078).abs() < 1e-9);
         assert!((raw(&quote.trailing_annual_dividend_yield) - 0.0041).abs() < 1e-9);
+    }
+
+    #[test]
+    fn predefined_last_updated_is_epoch_seconds() {
+        let response = decode_predefined(
+            json!({"finance": {"result": [{"lastUpdated": 1747133602605_i64, "quotes": []}]}}),
+            Screener::MostActives,
+        )
+        .unwrap();
+        assert_eq!(response.last_updated, Some(1747133602));
     }
 }
