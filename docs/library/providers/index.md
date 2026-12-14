@@ -379,10 +379,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | FINRA | [FINRA (short sale volume)](finra.md) |
 | OpenFIGI | [OpenFIGI (identifier mapping)](openfigi.md) |
 | DefiLlama | [DefiLlama (DeFi TVL)](defillama.md) |
-| GDELT DOC 2.0 | [GDELT (Global News)](gdelt.md) |
+| GDELT DOC 2.0 | [GDELT (global news)](gdelt.md) |
 | CFTC | [CFTC (Commitments of Traders)](cftc.md) |
-| House PTR | [House PTR (Congressional Trades)](housetrades.md) |
-| Senate PTR | [Senate PTR (Congressional Trades)](senatetrades.md) |
-| Nasdaq | [Nasdaq (Market Calendars)](nasdaq.md) |
-| Wikipedia | [Wikipedia (Index Constituents)](wikipedia.md) |
+| House PTR | [House PTR (congressional trades)](housetrades.md) |
+| Senate PTR | [Senate PTR (congressional trades)](senatetrades.md) |
+| Nasdaq | [Nasdaq (market calendars)](nasdaq.md) |
+| Wikipedia | [Wikipedia (index constituents)](wikipedia.md) |
 | SEC EDGAR | [EDGAR SEC Filings](edgar.md) |

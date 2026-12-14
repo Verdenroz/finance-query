@@ -510,7 +510,7 @@ pub async fn trending(
     yahoo::market::trending::fetch(&client, region).await
 }
 
-/// Fetch the current CNN Fear & Greed Index from Alternative.me.
+/// Fetch the current crypto Fear & Greed Index from Alternative.me.
 ///
 /// Returns a 0 to 100 sentiment score and its classification. No API key required.
 ///
