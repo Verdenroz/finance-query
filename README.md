@@ -185,10 +185,10 @@ Full documentation is at [verdenroz.github.io/finance-query](https://verdenroz.g
 - [Tickers API](https://verdenroz.github.io/finance-query/library/tickers/): batch operations
 - [EDGAR API](https://verdenroz.github.io/finance-query/library/providers/edgar/): SEC filings
 - [Finance Module](https://verdenroz.github.io/finance-query/library/finance/): market-wide data
-- [REST API Reference](https://verdenroz.github.io/finance-query/server/api-reference/)
-- [WebSocket API](https://verdenroz.github.io/finance-query/server/websocket-api-reference/)
+- [REST API Reference](https://verdenroz.github.io/finance-query/server/api/openapi/)
+- [WebSocket API](https://verdenroz.github.io/finance-query/server/api/asyncapi/)
 - [GraphQL API Reference](https://finance-query.com/graphql)
-- [MCP Tools Reference](https://verdenroz.github.io/finance-query/server/mcp-reference/)
+- [MCP Tools Reference](https://verdenroz.github.io/finance-query/server/api/mcp-tools/)
 - [Contributing](https://verdenroz.github.io/finance-query/development/contributing/)
 
 API documentation:
