@@ -1,6 +1,6 @@
 //! Guards the two independent naming layers on every `Gql*` type.
 //!
-//! REST handlers do not serde-serialize these structs — they execute a
+//! REST handlers do not serde-serialize these structs. They execute a
 //! GraphQL query and return async-graphql's JSON, so `#[graphql(rename_fields
 //! = "camelCase")]` decides the bytes on the wire. Their `Deserialize` impl
 //! runs in the opposite direction, parsing `serde_json::to_value` output of the
@@ -9,7 +9,7 @@
 //! * `sdl_*` tests pin the wire names an API spec has to match.
 //! * `roundtrip_*` tests pin the parse side. Every `Gql*` type here is
 //!   `#[serde(default)]`, so a rename that stops matching the library's keys
-//!   does not error — it silently yields zeroed data. These tests assert real
+//!   does not error and silently yields zeroed data. These tests assert real
 //!   values survive, which is the only way that failure mode shows up.
 
 use std::sync::Arc;

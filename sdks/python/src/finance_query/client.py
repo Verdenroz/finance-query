@@ -701,13 +701,13 @@ class Client:
         fields: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings call transcript"""
         return self._transport.request(
             "GET",
             f"/v2/earnings-transcript/{path_seg(symbol)}",
             query=query_of({"fields": fields, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     def get_edgar_cik(
@@ -1767,13 +1767,13 @@ class Client:
         lang: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings transcript"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     def get_transcripts(
@@ -1782,13 +1782,13 @@ class Client:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlEarningsTranscript]:
+    ) -> list[models.EarningsTranscriptResponse]:
         """Get all earnings transcripts"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlEarningsTranscript],
+            into=list[models.EarningsTranscriptResponse],
         )
 
     def get_treasury_auctions(
@@ -2535,13 +2535,13 @@ class AsyncClient:
         fields: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings call transcript"""
         return await self._transport.request(
             "GET",
             f"/v2/earnings-transcript/{path_seg(symbol)}",
             query=query_of({"fields": fields, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     async def get_edgar_cik(
@@ -3601,13 +3601,13 @@ class AsyncClient:
         lang: str | None = None,
         quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings transcript"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     async def get_transcripts(
@@ -3616,13 +3616,13 @@ class AsyncClient:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlEarningsTranscript]:
+    ) -> list[models.EarningsTranscriptResponse]:
         """Get all earnings transcripts"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlEarningsTranscript],
+            into=list[models.EarningsTranscriptResponse],
         )
 
     async def get_treasury_auctions(

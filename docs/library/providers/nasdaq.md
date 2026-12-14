@@ -1,4 +1,4 @@
-# Nasdaq (Market Calendars)
+# Nasdaq (market calendars)
 
 !!! info "Feature flag required"
     ```toml
