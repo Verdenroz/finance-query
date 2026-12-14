@@ -53,15 +53,21 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
 
 /// Chromium cannot start its sandbox as root, so only root launches without it.
 fn runs_as_root() -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0)
-    }
-    #[cfg(not(unix))]
-    {
-        false
-    }
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| effective_uid(&status))
+        == Some(0)
+}
+
+/// The effective uid: the second field of the `Uid:` line in `/proc/<pid>/status`.
+fn effective_uid(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))?
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
 }
 
 fn browser_error(e: impl std::fmt::Display) -> FinanceError {
@@ -165,13 +171,23 @@ pub(super) async fn wait_for_elements(page: &Page, selector: &str) -> Result<Vec
     Err(browser_error(format!("timed out waiting for {selector}")))
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::MetadataExt;
 
     #[test]
+    fn effective_uid_is_the_second_uid_field() {
+        let status =
+            "Name:\tchrome\nUmask:\t0022\nUid:\t1000\t0\t0\t0\nGid:\t1000\t1000\t1000\t1000\n";
+        assert_eq!(effective_uid(status), Some(0));
+        assert_eq!(effective_uid("Uid:\t1000\t1000\t1000\t1000\n"), Some(1000));
+        assert_eq!(effective_uid("Name:\tchrome\n"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn root_detection_matches_the_owner_of_a_new_file() {
+        use std::os::unix::fs::MetadataExt;
         let path = std::env::temp_dir().join(format!("fq-root-check-{}", std::process::id()));
         std::fs::write(&path, b"").unwrap();
         let owner = std::fs::metadata(&path).unwrap().uid();
