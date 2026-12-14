@@ -100,9 +100,11 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
             ("TIMEOUT", 504)
         }
-        FinanceError::Http(_) | FinanceError::Network { .. } => ("BAD_GATEWAY", 502),
-        FinanceError::AuthenticationFailed { .. } => ("UNAUTHORIZED", 401),
-        FinanceError::NotEntitled { .. } => ("FORBIDDEN", 403),
+        // Auth failures concern the server's own provider keys, not the caller.
+        FinanceError::Http(_)
+        | FinanceError::Network { .. }
+        | FinanceError::AuthenticationFailed { .. }
+        | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
         FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
@@ -206,6 +208,16 @@ mod tests {
             epoch_date("date", 1_735_689_600).unwrap().to_string(),
             "2025-01-01"
         );
+    }
+
+    #[test]
+    fn upstream_key_failures_are_bad_gateways() {
+        for err in [
+            FinanceError::authentication_failed("bad key"),
+            FinanceError::not_entitled("plan too small"),
+        ] {
+            assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
+        }
     }
 
     #[test]
