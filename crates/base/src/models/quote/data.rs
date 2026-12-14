@@ -9,13 +9,10 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BalanceSheetHistory, BalanceSheetHistoryQuarterly, CalendarEvents, CashflowStatementHistory,
-    CashflowStatementHistoryQuarterly, Earnings, EarningsHistory, EarningsTrend, EquityPerformance,
-    FundOwnership, FundPerformance, FundProfile, IncomeStatementHistory,
-    IncomeStatementHistoryQuarterly, IndexTrend, IndustryTrend, InsiderHolders,
-    InsiderTransactions, InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity,
-    QuoteSummaryResponse, RecommendationTrend, SecFilings, SectorTrend, TopHoldings,
-    UpgradeDowngradeHistory,
+    CalendarEvents, Earnings, EarningsHistory, EarningsTrend, EquityPerformance, FundOwnership,
+    FundPerformance, FundProfile, IndexTrend, IndustryTrend, InsiderHolders, InsiderTransactions,
+    InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
+    RecommendationTrend, SecFilings, SectorTrend, TopHoldings, UpgradeDowngradeHistory,
 };
 
 /// Flattened quote data with deduplicated fields
@@ -775,48 +772,6 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sec_filings: Option<SecFilings>,
 
-    /// Balance sheet history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Balance`](finance_query_types::constants::StatementType::Balance) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub balance_sheet_history: Option<BalanceSheetHistory>,
-
-    /// Balance sheet history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Balance`](finance_query_types::constants::StatementType::Balance) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub balance_sheet_history_quarterly: Option<BalanceSheetHistoryQuarterly>,
-
-    /// Cash flow statement history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::CashFlow`](finance_query_types::constants::StatementType::CashFlow) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cashflow_statement_history: Option<CashflowStatementHistory>,
-
-    /// Cash flow statement history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::CashFlow`](finance_query_types::constants::StatementType::CashFlow) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cashflow_statement_history_quarterly: Option<CashflowStatementHistoryQuarterly>,
-
-    /// Income statement history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Income`](finance_query_types::constants::StatementType::Income) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub income_statement_history: Option<IncomeStatementHistory>,
-
-    /// Income statement history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Income`](finance_query_types::constants::StatementType::Income) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub income_statement_history_quarterly: Option<IncomeStatementHistoryQuarterly>,
-
     /// Equity performance (returns vs benchmark across multiple time periods)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub equity_performance: Option<EquityPerformance>,
@@ -1162,14 +1117,6 @@ impl Quote<Both> {
             major_holders_breakdown: response.major_holders_breakdown.as_deref().cloned(),
             net_share_purchase_activity: response.net_share_purchase_activity.as_deref().cloned(),
             sec_filings: response.sec_filings.as_deref().cloned(),
-            // Financial statement history is fetched via the dedicated financials() endpoint
-            // (timeseries API), not from quoteSummary, so it is always None here.
-            balance_sheet_history: None,
-            balance_sheet_history_quarterly: None,
-            cashflow_statement_history: None,
-            cashflow_statement_history_quarterly: None,
-            income_statement_history: None,
-            income_statement_history_quarterly: None,
             equity_performance: response.equity_performance.as_deref().cloned(),
             index_trend: response.index_trend.as_deref().cloned(),
             industry_trend: response.industry_trend.as_deref().cloned(),
