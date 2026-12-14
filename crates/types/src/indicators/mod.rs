@@ -196,6 +196,16 @@ impl IndicatorError {
 /// Result type for indicator calculations
 pub type Result<T> = std::result::Result<T, IndicatorError>;
 
+pub(crate) fn ensure_positive(param: &str, value: f64) -> Result<()> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(());
+    }
+    Err(IndicatorError::InvalidParameter {
+        param: param.to_string(),
+        reason: format!("must be finite and greater than 0, got {value}"),
+    })
+}
+
 /// Result of an indicator calculation
 ///
 /// Different indicators return different types of data:
