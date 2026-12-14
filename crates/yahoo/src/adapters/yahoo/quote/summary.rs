@@ -282,6 +282,41 @@ mod tests {
     }
 
     #[test]
+    fn full_fixture_parses_every_module_it_carries() {
+        let json: Value = serde_json::from_str(include_str!(
+            "../../../../../../tests/fixtures/yahoo/quote_summary_full.json"
+        ))
+        .unwrap();
+        let r = parse_summary(json, "AAPL").unwrap();
+
+        assert!(r.price.is_some());
+        assert!(r.summary_detail.is_some());
+        assert!(r.financial_data.is_some());
+        assert!(r.default_key_statistics.is_some());
+        assert!(r.calendar_events.is_some());
+        assert!(r.earnings.is_some());
+        assert!(r.earnings_trend.is_some());
+        assert!(r.earnings_history.is_some());
+        assert!(r.recommendation_trend.is_some());
+        assert!(r.insider_holders.is_some());
+        assert!(r.insider_transactions.is_some());
+        assert!(r.institution_ownership.is_some());
+        assert!(r.fund_ownership.is_some());
+        assert!(r.major_holders_breakdown.is_some());
+        assert!(r.net_share_purchase_activity.is_some());
+        assert!(r.quote_type.is_some());
+        assert!(r.summary_profile.is_some());
+        assert!(r.sec_filings.is_some());
+        assert!(r.upgrade_downgrade_history.is_some());
+        assert!(r.index_trend.is_some());
+        assert!(r.industry_trend.is_some());
+        assert!(r.sector_trend.is_some());
+        assert!(r.equity_performance.is_some());
+        let profile = r.asset_profile.unwrap();
+        assert!(profile.shareholder_rights_risk.is_some());
+    }
+
+    #[test]
     fn test_parse_summary_error() {
         let json = json!({
             "quoteSummary": {
