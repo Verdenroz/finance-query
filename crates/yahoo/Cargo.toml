@@ -25,6 +25,7 @@ futures = "0.3"
 prost = "0.14.3"
 base64 = "0.22"
 const_format = "0.2"
+http = "1"
 tracing.workspace = true
 
 [dev-dependencies]

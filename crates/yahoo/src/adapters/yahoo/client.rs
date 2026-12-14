@@ -46,6 +46,27 @@ fn is_auth_error(e: &FinanceError) -> bool {
     matches!(e, FinanceError::AuthenticationFailed { .. })
 }
 
+/// Rebuild `response` with the crumb removed from its URL. reqwest copies that
+/// URL into body-read and decode errors.
+fn without_crumb(response: reqwest::Response) -> reqwest::Response {
+    use reqwest::ResponseBuilderExt;
+    let mut url = response.url().clone();
+    let query: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(key, _)| key != "crumb")
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+    url.set_query(None);
+    if !query.is_empty() {
+        url.query_pairs_mut().extend_pairs(query);
+    }
+    let (mut parts, body) = http::Response::from(response).into_parts();
+    if let Some(extensions) = http::response::Builder::new().url(url).extensions_mut() {
+        parts.extensions.extend(std::mem::take(extensions));
+    }
+    reqwest::Response::from(http::Response::from_parts(parts, body))
+}
+
 /// Yahoo describes a rejected crumb in the error body. A 403 without this is a
 /// datacenter-IP block or abuse throttle, which no amount of re-handshaking fixes.
 fn body_blames_the_crumb(body: &str) -> bool {
@@ -78,7 +99,7 @@ impl YahooClient {
     async fn check_response(response: reqwest::Response) -> Result<reqwest::Response> {
         let status = response.status();
         if status.is_success() {
-            return Ok(response);
+            return Ok(without_crumb(response));
         }
         let code = status.as_u16();
         if matches!(code, 401 | 403) {
@@ -800,6 +821,30 @@ mod tests {
     use finance_query_base::config::DEFAULT_TIMEOUT;
     use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
     use std::sync::Arc;
+
+    #[tokio::test]
+    async fn body_errors_on_a_crumbed_response_drop_the_crumb() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/v7/finance/quote")
+            .match_query(mockito::Matcher::Any)
+            .with_body("not json")
+            .create_async()
+            .await;
+        let response = reqwest::Client::new()
+            .get(format!("{}/v7/finance/quote", server.url()))
+            .query(&[("symbols", "AAPL"), ("crumb", "crumb-secret")])
+            .send()
+            .await
+            .unwrap();
+        let response = super::YahooClient::check_response(response).await.unwrap();
+        assert_eq!(response.url().query(), Some("symbols=AAPL"));
+        let err = finance_query_base::error::FinanceError::from(
+            response.json::<serde_json::Value>().await.unwrap_err(),
+        );
+        assert!(!err.to_string().contains("crumb-secret"), "{err}");
+        assert!(!format!("{err:?}").contains("crumb-secret"));
+    }
 
     #[tokio::test]
     async fn request_errors_drop_the_crumbed_url() {
