@@ -7,7 +7,7 @@ The screener API lets you filter stocks and mutual funds by more than 80 typed f
 
 ## Choosing a screener API
 
-Three APIs screen the market, and they answer different questions.
+Three APIs screen the market:
 
 | API | Use it for | Entry point |
 |---|---|---|

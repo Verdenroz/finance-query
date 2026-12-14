@@ -381,7 +381,7 @@ CVSA: +13.46%
 ```
 
 <!-- soothfast:claim finance_query::de_screener.perfcnt.instructions < 5400000 -->
-See [Screeners](screeners.md) for all 15 `Screener` variants and the complete list.
+See [Screeners](screeners.md) for the full list of 15 `Screener` variants.
 
 ### Custom screeners
 
@@ -738,7 +738,7 @@ confidence = 0.791
 
 ### Fear & Greed index
 
-Get the current CNN Fear & Greed Index reading from Alternative.me (no API key required):
+Get the current Fear & Greed Index reading from Alternative.me, an index of crypto (Bitcoin) market sentiment (no API key required):
 
 ```rust capture-output covers=finance_query::FearAndGreed
 use finance_query::finance;

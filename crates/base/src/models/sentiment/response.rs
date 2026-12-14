@@ -50,7 +50,7 @@ finance_query_types::impl_frame_enum!(FearGreedLabel {
     ExtremeGreed => "extreme_greed",
 });
 
-/// The current CNN Fear & Greed Index reading from Alternative.me.
+/// The current crypto Fear & Greed Index reading from Alternative.me.
 ///
 /// Scale: 0 (Extreme Fear) → 100 (Extreme Greed).
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]

@@ -67,15 +67,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Builder methods:
 
-- `.region(Region)` - Set region (also sets lang and region_code)
-- `.lang(String)` - Set language code (e.g., "en-US", "de-DE", "zh-TW")
-- `.region_code(String)` - Set region code (e.g., "US", "JP")
-- `.timeout(Duration)` - Set HTTP request timeout
-- `.proxy(String)` - Set proxy URL
-- `.logo()` - Fetch company logo URLs alongside quote data
-- `.cache(Duration)` - Set how long a cached response is reused (default: 60 seconds)
-- `.cache_forever()` - Cache for the handle's lifetime
-- `.no_cache()` - Disable caching, so every call fetches fresh data
+- `.region(Region)`: Set region (also sets lang and region_code)
+- `.lang(String)`: Set language code (e.g., "en-US", "de-DE", "zh-TW")
+- `.region_code(String)`: Set region code (e.g., "US", "JP")
+- `.timeout(Duration)`: Set HTTP request timeout
+- `.proxy(String)`: Set proxy URL
+- `.logo()`: Fetch company logo URLs alongside quote data
+- `.cache(Duration)`: Set how long a cached response is reused (default: 60 seconds)
+- `.cache_forever()`: Cache for the handle's lifetime
+- `.no_cache()`: Disable caching, so every call fetches fresh data
 
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.
@@ -962,14 +962,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Statement types:
 
-- `StatementType::Income` - Income statement (revenue, expenses, profit)
-- `StatementType::Balance` - Balance sheet (assets, liabilities, equity)
-- `StatementType::CashFlow` - Cash flow statement (operating, investing, financing)
+- `StatementType::Income`: Income statement (revenue, expenses, profit)
+- `StatementType::Balance`: Balance sheet (assets, liabilities, equity)
+- `StatementType::CashFlow`: Cash flow statement (operating, investing, financing)
 
 Frequencies:
 
-- `Frequency::Annual` - Yearly statements
-- `Frequency::Quarterly` - Quarterly statements
+- `Frequency::Annual`: Yearly statements
+- `Frequency::Quarterly`: Quarterly statements
 
 ## Options data
 
@@ -1902,9 +1902,9 @@ recs == recs_again: true
 
 ## Next steps
 
-- [Technical Indicators](indicators.md) - Access 44 indicators + candlestick patterns for analysis
-- [Backtesting](backtesting.md) - Test trading strategies against historical data
-- [Risk Analytics](risk.md) - VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
-- [Batch Tickers](tickers.md) - Efficient operations for multiple symbols
-- [DataFrame Support](dataframe.md) - Convert responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Customize language, region, and network settings
+- [Technical Indicators](indicators.md): Access 44 indicators + candlestick patterns for analysis
+- [Backtesting](backtesting.md): Test trading strategies against historical data
+- [Risk Analytics](risk.md): VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
+- [Batch Tickers](tickers.md): Efficient operations for multiple symbols
+- [DataFrame Support](dataframe.md): Convert responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Customize language, region, and network settings

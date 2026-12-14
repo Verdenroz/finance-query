@@ -1,4 +1,4 @@
-# GraphQL API Reference
+# GraphQL API reference
 
 The interactive GraphQL playground runs at the live API endpoint. It has the full schema documentation and autocomplete, and you can run queries from it.
 

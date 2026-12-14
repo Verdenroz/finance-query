@@ -1,4 +1,4 @@
-# GDELT (Global News)
+# GDELT (global news)
 
 !!! info "Feature flag required"
     ```toml
