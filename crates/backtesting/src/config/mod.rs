@@ -13,19 +13,33 @@ pub use costs::CommissionFn;
 pub use sizing::PositionSizing;
 pub(crate) use sizing::SizingContext;
 
-pub(crate) const EXIT_RATE_RANGE: &str = "must be greater than 0 and at most 1";
+pub(crate) const STOP_RATE_RANGE: &str = "must be greater than 0 and at most 1";
+pub(crate) const PROFIT_RATE_RANGE: &str = "must be finite and greater than 0";
 
-pub(crate) fn is_exit_rate(rate: f64) -> bool {
+pub(crate) fn is_stop_rate(rate: f64) -> bool {
     rate > 0.0 && rate <= 1.0
 }
 
-/// The range every stop-loss, take-profit and trailing rate shares, whether it
-/// comes from the config, a signal bracket, a condition or a JSON spec.
-pub(crate) fn validated_exit_rate(param: &str, rate: f64) -> Result<f64> {
-    if is_exit_rate(rate) {
+pub(crate) fn is_profit_rate(rate: f64) -> bool {
+    rate.is_finite() && rate > 0.0
+}
+
+/// The range every stop-loss and trailing-stop rate shares, whether it comes
+/// from the config, a signal bracket, a condition or a JSON spec.
+pub(crate) fn validated_stop_rate(param: &str, rate: f64) -> Result<f64> {
+    if is_stop_rate(rate) {
         Ok(rate)
     } else {
-        Err(BacktestError::invalid_param(param, EXIT_RATE_RANGE))
+        Err(BacktestError::invalid_param(param, STOP_RATE_RANGE))
+    }
+}
+
+/// The range every take-profit rate shares. A long can gain more than 100%.
+pub(crate) fn validated_profit_rate(param: &str, rate: f64) -> Result<f64> {
+    if is_profit_rate(rate) {
+        Ok(rate)
+    } else {
+        Err(BacktestError::invalid_param(param, PROFIT_RATE_RANGE))
     }
 }
 
@@ -77,7 +91,7 @@ pub struct BacktestConfig {
     /// Auto-exit if loss exceeds this.
     pub stop_loss_rate: Option<f64>,
 
-    /// Take-profit distance as a fraction (0.10 = 10%), greater than 0 and at most 1.
+    /// Take-profit distance as a fraction (0.10 = 10%), finite and greater than 0.
     /// Auto-exit if profit exceeds this.
     pub take_profit_rate: Option<f64>,
 
@@ -318,11 +332,11 @@ impl BacktestConfig {
         }
 
         if let Some(rate) = self.stop_loss_rate {
-            validated_exit_rate("stop_loss_rate", rate)?;
+            validated_stop_rate("stop_loss_rate", rate)?;
         }
 
         if let Some(rate) = self.take_profit_rate {
-            validated_exit_rate("take_profit_rate", rate)?;
+            validated_profit_rate("take_profit_rate", rate)?;
         }
 
         if !(0.0..=1.0).contains(&self.risk_free_rate) {
@@ -333,7 +347,7 @@ impl BacktestConfig {
         }
 
         if let Some(rate) = self.trailing_stop_rate {
-            validated_exit_rate("trailing_stop_rate", rate)?;
+            validated_stop_rate("trailing_stop_rate", rate)?;
         }
 
         if !self.bars_per_year.is_finite() || self.bars_per_year <= 0.0 {
@@ -563,32 +577,35 @@ mod tests {
     }
 
     #[test]
-    fn exit_rates_must_be_above_zero_and_at_most_one() {
+    fn stop_rates_must_be_above_zero_and_at_most_one() {
+        let build = |b: BacktestConfigBuilder| b.build();
         for rate in [0.0, -0.05, 1.5, f64::NAN, f64::INFINITY] {
-            assert!(
+            assert!(build(BacktestConfig::builder().stop_loss_rate(rate)).is_err());
+            assert!(build(BacktestConfig::builder().trailing_stop_rate(rate)).is_err());
+        }
+        assert!(
+            build(
                 BacktestConfig::builder()
-                    .stop_loss_rate(rate)
-                    .build()
-                    .is_err()
-            );
+                    .stop_loss_rate(1.0)
+                    .trailing_stop_rate(1.0)
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn take_profit_rate_must_be_finite_and_above_zero() {
+        for rate in [0.0, -0.05, f64::NAN, f64::INFINITY] {
             assert!(
                 BacktestConfig::builder()
                     .take_profit_rate(rate)
                     .build()
                     .is_err()
             );
-            assert!(
-                BacktestConfig::builder()
-                    .trailing_stop_rate(rate)
-                    .build()
-                    .is_err()
-            );
         }
         assert!(
             BacktestConfig::builder()
-                .stop_loss_rate(1.0)
-                .take_profit_rate(1.0)
-                .trailing_stop_rate(1.0)
+                .take_profit_rate(1.5)
                 .build()
                 .is_ok()
         );

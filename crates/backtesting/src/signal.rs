@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use finance_query_types::Candle;
 
-use super::config::validated_exit_rate;
+use super::config::{validated_profit_rate, validated_stop_rate};
 use super::error::{BacktestError, Result};
 
 /// Trading signal direction
@@ -856,7 +856,7 @@ impl Signal {
     ///
     /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
     pub fn stop_loss(mut self, stop_loss_rate: f64) -> Result<Self> {
-        self.bracket_stop_loss_rate = Some(validated_exit_rate("stop_loss_rate", stop_loss_rate)?);
+        self.bracket_stop_loss_rate = Some(validated_stop_rate("stop_loss_rate", stop_loss_rate)?);
         Ok(self)
     }
 
@@ -867,7 +867,7 @@ impl Signal {
     /// [`BacktestConfig::take_profit_rate`] for the lifetime of that trade.
     ///
     /// # Errors
-    /// Returns an error unless `take_profit_rate` is greater than 0 and at most 1.
+    /// Returns an error unless `take_profit_rate` is finite and greater than 0.
     ///
     /// # Example
     ///
@@ -883,7 +883,7 @@ impl Signal {
     /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
     pub fn take_profit(mut self, take_profit_rate: f64) -> Result<Self> {
         self.bracket_take_profit_rate =
-            Some(validated_exit_rate("take_profit_rate", take_profit_rate)?);
+            Some(validated_profit_rate("take_profit_rate", take_profit_rate)?);
         Ok(self)
     }
 
@@ -909,7 +909,7 @@ impl Signal {
     ///
     /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
     pub fn trailing_stop(mut self, trail_rate: f64) -> Result<Self> {
-        self.bracket_trailing_stop_rate = Some(validated_exit_rate("trail_rate", trail_rate)?);
+        self.bracket_trailing_stop_rate = Some(validated_stop_rate("trail_rate", trail_rate)?);
         Ok(self)
     }
 }
@@ -1195,12 +1195,15 @@ mod tests {
     }
 
     #[test]
-    fn bracket_builders_reject_rates_outside_zero_to_one() {
+    fn bracket_builders_reject_out_of_range_rates() {
         for rate in [0.0, -0.05, 1.5, f64::NAN, f64::INFINITY] {
             assert!(Signal::long(0, 100.0).stop_loss(rate).is_err());
-            assert!(Signal::long(0, 100.0).take_profit(rate).is_err());
             assert!(Signal::long(0, 100.0).trailing_stop(rate).is_err());
         }
+        for rate in [0.0, -0.05, f64::NAN, f64::INFINITY] {
+            assert!(Signal::long(0, 100.0).take_profit(rate).is_err());
+        }
+        assert!(Signal::long(0, 100.0).take_profit(1.5).is_ok());
     }
 
     #[test]

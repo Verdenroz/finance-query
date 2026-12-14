@@ -8,7 +8,7 @@ use finance_query_types::constants::{Interval, Region};
 use super::SpecLimits;
 use super::node::{Arith, Compare, CondNode, Flag, Rate, RefNode, Tree, Window};
 use super::table::{self, Args, Kind, Param, RefDef, Req};
-use crate::config::{EXIT_RATE_RANGE, is_exit_rate};
+use crate::config::{PROFIT_RATE_RANGE, STOP_RATE_RANGE, is_profit_rate, is_stop_rate};
 use crate::error::{BacktestError, Result};
 
 const DEFAULT_NAME: &str = "Custom Strategy";
@@ -224,8 +224,14 @@ impl Parser<'_> {
         }
         if let Some(kind) = Rate::parse(key) {
             let rate = self.number(body, key, Kind::Finite)?;
-            if !is_exit_rate(rate) {
-                return self.fail(format!("{key} {EXIT_RATE_RANGE}"));
+            let (valid, range) = match kind {
+                Rate::StopLoss | Rate::TrailingStop => (is_stop_rate(rate), STOP_RATE_RANGE),
+                Rate::TakeProfit | Rate::TrailingTakeProfit => {
+                    (is_profit_rate(rate), PROFIT_RATE_RANGE)
+                }
+            };
+            if !valid {
+                return self.fail(format!("{key} {range}"));
             }
             return Ok(CondNode::Rate(kind, rate));
         }

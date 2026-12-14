@@ -2,7 +2,7 @@
 //!
 //! This module provides conditions for stop-loss, take-profit, and trailing stops.
 
-use crate::config::validated_exit_rate;
+use crate::config::{validated_profit_rate, validated_stop_rate};
 use crate::error::Result;
 use crate::strategy::{PositionExtremes, StrategyContext};
 use finance_query_types::indicators::Indicator;
@@ -63,7 +63,7 @@ impl Condition for StopLoss {
     }
 
     fn validate(&self) -> Result<()> {
-        validated_exit_rate("stop_loss_rate", self.stop_loss_rate).map(drop)
+        validated_stop_rate("stop_loss_rate", self.stop_loss_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -116,7 +116,7 @@ impl TakeProfit {
     /// # Arguments
     ///
     /// * `take_profit_rate` - Take-profit as a fraction (e.g., 0.10 for 10%),
-    ///   greater than 0 and at most 1. Checked when a run starts.
+    ///   finite and greater than 0. Checked when a run starts.
     pub fn new(take_profit_rate: f64) -> Self {
         Self { take_profit_rate }
     }
@@ -137,7 +137,7 @@ impl Condition for TakeProfit {
     }
 
     fn validate(&self) -> Result<()> {
-        validated_exit_rate("take_profit_rate", self.take_profit_rate).map(drop)
+        validated_profit_rate("take_profit_rate", self.take_profit_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -448,7 +448,7 @@ impl Condition for TrailingStop {
     }
 
     fn validate(&self) -> Result<()> {
-        validated_exit_rate("trail_rate", self.trail_rate).map(drop)
+        validated_stop_rate("trail_rate", self.trail_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -510,7 +510,7 @@ impl TrailingTakeProfit {
     /// # Arguments
     ///
     /// * `trail_rate` - Trail distance from peak profit as a fraction (e.g., 0.02
-    ///   for 2%), greater than 0 and at most 1. Checked when a run starts.
+    ///   for 2%), finite and greater than 0. Checked when a run starts.
     pub fn new(trail_rate: f64) -> Self {
         Self { trail_rate }
     }
@@ -546,7 +546,7 @@ impl Condition for TrailingTakeProfit {
     }
 
     fn validate(&self) -> Result<()> {
-        validated_exit_rate("trail_rate", self.trail_rate).map(drop)
+        validated_profit_rate("trail_rate", self.trail_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -988,6 +988,11 @@ mod tests {
         assert!(rejects(in_loss().or(take_profit(0.0)), "take_profit_rate"));
         assert!(rejects(trailing_stop(-0.1).or(in_loss()), "trail_rate"));
         assert!(rejects(trailing_take_profit(f64::NAN).not(), "trail_rate"));
+        assert!(rejects(
+            take_profit(f64::INFINITY).or(in_loss()),
+            "take_profit_rate"
+        ));
         assert!(run_with_exit(stop_loss(0.05).or(take_profit(1.0))).is_ok());
+        assert!(run_with_exit(take_profit(1.5).or(trailing_take_profit(2.0))).is_ok());
     }
 }

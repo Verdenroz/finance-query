@@ -427,13 +427,8 @@ fn errors_carry_a_path_and_reason() {
 }
 
 #[test]
-fn exit_rates_outside_zero_to_one_are_rejected_by_key() {
-    for key in [
-        "stopLoss",
-        "takeProfit",
-        "trailingStop",
-        "trailingTakeProfit",
-    ] {
+fn exit_rates_out_of_range_are_rejected_by_key() {
+    for key in ["stopLoss", "trailingStop"] {
         for rate in [json!(0), json!(-0.05), json!(5), json!(1.0001)] {
             assert_invalid(
                 doc(json!({ key: rate })),
@@ -442,6 +437,16 @@ fn exit_rates_outside_zero_to_one_are_rejected_by_key() {
             );
         }
         assert!(StrategySpec::from_value(doc(json!({ key: 1 }))).is_ok());
+    }
+    for key in ["takeProfit", "trailingTakeProfit"] {
+        for rate in [json!(0), json!(-0.05)] {
+            assert_invalid(
+                doc(json!({ key: rate })),
+                &format!("entry.{key}"),
+                &format!("{key} must be finite and greater than 0"),
+            );
+        }
+        assert!(StrategySpec::from_value(doc(json!({ key: 2 }))).is_ok());
     }
 }
 
