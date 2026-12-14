@@ -51,6 +51,19 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
         .then_some("blocked by Akamai (IP reputation or rate limit)")
 }
 
+/// Chromium cannot start its sandbox as root, so only root launches without it.
+fn runs_as_root() -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0)
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}
+
 fn browser_error(e: impl std::fmt::Display) -> FinanceError {
     FinanceError::provider_error(Provider::CongressTrades, format!("Senate eFD: {e}"))
 }
@@ -65,8 +78,13 @@ impl SenateTradesClient {
     /// each call to `fetch_congressional_trades_response` gets its own
     /// browser/session, closed at the end of that call.
     pub(super) async fn launch() -> Result<Self> {
-        let config = BrowserConfig::builder()
-            .no_sandbox()
+        let builder = BrowserConfig::builder();
+        let builder = if runs_as_root() {
+            builder.no_sandbox()
+        } else {
+            builder
+        };
+        let config = builder
             .arg("--disable-blink-features=AutomationControlled")
             .arg("--headless=new")
             .arg(format!("--user-agent={USER_AGENT}"))
@@ -145,4 +163,19 @@ pub(super) async fn wait_for_elements(page: &Page, selector: &str) -> Result<Vec
         tokio::time::sleep(ELEMENT_POLL_INTERVAL).await;
     }
     Err(browser_error(format!("timed out waiting for {selector}")))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    #[test]
+    fn root_detection_matches_the_owner_of_a_new_file() {
+        let path = std::env::temp_dir().join(format!("fq-root-check-{}", std::process::id()));
+        std::fs::write(&path, b"").unwrap();
+        let owner = std::fs::metadata(&path).unwrap().uid();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(runs_as_root(), owner == 0);
+    }
 }
