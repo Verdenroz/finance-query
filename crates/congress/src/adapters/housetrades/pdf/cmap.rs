@@ -31,6 +31,14 @@ impl CMap {
         self.map.get(&code).map(String::as_str)
     }
 
+    fn insert(&mut self, code: u32, text: String) -> Result<()> {
+        self.map.insert(code, text);
+        if self.map.len() as u64 > MAX_CMAP_CODES {
+            return Err(PdfError::TooLarge("ToUnicode CMap"));
+        }
+        Ok(())
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.map.is_empty()
     }
@@ -64,7 +72,6 @@ fn code_of(bytes: &[u8]) -> u32 {
 
 pub(super) fn parse(data: &[u8], budget: &Budget) -> Result<CMap> {
     let mut cmap = CMap::default();
-    let mut range_codes = 0u64;
     if let Some(pos) = super::object::find(data, b"begincodespacerange") {
         let mut lex = Lexer::new(data, pos + b"begincodespacerange".len());
         if let Some(obj) = lex.object()
@@ -83,7 +90,7 @@ pub(super) fn parse(data: &[u8], budget: &Budget) -> Result<CMap> {
         while let Some(src) = lex.object() {
             let Some(dst) = lex.object() else { break };
             if let (Some(s), Some(d)) = (src.as_str_bytes(), dst.as_str_bytes()) {
-                cmap.map.insert(code_of(s), utf16be(d));
+                cmap.insert(code_of(s), utf16be(d))?;
             }
         }
         from = end;
@@ -102,24 +109,20 @@ pub(super) fn parse(data: &[u8], budget: &Budget) -> Result<CMap> {
                 continue;
             };
             let (lo, hi) = (code_of(lo), code_of(hi));
-            let width = u64::from(hi.saturating_sub(lo)) + 1;
-            budget.spend_codes(width)?;
-            range_codes += width;
-            if range_codes > MAX_CMAP_CODES {
-                return Err(PdfError::TooLarge("ToUnicode CMap"));
-            }
             match &dst {
                 d if d.as_str_bytes().is_some() => {
+                    budget.spend_codes(u64::from(hi.saturating_sub(lo)) + 1)?;
                     let base = d.as_str_bytes().unwrap_or_default();
                     for code in lo..=hi {
-                        cmap.map.insert(code, shift_utf16(base, (code - lo) as u16));
+                        cmap.insert(code, shift_utf16(base, (code - lo) as u16))?;
                     }
                 }
                 d if d.as_array().is_some() => {
-                    for (offset, item) in d.as_array().unwrap_or_default().iter().enumerate() {
+                    let items = d.as_array().unwrap_or_default();
+                    budget.spend_codes(items.len() as u64)?;
+                    for (offset, item) in items.iter().enumerate() {
                         if let Some(text) = item.as_str_bytes() {
-                            cmap.map
-                                .insert(lo.saturating_add(offset as u32), utf16be(text));
+                            cmap.insert(lo.saturating_add(offset as u32), utf16be(text))?;
                         }
                     }
                 }
@@ -158,7 +161,20 @@ mod tests {
             parse(b"1 beginbfrange\n<00000000> <FFFFFFFF> <0041>\nendbfrange\n"),
             Err(PdfError::TooLarge(_))
         ));
-        assert!(parse(b"1 beginbfrange\n<0000> <FFFF> <0041>\nendbfrange\n").is_ok());
+        assert_eq!(
+            parse(b"1 beginbfrange\n<000000> <020000> <0041>\nendbfrange\n").unwrap_err(),
+            PdfError::TooLarge("ToUnicode CMap")
+        );
+    }
+
+    #[test]
+    fn overlapping_full_width_ranges_count_their_entries_once() {
+        let cmap = parse(
+            b"3 beginbfrange\n<0000> <FFFF> <0000>\n<0000> <FFFF> <0041>\n<0000> <FFFF> [<0058>]\nendbfrange\n",
+        )
+        .unwrap();
+        assert_eq!(cmap.lookup(0), Some("X"));
+        assert_eq!(cmap.lookup(1), Some("B"));
     }
 
     #[test]
