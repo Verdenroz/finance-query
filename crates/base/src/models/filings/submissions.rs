@@ -148,7 +148,8 @@ pub struct EdgarFiling {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default)]
     pub report_date: Option<NaiveDate>,
-    /// When EDGAR accepted the filing, Unix epoch seconds
+    /// When EDGAR accepted the filing, Unix epoch seconds, read from the `Z`-suffixed stamp as
+    /// published by SEC
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     #[serde(default)]
     pub acceptance_date_time: Option<i64>,
