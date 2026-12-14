@@ -244,14 +244,18 @@ pub struct Ticker {
 
 /// The `[start of today, end of until]` UTC window, in Unix seconds, that
 /// `calendar` methods collect events in.
+///
+/// `until` may be the day before UTC today, read as today, so a caller whose
+/// local date is still a day behind UTC is not rejected.
 pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
     let today = chrono::Utc::now().date_naive();
-    if until < today {
+    if until < today - chrono::Days::new(1) {
         return Err(FinanceError::invalid_parameter(
             "until",
-            format!("{until} is before today ({today})"),
+            format!("{until} is before today ({today} UTC)"),
         ));
     }
+    let until = until.max(today);
     let midnight = |day: NaiveDate| day.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
     Ok((midnight(today), midnight(until) + 86_399))
 }
@@ -1174,16 +1178,18 @@ impl Ticker {
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
-    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
-    /// events from today through `until` inclusive (UTC days) and sorted
-    /// ascending by timestamp.
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
+    /// window is in UTC, from the start of the current UTC day through the end
+    /// of `until`, and events are sorted ascending by timestamp.
     ///
     /// Options are best-effort: a symbol with no listed options contributes no
     /// expiration events rather than failing the call.
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::InvalidParameter`] when `until` is before today.
+    /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
+    /// day before the current UTC day. The day before is read as today, so a
+    /// caller whose local date trails UTC is not rejected.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1539,6 +1545,24 @@ mod tests {
         assert!(calendar_window(chrono::Utc::now().date_naive()).is_ok());
     }
 
+    #[test]
+    fn calendar_window_reads_the_day_before_utc_today_as_today() {
+        let today = chrono::Utc::now().date_naive();
+        assert_eq!(
+            calendar_window(today - chrono::Days::new(1)).unwrap(),
+            calendar_window(today).unwrap()
+        );
+    }
+
+    #[test]
+    fn calendar_window_rejects_two_days_past() {
+        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+        assert!(matches!(
+            calendar_window(two_days_ago),
+            Err(FinanceError::InvalidParameter { .. })
+        ));
+    }
+
     #[tokio::test]
     async fn calendar_rejects_a_past_date() {
         let ticker = Ticker::builder("AAPL")
@@ -1546,9 +1570,9 @@ mod tests {
             .build()
             .await
             .unwrap();
-        let yesterday = chrono::Utc::now().date_naive() - chrono::Days::new(1);
+        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
 
-        let err = ticker.calendar(yesterday).await.unwrap_err();
+        let err = ticker.calendar(two_days_ago).await.unwrap_err();
 
         assert!(
             matches!(err, FinanceError::InvalidParameter { .. }),

@@ -741,8 +741,9 @@ fetched concurrently (bounded by `max_concurrency`). It returns a
 `BatchCalendarResponse`: `events` maps each symbol to its events sorted
 ascending by timestamp, and `errors` holds the symbols whose quote fetch failed
 (such a symbol keeps its options expirations in `events`). When an `ECONOMIC` provider serves release dates, market-wide economic releases
-in the same window are in `economic`, once. A date before today returns
-`FinanceError::InvalidParameter`. See the [Ticker event calendar](ticker.md#event-calendar)
+in the same window are in `economic`, once. The window is the same UTC window
+as `Ticker::calendar`, and a date more than a day before the current UTC day
+returns `FinanceError::InvalidParameter`. See the [Ticker event calendar](ticker.md#event-calendar)
 section for the `CalendarEvent` / `EventKind` shapes.
 
 ```rust capture-output
