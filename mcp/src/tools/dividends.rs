@@ -24,7 +24,7 @@ pub async fn get_dividends(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_dividends(
             schema,

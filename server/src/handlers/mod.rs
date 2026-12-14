@@ -37,7 +37,7 @@ mod stream;
 mod support;
 mod system;
 #[cfg(test)]
-mod test_socket;
+mod test_support;
 mod transcripts;
 mod treasury;
 

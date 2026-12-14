@@ -463,7 +463,7 @@ async fn wait_for_subscription(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::handlers::test_socket;
+    use crate::handlers::test_support;
     use finance_query::streaming::AlertCondition;
 
     fn command(json: &str) -> StreamCommand {
@@ -527,8 +527,8 @@ mod tests {
     #[tokio::test]
     async fn a_message_over_the_size_limit_ends_the_connection() {
         let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
-        let mut socket = test_socket::connect(router, "/v2/stream").await;
-        let reply = test_socket::round_trip(&mut socket, test_socket::oversized_command()).await;
+        let mut socket = test_support::connect(router, "/v2/stream").await;
+        let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
         assert_eq!(reply, None);
     }
 }

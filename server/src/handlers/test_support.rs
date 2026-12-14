@@ -1,4 +1,4 @@
-//! A live server and client socket for exercising the WebSocket handlers.
+//! Shared state and a live client socket for exercising the handlers.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,14 +12,19 @@ use tokio_tungstenite::tungstenite::Message;
 pub(crate) type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
-/// Serve `router` with an empty provider set and open a socket on `path`.
-pub(crate) async fn connect(router: Router, path: &str) -> Socket {
-    let state = AppState {
+/// App state over an empty provider set, so nothing reaches the network.
+pub(crate) async fn empty_state() -> AppState {
+    AppState {
         cache: Cache::new(None).await,
         stream_hub: StreamHub::new(),
         feed_hub: FeedHub::new(),
         providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
-    };
+    }
+}
+
+/// Serve `router` with [`empty_state`] and open a socket on `path`.
+pub(crate) async fn connect(router: Router, path: &str) -> Socket {
+    let state = empty_state().await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let app = router.layer(Extension(state));

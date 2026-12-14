@@ -21,6 +21,7 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
+use crate::limits::MaxBatch;
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -270,7 +271,7 @@ impl RootMetadataQuery {
     async fn calendar(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<Vec<GqlCalendarEvent>> {
         let state = ctx.data::<AppState>()?;
