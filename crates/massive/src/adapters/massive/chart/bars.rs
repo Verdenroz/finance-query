@@ -35,7 +35,8 @@ pub(crate) async fn fetch_stock_bars_page(
     let client = build_client()?;
     let adjusted = request.split_adjusted();
     let adjustment = adjusted.to_string();
-    let limit = request.limit.to_string();
+    let limit = request.page_size().to_string();
+    let (_, timespan) = super::interval_to_massive(request.interval())?;
     let params = [
         ("adjusted", adjustment.as_str()),
         ("sort", request.sort_param()),
@@ -43,10 +44,10 @@ pub(crate) async fn fetch_stock_bars_page(
     ];
     let path = format!(
         "/v2/aggs/ticker/{}/range/1/{}/{}/{}",
-        finance_query_base::support::common::encode_path_segment(&request.symbol),
-        request.timespan,
-        request.from,
-        request.to
+        finance_query_base::support::common::encode_path_segment(request.symbol()),
+        timespan.as_str(),
+        request.from(),
+        request.to()
     );
     let (body, current): (AggregateResponseDTO, _) = client
         .page(&path, &params, PathRule::AggregateWindow, cursor)
@@ -54,7 +55,7 @@ pub(crate) async fn fetch_stock_bars_page(
     if body
         .ticker
         .as_ref()
-        .is_some_and(|symbol| !symbol.eq_ignore_ascii_case(&request.symbol))
+        .is_some_and(|symbol| !symbol.eq_ignore_ascii_case(request.symbol()))
         || body.adjusted.is_some_and(|value| value != adjusted)
     {
         return Err(invalid_page("ticker/adjusted"));

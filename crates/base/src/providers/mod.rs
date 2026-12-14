@@ -45,7 +45,7 @@ pub use page::{PageCursor, ProviderPage};
 pub use routes::{Fetch, Routes};
 pub use set::ProviderSet;
 pub use stock_bars::StockBarsRequest;
-pub use stock_listing::StockListingRequest;
+pub use stock_listing::{ListingStatus, StockListingRequest};
 
 #[cfg(test)]
 mod custom_adapter_tests;
