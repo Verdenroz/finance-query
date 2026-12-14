@@ -87,10 +87,10 @@ use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
     Currency, Dividend, EarningsTranscript, EdgarSubmissions, Exchange, FearAndGreed, Fetch,
     FinanceError, FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults,
-    MarketHours, MarketSummaryQuote, News, Operation, OptionType, Options, Provider,
-    ProviderAdapter, ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region,
-    RetryPolicy, Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange,
-    TrendingQuote, analyze_sentiment, init,
+    MarketHours, MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter,
+    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
+    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
+    analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
