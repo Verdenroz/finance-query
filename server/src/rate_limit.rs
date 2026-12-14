@@ -34,7 +34,7 @@ use axum::{
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tracing::warn;
@@ -234,9 +234,9 @@ impl RateLimiterState {
         if self.trust_forwarded_for
             && let Some(ip) = rightmost_forwarded_for(headers)
         {
-            return ip;
+            return bucket_key(ip);
         }
-        peer.ip()
+        bucket_key(peer.ip())
     }
 
     fn check(&self, ip: IpAddr) -> Result<(), Duration> {
@@ -311,6 +311,20 @@ pub mod bench_hooks {
     }
 }
 
+/// IPv6 clients are keyed by their /64, the smallest block a host is
+/// usually assigned, so rotating addresses within it shares one bucket.
+fn bucket_key(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(v6.to_bits() & !u128::from(u64::MAX))),
+        v4 => v4,
+    }
+}
+
+/// Whole seconds until `wait` has passed, never less than one.
+fn retry_after_seconds(wait: Duration) -> u64 {
+    (wait.as_secs() + u64::from(wait.subsec_nanos() > 0)).max(1)
+}
+
 fn rightmost_forwarded_for(headers: &HeaderMap) -> Option<IpAddr> {
     headers
         .get_all("x-forwarded-for")
@@ -361,7 +375,7 @@ pub async fn rate_limit_middleware(
             next.run(request).await.into_response()
         }
         Err(retry_after) => {
-            let retry_after = retry_after.as_secs().max(1);
+            let retry_after = retry_after_seconds(retry_after);
 
             warn!("Rate limit exceeded (retry after {} seconds)", retry_after);
 
@@ -462,6 +476,34 @@ mod tests {
         assert_eq!(s.client_ip(peer(), &HeaderMap::new()), peer().ip());
         assert_eq!(s.client_ip(peer(), &headers("garbage")), peer().ip());
         assert_eq!(s.client_ip(peer(), &headers("1.2.3.4, nope")), peer().ip());
+    }
+
+    #[test]
+    fn ipv6_clients_share_a_bucket_per_64() {
+        let s = state(false);
+        let peer = |ip: &str| SocketAddr::new(ip.parse().unwrap(), 4000);
+        let a = s.client_ip(peer("2001:db8:1:2::1"), &HeaderMap::new());
+        let b = s.client_ip(peer("2001:db8:1:2:ffff::9"), &HeaderMap::new());
+        let other = s.client_ip(peer("2001:db8:1:3::1"), &HeaderMap::new());
+        assert_eq!(a, b);
+        assert!(s.check(a).is_ok());
+        assert!(s.check(b).is_err());
+        assert!(s.check(other).is_ok());
+    }
+
+    #[test]
+    fn ipv4_mapped_clients_keep_their_ipv4_bucket() {
+        let s = state(false);
+        let mapped = SocketAddr::new("::ffff:203.0.113.9".parse().unwrap(), 4000);
+        let ip = s.client_ip(mapped, &HeaderMap::new());
+        assert_eq!(ip, "203.0.113.9".parse::<IpAddr>().unwrap());
+    }
+
+    #[test]
+    fn retry_after_rounds_up_to_whole_seconds() {
+        assert_eq!(retry_after_seconds(Duration::from_millis(1200)), 2);
+        assert_eq!(retry_after_seconds(Duration::from_secs(3)), 3);
+        assert_eq!(retry_after_seconds(Duration::from_millis(10)), 1);
     }
 
     #[test]
