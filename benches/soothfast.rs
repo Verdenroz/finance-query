@@ -2001,7 +2001,7 @@ fn make_price_update() -> PriceUpdate {
         expiration: None,
         open_price: Some(173.8),
         previous_close: Some(173.35),
-        strike_price: None,
+        strike: None,
         underlying_symbol: None,
         open_interest: None,
         option_type: None,

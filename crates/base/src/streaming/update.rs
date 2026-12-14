@@ -128,7 +128,7 @@ pub struct PriceUpdate {
     pub previous_close: Option<f64>,
     /// Option strike price, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub strike_price: Option<f64>,
+    pub strike: Option<f64>,
     /// Underlying symbol of an option or derivative, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,

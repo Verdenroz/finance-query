@@ -2593,7 +2593,7 @@ type GqlPriceUpdate {
 	expiration: Int
 	openPrice: Float
 	previousClose: Float
-	strikePrice: Float
+	strike: Float
 	underlyingSymbol: String
 	openInterest: Float
 	optionType: String

@@ -361,7 +361,7 @@ impl From<PricingData> for PriceUpdate {
                 .flatten(),
             open_price: non_zero(open_price),
             previous_close: non_zero(previous_close),
-            strike_price: non_zero(strike_price),
+            strike: non_zero(strike_price),
             underlying_symbol: non_empty(data.underlying_symbol),
             open_interest: kept_on(data.open_interest, is_option),
             option_type: is_option.then(|| option_type(data.options_type)).flatten(),
