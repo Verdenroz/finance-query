@@ -122,12 +122,13 @@ impl YahooClient {
         }
     }
 
-    /// Map reqwest errors to FinanceError, using configured timeout for error messages
-    fn map_request_error(&self, e: reqwest::Error) -> FinanceError {
+    /// Map reqwest errors to FinanceError, using configured timeout for error messages.
+    /// The URL is dropped because it carries the crumb.
+    fn map_request_error(timeout: std::time::Duration, e: reqwest::Error) -> FinanceError {
         if e.is_timeout() {
-            FinanceError::timeout(self.config.timeout).with_provider(Provider::Yahoo)
+            FinanceError::timeout(timeout).with_provider(Provider::Yahoo)
         } else {
-            FinanceError::from(e)
+            FinanceError::from(e.without_url())
         }
     }
 
@@ -165,7 +166,7 @@ impl YahooClient {
                 .query(&[("crumb", &*self.auth.crumb())])
                 .send()
                 .await
-                .map_err(|e| self.map_request_error(e))?;
+                .map_err(|e| Self::map_request_error(self.config.timeout, e))?;
             Self::check_response(response).await
         };
 
@@ -253,7 +254,7 @@ impl YahooClient {
                 crumb
             );
 
-            debug!(target: log_target!(), "Making POST request to {}", url_with_crumb);
+            debug!(target: log_target!(), "Making POST request to {}", url);
 
             let response = self
                 .auth
@@ -264,7 +265,7 @@ impl YahooClient {
                 .json(body)
                 .send()
                 .await
-                .map_err(|e| self.map_request_error(e))?;
+                .map_err(|e| Self::map_request_error(self.config.timeout, e))?;
 
             Self::check_response(response).await
         };
@@ -299,7 +300,7 @@ impl YahooClient {
                 .query(params)
                 .send()
                 .await
-                .map_err(|e| self.map_request_error(e))?;
+                .map_err(|e| Self::map_request_error(self.config.timeout, e))?;
             Self::check_response(response).await
         };
 
@@ -799,6 +800,18 @@ mod tests {
     use finance_query_base::config::DEFAULT_TIMEOUT;
     use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
     use std::sync::Arc;
+
+    #[tokio::test]
+    async fn request_errors_drop_the_crumbed_url() {
+        let err = reqwest::Client::new()
+            .get("http://127.0.0.1:1/v8/finance/chart/AAPL?crumb=crumb-secret")
+            .send()
+            .await
+            .unwrap_err();
+        let mapped = super::YahooClient::map_request_error(DEFAULT_TIMEOUT, err);
+        assert!(!mapped.to_string().contains("crumb-secret"), "{mapped}");
+        assert!(!format!("{mapped:?}").contains("crumb-secret"));
+    }
 
     #[tokio::test]
     async fn ambient_has_no_origin_outside_a_scope() {
