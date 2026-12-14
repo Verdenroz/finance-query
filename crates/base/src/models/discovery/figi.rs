@@ -68,19 +68,25 @@ impl MappingFilter {
 
 /// The kind of identifier being resolved.
 ///
-/// Maps onto OpenFIGI's `idType` values.
+/// Maps onto OpenFIGI's `idType` values, which are also its serialized
+/// and [`Display`](std::fmt::Display) spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum SecurityIdKind {
     /// North American security identifier (9 characters).
+    #[serde(rename = "ID_CUSIP", alias = "Cusip")]
     Cusip,
     /// International Securities Identification Number (12 characters).
+    #[serde(rename = "ID_ISIN", alias = "Isin")]
     Isin,
     /// UK/Ireland security identifier (7 characters).
+    #[serde(rename = "ID_SEDOL", alias = "Sedol")]
     Sedol,
     /// A FIGI, resolved to its siblings.
+    #[serde(rename = "ID_BB_GLOBAL", alias = "Figi")]
     Figi,
     /// Exchange ticker symbol.
+    #[serde(rename = "TICKER", alias = "Ticker")]
     Ticker,
 }
 

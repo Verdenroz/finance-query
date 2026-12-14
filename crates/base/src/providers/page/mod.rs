@@ -21,11 +21,23 @@ pub struct ProviderPage<T> {
     pub next: Option<PageCursor>,
     /// Provider that owns this page and its continuation.
     pub provider_id: Provider,
-    /// Provider request identifier.
-    pub request_id: Option<String>,
     /// Provider-reported result count, when supplied.
     pub results_count: Option<usize>,
-    /// Provider query count; this need not equal the number of bars.
+    /// Response envelope fields the provider reported, when it reports any.
+    pub metadata: Option<PageMetadata>,
+}
+
+/// Response envelope fields reported alongside a [`ProviderPage`].
+///
+/// Massive fills every field. FMP stock bars fill `reported_symbol` and
+/// `adjusted`. Other providers leave [`ProviderPage::metadata`] as `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct PageMetadata {
+    /// Provider request identifier.
+    pub request_id: Option<String>,
+    /// Provider query count; this need not equal the number of records.
     pub query_count: Option<usize>,
     /// Symbol reported by the response.
     pub reported_symbol: Option<String>,
@@ -41,11 +53,8 @@ impl<T> ProviderPage<T> {
             items,
             next,
             provider_id,
-            request_id: None,
             results_count: None,
-            query_count: None,
-            reported_symbol: None,
-            adjusted: None,
+            metadata: None,
         }
     }
 }
