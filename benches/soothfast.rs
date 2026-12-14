@@ -85,12 +85,12 @@ use finance_query::translation::{
 };
 use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
-    Currency, Dividend, EarningsTranscript, EdgarSubmissions, Exchange, FearAndGreed, Fetch,
-    FinanceError, FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults,
-    MarketHours, MarketSummaryQuote, News, Operation, OptionType, Options, Provider,
-    ProviderAdapter, ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region,
-    RetryPolicy, Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange,
-    TrendingQuote, analyze_sentiment, init,
+    Currency, Dividend, EarningsTranscript, Exchange, FearAndGreed, Fetch, FinanceError,
+    FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
+    MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
+    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
+    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
+    analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -3060,7 +3060,7 @@ fn de_screener() {
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::EdgarSubmissions")]
 fn de_edgar_submissions() {
-    keep(serde_json::from_str::<EdgarSubmissions>(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
+    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON.as_bytes())).unwrap());
 }
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::CompanyFacts")]

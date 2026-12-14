@@ -880,9 +880,9 @@ type GqlEdgarFiling {
 	filingDate: String
 	reportDate: String
 	form: String!
-	size: Int!
-	primaryDocument: String!
-	primaryDocDescription: String!
+	size: Int
+	primaryDocument: String
+	primaryDocDescription: String
 }
 
 type GqlEdgarFilingConnection {
@@ -941,8 +941,8 @@ type GqlEdgarSubmissions {
 	entityType: String
 	stateOfIncorporation: String
 	website: String
-	insiderTransactionForOwnerExists: Int
-	insiderTransactionForIssuerExists: Int
+	insiderTransactionForOwnerExists: Boolean
+	insiderTransactionForIssuerExists: Boolean
 	"""
 	Filing history. Can be large (hundreds+ of filings for established
 	companies). Paginated.

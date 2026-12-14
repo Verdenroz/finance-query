@@ -14,8 +14,7 @@ pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<V
     let subs = submissions_for_symbol(symbol).await?;
     let eight_ks: Vec<EdgarFiling> = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
         .filter(|f| f.form == "8-K")

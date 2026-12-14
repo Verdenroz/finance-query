@@ -21,6 +21,13 @@ pub fn parse_date(value: &str) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year, month as u32, day as u32)
 }
 
+/// Epoch seconds of an RFC 3339 timestamp such as `2024-11-01T16:30:00.000Z`.
+pub fn parse_instant(value: &str) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(value)
+        .ok()
+        .map(|t| t.timestamp())
+}
+
 /// Epoch seconds of `date` at UTC midnight.
 pub fn midnight_epoch(date: NaiveDate) -> i64 {
     date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()

@@ -243,7 +243,6 @@ delegate_to_inherent!(
 );
 
 delegate_wrapped_rows!(
-    crate::EdgarFilingRecent => crate::EdgarFiling,
     crate::EdgarSearchHitsContainer => crate::EdgarSearchHit,
     crate::EdgarSearchResults => crate::EdgarSearchHit,
     crate::ResearchReports => crate::ResearchReport,

@@ -75,25 +75,23 @@ fn doc_block_line_104() {
         }
 
         // Recent filings
-        if let Some(filings) = &submissions.filings
-            && let Some(recent) = &filings.recent
-        {
-            for i in 0..5.min(recent.accession_number.len()) {
-                let form = &recent.form[i];
-                let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
-                let accession = &recent.accession_number[i];
-
-                println!("{} filed on {}: {}", form, date, accession);
+        if let Some(filings) = &submissions.filings {
+            for filing in filings.recent.iter().take(5) {
+                let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                println!("{} filed on {}: {}", filing.form, date, filing.accession_number);
+                if let Some(description) = &filing.primary_doc_description {
+                    println!("  {}", description);
+                }
             }
         }
         Ok(())
     }
 }
 
-// line 177: compile-only (no_run)
+// line 175: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_177() {
+fn doc_block_line_175() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -142,10 +140,10 @@ fn doc_block_line_177() {
     }
 }
 
-// line 267: compile-only (no_run)
+// line 265: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_267() {
+fn doc_block_line_265() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -181,10 +179,10 @@ fn doc_block_line_267() {
     }
 }
 
-// line 305: compile-only (no_run)
+// line 303: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_305() {
+fn doc_block_line_303() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -201,10 +199,10 @@ fn doc_block_line_305() {
     }
 }
 
-// line 324: compile-only (no_run)
+// line 322: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_324() {
+fn doc_block_line_322() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -224,10 +222,10 @@ fn doc_block_line_324() {
     }
 }
 
-// line 417: compile-only (no_run)
+// line 415: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_417() {
+fn doc_block_line_415() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -250,15 +248,12 @@ fn doc_block_line_417() {
         }
 
         // Show recent 10-K and 10-Q filings
-        if let Some(filings) = &submissions.filings
-            && let Some(recent) = &filings.recent
-        {
+        if let Some(filings) = &submissions.filings {
             println!("\nRecent filings:");
-            for i in 0..10.min(recent.form.len()) {
-                let form = &recent.form[i];
-                if form == "10-K" || form == "10-Q" {
-                    let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
-                    println!("  {} filed on {}", form, date);
+            for filing in filings.recent.iter().take(10) {
+                if filing.form == "10-K" || filing.form == "10-Q" {
+                    let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                    println!("  {} filed on {}", filing.form, date);
                 }
             }
         }

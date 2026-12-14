@@ -31,11 +31,14 @@
 //! # }
 //! ```
 
+#[cfg(feature = "bench-internals")]
+pub mod bench;
 mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
 mod search;
+mod submissions;
 
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
@@ -476,25 +479,23 @@ pub async fn fetch_filings_response(
     let company_name = subs.name.clone();
     let filings = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
         .map(|f| {
             let accession_no_dashes = f.accession_number.replace('-', "");
-            let url = if !cik.is_empty()
-                && !accession_no_dashes.is_empty()
-                && !f.primary_document.is_empty()
-            {
-                Some(format!(
-                    "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-                    cik.trim_start_matches('0'),
-                    accession_no_dashes,
-                    f.primary_document
-                ))
-            } else {
-                None
-            };
+            let url = f
+                .primary_document
+                .as_deref()
+                .filter(|_| !cik.is_empty() && !accession_no_dashes.is_empty())
+                .map(|document| {
+                    format!(
+                        "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
+                        cik.trim_start_matches('0'),
+                        accession_no_dashes,
+                        document
+                    )
+                });
             init!(ProviderFiling {
                 accession_number: Some(f.accession_number),
                 filing_date: f.filing_date,

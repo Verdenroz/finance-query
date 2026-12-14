@@ -30,3 +30,4 @@ finance-query = { path = "../..", features = ["full"] }
 
 [features]
 secftd = ["dep:zip"]
+bench-internals = []

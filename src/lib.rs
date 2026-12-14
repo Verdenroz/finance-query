@@ -442,7 +442,7 @@ pub use models::{
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
-        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
+        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit,
         EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
         FactsByTaxonomy,
     },
@@ -571,6 +571,8 @@ pub use finance_query_yahoo::fuzz::__fuzz_pricing;
 #[doc(hidden)]
 pub mod __bench {
     pub use finance_query_yahoo::bench::*;
+
+    pub use finance_query_edgar::adapters::edgar::bench::parse_edgar_submissions;
 
     #[cfg(feature = "housetrades")]
     pub use finance_query_congress::adapters::housetrades::fuzz::house_ptr_lines;

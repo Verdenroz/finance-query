@@ -128,11 +128,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
     let client = &client;
     let subs = submissions_for_symbol_with(client, symbol).await?;
     let cik = subs.cik.clone().unwrap_or_default();
-    let filings = subs
-        .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
-        .unwrap_or_default();
+    let filings = subs.filings.map(|f| f.recent).unwrap_or_default();
 
     let wanted: Vec<_> = filings
         .into_iter()

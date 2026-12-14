@@ -129,15 +129,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Recent filings
-    if let Some(filings) = &submissions.filings
-        && let Some(recent) = &filings.recent
-    {
-        for i in 0..5.min(recent.accession_number.len()) {
-            let form = &recent.form[i];
-            let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
-            let accession = &recent.accession_number[i];
-
-            println!("{} filed on {}: {}", form, date, accession);
+    if let Some(filings) = &submissions.filings {
+        for filing in filings.recent.iter().take(5) {
+            let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+            println!("{} filed on {}: {}", filing.form, date, filing.accession_number);
+            if let Some(description) = &filing.primary_doc_description {
+                println!("  {}", description);
+            }
         }
     }
     Ok(())
@@ -156,7 +154,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 The `EdgarSubmissions` response contains:
 
 - Company info: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
-- Filings: recent filings with form types, dates, accession numbers, and document URLs
+- Filings: `filings.recent`, one `EdgarFiling` per recent filing with its form type, dates, accession number and primary document
 - History: references to additional filing history files for older filings
 
 <!-- /soothfast:bind -->
@@ -437,15 +435,12 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
     }
 
     // Show recent 10-K and 10-Q filings
-    if let Some(filings) = &submissions.filings
-        && let Some(recent) = &filings.recent
-    {
+    if let Some(filings) = &submissions.filings {
         println!("\nRecent filings:");
-        for i in 0..10.min(recent.form.len()) {
-            let form = &recent.form[i];
-            if form == "10-K" || form == "10-Q" {
-                let date = recent.filing_date[i].map_or_else(|| "?".to_string(), |d| d.to_string());
-                println!("  {} filed on {}", form, date);
+        for filing in filings.recent.iter().take(10) {
+            if filing.form == "10-K" || filing.form == "10-Q" {
+                let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                println!("  {} filed on {}", filing.form, date);
             }
         }
     }
