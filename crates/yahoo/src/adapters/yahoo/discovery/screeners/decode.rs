@@ -458,6 +458,20 @@ mod tests {
     }
 
     #[test]
+    fn captured_most_actives_last_updated_is_epoch_seconds() {
+        let page: Value = serde_json::from_str(include_str!(
+            "../../../../../../../benches/fixtures/screener.json"
+        ))
+        .unwrap();
+        let response = decode_predefined(
+            json!({"finance": {"result": [page]}}),
+            Screener::MostActives,
+        )
+        .unwrap();
+        assert_eq!(response.last_updated, Some(1747133602));
+    }
+
+    #[test]
     fn predefined_last_updated_is_epoch_seconds() {
         let response = decode_predefined(
             json!({"finance": {"result": [{"lastUpdated": 1747133602605_i64, "quotes": []}]}}),
