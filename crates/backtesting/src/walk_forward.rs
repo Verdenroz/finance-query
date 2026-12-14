@@ -171,6 +171,7 @@ impl WalkForwardConfig {
         F: Send + Sync,
     {
         self.validate(candles.len())?;
+        self.config.validate()?;
         // Checked once for the whole series; every window is a slice of it.
         crate::engine::validate_series_order(candles, &[])?;
 
