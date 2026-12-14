@@ -1127,7 +1127,12 @@ impl Ticker {
             let Some(sym) = benchmark else {
                 return Result::Ok(None);
             };
-            let bt = Ticker::new(sym).await?;
+            let bt = TickerBuilder {
+                cache_mode: self.cache_mode,
+                ..Ticker::builder(sym).with_provider_set(Arc::clone(&self.providers))
+            }
+            .build()
+            .await?;
             Result::Ok(Some(bt.chart(interval, range).await?))
         };
         // `join!`, not `try_join!`: resolving in a fixed order keeps the primary

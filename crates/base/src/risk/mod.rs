@@ -45,6 +45,7 @@ pub use self::var::{historical_var, parametric_var};
 use crate::models::chart::Candle;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// Comprehensive risk summary for a symbol.
 ///
@@ -117,10 +118,37 @@ pub struct RiskSummary {
 /// These are the returns every function in this module is computed from.
 /// `close` is not dividend-adjusted, so returns exclude dividends.
 pub fn returns(candles: &[Candle]) -> Vec<f64> {
-    candles
-        .windows(2)
-        .map(|w| (w[1].close - w[0].close) / w[0].close)
-        .collect()
+    let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
+    close_returns(&closes)
+}
+
+fn close_returns(closes: &[f64]) -> Vec<f64> {
+    closes.windows(2).map(|w| (w[1] - w[0]) / w[0]).collect()
+}
+
+/// Returns of `candles` and `benchmark` over the bars both series share,
+/// joined on the bar timestamp, or on the UTC date for daily and coarser bars.
+fn aligned_returns(
+    candles: &[Candle],
+    benchmark: &[Candle],
+    interval: crate::Interval,
+) -> (Vec<f64>, Vec<f64>) {
+    let key = |timestamp: i64| {
+        if interval.duration_secs() >= crate::Interval::OneDay.duration_secs() {
+            timestamp.div_euclid(86_400)
+        } else {
+            timestamp
+        }
+    };
+    let benchmark_closes: HashMap<i64, f64> = benchmark
+        .iter()
+        .map(|c| (key(c.timestamp), c.close))
+        .collect();
+    let (asset, bench): (Vec<f64>, Vec<f64>) = candles
+        .iter()
+        .filter_map(|c| Some((c.close, *benchmark_closes.get(&key(c.timestamp))?)))
+        .unzip();
+    (close_returns(&asset), close_returns(&bench))
 }
 
 /// Trading calendar used to annualise risk ratios: different asset classes
@@ -173,37 +201,40 @@ impl RiskSummary {
     /// exchange-traded calendar (252 trading days, 6.5h sessions).
     ///
     /// `benchmark` is a candle series for the same interval; `beta`,
-    /// `information_ratio` and `tracking_error` are `None` without it.
+    /// `information_ratio` and `tracking_error` are `None` without it. They
+    /// are computed over the bars both series share, matched by timestamp, or
+    /// by UTC date for daily and coarser intervals.
     pub fn from_candles(
         candles: &[Candle],
         benchmark: Option<&[Candle]>,
         interval: crate::Interval,
     ) -> Self {
-        let benchmark_returns = benchmark.map(returns);
+        let aligned = benchmark.map(|b| aligned_returns(candles, b, interval));
         compute_risk_summary_with_periods(
             candles,
-            benchmark_returns.as_deref(),
+            aligned.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())),
             periods_per_year(interval, TradingCalendar::Exchange),
         )
     }
 }
 
-/// Build a [`RiskSummary`] from candle data and an optional benchmark return
-/// series, using the default daily exchange calendar (252 periods/year).
+/// Build a [`RiskSummary`] from candle data and optional aligned asset and
+/// benchmark returns, using the default daily exchange calendar (252 periods/year).
 #[cfg(test)]
 pub(crate) fn compute_risk_summary(
     candles: &[Candle],
-    benchmark_returns: Option<&[f64]>,
+    aligned: Option<(&[f64], &[f64])>,
 ) -> RiskSummary {
-    compute_risk_summary_with_periods(candles, benchmark_returns, 252.0)
+    compute_risk_summary_with_periods(candles, aligned, 252.0)
 }
 
 /// Build a [`RiskSummary`] with an explicit annualisation factor
 /// (`periods_per_year`), so non-daily intervals and non-equity asset classes
-/// annualise correctly. See [`periods_per_year`].
+/// annualise correctly. See [`periods_per_year`]. `aligned` holds the asset
+/// and benchmark returns over their shared bars.
 pub(crate) fn compute_risk_summary_with_periods(
     candles: &[Candle],
-    benchmark_returns: Option<&[f64]>,
+    aligned: Option<(&[f64], &[f64])>,
     periods_per_year: f64,
 ) -> RiskSummary {
     let returns = returns(candles);
@@ -232,14 +263,12 @@ pub(crate) fn compute_risk_summary_with_periods(
             .and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year)),
         sortino_ratio: sortino_ratio(&returns, 0.0, periods_per_year),
         calmar_ratio: calmar_ratio(total_return, years, dd.max_drawdown),
-        beta: benchmark_returns.and_then(|br| beta(&returns, br)),
+        beta: aligned.and_then(|(a, b)| beta(a, b)),
         max_drawdown: dd.max_drawdown,
         max_drawdown_recovery_periods: dd.recovery_periods,
         ulcer_index: ulcer_index(&returns),
-        information_ratio: benchmark_returns
-            .and_then(|br| information_ratio(&returns, br, periods_per_year)),
-        tracking_error: benchmark_returns
-            .and_then(|br| tracking_error(&returns, br, periods_per_year)),
+        information_ratio: aligned.and_then(|(a, b)| information_ratio(a, b, periods_per_year)),
+        tracking_error: aligned.and_then(|(a, b)| tracking_error(a, b, periods_per_year)),
     }
 }
 
@@ -306,7 +335,7 @@ mod tests {
         let bench_candles: Vec<Candle> = bench_closes.into_iter().map(make_candle).collect();
         let bench_returns = returns(&bench_candles);
 
-        let summary = compute_risk_summary(&candles, Some(&bench_returns));
+        let summary = compute_risk_summary(&candles, Some((&returns(&candles), &bench_returns)));
         assert!(summary.information_ratio.is_some());
         assert!(summary.tracking_error.is_some());
         assert!(summary.tracking_error.unwrap() > 0.0);
@@ -325,22 +354,71 @@ mod tests {
         assert!(daily.sharpe_ratio.unwrap() > weekly.sharpe_ratio.unwrap());
     }
 
+    fn daily(day: i64, seconds: i64, close: f64) -> Candle {
+        Candle::__new(
+            day * 86_400 + seconds,
+            close,
+            close,
+            close,
+            close,
+            1.0,
+            None,
+            None,
+        )
+    }
+
+    fn closes_from_returns(returns: &[f64]) -> Vec<f64> {
+        let path = returns.iter().scan(100.0, |close, r| {
+            *close *= 1.0 + r;
+            Some(*close)
+        });
+        std::iter::once(100.0).chain(path).collect()
+    }
+
     #[test]
-    fn from_candles_matches_compute_with_benchmark_returns() {
-        let candles: Vec<Candle> = (0..30).map(|i| make_candle(100.0 + i as f64)).collect();
-        let bench: Vec<Candle> = (0..30)
-            .map(|i| make_candle(50.0 + i as f64 * 0.5))
+    fn from_candles_joins_the_benchmark_on_utc_date() {
+        let bench_returns = [0.01, -0.02, 0.03, -0.01, 0.02];
+        let asset_returns: Vec<f64> = bench_returns.iter().map(|r| 2.0 * r).collect();
+        let shared_days = [0, 1, 2, 4, 5, 6];
+        let asset_closes = closes_from_returns(&asset_returns);
+        let bench_closes = closes_from_returns(&bench_returns);
+
+        let mut asset: Vec<Candle> = shared_days
+            .iter()
+            .zip(&asset_closes)
+            .map(|(&d, &c)| daily(d, 52_200, c))
             .collect();
-        let from_candles =
-            RiskSummary::from_candles(&candles, Some(&bench), crate::Interval::OneDay);
-        let direct = compute_risk_summary(&candles, Some(&returns(&bench)));
-        assert_eq!(from_candles.beta, direct.beta);
-        assert_eq!(from_candles.sharpe_ratio, direct.sharpe_ratio);
-        assert!(
-            RiskSummary::from_candles(&candles, None, crate::Interval::OneDay)
-                .beta
-                .is_none()
+        asset.insert(3, daily(3, 52_200, 500.0));
+        let mut bench: Vec<Candle> = shared_days
+            .iter()
+            .zip(&bench_closes)
+            .map(|(&d, &c)| daily(d, 75_600, c))
+            .collect();
+        bench.push(daily(7, 75_600, 1.0));
+
+        let summary = RiskSummary::from_candles(&asset, Some(&bench), crate::Interval::OneDay);
+        assert!((summary.beta.unwrap() - 2.0).abs() < 1e-12);
+        let expected_te = tracking_error(&asset_returns, &bench_returns, 252.0);
+        assert!((summary.tracking_error.unwrap() - expected_te.unwrap()).abs() < 1e-12);
+        let unbenchmarked = RiskSummary::from_candles(&asset, None, crate::Interval::OneDay);
+        assert_eq!(unbenchmarked.beta, None);
+    }
+
+    #[test]
+    fn from_candles_joins_intraday_bars_on_exact_timestamp() {
+        let asset: Vec<Candle> = (0..5)
+            .map(|i| daily(0, i * 3_600, 100.0 + i as f64))
+            .collect();
+        let shifted: Vec<Candle> = (0..5)
+            .map(|i| daily(0, i * 3_600 + 60, 100.0 + i as f64))
+            .collect();
+        let hourly = crate::Interval::OneHour;
+        assert_eq!(
+            RiskSummary::from_candles(&asset, Some(&shifted), hourly).beta,
+            None
         );
+        let same = RiskSummary::from_candles(&asset, Some(&asset), hourly).beta;
+        assert!((same.unwrap() - 1.0).abs() < 1e-12);
     }
 
     #[test]
