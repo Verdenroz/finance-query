@@ -402,7 +402,10 @@ impl RootBatchQuery {
                     metric,
                     values: dates
                         .into_iter()
-                        .map(|(date, value)| GqlFinancialDataPoint { date, value })
+                        .map(|(date, value)| GqlFinancialDataPoint {
+                            date: date.to_string(),
+                            value,
+                        })
                         .collect(),
                 })
                 .collect();

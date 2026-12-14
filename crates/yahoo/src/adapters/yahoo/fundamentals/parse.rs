@@ -5,8 +5,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
+use chrono::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::fundamentals::FinancialStatement;
+use finance_query_base::support::common::dates::parse_date;
 use finance_query_types::constants::{Frequency, StatementType};
 
 /// Raw response structure from Yahoo Finance fundamentals-timeseries API
@@ -61,7 +63,7 @@ pub(crate) fn parse_statement(
         ));
     }
 
-    let mut statement: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    let mut statement: BTreeMap<String, BTreeMap<NaiveDate, f64>> = BTreeMap::new();
 
     for result in raw_response.timeseries.result {
         // Get the metric name from meta.type (e.g., "annualTotalRevenue")
@@ -79,21 +81,20 @@ pub(crate) fn parse_statement(
             _ => continue,
         };
 
-        let mut date_values: BTreeMap<String, f64> = BTreeMap::new();
+        let mut date_values: BTreeMap<NaiveDate, f64> = BTreeMap::new();
 
         for point in data_points {
             if point.is_null() {
                 continue;
             }
 
-            let as_of_date = point
+            let Some(as_of_date) = point
                 .get("asOfDate")
                 .and_then(|v| v.as_str())
-                .unwrap_or_default();
-
-            if as_of_date.is_empty() {
+                .and_then(parse_date)
+            else {
                 continue;
-            }
+            };
 
             // Extract the raw value, handling Yahoo's nested structure
             let mut value = extract_value(point.get("reportedValue"));
@@ -102,7 +103,7 @@ pub(crate) fn parse_statement(
             }
 
             if let Some(v) = value {
-                date_values.insert(as_of_date.to_string(), v);
+                date_values.insert(as_of_date, v);
             }
         }
 
@@ -183,6 +184,10 @@ fn extract_value(reported_value: Option<&serde_json::Value>) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn day(date: &str) -> NaiveDate {
+        date.parse().unwrap()
+    }
 
     #[test]
     fn test_strip_frequency_prefix() {
@@ -284,8 +289,8 @@ mod tests {
         assert!(statement.statement.contains_key("NetIncome"));
 
         let revenue = statement.statement.get("TotalRevenue").unwrap();
-        assert_eq!(revenue.get("2024-09-30"), Some(&391035000000.0));
-        assert_eq!(revenue.get("2023-09-30"), Some(&383285000000.0));
+        assert_eq!(revenue.get(&day("2024-09-30")), Some(&391035000000.0));
+        assert_eq!(revenue.get(&day("2023-09-30")), Some(&383285000000.0));
     }
 
     fn point(date: &str, key: &str, raw: f64) -> serde_json::Value {
@@ -312,7 +317,7 @@ mod tests {
 
         assert_eq!(statement.statement.len(), 1);
         assert_eq!(
-            statement.statement["TotalRevenue"].get("2026-09-30"),
+            statement.statement["TotalRevenue"].get(&day("2026-09-30")),
             Some(&478834000000.0)
         );
     }
@@ -341,8 +346,8 @@ mod tests {
 
             let assets = &statement.statement["TotalAssets"];
             assert_eq!(assets.len(), 2);
-            assert_eq!(assets.get("2025-09-30"), Some(&1.0));
-            assert_eq!(assets.get("2026-09-30"), Some(&3.0));
+            assert_eq!(assets.get(&day("2025-09-30")), Some(&1.0));
+            assert_eq!(assets.get(&day("2026-09-30")), Some(&3.0));
             assert!(!statement.statement.contains_key("EQYZU_12M"));
         }
     }

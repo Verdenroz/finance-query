@@ -2,6 +2,7 @@
 
 use super::Provider;
 use crate::constants::{Frequency, StatementType};
+use crate::kit::common::dates::parse_date;
 
 pub(crate) fn json_value_to_f64(value: serde_json::Value) -> Option<f64> {
     value
@@ -26,9 +27,9 @@ pub fn build_financial_statement(
     let statement = data
         .into_iter()
         .filter_map(|(metric, values)| {
-            let values: std::collections::BTreeMap<String, f64> = values
+            let values: std::collections::BTreeMap<chrono::NaiveDate, f64> = values
                 .into_iter()
-                .filter_map(|(date, value)| json_value_to_f64(value).map(|v| (date, v)))
+                .filter_map(|(date, value)| Some((parse_date(&date)?, json_value_to_f64(value)?)))
                 .collect();
             if values.is_empty() {
                 None

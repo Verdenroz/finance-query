@@ -4,11 +4,12 @@ use serde::{Deserialize, Serialize};
 ///
 /// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
 pub enum Frequency {
     /// Annual financial data
+    #[default]
     #[serde(alias = "yearly", alias = "year")]
     Annual,
     /// Quarterly financial data

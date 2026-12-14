@@ -3,6 +3,7 @@
 //! Flattened, user-friendly financial statement response.
 
 use crate::constants::{Frequency, StatementType};
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -27,7 +28,7 @@ use std::collections::BTreeMap;
 ///   }
 /// }
 /// ```
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FinancialStatement {
@@ -42,7 +43,7 @@ pub struct FinancialStatement {
 
     /// Financial data: canonical metric name -> (date -> value)
     /// Example: { "total_revenue": { "2024-09-30": 391035000000 } }
-    pub statement: BTreeMap<String, BTreeMap<String, f64>>,
+    pub statement: BTreeMap<String, BTreeMap<NaiveDate, f64>>,
 
     /// Which provider supplied this data (None = Yahoo Finance default)
     pub provider_id: Option<finance_query_types::Provider>,
@@ -59,13 +60,13 @@ impl FinancialStatement {
         use crate::__dataframe::enum_column;
         use polars::prelude::*;
 
-        let rows: Vec<(&str, &str, f64)> = self
+        let rows: Vec<(&str, &NaiveDate, f64)> = self
             .statement
             .iter()
             .flat_map(|(metric, by_date)| {
                 by_date
                     .iter()
-                    .map(move |(date, value)| (metric.as_str(), date.as_str(), *value))
+                    .map(move |(date, value)| (metric.as_str(), date, *value))
             })
             .collect();
 
@@ -87,7 +88,7 @@ impl FinancialStatement {
                     rows.iter().map(|r| r.0).collect::<Vec<_>>(),
                 )
                 .into(),
-                crate::__dataframe::str_date("date".into(), rows.iter().map(|r| Some(r.1))),
+                crate::__dataframe::naive_date("date".into(), rows.iter().map(|r| Some(r.1))),
                 Series::new("value".into(), rows.iter().map(|r| r.2).collect::<Vec<_>>()).into(),
             ],
         )
@@ -104,15 +105,15 @@ impl FinancialStatement {
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use polars::prelude::*;
 
-        let mut dates: Vec<&str> = self
+        let mut dates: Vec<&NaiveDate> = self
             .statement
             .values()
-            .flat_map(|by_date| by_date.keys().map(String::as_str))
+            .flat_map(|by_date| by_date.keys())
             .collect();
         dates.sort();
         dates.dedup();
 
-        let mut columns: Vec<Column> = vec![crate::__dataframe::str_date(
+        let mut columns: Vec<Column> = vec![crate::__dataframe::naive_date(
             "date".into(),
             dates.iter().map(|d| Some(*d)),
         )];
@@ -124,10 +125,27 @@ impl FinancialStatement {
     }
 }
 
-#[cfg(all(test, feature = "dataframe"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn date_keys_serialize_as_iso_strings() {
+        let day = NaiveDate::from_ymd_opt(2024, 9, 30).unwrap();
+        let statement = FinancialStatement {
+            symbol: "AAPL".into(),
+            statement: BTreeMap::from([("total_revenue".into(), BTreeMap::from([(day, 391.0)]))]),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&statement).unwrap();
+        assert_eq!(json["statement"]["total_revenue"]["2024-09-30"], 391.0);
+        assert_eq!(json["statementType"], "income");
+        assert_eq!(json["frequency"], "annual");
+        let back: FinancialStatement = serde_json::from_value(json).unwrap();
+        assert_eq!(back, statement);
+    }
+
+    #[cfg(feature = "dataframe")]
     mod dataframe {
         use super::*;
         use polars::prelude::DataType;
@@ -173,7 +191,7 @@ mod tests {
                 .map(|m| {
                     (
                         m.to_string(),
-                        BTreeMap::from([("2024-09-30".to_string(), 1.0)]),
+                        BTreeMap::from([(NaiveDate::from_ymd_opt(2024, 9, 30).unwrap(), 1.0)]),
                     )
                 })
                 .collect();
