@@ -35,6 +35,8 @@ pub(crate) enum PdfError {
     },
     /// Parsed cleanly but carries no text, which means a scanned filing.
     NoTextLayer,
+    /// A stream, CMap or width table expands past what any PTR needs.
+    TooLarge(&'static str),
 }
 
 impl std::fmt::Display for PdfError {
@@ -51,6 +53,7 @@ impl std::fmt::Display for PdfError {
                 )
             }
             Self::NoTextLayer => f.write_str("no text layer, likely a scanned filing"),
+            Self::TooLarge(what) => write!(f, "{what} exceeds the size limit"),
         }
     }
 }
@@ -78,7 +81,7 @@ pub(crate) fn fuzz_unencrypted(bytes: &[u8]) {
 /// Text lines of a PTR, in reading order.
 pub(crate) fn extract_lines(bytes: Vec<u8>) -> Result<Vec<String>> {
     let doc = Document::load(bytes)?;
-    let lines = text::extract_lines(&doc);
+    let lines = text::extract_lines(&doc)?;
     if lines.is_empty() {
         return Err(PdfError::NoTextLayer);
     }

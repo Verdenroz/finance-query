@@ -6,6 +6,8 @@ use super::crypto::{md5, rc4};
 use super::object::{Dict, Object, RawObject, scan_objects, trailer};
 use super::{PdfError, Result};
 
+const MAX_STREAM_BYTES: u64 = 16 * 1024 * 1024;
+
 const PAD: [u8; 32] = [
     0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
     0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
@@ -56,18 +58,19 @@ impl Document {
     }
 
     /// Decrypted and Flate-decoded payload of one stream object.
-    pub(super) fn stream(&self, id: (u32, u16)) -> Option<Vec<u8>> {
-        let (start, end) = *self.streams.get(&id)?;
+    pub(super) fn stream(&self, id: (u32, u16)) -> Result<Option<Vec<u8>>> {
+        let (Some(&(start, end)), Some(dict)) = (self.streams.get(&id), self.dicts.get(&id)) else {
+            return Ok(None);
+        };
         let raw = &self.bytes[start..end];
         let decrypted = match &self.file_key {
             Some(key) => rc4(&object_key(key, id.0, id.1), raw),
             None => raw.to_vec(),
         };
-        let dict = self.dicts.get(&id)?;
         if filters(dict).contains(&"FlateDecode") {
-            inflate(&decrypted)
+            inflate(&decrypted, MAX_STREAM_BYTES)
         } else {
-            Some(decrypted)
+            Ok(Some(decrypted))
         }
     }
 
@@ -137,17 +140,20 @@ fn filters(dict: &Dict) -> Vec<&str> {
     }
 }
 
-fn inflate(data: &[u8]) -> Option<Vec<u8>> {
+fn inflate(data: &[u8], limit: u64) -> Result<Option<Vec<u8>>> {
+    let out = read_capped(flate2::read::ZlibDecoder::new(data), limit)
+        .or_else(|| read_capped(flate2::read::DeflateDecoder::new(data), limit));
+    match out {
+        Some(bytes) if bytes.len() as u64 > limit => Err(PdfError::TooLarge("stream")),
+        out => Ok(out),
+    }
+}
+
+fn read_capped(reader: impl std::io::Read, limit: u64) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut out = Vec::new();
-    if flate2::read::ZlibDecoder::new(data)
-        .read_to_end(&mut out)
-        .is_ok()
-    {
-        return Some(out);
-    }
-    out.clear();
-    flate2::read::DeflateDecoder::new(data)
+    reader
+        .take(limit + 1)
         .read_to_end(&mut out)
         .ok()
         .map(|_| out)
@@ -262,6 +268,20 @@ mod tests {
     fn reads_an_uncompressed_stream() {
         let src = b"%PDF-1.4\n3 0 obj\n<< /Length 4 >>\nstream\nBT\nET\nendstream\nendobj\ntrailer\n<< >>\n";
         let doc = Document::load(src.to_vec()).unwrap();
-        assert_eq!(doc.stream((3, 0)).unwrap(), b"BT\nET\n");
+        assert_eq!(doc.stream((3, 0)).unwrap().unwrap(), b"BT\nET\n");
+    }
+
+    #[test]
+    fn inflate_rejects_output_past_the_limit() {
+        use std::io::Write;
+        let mut encoder =
+            flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&[0u8; 4096]).unwrap();
+        let compressed = encoder.finish().unwrap();
+        assert_eq!(inflate(&compressed, 4096).unwrap().unwrap().len(), 4096);
+        assert_eq!(
+            inflate(&compressed, 1024).unwrap_err(),
+            PdfError::TooLarge("stream")
+        );
     }
 }

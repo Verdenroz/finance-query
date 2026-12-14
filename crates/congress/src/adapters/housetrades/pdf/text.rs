@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use super::Result;
 use super::document::Document;
 use super::font::{self, Font};
 use super::matrix::Matrix;
@@ -61,20 +62,20 @@ impl TextState {
     }
 }
 
-fn fonts_for(doc: &Document, resources: Option<&Dict>) -> HashMap<String, Font> {
+fn fonts_for(doc: &Document, resources: Option<&Dict>) -> Result<HashMap<String, Font>> {
     let mut out = HashMap::new();
     let Some(fonts) = resources
         .and_then(|r| r.get("Font"))
         .and_then(|o| doc.dict_of(o))
     else {
-        return out;
+        return Ok(out);
     };
     for (name, value) in fonts.entries() {
-        if let Some(loaded) = font::load(doc, value) {
+        if let Some(loaded) = font::load(doc, value)? {
             out.insert(name.to_string(), loaded);
         }
     }
-    out
+    Ok(out)
 }
 
 struct Ctx<'a> {
@@ -104,11 +105,16 @@ fn show(ctx: &mut Ctx<'_>, state: &mut TextState, ctm: Matrix, font: Option<&Fon
 
 /// Form invocations are bounded on both axes: depth alone leaves a small file
 /// able to fan out exponentially by re-invoking the same form at every level.
-fn run_stream(ctx: &mut Ctx<'_>, resources: Option<&Dict>, data: &[u8], base: Matrix) {
+fn run_stream(
+    ctx: &mut Ctx<'_>,
+    resources: Option<&Dict>,
+    data: &[u8],
+    base: Matrix,
+) -> Result<()> {
     if ctx.depth > MAX_FORM_DEPTH || ctx.forms > MAX_FORMS {
-        return;
+        return Ok(());
     }
-    let fonts = fonts_for(ctx.doc, resources);
+    let fonts = fonts_for(ctx.doc, resources)?;
     let mut state = TextState::default();
     let mut current: Option<&Font> = None;
     let mut operands: Vec<Object> = Vec::new();
@@ -150,42 +156,44 @@ fn run_stream(ctx: &mut Ctx<'_>, resources: Option<&Dict>, data: &[u8], base: Ma
             b"Do" => {
                 if let Some(name) = operands.last().and_then(Object::as_name) {
                     let name = name.to_string();
-                    run_form(ctx, resources, &name, ctm);
+                    run_form(ctx, resources, &name, ctm)?;
                 }
             }
             _ => apply(op, &operands, &mut state, &mut current, &fonts, ctm, ctx),
         }
         operands.clear();
     }
+    Ok(())
 }
 
-fn run_form(ctx: &mut Ctx<'_>, resources: Option<&Dict>, name: &str, ctm: Matrix) {
+fn run_form(ctx: &mut Ctx<'_>, resources: Option<&Dict>, name: &str, ctm: Matrix) -> Result<()> {
     let Some(id) = resources
         .and_then(|r| r.get("XObject"))
         .and_then(|o| ctx.doc.dict_of(o))
         .and_then(|x| x.get(name))
         .and_then(Object::as_ref_id)
     else {
-        return;
+        return Ok(());
     };
     let Some(dict) = ctx.doc.dicts.get(&id) else {
-        return;
+        return Ok(());
     };
     if dict.get("Subtype").and_then(Object::as_name) != Some("Form") {
-        return;
+        return Ok(());
     }
     let inner = matrix_of(dict).then(ctm);
     let own = dict
         .get("Resources")
         .and_then(|o| ctx.doc.dict_of(o))
         .or(resources);
-    let Some(data) = ctx.doc.stream(id) else {
-        return;
+    let Some(data) = ctx.doc.stream(id)? else {
+        return Ok(());
     };
     ctx.depth += 1;
     ctx.forms += 1;
-    run_stream(ctx, own, &data, inner);
+    run_stream(ctx, own, &data, inner)?;
     ctx.depth -= 1;
+    Ok(())
 }
 
 fn matrix_of(dict: &Dict) -> Matrix {
@@ -285,7 +293,7 @@ fn apply<'a>(
 ///
 /// Lines are grouped per page: two pages routinely place different text at the
 /// same `y`, so bucketing across the whole file would interleave them.
-pub(super) fn extract_lines(doc: &Document) -> Vec<String> {
+pub(super) fn extract_lines(doc: &Document) -> Result<Vec<String>> {
     let mut lines = Vec::new();
     for page in doc.page_contents() {
         let mut ctx = Ctx {
@@ -295,12 +303,14 @@ pub(super) fn extract_lines(doc: &Document) -> Vec<String> {
             forms: 0,
         };
         for id in page.streams {
-            let Some(data) = doc.stream(id) else { continue };
-            run_stream(&mut ctx, page.resources, &data, Matrix::IDENTITY);
+            let Some(data) = doc.stream(id)? else {
+                continue;
+            };
+            run_stream(&mut ctx, page.resources, &data, Matrix::IDENTITY)?;
         }
         lines.extend(group_lines(ctx.spans));
     }
-    lines
+    Ok(lines)
 }
 
 fn group_lines(mut spans: Vec<Span>) -> Vec<String> {
