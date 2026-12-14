@@ -256,37 +256,29 @@ pub async fn fetch_events_response(
     let divs = super::fundamentals::dividends(symbol).await?;
     let splits = super::fundamentals::splits(symbol).await?;
 
-    let mut chart_events = finance_query_base::models::chart::events::ChartEvents::default();
-    chart_events.dividends = divs
+    use finance_query_base::models::chart::events::{ChartEvents, Dividend, Split};
+    let dividends = divs
         .into_iter()
         .filter_map(|d| {
             let ts = parse_av_date(d.ex_dividend_date.as_deref()?)?;
-            Some((
-                ts.to_string(),
-                init!(finance_query_base::models::chart::events::DividendEvent {
-                    date: ts,
-                    amount: d.amount.unwrap_or(0.0),
-                }),
-            ))
+            Some(Dividend::__new(ts, d.amount.unwrap_or(0.0), None))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .into_iter()
         .filter_map(|s| {
             let ts = parse_av_date(s.effective_date.as_deref()?)?;
             let (num, den) = parse_split_ratio(s.split_ratio.as_deref().unwrap_or("1:1"));
-            Some((
-                ts.to_string(),
-                init!(finance_query_base::models::chart::events::SplitEvent {
-                    date: ts,
-                    numerator: num as f64,
-                    denominator: den as f64,
-                    split_ratio: format!("{}:{}", num, den),
-                }),
-            ))
+            Some(init!(Split {
+                timestamp: ts,
+                numerator: num as f64,
+                denominator: den as f64,
+                ratio: format!("{}:{}", num, den),
+                provider_id: None,
+            }))
         })
         .collect();
-    Ok(chart_events)
+    Ok(ChartEvents::from_parts(dividends, splits, Vec::new()))
 }
 
 /// Parse an Alpha Vantage date string (YYYY-MM-DD) to a Unix timestamp.

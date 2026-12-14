@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
 use finance_query_base::init;
-use finance_query_base::models::chart::events::{ChartEvents, DividendEvent, SplitEvent};
+use finance_query_base::models::chart::events::{self, ChartEvents};
 
 use super::super::build_client;
 use super::super::models::PaginatedResponseDTO;
@@ -72,23 +72,20 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
     let dividends = stock_dividends(&[("ticker", symbol)]).await?;
     let splits = stock_splits(&[("ticker", symbol)]).await?;
 
-    let mut chart_events = ChartEvents::default();
-    chart_events.dividends = dividends
+    let dividends = dividends
         .results
         .into_iter()
         .flatten()
         .filter_map(|d| {
             let date = parse_date(&d.pay_date)?;
-            Some((
-                date.to_string(),
-                init!(DividendEvent {
-                    amount: d.cash_amount.unwrap_or(0.0),
-                    date,
-                }),
+            Some(events::Dividend::__new(
+                date,
+                d.cash_amount.unwrap_or(0.0),
+                None,
             ))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .results
         .into_iter()
         .flatten()
@@ -96,18 +93,16 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
             let date = parse_date(&s.execution_date)?;
             let numerator = s.split_to.unwrap_or(1.0);
             let denominator = s.split_from.unwrap_or(1.0);
-            Some((
-                date.to_string(),
-                init!(SplitEvent {
-                    date,
-                    numerator,
-                    denominator,
-                    split_ratio: format!("{}:{}", numerator, denominator),
-                }),
-            ))
+            Some(init!(events::Split {
+                timestamp: date,
+                numerator,
+                denominator,
+                ratio: format!("{}:{}", numerator, denominator),
+                provider_id: None,
+            }))
         })
         .collect();
-    Ok(chart_events)
+    Ok(ChartEvents::from_parts(dividends, splits, Vec::new()))
 }
 
 #[cfg(test)]
