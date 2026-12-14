@@ -22,6 +22,7 @@ pub struct CountingProvider {
     options_calls: AtomicUsize,
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
+    option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
 }
 
@@ -39,6 +40,19 @@ impl CountingProvider {
     pub fn failing_quote(symbol: &'static str) -> Arc<Self> {
         Arc::new(Self {
             failing_quote: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose quote fetch fails for `symbol` and whose option chains
+    /// all list `expiration`.
+    pub fn failing_quote_with_expiration(
+        symbol: &'static str,
+        expiration: chrono::NaiveDate,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            failing_quote: Some(symbol),
+            option_expiration: Some(expiration),
             ..Self::bare()
         })
     }
@@ -67,6 +81,7 @@ impl CountingProvider {
             options_calls: AtomicUsize::new(0),
             failing_events: None,
             failing_quote: None,
+            option_expiration: None,
             slow_chart: None,
         }
     }
@@ -165,7 +180,7 @@ impl OptionsProvider for CountingProvider {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         Ok(Options {
             underlying_symbol: None,
-            expiration_dates: Vec::new(),
+            expiration_dates: self.option_expiration.into_iter().collect(),
             strikes: Vec::new(),
             chains: Vec::new(),
             provider_id: Some(Provider::Yahoo),

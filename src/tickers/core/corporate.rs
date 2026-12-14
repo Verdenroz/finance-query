@@ -28,7 +28,8 @@ pub struct BatchCalendarResponse {
     pub events: SymbolMap<Vec<CalendarEvent>>,
     /// Market-wide economic releases in the window, sorted by timestamp.
     pub economic: Vec<CalendarEvent>,
-    /// Symbols that failed to fetch, with the failure.
+    /// Symbols whose quote fetch failed, with the failure. Such a symbol has no
+    /// earnings or dividend events but keeps its options expirations in `events`.
     pub errors: SymbolMap<SymbolError>,
 }
 
@@ -217,8 +218,9 @@ impl Tickers {
     /// window go in [`BatchCalendarResponse::economic`].
     ///
     /// A symbol whose quote fetch fails is reported in
-    /// [`errors`](BatchCalendarResponse::errors). Options are best-effort: a
-    /// symbol with no listed options contributes no expiration events.
+    /// [`errors`](BatchCalendarResponse::errors) and still gets its
+    /// options-expiration events. Options are best-effort: a symbol with no
+    /// listed options contributes no expiration events.
     ///
     /// # Errors
     ///
@@ -307,20 +309,20 @@ impl Tickers {
         let mut response = BatchCalendarResponse::with_capacity(self.symbols.len());
         for (sym, quote) in per_symbol_quotes {
             let quote = match quote {
-                Ok(quote) => quote,
+                Ok(quote) => Some(quote),
                 Err(error) => {
-                    response.errors.push(sym, SymbolError::from(&error));
-                    continue;
+                    response.errors.push(sym.clone(), SymbolError::from(&error));
+                    None
                 }
             };
             let mut events = crate::models::calendar::build_symbol_events(
                 &sym,
-                quote.calendar_events.as_deref(),
+                quote.as_ref().and_then(|q| q.calendar_events.as_deref()),
                 options_map.get(&sym),
                 extra_chains.get(&sym).map_or(&[], Vec::as_slice),
                 quote
-                    .default_key_statistics
-                    .as_deref()
+                    .as_ref()
+                    .and_then(|q| q.default_key_statistics.as_deref())
                     .and_then(crate::models::calendar::last_dividend_value),
                 window,
             );
@@ -462,9 +464,35 @@ mod tests {
         let calendar = tickers.calendar(until).await.unwrap();
 
         assert!(calendar.events.contains_key("MSFT"));
-        assert!(!calendar.events.contains_key("AAPL"));
         let error = &calendar.errors["AAPL"];
         assert!(error.message.contains("quote upstream failed"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_failed_quote_keeps_the_symbols_options_expirations() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(
+                CountingProvider::failing_quote_with_expiration("AAPL", third_friday),
+            ))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert!(calendar.errors.contains_key("AAPL"));
+        assert!(calendar.events["AAPL"].iter().any(|e| matches!(
+            e.event,
+            crate::models::calendar::EventKind::OptionsExpiration { .. }
+        )));
     }
 
     #[tokio::test]
