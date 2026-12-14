@@ -1,6 +1,6 @@
 //! Hull Moving Average (HMA) indicator.
 
-use super::{IndicatorError, Result, ensure_period, wma::wma_raw};
+use super::{IndicatorError, Result, wma::wma_raw};
 
 /// Calculate Hull Moving Average (HMA).
 ///
@@ -40,8 +40,6 @@ pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
     let half_period = period / 2;
     let sqrt_period = (period as f64).sqrt() as usize;
-
-    ensure_period("sqrt_period", sqrt_period)?;
 
     // wma_raw eliminates 2 × Vec<Option<f64>>(N) and the Option-check collection loop
     let half_raw = wma_raw(data, half_period); // len = N - (half_period - 1)
