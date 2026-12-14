@@ -113,13 +113,23 @@ pub struct RiskSummary {
     pub tracking_error: Option<f64>,
 }
 
-/// Simple close-to-close returns of a candle series, one fewer than `candles`.
+/// Simple close-to-close returns of a candle series.
 ///
-/// These are the returns every function in this module is computed from.
-/// `close` is not dividend-adjusted, so returns exclude dividends.
+/// Candles whose close is not finite and positive are skipped, so the result
+/// has one fewer element than the valid closes. These are the returns every
+/// function in this module is computed from. `close` is not dividend-adjusted,
+/// so returns exclude dividends.
 pub fn returns(candles: &[Candle]) -> Vec<f64> {
-    let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
+    let closes: Vec<f64> = candles
+        .iter()
+        .map(|c| c.close)
+        .filter(|&c| is_valid_close(c))
+        .collect();
     close_returns(&closes)
+}
+
+fn is_valid_close(close: f64) -> bool {
+    close.is_finite() && close > 0.0
 }
 
 fn close_returns(closes: &[f64]) -> Vec<f64> {
@@ -147,6 +157,7 @@ fn aligned_returns(
     let (asset, bench): (Vec<f64>, Vec<f64>) = candles
         .iter()
         .filter_map(|c| Some((c.close, *benchmark_closes.get(&key(c.timestamp))?)))
+        .filter(|&(a, b)| is_valid_close(a) && is_valid_close(b))
         .unzip();
     (close_returns(&asset), close_returns(&bench))
 }
@@ -428,6 +439,20 @@ mod tests {
         assert_eq!(returns.len(), 2);
         assert!((returns[0] - 0.10).abs() < 1e-9);
         assert!((returns[1] - (-0.1)).abs() < 0.01);
+    }
+
+    #[test]
+    fn returns_skip_non_finite_and_non_positive_closes() {
+        let candles: Vec<Candle> = [100.0, f64::NAN, 110.0, 0.0, -5.0, f64::INFINITY, 99.0]
+            .into_iter()
+            .map(make_candle)
+            .collect();
+        let returns = returns(&candles);
+        assert_eq!(returns.len(), 2);
+        assert!((returns[0] - 0.10).abs() < 1e-12);
+        assert!((returns[1] + 0.10).abs() < 1e-12);
+        let summary = compute_risk_summary(&candles, None);
+        assert!(summary.sharpe_ratio.is_some_and(f64::is_finite));
     }
 
     #[test]

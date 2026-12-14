@@ -207,9 +207,10 @@ pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
 /// * `years` - Length of the period in years
 /// * `max_drawdown` - Maximum drawdown as a positive fraction (e.g., 0.30 = 30%)
 ///
-/// Returns `None` when `max_drawdown` is zero or `years` is not positive.
+/// Returns `None` when `max_drawdown` is zero, `years` is not positive, or
+/// `total_return` is below -1 (a loss of more than the whole capital).
 pub fn calmar_ratio(total_return: f64, years: f64, max_drawdown: f64) -> Option<f64> {
-    if max_drawdown == 0.0 || !is_positive(years) {
+    if max_drawdown == 0.0 || !is_positive(years) || total_return < -1.0 {
         return None;
     }
     let annualised = (1.0 + total_return).powf(1.0 / years) - 1.0;
@@ -250,6 +251,12 @@ mod tests {
     #[test]
     fn test_calmar_zero_drawdown() {
         assert!(calmar_ratio(0.20, 2.0, 0.0).is_none());
+    }
+
+    #[test]
+    fn calmar_is_none_for_a_loss_beyond_total() {
+        assert_eq!(calmar_ratio(-1.5, 2.0, 1.0), None);
+        assert_eq!(calmar_ratio(-1.0, 2.0, 1.0), Some(-1.0));
     }
 
     #[test]
