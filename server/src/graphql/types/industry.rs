@@ -99,7 +99,7 @@ pub struct GqlIndustryResearchReport {
     pub id: Option<String>,
     pub title: Option<String>,
     pub provider: Option<String>,
-    pub report_date: Option<String>,
+    pub report_date: Option<i64>,
     pub report_type: Option<String>,
     pub investment_rating: Option<String>,
     pub target_price: Option<f64>,

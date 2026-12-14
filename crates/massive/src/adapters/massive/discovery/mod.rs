@@ -348,7 +348,7 @@ fn holiday_to_canonical(
     use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
     MarketCalendarEntry::new(
         None,
-        h.date,
+        h.date.as_deref().and_then(parse_date),
         init!(<CalendarDetail>::MarketHoliday {
             name: h.name,
             exchange: h.exchange,
@@ -376,7 +376,7 @@ mod tests {
             }))
             .unwrap(),
         );
-        assert_eq!(entry.date.as_deref(), Some("2026-11-26"));
+        assert_eq!(entry.date, chrono::NaiveDate::from_ymd_opt(2026, 11, 26));
         assert!(entry.symbol.is_none());
         match entry.detail {
             CalendarDetail::MarketHoliday {

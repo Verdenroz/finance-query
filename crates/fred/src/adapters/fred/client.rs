@@ -226,9 +226,9 @@ impl FredClient {
             .iter()
             .filter_map(|rd| {
                 Some(init!(ReleaseDate {
-                    release_id: rd.get("release_id")?.as_u64()?,
+                    release_id: rd.get("release_id")?.as_i64()?,
                     release_name: rd.get("release_name")?.as_str()?.to_string(),
-                    date: rd.get("date")?.as_str()?.to_string(),
+                    date: parse_date(rd.get("date")?.as_str()?)?,
                 }))
             })
             .collect();

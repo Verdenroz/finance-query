@@ -164,20 +164,33 @@ pub async fn fetch_press_releases_response(
     symbol: &str,
     limit: u32,
 ) -> Result<Vec<finance_query_base::models::corporate::press_release::PressRelease>> {
-    let dtos = press_releases(symbol, limit).await?;
-    Ok(dtos
-        .into_iter()
+    Ok(press_releases_to_canonical(
+        symbol,
+        press_releases(symbol, limit).await?,
+    ))
+}
+
+fn press_releases_to_canonical(
+    symbol: &str,
+    dtos: Vec<PressReleaseDTO>,
+) -> Vec<finance_query_base::models::corporate::press_release::PressRelease> {
+    let now = chrono::Utc::now();
+    dtos.into_iter()
         .map(|d| {
             init!(
                 finance_query_base::models::corporate::press_release::PressRelease {
                     symbol: d.symbol.or_else(|| Some(symbol.to_string())),
-                    date: d.date,
+                    published_at: d.date.as_deref().and_then(|date| {
+                        finance_query_base::models::corporate::news::News::parse_published_at(
+                            date, now,
+                        )
+                    }),
                     title: d.title,
                     text: d.text,
                 }
             )
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]
@@ -264,5 +277,8 @@ mod tests {
         assert!(row.text.is_some());
         assert_eq!(row.publisher.as_deref(), Some("Business Wire"));
         assert_eq!(row.url.as_deref(), Some("https://example.com/pr"));
+
+        let releases = press_releases_to_canonical("AAPL", resp);
+        assert_eq!(releases[0].published_at, Some(1_705_306_500));
     }
 }

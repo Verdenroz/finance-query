@@ -61,9 +61,9 @@ pub struct ResearchReport {
     /// Report author
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
-    /// Report publication date (Unix timestamp in milliseconds)
+    /// Report publication instant, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "ms"))]
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub report_date: Option<i64>,
     /// Report unique identifier
     #[serde(skip_serializing_if = "Option::is_none")]

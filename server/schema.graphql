@@ -1806,7 +1806,7 @@ type GqlIndustryResearchReport {
 	id: String
 	title: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportType: String
 	investmentRating: String
 	targetPrice: Float
@@ -2176,6 +2176,7 @@ A single market-wide calendar entry.
 type GqlMarketCalendarEntry {
 	symbol: String
 	date: String
+	time: Int
 	detail: GqlMarketCalendarDetail!
 }
 
@@ -2542,7 +2543,7 @@ Mirrors `finance_query::PressRelease`.
 """
 type GqlPressRelease {
 	symbol: String
-	date: String
+	publishedAt: Int
 	title: String
 	text: String
 }
@@ -2972,7 +2973,7 @@ A research report result from `search`.
 type GqlResearchReport {
 	reportHeadline: String
 	author: String
-	reportDate: EpochMillis
+	reportDate: Int
 	id: String
 	provider: String
 }
@@ -3370,7 +3371,7 @@ type GqlSectorResearchReport {
 	id: String!
 	headline: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportTitle: String
 	reportType: String
 	targetPrice: Float

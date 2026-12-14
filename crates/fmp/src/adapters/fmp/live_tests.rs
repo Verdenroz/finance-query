@@ -642,7 +642,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         corporate::news::fetch_press_releases_response("AAPL", 5),
         |rows| {
             let p = first(rows, "press release")?;
-            text(p.date.as_deref(), "date")?;
+            present(p.published_at, "published_at")?;
             text(p.title.as_deref(), "title")
         },
     )
@@ -870,7 +870,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             ),
             |rows| {
                 non_empty(rows, "calendar entries")?;
-                text(rows[0].date.as_deref(), "date")
+                present(rows[0].date, "date")
             },
         )
         .await;

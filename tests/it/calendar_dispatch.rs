@@ -49,6 +49,8 @@ async fn fmp_serves_earnings() {
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Earnings { .. }));
+    assert_eq!(entries[0].date, Some(day("2024-01-25")));
+    assert_eq!(entries[0].time, None);
 }
 
 #[cfg(feature = "fmp")]
@@ -97,6 +99,8 @@ async fn fmp_serves_economic() {
     )
     .await;
     assert!(matches!(entries[0].detail, CalendarDetail::Economic { .. }));
+    assert_eq!(entries[0].date, Some(day("2024-01-25")));
+    assert_eq!(entries[0].time, Some(1_706_189_400));
 }
 
 #[cfg(feature = "massive")]
@@ -251,11 +255,7 @@ async fn local_calendar_serves_market_holidays() {
         )
         .await
         .unwrap();
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.date.as_deref() == Some("2026-12-25"))
-    );
+    assert!(entries.iter().any(|e| e.date == Some(day("2026-12-25"))));
 }
 
 #[cfg(feature = "fmp")]
@@ -282,11 +282,7 @@ async fn unsupported_kind_falls_through_to_the_next_provider() {
         )
         .await
         .unwrap();
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.date.as_deref() == Some("2026-12-25"))
-    );
+    assert!(entries.iter().any(|e| e.date == Some(day("2026-12-25"))));
 }
 
 #[cfg(feature = "nasdaq")]

@@ -475,7 +475,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::discovery::search::SearchResults> {
         let bytes =
             crate::adapters::yahoo::discovery::search::fetch_bytes(self, query, options).await?;
-        Ok(serde_json::from_slice(&bytes)?)
+        crate::adapters::yahoo::discovery::search::parse(&bytes)
     }
 
     /// Look up symbols by type (equity, ETF, index, etc.)

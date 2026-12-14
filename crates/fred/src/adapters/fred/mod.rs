@@ -341,7 +341,10 @@ mod tests {
         let entries = release_dates_to_calendar_entries(releases);
 
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].date.as_deref(), Some("2026-07-15"));
+        assert_eq!(
+            entries[0].date,
+            chrono::NaiveDate::from_ymd_opt(2026, 7, 15)
+        );
     }
 
     #[tokio::test]
@@ -427,7 +430,10 @@ mod tests {
             .unwrap();
         assert_eq!(dates.len(), 1);
         assert_eq!(dates[0].release_name, "Consumer Price Index");
-        assert_eq!(dates[0].date, "2026-01-14");
+        assert_eq!(
+            dates[0].date,
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 14).unwrap()
+        );
     }
 
     #[test]
@@ -435,12 +441,15 @@ mod tests {
         let dates = vec![finance_query_base::init!(ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
-            date: "2026-01-14".to_string(),
+            date: chrono::NaiveDate::from_ymd_opt(2026, 1, 14).unwrap(),
         })];
         let entries = release_dates_to_calendar_entries(dates);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].symbol, None);
-        assert_eq!(entries[0].date.as_deref(), Some("2026-01-14"));
+        assert_eq!(
+            entries[0].date,
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 14)
+        );
         match &entries[0].detail {
             finance_query_base::models::calendar::market::CalendarDetail::Economic {
                 event,

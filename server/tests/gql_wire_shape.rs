@@ -205,7 +205,6 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "gmtOffset: Int",
         // Epoch milliseconds overflow GraphQL's 32-bit `Int`.
         "timestampMs: EpochMillis",
-        "reportDate: EpochMillis",
         "scalar EpochMillis",
     ] {
         assert!(

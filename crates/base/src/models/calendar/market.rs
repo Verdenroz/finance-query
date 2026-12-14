@@ -52,19 +52,26 @@ pub enum CalendarKind {
 pub struct MarketCalendarEntry {
     /// Ticker symbol. `None` for economic releases, which are market-wide.
     pub symbol: Option<String>,
-    /// Event date as reported by the provider (`YYYY-MM-DD`, or a timestamp
-    /// string for economic releases).
-    pub date: Option<String>,
+    /// Event date.
+    #[serde(default)]
+    pub date: Option<NaiveDate>,
+    /// Scheduled time of the event, Unix epoch seconds, for providers that
+    /// report one (economic releases).
+    #[serde(default)]
+    pub time: Option<i64>,
     /// Event-specific payload.
     pub detail: CalendarDetail,
 }
 
 impl MarketCalendarEntry {
-    /// An entry for `symbol` on `date` carrying `detail`.
-    pub fn new(symbol: Option<String>, date: Option<String>, detail: CalendarDetail) -> Self {
+    /// An entry for `symbol` on `date` carrying `detail`, with no time of day.
+    ///
+    /// Set [`time`](Self::time) with [`init!`](crate::init) on top of this value.
+    pub fn new(symbol: Option<String>, date: Option<NaiveDate>, detail: CalendarDetail) -> Self {
         Self {
             symbol,
             date,
+            time: None,
             detail,
         }
     }
@@ -308,8 +315,8 @@ impl finance_query_types::FrameEnum for CalendarDetail {
 impl MarketCalendarEntry {
     /// Converts the entries to a polars DataFrame, one row per entry.
     ///
-    /// Columns are `symbol` (string), `event_type` (an enum of the entry kinds) and `date` (`Date`,
-    /// from the leading `YYYY-MM-DD`), then one nullable column per detail field,
+    /// Columns are `symbol` (string), `date` (`Date`), `time` (`Datetime`) and `event_type` (an
+    /// enum of the entry kinds), then one nullable column per detail field,
     /// null for the event types without it. Date-like fields are `Date` columns
     /// and an earnings release's `time` is `time_of_day`.
     pub fn vec_to_dataframe(
@@ -328,9 +335,15 @@ impl MarketCalendarEntry {
                         .collect::<Vec<_>>(),
                 )
                 .into(),
-                crate::__dataframe::str_date(
+                crate::__dataframe::naive_date(
                     "date".into(),
-                    entries.iter().map(|e| e.date.as_deref()),
+                    entries.iter().map(|e| e.date.as_ref()),
+                ),
+                crate::__dataframe::epoch_datetime(
+                    "time".into(),
+                    crate::__dataframe::EpochUnit::Seconds,
+                    false,
+                    entries.iter().map(|e| e.time),
                 ),
                 crate::__dataframe::enum_column(
                     "event_type".into(),

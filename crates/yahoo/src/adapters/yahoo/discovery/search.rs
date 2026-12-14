@@ -5,6 +5,7 @@ use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::Result;
 pub(crate) use finance_query_base::models::discovery::search::SearchOptions;
+use finance_query_base::models::discovery::search::SearchResults;
 use tracing::info;
 
 /// Search for quotes, news, and research reports
@@ -70,6 +71,15 @@ pub(crate) async fn fetch_bytes(
     Ok(response.bytes().await?)
 }
 
+/// Parse a search body; Yahoo dates research reports in epoch milliseconds.
+pub(crate) fn parse(body: &[u8]) -> Result<SearchResults> {
+    let mut results: SearchResults = serde_json::from_slice(body)?;
+    for report in &mut results.research_reports.0 {
+        report.report_date = report.report_date.map(|ms| ms.div_euclid(1000));
+    }
+    Ok(results)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +133,12 @@ mod tests {
         assert_eq!(parsed.quotes[0].symbol, "AAPL");
         assert_eq!(parsed.quotes[1].short_name, None);
         assert!(parsed.news.is_empty());
+    }
+
+    #[test]
+    fn research_report_dates_become_epoch_seconds() {
+        let body = br#"{"researchReports": [{"id": "r1", "reportDate": 1794603601000}]}"#;
+        let parsed = parse(body).unwrap();
+        assert_eq!(parsed.research_reports[0].report_date, Some(1_794_603_601));
     }
 }

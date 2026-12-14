@@ -90,7 +90,7 @@ fn sector_data_nests_its_row_lists() {
         "topEtfs": [],
         "topMutualFunds": [],
         "industries": [{"name": "Software"}],
-        "researchReports": [{"id": "r1", "reportDate": "2026-06-12T22:40:58Z"}]
+        "researchReports": [{"id": "r1", "reportDate": 1_781_304_058}]
     }))
     .unwrap();
     let flat = columns(&sector.to_dataframe().unwrap());
@@ -122,7 +122,7 @@ fn industry_data_nests_its_row_lists() {
         "key": "software",
         "topCompanies": [{"symbol": "MSFT"}],
         "topGrowthCompanies": [{"symbol": "NOW"}, {"symbol": "CRM"}],
-        "researchReports": [{"reportDate": "2026-06-12T10:33:03Z"}]
+        "researchReports": [{"reportDate": 1_781_260_383}]
     }))
     .unwrap();
     let reports = columns(&industry.research_reports_dataframe().unwrap());
