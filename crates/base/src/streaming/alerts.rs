@@ -320,7 +320,8 @@ impl AlertEvaluator {
 
     /// Feed one tick, returning the alerts it triggered.
     pub fn evaluate(&mut self, update: &PriceUpdate) -> Vec<AlertEvent> {
-        if !self.watched.contains(&update.symbol) {
+        // Heartbeats and other priceless ticks would read as a price of zero.
+        if update.price == 0.0 || !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
         let previous = self.last_price.get(&update.symbol).copied();
@@ -345,14 +346,10 @@ impl AlertEvaluator {
             }
         }
 
-        // Heartbeats and other priceless ticks must not poison the crossing
-        // history with a zero.
-        if update.price != 0.0 {
-            match self.last_price.get_mut(&update.symbol) {
-                Some(last) => *last = update.price,
-                None => {
-                    self.last_price.insert(update.symbol.clone(), update.price);
-                }
+        match self.last_price.get_mut(&update.symbol) {
+            Some(last) => *last = update.price,
+            None => {
+                self.last_price.insert(update.symbol.clone(), update.price);
             }
         }
         fired
@@ -514,6 +511,20 @@ mod tests {
         let mut update = tick("AAPL", 11.0);
         update.day_volume = Some(1_500.0);
         assert_eq!(vol.evaluate(&update).len(), 1);
+    }
+
+    #[test]
+    fn priceless_ticks_fire_no_rule_and_keep_the_crossing_history() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::PriceBelow(10.0)),
+            AlertRule::new("AAPL", AlertCondition::CrossesBelow(150.0)),
+        ]);
+        assert!(evaluator.evaluate(&tick("AAPL", 151.0)).is_empty());
+        assert!(evaluator.evaluate(&tick("AAPL", 0.0)).is_empty());
+
+        let fired = evaluator.evaluate(&tick("AAPL", 149.0));
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].previous_price, Some(151.0));
     }
 
     #[test]
