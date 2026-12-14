@@ -604,8 +604,8 @@ pub struct ForexNewsParams {
 pub struct OptionsParams {
     /// Stock ticker symbol
     pub symbol: String,
-    /// Expiration as Unix timestamp in seconds, read as the UTC calendar day it falls on (optional; defaults to nearest expiration)
-    pub expiration: Option<i64>,
+    /// Expiration date as YYYY-MM-DD, as listed in expirationDates (optional; defaults to nearest expiration)
+    pub expiration: Option<String>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
     /// Maximum contracts per side (calls/puts) per page; omitted = curated default (25)
@@ -1452,7 +1452,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get the options chain for a symbol. Provide an expiration timestamp to get a specific expiry, or omit for the nearest expiration."
+        description = "Get the options chain for a symbol. Provide an expiration date (YYYY-MM-DD) to get a specific expiry, or omit for the nearest expiration."
     )]
     async fn get_options(&self, p: Parameters<OptionsParams>) -> Result<CallToolResult, McpError> {
         options::get_options(

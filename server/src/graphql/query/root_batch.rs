@@ -4,7 +4,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::{GqlTicker, build_gql_options, extract_batch_errors, order_by_input, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{epoch_date, from_gql_json, to_gql_error};
+use crate::graphql::error::{date_or_epoch, from_gql_json, to_gql_error};
 use crate::graphql::types::{
     chart::{GqlChart, GqlChartsBatch, GqlSpark, GqlSparkBatch, GqlSymbolChart},
     enums::{GqlFrequency, GqlInterval, GqlStatementType, GqlTimeRange, GqlValueFormat},
@@ -141,13 +141,13 @@ impl RootBatchQuery {
         ctx: &Context<'_>,
         symbols: Vec<String>,
         #[graphql(
-            desc = "Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration."
+            desc = "Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration."
         )]
-        date: Option<i64>,
+        date: Option<String>,
     ) -> Result<GqlOptionsBatch> {
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
-        let date = date.map(|d| epoch_date("date", d)).transpose()?;
+        let date = date.map(|d| date_or_epoch("date", &d)).transpose()?;
         let json = crate::services::options::get_batch_options(&state.cache, refs, date)
             .await
             .map_err(to_gql_error)?;

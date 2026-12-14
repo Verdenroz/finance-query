@@ -5,7 +5,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::{build_gql_options, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{bad_request, epoch_date, exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, date_or_epoch, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     chart::GqlChart,
@@ -136,12 +136,12 @@ impl TickerCoreQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration."
+            desc = "Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration."
         )]
-        date: Option<i64>,
+        date: Option<String>,
     ) -> Result<GqlOptions> {
         let state = ctx.data::<AppState>()?;
-        let date = date.map(|d| epoch_date("date", d)).transpose()?;
+        let date = date.map(|d| date_or_epoch("date", &d)).transpose()?;
         let json = crate::services::options::get_options(&state.cache, &self.symbol, date)
             .await
             .map_err(to_gql_error)?;

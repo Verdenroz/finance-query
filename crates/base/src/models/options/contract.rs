@@ -87,8 +87,8 @@ pub struct OptionContract {
     /// Contract size (usually 100)
     pub contract_size: Option<String>,
 
-    /// Expiration date (serialized as UTC-midnight Unix seconds)
-    #[serde(default, with = "crate::kit::common::dates::epoch_day_opt")]
+    /// Expiration date
+    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub expiration: Option<NaiveDate>,
 

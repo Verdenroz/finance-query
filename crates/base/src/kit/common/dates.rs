@@ -202,52 +202,6 @@ pub mod epoch_day_opt {
     }
 }
 
-/// [`epoch_day`] for a list of dates.
-pub mod epoch_day_vec {
-    use chrono::NaiveDate;
-    use serde::de::{SeqAccess, Visitor};
-    use serde::{Deserializer, Serializer, ser::SerializeSeq};
-    use std::fmt;
-
-    /// Writes each date as UTC-midnight epoch seconds.
-    pub fn serialize<S: Serializer>(dates: &[NaiveDate], serializer: S) -> Result<S::Ok, S::Error> {
-        let mut seq = serializer.serialize_seq(Some(dates.len()))?;
-        for date in dates {
-            seq.serialize_element(&super::midnight_epoch(*date))?;
-        }
-        seq.end()
-    }
-
-    /// Reads epoch seconds as the UTC calendar days they fall on.
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Vec<NaiveDate>, D::Error> {
-        struct Days;
-
-        impl<'de> Visitor<'de> for Days {
-            type Value = Vec<NaiveDate>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a list of epoch seconds")
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let mut days = Vec::with_capacity(seq.size_hint().unwrap_or(0));
-                while let Some(seconds) = seq.next_element::<i64>()? {
-                    days.push(
-                        super::epoch_day_of(seconds).ok_or_else(|| {
-                            serde::de::Error::custom("epoch seconds out of range")
-                        })?,
-                    );
-                }
-                Ok(days)
-            }
-        }
-
-        deserializer.deserialize_seq(Days)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 pub struct OptionChain {
-    /// Expiration date (serialized as UTC-midnight Unix seconds); `None` groups contracts
-    /// from providers that do not supply an expiration
-    #[serde(default, with = "crate::kit::common::dates::epoch_day_opt")]
+    /// Expiration date; `None` groups contracts from providers that do not supply an
+    /// expiration
+    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub expiration_date: Option<NaiveDate>,
 

@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn option_chain_nests_calls_and_puts() {
     let chain: OptionChain = serde_json::from_value(json!({
-        "expirationDate": 1794528000,
+        "expirationDate": "2026-11-13",
         "calls": [
             {"contractSymbol": "C1", "strike": 100.0},
             {"contractSymbol": "C2", "strike": 105.0}
@@ -35,9 +35,9 @@ fn option_chain_nests_calls_and_puts() {
 #[test]
 fn option_epochs_are_typed() {
     let chain: OptionChain = serde_json::from_value(json!({
-        "expirationDate": 1794528000,
+        "expirationDate": "2026-11-13",
         "calls": [{
-            "contractSymbol": "C1", "strike": 100.0, "expiration": 1794528000,
+            "contractSymbol": "C1", "strike": 100.0, "expiration": "2026-11-13",
             "lastTradeDate": 1794603601
         }],
         "puts": []
@@ -70,8 +70,8 @@ fn option_epochs_are_typed() {
 #[test]
 fn unknown_expirations_are_null() {
     let chain: OptionChain = serde_json::from_value(json!({
-        "expirationDate": 0,
-        "calls": [{ "contractSymbol": "C1", "strike": 100.0, "expiration": 0 }],
+        "expirationDate": null,
+        "calls": [{ "contractSymbol": "C1", "strike": 100.0, "expiration": null }],
         "puts": []
     }))
     .unwrap();
