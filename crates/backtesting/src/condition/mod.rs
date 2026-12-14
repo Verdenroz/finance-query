@@ -31,6 +31,7 @@ pub use threshold::*;
 use finance_query_types::constants::Interval;
 use finance_query_types::indicators::Indicator;
 
+use super::error::Result;
 use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
 
@@ -137,6 +138,18 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// [`StrategyContext::extremes`]: crate::StrategyContext::extremes
     fn tracks_position_extremes(&self) -> bool {
         false
+    }
+
+    /// Check this condition's parameters before a run.
+    ///
+    /// The engine calls this once, before the first bar, for every condition
+    /// in a [`StrategyBuilder`](crate::StrategyBuilder) strategy. Defaults to
+    /// accepting any parameters.
+    ///
+    /// # Errors
+    /// An invalid parameter stops the run and is returned from the engine.
+    fn validate(&self) -> Result<()> {
+        Ok(())
     }
 
     /// Get a human-readable description of this condition.
