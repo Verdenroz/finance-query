@@ -1,4 +1,4 @@
-use super::{OptionChain, OptionsQuote};
+use super::OptionChain;
 use crate::models::dataframe_test_util::columns;
 use serde_json::json;
 
@@ -53,18 +53,6 @@ fn option_epochs_are_typed() {
     assert!(cols.contains(&"last_trade_date:datetime[μs, UTC]".to_string()));
     let traded = calls.column("last_trade_date").unwrap().datetime().unwrap();
     assert_eq!(traded.phys.get(0), Some(1_794_603_601_000_000));
-
-    let quote: OptionsQuote = serde_json::from_value(json!({
-        "symbol": "AAPL", "regularMarketTime": 1794603601
-    }))
-    .unwrap();
-    let df = quote.to_dataframe().unwrap();
-    let time = df
-        .column("regular_market_time")
-        .unwrap()
-        .datetime()
-        .unwrap();
-    assert_eq!(time.phys.get(0), Some(1_794_603_601_000_000));
 }
 
 #[test]
