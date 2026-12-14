@@ -2604,8 +2604,8 @@ type GqlPriceUpdate {
 	ask: Float
 	askSize: Float
 	priceHint: Int
-	vol24Hr: Float
-	volAllCurrencies: Float
+	volume24h: Float
+	volumeAllCurrencies: Float
 	fromCurrency: String
 	lastMarket: String
 	circulatingSupply: Float

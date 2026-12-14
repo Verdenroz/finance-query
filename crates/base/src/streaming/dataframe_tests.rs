@@ -104,8 +104,8 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
         "underlying_symbol",
         "open_interest",
         "expiration",
-        "vol_24hr",
-        "vol_all_currencies",
+        "volume_24h",
+        "volume_all_currencies",
         "from_currency",
         "last_market",
         "circulating_supply",
@@ -136,7 +136,7 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     assert_eq!(float("open_interest"), Some(12.0));
     assert_eq!(float("day_volume"), Some(5.0));
     assert_eq!(float("bid_size"), Some(3.0));
-    assert_eq!(df.column("vol_24hr").unwrap().null_count(), 1);
+    assert_eq!(df.column("volume_24h").unwrap().null_count(), 1);
 }
 
 #[test]
@@ -159,13 +159,13 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
-        vol_24hr: Some(0.0),
+        volume_24h: Some(0.0),
         market_cap: Some(5.0),
         ..Default::default()
     };
     let df = crypto.to_dataframe().unwrap();
     assert_eq!(
-        df.column("vol_24hr").unwrap().f64().unwrap().get(0),
+        df.column("volume_24h").unwrap().f64().unwrap().get(0),
         Some(0.0)
     );
     assert_eq!(df.column("market_cap").unwrap().null_count(), 0);

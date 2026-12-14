@@ -372,8 +372,8 @@ impl From<PricingData> for PriceUpdate {
             ask: non_zero(ask),
             ask_size: non_zero(data.ask_size as f64),
             price_hint: u8::try_from(data.price_hint).ok(),
-            vol_24hr: kept_on(data.vol_24hr, is_crypto),
-            vol_all_currencies: kept_on(data.vol_all_currencies, is_crypto),
+            volume_24h: kept_on(data.vol_24hr, is_crypto),
+            volume_all_currencies: kept_on(data.vol_all_currencies, is_crypto),
             from_currency: non_empty(data.from_currency),
             last_market: non_empty(data.last_market),
             circulating_supply: non_zero(data.circulating_supply),
@@ -533,8 +533,8 @@ mod tests {
             update.bid_size,
             update.ask,
             update.ask_size,
-            update.vol_24hr,
-            update.vol_all_currencies,
+            update.volume_24h,
+            update.volume_all_currencies,
             update.circulating_supply,
             update.market_cap,
         ] {
@@ -560,9 +560,9 @@ mod tests {
             })
         };
         let crypto = decode(QuoteTypeProto::Cryptocurrency as i32);
-        assert_eq!(crypto.vol_24hr, Some(0.0));
-        assert_eq!(crypto.vol_all_currencies, Some(0.0));
-        assert_eq!(decode(QuoteTypeProto::Equity as i32).vol_24hr, None);
+        assert_eq!(crypto.volume_24h, Some(0.0));
+        assert_eq!(crypto.volume_all_currencies, Some(0.0));
+        assert_eq!(decode(QuoteTypeProto::Equity as i32).volume_24h, None);
     }
 
     #[test]
@@ -641,8 +641,8 @@ mod tests {
             "bidSize",
             "ask",
             "askSize",
-            "vol24hr",
-            "volAllCurrencies",
+            "volume24h",
+            "volumeAllCurrencies",
             "circulatingSupply",
             "marketCap",
         ] {
