@@ -5,6 +5,10 @@
 /// Returns the loss that is exceeded only `(1 - confidence)` fraction of the time,
 /// expressed as a positive number (a loss).
 ///
+/// The tail holds the `k = ceil(n * (1 - confidence))` worst returns, at least
+/// one, and VaR is the loss of the `k`-th worst return, the lower empirical
+/// quantile. [`historical_cvar`](super::historical_cvar) averages the same tail.
+///
 /// # Arguments
 ///
 /// * `returns` - Daily log-returns or simple returns (as fractions, e.g. 0.02 = 2%)
@@ -24,12 +28,20 @@ pub fn historical_var(returns: &[f64], confidence: f64) -> Option<f64> {
 
 /// `historical_var` over an already-sorted slice.
 pub(crate) fn historical_var_sorted(sorted: &[f64], confidence: f64) -> Option<f64> {
-    if sorted.is_empty() {
+    let k = tail_len(sorted.len(), confidence)?;
+    Some(-sorted[k - 1])
+}
+
+/// Number of worst returns in the `confidence` tail of `n` returns, `None`
+/// when `n` is 0.
+pub(crate) fn tail_len(n: usize, confidence: f64) -> Option<usize> {
+    if n == 0 {
         return None;
     }
-    let idx = ((1.0 - confidence) * sorted.len() as f64) as usize;
-    let idx = idx.min(sorted.len() - 1);
-    Some(-sorted[idx])
+    // The epsilon absorbs float error in `1 - confidence`, so 100 returns at
+    // 0.95 give a tail of 5, not 6.
+    let k = (n as f64 * (1.0 - confidence) - 1e-9).ceil() as usize;
+    Some(k.clamp(1, n))
 }
 
 /// Compute parametric (variance-covariance) VaR assuming normally distributed returns.
@@ -159,6 +171,15 @@ mod tests {
         let returns = [-0.05_f64, 0.0, 0.05, 0.10, -0.10];
         let var = historical_var(&returns, 0.95).unwrap();
         assert!((var - 0.10).abs() < 1e-9, "got {var}");
+    }
+
+    #[test]
+    fn historical_var_is_the_kth_worst_loss() {
+        let returns: Vec<f64> = (1..=100).map(|i| -(i as f64) / 1000.0).collect();
+        for (c, expected) in [(0.90, 0.091), (0.95, 0.096), (0.99, 0.100)] {
+            let var = historical_var(&returns, c).unwrap();
+            assert!((var - expected).abs() < 1e-12, "c = {c}: {var}");
+        }
     }
 
     #[test]

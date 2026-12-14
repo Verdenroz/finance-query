@@ -4,9 +4,12 @@
 //! conservative tail-risk measure than VaR, which only reports the
 //! threshold loss itself rather than the average loss beyond it.
 
-use super::var::{is_confidence, normal_quantile};
+use super::var::{is_confidence, normal_quantile, tail_len};
 
 /// Compute historical CVaR (Expected Shortfall) at the given confidence level.
+///
+/// The mean loss of the `k = ceil(n * (1 - confidence))` worst returns, at
+/// least one, the same tail whose boundary is [`historical_var`](super::historical_var).
 ///
 /// # Arguments
 ///
@@ -25,15 +28,8 @@ pub fn historical_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
 
 /// `historical_cvar` over an already-sorted slice.
 pub(crate) fn historical_cvar_sorted(sorted: &[f64], confidence: f64) -> Option<f64> {
-    if sorted.is_empty() {
-        return None;
-    }
-    let n = sorted.len();
-    let idx = (((1.0 - confidence) * n as f64) as usize).min(n - 1);
-    // Average of the tail up to and including the VaR threshold index.
-    let tail = &sorted[..=idx];
-    let mean_tail = tail.iter().sum::<f64>() / tail.len() as f64;
-    Some(-mean_tail)
+    let k = tail_len(sorted.len(), confidence)?;
+    Some(-sorted[..k].iter().sum::<f64>() / k as f64)
 }
 
 /// Compute parametric CVaR assuming normally distributed returns.
@@ -80,6 +76,15 @@ mod tests {
         let returns = [-0.05_f64, 0.0, 0.05, 0.10, -0.10];
         let cvar = historical_cvar(&returns, 0.95).unwrap();
         assert!((cvar - 0.10).abs() < 1e-9, "got {cvar}");
+    }
+
+    #[test]
+    fn historical_cvar_averages_exactly_the_tail() {
+        let returns: Vec<f64> = (1..=100).map(|i| -(i as f64) / 1000.0).collect();
+        for (c, expected) in [(0.90, 0.0955), (0.95, 0.098), (0.99, 0.100)] {
+            let cvar = historical_cvar(&returns, c).unwrap();
+            assert!((cvar - expected).abs() < 1e-12, "c = {c}: {cvar}");
+        }
     }
 
     #[test]
