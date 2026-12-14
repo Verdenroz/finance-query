@@ -1129,21 +1129,26 @@ impl Quote<Both> {
 
     /// Returns the most relevant current price based on market state
     ///
-    /// Returns post-market price if in post-market, pre-market price if in pre-market,
-    /// otherwise regular market price.
+    /// Returns the post-market price in post-market and the pre-market price in pre-market.
+    /// Between sessions (`PostPost`, `PrePre`) it returns whichever of the two was quoted
+    /// later. Falls back to the regular market price when that price is missing.
     pub fn live_price(&self) -> Option<f64> {
-        if self.market_state == Some(MarketState::Post) {
-            self.post_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else if self.market_state == Some(MarketState::Pre) {
-            self.pre_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else {
-            self.regular_market_price.as_ref()?.raw
+        let regular = || self.regular_market_price.as_ref()?.raw;
+        let post = || self.post_market_price.as_ref()?.raw;
+        let pre = || self.pre_market_price.as_ref()?.raw;
+        match &self.market_state {
+            Some(MarketState::Post) => post().or_else(regular),
+            Some(MarketState::Pre) => pre().or_else(regular),
+            Some(MarketState::PostPost | MarketState::PrePre) => {
+                let post = post().map(|price| (self.post_market_time, price));
+                let pre = pre().map(|price| (self.pre_market_time, price));
+                post.into_iter()
+                    .chain(pre)
+                    .max_by_key(|(time, _)| *time)
+                    .map(|(_, price)| price)
+                    .or_else(regular)
+            }
+            _ => regular(),
         }
     }
 
@@ -1174,5 +1179,23 @@ impl Quote<Both> {
     /// Returns whether this is in post-market trading
     pub fn is_post_market(&self) -> bool {
         self.market_state == Some(MarketState::Post)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_price_after_post_market_uses_the_post_price() {
+        let quote: Quote = serde_json::from_value(serde_json::json!({
+            "symbol": "AAPL",
+            "marketState": "POSTPOST",
+            "regularMarketPrice": {"raw": 100.0},
+            "postMarketPrice": {"raw": 101.0},
+            "postMarketTime": 200
+        }))
+        .unwrap();
+        assert_eq!(quote.live_price(), Some(101.0));
     }
 }
