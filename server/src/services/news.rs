@@ -24,7 +24,13 @@ pub async fn get_news(
             || async move {
                 let builder = Ticker::builder(&symbol);
                 let builder = match &lang {
-                    Some(lang) => builder.lang(lang),
+                    Some(lang) => {
+                        let builder = builder.lang(lang);
+                        #[cfg(feature = "translation")]
+                        let builder =
+                            builder.translate_to(finance_query::translation::Lang::parse(lang)?);
+                        builder
+                    }
                     None => builder,
                 };
                 let ticker = builder.build().await?;

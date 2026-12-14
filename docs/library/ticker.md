@@ -68,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Builder methods:
 
 - `.region(Region)` - Set region (also sets lang and region_code)
-- `.lang(String)` - Set language code (e.g., "en-US", "de-DE", "zh-TW")
+- `.lang(String)` - Set the language code sent to the provider (e.g., "en-US", "de-DE", "zh-TW"); never translates text
 - `.region_code(String)` - Set region code (e.g., "US", "JP")
 - `.timeout(Duration)` - Set HTTP request timeout
 - `.proxy(String)` - Set proxy URL
@@ -76,6 +76,7 @@ Builder methods:
 - `.cache(Duration)` - Set how long a cached response is reused (default: 60 seconds)
 - `.cache_forever()` - Cache for the handle's lifetime
 - `.no_cache()` - Disable caching, so every call fetches fresh data
+- `.translate_to(Lang)` - Translate quote and news text fields into `Lang` (`translation` feature; see [Translations](translation.md))
 
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.

@@ -91,8 +91,8 @@ impl Providers {
     ///
     /// The language configured via [`ProvidersBuilder::lang`] or
     /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). With the `translation` feature, a non-English
-    /// language translates text fields automatically.
+    /// the returned builder). It is a provider request hint only; translation
+    /// is requested per handle with `.translate_to()`.
     pub fn ticker(&self, symbol: impl Into<String>) -> crate::TickerBuilder {
         crate::Ticker::builder(symbol)
             .lang(self.lang.clone())
@@ -133,8 +133,8 @@ impl Providers {
     ///
     /// The language configured via [`ProvidersBuilder::lang`] or
     /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). With the `translation` feature, a non-English
-    /// language translates text fields automatically.
+    /// the returned builder). It is a provider request hint only; translation
+    /// is requested per handle with `.translate_to()`.
     pub fn tickers<S, I>(&self, symbols: I) -> crate::TickersBuilder
     where
         S: Into<String>,
@@ -482,8 +482,8 @@ impl ProvidersBuilder {
     /// Set the language code (e.g., "en-US", "ja-JP").
     ///
     /// Inherited by every `Ticker`/`Tickers` handle created from the built
-    /// [`Providers`]. With the `translation` feature, a non-English language
-    /// translates text fields on those handles automatically.
+    /// [`Providers`]. This is a provider request hint only: it never
+    /// translates response text.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
@@ -620,8 +620,6 @@ impl ProvidersBuilder {
                 ));
             }
         }
-        #[cfg(feature = "translation")]
-        crate::translation::Lang::parse(&self.config.lang)?;
         for adapter in &self.adapters {
             let id = adapter.id();
             // `from_id_str` resolves interned custom ids too, so ask the

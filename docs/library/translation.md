@@ -10,7 +10,7 @@
     Add `translation-offline` for the fully local machine-translation backend
     (compiles CTranslate2 from source, which requires `cmake` and a C++ toolchain).
 
-Yahoo Finance returns natural-language fields (company summaries, sector names, news titles) in English regardless of the `lang`/`region` request parameters. The `translation` module post-processes responses so the existing `.lang()` builder setting localizes text.
+Yahoo Finance returns natural-language fields (company summaries, sector names, news titles) in English regardless of the `lang`/`region` request parameters. The `translation` module post-processes responses into a target language you request explicitly with `.translate_to()` on the `Ticker` and `Tickers` builders. Enabling the feature alone translates nothing, and `.lang()` stays a provider request hint.
 
 Only human-readable fields are translated: names, sector/industry display strings, business summaries, news titles, officer titles, transcripts. Symbols, codes, URLs, and numbers are never touched.
 
@@ -25,14 +25,18 @@ Without any backend, free-form fields are left in English while dictionary terms
 
 ## Via Ticker
 
-Setting a non-English language on the builder translates text fields automatically:
+Request a target language on the builder with `.translate_to()`:
 
 ```rust no_run feature=translation
 use finance_query::Ticker;
+use finance_query::translation::Lang;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
+    let ticker = Ticker::builder("7203.T")
+        .translate_to(Lang::parse("ja")?)
+        .build()
+        .await?;
     let quote = ticker.quote::<finance_query::format::Raw>().await?;
     // quote.sector_display / long_business_summary are now Japanese.
     Ok(())
@@ -43,42 +47,44 @@ Batch tickers work the same way:
 
 ```rust no_run feature=translation
 use finance_query::Tickers;
+use finance_query::translation::Lang;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let tickers = Tickers::builder(["AAPL", "NVDA"]).lang("de").build().await?;
+    let tickers = Tickers::builder(["AAPL", "NVDA"])
+        .translate_to(Lang::parse("de")?)
+        .build()
+        .await?;
     let news = tickers.news().await?; // titles translated to German
     Ok(())
 }
 ```
 
+Quote and news accessors translate their text fields. When translation fails (for example, the backend returns an error), the accessor returns that error instead of untranslated text. An English target is a no-op.
+
 ## Via Providers
 
-Multi-provider setups configure the language once on `ProvidersBuilder`. Every
-`Ticker`/`Tickers` handle created from it inherits the language (and translates
-automatically when it is non-English):
+Handles created from `Providers` take `.translate_to()` the same way. The language set on `ProvidersBuilder` with `.lang()` or `.region()` is inherited as the provider request hint and does not translate:
 
 ```rust no_run feature=translation
+use finance_query::translation::Lang;
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
         .route(Capability::QUOTE, [Provider::Yahoo])
-        .lang("ja")
         .build().await?;
 
-    let ticker = providers.ticker("7203.T").build().await?;
+    let ticker = providers
+        .ticker("7203.T")
+        .translate_to(Lang::parse("ja")?)
+        .build()
+        .await?;
     let quote = ticker.quote::<finance_query::format::Raw>().await?; // Japanese
-
-    // Override per handle if needed:
-    let en = providers.ticker("AAPL").lang("en-US").build().await?;
     Ok(())
 }
 ```
-
-`.region()` on `ProvidersBuilder` also sets the language (e.g. `Region::Japan`
-sets `ja-JP`).
 
 ## Standalone values
 
@@ -288,4 +294,4 @@ The other finance-query frontends use the same pipeline:
 
 - [Ticker API](ticker.md): Full Ticker method reference
 - [Batch Tickers](tickers.md): Multi-symbol operations
-- [Configuration](configuration.md): Builder knobs including `.lang()` and `.region()`
+- [Configuration](configuration.md): Builder knobs including `.lang()`, `.region()` and `.translate_to()`

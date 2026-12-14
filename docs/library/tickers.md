@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Method | Description |
 |--------|-------------|
 | `.region(Region)` | Set region (automatically sets lang + region code) |
-| `.lang(str)` | Set language code (e.g., `"en-US"`, `"ja-JP"`) |
+| `.lang(str)` | Set the language code sent to the provider (e.g., `"en-US"`, `"ja-JP"`); never translates text |
 | `.region_code(str)` | Set region code directly (e.g., `"US"`, `"JP"`) |
 | `.timeout(Duration)` | Set HTTP request timeout |
 | `.proxy(str)` | Set proxy URL |
@@ -66,6 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `.logo()` | Include company logo URLs in quote responses |
 | `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds); `.cache_forever()` keeps it for the handle's lifetime |
 | `.no_cache()` | Disable caching, so every call fetches fresh data |
+| `.translate_to(Lang)` | Translate quote and news text fields into `Lang` (`translation` feature) |
 
 <!-- /soothfast:bind -->
 

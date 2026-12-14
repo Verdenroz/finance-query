@@ -57,6 +57,8 @@ pub struct TickerBuilder {
     injected_providers: Option<Arc<ProviderSet>>,
     cache_mode: CacheMode,
     include_logo: bool,
+    #[cfg(feature = "translation")]
+    translate_to: Option<crate::translation::Lang>,
 }
 
 impl TickerBuilder {
@@ -68,6 +70,8 @@ impl TickerBuilder {
             injected_providers: None,
             cache_mode: CacheMode::default(),
             include_logo: false,
+            #[cfg(feature = "translation")]
+            translate_to: None,
         }
     }
     /// Set the region (automatically sets correct lang and region).
@@ -76,7 +80,10 @@ impl TickerBuilder {
         self.config.region = region.region().to_string();
         self
     }
-    /// Set the language code (e.g., "en-US", "ja-JP").
+    /// Set the language code sent to the provider (e.g., "en-US", "ja-JP").
+    ///
+    /// This is a request hint only: it never translates response text. See
+    /// [`translate_to`](Self::translate_to) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
@@ -139,14 +146,19 @@ impl TickerBuilder {
         self.include_logo = true;
         self
     }
+    /// Translate the human-readable text fields of quote and news responses
+    /// into `lang`.
+    ///
+    /// Nothing is translated unless this is called. A translation failure
+    /// fails the call that fetched the response.
+    #[cfg(feature = "translation")]
+    pub fn translate_to(mut self, lang: crate::translation::Lang) -> Self {
+        self.translate_to = Some(lang);
+        self
+    }
 
     /// Build the Ticker instance.
     pub async fn build(self) -> Result<Ticker> {
-        #[cfg(feature = "translation")]
-        let translate_lang = {
-            let lang = crate::translation::Lang::parse(&self.config.lang)?;
-            (!lang.is_english()).then_some(lang)
-        };
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -169,7 +181,7 @@ impl TickerBuilder {
             cache_mode: self.cache_mode,
             include_logo: self.include_logo,
             #[cfg(feature = "translation")]
-            translate_lang,
+            translate_lang: self.translate_to,
             quote_cache: Default::default(),
             quote_fetch: Arc::new(tokio::sync::Mutex::new(())),
             chart_cache: Default::default(),
@@ -276,7 +288,7 @@ impl Ticker {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// Translate a response value when a non-English language is configured
+    /// Translate a response value when a target language was requested
     /// (no-op otherwise).
     #[cfg(feature = "translation")]
     pub(crate) async fn translate_response<T: crate::translation::Translatable>(
@@ -1457,5 +1469,40 @@ mod tests {
             .await
             .unwrap();
         assert!(client_of(&ticker.providers).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn lang_is_not_validated_at_build() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("!")
+            .build()
+            .await;
+        assert!(ticker.is_ok());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn lang_alone_does_not_translate() {
+        let ticker = Ticker::builder("7203.T")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("ja-JP")
+            .build()
+            .await
+            .unwrap();
+        assert!(ticker.translate_lang.is_none());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn translate_to_sets_the_target_language() {
+        let ja = crate::translation::Lang::parse("ja").unwrap();
+        let ticker = Ticker::builder("7203.T")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .translate_to(ja.clone())
+            .build()
+            .await
+            .unwrap();
+        assert_eq!(ticker.translate_lang, Some(ja));
     }
 }

@@ -129,6 +129,8 @@ pub struct TickersBuilder {
     max_concurrency: usize,
     cache_mode: CacheMode,
     include_logo: bool,
+    #[cfg(feature = "translation")]
+    translate_to: Option<crate::translation::Lang>,
 }
 
 impl TickersBuilder {
@@ -152,6 +154,8 @@ impl TickersBuilder {
             max_concurrency: DEFAULT_MAX_CONCURRENCY,
             cache_mode: CacheMode::default(),
             include_logo: false,
+            #[cfg(feature = "translation")]
+            translate_to: None,
         }
     }
 
@@ -162,7 +166,10 @@ impl TickersBuilder {
         self
     }
 
-    /// Set the language code (e.g., "en-US", "ja-JP", "de-DE")
+    /// Set the language code sent to the provider (e.g., "en-US", "ja-JP", "de-DE").
+    ///
+    /// This is a request hint only: it never translates response text. See
+    /// [`translate_to`](Self::translate_to) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
@@ -248,6 +255,17 @@ impl TickersBuilder {
         self
     }
 
+    /// Translate the human-readable text fields of quote and news responses
+    /// into `lang`.
+    ///
+    /// Nothing is translated unless this is called. A translation failure
+    /// fails the call that fetched the response.
+    #[cfg(feature = "translation")]
+    pub fn translate_to(mut self, lang: crate::translation::Lang) -> Self {
+        self.translate_to = Some(lang);
+        self
+    }
+
     /// Pre-inject a shared provider set (used by `Providers::tickers`).
     ///
     /// Not part of the stable API, no semver guarantees.
@@ -269,11 +287,6 @@ impl TickersBuilder {
 
     /// Build the Tickers instance
     pub async fn build(self) -> Result<Tickers> {
-        #[cfg(feature = "translation")]
-        let translate_lang = {
-            let lang = crate::translation::Lang::parse(&self.config.lang)?;
-            (!lang.is_english()).then_some(lang)
-        };
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -298,7 +311,7 @@ impl TickersBuilder {
             cache_mode: self.cache_mode,
             include_logo: self.include_logo,
             #[cfg(feature = "translation")]
-            translate_lang,
+            translate_lang: self.translate_to,
             quote_cache: Default::default(),
             chart_cache: Default::default(),
             events_cache: Default::default(),
@@ -468,7 +481,7 @@ impl Tickers {
         CacheEntry::is_fresh_entry(entry, self.cache_mode)
     }
 
-    /// Translate a response value when a non-English language is configured
+    /// Translate a response value when a target language was requested
     /// (no-op otherwise).
     #[cfg(feature = "translation")]
     pub(crate) async fn translate_response<T: crate::translation::Translatable>(
@@ -665,5 +678,46 @@ mod tests {
             .unwrap();
 
         assert_eq!(tickers.symbols(), ["A", "B"]);
+    }
+
+    #[tokio::test]
+    async fn lang_is_not_validated_at_build() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("!")
+            .build()
+            .await;
+        assert!(tickers.is_ok());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn lang_alone_does_not_translate() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["7203.T"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("ja-JP")
+            .build()
+            .await
+            .unwrap();
+        assert!(tickers.translate_lang.is_none());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn translate_to_sets_the_target_language() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let ja = crate::translation::Lang::parse("ja").unwrap();
+        let tickers = Tickers::builder(["7203.T"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .translate_to(ja.clone())
+            .build()
+            .await
+            .unwrap();
+        assert_eq!(tickers.translate_lang, Some(ja));
     }
 }
