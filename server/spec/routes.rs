@@ -291,7 +291,7 @@ fn route_analysis_get_earnings_surprises() {}
     method = "GET",
     path = "/v2/earnings-transcript/{symbol}",
     params = "EarningsTranscriptV2Query",
-    response = "GqlEarningsTranscript"
+    response = "EarningsTranscriptResponse"
 )]
 fn route_analysis_get_earnings_transcript() {}
 
@@ -1192,7 +1192,7 @@ fn route_events_get_splits() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}",
     params = "EarningsTranscriptQuery",
-    response = "GqlEarningsTranscript"
+    response = "EarningsTranscriptResponse"
 )]
 fn route_transcripts_get_transcript() {}
 
@@ -1207,7 +1207,7 @@ fn route_transcripts_get_transcript() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}/all",
     params = "EarningsTranscriptsQuery",
-    response = "[GqlEarningsTranscript]"
+    response = "[EarningsTranscriptResponse]"
 )]
 fn route_transcripts_get_transcripts() {}
 
@@ -1226,8 +1226,8 @@ fn route_market_get_trending() {}
 
 // -- AsyncAPI (server/asyncapi.yaml) --------------------------------------
 // Each websocket handler is bidirectional (one Rust fn implements both
-// directions of its channel). The two directions get separate marker fns —
-// not stacked attrs on one — because Rust merges stacked `///` comments
+// directions of its channel). The two directions get separate marker fns,
+// not stacked attrs on one, because Rust merges stacked `///` comments
 // into a single doc string for the item, so a shared fn can't carry two
 // distinct summaries.
 
@@ -1287,7 +1287,7 @@ fn route_feeds_stream_ws_feeds_stream_handler_send() {}
 // per-ticker sub-fields (reached via `ticker(symbol: ...) { ... }`,
 // TickerCoreQuery/TickerEventsQuery/TickerHoldersQuery/TickerAnalysisQuery
 // in graphql/query/ticker_*.rs) and the 4 nested pagination resolvers in
-// graphql/types/holders.rs are outside this — a real GraphQL schema-graph
+// graphql/types/holders.rs are outside this: a real GraphQL schema-graph
 // walk would be needed to cover those; not attempted here.
 
 /// Implements `graphql::query::root_backtest::backtest` (field `backtest`).

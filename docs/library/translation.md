@@ -196,9 +196,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The offline backend covers ~48 languages: the major world languages with a
 published opus-mt package (Simplified and Traditional Chinese are distinct
-packages). This is narrower than a single massively multilingual model, but
-per-language bilingual models are an order of magnitude smaller
-and give far tighter cross-language latency parity than one shared decoder.
+packages). A single multilingual model would cover more languages, but the
+per-language bilingual models are an order of magnitude smaller, and their
+latency varies less from language to language than one shared decoder's.
 
 A target language with no package does not fail the
 response: free-form text stays English while the built-in dictionary tier still
@@ -225,7 +225,7 @@ Two characteristics come from the model set and cannot be tuned away:
   CTranslate2 for the same model, a property of the vendored native build's GEMM
   backend rather than this crate.
 
-Earnings transcripts are the deliberate exception: a full call transcript is
+Earnings transcripts take much longer: a full call transcript is
 hundreds of kilobytes of prose and takes tens of seconds to translate, and the
 `/transcripts/{symbol}/all` server endpoint translates every transcript it
 returns. The server caches translated transcripts for 7 days (transcripts are

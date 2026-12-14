@@ -46,7 +46,7 @@
 //! let signals = chart.patterns();
 //! for (i, signal) in signals.iter().enumerate() {
 //!     if let Some(p) = signal {
-//!         println!("Bar {i}: {p:?} — {:?}", p.sentiment());
+//!         println!("Bar {i}: {p:?} ({:?})", p.sentiment());
 //!     }
 //! }
 //!

@@ -188,14 +188,14 @@ MSFT Price: $393.82
 
 `BatchQuotesResponse` contains:
 
-- `quotes`: `SymbolMap<Quote>` - Successfully fetched quotes grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `quotes` (`SymbolMap<Quote>`): Successfully fetched quotes grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 Every batch response uses `finance_query::SymbolMap`, an insertion-ordered map ordered like the symbols passed to `Tickers`, with repeated symbols keeping their first position. The REST server serializes these maps as JSON objects, which are unordered; GraphQL batch fields return lists in input order.
 
 ## Batch charts
 
-Fetch historical data for all symbols concurrently. Yahoo Finance doesn't support batch chart requests, so `Tickers` fetches each symbol's chart concurrently.
+Fetch historical data for all symbols. Yahoo Finance doesn't support batch chart requests, so `Tickers` fetches each symbol's chart concurrently.
 
 ```rust capture-output
 use finance_query::{Interval, Tickers, TimeRange};
@@ -236,8 +236,8 @@ AAPL: 20 candles
 
 `BatchChartsResponse` contains:
 
-- `charts`: `SymbolMap<Chart>` - Successfully fetched charts grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `charts` (`SymbolMap<Chart>`): Successfully fetched charts grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Spark data
 
@@ -317,8 +317,8 @@ Each `Spark` contains:
 
 `BatchSparksResponse` contains:
 
-- `sparks`: `SymbolMap<Spark>` - Successfully fetched sparks grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `sparks` (`SymbolMap<Spark>`): Successfully fetched sparks grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch dividends
 
@@ -367,8 +367,8 @@ MSFT: 4 dividends
 
 `BatchDividendsResponse` contains:
 
-- `dividends`: `SymbolMap<Vec<Dividend>>` - Dividend history grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `dividends` (`SymbolMap<Vec<Dividend>>`): Dividend history grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch splits
 
@@ -408,8 +408,8 @@ NVDA: 2 splits
 
 `BatchSplitsResponse` contains:
 
-- `splits`: `SymbolMap<Vec<Split>>` - Split history grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `splits` (`SymbolMap<Vec<Split>>`): Split history grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch capital gains
 
@@ -447,8 +447,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `BatchCapitalGainsResponse` contains:
 
-- `capital_gains`: `SymbolMap<Vec<CapitalGain>>` - Capital gains grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `capital_gains` (`SymbolMap<Vec<CapitalGain>>`): Capital gains grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch financials
 
@@ -503,16 +503,16 @@ MSFT: 30 metrics
 
 ### Statement types
 
-- `StatementType::Income` - Income statements (revenue, expenses, net income)
-- `StatementType::Balance` - Balance sheets (assets, liabilities, equity)
-- `StatementType::CashFlow` - Cash flow statements (operating, investing, financing)
+- `StatementType::Income`: Income statements (revenue, expenses, net income)
+- `StatementType::Balance`: Balance sheets (assets, liabilities, equity)
+- `StatementType::CashFlow`: Cash flow statements (operating, investing, financing)
 
 ### Response structure
 
 `BatchFinancialsResponse` contains:
 
-- `financials`: `SymbolMap<FinancialStatement>` - Financial statements grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `financials` (`SymbolMap<FinancialStatement>`): Financial statements grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch news
 
@@ -568,8 +568,8 @@ AAPL: 20 news articles
 
 `BatchNewsResponse` contains:
 
-- `news`: `SymbolMap<Vec<News>>` - News articles grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `news` (`SymbolMap<Vec<News>>`): News articles grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch recommendations
 
@@ -615,8 +615,8 @@ AAPL: 5 recommendations
 
 `BatchRecommendationsResponse` contains:
 
-- `recommendations`: `SymbolMap<Recommendation>` - Recommendations grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `recommendations` (`SymbolMap<Recommendation>`): Recommendations grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch options
 
@@ -668,8 +668,8 @@ AAPL: 23 expirations
 
 `BatchOptionsResponse` contains:
 
-- `options`: `SymbolMap<Options>` - Options chains grouped by symbol, in input order. Each `Options` serializes as `underlyingSymbol`, `expirationDates`, `strikes` and `chains`
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `options` (`SymbolMap<Options>`): Options chains grouped by symbol, in input order. Each `Options` serializes as `underlyingSymbol`, `expirationDates`, `strikes` and `chains`
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Batch indicators
 
@@ -730,8 +730,8 @@ MSFT Indicators:
 
 `BatchIndicatorsResponse` contains:
 
-- `indicators`: `SymbolMap<IndicatorsSummary>` - Indicators grouped by symbol, in input order
-- `errors`: `SymbolMap<SymbolError>` - Error messages grouped by symbol, in input order
+- `indicators` (`SymbolMap<IndicatorsSummary>`): Indicators grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 ## Event calendar
 
@@ -968,7 +968,7 @@ response1=2 response2=2 response3=2
 
 ## Next steps
 
-- [Ticker API](ticker.md) - Detailed operations for single symbols (financials, options, news)
-- [Backtesting](backtesting.md) - Portfolio backtesting across multiple symbols with `Tickers::backtest()`
-- [DataFrame Support](dataframe.md) - Convert batch responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Customize regional settings and network options
+- [Ticker API](ticker.md): Detailed operations for single symbols (financials, options, news)
+- [Backtesting](backtesting.md): Portfolio backtesting across multiple symbols with `Tickers::backtest()`
+- [DataFrame Support](dataframe.md): Convert batch responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Customize regional settings and network options

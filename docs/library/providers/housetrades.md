@@ -1,4 +1,4 @@
-# House PTR (Congressional Trades)
+# House PTR (congressional trades)
 
 !!! info "Feature flag required"
     ```toml

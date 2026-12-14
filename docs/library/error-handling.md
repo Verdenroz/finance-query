@@ -86,7 +86,7 @@ fn is_connect_failure(error: &FinanceError) -> bool {
 
 ## Retry logic
 
-Use `is_retriable()` and `retry_after()` to implement exponential backoff:
+Use `is_retriable()` and `retry_after()` to decide whether and when to retry:
 
 ```rust capture-output
 use finance_query::FinanceError;

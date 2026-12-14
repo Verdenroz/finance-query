@@ -1,4 +1,4 @@
-# Senate PTR (Congressional Trades)
+# Senate PTR (congressional trades)
 
 !!! info "Feature flag required"
     ```toml

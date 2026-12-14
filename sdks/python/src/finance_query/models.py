@@ -58,6 +58,20 @@ class CustomScreenerRequest:
 
 
 @dataclasses.dataclass(frozen=True)
+class EarningsTranscriptResponse:
+    """Body of the REST transcript routes: one earnings call as whole-call text.
+REST omits the per-paragraph speaker list that GraphQL and MCP page through."""
+
+    text: str
+    date: str | None = None
+    quarter: str | None = None
+    symbol: str | None = None
+    title: str | None = None
+    url: str | None = None
+    year: int | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlAroonData:
     down: float | None = None
     up: float | None = None
@@ -652,21 +666,6 @@ class GqlEarningsSurprise:
 @dataclasses.dataclass(frozen=True)
 class GqlEarningsSurpriseHistory:
     surprises: list[GqlEarningsSurprise]
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlEarningsTranscript:
-    """A call transcript. `paragraphs` is a paginated connection because a full
-call's `text` can be tens of thousands of tokens."""
-
-    paragraphs: Page_GqlTranscriptParagraph
-    text: str
-    date: str | None = None
-    quarter: str | None = None
-    symbol: str | None = None
-    title: str | None = None
-    url: str | None = None
-    year: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3259,16 +3258,6 @@ class GqlTradeSignal:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlTranscriptParagraph:
-    end: float
-    start: float
-    text: str
-    company: str | None = None
-    role: str | None = None
-    speaker: str | None = None
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlTreasuryAuction:
     """One US Treasury securities auction. Rows exist from announcement onwards,
 so an auction that has not been held yet carries its terms with every
@@ -3623,17 +3612,6 @@ class Page_GqlSymbolOptions:
 class Page_GqlTrade:
     edges: list[dict[str, typing.Any]]
     nodes: list[GqlTrade]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlTranscriptParagraph:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlTranscriptParagraph]
     page_info: dict[str, typing.Any]
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
