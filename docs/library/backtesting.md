@@ -327,8 +327,8 @@ let config = BacktestConfig::builder()
 ### Margin and leverage
 
 `max_leverage` raises the ceiling on gross exposure from the default `1.0` (a cash
-account) to a multiple of equity. The shortfall is a margin loan, and it is not
-free: `margin_interest_rate` accrues on the debit cash balance and
+account) to a multiple of equity. The shortfall is a margin loan with its own
+costs: `margin_interest_rate` accrues on the debit cash balance and
 `short_borrow_rate` accrues on the value of borrowed shares, both prorated by
 `bars_per_year`. With both left at `0.0`, every leveraged result is overstated.
 
@@ -1423,50 +1423,50 @@ Volume:
 
 Comparisons:
 
-- `above(other)` - Value above a threshold or another reference
-- `below(other)` - Value below a threshold or another reference
-- `crosses_above(other)` - Crosses from below to above a threshold or reference
-- `crosses_below(other)` - Crosses from above to below a threshold or reference
-- `between(lower, upper)` - Value between two thresholds, both included
-- `equals(value, tolerance)` - Value within `tolerance` of `value`
+- `above(other)`: Value above a threshold or another reference
+- `below(other)`: Value below a threshold or another reference
+- `crosses_above(other)`: Crosses from below to above a threshold or reference
+- `crosses_below(other)`: Crosses from above to below a threshold or reference
+- `between(lower, upper)`: Value between two thresholds, both included
+- `equals(value, tolerance)`: Value within `tolerance` of `value`
 
 Composites:
 
-- `and(condition)` - Both conditions must be true
-- `or(condition)` - Either condition must be true
-- `not()` - Negate condition
+- `and(condition)`: Both conditions must be true
+- `or(condition)`: Either condition must be true
+- `not()`: Negate condition
 
 Position management:
 
-- `stop_loss(rate)` - Exit when the loss reaches `rate`, a fraction of the entry price (`0.05` is 5%)
-- `take_profit(rate)` - Exit when the profit reaches `rate`, a fraction (`0.10` is 10%)
-- `trailing_stop(rate)` - Exit if price retraces by `rate`, a fraction of its peak (`0.03` is 3%)
-- `trailing_take_profit(rate)` - Exit if profit retraces by `rate`, a fraction
+- `stop_loss(rate)`: Exit when the loss reaches `rate`, a fraction of the entry price (`0.05` is 5%)
+- `take_profit(rate)`: Exit when the profit reaches `rate`, a fraction (`0.10` is 10%)
+- `trailing_stop(rate)`: Exit if price retraces by `rate`, a fraction of its peak (`0.03` is 3%)
+- `trailing_take_profit(rate)`: Exit if profit retraces by `rate`, a fraction
 
 Position state:
 
-- `has_position()` - Currently holding position
-- `no_position()` - Not holding position
-- `is_long()` - Currently long
-- `is_short()` - Currently short
-- `in_profit()` - Position is profitable
-- `in_loss()` - Position is in loss
+- `has_position()`: Currently holding position
+- `no_position()`: Not holding position
+- `is_long()`: Currently long
+- `is_short()`: Currently short
+- `in_profit()`: Position is profitable
+- `in_loss()`: Position is in loss
 
 ## Reference signals
 
 Access price and indicator values in conditions:
 
-- `price()` / `close()` - Close price
-- `open()` - Open price
-- `high()` - High price
-- `low()` - Low price
-- `volume()` - Volume
-- `relative_volume(period)` - Volume relative to its trailing average
-- `typical_price()`, `median_price()` - Derived bar prices
-- `price_change_rate()`, `gap_rate()`, `candle_range()`, `candle_body()` - Bar shape
-- `is_bullish()`, `is_bearish()` - Bar direction
-- `custom(name, closure)`, `indicator(CustomIndicator)` - Your own series, see [Custom indicators](#custom-indicators)
-- `constant(value)` - A fixed value
+- `price()` / `close()`: Close price
+- `open()`: Open price
+- `high()`: High price
+- `low()`: Low price
+- `volume()`: Volume
+- `relative_volume(period)`: Volume relative to its trailing average
+- `typical_price()`, `median_price()`: Derived bar prices
+- `price_change_rate()`, `gap_rate()`, `candle_range()`, `candle_body()`: Bar shape
+- `is_bullish()`, `is_bearish()`: Bar direction
+- `custom(name, closure)`, `indicator(CustomIndicator)`: Your own series, see [Custom indicators](#custom-indicators)
+- `constant(value)`: A fixed value
 
 ## Example: complete strategy
 
