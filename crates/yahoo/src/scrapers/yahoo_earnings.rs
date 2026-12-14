@@ -73,6 +73,7 @@ impl EarningsCall {
 /// to fetch full transcripts via the `earnings_transcript` endpoint.
 pub(crate) async fn scrape_earnings_calls(
     origin: Option<&str>,
+    timeout: std::time::Duration,
     symbol: &str,
 ) -> Result<Vec<EarningsCall>> {
     let symbol_upper = symbol.to_uppercase();
@@ -83,6 +84,7 @@ pub(crate) async fn scrape_earnings_calls(
 
     let mut builder = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(timeout)
         .http1_only();
     if origin.is_some() {
         builder = builder.redirect(reqwest::redirect::Policy::none());
@@ -178,6 +180,19 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn scrape_gives_up_on_a_stalled_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            scrape_earnings_calls(Some(&origin), std::time::Duration::from_millis(200), "AAPL"),
+        )
+        .await
+        .expect("request outlived the client timeout");
+        assert!(result.is_err());
+    }
 
     #[test]
     fn quote_page_url_encodes_the_symbol() {
@@ -336,7 +351,8 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_scrape_earnings_calls() {
-        let calls = scrape_earnings_calls(None, "AAPL").await;
+        let calls =
+            scrape_earnings_calls(None, finance_query_base::config::DEFAULT_TIMEOUT, "AAPL").await;
         assert!(calls.is_ok(), "Failed: {:?}", calls.err());
         let list = calls.unwrap();
         assert!(!list.is_empty());
