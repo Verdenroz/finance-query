@@ -291,7 +291,7 @@ fn route_analysis_get_earnings_surprises() {}
     method = "GET",
     path = "/v2/earnings-transcript/{symbol}",
     params = "EarningsTranscriptV2Query",
-    response = "GqlEarningsTranscript"
+    response = "EarningsTranscriptResponse"
 )]
 fn route_analysis_get_earnings_transcript() {}
 
@@ -1192,7 +1192,7 @@ fn route_events_get_splits() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}",
     params = "EarningsTranscriptQuery",
-    response = "GqlEarningsTranscript"
+    response = "EarningsTranscriptResponse"
 )]
 fn route_transcripts_get_transcript() {}
 
@@ -1207,7 +1207,7 @@ fn route_transcripts_get_transcript() {}
     method = "GET",
     path = "/v2/transcripts/{symbol}/all",
     params = "EarningsTranscriptsQuery",
-    response = "[GqlEarningsTranscript]"
+    response = "[EarningsTranscriptResponse]"
 )]
 fn route_transcripts_get_transcripts() {}
 
