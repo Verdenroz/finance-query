@@ -5,7 +5,57 @@ use super::fields::ScreenerField;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub(crate) const NUMERIC_OPERATORS: [&str; 6] = ["gt", "gte", "lt", "lte", "eq", "between"];
+/// An operator a filter leaf can apply, as listed by [`ScreenerFieldInfo`](super::ScreenerFieldInfo).
+///
+/// Serializes as its wire name, such as `"gt"` or `"anyOf"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum ScreenerOperator {
+    /// Strictly greater than.
+    Gt,
+    /// Greater than or equal to.
+    Gte,
+    /// Strictly less than.
+    Lt,
+    /// Less than or equal to.
+    Lte,
+    /// Equal to.
+    Eq,
+    /// Within an inclusive `[low, high]` range.
+    Between,
+    /// Equal to one categorical value.
+    Is,
+    /// Equal to any of several categorical values.
+    AnyOf,
+}
+
+impl ScreenerOperator {
+    pub(crate) const NUMERIC: [Self; 6] = [
+        Self::Gt,
+        Self::Gte,
+        Self::Lt,
+        Self::Lte,
+        Self::Eq,
+        Self::Between,
+    ];
+
+    pub(crate) const CATEGORICAL: [Self; 2] = [Self::Is, Self::AnyOf];
+
+    /// The wire operator name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Gt => "gt",
+            Self::Gte => "gte",
+            Self::Lt => "lt",
+            Self::Lte => "lte",
+            Self::Eq => "eq",
+            Self::Between => "between",
+            Self::Is => "is",
+            Self::AnyOf => "anyOf",
+        }
+    }
+}
 
 /// Comparison of a numeric field against a single value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -254,7 +304,10 @@ fn convert_numeric<F: ScreenerField>(
         };
     }
     let comparison = ScreenerComparison::from_name(op).ok_or_else(|| {
-        format!("operator {op:?} does not apply to numeric field {name:?}; use one of {NUMERIC_OPERATORS:?}")
+        format!(
+            "operator {op:?} does not apply to numeric field {name:?}; use one of {:?}",
+            ScreenerOperator::NUMERIC.map(ScreenerOperator::as_str)
+        )
     })?;
     Ok(ScreenerFilter::compare(
         field,

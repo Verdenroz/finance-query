@@ -272,6 +272,25 @@ fn field_info_lists_every_field() {
 }
 
 #[test]
+fn field_info_lists_operators_by_wire_name() {
+    let equity = serde_json::to_value(ScreenerFieldInfo::all(ScreenerQuoteType::Equity)).unwrap();
+    let operators = |name: &str| {
+        equity
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|info| info["name"] == name)
+            .unwrap()["operators"]
+            .clone()
+    };
+    assert_eq!(
+        operators("peRatio"),
+        json!(["gt", "gte", "lt", "lte", "eq", "between"])
+    );
+    assert_eq!(operators("sector"), json!(["is", "anyOf"]));
+}
+
+#[test]
 fn every_listed_categorical_value_parses() {
     for info in ScreenerFieldInfo::all(ScreenerQuoteType::Equity) {
         for value in &info.values {
