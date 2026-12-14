@@ -8,9 +8,9 @@
 use std::collections::HashMap;
 
 use super::object::Lexer;
-use super::{PdfError, Result};
+use super::{Budget, PdfError, Result};
 
-const MAX_RANGE_CODES: u64 = 1 << 17;
+pub(super) const MAX_CMAP_CODES: u64 = 1 << 17;
 
 #[derive(Debug, Default)]
 pub(super) struct CMap {
@@ -62,7 +62,7 @@ fn code_of(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0u32, |acc, b| (acc << 8) | u32::from(*b))
 }
 
-pub(super) fn parse(data: &[u8]) -> Result<CMap> {
+pub(super) fn parse(data: &[u8], budget: &Budget) -> Result<CMap> {
     let mut cmap = CMap::default();
     let mut range_codes = 0u64;
     if let Some(pos) = super::object::find(data, b"begincodespacerange") {
@@ -102,8 +102,10 @@ pub(super) fn parse(data: &[u8]) -> Result<CMap> {
                 continue;
             };
             let (lo, hi) = (code_of(lo), code_of(hi));
-            range_codes += u64::from(hi.saturating_sub(lo)) + 1;
-            if range_codes > MAX_RANGE_CODES {
+            let width = u64::from(hi.saturating_sub(lo)) + 1;
+            budget.spend_codes(width)?;
+            range_codes += width;
+            if range_codes > MAX_CMAP_CODES {
                 return Err(PdfError::TooLarge("ToUnicode CMap"));
             }
             match &dst {
@@ -146,12 +148,16 @@ fn shift_utf16(base: &[u8], delta: u16) -> String {
 mod tests {
     use super::*;
 
+    fn parse(data: &[u8]) -> Result<CMap> {
+        super::parse(data, &Budget::default())
+    }
+
     #[test]
     fn rejects_ranges_past_the_code_limit() {
-        assert_eq!(
-            parse(b"1 beginbfrange\n<00000000> <FFFFFFFF> <0041>\nendbfrange\n").unwrap_err(),
-            PdfError::TooLarge("ToUnicode CMap")
-        );
+        assert!(matches!(
+            parse(b"1 beginbfrange\n<00000000> <FFFFFFFF> <0041>\nendbfrange\n"),
+            Err(PdfError::TooLarge(_))
+        ));
         assert!(parse(b"1 beginbfrange\n<0000> <FFFF> <0041>\nendbfrange\n").is_ok());
     }
 

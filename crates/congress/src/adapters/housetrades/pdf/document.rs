@@ -1,12 +1,12 @@
 //! Whole-file view: object table, decryption key, and decoded streams.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::crypto::{md5, rc4};
 use super::object::{Dict, Object, RawObject, scan_objects, trailer};
-use super::{PdfError, Result};
+use super::{Budget, PdfError, Result};
 
-const MAX_STREAM_BYTES: u64 = 16 * 1024 * 1024;
+pub(super) const MAX_STREAM_BYTES: u64 = 16 * 1024 * 1024;
 
 const PAD: [u8; 32] = [
     0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
@@ -23,6 +23,7 @@ pub(super) struct Document {
     streams: HashMap<(u32, u16), (usize, usize)>,
     bytes: Vec<u8>,
     file_key: Option<Vec<u8>>,
+    pub(super) budget: Budget,
 }
 
 impl Document {
@@ -46,6 +47,7 @@ impl Document {
             streams,
             bytes,
             file_key,
+            budget: Budget::default(),
         })
     }
 
@@ -67,11 +69,15 @@ impl Document {
             Some(key) => rc4(&object_key(key, id.0, id.1), raw),
             None => raw.to_vec(),
         };
-        if filters(dict).contains(&"FlateDecode") {
-            inflate(&decrypted, MAX_STREAM_BYTES)
+        let decoded = if filters(dict).contains(&"FlateDecode") {
+            inflate(&decrypted, MAX_STREAM_BYTES)?
         } else {
-            Ok(Some(decrypted))
+            Some(decrypted)
+        };
+        if let Some(data) = &decoded {
+            self.budget.spend_bytes(data.len() as u64)?;
         }
+        Ok(decoded)
     }
 
     /// Content streams per page, in page order, with the page's resources.
@@ -105,7 +111,7 @@ impl Document {
             .and_then(|o| self.dict_of(o));
         let mut out = Vec::new();
         match root {
-            Some(node) => self.walk_pages(node, &mut out, 0),
+            Some(node) => self.walk_pages(node, &mut out, 0, &mut HashSet::new()),
             None => out.extend(
                 self.dicts
                     .values()
@@ -115,15 +121,24 @@ impl Document {
         out
     }
 
-    fn walk_pages<'a>(&'a self, node: &'a Dict, out: &mut Vec<&'a Dict>, depth: usize) {
+    fn walk_pages<'a>(
+        &'a self,
+        node: &'a Dict,
+        out: &mut Vec<&'a Dict>,
+        depth: usize,
+        visited: &mut HashSet<(u32, u16)>,
+    ) {
         if depth > 32 {
             return;
         }
         match node.get("Kids").and_then(Object::as_array) {
             Some(kids) => {
                 for kid in kids {
+                    if kid.as_ref_id().is_some_and(|id| !visited.insert(id)) {
+                        continue;
+                    }
                     if let Some(child) = self.dict_of(kid) {
-                        self.walk_pages(child, out, depth + 1);
+                        self.walk_pages(child, out, depth + 1, visited);
                     }
                 }
             }
@@ -269,6 +284,33 @@ mod tests {
         let src = b"%PDF-1.4\n3 0 obj\n<< /Length 4 >>\nstream\nBT\nET\nendstream\nendobj\ntrailer\n<< >>\n";
         let doc = Document::load(src.to_vec()).unwrap();
         assert_eq!(doc.stream((3, 0)).unwrap().unwrap(), b"BT\nET\n");
+    }
+
+    #[test]
+    fn a_page_tree_with_repeated_kids_terminates() {
+        let mut src =
+            String::from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        for n in 2..30 {
+            src.push_str(&format!(
+                "{n} 0 obj\n<< /Type /Pages /Kids [{next} 0 R {next} 0 R] >>\nendobj\n",
+                next = n + 1
+            ));
+        }
+        src.push_str("30 0 obj\n<< /Type /Page >>\nendobj\ntrailer\n<< >>\n");
+        let doc = Document::load(src.into_bytes()).unwrap();
+        assert_eq!(doc.page_contents().len(), 1);
+    }
+
+    #[test]
+    fn decoded_streams_share_one_document_budget() {
+        let src = b"%PDF-1.4\n3 0 obj\n<< >>\nstream\nBT\nET\nendstream\nendobj\ntrailer\n<< >>\n";
+        let mut doc = Document::load(src.to_vec()).unwrap();
+        doc.budget = Budget::new(10, 0);
+        assert!(doc.stream((3, 0)).is_ok());
+        assert_eq!(
+            doc.stream((3, 0)).unwrap_err(),
+            PdfError::TooLarge("decoded streams")
+        );
     }
 
     #[test]

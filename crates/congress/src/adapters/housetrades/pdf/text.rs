@@ -8,6 +8,7 @@
 //! table that beats inferring breaks from whitespace.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use super::Result;
 use super::document::Document;
@@ -62,7 +63,15 @@ impl TextState {
     }
 }
 
-fn fonts_for(doc: &Document, resources: Option<&Dict>) -> Result<HashMap<String, Font>> {
+type FontCache = HashMap<(u32, u16), Option<Rc<Font>>>;
+
+/// Fonts named in `resources`. A font object is loaded once per document, so
+/// many names or pages pointing at it decode its streams once.
+fn fonts_for(
+    doc: &Document,
+    cache: &mut FontCache,
+    resources: Option<&Dict>,
+) -> Result<HashMap<String, Rc<Font>>> {
     let mut out = HashMap::new();
     let Some(fonts) = resources
         .and_then(|r| r.get("Font"))
@@ -71,8 +80,19 @@ fn fonts_for(doc: &Document, resources: Option<&Dict>) -> Result<HashMap<String,
         return Ok(out);
     };
     for (name, value) in fonts.entries() {
-        if let Some(loaded) = font::load(doc, value)? {
-            out.insert(name.to_string(), loaded);
+        let loaded = match value.as_ref_id() {
+            Some(id) => match cache.get(&id) {
+                Some(cached) => cached.clone(),
+                None => {
+                    let font = font::load(doc, value)?.map(Rc::new);
+                    cache.insert(id, font.clone());
+                    font
+                }
+            },
+            None => font::load(doc, value)?.map(Rc::new),
+        };
+        if let Some(font) = loaded {
+            out.insert(name.to_string(), font);
         }
     }
     Ok(out)
@@ -80,6 +100,7 @@ fn fonts_for(doc: &Document, resources: Option<&Dict>) -> Result<HashMap<String,
 
 struct Ctx<'a> {
     doc: &'a Document,
+    fonts: FontCache,
     spans: Vec<Span>,
     depth: usize,
     forms: usize,
@@ -114,7 +135,7 @@ fn run_stream(
     if ctx.depth > MAX_FORM_DEPTH || ctx.forms > MAX_FORMS {
         return Ok(());
     }
-    let fonts = fonts_for(ctx.doc, resources)?;
+    let fonts = fonts_for(ctx.doc, &mut ctx.fonts, resources)?;
     let mut state = TextState::default();
     let mut current: Option<&Font> = None;
     let mut operands: Vec<Object> = Vec::new();
@@ -212,7 +233,7 @@ fn apply<'a>(
     operands: &[Object],
     state: &mut TextState,
     current: &mut Option<&'a Font>,
-    fonts: &'a HashMap<String, Font>,
+    fonts: &'a HashMap<String, Rc<Font>>,
     ctm: Matrix,
     ctx: &mut Ctx<'_>,
 ) {
@@ -230,7 +251,7 @@ fn apply<'a>(
         b"BT" => *state = TextState::default(),
         b"Tf" => {
             if let Some(name) = operands.first().and_then(Object::as_name) {
-                *current = fonts.get(name);
+                *current = fonts.get(name).map(|font| &**font);
             }
             if n >= 2 {
                 state.size = num(n - 1);
@@ -295,9 +316,11 @@ fn apply<'a>(
 /// same `y`, so bucketing across the whole file would interleave them.
 pub(super) fn extract_lines(doc: &Document) -> Result<Vec<String>> {
     let mut lines = Vec::new();
+    let mut fonts = FontCache::new();
     for page in doc.page_contents() {
         let mut ctx = Ctx {
             doc,
+            fonts,
             spans: Vec::new(),
             depth: 0,
             forms: 0,
@@ -308,6 +331,7 @@ pub(super) fn extract_lines(doc: &Document) -> Result<Vec<String>> {
             };
             run_stream(&mut ctx, page.resources, &data, Matrix::IDENTITY)?;
         }
+        fonts = ctx.fonts;
         lines.extend(group_lines(ctx.spans));
     }
     Ok(lines)

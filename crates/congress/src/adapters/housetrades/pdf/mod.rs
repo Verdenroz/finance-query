@@ -22,7 +22,49 @@ mod matrix;
 mod object;
 mod text;
 
+use std::cell::Cell;
+
 use document::Document;
+
+/// Decoded stream bytes one document may produce: four full-size streams.
+const DOCUMENT_STREAM_BYTES: u64 = 4 * document::MAX_STREAM_BYTES;
+/// CMap and `/W` codes one document may expand: sixteen full-size tables.
+const DOCUMENT_CODES: u64 = 16 * cmap::MAX_CMAP_CODES;
+
+/// What one document may still decode, shared by every stream and font in it.
+pub(super) struct Budget {
+    bytes: Cell<u64>,
+    codes: Cell<u64>,
+}
+
+impl Budget {
+    pub(super) fn new(bytes: u64, codes: u64) -> Self {
+        Self {
+            bytes: Cell::new(bytes),
+            codes: Cell::new(codes),
+        }
+    }
+
+    pub(super) fn spend_bytes(&self, n: u64) -> Result<()> {
+        spend(&self.bytes, n, "decoded streams")
+    }
+
+    pub(super) fn spend_codes(&self, n: u64) -> Result<()> {
+        spend(&self.codes, n, "font code tables")
+    }
+}
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self::new(DOCUMENT_STREAM_BYTES, DOCUMENT_CODES)
+    }
+}
+
+fn spend(left: &Cell<u64>, n: u64, what: &'static str) -> Result<()> {
+    let rest = left.get().checked_sub(n).ok_or(PdfError::TooLarge(what))?;
+    left.set(rest);
+    Ok(())
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum PdfError {
@@ -69,7 +111,7 @@ pub(super) type Result<T> = std::result::Result<T, PdfError>;
 pub(crate) fn fuzz_unencrypted(bytes: &[u8]) {
     let _ = object::scan_objects(bytes);
     let _ = object::trailer(bytes);
-    let _ = cmap::parse(bytes);
+    let _ = cmap::parse(bytes, &Budget::default());
     let mut lex = object::Lexer::new(bytes, 0);
     for _ in 0..256 {
         if lex.object().is_none() {
@@ -91,6 +133,49 @@ pub(crate) fn extract_lines(bytes: Vec<u8>) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FULL_CMAP: &str =
+        "2 beginbfrange\n<0000> <FFFF> <0041>\n<0000> <FFFF> <0041>\nendbfrange\n";
+
+    fn document_with_fonts(font_refs: &[u32], cmap_ids: &[u32]) -> Vec<u8> {
+        let names: String = font_refs
+            .iter()
+            .enumerate()
+            .map(|(i, id)| format!("/F{i} {id} 0 R "))
+            .collect();
+        let mut src = format!(
+            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+             2 0 obj\n<< /Type /Pages /Kids [3 0 R] >>\nendobj\n\
+             3 0 obj\n<< /Type /Page /Resources << /Font << {names}>> >> /Contents 4 0 R >>\nendobj\n\
+             4 0 obj\n<< >>\nstream\nBT\nET\nendstream\nendobj\n"
+        );
+        for id in cmap_ids {
+            src.push_str(&format!(
+                "{id} 0 obj\n<< /Type /Font /ToUnicode {cmap} 0 R >>\nendobj\n\
+                 {cmap} 0 obj\n<< >>\nstream\n{FULL_CMAP}endstream\nendobj\n",
+                cmap = id + 1000
+            ));
+        }
+        src.push_str("trailer\n<< >>\n");
+        src.into_bytes()
+    }
+
+    #[test]
+    fn fonts_past_the_document_budget_are_too_large() {
+        let ids: Vec<u32> = (10..27).collect();
+        assert_eq!(
+            extract_lines(document_with_fonts(&ids, &ids)).unwrap_err(),
+            PdfError::TooLarge("font code tables")
+        );
+    }
+
+    #[test]
+    fn one_font_named_many_times_is_loaded_once() {
+        assert_eq!(
+            extract_lines(document_with_fonts(&[10; 40], &[10])).unwrap_err(),
+            PdfError::NoTextLayer
+        );
+    }
 
     #[test]
     fn scanned_filing_is_distinguishable_from_an_empty_one() {

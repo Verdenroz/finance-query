@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use super::cmap::{self, CMap};
 use super::document::Document;
 use super::object::{Dict, Object};
-use super::{PdfError, Result};
+use super::{Budget, PdfError, Result};
 
 const DEFAULT_WIDTH: f64 = 1000.0;
 const MAX_WIDTH_CIDS: u64 = 1 << 17;
@@ -51,7 +51,7 @@ pub(super) fn load(doc: &Document, entry: &Object) -> Result<Option<Font>> {
     let Some(data) = doc.stream(to_unicode)? else {
         return Ok(None);
     };
-    let cmap = cmap::parse(&data)?;
+    let cmap = cmap::parse(&data, &doc.budget)?;
     if cmap.is_empty() {
         return Ok(None);
     }
@@ -63,7 +63,7 @@ pub(super) fn load(doc: &Document, entry: &Object) -> Result<Option<Font>> {
         .and_then(|o| doc.dict_of(o));
 
     let (widths, default_width) = match descendant {
-        Some(d) => (parse_widths(d)?, default_width(d)),
+        Some(d) => (parse_widths(d, &doc.budget)?, default_width(d)),
         None => (HashMap::new(), DEFAULT_WIDTH),
     };
     Ok(Some(Font {
@@ -80,7 +80,7 @@ fn default_width(dict: &Dict) -> f64 {
 }
 
 /// `/W [ cid [w ...] cfirst clast w ... ]`, both forms interleaved.
-fn parse_widths(dict: &Dict) -> Result<HashMap<u32, f64>> {
+fn parse_widths(dict: &Dict, budget: &Budget) -> Result<HashMap<u32, f64>> {
     let mut out = HashMap::new();
     let mut range_cids = 0u64;
     let Some(items) = dict.get("W").and_then(Object::as_array) else {
@@ -94,6 +94,7 @@ fn parse_widths(dict: &Dict) -> Result<HashMap<u32, f64>> {
         };
         match items.get(i + 1) {
             Some(Object::Array(list)) => {
+                budget.spend_codes(list.len() as u64)?;
                 for (offset, w) in list.iter().enumerate() {
                     if let Some(w) = w.as_f64() {
                         out.insert((first as u32).saturating_add(offset as u32), w);
@@ -109,7 +110,9 @@ fn parse_widths(dict: &Dict) -> Result<HashMap<u32, f64>> {
                     continue;
                 };
                 let (first, last) = (first as u32, last as u32);
-                range_cids += u64::from(last.saturating_sub(first)) + 1;
+                let width = u64::from(last.saturating_sub(first)) + 1;
+                budget.spend_codes(width)?;
+                range_cids += width;
                 if range_cids > MAX_WIDTH_CIDS {
                     return Err(PdfError::TooLarge("/W width table"));
                 }
@@ -128,6 +131,10 @@ fn parse_widths(dict: &Dict) -> Result<HashMap<u32, f64>> {
 mod tests {
     use super::*;
     use crate::adapters::housetrades::pdf::object::Lexer;
+
+    fn parse_widths(dict: &Dict) -> Result<HashMap<u32, f64>> {
+        super::parse_widths(dict, &Budget::default())
+    }
 
     fn dict(src: &[u8]) -> Dict {
         Lexer::new(src, 0)
@@ -176,8 +183,12 @@ mod tests {
 
     #[test]
     fn rejects_ranges_past_the_cid_limit() {
+        assert!(matches!(
+            parse_widths(&dict(b"<< /W [0 4294967295 500] >>")),
+            Err(PdfError::TooLarge(_))
+        ));
         assert_eq!(
-            parse_widths(&dict(b"<< /W [0 4294967295 500] >>")).unwrap_err(),
+            parse_widths(&dict(b"<< /W [0 200000 500] >>")).unwrap_err(),
             PdfError::TooLarge("/W width table")
         );
     }
