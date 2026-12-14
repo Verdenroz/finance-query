@@ -1146,6 +1146,12 @@ impl CalendarProvider for YahooProvider {
     }
 }
 
+/// `HH:MM` at the market's own UTC offset, the form other providers use for holiday hours.
+fn wall_clock(instant: Option<i64>, gmt_offset: Option<i32>) -> Option<String> {
+    let local = chrono::DateTime::from_timestamp(instant? + i64::from(gmt_offset?), 0)?;
+    Some(local.format("%H:%M").to_string())
+}
+
 fn market_times_to_calendar_entries(
     markets: Vec<finance_query_base::models::market::hours::MarketTime>,
 ) -> Vec<finance_query_base::models::calendar::market::MarketCalendarEntry> {
@@ -1161,8 +1167,8 @@ fn market_times_to_calendar_entries(
                         exchange: None,
                         status: None,
                         market_state: Some(m.status),
-                        open: m.open,
-                        close: m.close,
+                        open: wall_clock(m.open, m.gmt_offset),
+                        close: wall_clock(m.close, m.gmt_offset),
                     }
                 ),
             )
@@ -1405,8 +1411,9 @@ mod tests {
                     "id": "us",
                     "name": "U.S. markets",
                     "status": "closed",
-                    "open": "2026-08-03T00:00:00Z",
-                    "close": "2026-08-03T06:30:00Z"
+                    "open": 1_785_715_200,
+                    "close": 1_785_738_600,
+                    "gmtOffset": 32_400
                 }),
             )
             .unwrap(),
@@ -1432,8 +1439,8 @@ mod tests {
             *market_state,
             Some(finance_query_base::models::quote::MarketState::Closed)
         );
-        assert_eq!(open.as_deref(), Some("2026-08-03T00:00:00Z"));
-        assert_eq!(close.as_deref(), Some("2026-08-03T06:30:00Z"));
+        assert_eq!(open.as_deref(), Some("09:00"));
+        assert_eq!(close.as_deref(), Some("15:30"));
     }
 
     #[test]

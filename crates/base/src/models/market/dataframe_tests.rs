@@ -249,12 +249,12 @@ fn market_summary_quote_time_is_a_datetime() {
 }
 
 #[test]
-fn market_time_parses_the_rfc3339_time() {
+fn market_time_is_a_datetime_column() {
     use crate::models::market::hours::MarketTime;
 
     let rows: Vec<MarketTime> = serde_json::from_value(json!([
-        {"id": "us", "name": "U.S. markets", "status": "closed", "time": "2026-03-22T22:07:54Z"},
-        {"id": "jp", "name": "Japan", "status": "open", "time": "not a time"}
+        {"id": "us", "name": "U.S. markets", "status": "closed", "time": 1_774_217_274},
+        {"id": "jp", "name": "Japan", "status": "open"}
     ]))
     .unwrap();
     let df = MarketTime::vec_to_dataframe(&rows).unwrap();

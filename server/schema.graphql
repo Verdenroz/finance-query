@@ -2295,9 +2295,9 @@ type GqlMarketTime {
 	name: String!
 	status: String!
 	message: String
-	open: String
-	close: String
-	time: String
+	open: Int
+	close: Int
+	time: Int
 	timezone: String
 	timezoneShort: String
 	gmtOffset: Int
