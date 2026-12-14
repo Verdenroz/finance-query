@@ -265,8 +265,9 @@ pub use providers::{
     OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, ListingStatus, Operation, PageCursor, PageMetadata, Provider,
+    ProviderHealth, ProviderOptions, ProviderPage, RetryPolicy, StockBarsRequest,
+    StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 

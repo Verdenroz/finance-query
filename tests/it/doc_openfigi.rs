@@ -31,6 +31,38 @@ fn id_kinds_expose_openfigis_type_names() {
     assert_eq!(SecurityIdKind::Isin.to_string(), "ID_ISIN");
 }
 
+#[test]
+fn id_kinds_serialize_as_their_display_spelling() {
+    for kind in [
+        SecurityIdKind::Cusip,
+        SecurityIdKind::Isin,
+        SecurityIdKind::Sedol,
+        SecurityIdKind::Figi,
+        SecurityIdKind::Ticker,
+    ] {
+        let json = serde_json::to_value(kind).unwrap();
+        assert_eq!(json, kind.to_string());
+        assert_eq!(
+            serde_json::from_value::<SecurityIdKind>(json).unwrap(),
+            kind
+        );
+    }
+}
+
+#[test]
+fn id_kinds_read_their_variant_name_spelling() {
+    for (name, kind) in [
+        ("Cusip", SecurityIdKind::Cusip),
+        ("Isin", SecurityIdKind::Isin),
+        ("Sedol", SecurityIdKind::Sedol),
+        ("Figi", SecurityIdKind::Figi),
+        ("Ticker", SecurityIdKind::Ticker),
+    ] {
+        let read: SecurityIdKind = serde_json::from_value(serde_json::json!(name)).unwrap();
+        assert_eq!(read, kind);
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn apples_cusip_resolves_to_a_us_listing() {

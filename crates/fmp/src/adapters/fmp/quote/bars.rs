@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::adapters::fmp::models::{HistoricalPriceDTO, IntradayPriceDTO};
 use finance_query_base::error::FinanceError;
 use finance_query_base::{
-    PageCursor, Provider, ProviderPage, Result, SortOrder, StockBar, StockBarsRequest,
+    Interval, PageCursor, PageMetadata, Provider, ProviderPage, Result, SortOrder, StockBar,
+    StockBarsRequest,
 };
 
 const MINUTE_WINDOW_DAYS: i64 = 3;
@@ -187,8 +188,8 @@ pub(crate) async fn fetch_stock_bars_page(
             "FMP serves only split-adjusted stock bars",
         ));
     }
-    let (from, to) = (request.from, request.to);
-    let ascending = request.sort == SortOrder::Ascending;
+    let (from, to) = (request.from(), request.to());
+    let ascending = request.sort() == SortOrder::Ascending;
     let edge = match cursor {
         Some(cursor) => {
             let state: WindowCursor =
@@ -202,20 +203,20 @@ pub(crate) async fn fetch_stock_bars_page(
         None if ascending => from,
         None => to,
     };
-    let minute = request.timespan == "minute";
+    let minute = request.interval() == Interval::OneMinute;
     let days = if minute {
         MINUTE_WINDOW_DAYS
     } else {
         DAILY_WINDOW_DAYS
     };
     let Some(window) = window(edge, from, to, days, minute, ascending) else {
-        return Ok(page(Vec::new(), None, &request.symbol));
+        return Ok(page(Vec::new(), None, request.symbol()));
     };
     let client = crate::adapters::fmp::build_client()?;
     let first = window.first.to_string();
     let last = window.last.to_string();
     let params = [
-        ("symbol", request.symbol.as_str()),
+        ("symbol", request.symbol()),
         ("from", first.as_str()),
         ("to", last.as_str()),
     ];
@@ -242,15 +243,18 @@ pub(crate) async fn fetch_stock_bars_page(
             .map(|target| PageCursor::continuation(Provider::Fmp, target))
         })
         .transpose()?;
-    Ok(page(items, next, &request.symbol))
+    Ok(page(items, next, request.symbol()))
 }
 
 fn page(items: Vec<StockBar>, next: Option<PageCursor>, symbol: &str) -> ProviderPage<StockBar> {
     let results_count = Some(items.len());
     init!(ProviderPage {
         results_count,
-        reported_symbol: Some(symbol.to_string()),
-        adjusted: Some(true),
+        metadata: Some(init!(PageMetadata {
+            reported_symbol: Some(symbol.to_string()),
+            adjusted: Some(true),
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Fmp, next)
     })
 }

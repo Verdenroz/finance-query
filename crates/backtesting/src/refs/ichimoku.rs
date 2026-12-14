@@ -70,24 +70,12 @@ impl IchimokuConfig {
     }
 }
 
-/// Create an Ichimoku Cloud configuration with the conventional periods (9, 26, 52, 26, 26).
-#[inline]
-pub fn ichimoku() -> IchimokuConfig {
-    IchimokuConfig {
-        conversion: 9,
-        base: 26,
-        span_b: 52,
-        lagging: 26,
-        displacement: 26,
-    }
-}
-
-/// Create an Ichimoku Cloud configuration with custom periods.
+/// Create an Ichimoku Cloud configuration.
 ///
 /// `span_b` is the Senkou Span B period and `lagging` the Chikou Span
-/// back-displacement.
+/// back-displacement. The conventional periods are (9, 26, 52, 26, 26).
 #[inline]
-pub fn ichimoku_custom(
+pub fn ichimoku(
     conversion: usize,
     base: usize,
     span_b: usize,
@@ -190,7 +178,7 @@ mod tests {
 
     #[test]
     fn test_ichimoku_keys() {
-        let ich = ichimoku();
+        let ich = ichimoku(9, 26, 52, 26, 26);
         assert_eq!(
             ich.conversion_line().key(),
             "ichimoku_conversion_line_9_26_52_26_26"
@@ -223,7 +211,7 @@ mod tests {
         let closes: Vec<f64> = (0..30).map(|i| i as f64).collect();
         let candles = flat_candles(&closes);
         let indicators = SeriesMap::default();
-        let lagging_ref = ichimoku_custom(9, 26, 52, 5, 26).lagging_span();
+        let lagging_ref = ichimoku(9, 26, 52, 5, 26).lagging_span();
 
         let ctx_at = |index: usize| StrategyContext {
             candles: &candles,
@@ -254,7 +242,7 @@ mod tests {
         }
         let candles = flat_candles(&closes);
 
-        let ich = ichimoku_custom(9, 26, 52, lagging, 26);
+        let ich = ichimoku(9, 26, 52, lagging, 26);
         let strategy = StrategyBuilder::new("Chikou Cross")
             .entry(price().above(ich.lagging_span()))
             .exit(price().below(ich.lagging_span()))

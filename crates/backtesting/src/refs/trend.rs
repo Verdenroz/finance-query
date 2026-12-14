@@ -41,7 +41,7 @@ impl MacdConfig {
     }
 
     /// Get the MACD signal line reference.
-    pub fn signal_line(&self) -> MacdSignalRef {
+    pub fn signal(&self) -> MacdSignalRef {
         MacdSignalRef::new(self.fast, self.slow, self.signal)
     }
 
@@ -59,7 +59,7 @@ impl MacdConfig {
 /// use finance_query::backtesting::refs::*;
 ///
 /// let m = macd(12, 26, 9);
-/// let bullish = m.line().crosses_above(m.signal_line());
+/// let bullish = m.line().crosses_above(m.signal());
 /// let histogram_positive = m.histogram().above(0.0);
 /// ```
 #[inline]
@@ -183,7 +183,7 @@ mod tests {
     fn test_macd_keys() {
         let m = macd(12, 26, 9);
         assert_eq!(m.line().key(), "macd_line_12_26_9");
-        assert_eq!(m.signal_line().key(), "macd_signal_12_26_9");
+        assert_eq!(m.signal().key(), "macd_signal_12_26_9");
         assert_eq!(m.histogram().key(), "macd_histogram_12_26_9");
     }
 

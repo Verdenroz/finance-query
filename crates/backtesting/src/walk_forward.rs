@@ -27,7 +27,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let grid = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 30, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 100, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio);
 //!
@@ -171,6 +171,7 @@ impl WalkForwardConfig {
         F: Send + Sync,
     {
         self.validate(candles.len())?;
+        self.config.validate()?;
         // Checked once for the whole series; every window is a slice of it.
         crate::engine::validate_series_order(candles, &[])?;
 
