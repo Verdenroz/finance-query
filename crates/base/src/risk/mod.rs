@@ -1,6 +1,6 @@
 //! Standalone risk analytics.
 //!
-//! Requires the `risk` feature flag (which implies `indicators`).
+//! Requires the `risk` feature flag.
 //!
 //! Provides Value at Risk, Conditional VaR (Expected Shortfall),
 //! Sharpe/Sortino/Calmar ratios, Omega Ratio, Kelly Criterion, beta, max

@@ -46,7 +46,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `dataframe` | Polars DataFrame integration for data analysis |
 | `backtesting` | Strategy backtesting engine (includes `indicators`) |
 | `indicators` | 44 technical indicators (auto-enabled with `backtesting`) |
-| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown (includes `indicators`) |
+| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown |
 | `sentiment` | Offline VADER sentiment scoring for news titles and transcripts (keyless) |
 | `translation` | Translate human-readable response fields (built-in dictionary + pluggable backend) |
 | `translation-offline` | Local opus-mt machine-translation backend (needs `cmake` + a C++ toolchain) |

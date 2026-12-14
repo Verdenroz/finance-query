@@ -4,7 +4,7 @@
     [docs.rs/finance-query: risk](https://docs.rs/finance-query/latest/finance_query/risk/index.html)
 
 !!! info "Feature flag required"
-    The `risk` feature implies `indicators`.
+    Enable the `risk` feature.
     ```toml
     finance-query = { version = "...", features = ["risk"] }
     ```
