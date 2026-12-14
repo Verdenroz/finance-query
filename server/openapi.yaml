@@ -1427,7 +1427,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlEarningsTranscript"
+                $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -5561,7 +5561,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlEarningsTranscript"
+                $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -5622,7 +5622,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/GqlEarningsTranscript"
+                  $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -6347,6 +6347,34 @@ components:
           description: "Fiscal year. If not provided with quarter, returns latest."
           type: integer
           format: int32
+    EarningsTranscriptResponse:
+      description: "Body of the REST transcript routes: one earnings call as whole-call text.\nREST omits the per-paragraph speaker list that GraphQL and MCP page through."
+      type: object
+      properties:
+        date:
+          description: "Call date as `YYYY-MM-DD`."
+          type: string
+        quarter:
+          description: "Fiscal quarter, such as `Q1`."
+          type: string
+        symbol:
+          description: Ticker symbol.
+          type: string
+        text:
+          description: Full text of the call.
+          type: string
+        title:
+          description: Call title.
+          type: string
+        url:
+          description: Source URL.
+          type: string
+        year:
+          description: Fiscal year.
+          type: integer
+          format: int32
+      required:
+        - text
     EarningsTranscriptV2Query:
       description: "Query parameters for `GET /v2/earnings-transcript/{symbol}`."
       type: object
@@ -7458,31 +7486,6 @@ components:
             $ref: "#/components/schemas/GqlEarningsSurprise"
       required:
         - surprises
-    GqlEarningsTranscript:
-      description: "A call transcript. `paragraphs` is a paginated connection because a full\ncall's `text` can be tens of thousands of tokens."
-      type: object
-      properties:
-        date:
-          type: string
-        paragraphs:
-          description: "Paragraphs in speaking order, with the speaker's name and start time."
-          $ref: "#/components/schemas/Page_GqlTranscriptParagraph"
-        quarter:
-          type: string
-        symbol:
-          type: string
-        text:
-          type: string
-        title:
-          type: string
-        url:
-          type: string
-        year:
-          type: integer
-          format: int32
-      required:
-        - text
-        - paragraphs
     GqlEconomicReleaseEvent:
       description: "Economic data release (requires the `fred` feature)."
       type: object
@@ -10951,27 +10954,6 @@ components:
         - strength
         - timestamp
         - price
-    GqlTranscriptParagraph:
-      type: object
-      properties:
-        company:
-          type: string
-        end:
-          type: number
-          format: double
-        role:
-          type: string
-        speaker:
-          type: string
-        start:
-          type: number
-          format: double
-        text:
-          type: string
-      required:
-        - start
-        - end
-        - text
     GqlTreasuryAuction:
       description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscntRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
       type: object
@@ -12234,47 +12216,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GqlTrade"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
-    Page_GqlTranscriptParagraph:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlTranscriptParagraph"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlTranscriptParagraph"
         pageInfo:
           type: object
           properties:
