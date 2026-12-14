@@ -295,7 +295,7 @@ pub async fn fetch_market_calendar_response(
     })
 }
 
-/// FMP's economic calendar stamps releases as `YYYY-MM-DD HH:MM:SS` in UTC.
+/// FMP's economic calendar stamps releases as `YYYY-MM-DD HH:MM:SS` with no zone, read as UTC.
 fn release_time(value: &str) -> Option<i64> {
     chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S")
         .ok()

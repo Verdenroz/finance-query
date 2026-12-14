@@ -56,7 +56,7 @@ pub struct MarketCalendarEntry {
     #[serde(default)]
     pub date: Option<NaiveDate>,
     /// Scheduled time of the event, Unix epoch seconds, for providers that
-    /// report one (economic releases).
+    /// report one (economic releases). FMP's zone-less stamp is read as UTC.
     #[serde(default)]
     pub time: Option<i64>,
     /// Event-specific payload.
