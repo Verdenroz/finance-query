@@ -110,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Dead reference links, REST transcript spec, probe body (#1072)
 - Reconnect after a Yahoo close frame (#1049)
 - Bump SDK versions and doc snippets in make bump (#1046)
 - Return errors for bad input across REST and MCP (#1033)
@@ -159,6 +160,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📝 Documentation
 
+- Plain list separators and corrected tool text (#1071)
 - Plain prose in rustdoc comments (#1068)
 - Correct stale facts and examples across the guides (#1057)
 - Sentence-case headings, drop dashes, refresh MCP tool list (#1036)

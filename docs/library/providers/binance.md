@@ -7,7 +7,7 @@
 
 Binance's public market-data endpoints need no API key. The adapter talks to `data-api.binance.vision`, the market-data-only host. It serves the same public endpoints as `api.binance.com` but carries no account or trading routes, so there is no key to configure and none to leak.
 
-This is the first keyless source of *exchange-grade* crypto data in the library: CoinGecko is aggregated and coarse, and the keyed providers charge for OHLCV.
+Binance gives keyless, exchange-grade crypto data, where CoinGecko is aggregated and coarse and the keyed providers charge for OHLCV.
 
 !!! warning "Geo-blocked in some regions"
     Binance restricts some regions (notably US retail) and answers with HTTP 451. That surfaces as a `FinanceError::Api` naming [Kraken](kraken.md) as the alternative. Chain the two if you need coverage everywhere.
