@@ -682,8 +682,8 @@ use finance_query::backtesting::Signal;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (ts, px) = (0i64, 150.0);
-    let add_to_position = Signal::scale_in(0.25, ts, px)?;   // add 25% of position size
-    let reduce_position = Signal::scale_out(0.50, ts, px)?;  // exit 50% of position
+    let add_to_position = Signal::scale_in(ts, px, 0.25)?;   // add 25% of equity to the position
+    let reduce_position = Signal::scale_out(ts, px, 0.50)?;  // exit 50% of position
     Ok(())
 }
 ```

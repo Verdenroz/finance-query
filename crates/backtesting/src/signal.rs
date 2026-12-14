@@ -554,10 +554,10 @@ impl Signal {
     /// // In a custom Strategy::on_candle implementation:
     /// # let (ctx_timestamp, ctx_price) = (0i64, 0.0f64);
     /// // Add 10% of current equity to the existing long position.
-    /// let signal = Signal::scale_in(0.10, ctx_timestamp, ctx_price)?;
+    /// let signal = Signal::scale_in(ctx_timestamp, ctx_price, 0.10)?;
     /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
-    pub fn scale_in(fraction: f64, timestamp: i64, price: f64) -> Result<Self> {
+    pub fn scale_in(timestamp: i64, price: f64, fraction: f64) -> Result<Self> {
         let scale_fraction = validated_fraction(fraction)?;
         Ok(Self {
             direction: SignalDirection::ScaleIn,
@@ -593,10 +593,10 @@ impl Signal {
     /// // In a custom Strategy::on_candle implementation:
     /// # let (ctx_timestamp, ctx_price) = (0i64, 0.0f64);
     /// // Close half the current position to lock in partial profits.
-    /// let signal = Signal::scale_out(0.50, ctx_timestamp, ctx_price)?;
+    /// let signal = Signal::scale_out(ctx_timestamp, ctx_price, 0.50)?;
     /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
-    pub fn scale_out(fraction: f64, timestamp: i64, price: f64) -> Result<Self> {
+    pub fn scale_out(timestamp: i64, price: f64, fraction: f64) -> Result<Self> {
         let scale_fraction = validated_fraction(fraction)?;
         Ok(Self {
             direction: SignalDirection::ScaleOut,
@@ -928,13 +928,26 @@ mod tests {
     #[test]
     fn scale_signals_reject_fractions_outside_unit_range() {
         for fraction in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
-            assert!(Signal::scale_in(fraction, 0, 100.0).is_err());
-            assert!(Signal::scale_out(fraction, 0, 100.0).is_err());
+            assert!(Signal::scale_in(0, 100.0, fraction).is_err());
+            assert!(Signal::scale_out(0, 100.0, fraction).is_err());
         }
         assert_eq!(
-            Signal::scale_in(1.0, 0, 100.0).unwrap().scale_fraction,
+            Signal::scale_in(0, 100.0, 1.0).unwrap().scale_fraction,
             Some(1.0)
         );
+    }
+
+    #[test]
+    fn scale_signals_take_timestamp_and_price_before_fraction() -> Result<()> {
+        for signal in [
+            Signal::scale_in(7, 100.0, 0.25)?,
+            Signal::scale_out(7, 100.0, 0.25)?,
+        ] {
+            assert_eq!(signal.timestamp, 7);
+            assert_eq!(signal.price, 100.0);
+            assert_eq!(signal.scale_fraction, Some(0.25));
+        }
+        Ok(())
     }
 
     fn make_candle(open: f64, high: f64, low: f64, close: f64) -> Candle {

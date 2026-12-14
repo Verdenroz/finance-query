@@ -25,7 +25,7 @@ impl Strategy for ShortThenScaleIn {
         Ok(if ctx.index == 0 {
             Signal::short(ctx.timestamp(), ctx.close())
         } else if ctx.has_position() {
-            Signal::scale_in(1.0, ctx.timestamp(), ctx.close()).unwrap()
+            Signal::scale_in(ctx.timestamp(), ctx.close(), 1.0).unwrap()
         } else {
             Signal::hold()
         })
