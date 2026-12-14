@@ -11,6 +11,9 @@ use crate::tools::gql::{
 };
 use crate::tools::helpers::split_symbols;
 
+/// Both paths default to every dividend on record.
+const DEFAULT_RANGE: TimeRange = TimeRange::Max;
+
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat shape with dividend `analytics` (CAGR, average payment, etc.) and
 /// paginated dividend history; multiple symbols return the batch
@@ -80,7 +83,7 @@ async fn get_one_dividends(
         limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE),
         cursor.as_deref(),
     );
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::Max))?;
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(DEFAULT_RANGE))?;
 
     let query = format!(
         "query GetDivs($symbol: String!) {{ ticker(symbol: $symbol) {{ dividends(range: {gql_range}) {selection} }} }}"
@@ -108,13 +111,12 @@ fn build_batch_dividends_selection(want_dividends: bool) -> String {
     selection
 }
 
-async fn get_many_dividends(
-    schema: &FinanceSchema,
-    syms: Vec<String>,
+fn batch_dividends_query(
+    syms: &[String],
     range: Option<TimeRange>,
     fields: Option<String>,
-) -> Result<CallToolResult, McpError> {
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
+) -> Result<String, McpError> {
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(DEFAULT_RANGE))?;
 
     let field_list = parse_fields(fields);
     // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike
@@ -125,13 +127,21 @@ async fn get_many_dividends(
         .unwrap_or(true);
     let selection = build_batch_dividends_selection(want_dividends);
 
-    let syms_literal = gql_string_list_literal(&syms);
+    let syms_literal = gql_string_list_literal(syms);
 
-    let query = format!(
+    Ok(format!(
         "query {{ dividendsBatch(symbols: [{}], range: {gql_range}) {{ dividends {} errors {{ symbol message }} }} }}",
         syms_literal, selection
-    );
+    ))
+}
 
+async fn get_many_dividends(
+    schema: &FinanceSchema,
+    syms: Vec<String>,
+    range: Option<TimeRange>,
+    fields: Option<String>,
+) -> Result<CallToolResult, McpError> {
+    let query = batch_dividends_query(&syms, range, fields)?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "dividendsBatch");
     let text = serde_json::to_string(&data).map_err(ser_err)?;
@@ -146,6 +156,12 @@ mod tests {
 
     fn fields(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn batch_dividends_default_to_the_full_history() {
+        let query = batch_dividends_query(&fields(&["AAPL", "KO"]), None, None).unwrap();
+        assert!(query.contains("range: MAX"), "{query}");
     }
 
     #[test]

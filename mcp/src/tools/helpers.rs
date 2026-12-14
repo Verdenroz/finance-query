@@ -5,14 +5,16 @@ use rmcp::ErrorData as McpError;
 
 use crate::error::{invalid_params, unmapped_variant};
 
-/// Parse a raw interval string, falling back to `1d` for unknown input.
-pub fn parse_interval(s: &str) -> Interval {
-    s.parse().unwrap_or(Interval::OneDay)
+/// Parse a raw interval string such as `1d`.
+pub fn parse_interval(s: &str) -> Result<Interval, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid interval '{s}' (e.g. 1m, 1h, 1d)")))
 }
 
-/// Parse a raw range string, falling back to `1mo` for unknown input.
-pub fn parse_range(s: &str) -> TimeRange {
-    s.parse().unwrap_or(TimeRange::OneMonth)
+/// Parse a raw range string such as `1mo`.
+pub fn parse_range(s: &str) -> Result<TimeRange, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid range '{s}' (e.g. 1d, 1mo, 1y, max)")))
 }
 
 pub fn parse_statement_type(s: &str) -> Option<StatementType> {
@@ -79,6 +81,18 @@ mod tests {
         assert_eq!(split_symbols("").unwrap(), Vec::<String>::new());
         assert_eq!(split_symbols("   ").unwrap(), Vec::<String>::new());
         assert_eq!(split_symbols(",").unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn unparseable_intervals_and_ranges_are_invalid_params() {
+        assert_eq!(parse_interval("1h").unwrap(), Interval::OneHour);
+        assert_eq!(parse_range("1y").unwrap(), TimeRange::OneYear);
+        for err in [
+            parse_interval("2y").unwrap_err(),
+            parse_range("forever").unwrap_err(),
+        ] {
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        }
     }
 
     #[test]
