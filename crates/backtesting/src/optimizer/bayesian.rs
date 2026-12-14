@@ -31,7 +31,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = BayesianSearch::new()
-//!     .param("fast", ParamRange::int_bounds(5, 50))
+//!     .param("fast", ParamRange::int_bounds(5, 19))
 //!     .param("slow", ParamRange::int_bounds(20, 200))
 //!     .param("rsi_period", ParamRange::int_bounds(7, 21))
 //!     .param("threshold", ParamRange::float_bounds(0.3, 0.7))

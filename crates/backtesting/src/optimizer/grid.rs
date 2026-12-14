@@ -14,7 +14,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 50, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 200, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio)
 //!     .run("AAPL", candles, &BacktestConfig::default(), |params| {

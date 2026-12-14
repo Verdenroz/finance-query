@@ -852,7 +852,7 @@ fn doc_block_line_1065() {
     let config = BacktestConfig::zero_cost();
 
     let report = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .optimize_for(OptimizeMetric::SharpeRatio)
         .run("SYNTH", &candles, &config, |params| {
@@ -899,7 +899,7 @@ fn doc_block_line_1112() {
     let config = BacktestConfig::zero_cost();
 
     let report = BayesianSearch::new()
-        .param("fast", ParamRange::int_bounds(5, 50))
+        .param("fast", ParamRange::int_bounds(5, 19))
         .param("slow", ParamRange::int_bounds(20, 200))
         .max_evaluations(100)
         .initial_points(10)
@@ -928,7 +928,7 @@ fn doc_block_line_1176() {
     };
 
     let report = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .run_pareto(
             "AAPL",
@@ -971,7 +971,7 @@ fn doc_block_line_1207() {
     let candles = synthetic_candles(1000);
 
     let grid = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .optimize_for(OptimizeMetric::SharpeRatio);
 

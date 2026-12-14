@@ -27,7 +27,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let grid = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 30, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 100, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio);
 //!
