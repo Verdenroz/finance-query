@@ -4,8 +4,12 @@
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::Result;
+use finance_query_base::init;
 pub(crate) use finance_query_base::models::discovery::search::SearchOptions;
-use finance_query_base::models::discovery::search::SearchResults;
+use finance_query_base::models::discovery::search::{
+    ResearchReport, ResearchReports, SearchNewsList, SearchQuotes, SearchResults,
+};
+use serde::Deserialize;
 use tracing::info;
 
 /// Search for quotes, news, and research reports
@@ -71,13 +75,53 @@ pub(crate) async fn fetch_bytes(
     Ok(response.bytes().await?)
 }
 
-/// Parse a search body; Yahoo dates research reports in epoch milliseconds.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchResultsDTO {
+    count: Option<i32>,
+    #[serde(default)]
+    quotes: SearchQuotes,
+    #[serde(default)]
+    news: SearchNewsList,
+    #[serde(default)]
+    research_reports: Vec<ResearchReportDTO>,
+    total_time: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResearchReportDTO {
+    report_headline: Option<String>,
+    author: Option<String>,
+    /// Epoch milliseconds.
+    report_date: Option<i64>,
+    id: Option<String>,
+    provider: Option<String>,
+}
+
+/// Parse a Yahoo search body into [`SearchResults`].
 pub(crate) fn parse(body: &[u8]) -> Result<SearchResults> {
-    let mut results: SearchResults = serde_json::from_slice(body)?;
-    for report in &mut results.research_reports.0 {
-        report.report_date = report.report_date.map(|ms| ms.div_euclid(1000));
-    }
-    Ok(results)
+    let dto: SearchResultsDTO = serde_json::from_slice(body)?;
+    let research_reports = dto
+        .research_reports
+        .into_iter()
+        .map(|r| {
+            init!(ResearchReport {
+                report_headline: r.report_headline,
+                author: r.author,
+                report_date: r.report_date.map(|ms| ms.div_euclid(1000)),
+                id: r.id,
+                provider: r.provider,
+            })
+        })
+        .collect();
+    Ok(init!(SearchResults {
+        count: dto.count,
+        quotes: dto.quotes,
+        news: dto.news,
+        research_reports: ResearchReports(research_reports),
+        total_time: dto.total_time,
+    }))
 }
 
 #[cfg(test)]

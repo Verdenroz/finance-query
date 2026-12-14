@@ -89,7 +89,7 @@ use finance_query::{
     FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
     MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
     ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
-    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
+    Routes, ScreenerResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
     analyze_sentiment, init,
 };
 use soothfast::{bench, fixture, keep};
@@ -2954,7 +2954,7 @@ static HOURS_JSON: &str = include_str!("fixtures/hours.json");
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::SearchResults")]
 fn de_search() {
-    keep(serde_json::from_str::<SearchResults>(keep(SEARCH_JSON)).unwrap());
+    keep(__bench::parse_search(keep(SEARCH_JSON.as_bytes())).unwrap());
 }
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::News")]

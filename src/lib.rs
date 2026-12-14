@@ -562,7 +562,7 @@ pub use finance_query_congress::adapters::housetrades::fuzz::{
 
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
-pub use finance_query_yahoo::fuzz::__fuzz_pricing;
+pub use finance_query_yahoo::fuzz::{__fuzz_pricing, __fuzz_search};
 
 /// Wrappers over internal parsers for `benches/`.
 ///
