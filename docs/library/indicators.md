@@ -292,27 +292,27 @@ Weighted Moving Averages (WMA):
 
 Other moving averages:
 
-- `dema_20` - Double Exponential Moving Average
-- `tema_20` - Triple Exponential Moving Average
-- `hma_20` - Hull Moving Average
-- `vwma_20` - Volume Weighted Moving Average
-- `alma_9` - Arnaud Legoux Moving Average
-- `mcginley_dynamic_20` - McGinley Dynamic
+- `dema_20`: Double Exponential Moving Average
+- `tema_20`: Triple Exponential Moving Average
+- `hma_20`: Hull Moving Average
+- `vwma_20`: Volume Weighted Moving Average
+- `alma_9`: Arnaud Legoux Moving Average
+- `mcginley_dynamic_20`: McGinley Dynamic
 
 ### Momentum oscillators
 
 Measure rate of change and momentum for entry/exit signals.
 
-- `rsi_14` - Relative Strength Index
-- `stochastic` - Stochastic Oscillator (K and D lines)
-- `stochastic_rsi` - Stochastic RSI
-- `cci_20` - Commodity Channel Index
-- `williams_r_14` - Williams %R
-- `roc_12` - Rate of Change
-- `momentum_10` - Momentum
-- `cmo_14` - Chande Momentum Oscillator
-- `awesome_oscillator` - Bill Williams Awesome Oscillator
-- `coppock_curve` - Coppock Curve
+- `rsi_14`: Relative Strength Index
+- `stochastic`: Stochastic Oscillator (K and D lines)
+- `stochastic_rsi`: Stochastic RSI
+- `cci_20`: Commodity Channel Index
+- `williams_r_14`: Williams %R
+- `roc_12`: Rate of Change
+- `momentum_10`: Momentum
+- `cmo_14`: Chande Momentum Oscillator
+- `awesome_oscillator`: Bill Williams Awesome Oscillator
+- `coppock_curve`: Coppock Curve
 
 <!-- soothfast:claim finance_query::ind_momentum.perfcnt.instructions < 1700000 -->
 The momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under 1.7 million CPU instructions. CI checks this claim against measurements.
@@ -321,46 +321,46 @@ The momentum-family regression bench (`benches/soothfast.rs`, group `indicators`
 
 Identify trend direction and strength.
 
-- `macd` - MACD (line, signal, histogram)
-- `adx_14` - Average Directional Index
-- `aroon` - Aroon Up/Down
-- `supertrend` - Supertrend (value, trend direction)
-- `ichimoku` - Ichimoku Cloud (multiple components)
-- `parabolic_sar` - Parabolic SAR
-- `elder_ray_index` - Elder Ray Index (bull power, bear power)
+- `macd`: MACD (line, signal, histogram)
+- `adx_14`: Average Directional Index
+- `aroon`: Aroon Up/Down
+- `supertrend`: Supertrend (value, trend direction)
+- `ichimoku`: Ichimoku Cloud (multiple components)
+- `parabolic_sar`: Parabolic SAR
+- `elder_ray_index`: Elder Ray Index (bull power, bear power)
 
 ### Volatility indicators
 
 Measure price volatility and support/resistance levels.
 
-- `bollinger_bands` - Bollinger Bands (upper, middle, lower)
-- `keltner_channels` - Keltner Channels (upper, middle, lower)
-- `donchian_channels` - Donchian Channels (upper, middle, lower)
-- `atr_14` - Average True Range
-- `true_range` - True Range (raw)
-- `choppiness_index_14` - Choppiness Index
+- `bollinger_bands`: Bollinger Bands (upper, middle, lower)
+- `keltner_channels`: Keltner Channels (upper, middle, lower)
+- `donchian_channels`: Donchian Channels (upper, middle, lower)
+- `atr_14`: Average True Range
+- `true_range`: True Range (raw)
+- `choppiness_index_14`: Choppiness Index
 
 ### Volume indicators
 
 Analyze volume patterns and accumulation/distribution.
 
-- `obv` - On-Balance Volume
-- `mfi_14` - Money Flow Index
-- `cmf_20` - Chaikin Money Flow
-- `chaikin_oscillator` - Chaikin Oscillator
-- `accumulation_distribution` - Accumulation/Distribution Line
-- `vwap` - Volume Weighted Average Price
-- `balance_of_power` - Balance of Power
+- `obv`: On-Balance Volume
+- `mfi_14`: Money Flow Index
+- `cmf_20`: Chaikin Money Flow
+- `chaikin_oscillator`: Chaikin Oscillator
+- `accumulation_distribution`: Accumulation/Distribution Line
+- `vwap`: Volume Weighted Average Price
+- `balance_of_power`: Balance of Power
 
 ### Price structure
 
 Support levels, swing points and transformed candles.
 
-- `pivot_points` - Classic pivot, resistance and support levels
-- `fibonacci_pivot_points` - Pivot points on Fibonacci ratios
-- `heikin_ashi` - The latest Heikin-Ashi candle
-- `zigzag_last_pivot` - The latest confirmed ZigZag swing point (5% reversal)
-- `fibonacci_retracement_50` - Fibonacci retracement levels over a 50-bar window
+- `pivot_points`: Classic pivot, resistance and support levels
+- `fibonacci_pivot_points`: Pivot points on Fibonacci ratios
+- `heikin_ashi`: The latest Heikin-Ashi candle
+- `zigzag_last_pivot`: The latest confirmed ZigZag swing point (5% reversal)
+- `fibonacci_retracement_50`: Fibonacci retracement levels over a 50-bar window
 
 ## Candlestick patterns
 

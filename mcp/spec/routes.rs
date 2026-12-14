@@ -52,7 +52,7 @@ fn route_mcp_get_splits() {}
 )]
 fn route_mcp_get_chart() {}
 
-/// Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.
+/// Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and, when FRED is configured, market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.
 ///
 /// Implements `tools::FinanceTools::get_calendar`.
 #[soothfast::route(
@@ -76,7 +76,7 @@ fn route_mcp_get_calendar() {}
 )]
 fn route_mcp_get_market_calendar() {}
 
-/// Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols.
+/// Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_chart; use it when you only need price direction/trend across many symbols.
 ///
 /// Implements `tools::FinanceTools::get_spark`.
 #[soothfast::route(
@@ -100,7 +100,7 @@ fn route_mcp_get_spark() {}
 )]
 fn route_mcp_get_financials() {}
 
-/// Get all 42 technical analysis indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.
+/// Get all 56 technical analysis indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.
 ///
 /// Implements `tools::FinanceTools::get_indicators`.
 #[soothfast::route(
@@ -208,7 +208,7 @@ fn route_mcp_get_feeds() {}
 )]
 fn route_mcp_get_market_summary() {}
 
-/// Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100).
+/// Get the crypto Fear & Greed Index: market sentiment from extreme fear (0) to extreme greed (100).
 ///
 /// Implements `tools::FinanceTools::get_fear_and_greed`.
 #[soothfast::route(

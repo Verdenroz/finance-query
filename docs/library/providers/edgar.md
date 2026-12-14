@@ -375,7 +375,7 @@ EFTS caps a page at 100 hits, so `limit` above that is clamped.
 ## Ownership (forms 3/4/5 and 13F-HR)
 
 Both are parsed from the filed XML, so the data is primary-source, keyless and
-typed, with no scraping involved.
+typed.
 
 ```rust,ignore
 use finance_query::Providers;
