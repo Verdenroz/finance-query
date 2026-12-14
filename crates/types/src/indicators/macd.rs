@@ -1,6 +1,6 @@
 //! Moving Average Convergence Divergence (MACD) indicator.
 
-use super::{IndicatorError, Result, ema::ema_raw};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// MACD calculation result containing the MACD line, signal line, and histogram.
@@ -49,16 +49,15 @@ pub struct MacdResult {
 /// assert_eq!(result.histogram.len(), prices.len());
 /// ```
 pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<MacdResult> {
-    if fast == 0 || slow == 0 || signal == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "All periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("fast", fast)?;
+    ensure_period("slow", slow)?;
+    ensure_period("signal", signal)?;
 
     if fast >= slow {
-        return Err(IndicatorError::InvalidPeriod(
-            "Fast period must be less than slow period".to_string(),
-        ));
+        return Err(IndicatorError::InvalidParameter {
+            param: "fast".to_string(),
+            reason: format!("must be less than slow ({slow}), got {fast}"),
+        });
     }
 
     let min_data_points = slow + signal;
@@ -154,5 +153,21 @@ mod tests {
         let result = macd(&data, 12, 26, 9);
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn invalid_periods_name_the_parameter() {
+        let prices: Vec<f64> = (1..=40).map(f64::from).collect();
+        for (fast, slow, signal, name) in [
+            (0, 26, 9, "fast"),
+            (12, 0, 9, "slow"),
+            (12, 26, 0, "signal"),
+            (26, 12, 9, "fast"),
+        ] {
+            assert!(matches!(
+                macd(&prices, fast, slow, signal),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == name
+            ));
+        }
     }
 }

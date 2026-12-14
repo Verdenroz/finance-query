@@ -164,15 +164,11 @@ pub enum IndicatorError {
         got: usize,
     },
 
-    /// Invalid period parameter provided
-    #[error("Invalid period: {0}")]
-    InvalidPeriod(String),
-
     /// Input series passed to one calculation have different lengths
     #[error("Input series lengths must match")]
     LengthMismatch,
 
-    /// A parameter other than a period is out of range or unsupported
+    /// A parameter is out of range or unsupported
     #[error("Invalid parameter '{param}': {reason}")]
     InvalidParameter {
         /// Parameter name
@@ -195,6 +191,16 @@ impl IndicatorError {
 
 /// Result type for indicator calculations
 pub type Result<T> = std::result::Result<T, IndicatorError>;
+
+pub(crate) fn ensure_period(param: &str, period: usize) -> Result<()> {
+    if period > 0 {
+        return Ok(());
+    }
+    Err(IndicatorError::InvalidParameter {
+        param: param.to_string(),
+        reason: "must be greater than 0".to_string(),
+    })
+}
 
 pub(crate) fn ensure_positive(param: &str, value: f64) -> Result<()> {
     if value.is_finite() && value > 0.0 {

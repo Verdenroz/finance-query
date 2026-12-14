@@ -1,6 +1,6 @@
 //! Keltner Channels indicator.
 
-use super::{IndicatorError, Result, atr::atr_raw, ema::ema_raw, ensure_positive};
+use super::{IndicatorError, Result, atr::atr_raw, ema::ema_raw, ensure_period, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// Result of Keltner Channels calculation
@@ -49,11 +49,8 @@ pub fn keltner_channels(
     atr_period: usize,
     multiplier: f64,
 ) -> Result<KeltnerChannelsResult> {
-    if period == 0 || atr_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
+    ensure_period("atr_period", atr_period)?;
     ensure_positive("multiplier", multiplier)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
@@ -80,11 +77,8 @@ pub(crate) fn keltner_with_atr_dense(
     atr_period: usize,
     multiplier: f64,
 ) -> Result<KeltnerChannelsResult> {
-    if period == 0 || atr_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
+    ensure_period("atr_period", atr_period)?;
     let len = closes.len();
     if len < period {
         return Err(IndicatorError::InsufficientData {

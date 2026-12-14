@@ -1,6 +1,6 @@
 //! Arnaud Legoux Moving Average (ALMA) indicator.
 
-use super::{IndicatorError, Result, ensure_positive};
+use super::{IndicatorError, Result, ensure_period, ensure_positive};
 
 /// Calculate Arnaud Legoux Moving Average (ALMA).
 ///
@@ -23,11 +23,7 @@ use super::{IndicatorError, Result, ensure_positive};
 /// let result = alma(&prices, 3, 0.85, 6.0).unwrap();
 /// ```
 pub fn alma(data: &[f64], period: usize, offset: f64, sigma: f64) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if !(0.0..=1.0).contains(&offset) {
         return Err(IndicatorError::InvalidParameter {
             param: "offset".to_string(),
