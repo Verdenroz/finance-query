@@ -53,6 +53,24 @@ export interface CustomScreenerRequest {
   sort?: unknown;
 }
 
+/** Body of the REST transcript routes: one earnings call as whole-call text. REST omits the per-paragraph speaker list that GraphQL and MCP page through. */
+export interface EarningsTranscriptResponse {
+  /** Call date as `YYYY-MM-DD`. */
+  date?: string;
+  /** Fiscal quarter, such as `Q1`. */
+  quarter?: string;
+  /** Ticker symbol. */
+  symbol?: string;
+  /** Full text of the call. */
+  text: string;
+  /** Call title. */
+  title?: string;
+  /** Source URL. */
+  url?: string;
+  /** Fiscal year. */
+  year?: number;
+}
+
 export interface GqlAroonData {
   down?: number;
   up?: number;
@@ -416,19 +434,6 @@ export interface GqlEarningsSurprise {
 
 export interface GqlEarningsSurpriseHistory {
   surprises: GqlEarningsSurprise[];
-}
-
-/** A call transcript. `paragraphs` is a paginated connection because a full call's `text` can be tens of thousands of tokens. */
-export interface GqlEarningsTranscript {
-  date?: string;
-  /** Paragraphs in speaking order, with the speaker's name and start time. */
-  paragraphs: Page_GqlTranscriptParagraph;
-  quarter?: string;
-  symbol?: string;
-  text: string;
-  title?: string;
-  url?: string;
-  year?: number;
 }
 
 /** Economic data release (requires the `fred` feature). */
@@ -1973,15 +1978,6 @@ export interface GqlTradeSignal {
   timestamp: number;
 }
 
-export interface GqlTranscriptParagraph {
-  company?: string;
-  end: number;
-  role?: string;
-  speaker?: string;
-  start: number;
-  text: string;
-}
-
 /** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscntRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
 export interface GqlTreasuryAuction {
   auctionDate: string;
@@ -2182,12 +2178,6 @@ export interface Page_GqlSymbolOptions {
 export interface Page_GqlTrade {
   edges: Record<string, unknown>[];
   nodes: GqlTrade[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlTranscriptParagraph {
-  edges: Record<string, unknown>[];
-  nodes: GqlTranscriptParagraph[];
   pageInfo: Record<string, unknown>;
 }
 
