@@ -10,7 +10,7 @@
 /// # Arguments
 ///
 /// * `returns` - Per-period returns as fractions (e.g., daily returns)
-/// * `risk_free_rate` - Risk-free rate per period (e.g., 0.0001 for daily ≈ 2.5% annual)
+/// * `risk_free_rate` - Risk-free rate per period (e.g., 0.0001 for daily, about 2.5% annual)
 /// * `periods_per_year` - Trading periods in a year (252 for daily, 52 for weekly)
 ///
 /// Returns `None` when fewer than 2 observations, standard deviation is zero,
@@ -53,7 +53,9 @@ pub(crate) fn sharpe_with_stats(
 
 /// Compute the annualised Sortino Ratio (penalises only downside volatility).
 ///
-/// `Sortino = (mean_return - risk_free_rate) / downside_std`, annualised.
+/// `Sortino = (mean_return - risk_free_rate) / downside_std * sqrt(periods_per_year)`.
+/// `downside_std` is the square root of the sum of `min(r - risk_free_rate, 0)^2`
+/// over all `n` returns, divided by `n - 1`.
 ///
 /// Returns `None` when fewer than 2 observations, downside deviation is zero,
 /// or `periods_per_year` is not positive.
@@ -135,7 +137,7 @@ pub fn information_ratio(
 }
 
 /// Compute the tracking error vs a benchmark: annualised standard deviation
-/// of (asset − benchmark) periodic returns.
+/// of (asset - benchmark) periodic returns.
 ///
 /// Returns `None` when the series differ in length, fewer than 2 aligned
 /// observations are available, or `periods_per_year` is not positive.

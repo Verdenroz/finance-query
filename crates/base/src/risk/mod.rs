@@ -49,29 +49,34 @@ use std::collections::HashMap;
 
 /// Comprehensive risk summary for a symbol.
 ///
-/// Obtain via `Ticker::risk`.
+/// Obtain via `Ticker::risk`. VaR and CVaR cover a horizon of one bar of the
+/// chart interval: one day for daily candles, one hour for hourly. Ratios are
+/// annualised by the number of bars in a year for that interval and the
+/// asset's trading calendar (252 trading days of 6.5 hours for exchange-traded
+/// assets, 260 days of 24 hours for forex, 365 days of 24 hours for crypto).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct RiskSummary {
-    /// 1-day historical Value at Risk at 95% confidence (expressed as positive loss fraction).
-    /// `None` when there are no returns.
+    /// Historical one-bar Value at Risk at 95% confidence, as a positive loss
+    /// fraction. `None` when there are no returns.
     pub var_95: Option<f64>,
-    /// 1-day historical Value at Risk at 99% confidence. `None` when there are no returns.
+    /// Historical one-bar Value at Risk at 99% confidence. `None` when there
+    /// are no returns.
     pub var_99: Option<f64>,
-    /// 1-day parametric VaR at 95% confidence (assumes normally distributed returns).
-    /// `None` when fewer than 2 returns.
+    /// Parametric one-bar VaR at 95% confidence (assumes normally distributed
+    /// returns). `None` when fewer than 2 returns.
     pub parametric_var_95: Option<f64>,
-    /// 1-day historical Conditional VaR (Expected Shortfall) at 95% confidence,
-    /// the average loss in the worst 5% of historical periods. `None` when
-    /// there are no returns.
+    /// Historical one-bar Conditional VaR (Expected Shortfall) at 95%
+    /// confidence, the average loss in the worst 5% of bars. `None` when there
+    /// are no returns.
     pub cvar_95: Option<f64>,
-    /// 1-day historical Conditional VaR at 99% confidence. `None` when there
+    /// Historical one-bar Conditional VaR at 99% confidence. `None` when there
     /// are no returns.
     pub cvar_99: Option<f64>,
-    /// 1-day parametric Conditional VaR at 95% confidence (assumes normally
+    /// Parametric one-bar Conditional VaR at 95% confidence (assumes normally
     /// distributed returns). `None` when fewer than 2 returns.
     pub parametric_cvar_95: Option<f64>,
     /// Omega Ratio at a 0.0 threshold: probability-weighted ratio of gains to
@@ -84,18 +89,20 @@ pub struct RiskSummary {
     /// "loss". `None` when there are no returns, or when unbounded: no losing
     /// periods and positive wins.
     pub kelly_criterion: Option<f64>,
-    /// Annualised Sharpe Ratio (risk-free rate = 0, 252 trading days/year).
-    /// `None` when fewer than 2 periods or zero volatility.
+    /// Annualised Sharpe Ratio with a risk-free rate of 0. `None` when fewer
+    /// than 2 periods or zero volatility.
     pub sharpe_ratio: Option<f64>,
-    /// Annualised Sortino Ratio (penalises only downside volatility).
-    /// `None` when fewer than 2 periods or zero downside deviation.
+    /// Annualised Sortino Ratio with a 0 target, penalising only downside
+    /// volatility; see [`sortino_ratio`]. `None` when fewer than 2 periods or
+    /// zero downside deviation.
     pub sortino_ratio: Option<f64>,
-    /// Calmar Ratio (annualised return / max drawdown).
-    /// `None` when max drawdown is zero.
+    /// Calmar Ratio (annualised return / max drawdown). `None` when max
+    /// drawdown is zero.
     pub calmar_ratio: Option<f64>,
     /// Beta vs benchmark. `None` when no benchmark is provided or data is insufficient.
     pub beta: Option<f64>,
-    /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30%)
+    /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30%), 0.0 when
+    /// there is no drawdown.
     pub max_drawdown: f64,
     /// Number of trading periods to recover from the maximum drawdown.
     /// `None` when no recovery occurred within the data window.
@@ -108,7 +115,7 @@ pub struct RiskSummary {
     /// tracking error. `None` when no benchmark is provided or data is insufficient.
     pub information_ratio: Option<f64>,
     /// Tracking error vs benchmark: annualised standard deviation of
-    /// (asset − benchmark) periodic returns. `None` when no benchmark is
+    /// (asset - benchmark) periodic returns. `None` when no benchmark is
     /// provided or data is insufficient.
     pub tracking_error: Option<f64>,
 }

@@ -11,7 +11,8 @@
 ///
 /// # Arguments
 ///
-/// * `returns` - Daily log-returns or simple returns (as fractions, e.g. 0.02 = 2%)
+/// * `returns` - Per-period simple returns as fractions (e.g. 0.02 = 2%); the
+///   result covers a horizon of one period
 /// * `confidence` - Confidence level, e.g. 0.95 for 95% VaR
 ///
 /// Returns `None` when `returns` is empty or `confidence` is outside (0, 1).
@@ -50,7 +51,8 @@ pub(crate) fn tail_len(n: usize, confidence: f64) -> Option<usize> {
 ///
 /// # Arguments
 ///
-/// * `returns` - Daily returns as fractions
+/// * `returns` - Per-period returns as fractions; the result covers a horizon
+///   of one period
 /// * `confidence` - Confidence level (0.95 or 0.99 are common)
 ///
 /// Returns `None` when fewer than 2 observations are provided or `confidence`
