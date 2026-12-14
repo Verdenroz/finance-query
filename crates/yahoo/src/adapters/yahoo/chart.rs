@@ -86,7 +86,7 @@ pub async fn fetch(
     interval: Interval,
     range: TimeRange,
 ) -> Result<serde_json::Value> {
-    super::common::validate_symbol(symbol)?;
+    let symbol = super::common::validate_symbol(symbol)?;
 
     // Max range with daily/weekly intervals requires chunking into 10-year periods
     // because Yahoo Finance truncates the response for these combinations.
@@ -466,7 +466,7 @@ pub async fn fetch_with_dates(
     start: i64,
     end: i64,
 ) -> Result<serde_json::Value> {
-    super::common::validate_symbol(symbol)?;
+    let symbol = super::common::validate_symbol(symbol)?;
 
     info!(target: log_target!(),
         "Fetching chart for {} ({}, period1={}, period2={})",

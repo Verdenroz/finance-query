@@ -5,6 +5,7 @@
 
 use crate::adapters::yahoo::endpoints::resolve;
 use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::encode_path_segment;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -75,7 +76,7 @@ pub(crate) async fn scrape_earnings_calls(
     symbol: &str,
 ) -> Result<Vec<EarningsCall>> {
     let symbol_upper = symbol.to_uppercase();
-    let live_url = format!("https://finance.yahoo.com/quote/{}", symbol_upper);
+    let live_url = quote_page_url(&symbol_upper);
     let url = resolve(origin, &live_url)?;
 
     info!(target: log_target!(), "Fetching earnings calls from quote page for {}", symbol);
@@ -106,6 +107,13 @@ pub(crate) async fn scrape_earnings_calls(
 
     let html = response.text().await?;
     parse_earnings_calls(&html, &symbol_upper)
+}
+
+fn quote_page_url(symbol: &str) -> String {
+    format!(
+        "https://finance.yahoo.com/quote/{}",
+        encode_path_segment(symbol)
+    )
 }
 
 /// Parse earnings calls from HTML content.
@@ -170,6 +178,18 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quote_page_url_encodes_the_symbol() {
+        assert_eq!(
+            quote_page_url("^GSPC"),
+            "https://finance.yahoo.com/quote/%5EGSPC"
+        );
+        assert_eq!(
+            quote_page_url("A/../B"),
+            "https://finance.yahoo.com/quote/A%2F..%2FB"
+        );
+    }
 
     #[test]
     fn test_parse_earnings_calls_from_json_like_content() {

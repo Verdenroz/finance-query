@@ -49,12 +49,23 @@ pub(crate) mod options; // OPTIONS
 pub(crate) mod websocket;
 
 use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::support::singleton::{
     InitOptions, provider_build_client, provider_singleton_state,
 };
 
 fn invalid_page(field: &str) -> FinanceError {
     FinanceError::response_structure(field, "invalid stock provider response")
+}
+
+/// Encode a ticker for a URL path, keeping the `:` of a market prefix such
+/// as `X:BTCUSD` literal.
+fn encode_ticker(ticker: &str) -> String {
+    ticker
+        .split(':')
+        .map(encode_path_segment)
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 // Capability modules
@@ -142,6 +153,14 @@ mod live_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encode_ticker_keeps_the_market_prefix() {
+        assert_eq!(encode_ticker("X:BTCUSD"), "X:BTCUSD");
+        assert_eq!(encode_ticker("AAPL"), "AAPL");
+        assert_eq!(encode_ticker("X:../v3?a"), "X:..%2Fv3%3Fa");
+        assert_eq!(encode_ticker(".."), "%252E%252E");
+    }
 
     #[test]
     fn test_init_errors_on_double_init() {

@@ -324,7 +324,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
-        super::common::validate_symbol(symbol)?;
+        let symbol = super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, {})",
             symbol,
@@ -400,7 +400,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
-        super::common::validate_symbol(symbol)?;
+        let symbol = super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, period1={}, period2={})",
             symbol,
@@ -502,7 +502,7 @@ impl YahooClient {
         use crate::adapters::yahoo::endpoints::api;
         use crate::adapters::yahoo::wire::RecommendationResponse;
 
-        crate::adapters::yahoo::common::validate_symbol(symbol)?;
+        let symbol = crate::adapters::yahoo::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching similar quotes for: {}", symbol);
 
         let url = api::recommendations(symbol);
@@ -542,7 +542,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
         use crate::adapters::yahoo::client::{API_PARAM_MERGE, API_PARAM_PAD_TIMESERIES};
 
-        super::common::validate_symbol(symbol)?;
+        let symbol = super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching {} {} financials for: {}",
             frequency.as_str(),
@@ -598,7 +598,7 @@ impl YahooClient {
         symbol: &str,
         date: Option<i64>,
     ) -> Result<finance_query_base::models::options::Options> {
-        super::common::validate_symbol(symbol)?;
+        let symbol = super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
         let url = super::endpoints::api::options(symbol);

@@ -4,6 +4,7 @@
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::corporate::news::News;
+use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -92,6 +93,7 @@ fn parse_symbol_exchange(yahoo_symbol: &str) -> (&str, Option<&'static str>) {
 /// Build URLs for a symbol
 fn build_symbol_urls(symbol: &str) -> Vec<String> {
     let (base_symbol, exchange) = parse_symbol_exchange(symbol);
+    let base_symbol = encode_path_segment(base_symbol);
 
     if let Some(exchange) = exchange {
         // International symbol with known exchange
@@ -236,6 +238,18 @@ mod tests {
         let urls = build_symbol_urls("VOD.L");
         assert_eq!(urls.len(), 1);
         assert!(urls[0].contains("quote/lon/VOD"));
+    }
+
+    #[test]
+    fn symbol_urls_encode_the_symbol() {
+        assert_eq!(
+            build_symbol_urls("A/B?x"),
+            [
+                "https://stockanalysis.com/stocks/A%2FB%3Fx",
+                "https://stockanalysis.com/etf/A%2FB%3Fx",
+                "https://stockanalysis.com/quote/otc/A%2FB%3Fx",
+            ]
+        );
     }
 
     #[test]
