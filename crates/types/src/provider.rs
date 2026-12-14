@@ -149,10 +149,12 @@ impl Provider {
     /// Interning is process-wide and append-only, so the same id always maps
     /// to the same value and `Provider::custom("x") == Provider::custom("x")`.
     ///
-    /// `id` must not be a built-in id (see [`is_built_in_id`](Self::is_built_in_id)),
-    /// whether or not that provider's feature is enabled. `ProvidersBuilder::build`
-    /// rejects an adapter with such an id, and [`from_id_str`](Self::from_id_str)
-    /// never reads one back as [`Provider::Custom`].
+    /// This accepts any id. A built-in id or alias (see
+    /// [`is_built_in_id`](Self::is_built_in_id)) is rejected later, when an
+    /// adapter carrying it is registered: `ProvidersBuilder::build` returns an
+    /// error whether or not that provider's feature is enabled. Such an id also
+    /// never reads back as [`Provider::Custom`] through
+    /// [`from_id_str`](Self::from_id_str).
     pub fn custom(id: &'static str) -> Self {
         Self::Custom(intern(id))
     }
