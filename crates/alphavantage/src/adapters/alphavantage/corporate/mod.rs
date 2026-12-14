@@ -236,13 +236,12 @@ pub async fn fetch_news_response(
             init!(finance_query_base::models::corporate::news::News {
                 title: a.title,
                 link: a.url,
-                source: a.source,
-                image: String::new(),
+                source: Some(a.source).filter(|s| !s.is_empty()),
+                image: None,
                 published_at: finance_query_base::models::corporate::news::News::parse_published_at(
                     &a.time_published,
                     now,
                 ),
-                time: a.time_published,
                 provider_id: Some(finance_query_base::Provider::AlphaVantage),
             })
         })

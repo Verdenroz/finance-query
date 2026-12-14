@@ -2334,9 +2334,12 @@ A scraped news article.
 type GqlNews {
 	title: String!
 	link: String!
-	source: String!
-	image: String!
-	time: String!
+	source: String
+	image: String
+	"""
+	Publication time in epoch seconds (UTC).
+	"""
+	publishedAt: Int
 	"""
 	Sentiment score for this article's title (VADER lexicon-based); `null`
 	if the `sentiment` feature isn't compiled in.

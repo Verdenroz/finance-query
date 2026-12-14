@@ -532,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}: {} news articles", symbol, articles.len());
         for article in articles.iter().take(3) {
             println!("  Title: {}", article.title);
-            println!("  Source: {}", article.source);
+            println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
             println!("  Link: {}", article.link);
         }
     }

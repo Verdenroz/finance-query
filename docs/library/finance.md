@@ -565,8 +565,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for article in news.iter().take(10) {
         println!("{}", article.title);
-        println!("  Source: {}", article.source);
-        println!("  Time: {}", article.time);
+        println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
+        println!("  Published: {:?}", article.published_at);
         println!("  Link: {}", article.link);
     }
     Ok(())

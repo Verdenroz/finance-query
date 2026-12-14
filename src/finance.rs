@@ -218,7 +218,7 @@ pub async fn custom_screener<F: CustomScreenerField>(
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let news = finance::news().await?;
 /// for article in news {
-///     println!("{}: {}", article.source, article.title);
+///     println!("{:?}: {}", article.published_at, article.title);
 /// }
 /// # Ok(())
 /// # }

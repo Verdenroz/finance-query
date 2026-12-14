@@ -619,8 +619,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             let a = &rows[0];
             text(Some(a.title.as_str()), "title")?;
             text(Some(a.link.as_str()), "link")?;
-            text(Some(a.time.as_str()), "time")?;
-            text(Some(a.image.as_str()), "image")
+            present(a.published_at, "published_at")?;
+            text(a.image.as_deref(), "image")
         },
     )
     .await;

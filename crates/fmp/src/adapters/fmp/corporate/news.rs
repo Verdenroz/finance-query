@@ -57,26 +57,24 @@ pub struct PressReleaseDTO {
 // Canonical conversion functions
 // ============================================================================
 
-/// Convert stock news DTOs into canonical News items.
+/// Convert stock news DTOs into canonical News items, skipping articles without a title or URL.
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
 ) -> Vec<finance_query_base::models::corporate::news::News> {
     let now = chrono::Utc::now();
     articles
         .into_iter()
-        .map(|a| {
-            let time = a.published_date.unwrap_or_default();
-            init!(finance_query_base::models::corporate::news::News {
-                title: a.title.unwrap_or_default(),
-                link: a.url.unwrap_or_default(),
-                source: a.site.or(a.publisher).unwrap_or_default(),
-                image: a.image.unwrap_or_default(),
-                published_at: finance_query_base::models::corporate::news::News::parse_published_at(
-                    &time, now
-                ),
-                time,
+        .filter_map(|a| {
+            Some(init!(finance_query_base::models::corporate::news::News {
+                title: a.title?,
+                link: a.url?,
+                source: a.site.or(a.publisher),
+                image: a.image,
+                published_at: a.published_date.as_deref().and_then(|date| {
+                    finance_query_base::models::corporate::news::News::parse_published_at(date, now)
+                }),
                 provider_id: Some(finance_query_base::providers::Provider::Fmp),
-            })
+            }))
         })
         .collect()
 }
@@ -236,9 +234,31 @@ mod tests {
         let news = stock_news_to_canonical(resp);
         assert_eq!(news[0].title, "Apple Reports Record Quarter");
         assert_eq!(news[0].link, "https://example.com/article");
-        assert_eq!(news[0].source, "Reuters");
-        assert_eq!(news[0].image, "https://example.com/image.jpg");
-        assert_eq!(news[0].time, "2024-01-15 12:00:00");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+        assert_eq!(
+            news[0].image.as_deref(),
+            Some("https://example.com/image.jpg")
+        );
+        assert_eq!(news[0].published_at, Some(1_705_320_000));
+        assert_eq!(
+            news[0].provider_id,
+            Some(finance_query_base::providers::Provider::Fmp)
+        );
+    }
+
+    #[test]
+    fn articles_without_a_title_or_url_are_skipped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_str(
+            r#"[{"title": "No link"}, {"url": "https://example.com/x"}, {"title": "Kept", "url": "https://example.com/k"}]"#,
+        )
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Kept");
+        assert_eq!(news[0].source, None);
+        assert_eq!(news[0].image, None);
+        assert_eq!(news[0].published_at, None);
     }
 
     #[tokio::test]

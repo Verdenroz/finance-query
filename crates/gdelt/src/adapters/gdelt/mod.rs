@@ -116,13 +116,16 @@ mod tests {
         let news: Vec<_> = response
             .articles
             .into_iter()
-            .map(|a| super::corporate::to_news_at(a, chrono::Utc::now()))
+            .filter_map(super::corporate::to_news)
             .collect();
         assert_eq!(news[0].link, "https://example.com/news/aapl-earnings");
-        assert_eq!(news[0].source, "example.com");
-        assert_eq!(news[0].image, "https://example.com/img.jpg");
-        // No socialimage on the second article: it must not become "null".
-        assert_eq!(news[1].image, "");
+        assert_eq!(news[0].source.as_deref(), Some("example.com"));
+        assert_eq!(
+            news[0].image.as_deref(),
+            Some("https://example.com/img.jpg")
+        );
+        assert_eq!(news[1].image, None);
+        assert_eq!(news[1].published_at, Some(1_785_920_400));
     }
 
     #[tokio::test]

@@ -124,7 +124,8 @@ pub const GQL_CANDLE_DEFAULT_FIELDS: &[&str] =
     &["timestamp", "open", "high", "low", "close", "volume"];
 
 /// Curated default field set for MCP `get_news` when `fields` is omitted.
-pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] = &["title", "link", "source", "time", "sentiment"];
+pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] =
+    &["title", "link", "source", "publishedAt", "sentiment"];
 
 /// Curated default field set for MCP `get_feeds` when `fields` is omitted.
 pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "link", "publishedAt", "source"];

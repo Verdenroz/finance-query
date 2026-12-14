@@ -448,22 +448,15 @@ mod tests {
 
     #[test]
     fn news_frame_adds_provider_id() {
-        let news = News::new(
-            "title".into(),
-            "link".into(),
-            "source".into(),
-            "image".into(),
-            "time".into(),
-        );
+        let news = News::default();
         let df = news.to_dataframe().unwrap();
         assert_eq!(
-            schema(&df)[..7],
+            schema(&df)[..6],
             columns(&[
                 ("title", DataType::String),
                 ("link", DataType::String),
                 ("source", DataType::String),
                 ("image", DataType::String),
-                ("time", DataType::String),
                 ("published_at", crate::__dataframe::datetime_dtype()),
                 ("provider_id", provider_dtype()),
             ])
@@ -480,14 +473,8 @@ mod tests {
             ("sentiment_score", DataType::Float64),
             ("sentiment_confidence", DataType::Float64),
         ]);
-        let news = News::new(
-            "title".into(),
-            "link".into(),
-            "source".into(),
-            "image".into(),
-            "time".into(),
-        );
-        assert_eq!(schema(&news.to_dataframe().unwrap())[7..], sentiment);
+        let news = News::default();
+        assert_eq!(schema(&news.to_dataframe().unwrap())[6..], sentiment);
 
         let search = crate::SearchNews::vec_to_dataframe(&[]).unwrap();
         let search = schema(&search);

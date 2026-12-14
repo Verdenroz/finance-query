@@ -79,24 +79,28 @@ pub async fn stock_news(params: &[(&str, &str)]) -> Result<PaginatedResponseDTO<
 pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
     let limit = "50".to_string();
     let paginated = stock_news(&[("ticker", symbol), ("limit", &limit)]).await?;
+    Ok(to_news(paginated.results.unwrap_or_default()))
+}
+
+/// Map articles onto [`News`], skipping any without a title or URL.
+fn to_news(articles: Vec<NewsArticle>) -> Vec<News> {
     let now = chrono::Utc::now();
-    Ok(paginated
-        .results
+    articles
         .into_iter()
-        .flatten()
-        .map(|a| {
-            let time = a.published_utc.unwrap_or_default();
-            init!(News {
-                title: a.title.unwrap_or_default(),
-                link: a.article_url.unwrap_or_default(),
-                source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
-                image: String::new(),
-                published_at: News::parse_published_at(&time, now),
-                time,
+        .filter_map(|a| {
+            Some(init!(News {
+                title: a.title?,
+                link: a.article_url?,
+                source: a.publisher.and_then(|p| p.name),
+                image: a.image_url,
+                published_at: a
+                    .published_utc
+                    .as_deref()
+                    .and_then(|time| News::parse_published_at(time, now)),
                 provider_id: Some(Provider::Massive),
-            })
+            }))
         })
-        .collect())
+        .collect()
 }
 
 /// Score a symbol from the sentiment insights on its 10 most recent articles.
@@ -140,4 +144,30 @@ pub async fn fetch_symbol_sentiment_response(
     Ok(init!(
         finance_query_base::models::sentiment::SymbolSentiment { score, label }
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn articles_map_to_news_and_untitled_ones_are_skipped() {
+        let articles: Vec<NewsArticle> = serde_json::from_str(
+            r#"[
+                {"title": "Kept", "article_url": "https://example.com/k",
+                 "published_utc": "2024-01-15T12:00:00Z", "image_url": "https://example.com/i.jpg",
+                 "publisher": {"name": "Benzinga"}},
+                {"article_url": "https://example.com/untitled"},
+                {"title": "No link"}
+            ]"#,
+        )
+        .unwrap();
+
+        let news = to_news(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].source.as_deref(), Some("Benzinga"));
+        assert_eq!(news[0].image.as_deref(), Some("https://example.com/i.jpg"));
+        assert_eq!(news[0].published_at, Some(1_705_320_000));
+        assert_eq!(news[0].provider_id, Some(Provider::Massive));
+    }
 }

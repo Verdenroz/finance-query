@@ -672,7 +672,7 @@ impl CorporateProvider for YahooProvider {
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
-        crate::adapters::yahoo::corporate::news::fetch_news(symbol).await
+        crate::scrapers::stockanalysis::scrape_symbol_news(symbol).await
     }
 
     async fn fetch_events(

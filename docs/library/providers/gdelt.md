@@ -21,7 +21,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let ticker = providers.ticker("GOOGL").build().await?;
     for article in ticker.news().await? {
-        println!("{}: {} ({})", article.time, article.title, article.source);
+        println!("{:?}: {}", article.published_at, article.title);
     }
     Ok(())
 }
@@ -42,15 +42,14 @@ GDELT has no ticker vocabulary of its own, so `Ticker::news()` searches GDELT fo
 <!-- soothfast:bind finance_query::News -->
 | `News` field | Source |
 |--------------|--------|
-| `title` | Article headline, or empty when GDELT omits it |
+| `title` | Article headline |
 | `link` | Article URL |
-| `source` | Publishing domain (e.g. `"reuters.com"`) |
-| `image` | `socialimage`, or empty when GDELT has no thumbnail for the article |
-| `time` | Relative time (`"3 hours ago"`) computed from `seendate`, GDELT's own first-indexed timestamp |
-| `published_at` | `seendate` as epoch seconds (UTC), `None` when it is missing or unparseable |
+| `source` | Publishing domain (e.g. `"reuters.com"`), `None` when GDELT omits it |
+| `image` | `socialimage`, `None` when GDELT has no thumbnail for the article |
+| `published_at` | `seendate`, GDELT's own first-indexed timestamp, as epoch seconds (UTC); `None` when it is missing or unparseable |
 <!-- /soothfast:bind -->
 
-For older or thinly indexed sources GDELT sometimes omits a field entirely instead of sending an empty string. Every field but the URL then becomes an empty string, and the article is kept.
+For older or thinly indexed sources GDELT sometimes omits a field entirely. An article without a title is skipped; any other missing field becomes `None`.
 
 ## History depth
 
