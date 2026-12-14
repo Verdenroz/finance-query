@@ -327,7 +327,7 @@ Identify trend direction and strength.
 - `supertrend` - Supertrend (value, trend direction)
 - `ichimoku` - Ichimoku Cloud (multiple components)
 - `parabolic_sar` - Parabolic SAR
-- `elder_ray_index` - Elder Ray Index (bull power, bear power)
+- `elder_ray` - Elder Ray Index (bull power, bear power)
 
 ### Volatility indicators
 
