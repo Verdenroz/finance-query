@@ -75,6 +75,15 @@ fn parse_slugs(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSour
     finance_query_server::services::feeds::parse_sources(Some(slugs), form_type)
 }
 
+/// The sources in `sources` not already in `names`, each listed once.
+fn not_subscribed(sources: Vec<FeedSource>, names: &HashSet<String>) -> Vec<FeedSource> {
+    let mut seen = names.clone();
+    sources
+        .into_iter()
+        .filter(|source| seen.insert(source.name()))
+        .collect()
+}
+
 fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
     let cmd: FeedStreamCommand =
         serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
@@ -194,19 +203,24 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
                         if let Some(slugs) = cmd.subscribe {
                             match parse_slugs(&slugs, cmd.form_type.as_deref()) {
-                                Ok(sources) => match feed_hub.subscribe_sources(&sources).await {
-                                    Ok(()) => {
-                                        let mut names = names_for_recv.write().await;
-                                        let mut all = sources_for_recv.lock().await;
-                                        for source in sources {
-                                            names.insert(source.name());
-                                            all.push(source);
+                                Ok(sources) => {
+                                    let sources =
+                                        not_subscribed(sources, &*names_for_recv.read().await);
+                                    match feed_hub.subscribe_sources(&sources).await {
+                                        Ok(()) => {
+                                            let mut names = names_for_recv.write().await;
+                                            let mut all = sources_for_recv.lock().await;
+                                            for source in sources {
+                                                names.insert(source.name());
+                                                all.push(source);
+                                            }
+                                        }
+                                        Err(e) => {
+                                            let _ =
+                                                out_tx.send(error_message(&e.to_string())).await;
                                         }
                                     }
-                                    Err(e) => {
-                                        let _ = out_tx.send(error_message(&e.to_string())).await;
-                                    }
-                                },
+                                }
                                 Err(msg) => {
                                     let _ = out_tx.send(error_message(&msg)).await;
                                 }
@@ -289,6 +303,7 @@ async fn wait_for_subscription(
                 continue;
             }
         };
+        let sources = not_subscribed(sources, &HashSet::new());
         let names: HashSet<String> = sources.iter().map(FeedSource::name).collect();
         return Some((sources, names));
     }
@@ -316,6 +331,22 @@ mod tests {
     fn commands_without_subscribe_or_unsubscribe_are_rejected() {
         let err = parse_command(r#"{"action":"subscribe","sources":["sec"]}"#).unwrap_err();
         assert!(err.contains("subscribe"), "{err}");
+    }
+
+    #[test]
+    fn repeated_sources_are_subscribed_once() {
+        let names = HashSet::from([FeedSource::Bloomberg.name()]);
+        let sources = vec![
+            FeedSource::Bloomberg,
+            FeedSource::Cnbc,
+            FeedSource::Cnbc,
+            FeedSource::Ecb,
+        ];
+        let fresh: Vec<String> = not_subscribed(sources, &names)
+            .iter()
+            .map(FeedSource::name)
+            .collect();
+        assert_eq!(fresh, [FeedSource::Cnbc.name(), FeedSource::Ecb.name()]);
     }
 
     #[tokio::test]

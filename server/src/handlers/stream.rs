@@ -46,8 +46,9 @@ use axum::{
     response::IntoResponse,
 };
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
+use finance_query_server::limits::{self, MAX_BATCH};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
-use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, limits, metrics};
+use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -62,7 +63,14 @@ const OUTBOUND_CAPACITY: usize = 32;
 
 /// Turn wire rules into library rules, reporting the first bad condition.
 fn parse_rules(rules: &[WsAlertRule]) -> Result<Vec<AlertRule>, String> {
+    if rules.len() > MAX_BATCH {
+        return Err(limits::batch_too_large());
+    }
     rules.iter().map(WsAlertRule::parse).collect()
+}
+
+fn parse_command(text: &str) -> Result<StreamCommand, String> {
+    serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))
 }
 
 /// One `{"error": ...}` frame.
@@ -119,16 +127,21 @@ impl ClientState {
             .collect()
     }
 
-    /// Add `symbols`, returning only those not already subscribed.
-    fn add(&self, symbols: Vec<String>) -> Vec<String> {
+    /// Add `symbols`, returning only those not already subscribed, or an
+    /// error when the connection would hold more than [`MAX_BATCH`].
+    fn add(&self, symbols: Vec<String>) -> Result<Vec<String>, String> {
         let mut subs = self
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        symbols
-            .into_iter()
-            .filter(|s| subs.insert(s.clone()))
-            .collect()
+        let mut fresh: Vec<String> = symbols.into_iter().filter(|s| !subs.contains(s)).collect();
+        fresh.sort();
+        fresh.dedup();
+        if subs.len() + fresh.len() > MAX_BATCH {
+            return Err(limits::batch_too_large());
+        }
+        subs.extend(fresh.iter().cloned());
+        Ok(fresh)
     }
 
     /// Remove `symbols`, returning only those that were actually subscribed.
@@ -138,13 +151,6 @@ impl ClientState {
             .write()
             .expect("subscription lock poisoned");
         symbols.into_iter().filter(|s| subs.remove(s)).collect()
-    }
-
-    fn extend(&self, symbols: Vec<String>) {
-        self.subscriptions
-            .write()
-            .expect("subscription lock poisoned")
-            .extend(symbols);
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
@@ -343,8 +349,12 @@ async fn run_recv_task(
         let Message::Text(text) = msg else {
             continue;
         };
-        let Ok(cmd) = serde_json::from_str::<StreamCommand>(&text) else {
-            continue;
+        let cmd = match parse_command(&text) {
+            Ok(cmd) => cmd,
+            Err(message) => {
+                let _ = out_tx.send(error_msg(message)).await;
+                continue;
+            }
         };
         metrics::WEBSOCKET_MESSAGES_RECEIVED.inc();
         info!("Received stream command: {:?}", cmd);
@@ -361,23 +371,29 @@ async fn run_recv_task(
     }
 }
 
+/// Subscribe the connection to `symbols`; `false` when that was refused.
 async fn apply_subscribe(
     symbols: Vec<String>,
     client: &ClientState,
     hub: &StreamHub,
     out_tx: &mpsc::Sender<Message>,
-) {
-    let added = client.add(symbols);
-    if added.is_empty() {
-        return;
-    }
+) -> bool {
+    let added = match client.add(symbols) {
+        Ok(added) if added.is_empty() => return true,
+        Ok(added) => added,
+        Err(message) => {
+            let _ = out_tx.send(error_msg(message)).await;
+            return false;
+        }
+    };
     if let Err(e) = hub.subscribe_symbols(&added).await {
         error!("Failed to subscribe symbols: {}", e);
         client.remove(added);
         let _ = out_tx.send(error_msg(e)).await;
-        return;
+        return false;
     }
     metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
+    true
 }
 
 async fn apply_alerts(
@@ -401,13 +417,9 @@ async fn apply_alerts(
         .map(|r| r.symbol.clone())
         .filter(|s| !s.is_empty())
         .collect();
-    if !extra.is_empty() {
-        match hub.subscribe_symbols(&extra).await {
-            Ok(()) => client.extend(extra),
-            Err(e) => error!("Failed to subscribe alert symbols: {}", e),
-        }
+    if apply_subscribe(extra, client, hub, out_tx).await {
+        client.set_rules(parsed);
     }
-    client.set_rules(parsed);
 }
 
 async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &StreamHub) {
@@ -431,8 +443,12 @@ async fn wait_for_subscription(
         let Message::Text(text) = msg else {
             continue;
         };
-        let Ok(cmd) = serde_json::from_str::<StreamCommand>(&text) else {
-            continue;
+        let cmd = match parse_command(&text) {
+            Ok(cmd) => cmd,
+            Err(message) => {
+                let _ = socket.send(error_msg(message)).await;
+                continue;
+            }
         };
 
         let rules = match cmd.alerts.as_deref().map(parse_rules) {
@@ -453,6 +469,10 @@ async fn wait_for_subscription(
             }
         }
 
+        if symbols.len() > MAX_BATCH {
+            let _ = socket.send(error_msg(limits::batch_too_large())).await;
+            continue;
+        }
         if !symbols.is_empty() {
             return Some((symbols, rules));
         }
@@ -522,6 +542,40 @@ mod tests {
 
         assert!(evaluator.evaluate(&below).is_empty());
         assert_eq!(evaluator.evaluate(&above).len(), 1);
+    }
+
+    #[test]
+    fn a_connection_holds_at_most_the_batch_limit_of_symbols() {
+        let client = ClientState::new(&[], None);
+        let symbols = |range: std::ops::Range<usize>| range.map(|i| format!("S{i}")).collect();
+        assert_eq!(client.add(symbols(0..MAX_BATCH)).unwrap().len(), MAX_BATCH);
+        assert!(client.add(symbols(0..MAX_BATCH)).unwrap().is_empty());
+        let err = client.add(symbols(MAX_BATCH..MAX_BATCH + 1)).unwrap_err();
+        assert!(err.contains(&MAX_BATCH.to_string()), "{err}");
+        assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    async fn stream_socket() -> test_support::Socket {
+        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
+        test_support::connect(router, "/v2/stream").await
+    }
+
+    #[tokio::test]
+    async fn an_unparseable_message_gets_an_error_reply() {
+        let mut socket = stream_socket().await;
+        let reply = test_support::round_trip(&mut socket, "not json".to_string()).await;
+        assert!(reply.unwrap().contains("Invalid command"));
+    }
+
+    #[tokio::test]
+    async fn a_subscription_over_the_batch_limit_gets_an_error_reply() {
+        let mut socket = stream_socket().await;
+        let symbols: Vec<String> = (0..=MAX_BATCH).map(|i| format!("S{i}")).collect();
+        let command = serde_json::json!({ "subscribe": symbols }).to_string();
+        let reply = test_support::round_trip(&mut socket, command)
+            .await
+            .unwrap();
+        assert!(reply.contains(&MAX_BATCH.to_string()), "{reply}");
     }
 
     #[tokio::test]

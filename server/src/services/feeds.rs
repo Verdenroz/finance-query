@@ -86,6 +86,14 @@ fn parse_source_slug(slug: &str, form_type: Option<&str>) -> Option<FeedSource> 
     }
 }
 
+/// Whether `form` matches `^[A-Z0-9/-]{1,12}$`, the shape of an SEC form type.
+fn is_form_type(form: &str) -> bool {
+    (1..=12).contains(&form.len())
+        && form
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/' || b == b'-')
+}
+
 /// Parse feed-source slugs into `FeedSource`s, shared by the `feeds` GraphQL
 /// field (and thus REST and MCP, both of which bridge through it).
 ///
@@ -99,6 +107,11 @@ pub fn parse_sources(
         && !slugs.is_some_and(|s| s.iter().any(|s| normalize_slug(s) == "secfilings"))
     {
         return Err("formType only applies to the sec-filings source".to_string());
+    }
+    if form_type.is_some_and(|form| !is_form_type(form)) {
+        return Err(
+            "formType must be 1 to 12 characters of A-Z, 0-9, '/' or '-' (e.g. 10-K)".to_string(),
+        );
     }
 
     let default_sources = || {
@@ -175,6 +188,16 @@ mod tests {
         let err = parse_sources(Some(&slugs(&["sec"])), Some("8-K")).unwrap_err();
         assert!(err.contains("sec-filings"), "{err}");
         assert!(parse_sources(None, Some("8-K")).is_err());
+    }
+
+    #[test]
+    fn a_malformed_form_type_is_rejected() {
+        let sec_filings = slugs(&["sec-filings"]);
+        for form in ["", "10-k", "8-K&type=4", "ABCDEFGHIJKLM", "10 K"] {
+            let err = parse_sources(Some(&sec_filings), Some(form)).unwrap_err();
+            assert!(err.contains("formType"), "{form}: {err}");
+        }
+        assert!(parse_sources(Some(&sec_filings), Some("S-1/A")).is_ok());
     }
 
     #[test]
