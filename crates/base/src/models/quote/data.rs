@@ -1029,13 +1029,21 @@ impl Quote<Both> {
             sector: asset_profile
                 .and_then(|a| a.sector.clone())
                 .or_else(|| summary_profile.and_then(|s| s.sector.clone())),
-            sector_key: asset_profile.and_then(|a| a.sector_key.clone()),
-            sector_display: asset_profile.and_then(|a| a.sector_display.clone()),
+            sector_key: asset_profile
+                .and_then(|a| a.sector_key.clone())
+                .or_else(|| summary_profile.and_then(|s| s.sector_key.clone())),
+            sector_display: asset_profile
+                .and_then(|a| a.sector_display.clone())
+                .or_else(|| summary_profile.and_then(|s| s.sector_display.clone())),
             industry: asset_profile
                 .and_then(|a| a.industry.clone())
                 .or_else(|| summary_profile.and_then(|s| s.industry.clone())),
-            industry_key: asset_profile.and_then(|a| a.industry_key.clone()),
-            industry_display: asset_profile.and_then(|a| a.industry_display.clone()),
+            industry_key: asset_profile
+                .and_then(|a| a.industry_key.clone())
+                .or_else(|| summary_profile.and_then(|s| s.industry_key.clone())),
+            industry_display: asset_profile
+                .and_then(|a| a.industry_display.clone())
+                .or_else(|| summary_profile.and_then(|s| s.industry_display.clone())),
             long_business_summary: asset_profile
                 .and_then(|a| a.long_business_summary.clone())
                 .or_else(|| summary_profile.and_then(|s| s.long_business_summary.clone())),
@@ -1197,5 +1205,30 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(quote.live_price(), Some(101.0));
+    }
+
+    #[test]
+    fn sector_and_industry_keys_fall_back_to_the_summary_profile() {
+        let summary_profile = serde_json::from_value(serde_json::json!({
+            "sectorKey": "technology",
+            "sectorDisp": "Technology",
+            "industryKey": "consumer-electronics",
+            "industryDisp": "Consumer Electronics"
+        }))
+        .unwrap();
+        let response = QuoteSummaryResponse {
+            symbol: "AAPL".into(),
+            summary_profile: Some(Box::new(summary_profile)),
+            ..Default::default()
+        };
+
+        let quote = Quote::from_response(&response, None, None);
+        assert_eq!(quote.sector_key.as_deref(), Some("technology"));
+        assert_eq!(quote.sector_display.as_deref(), Some("Technology"));
+        assert_eq!(quote.industry_key.as_deref(), Some("consumer-electronics"));
+        assert_eq!(
+            quote.industry_display.as_deref(),
+            Some("Consumer Electronics")
+        );
     }
 }
