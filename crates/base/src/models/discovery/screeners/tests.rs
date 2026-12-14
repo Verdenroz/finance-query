@@ -188,6 +188,7 @@ fn query_serialization_round_trips() {
         .columns([EquityField::Beta]);
     let json = serde_json::to_value(&query).unwrap();
     assert_eq!(json["quoteType"], "equity");
+    assert_eq!(json["count"], 25);
     assert_eq!(
         json["sort"],
         json!({"field": "shortPercentOfFloat", "order": "desc"})
@@ -199,9 +200,18 @@ fn query_serialization_round_trips() {
 }
 
 #[test]
+fn query_page_size_reads_count_or_size() {
+    for body in [json!({"count": 50}), json!({"size": 50})] {
+        let query: EquityScreenerQuery = serde_json::from_value(body).unwrap();
+        assert_eq!(query.get_count(), 50);
+    }
+}
+
+#[test]
 fn query_rejects_oversized_pages_and_other_quote_types() {
-    let big = json!({"size": 251});
-    assert!(serde_json::from_value::<EquityScreenerQuery>(big).is_err());
+    for big in [json!({"count": 251}), json!({"size": 251})] {
+        assert!(serde_json::from_value::<EquityScreenerQuery>(big).is_err());
+    }
     let fund = json!({"quoteType": "mutualfund"});
     assert!(serde_json::from_value::<EquityScreenerQuery>(fund.clone()).is_err());
     assert!(serde_json::from_value::<FundScreenerQuery>(fund).is_ok());
@@ -363,11 +373,11 @@ fn sort_takes_a_partial_object_and_rejects_everything_else() {
 
 fn page(
     offset: u32,
-    size: u32,
+    records: u32,
     total: impl Into<Option<u64>>,
 ) -> CustomScreenerResults<EquityField> {
     serde_json::from_value(
-        json!({"rows": [], "total": total.into(), "offset": offset, "size": size, "skipped": 0}),
+        json!({"rows": [], "total": total.into(), "offset": offset, "records": records, "skipped": 0}),
     )
     .unwrap()
 }
@@ -430,7 +440,7 @@ fn dataframe_has_snake_case_value_and_category_columns() {
             "values": {"returnOnEquity": {"raw": 142.5}, "marketCap": {"raw": 1.0}},
             "categories": {"sector": "Technology", "peerGroup": "Software & Services", "exchange": "NMS"}
         }],
-        "total": 1, "offset": 0, "size": 1, "skipped": 0
+        "total": 1, "offset": 0, "records": 1, "skipped": 0
     }))
     .unwrap();
     let df = results.to_dataframe().unwrap();
@@ -466,7 +476,7 @@ fn requested_columns_replace_quote_columns_of_the_same_name() {
             },
             "values": {"fiftyTwoWeekHigh": {"raw": 199.5}, "priceToBook": {"raw": 12.5}}
         }],
-        "total": 1, "offset": 0, "size": 1, "skipped": 0
+        "total": 1, "offset": 0, "records": 1, "skipped": 0
     }))
     .unwrap();
     let df = results.to_dataframe().unwrap();

@@ -131,7 +131,7 @@ pub(super) fn decode_page<F: WireField>(
         }
     }
     Ok(init!(CustomScreenerResults::<F> {
-        size: rows.len() as u32 + skipped,
+        records: rows.len() as u32 + skipped,
         rows,
         total: result.total.map(|total| total.max(0) as u64),
         offset: result.start,
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn page_metadata_comes_from_the_response() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
-        assert_eq!((page.offset, page.size, page.skipped), (0, 5, 0));
+        assert_eq!((page.offset, page.records, page.skipped), (0, 5, 0));
         assert_eq!(page.total, Some(19999));
         assert_eq!(page.next_offset(), Some(5));
     }
@@ -341,7 +341,7 @@ mod tests {
         let page = decode_page::<EquityField>(body, &[]).unwrap();
         assert_eq!(page.rows.len(), 4);
         assert_eq!(page.skipped, 1);
-        assert_eq!(page.size, 5);
+        assert_eq!(page.records, 5);
     }
 
     #[test]
