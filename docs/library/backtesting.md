@@ -911,7 +911,7 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 | Form | Meaning |
 |---|---|
 | `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
-| `{"between": {"ref": ref, "low": x, "high": y}}` | `low < value < high` |
+| `{"between": {"ref": ref, "low": x, "high": y}}` | `low <= value <= high` |
 | `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x`; `tolerance` is required and not negative |
 | `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
 | `{"not": cond}` | Negation |
@@ -1427,7 +1427,7 @@ Comparisons:
 - `below(other)` - Value below a threshold or another reference
 - `crosses_above(other)` - Crosses from below to above a threshold or reference
 - `crosses_below(other)` - Crosses from above to below a threshold or reference
-- `between(lower, upper)` - Value between two thresholds
+- `between(lower, upper)` - Value between two thresholds, both included
 - `equals(value, tolerance)` - Value within `tolerance` of `value`
 
 Composites:
