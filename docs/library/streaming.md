@@ -181,7 +181,7 @@ Every stream yields `Result` items. Problems the stream recovers from by itself 
 | `NewsStream` | `FinanceError::Stream` of kind `Connect` when no HTTP client can be built for polling. A source that fails to load is skipped for that poll |
 | `EconomicStream` | The error of a poll FRED rejects for credentials or plan (`AuthenticationFailed`, `NotEntitled`, `ProviderNotConfigured`). Other failed polls are retried on the next interval |
 
-A stream ended by `close()` ends without an error. One error does not end the stream. A consumer that falls more than the channel capacity behind skips the updates it missed, and the stream yields `FinanceError::Stream` of kind `Lagged` in their place, with the number skipped in its context. The next item is the oldest update still buffered. A loop that returns on every `Err` stops at a lag, so match `StreamErrorKind::Lagged` and continue when a gap is acceptable.
+A stream ended by `close()` ends without an error. A lag does not end the stream. A consumer that falls more than the channel capacity behind skips the updates it missed, and the stream yields `FinanceError::Stream` of kind `Lagged` in their place, with the number skipped in its context. The next item is the oldest update still buffered. A loop that returns on every `Err` stops at a lag, so match `StreamErrorKind::Lagged` and continue when a gap is acceptable.
 
 ## Closing the stream
 

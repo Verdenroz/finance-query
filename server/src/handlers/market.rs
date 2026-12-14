@@ -129,7 +129,7 @@ pub(crate) async fn get_trending(
 
 /// GET /v2/fear-and-greed
 ///
-/// Returns the CNN Fear & Greed index from alternative.me.
+/// Returns the crypto Fear & Greed index from alternative.me.
 pub(crate) async fn get_fear_and_greed(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<FearAndGreedQuery>,

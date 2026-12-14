@@ -1,4 +1,4 @@
-# Wikipedia (Index Constituents)
+# Wikipedia (index constituents)
 
 !!! info "Feature flag required"
     ```toml

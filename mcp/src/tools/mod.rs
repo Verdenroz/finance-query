@@ -1003,7 +1003,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call."
+        description = "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and, when FRED is configured, market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call."
     )]
     async fn get_calendar(
         &self,
@@ -1023,7 +1023,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols."
+        description = "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_chart; use it when you only need price direction/trend across many symbols."
     )]
     async fn get_spark(
         &self,
@@ -1169,7 +1169,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100)."
+        description = "Get the crypto Fear & Greed Index: market sentiment from extreme fear (0) to extreme greed (100)."
     )]
     async fn get_fear_and_greed(
         &self,
