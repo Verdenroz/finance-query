@@ -59,7 +59,7 @@ fn holidays_in_range(start: NaiveDate, end: NaiveDate) -> Vec<MarketCalendarEntr
         })
         .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
         .collect();
-    entries.sort_by(|a, b| a.date.cmp(&b.date));
+    entries.sort_by_key(|e| e.date);
     entries
 }
 
