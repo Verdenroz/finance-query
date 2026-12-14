@@ -9,6 +9,10 @@
 //! | [`Raw`]  | `f64`                   | direct, no unwrapping |
 //! | [`Pretty`] | `String`              | human-readable string     |
 //!
+//! The parameter reaches [`Quote`](super::quote::Quote) and the modules it flattens:
+//! `Price`, `SummaryDetail`, `FinancialData` and `DefaultKeyStatistics`. Every other
+//! quoteSummary module keeps `FormattedValue` fields whatever `F` is.
+//!
 //! # Quick start
 //!
 //! ```no_run

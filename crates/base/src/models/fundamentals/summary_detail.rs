@@ -281,7 +281,7 @@ pub struct SummaryDetail<F: Format = Both> {
     )]
     pub volume_all_currencies: Option<F::Value<f64>>,
 
-    /// Yield (for bonds/funds)
+    /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 

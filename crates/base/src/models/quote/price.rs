@@ -132,7 +132,7 @@ pub struct Price<F: Format = Both> {
     #[serde(default)]
     pub exchange_name: Option<String>,
 
-    /// Exchange data delay in seconds
+    /// Exchange data delay, in minutes
     #[serde(default)]
     pub exchange_data_delayed_by: Option<i32>,
 

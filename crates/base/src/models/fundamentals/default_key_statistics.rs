@@ -203,7 +203,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(alias = "priceToSalesTrailing12Months")]
     pub price_to_sales_ttm: Option<F::Value<f64>>,
 
-    /// Profit margins percentage
+    /// Profit margin, as a fraction (0.25 = 25%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profit_margins: Option<F::Value<f64>>,
 
@@ -256,7 +256,7 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_eps: Option<F::Value<f64>>,
 
-    /// Yield percentage (for bonds/funds)
+    /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 

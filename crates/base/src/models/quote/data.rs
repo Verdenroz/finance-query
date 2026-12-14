@@ -43,6 +43,12 @@ use super::{
 ///
 /// All fields are optional since Yahoo Finance may not return all data for every symbol.
 ///
+/// # Dates
+///
+/// `ex_dividend_date`, `last_dividend_date`, `last_split_date`, `last_fiscal_year_end`,
+/// `next_fiscal_year_end` and `most_recent_quarter` are calendar dates held as Unix seconds
+/// at UTC midnight, as Yahoo sends them, rather than `NaiveDate`.
+///
 /// # DataFrame Conversion
 ///
 /// With the `dataframe` feature enabled, call `.to_dataframe()` to convert to a polars DataFrame:
@@ -459,7 +465,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_income_to_common: Option<F::Value<i64>>,
 
-    /// Debt to equity ratio
+    /// Debt to equity, in percent points (84.3 means debt is 84.3% of equity)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debt_to_equity: Option<F::Value<f64>>,
 
@@ -484,7 +490,7 @@ pub struct Quote<F: Format = Both> {
     pub operating_cashflow: Option<F::Value<i64>>,
 
     // ===== MARGINS =====
-    /// Profit margins
+    /// Profit margin, as a fraction (0.25 = 25%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profit_margins: Option<F::Value<f64>>,
 
@@ -660,7 +666,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message_board_id: Option<String>,
 
-    /// Exchange data delay in seconds
+    /// Exchange data delay, in minutes
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_data_delayed_by: Option<i32>,
 
@@ -673,7 +679,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_assets: Option<F::Value<i64>>,
 
-    /// Yield (for bonds/funds)
+    /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 
