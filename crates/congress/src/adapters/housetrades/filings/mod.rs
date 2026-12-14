@@ -134,14 +134,14 @@ pub(crate) async fn fetch_congressional_trades_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
+    use finance_query_base::models::filings::TradeType;
 
     #[test]
     fn read_index_rejects_an_index_past_the_limit() {
         assert_eq!(read_index(&b"abcd"[..], 4).unwrap(), "abcd");
         assert!(read_index(&b"abcde"[..], 4).is_err());
     }
-    use chrono::NaiveDate;
-    use finance_query_base::models::filings::TradeType;
 
     /// Values in these assertions were read off the filings themselves, not
     /// captured from this extractor.

@@ -525,14 +525,14 @@ pub async fn fetch_filings_response(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn options_debug_omits_the_email() {
         let debug = format!("{:?}", EdgarOptions::new("person@example.com"));
         assert!(!debug.contains("person@example.com"), "{debug}");
         assert!(debug.contains("finance-query"), "{debug}");
     }
-
-    use super::*;
 
     #[test]
     fn accession_parts_accepts_dashed_and_undashed() {

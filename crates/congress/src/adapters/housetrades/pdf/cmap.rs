@@ -146,10 +146,6 @@ fn shift_utf16(base: &[u8], delta: u16) -> String {
 mod tests {
     use super::*;
 
-    fn parse_ok(src: &[u8]) -> CMap {
-        parse(src).unwrap()
-    }
-
     #[test]
     fn rejects_ranges_past_the_code_limit() {
         assert_eq!(
@@ -170,7 +166,7 @@ mod tests {
 
     #[test]
     fn parses_bfrange_with_incrementing_base() {
-        let cmap = parse_ok(b"1 beginbfrange\n<0010> <0012> <0061>\nendbfrange\n");
+        let cmap = parse(b"1 beginbfrange\n<0010> <0012> <0061>\nendbfrange\n").unwrap();
         assert_eq!(cmap.lookup(0x10), Some("a"));
         assert_eq!(cmap.lookup(0x11), Some("b"));
         assert_eq!(cmap.lookup(0x12), Some("c"));
@@ -178,7 +174,8 @@ mod tests {
 
     #[test]
     fn parses_bfrange_with_explicit_array() {
-        let cmap = parse_ok(b"1 beginbfrange\n<0020> <0022> [<0058> <0059> <005A>]\nendbfrange\n");
+        let cmap =
+            parse(b"1 beginbfrange\n<0020> <0022> [<0058> <0059> <005A>]\nendbfrange\n").unwrap();
         assert_eq!(cmap.lookup(0x20), Some("X"));
         assert_eq!(cmap.lookup(0x21), Some("Y"));
         assert_eq!(cmap.lookup(0x22), Some("Z"));
@@ -186,7 +183,7 @@ mod tests {
 
     #[test]
     fn decodes_two_byte_codes() {
-        let cmap = parse_ok(b"1 beginbfrange\n<0001> <0003> <0048>\nendbfrange\n");
+        let cmap = parse(b"1 beginbfrange\n<0001> <0003> <0048>\nendbfrange\n").unwrap();
         assert_eq!(cmap.decode(&[0x00, 0x01, 0x00, 0x02, 0x00, 0x03]), "HIJ");
     }
 
@@ -200,7 +197,7 @@ mod tests {
 
     #[test]
     fn unmapped_codes_contribute_nothing() {
-        let cmap = parse_ok(b"1 beginbfchar\n<0001> <0041>\nendbfchar\n");
+        let cmap = parse(b"1 beginbfchar\n<0001> <0041>\nendbfchar\n").unwrap();
         assert_eq!(cmap.decode(&[0x00, 0x01, 0x00, 0x99]), "A");
     }
 }
