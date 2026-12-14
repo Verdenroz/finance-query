@@ -220,8 +220,12 @@ fn doc_block_line_284() {
         let ticker = Ticker::new("AAPL").await?;
         let summary = ticker.risk(Interval::OneDay, TimeRange::OneYear, Some("SPY")).await?;
 
-        println!("VaR 95%:      {:.2}%", summary.var_95 * 100.0);
-        println!("Sharpe:       {:.2}", summary.sharpe.unwrap_or(0.0));
+        if let Some(var_95) = summary.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
+        if let Some(sharpe) = summary.sharpe_ratio {
+            println!("Sharpe:       {:.2}", sharpe);
+        }
         println!("Max Drawdown: {:.2}%", summary.max_drawdown * 100.0);
         println!("Beta vs SPY:  {:.2}", summary.beta.unwrap_or(0.0));
         Ok(())

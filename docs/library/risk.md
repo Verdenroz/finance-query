@@ -41,17 +41,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `var_95` | `f64` | 1-day historical VaR at 95% confidence (positive loss fraction) |
-| `var_99` | `f64` | 1-day historical VaR at 99% confidence |
-| `parametric_var_95` | `f64` | 1-day parametric VaR at 95% (assumes normal distribution) |
-| `cvar_95` | `f64` | 1-day historical Conditional VaR (Expected Shortfall) at 95%: the average loss in the worst 5% of periods |
-| `cvar_99` | `f64` | 1-day historical Conditional VaR at 99% |
-| `parametric_cvar_95` | `f64` | 1-day parametric Conditional VaR at 95% (assumes normal distribution) |
-| `omega` | `Option<f64>` | Omega ratio at a 0.0 threshold; `None` when unbounded (no losing periods and at least one gain) |
-| `kelly` | `Option<f64>` | Kelly Criterion: the optimal fraction of capital to risk; `None` when unbounded (no losing periods and positive wins) |
-| `sharpe` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, annualised for the chart interval, 252 periods a year for daily candles); `None` if fewer than 2 periods or zero volatility |
-| `sortino` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if fewer than 2 periods or zero downside deviation |
-| `calmar` | `Option<f64>` | Calmar ratio (annualised return / max drawdown); `None` if drawdown is zero |
+| `var_95` | `Option<f64>` | 1-day historical VaR at 95% confidence (positive loss fraction); `None` without returns |
+| `var_99` | `Option<f64>` | 1-day historical VaR at 99% confidence; `None` without returns |
+| `parametric_var_95` | `Option<f64>` | 1-day parametric VaR at 95% (assumes normal distribution); `None` with fewer than 2 returns |
+| `cvar_95` | `Option<f64>` | 1-day historical Conditional VaR (Expected Shortfall) at 95%: the average loss in the worst 5% of periods; `None` without returns |
+| `cvar_99` | `Option<f64>` | 1-day historical Conditional VaR at 99%; `None` without returns |
+| `parametric_cvar_95` | `Option<f64>` | 1-day parametric Conditional VaR at 95% (assumes normal distribution); `None` with fewer than 2 returns |
+| `omega_ratio` | `Option<f64>` | Omega ratio at a 0.0 threshold; `None` without returns or when unbounded (no losing periods and at least one gain) |
+| `kelly_criterion` | `Option<f64>` | Kelly Criterion: the optimal fraction of capital to risk; `None` without returns or when unbounded (no losing periods and positive wins) |
+| `sharpe_ratio` | `Option<f64>` | Annualised Sharpe ratio (risk-free rate = 0, annualised for the chart interval, 252 periods a year for daily candles); `None` if fewer than 2 periods or zero volatility |
+| `sortino_ratio` | `Option<f64>` | Annualised Sortino ratio (penalises downside only); `None` if fewer than 2 periods or zero downside deviation |
+| `calmar_ratio` | `Option<f64>` | Calmar ratio (annualised return / max drawdown); `None` if drawdown is zero |
 | `beta` | `Option<f64>` | Beta vs benchmark; `None` if no benchmark provided or insufficient data |
 | `max_drawdown` | `f64` | Maximum drawdown as a positive fraction (e.g., `0.30` = 30%) |
 | `max_drawdown_recovery_periods` | `Option<u64>` | Trading periods to recover from max drawdown; `None` if no recovery in window |
@@ -72,9 +72,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let risk = ticker.risk(Interval::OneDay, TimeRange::TwoYears, Some("^GSPC")).await?;
 
     println!("=== Risk Report: NVDA (2Y daily) ===");
-    println!("VaR 95%:       {:.2}%", risk.var_95 * 100.0);
-    println!("VaR 99%:       {:.2}%", risk.var_99 * 100.0);
-    println!("Param VaR 95%: {:.2}%", risk.parametric_var_95 * 100.0);
+    if let (Some(var_95), Some(var_99)) = (risk.var_95, risk.var_99) {
+        println!("VaR 95%:       {:.2}%", var_95 * 100.0);
+        println!("VaR 99%:       {:.2}%", var_99 * 100.0);
+    }
+    if let Some(var_95) = risk.parametric_var_95 {
+        println!("Param VaR 95%: {:.2}%", var_95 * 100.0);
+    }
     println!("Max Drawdown:  {:.2}%", risk.max_drawdown * 100.0);
 
     if let Some(periods) = risk.max_drawdown_recovery_periods {
@@ -83,13 +87,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Recovery:      no full recovery in window");
     }
 
-    if let Some(sharpe) = risk.sharpe {
+    if let Some(sharpe) = risk.sharpe_ratio {
         println!("Sharpe:        {:.2}", sharpe);
     }
-    if let Some(sortino) = risk.sortino {
+    if let Some(sortino) = risk.sortino_ratio {
         println!("Sortino:       {:.2}", sortino);
     }
-    if let Some(calmar) = risk.calmar {
+    if let Some(calmar) = risk.calmar_ratio {
         println!("Calmar:        {:.2}", calmar);
     }
     if let Some(beta) = risk.beta {
