@@ -29,6 +29,7 @@ use super::Condition;
 ///
 /// let exit = stop_loss(0.05); // Exit if loss >= 5% at bar close
 /// ```
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy)]
 pub struct StopLoss {
     /// Stop-loss as a fraction (e.g., 0.05 for 5%)
@@ -102,6 +103,7 @@ pub fn stop_loss(stop_loss_rate: f64) -> StopLoss {
 ///
 /// let exit = take_profit(0.10); // Exit if gain >= 10% at bar close
 /// ```
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy)]
 pub struct TakeProfit {
     /// Take-profit as a fraction (e.g., 0.10 for 10%)
@@ -310,6 +312,7 @@ pub fn in_loss() -> InLoss {
 }
 
 /// Condition: position has been held for at least N bars.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy)]
 pub struct HeldForBars {
     /// Minimum number of bars the position must be held
@@ -398,6 +401,7 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 /// // Exit if price drops 3% from highest point since entry
 /// let exit = trailing_stop(0.03);
 /// ```
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy)]
 pub struct TrailingStop {
     /// Trail distance as a fraction (e.g., 0.03 for 3%)
@@ -493,6 +497,7 @@ pub fn trailing_stop(trail_rate: f64) -> TrailingStop {
 /// // Exit if profit drops 2% from highest profit achieved
 /// let exit = trailing_take_profit(0.02);
 /// ```
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy)]
 pub struct TrailingTakeProfit {
     /// Trail distance from peak profit as a fraction (e.g., 0.02 for 2%)
