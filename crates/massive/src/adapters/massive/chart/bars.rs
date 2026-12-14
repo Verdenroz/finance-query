@@ -4,7 +4,9 @@ use crate::adapters::massive::client::PathRule;
 use crate::adapters::massive::models::{AggBarDTO, AggregateResponseDTO};
 use crate::adapters::massive::{build_client, invalid_page};
 use finance_query_base::init;
-use finance_query_base::{PageCursor, Provider, ProviderPage, Result, StockBar, StockBarsRequest};
+use finance_query_base::{
+    PageCursor, PageMetadata, Provider, ProviderPage, Result, StockBar, StockBarsRequest,
+};
 
 pub(crate) fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
     if chrono::DateTime::from_timestamp_millis(row.timestamp).is_none()
@@ -35,7 +37,8 @@ pub(crate) async fn fetch_stock_bars_page(
     let client = build_client()?;
     let adjusted = request.split_adjusted();
     let adjustment = adjusted.to_string();
-    let limit = request.limit.to_string();
+    let limit = request.page_size().to_string();
+    let (_, timespan) = super::interval_to_massive(request.interval())?;
     let params = [
         ("adjusted", adjustment.as_str()),
         ("sort", request.sort_param()),
@@ -43,10 +46,10 @@ pub(crate) async fn fetch_stock_bars_page(
     ];
     let path = format!(
         "/v2/aggs/ticker/{}/range/1/{}/{}/{}",
-        finance_query_base::support::common::encode_path_segment(&request.symbol),
-        request.timespan,
-        request.from,
-        request.to
+        finance_query_base::support::common::encode_path_segment(request.symbol()),
+        timespan.as_str(),
+        request.from(),
+        request.to()
     );
     let (body, current): (AggregateResponseDTO, _) = client
         .page(&path, &params, PathRule::AggregateWindow, cursor)
@@ -54,7 +57,7 @@ pub(crate) async fn fetch_stock_bars_page(
     if body
         .ticker
         .as_ref()
-        .is_some_and(|symbol| !symbol.eq_ignore_ascii_case(&request.symbol))
+        .is_some_and(|symbol| !symbol.eq_ignore_ascii_case(request.symbol()))
         || body.adjusted.is_some_and(|value| value != adjusted)
     {
         return Err(invalid_page("ticker/adjusted"));
@@ -79,11 +82,14 @@ pub(crate) async fn fetch_stock_bars_page(
         &current,
     )?;
     Ok(init!(ProviderPage {
-        request_id: body.request_id,
         results_count: body.results_count,
-        query_count: body.query_count,
-        reported_symbol: body.ticker,
-        adjusted: body.adjusted,
+        metadata: Some(init!(PageMetadata {
+            request_id: body.request_id,
+            query_count: body.query_count,
+            reported_symbol: body.ticker,
+            adjusted: body.adjusted,
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Massive, next)
     }))
 }

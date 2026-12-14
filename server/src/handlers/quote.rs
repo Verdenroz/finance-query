@@ -10,7 +10,7 @@ use tracing::info;
 use axum::http::StatusCode;
 use finance_query_server::graphql::{
     self,
-    fields::{GQL_QUOTE_VALID_FIELDS, unwrap_field, unwrap_ticker_field},
+    fields::{GQL_QUOTE_VALID_FIELDS, gql_string_list_literal, unwrap_field, unwrap_ticker_field},
     pagination::{build_connection_selection, unwrap_nested_connection},
 };
 use finance_query_server::lang;
@@ -87,11 +87,7 @@ pub(crate) async fn get_quotes(
     let selection = build_connection_selection(&inner_selection);
 
     let syms: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let syms_literal: String = syms
-        .iter()
-        .map(|s| format!("\"{}\"", s))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let syms_literal = gql_string_list_literal(&syms);
 
     let mut conn_args = Vec::new();
     if let Some(limit) = params.limit {

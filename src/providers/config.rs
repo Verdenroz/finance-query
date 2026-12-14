@@ -624,12 +624,8 @@ impl ProvidersBuilder {
         crate::translation::Lang::parse(&self.config.lang)?;
         for adapter in &self.adapters {
             let id = adapter.id();
-            // `from_id_str` resolves interned custom ids too, so ask the
-            // built-in list directly.
             if let Provider::Custom(custom) = id
-                && Provider::all()
-                    .iter()
-                    .any(|p| p.as_str() == custom.as_str())
+                && Provider::is_built_in_id(custom.as_str())
             {
                 return Err(crate::FinanceError::invalid_parameter(
                     "adapter",
