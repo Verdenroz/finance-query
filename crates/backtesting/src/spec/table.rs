@@ -196,8 +196,6 @@ pub(crate) static REFS: &[RefDef] = &[
     single!("choppinessIndex", choppiness_index),
     single!("atr", atr),
     single!("cmf", cmf),
-    single!("elderBullPower", elder_bull_power),
-    single!("elderBearPower", elder_bear_power),
     single!("relativeVolume", relative_volume),
     RefDef {
         name: "balanceOfPower",
@@ -247,7 +245,7 @@ pub(crate) static REFS: &[RefDef] = &[
             let m = macd(a.n(0), a.n(1), a.n(2));
             match o {
                 0 => DynRef::new(m.line()),
-                1 => DynRef::new(m.signal_line()),
+                1 => DynRef::new(m.signal()),
                 _ => DynRef::new(m.histogram()),
             }
         },
@@ -356,6 +354,19 @@ pub(crate) static REFS: &[RefDef] = &[
         },
     },
     RefDef {
+        name: "elderRay",
+        params: PERIOD,
+        outputs: &["bullPower", "bearPower"],
+        check: None,
+        build: |a, o| {
+            let e = elder_ray(a.n(0));
+            match o {
+                0 => DynRef::new(e.bull_power()),
+                _ => DynRef::new(e.bear_power()),
+            }
+        },
+    },
+    RefDef {
         name: "ichimoku",
         params: &[
             period_or("conversion", 9.0),
@@ -373,7 +384,7 @@ pub(crate) static REFS: &[RefDef] = &[
         ],
         check: None,
         build: |a, o| {
-            let i = ichimoku_custom(a.n(0), a.n(1), a.n(2), a.n(3), a.n(4));
+            let i = ichimoku(a.n(0), a.n(1), a.n(2), a.n(3), a.n(4));
             match o {
                 0 => DynRef::new(i.conversion_line()),
                 1 => DynRef::new(i.base_line()),

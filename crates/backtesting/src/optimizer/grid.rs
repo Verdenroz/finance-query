@@ -14,7 +14,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 50, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 200, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio)
 //!     .run("AAPL", candles, &BacktestConfig::default(), |params| {
@@ -161,6 +161,7 @@ impl GridSearch {
         }
 
         // Checked once here rather than inside every combination's backtest.
+        config.validate()?;
         validate_series_order(candles, &[])?;
 
         let expanded: Vec<(&str, Vec<ParamValue>)> = self
@@ -447,6 +448,22 @@ mod tests {
             .param("x", ParamRange::float_bounds(0.1, 0.9))
             .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_grid_search_rejects_an_invalid_config() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig {
+            take_profit_rate: Some(-0.1),
+            ..BacktestConfig::default()
+        };
+        let result = GridSearch::new()
+            .param("fast", ParamRange::int_range(3, 6, 3))
+            .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
+        assert!(matches!(
+            result,
+            Err(BacktestError::InvalidParameter { ref param, .. }) if param == "take_profit_rate"
+        ));
     }
 
     #[test]
