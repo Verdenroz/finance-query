@@ -247,6 +247,27 @@ impl RateLimiterState {
     }
 }
 
+/// The bucket a request was admitted under, left in the request's extensions
+/// so a long-lived connection can charge later work to the same client.
+#[derive(Clone)]
+pub struct ClientQuota {
+    limiter: RateLimiterState,
+    ip: IpAddr,
+}
+
+impl ClientQuota {
+    /// Take one token from the client's bucket; `Err` holds the wait until
+    /// the next one.
+    pub fn charge(&self) -> Result<(), Duration> {
+        let result = self.limiter.check(self.ip);
+        match result {
+            Ok(()) => crate::metrics::RATE_LIMIT_ALLOWED.inc(),
+            Err(_) => crate::metrics::RATE_LIMIT_REJECTIONS.inc(),
+        }
+        result
+    }
+}
+
 /// Entry points for `benches/soothfast_services.rs`; not a stable API.
 #[doc(hidden)]
 pub mod bench_hooks {
@@ -327,20 +348,22 @@ pub struct RateLimitError {
 pub async fn rate_limit_middleware(
     State(limiter): State<RateLimiterState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    request: Request<Body>,
+    mut request: Request<Body>,
     next: Next,
 ) -> impl IntoResponse {
-    match limiter.check(limiter.client_ip(peer, request.headers())) {
+    let quota = ClientQuota {
+        ip: limiter.client_ip(peer, request.headers()),
+        limiter,
+    };
+    match quota.charge() {
         Ok(()) => {
-            crate::metrics::RATE_LIMIT_ALLOWED.inc();
+            request.extensions_mut().insert(quota);
             next.run(request).await.into_response()
         }
         Err(retry_after) => {
             let retry_after = retry_after.as_secs().max(1);
 
             warn!("Rate limit exceeded (retry after {} seconds)", retry_after);
-
-            crate::metrics::RATE_LIMIT_REJECTIONS.inc();
 
             let error_response = RateLimitError {
                 error: "Rate limit exceeded".to_string(),

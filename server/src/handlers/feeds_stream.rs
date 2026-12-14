@@ -46,7 +46,7 @@ use axum::{
 };
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
-use finance_query_server::{AppState, metrics};
+use finance_query_server::{AppState, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -67,7 +67,7 @@ pub(crate) async fn ws_feeds_stream_handler(
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    ws.on_upgrade(move |socket| handle_feeds_stream_socket(state, socket))
+    limits::limit_messages(ws).on_upgrade(move |socket| handle_feeds_stream_socket(state, socket))
 }
 
 /// Parse requested source slugs into `FeedSource`s.
@@ -298,6 +298,7 @@ async fn wait_for_subscription(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handlers::test_socket;
 
     #[test]
     fn subscribe_and_unsubscribe_commands_parse() {
@@ -315,5 +316,16 @@ mod tests {
     fn commands_without_subscribe_or_unsubscribe_are_rejected() {
         let err = parse_command(r#"{"action":"subscribe","sources":["sec"]}"#).unwrap_err();
         assert!(err.contains("subscribe"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_message_over_the_size_limit_ends_the_connection() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_socket::connect(router, "/v2/feeds/stream").await;
+        let reply = test_socket::round_trip(&mut socket, test_socket::oversized_command()).await;
+        assert_eq!(reply, None);
     }
 }

@@ -4,6 +4,7 @@
 pub mod cache;
 pub mod graphql;
 pub mod lang;
+pub mod limits;
 pub mod metrics;
 pub mod params;
 pub mod rate_limit;

@@ -47,7 +47,7 @@ use axum::{
 };
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
-use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics};
+use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, limits, metrics};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -184,7 +184,7 @@ pub(crate) async fn ws_stream_handler(
 ) -> impl IntoResponse {
     // Track new WebSocket connection
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    ws.on_upgrade(move |socket| handle_stream_socket(state, socket))
+    limits::limit_messages(ws).on_upgrade(move |socket| handle_stream_socket(state, socket))
 }
 
 /// Handle the WebSocket connection for streaming
@@ -463,6 +463,7 @@ async fn wait_for_subscription(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handlers::test_socket;
     use finance_query::streaming::AlertCondition;
 
     fn command(json: &str) -> StreamCommand {
@@ -521,5 +522,13 @@ mod tests {
 
         assert!(evaluator.evaluate(&below).is_empty());
         assert_eq!(evaluator.evaluate(&above).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_message_over_the_size_limit_ends_the_connection() {
+        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
+        let mut socket = test_socket::connect(router, "/v2/stream").await;
+        let reply = test_socket::round_trip(&mut socket, test_socket::oversized_command()).await;
+        assert_eq!(reply, None);
     }
 }

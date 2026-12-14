@@ -36,6 +36,8 @@ mod sector;
 mod stream;
 mod support;
 mod system;
+#[cfg(test)]
+mod test_socket;
 mod transcripts;
 mod treasury;
 

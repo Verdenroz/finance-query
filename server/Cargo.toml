@@ -70,6 +70,7 @@ lazy_static = "1.5"
 tower = "0.5"
 mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
+tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect"] }
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the published binary (this crate isn't published anyway).
 soothfast = { version = "0.15.1", features = ["runner", "tokio"] }
