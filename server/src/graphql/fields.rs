@@ -752,7 +752,7 @@ pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ gradeDate firm fromGrade toGr
 /// `[GqlEarningsTrendPeriod]` (composite, itself containing further nested
 /// composites: earningsEstimate/revenueEstimate/epsTrend/epsRevisions).
 pub const GQL_EARNINGS_ESTIMATE_VALID_FIELDS: &[&str] = &["defaultMethodology", "maxAge", "trend"];
-pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ endDate earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
+pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ period endDate growth earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
 
 /// `earningsHistory` (`GqlEarningsHistory`): `history` is
 /// `[GqlEarningsHistoryEntry]` (composite).

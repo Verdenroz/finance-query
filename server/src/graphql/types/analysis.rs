@@ -65,7 +65,9 @@ pub struct GqlEarningsTrend {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEarningsTrendPeriod {
+    pub period: Option<String>,
     pub end_date: Option<String>,
+    pub growth: Option<Json<GqlFormattedValue>>,
     pub earnings_estimate: Option<GqlEarningsEstimate>,
     pub revenue_estimate: Option<GqlRevenueEstimate>,
     pub eps_trend: Option<GqlEpsTrend>,
