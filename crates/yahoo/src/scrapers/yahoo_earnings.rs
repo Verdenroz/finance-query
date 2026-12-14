@@ -3,9 +3,8 @@
 //! Scrapes the quote page to get a list of available earnings call transcripts,
 //! extracting event IDs needed to fetch full transcripts.
 
-use crate::adapters::yahoo::endpoints::resolve;
+use crate::adapters::yahoo::endpoints::{encode_symbol, resolve};
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::support::common::encode_path_segment;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -112,10 +111,7 @@ pub(crate) async fn scrape_earnings_calls(
 }
 
 fn quote_page_url(symbol: &str) -> String {
-    format!(
-        "https://finance.yahoo.com/quote/{}",
-        encode_path_segment(symbol)
-    )
+    format!("https://finance.yahoo.com/quote/{}", encode_symbol(symbol))
 }
 
 /// Parse earnings calls from HTML content.

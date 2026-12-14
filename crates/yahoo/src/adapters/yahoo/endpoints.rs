@@ -33,6 +33,12 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
         })
 }
 
+/// Percent-encode a symbol for a Yahoo URL path. `=` stays literal: forex and
+/// futures symbols (`EURUSD=X`, `ES=F`) carry it, and it cannot end a segment.
+pub(crate) fn encode_symbol(symbol: &str) -> String {
+    finance_query_base::support::common::encode_path_segment(symbol).replace("%3D", "=")
+}
+
 /// Yahoo Finance API base URLs
 pub mod base {
     /// Base URL for Yahoo Finance API (query1)
@@ -48,7 +54,7 @@ pub mod base {
 /// Yahoo Finance API endpoint paths
 pub mod api {
     use super::base::*;
-    use finance_query_base::support::common::encode_path_segment;
+    use super::encode_symbol;
 
     /// Get crumb token (query1)
     pub const CRUMB_QUERY1: &str =
@@ -59,7 +65,7 @@ pub mod api {
         format!(
             "{}/v10/finance/quoteSummary/{}",
             YAHOO_FINANCE_QUERY2,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -71,7 +77,7 @@ pub mod api {
         format!(
             "{}/v8/finance/chart/{}",
             YAHOO_FINANCE_QUERY1,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -86,7 +92,7 @@ pub mod api {
         format!(
             "{}/ws/fundamentals-timeseries/v1/finance/timeseries/{}",
             YAHOO_FINANCE_QUERY2,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -95,7 +101,7 @@ pub mod api {
         format!(
             "{}/v6/finance/recommendationsbysymbol/{}",
             YAHOO_FINANCE_QUERY2,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -104,7 +110,7 @@ pub mod api {
         format!(
             "{}/v1/finance/quoteType/{}",
             YAHOO_FINANCE_QUERY1,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -113,7 +119,7 @@ pub mod api {
         format!(
             "{}/v7/finance/options/{}",
             YAHOO_FINANCE_QUERY2,
-            encode_path_segment(symbol)
+            encode_symbol(symbol)
         )
     }
 
@@ -134,7 +140,7 @@ pub mod api {
         format!(
             "{}/v1/finance/trending/{}",
             YAHOO_FINANCE_QUERY2,
-            encode_path_segment(region)
+            encode_symbol(region)
         )
     }
 
@@ -250,7 +256,8 @@ mod tests {
         let cases = [
             ("AAPL", "AAPL"),
             ("^GSPC", "%5EGSPC"),
-            ("EURUSD=X", "EURUSD%3DX"),
+            ("EURUSD=X", "EURUSD=X"),
+            ("ES=F", "ES=F"),
             ("BRK-B", "BRK-B"),
             ("7203.T", "7203.T"),
             ("BTC-USD", "BTC-USD"),
