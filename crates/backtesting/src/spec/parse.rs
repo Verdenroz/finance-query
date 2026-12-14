@@ -8,6 +8,7 @@ use finance_query_types::constants::{Interval, Region};
 use super::SpecLimits;
 use super::node::{Arith, Compare, CondNode, Flag, Rate, RefNode, Tree, Window};
 use super::table::{self, Args, Kind, Param, RefDef, Req};
+use crate::config::{EXIT_RATE_RANGE, is_exit_rate};
 use crate::error::{BacktestError, Result};
 
 const DEFAULT_NAME: &str = "Custom Strategy";
@@ -222,10 +223,11 @@ impl Parser<'_> {
             ));
         }
         if let Some(kind) = Rate::parse(key) {
-            return Ok(CondNode::Rate(
-                kind,
-                self.number(body, "rate", Kind::Positive)?,
-            ));
+            let rate = self.number(body, key, Kind::Finite)?;
+            if !is_exit_rate(rate) {
+                return self.fail(format!("{key} {EXIT_RATE_RANGE}"));
+            }
+            return Ok(CondNode::Rate(kind, rate));
         }
         match key {
             "between" => self.between(body, depth),

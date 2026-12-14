@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use finance_query_types::Candle;
 
+use super::config::validated_exit_rate;
 use super::error::{BacktestError, Result};
 
 /// Trading signal direction
@@ -835,9 +836,12 @@ impl Signal {
 
     /// Attach a per-trade stop-loss to this entry signal.
     ///
-    /// `stop_loss_rate` is the loss fraction relative to the entry price (`0.0..=1.0`).
+    /// `stop_loss_rate` is the loss fraction relative to the entry price.
     /// When set, the resulting position's stop-loss overrides
     /// [`BacktestConfig::stop_loss_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `stop_loss_rate` is greater than 0 and at most 1.
     ///
     /// # Example
     ///
@@ -846,20 +850,24 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Stop out at -5% from entry, regardless of the config default.
-    /// let signal = Signal::long(ts, price).stop_loss(0.05);
+    /// let signal = Signal::long(ts, price).stop_loss(0.05)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
-    pub fn stop_loss(mut self, stop_loss_rate: f64) -> Self {
-        self.bracket_stop_loss_rate = Some(stop_loss_rate.abs());
-        self
+    pub fn stop_loss(mut self, stop_loss_rate: f64) -> Result<Self> {
+        self.bracket_stop_loss_rate = Some(validated_exit_rate("stop_loss_rate", stop_loss_rate)?);
+        Ok(self)
     }
 
     /// Attach a per-trade take-profit to this entry signal.
     ///
-    /// `take_profit_rate` is the profit fraction relative to the entry price (`0.0..=1.0`).
+    /// `take_profit_rate` is the profit fraction relative to the entry price.
     /// When set, the resulting position's take-profit overrides
     /// [`BacktestConfig::take_profit_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `take_profit_rate` is greater than 0 and at most 1.
     ///
     /// # Example
     ///
@@ -868,21 +876,25 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Take profit at +15% from entry.
-    /// let signal = Signal::long(ts, price).take_profit(0.15);
+    /// let signal = Signal::long(ts, price).take_profit(0.15)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
-    pub fn take_profit(mut self, take_profit_rate: f64) -> Self {
-        self.bracket_take_profit_rate = Some(take_profit_rate.abs());
-        self
+    pub fn take_profit(mut self, take_profit_rate: f64) -> Result<Self> {
+        self.bracket_take_profit_rate =
+            Some(validated_exit_rate("take_profit_rate", take_profit_rate)?);
+        Ok(self)
     }
 
     /// Attach a per-trade trailing stop to this entry signal.
     ///
-    /// `trail_rate` is the trail fraction from the position's peak/trough price
-    /// (`0.0..=1.0`). When set, the resulting position's trailing stop
-    /// overrides [`BacktestConfig::trailing_stop_rate`] for the lifetime of
-    /// that trade.
+    /// `trail_rate` is the trail fraction from the position's peak/trough price.
+    /// When set, the resulting position's trailing stop overrides
+    /// [`BacktestConfig::trailing_stop_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `trail_rate` is greater than 0 and at most 1.
     ///
     /// # Example
     ///
@@ -891,13 +903,14 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Exit if price drops 3% from its peak since entry.
-    /// let signal = Signal::long(ts, price).trailing_stop(0.03);
+    /// let signal = Signal::long(ts, price).trailing_stop(0.03)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
-    pub fn trailing_stop(mut self, trail_rate: f64) -> Self {
-        self.bracket_trailing_stop_rate = Some(trail_rate.abs());
-        self
+    pub fn trailing_stop(mut self, trail_rate: f64) -> Result<Self> {
+        self.bracket_trailing_stop_rate = Some(validated_exit_rate("trail_rate", trail_rate)?);
+        Ok(self)
     }
 }
 
@@ -1151,11 +1164,11 @@ mod tests {
     }
 
     #[test]
-    fn test_bracket_builders() {
+    fn test_bracket_builders() -> Result<()> {
         let sig = Signal::long(0, 100.0)
-            .stop_loss(0.05)
-            .take_profit(0.15)
-            .trailing_stop(0.03);
+            .stop_loss(0.05)?
+            .take_profit(0.15)?
+            .trailing_stop(0.03)?;
         assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
         assert_eq!(sig.bracket_take_profit_rate, Some(0.15));
         assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
@@ -1165,19 +1178,16 @@ mod tests {
         assert!(sig.bracket_stop_loss_rate.is_none());
         assert!(sig.bracket_take_profit_rate.is_none());
         assert!(sig.bracket_trailing_stop_rate.is_none());
+        Ok(())
     }
 
     #[test]
-    fn test_bracket_builders_abs_on_negative_input() {
-        // Negative inputs are converted to their absolute value so a fat-finger
-        // `-0.05` doesn't silently invert the stop-loss math.
-        let sig = Signal::long(0, 100.0)
-            .stop_loss(-0.05)
-            .take_profit(-0.10)
-            .trailing_stop(-0.03);
-        assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
-        assert_eq!(sig.bracket_take_profit_rate, Some(0.10));
-        assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
+    fn bracket_builders_reject_rates_outside_zero_to_one() {
+        for rate in [0.0, -0.05, 1.5, f64::NAN, f64::INFINITY] {
+            assert!(Signal::long(0, 100.0).stop_loss(rate).is_err());
+            assert!(Signal::long(0, 100.0).take_profit(rate).is_err());
+            assert!(Signal::long(0, 100.0).trailing_stop(rate).is_err());
+        }
     }
 
     #[test]

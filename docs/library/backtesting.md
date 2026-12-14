@@ -658,16 +658,19 @@ let signal = Signal::buy_limit(ts, px, 148.0)
 
 ### Per-trade bracket orders
 
-Override global stop-loss / take-profit / trailing-stop on a per-signal basis:
+Override global stop-loss / take-profit / trailing-stop on a per-signal basis. Each rate must be greater than 0 and at most 1, the same range `BacktestConfig` accepts; anything else is an error:
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let signal = Signal::long(ts, px)
-    .stop_loss(0.03)       // 3% stop for this trade
-    .take_profit(0.10)     // 10% take-profit for this trade
-    .trailing_stop(0.02);  // 2% trailing stop for this trade
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let signal = Signal::long(ts, px)
+        .stop_loss(0.03)?       // 3% stop for this trade
+        .take_profit(0.10)?     // 10% take-profit for this trade
+        .trailing_stop(0.02)?;  // 2% trailing stop for this trade
+    Ok(())
+}
 ```
 
 ### Scale in / out
@@ -912,7 +915,7 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 | `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x`; `tolerance` is required and not negative |
 | `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
 | `{"not": cond}` | Negation |
-| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction |
+| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction greater than 0 and at most 1 (`0.05` is 5%) |
 | `{"heldForBars": n}` | Position held for at least `n` bars |
 | `"hasPosition"`, `"noPosition"`, `"isLong"`, `"isShort"`, `"inProfit"`, `"inLoss"` | Position state |
 | `{"htf": {"interval": "1wk", "condition": cond, "region": "JP"}}` | Evaluate `cond` on a higher timeframe; `region` is optional and `htf` does not nest |

@@ -2,6 +2,8 @@
 //!
 //! This module provides conditions for stop-loss, take-profit, and trailing stops.
 
+use crate::config::validated_exit_rate;
+use crate::error::Result;
 use crate::strategy::{PositionExtremes, StrategyContext};
 use finance_query_types::indicators::Indicator;
 
@@ -38,7 +40,8 @@ impl StopLoss {
     ///
     /// # Arguments
     ///
-    /// * `stop_loss_rate` - Stop-loss as a fraction (e.g., 0.05 for 5%)
+    /// * `stop_loss_rate` - Stop-loss as a fraction (e.g., 0.05 for 5%), greater
+    ///   than 0 and at most 1. Checked when a run starts.
     pub fn new(stop_loss_rate: f64) -> Self {
         Self { stop_loss_rate }
     }
@@ -56,6 +59,10 @@ impl Condition for StopLoss {
 
     fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
+    }
+
+    fn validate(&self) -> Result<()> {
+        validated_exit_rate("stop_loss_rate", self.stop_loss_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -106,7 +113,8 @@ impl TakeProfit {
     ///
     /// # Arguments
     ///
-    /// * `take_profit_rate` - Take-profit as a fraction (e.g., 0.10 for 10%)
+    /// * `take_profit_rate` - Take-profit as a fraction (e.g., 0.10 for 10%),
+    ///   greater than 0 and at most 1. Checked when a run starts.
     pub fn new(take_profit_rate: f64) -> Self {
         Self { take_profit_rate }
     }
@@ -124,6 +132,10 @@ impl Condition for TakeProfit {
 
     fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
+    }
+
+    fn validate(&self) -> Result<()> {
+        validated_exit_rate("take_profit_rate", self.take_profit_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -397,7 +409,8 @@ impl TrailingStop {
     ///
     /// # Arguments
     ///
-    /// * `trail_rate` - Trail distance as a fraction (e.g., 0.03 for 3%)
+    /// * `trail_rate` - Trail distance as a fraction (e.g., 0.03 for 3%), greater
+    ///   than 0 and at most 1. Checked when a run starts.
     pub fn new(trail_rate: f64) -> Self {
         Self { trail_rate }
     }
@@ -428,6 +441,10 @@ impl Condition for TrailingStop {
 
     fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
+    }
+
+    fn validate(&self) -> Result<()> {
+        validated_exit_rate("trail_rate", self.trail_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -487,7 +504,8 @@ impl TrailingTakeProfit {
     ///
     /// # Arguments
     ///
-    /// * `trail_rate` - Trail distance from peak profit as a fraction (e.g., 0.02 for 2%)
+    /// * `trail_rate` - Trail distance from peak profit as a fraction (e.g., 0.02
+    ///   for 2%), greater than 0 and at most 1. Checked when a run starts.
     pub fn new(trail_rate: f64) -> Self {
         Self { trail_rate }
     }
@@ -520,6 +538,10 @@ impl Condition for TrailingTakeProfit {
 
     fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
+    }
+
+    fn validate(&self) -> Result<()> {
+        validated_exit_rate("trail_rate", self.trail_rate).map(drop)
     }
 
     fn description(&self) -> String {
@@ -935,5 +957,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn run_with_exit<C: Condition>(exit: C) -> crate::error::Result<crate::BacktestResult> {
+        use crate::refs::{IndicatorRefExt, price};
+        use crate::{BacktestConfig, BacktestEngine, StrategyBuilder};
+
+        let strategy = StrategyBuilder::new("t")
+            .entry(price().above(0.0))
+            .exit(exit)
+            .build();
+        BacktestEngine::new(BacktestConfig::zero_cost()).run("T", &ramp(30), strategy)
+    }
+
+    fn rejects<C: Condition>(exit: C, name: &str) -> bool {
+        matches!(
+            run_with_exit(exit),
+            Err(crate::error::BacktestError::InvalidParameter { ref param, .. }) if param == name
+        )
+    }
+
+    #[test]
+    fn out_of_range_exit_rates_fail_the_run() {
+        assert!(rejects(stop_loss(5.0).or(in_loss()), "stop_loss_rate"));
+        assert!(rejects(in_loss().or(take_profit(0.0)), "take_profit_rate"));
+        assert!(rejects(trailing_stop(-0.1).or(in_loss()), "trail_rate"));
+        assert!(rejects(trailing_take_profit(f64::NAN).not(), "trail_rate"));
+        assert!(run_with_exit(stop_loss(0.05).or(take_profit(1.0))).is_ok());
     }
 }

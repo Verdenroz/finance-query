@@ -274,11 +274,11 @@ impl Strategy for BracketLongStopLossStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
@@ -295,11 +295,11 @@ impl Strategy for BracketShortStopLossStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
@@ -316,11 +316,11 @@ impl Strategy for BracketLongTakeProfitStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
@@ -337,11 +337,11 @@ impl Strategy for BracketShortTakeProfitStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
@@ -358,11 +358,11 @@ impl Strategy for BracketLongTrailingStopStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
@@ -379,10 +379,10 @@ impl Strategy for BracketShortTrailingStopStrategy {
         vec![]
     }
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }

@@ -394,11 +394,6 @@ fn errors_carry_a_path_and_reason() {
         "low must be below high",
     );
     assert_invalid(
-        doc(json!({"stopLoss": 0})),
-        "entry.stopLoss",
-        "greater than 0",
-    );
-    assert_invalid(
         doc(json!({"htf": {"interval": "2wk", "condition": "isLong"}})),
         "entry.htf.interval",
         "unknown interval",
@@ -425,6 +420,25 @@ fn errors_carry_a_path_and_reason() {
         "warmup",
         "warmup must be 0..=500",
     );
+}
+
+#[test]
+fn exit_rates_outside_zero_to_one_are_rejected_by_key() {
+    for key in [
+        "stopLoss",
+        "takeProfit",
+        "trailingStop",
+        "trailingTakeProfit",
+    ] {
+        for rate in [json!(0), json!(-0.05), json!(5), json!(1.0001)] {
+            assert_invalid(
+                doc(json!({ key: rate })),
+                &format!("entry.{key}"),
+                &format!("{key} must be greater than 0 and at most 1"),
+            );
+        }
+        assert!(StrategySpec::from_value(doc(json!({ key: 1 }))).is_ok());
+    }
 }
 
 #[test]

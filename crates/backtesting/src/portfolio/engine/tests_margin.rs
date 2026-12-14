@@ -95,11 +95,11 @@ impl Strategy for FirstBarLongWithBracketStop {
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).stop_loss(0.05)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
