@@ -897,9 +897,9 @@ A number is a constant. A bare string is a reference without parameters. An obje
 |---|---|
 | Number | A constant, e.g. `30` |
 | Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
-| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `relativeVolume` |
 | Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
-| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `elderRay {period}`: `bullPower`, `bearPower`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
 | Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
 
 `macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
@@ -1411,7 +1411,7 @@ Oscillators:
 `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
 Trend:
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_bull_power`, `elder_bear_power`
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_ray`
 
 Volatility:
 `atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
@@ -1485,7 +1485,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_above(m.signal_line())
+                m.line().crosses_above(m.signal())
                     .and(price().above(ema(50)))
                     .and(volume().above(sma(20)))
             }
@@ -1493,7 +1493,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .exit(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_below(m.signal_line())
+                m.line().crosses_below(m.signal())
                     .or(stop_loss(0.08))
                     .or(take_profit(0.15))
             }

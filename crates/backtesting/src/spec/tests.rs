@@ -94,8 +94,6 @@ fn period_rows() -> Vec<(&'static str, String)> {
         ("choppinessIndex", choppiness_index(20).key().into()),
         ("atr", atr(20).key().into()),
         ("cmf", cmf(20).key().into()),
-        ("elderBullPower", elder_bull_power(20).key().into()),
-        ("elderBearPower", elder_bear_power(20).key().into()),
         ("relativeVolume", relative_volume(20).key().into()),
         ("balanceOfPower", balance_of_power(Some(20)).key().into()),
     ]
@@ -110,7 +108,8 @@ fn object_rows() -> Vec<(Value, String)> {
     let sr = stochastic_rsi(14, 14, 3, 3);
     let st = supertrend(10, 3.0);
     let a = aroon(25);
-    let i = ichimoku();
+    let i = ichimoku(9, 26, 52, 26, 26);
+    let e = elder_ray(13);
     let macd_p = json!({"fast": 12, "slow": 26, "signal": 9});
     let boll_p = json!({"period": 20, "stdDev": 2});
     let kelt_p = json!({"period": 20, "multiplier": 1.5, "atrPeriod": 10});
@@ -143,10 +142,7 @@ fn object_rows() -> Vec<(Value, String)> {
             balance_of_power(None).key().into(),
         ),
         (with("macd", &macd_p, "line"), m.line().key().into()),
-        (
-            with("macd", &macd_p, "signal"),
-            m.signal_line().key().into(),
-        ),
+        (with("macd", &macd_p, "signal"), m.signal().key().into()),
         (
             with("macd", &macd_p, "histogram"),
             m.histogram().key().into(),
@@ -214,6 +210,14 @@ fn object_rows() -> Vec<(Value, String)> {
         (
             with("aroon", &json!({"period": 25}), "down"),
             a.down().key().into(),
+        ),
+        (
+            with("elderRay", &json!({"period": 13}), "bullPower"),
+            e.bull_power().key().into(),
+        ),
+        (
+            with("elderRay", &json!({"period": 13}), "bearPower"),
+            e.bear_power().key().into(),
         ),
         (
             with("ichimoku", &json!({}), "conversionLine"),

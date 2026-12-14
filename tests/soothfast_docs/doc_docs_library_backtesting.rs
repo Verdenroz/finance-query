@@ -1146,7 +1146,7 @@ fn doc_block_line_1473() {
             .entry(
                 {
                     let m = macd(12, 26, 9);
-                    m.line().crosses_above(m.signal_line())
+                    m.line().crosses_above(m.signal())
                         .and(price().above(ema(50)))
                         .and(volume().above(sma(20)))
                 }
@@ -1154,7 +1154,7 @@ fn doc_block_line_1473() {
             .exit(
                 {
                     let m = macd(12, 26, 9);
-                    m.line().crosses_below(m.signal_line())
+                    m.line().crosses_below(m.signal())
                         .or(stop_loss(0.08))
                         .or(take_profit(0.15))
                 }
