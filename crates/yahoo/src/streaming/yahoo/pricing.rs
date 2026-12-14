@@ -44,10 +44,11 @@ fn market_hours(code: i32) -> MarketHoursType {
     }
 }
 
-fn option_type(code: i32) -> OptionType {
+fn option_type(code: i64) -> Option<OptionType> {
     match code {
-        1 => OptionType::Put,
-        _ => OptionType::Call,
+        0 => Some(OptionType::Call),
+        1 => Some(OptionType::Put),
+        _ => None,
     }
 }
 
@@ -354,8 +355,8 @@ impl From<PricingData> for PriceUpdate {
             strike_price: (data.strike_price != 0.0).then_some(strike_price),
             underlying_symbol: non_empty(data.underlying_symbol),
             open_interest: None,
-            option_type: option_type(data.options_type as i32),
-            mini_option: data.mini_option != 0,
+            option_type: None,
+            mini_option: None,
             last_size: data.last_size as f64,
             bid,
             bid_size: data.bid_size as f64,
@@ -369,10 +370,12 @@ impl From<PricingData> for PriceUpdate {
             circulating_supply: data.circulating_supply,
             market_cap: data.market_cap,
         });
-        let open_interest = (data.open_interest != 0 || update.is_option_tick())
-            .then_some(data.open_interest as f64);
+        let is_option = update.is_option_tick();
         init!(PriceUpdate {
-            open_interest,
+            open_interest: (data.open_interest != 0 || is_option)
+                .then_some(data.open_interest as f64),
+            option_type: is_option.then(|| option_type(data.options_type)).flatten(),
+            mini_option: is_option.then_some(data.mini_option != 0),
             ..update
         })
     }
@@ -501,7 +504,7 @@ mod tests {
         assert_eq!(update.price, 189.5);
         assert_eq!(update.quote_type, QuoteType::Equity);
         assert_eq!(update.market_hours, MarketHoursType::PostMarket);
-        assert_eq!(update.option_type, OptionType::Put);
+        assert_eq!(update.option_type, None);
         assert_eq!(update.day_volume, 51_234_567.0);
         assert_eq!(update.market_cap, 2.9e12);
     }
@@ -552,6 +555,27 @@ mod tests {
     }
 
     #[test]
+    fn option_fields_decode_only_on_an_option_tick() {
+        let decode = |quote_type, options_type| {
+            PriceUpdate::from(PricingData {
+                quote_type,
+                options_type,
+                mini_option: 1,
+                ..Default::default()
+            })
+        };
+        let option = QuoteTypeProto::Option as i32;
+        assert_eq!(decode(option, 0).option_type, Some(OptionType::Call));
+        assert_eq!(decode(option, 1).option_type, Some(OptionType::Put));
+        assert_eq!(decode(option, 7).option_type, None);
+        assert_eq!(decode(option, 0).mini_option, Some(true));
+
+        let equity = decode(QuoteTypeProto::Equity as i32, 1);
+        assert_eq!(equity.option_type, None);
+        assert_eq!(equity.mini_option, None);
+    }
+
+    #[test]
     fn absent_values_are_left_out_of_json() {
         let json = serde_json::to_value(PriceUpdate::from(PricingData::default())).unwrap();
         for key in [
@@ -561,6 +585,8 @@ mod tests {
             "openInterest",
             "fromCurrency",
             "lastMarket",
+            "optionType",
+            "miniOption",
         ] {
             assert!(json.get(key).is_none(), "{key}");
         }

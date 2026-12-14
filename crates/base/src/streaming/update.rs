@@ -136,11 +136,12 @@ pub struct PriceUpdate {
     #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_interest: Option<f64>,
-    /// Call or put, meaningful on option ticks.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
-    pub option_type: OptionType,
-    /// Whether the option is a mini contract.
-    pub mini_option: bool,
+    /// Call or put, present only on option ticks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub option_type: Option<OptionType>,
+    /// Whether the option is a mini contract, present only on option ticks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mini_option: Option<bool>,
     /// Size of the last trade.
     pub last_size: f64,
     /// Bid price.
