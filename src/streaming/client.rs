@@ -41,11 +41,10 @@ const CHANNEL_CAPACITY: usize = 1024;
 /// // Receive price updates
 /// while let Some(price) = stream.next().await {
 ///     let price = price?;
-///     println!("{}: ${:.2} ({:+.2}%)",
-///         price.symbol,
-///         price.price,
-///         price.change_percent
-///     );
+///     match price.change_percent {
+///         Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
+///         None => println!("{}: ${:.2}", price.symbol, price.price),
+///     }
 /// }
 /// # Ok(())
 /// # }

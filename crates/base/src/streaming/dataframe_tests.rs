@@ -51,7 +51,7 @@ fn display_matches_serde_names() {
 fn price_update_columns() {
     let update = PriceUpdate {
         quote_type: QuoteType::Equity,
-        market_hours: MarketHoursType::RegularMarket,
+        market_hours: Some(MarketHoursType::RegularMarket),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -124,8 +124,8 @@ fn option_tick_keeps_its_fields_and_sizes_are_floats() {
         underlying_symbol: Some("AAPL".into()),
         open_interest: Some(12.0),
         expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
-        day_volume: 5.0,
-        bid_size: 3.0,
+        day_volume: Some(5.0),
+        bid_size: Some(3.0),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -159,8 +159,8 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
-        vol_24hr: 0.0,
-        market_cap: 5.0,
+        vol_24hr: Some(0.0),
+        market_cap: Some(5.0),
         ..Default::default()
     };
     let df = crypto.to_dataframe().unwrap();

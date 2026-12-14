@@ -7,13 +7,10 @@ use serde::{Deserialize, Serialize};
 pub use crate::models::quote::QuoteType;
 
 /// Option type enumeration
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum OptionType {
     /// The right to buy the underlying.
-    #[default]
     Call,
     /// The right to sell the underlying.
     Put,
@@ -34,14 +31,11 @@ finance_query_types::impl_frame_enum!(OptionType {
 });
 
 /// Market hours type enumeration
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[non_exhaustive]
 pub enum MarketHoursType {
     /// Before the regular session opens.
-    #[default]
     PreMarket,
     /// The regular trading session.
     RegularMarket,
@@ -69,10 +63,10 @@ finance_query_types::impl_frame_enum!(MarketHoursType {
     ExtendedHoursMarket => "extended_hours_market",
 });
 
-/// Real-time price update from Yahoo Finance WebSocket.
+/// Real-time price update from a price stream.
 ///
-/// This is the user-facing struct with properly typed enum fields
-/// that serialize to readable strings like `"EQUITY"` or `"CRYPTOCURRENCY"`.
+/// Enum fields serialize to readable strings like `"EQUITY"` or
+/// `"CRYPTOCURRENCY"`. A field the stream's provider does not supply is `None`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -97,43 +91,48 @@ pub struct PriceUpdate {
     pub exchange: Option<String>,
     /// Asset type of the instrument.
     pub quote_type: QuoteType,
-    /// Trading session the update belongs to.
-    pub market_hours: MarketHoursType,
-    /// Percent change from the previous close.
-    pub change_percent: f64,
-    /// Day's trading volume.
-    pub day_volume: f64,
-    /// Day's high price.
-    pub day_high: f64,
-    /// Day's low price.
-    pub day_low: f64,
-    /// Price change from the previous close.
-    pub change: f64,
+    /// Trading session the update belongs to, absent when the feed does not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub market_hours: Option<MarketHoursType>,
+    /// Percent change from the previous close, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_percent: Option<f64>,
+    /// Day's trading volume, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_volume: Option<f64>,
+    /// Day's high price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_high: Option<f64>,
+    /// Day's low price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_low: Option<f64>,
+    /// Price change from the previous close, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<f64>,
     /// Short name or description, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_name: Option<String>,
     /// Expiry date (serialized as UTC-midnight Unix seconds), absent when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(date, only_if = "is_option_tick"))]
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "crate::kit::common::dates::epoch_day_opt"
     )]
     pub expiration: Option<NaiveDate>,
-    /// Opening price.
-    pub open_price: f64,
-    /// Previous close price.
-    pub previous_close: f64,
+    /// Opening price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_price: Option<f64>,
+    /// Previous close price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous_close: Option<f64>,
     /// Option strike price, absent when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub strike_price: Option<f64>,
     /// Underlying symbol of an option or derivative, absent when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underlying_symbol: Option<String>,
     /// Option open interest. A zero on the wire is `Some(0.0)` on an option tick and `None` on any other.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_option_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_interest: Option<f64>,
     /// Call or put, present only on option ticks.
@@ -142,47 +141,40 @@ pub struct PriceUpdate {
     /// Whether the option is a mini contract, present only on option ticks.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mini_option: Option<bool>,
-    /// Size of the last trade.
-    pub last_size: f64,
-    /// Bid price.
-    pub bid: f64,
-    /// Bid size.
-    pub bid_size: f64,
-    /// Ask price.
-    pub ask: f64,
-    /// Ask size.
-    pub ask_size: f64,
-    /// Decimal places Yahoo quotes the price to.
-    pub price_hint: u8,
-    /// 24-hour volume, meaningful on crypto ticks.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
-    pub vol_24hr: f64,
-    /// Volume across all currencies, meaningful on crypto ticks.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
-    pub vol_all_currencies: f64,
+    /// Size of the last trade, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_size: Option<f64>,
+    /// Bid price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<f64>,
+    /// Bid size, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid_size: Option<f64>,
+    /// Ask price, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<f64>,
+    /// Ask size, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask_size: Option<f64>,
+    /// Decimal places the price is quoted to, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price_hint: Option<u8>,
+    /// 24-hour volume. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol_24hr: Option<f64>,
+    /// Volume across all currencies. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol_all_currencies: Option<f64>,
     /// Base currency of a forex or crypto pair, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from_currency: Option<String>,
     /// Venue of the last crypto trade, absent when not provided.
-    #[cfg_attr(feature = "dataframe", dataframe(only_if = "is_crypto_tick"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_market: Option<String>,
-    /// Circulating supply, meaningful on crypto ticks.
-    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
-    pub circulating_supply: f64,
-    /// Market capitalization, meaningful on crypto ticks.
-    #[cfg_attr(feature = "dataframe", dataframe(unset, only_if = "is_crypto_tick"))]
-    pub market_cap: f64,
-}
-
-impl PriceUpdate {
-    #[doc(hidden)]
-    pub fn is_option_tick(&self) -> bool {
-        self.quote_type == QuoteType::Option
-    }
-
-    #[cfg(feature = "dataframe")]
-    fn is_crypto_tick(&self) -> bool {
-        self.quote_type == QuoteType::Cryptocurrency
-    }
+    /// Circulating supply, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub circulating_supply: Option<f64>,
+    /// Market capitalization, absent when not provided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub market_cap: Option<f64>,
 }

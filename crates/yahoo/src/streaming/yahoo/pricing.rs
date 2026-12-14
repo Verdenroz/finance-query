@@ -35,12 +35,13 @@ fn quote_type(code: i32) -> QuoteType {
     }
 }
 
-fn market_hours(code: i32) -> MarketHoursType {
+fn market_hours(code: i32) -> Option<MarketHoursType> {
     match code {
-        1 => MarketHoursType::RegularMarket,
-        2 => MarketHoursType::PostMarket,
-        3 => MarketHoursType::ExtendedHoursMarket,
-        _ => MarketHoursType::PreMarket,
+        0 => Some(MarketHoursType::PreMarket),
+        1 => Some(MarketHoursType::RegularMarket),
+        2 => Some(MarketHoursType::PostMarket),
+        3 => Some(MarketHoursType::ExtendedHoursMarket),
+        _ => None,
     }
 }
 
@@ -305,6 +306,10 @@ fn non_empty(value: String) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
+fn non_zero(value: f64) -> Option<f64> {
+    (value != 0.0).then_some(value)
+}
+
 impl From<PricingData> for PriceUpdate {
     fn from(data: PricingData) -> Self {
         let [
@@ -333,50 +338,46 @@ impl From<PricingData> for PriceUpdate {
             ],
             hint_scale(data.price_hint),
         );
-        let update = init!(PriceUpdate {
+        let quote_type = quote_type(data.quote_type);
+        let is_option = quote_type == QuoteType::Option;
+        let is_crypto = quote_type == QuoteType::Cryptocurrency;
+        let kept_on = |value: i64, kept: bool| (value != 0 || kept).then_some(value as f64);
+        init!(PriceUpdate {
             symbol: data.id,
             price,
             timestamp_ms: (data.time != 0).then_some(data.time),
             currency: non_empty(data.currency),
             exchange: non_empty(data.exchange),
-            quote_type: quote_type(data.quote_type),
+            quote_type,
             market_hours: market_hours(data.market_hours),
-            change_percent: widen(data.change_percent),
-            day_volume: data.day_volume as f64,
-            day_high,
-            day_low,
-            change,
+            change_percent: Some(widen(data.change_percent)),
+            day_volume: non_zero(data.day_volume as f64),
+            day_high: non_zero(day_high),
+            day_low: non_zero(day_low),
+            change: Some(change),
             short_name: non_empty(data.short_name),
             expiration: (data.expire_date != 0)
                 .then(|| epoch_day_of(data.expire_date))
                 .flatten(),
-            open_price,
-            previous_close,
-            strike_price: (data.strike_price != 0.0).then_some(strike_price),
+            open_price: non_zero(open_price),
+            previous_close: non_zero(previous_close),
+            strike_price: non_zero(strike_price),
             underlying_symbol: non_empty(data.underlying_symbol),
-            open_interest: None,
-            option_type: None,
-            mini_option: None,
-            last_size: data.last_size as f64,
-            bid,
-            bid_size: data.bid_size as f64,
-            ask,
-            ask_size: data.ask_size as f64,
-            price_hint: u8::try_from(data.price_hint).unwrap_or(0),
-            vol_24hr: data.vol_24hr as f64,
-            vol_all_currencies: data.vol_all_currencies as f64,
-            from_currency: non_empty(data.from_currency),
-            last_market: non_empty(data.last_market),
-            circulating_supply: data.circulating_supply,
-            market_cap: data.market_cap,
-        });
-        let is_option = update.is_option_tick();
-        init!(PriceUpdate {
-            open_interest: (data.open_interest != 0 || is_option)
-                .then_some(data.open_interest as f64),
+            open_interest: kept_on(data.open_interest, is_option),
             option_type: is_option.then(|| option_type(data.options_type)).flatten(),
             mini_option: is_option.then_some(data.mini_option != 0),
-            ..update
+            last_size: non_zero(data.last_size as f64),
+            bid: non_zero(bid),
+            bid_size: non_zero(data.bid_size as f64),
+            ask: non_zero(ask),
+            ask_size: non_zero(data.ask_size as f64),
+            price_hint: u8::try_from(data.price_hint).ok(),
+            vol_24hr: kept_on(data.vol_24hr, is_crypto),
+            vol_all_currencies: kept_on(data.vol_all_currencies, is_crypto),
+            from_currency: non_empty(data.from_currency),
+            last_market: non_empty(data.last_market),
+            circulating_supply: non_zero(data.circulating_supply),
+            market_cap: non_zero(data.market_cap),
         })
     }
 }
@@ -407,9 +408,10 @@ mod tests {
 
     #[test]
     fn market_hours_maps_protobuf_codes() {
-        assert_eq!(market_hours(0), MarketHoursType::PreMarket);
-        assert_eq!(market_hours(1), MarketHoursType::RegularMarket);
-        assert_eq!(market_hours(2), MarketHoursType::PostMarket);
+        assert_eq!(market_hours(0), Some(MarketHoursType::PreMarket));
+        assert_eq!(market_hours(1), Some(MarketHoursType::RegularMarket));
+        assert_eq!(market_hours(2), Some(MarketHoursType::PostMarket));
+        assert_eq!(market_hours(9), None);
     }
 
     #[test]
@@ -430,8 +432,8 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(update.price, 189.98_f64);
-        assert!(update.bid.is_nan());
-        assert_eq!(update.ask, f64::INFINITY);
+        assert!(update.bid.is_some_and(f64::is_nan));
+        assert_eq!(update.ask, Some(f64::INFINITY));
     }
 
     #[test]
@@ -503,10 +505,11 @@ mod tests {
         assert_eq!(update.symbol, "AAPL");
         assert_eq!(update.price, 189.5);
         assert_eq!(update.quote_type, QuoteType::Equity);
-        assert_eq!(update.market_hours, MarketHoursType::PostMarket);
+        assert_eq!(update.market_hours, Some(MarketHoursType::PostMarket));
         assert_eq!(update.option_type, None);
-        assert_eq!(update.day_volume, 51_234_567.0);
-        assert_eq!(update.market_cap, 2.9e12);
+        assert_eq!(update.day_volume, Some(51_234_567.0));
+        assert_eq!(update.bid, Some(189.25));
+        assert_eq!(update.market_cap, Some(2.9e12));
     }
 
     #[test]
@@ -519,6 +522,47 @@ mod tests {
         assert_eq!(update.open_interest, None);
         assert_eq!(update.from_currency, None);
         assert_eq!(update.last_market, None);
+        for value in [
+            update.day_volume,
+            update.day_high,
+            update.day_low,
+            update.open_price,
+            update.previous_close,
+            update.last_size,
+            update.bid,
+            update.bid_size,
+            update.ask,
+            update.ask_size,
+            update.vol_24hr,
+            update.vol_all_currencies,
+            update.circulating_supply,
+            update.market_cap,
+        ] {
+            assert_eq!(value, None);
+        }
+    }
+
+    #[test]
+    fn zero_change_and_session_code_are_real_values() {
+        let update = PriceUpdate::from(PricingData::default());
+        assert_eq!(update.change, Some(0.0));
+        assert_eq!(update.change_percent, Some(0.0));
+        assert_eq!(update.market_hours, Some(MarketHoursType::PreMarket));
+        assert_eq!(update.price_hint, Some(0));
+    }
+
+    #[test]
+    fn zero_crypto_volumes_are_kept_only_on_crypto() {
+        let decode = |quote_type| {
+            PriceUpdate::from(PricingData {
+                quote_type,
+                ..Default::default()
+            })
+        };
+        let crypto = decode(QuoteTypeProto::Cryptocurrency as i32);
+        assert_eq!(crypto.vol_24hr, Some(0.0));
+        assert_eq!(crypto.vol_all_currencies, Some(0.0));
+        assert_eq!(decode(QuoteTypeProto::Equity as i32).vol_24hr, None);
     }
 
     #[test]
@@ -587,6 +631,20 @@ mod tests {
             "lastMarket",
             "optionType",
             "miniOption",
+            "dayVolume",
+            "dayHigh",
+            "dayLow",
+            "openPrice",
+            "previousClose",
+            "lastSize",
+            "bid",
+            "bidSize",
+            "ask",
+            "askSize",
+            "vol24hr",
+            "volAllCurrencies",
+            "circulatingSupply",
+            "marketCap",
         ] {
             assert!(json.get(key).is_none(), "{key}");
         }

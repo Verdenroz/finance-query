@@ -164,9 +164,9 @@ impl AlertCondition {
             Self::CrossesBelow(t) => previous.is_some_and(|p| p >= t) && price < t,
             Self::PriceAbove(t) => price > t,
             Self::PriceBelow(t) => price < t,
-            Self::PercentChangeAbove(t) => update.change_percent >= t,
-            Self::PercentChangeBelow(t) => update.change_percent <= t,
-            Self::VolumeAbove(t) => update.day_volume >= t,
+            Self::PercentChangeAbove(t) => update.change_percent.is_some_and(|c| c >= t),
+            Self::PercentChangeBelow(t) => update.change_percent.is_some_and(|c| c <= t),
+            Self::VolumeAbove(t) => update.day_volume.is_some_and(|v| v >= t),
         }
     }
 }
@@ -506,13 +506,13 @@ mod tests {
             AlertCondition::PercentChangeAbove(5.0),
         )]);
         let mut update = tick("AAPL", 11.0);
-        update.change_percent = 6.0;
+        update.change_percent = Some(6.0);
         assert_eq!(pct.evaluate(&update).len(), 1);
 
         let mut vol =
             AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000.0))]);
         let mut update = tick("AAPL", 11.0);
-        update.day_volume = 1_500.0;
+        update.day_volume = Some(1_500.0);
         assert_eq!(vol.evaluate(&update).len(), 1);
     }
 
