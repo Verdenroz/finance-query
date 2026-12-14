@@ -94,8 +94,8 @@ You can use it in three ways:
 
     ### Reference
 
-    *   [REST API Reference](server/api-reference.md)
-    *   [WebSocket API Reference](server/websocket-api-reference.md)
+    *   [REST API Reference](server/api/openapi.md)
+    *   [WebSocket API Reference](server/api/asyncapi.md)
     *   [OpenAPI Specification](https://github.com/Verdenroz/finance-query/blob/master/server/openapi.yaml)
     *   [AsyncAPI Specification](https://github.com/Verdenroz/finance-query/blob/master/server/asyncapi.yaml)
 

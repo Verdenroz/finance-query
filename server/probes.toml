@@ -600,7 +600,7 @@ name = "backtest"
 shape = false
 path = "/v2/backtest/AAPL"
 method = "POST"
-body = "{\"strategy\": \"sma_crossover\"}"
+body = "{\"strategy\": {\"id\": \"sma_crossover\"}}"
 assert = [
   "symbol == \"AAPL\"",
   "initialCapital > 0",

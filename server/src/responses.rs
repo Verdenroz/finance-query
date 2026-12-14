@@ -49,6 +49,27 @@ pub struct ApiError {
     pub status: u16,
 }
 
+/// Body of the REST transcript routes: one earnings call as whole-call text.
+/// REST omits the per-paragraph speaker list that GraphQL and MCP page through.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EarningsTranscriptResponse {
+    /// Ticker symbol.
+    pub symbol: Option<String>,
+    /// Fiscal quarter, such as `Q1`.
+    pub quarter: Option<String>,
+    /// Fiscal year.
+    pub year: Option<i32>,
+    /// Call date as `YYYY-MM-DD`.
+    pub date: Option<String>,
+    /// Call title.
+    pub title: Option<String>,
+    /// Source URL.
+    pub url: Option<String>,
+    /// Full text of the call.
+    pub text: String,
+}
+
 /// Body of `GET /v2/analysis/{symbol}/{type}`: the shape depends on the
 /// `{type}` path param (recommendations, upgrades-downgrades,
 /// earnings-estimate, earnings-history), so the schema is deliberately open.
