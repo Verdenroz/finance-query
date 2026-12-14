@@ -122,7 +122,6 @@ pub async fn fetch_options_response(
             open_interest: contract.open_interest,
             bid: contract.bid,
             ask: contract.ask,
-            contract_size: None,
             expiration,
             last_trade_date: None,
             implied_volatility: contract.implied_volatility,

@@ -84,9 +84,6 @@ pub struct OptionContract {
     /// Ask price
     pub ask: Option<f64>,
 
-    /// Contract size (usually 100)
-    pub contract_size: Option<String>,
-
     /// Expiration date
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]

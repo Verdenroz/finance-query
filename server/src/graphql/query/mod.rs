@@ -98,7 +98,6 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         open_interest: c.open_interest,
         bid: c.bid,
         ask: c.ask,
-        contract_size: c.contract_size.clone(),
         expiration: c.expiration.map(|date| date.to_string()),
         last_trade_date: c.last_trade_date,
         implied_volatility: c.implied_volatility,

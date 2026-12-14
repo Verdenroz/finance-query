@@ -171,7 +171,6 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> OptionContract {
         open_interest: s.open_interest.map(|v| v as f64),
         bid: last_quote.and_then(|q| q.bid),
         ask: last_quote.and_then(|q| q.ask),
-        contract_size: None,
         expiration: details
             .as_ref()
             .and_then(|d| d.expiration_date.as_deref())

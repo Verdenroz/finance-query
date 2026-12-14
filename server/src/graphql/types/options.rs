@@ -20,7 +20,6 @@ pub struct GqlOptionContract {
     pub open_interest: Option<f64>,
     pub bid: Option<f64>,
     pub ask: Option<f64>,
-    pub contract_size: Option<String>,
     pub expiration: Option<String>,
     pub last_trade_date: Option<i64>,
     pub implied_volatility: Option<f64>,
