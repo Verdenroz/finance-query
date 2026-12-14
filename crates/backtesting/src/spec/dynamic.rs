@@ -6,6 +6,7 @@ use std::sync::Arc;
 use finance_query_types::indicators::Indicator;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use crate::refs::IndicatorRef;
 use crate::strategy::StrategyContext;
@@ -96,6 +97,7 @@ pub(crate) trait ErasedCondition: Send + Sync {
     fn custom_indicators(&self) -> Vec<CustomSeries>;
     fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn tracks_position_extremes(&self) -> bool;
+    fn validate(&self) -> Result<()>;
     fn description(&self) -> String;
 }
 
@@ -122,6 +124,10 @@ impl<C: Condition> ErasedCondition for C {
 
     fn tracks_position_extremes(&self) -> bool {
         Condition::tracks_position_extremes(self)
+    }
+
+    fn validate(&self) -> Result<()> {
+        Condition::validate(self)
     }
 
     fn description(&self) -> String {
@@ -161,6 +167,10 @@ impl Condition for DynCondition {
 
     fn tracks_position_extremes(&self) -> bool {
         self.0.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.0.validate()
     }
 
     fn description(&self) -> String {

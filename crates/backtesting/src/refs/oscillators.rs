@@ -146,8 +146,8 @@ pub struct StochasticRsiConfig {
 
 impl StochasticRsiConfig {
     /// Reference to the smoothed %K line.
-    pub fn k(&self) -> StochasticRsiRef {
-        StochasticRsiRef::new(
+    pub fn k(&self) -> StochasticRsiKRef {
+        StochasticRsiKRef::new(
             self.rsi_period,
             self.stoch_period,
             self.k_period,
@@ -170,8 +170,6 @@ impl StochasticRsiConfig {
 ///
 /// Returns a [`StochasticRsiConfig`] from which you can obtain
 /// [`StochasticRsiConfig::k()`] or [`StochasticRsiConfig::d()`] refs.
-/// Calling `stochastic_rsi(...).k()` is equivalent to the previous API that
-/// returned `StochasticRsiRef` directly.
 #[inline]
 pub fn stochastic_rsi(
     rsi_period: usize,
@@ -189,7 +187,7 @@ pub fn stochastic_rsi(
 
 indicator_ref! {
     /// Stochastic RSI %K line reference.
-    StochasticRsiRef(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) = stochastic_rsi[0];
+    StochasticRsiKRef(rsi_period: usize, stoch_period: usize, k_period: usize, d_period: usize) = stochastic_rsi[0];
 }
 
 indicator_ref! {
@@ -198,11 +196,11 @@ indicator_ref! {
 }
 
 indicator_ref! {
-    /// Awesome Oscillator reference (uses default 5/34 periods).
+    /// Awesome Oscillator reference.
     AwesomeOscillatorRef(fast: usize, slow: usize) = awesome_oscillator[0];
 }
 
-/// Create an Awesome Oscillator reference.
+/// Create an Awesome Oscillator reference. The conventional periods are (5, 34).
 #[inline]
 pub fn awesome_oscillator(fast: usize, slow: usize) -> AwesomeOscillatorRef {
     AwesomeOscillatorRef::new(fast, slow)
@@ -263,15 +261,10 @@ mod tests {
         assert_eq!(cci(20).key(), "cci_20");
         assert_eq!(williams_r(14).key(), "williams_r_14");
         assert_eq!(cmo(14).key(), "cmo_14");
-        // stochastic_rsi() returns StochasticRsiConfig; .k()/.d() give line refs
-        assert_eq!(
-            stochastic_rsi(14, 14, 3, 3).k().key(),
-            "stochastic_rsi_k_14_14_3_3"
-        );
-        assert_eq!(
-            stochastic_rsi(14, 14, 3, 3).d().key(),
-            "stochastic_rsi_d_14_14_3_3"
-        );
+        let k: StochasticRsiKRef = stochastic_rsi(14, 14, 3, 3).k();
+        let d: StochasticRsiDRef = stochastic_rsi(14, 14, 3, 3).d();
+        assert_eq!(k.key(), "stochastic_rsi_k_14_14_3_3");
+        assert_eq!(d.key(), "stochastic_rsi_d_14_14_3_3");
         assert_eq!(awesome_oscillator(5, 34).key(), "awesome_oscillator_5_34");
         assert_eq!(choppiness_index(14).key(), "choppiness_index_14");
     }

@@ -2,6 +2,7 @@
 //!
 //! This module provides AND, OR, and NOT operations for combining conditions.
 
+use crate::error::Result;
 use crate::indicator::CustomSeries;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
@@ -49,6 +50,11 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.left.validate()?;
+        self.right.validate()
     }
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
@@ -108,6 +114,11 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
     }
 
+    fn validate(&self) -> Result<()> {
+        self.left.validate()?;
+        self.right.validate()
+    }
+
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.left.series_keys(visit);
         self.right.series_keys(visit);
@@ -154,6 +165,10 @@ impl<C: Condition> Condition for Not<C> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.inner.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.inner.validate()
     }
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
@@ -252,6 +267,10 @@ impl<C: Condition> Condition for All<C> {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
     }
 
+    fn validate(&self) -> Result<()> {
+        self.conditions.iter().try_for_each(Condition::validate)
+    }
+
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         for c in &self.conditions {
             c.series_keys(visit);
@@ -303,6 +322,10 @@ impl<C: Condition> Condition for Any<C> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.conditions.iter().any(|c| c.tracks_position_extremes())
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.conditions.iter().try_for_each(Condition::validate)
     }
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
