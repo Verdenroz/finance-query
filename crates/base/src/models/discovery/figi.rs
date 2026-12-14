@@ -74,19 +74,19 @@ impl MappingFilter {
 #[non_exhaustive]
 pub enum SecurityIdKind {
     /// North American security identifier (9 characters).
-    #[serde(rename = "ID_CUSIP")]
+    #[serde(rename = "ID_CUSIP", alias = "Cusip")]
     Cusip,
     /// International Securities Identification Number (12 characters).
-    #[serde(rename = "ID_ISIN")]
+    #[serde(rename = "ID_ISIN", alias = "Isin")]
     Isin,
     /// UK/Ireland security identifier (7 characters).
-    #[serde(rename = "ID_SEDOL")]
+    #[serde(rename = "ID_SEDOL", alias = "Sedol")]
     Sedol,
     /// A FIGI, resolved to its siblings.
-    #[serde(rename = "ID_BB_GLOBAL")]
+    #[serde(rename = "ID_BB_GLOBAL", alias = "Figi")]
     Figi,
     /// Exchange ticker symbol.
-    #[serde(rename = "TICKER")]
+    #[serde(rename = "TICKER", alias = "Ticker")]
     Ticker,
 }
 
