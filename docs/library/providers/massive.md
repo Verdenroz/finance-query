@@ -73,7 +73,7 @@ These operations are library-only; the REST, GraphQL and MCP servers do not expo
 `market().stock_bars_page(&request, cursor)` returns one page of minute or daily bars. `StockBarsRequest::new` takes an explicit `PriceAdjustment`. Bars keep fractional volume and optional transaction counts. Minute bars include pre-market and after-hours trading. How far back they go depends on the plan; older requests fail with `FinanceError::NotEntitled` rather than `AuthenticationFailed`.
 <!-- /soothfast:bind -->
 
-Store each page's items and its `next` cursor together, then pass the cursor back with the same request to continue. Cursors serialize with serde, so a download can resume after a restart, but a cursor cannot switch provider or change the request. An empty page with a `next` cursor is not the end. Pages are not cached; the application bounds concurrency, retries and storage.
+Store each page's items and its `next` cursor together, then pass the cursor back with the same request to continue. Cursors serialize with serde, so a download can resume after a restart, but a cursor cannot switch provider or change the request. An empty page with a `next` cursor is not the end. Pages are not cached; the application bounds concurrency, retries and storage. Massive's request id, query count, reported ticker and adjustment flag are in `page.metadata`.
 
 ```rust no_run feature=massive
 use finance_query::{

@@ -9,8 +9,8 @@ use finance_query_base::init;
 use finance_query_base::providers::stock_listing::date;
 use finance_query_base::support::common::dates::parse_date;
 use finance_query_base::{
-    FinanceError, ListingStatus, PageCursor, Provider, ProviderPage, Result, StockListing,
-    StockListingRequest, StockType, SymbolDetails, TickerChange,
+    FinanceError, ListingStatus, PageCursor, PageMetadata, Provider, ProviderPage, Result,
+    StockListing, StockListingRequest, StockType, SymbolDetails, TickerChange,
 };
 
 fn validate_delisting(value: Option<&str>) -> Result<()> {
@@ -110,11 +110,14 @@ pub(crate) async fn fetch_stock_listings_page(
         .collect::<Result<Vec<_>>>()?;
     let next = client.continuation(body.next_url, path, &params, PathRule::Exact, &current)?;
     Ok(init!(ProviderPage {
-        request_id: body.request_id,
         results_count: body.results_count,
-        query_count: body.query_count,
-        reported_symbol: body.ticker,
-        adjusted: body.adjusted,
+        metadata: Some(init!(PageMetadata {
+            request_id: body.request_id,
+            query_count: body.query_count,
+            reported_symbol: body.ticker,
+            adjusted: body.adjusted,
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Massive, next)
     }))
 }

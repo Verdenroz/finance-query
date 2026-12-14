@@ -41,7 +41,7 @@ pub use finance_query_types::Capability;
 pub use finance_query_types::{CustomId, Provider};
 pub use operation::Operation;
 pub use options::ProviderOptions;
-pub use page::{PageCursor, ProviderPage};
+pub use page::{PageCursor, PageMetadata, ProviderPage};
 pub use routes::{Fetch, Routes};
 pub use set::ProviderSet;
 pub use stock_bars::StockBarsRequest;

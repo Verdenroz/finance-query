@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::adapters::fmp::models::{HistoricalPriceDTO, IntradayPriceDTO};
 use finance_query_base::error::FinanceError;
 use finance_query_base::{
-    Interval, PageCursor, Provider, ProviderPage, Result, SortOrder, StockBar, StockBarsRequest,
+    Interval, PageCursor, PageMetadata, Provider, ProviderPage, Result, SortOrder, StockBar,
+    StockBarsRequest,
 };
 
 const MINUTE_WINDOW_DAYS: i64 = 3;
@@ -249,8 +250,11 @@ fn page(items: Vec<StockBar>, next: Option<PageCursor>, symbol: &str) -> Provide
     let results_count = Some(items.len());
     init!(ProviderPage {
         results_count,
-        reported_symbol: Some(symbol.to_string()),
-        adjusted: Some(true),
+        metadata: Some(init!(PageMetadata {
+            reported_symbol: Some(symbol.to_string()),
+            adjusted: Some(true),
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Fmp, next)
     })
 }

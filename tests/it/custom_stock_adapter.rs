@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 use finance_query::{
-    Capability, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider, ProviderAdapter,
-    ProviderCore, ProviderPage, Providers, SortOrder, StockBar, StockBarsRequest, StockListing,
-    StockListingRequest, StockType, TickerChange,
+    Capability, Interval, ListingStatus, PageCursor, PageMetadata, PriceAdjustment, Provider,
+    ProviderAdapter, ProviderCore, ProviderPage, Providers, SortOrder, StockBar, StockBarsRequest,
+    StockListing, StockListingRequest, StockType, TickerChange,
 };
 
 struct Paged;
@@ -47,7 +47,10 @@ impl finance_query::ChartProvider for Paged {
         bar.close = 10.0 + day as f64;
         let next = (day == 0).then(|| PageCursor::continuation(self.id(), "1".into()));
         let mut page = ProviderPage::new(vec![bar], self.id(), next);
-        page.reported_symbol = Some(request.symbol().into());
+        page.metadata = Some(finance_query::init!(PageMetadata {
+            reported_symbol: Some(request.symbol().into()),
+            ..PageMetadata::default()
+        }));
         Ok(page)
     }
 }
@@ -171,7 +174,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
         .await
         .unwrap();
     assert_eq!(first.items[0].close, 10.0);
-    assert_eq!(first.reported_symbol.as_deref(), Some("ACME"));
+    let metadata = first.metadata.as_ref().unwrap();
+    assert_eq!(metadata.reported_symbol.as_deref(), Some("ACME"));
     let persisted = serde_json::to_string(&first.next.unwrap()).unwrap();
     let cursor: PageCursor = serde_json::from_str(&persisted).unwrap();
 

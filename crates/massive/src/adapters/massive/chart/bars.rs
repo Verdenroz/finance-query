@@ -4,7 +4,9 @@ use crate::adapters::massive::client::PathRule;
 use crate::adapters::massive::models::{AggBarDTO, AggregateResponseDTO};
 use crate::adapters::massive::{build_client, invalid_page};
 use finance_query_base::init;
-use finance_query_base::{PageCursor, Provider, ProviderPage, Result, StockBar, StockBarsRequest};
+use finance_query_base::{
+    PageCursor, PageMetadata, Provider, ProviderPage, Result, StockBar, StockBarsRequest,
+};
 
 pub(crate) fn bar_to_canonical(row: AggBarDTO) -> Result<StockBar> {
     if chrono::DateTime::from_timestamp_millis(row.timestamp).is_none()
@@ -80,11 +82,14 @@ pub(crate) async fn fetch_stock_bars_page(
         &current,
     )?;
     Ok(init!(ProviderPage {
-        request_id: body.request_id,
         results_count: body.results_count,
-        query_count: body.query_count,
-        reported_symbol: body.ticker,
-        adjusted: body.adjusted,
+        metadata: Some(init!(PageMetadata {
+            request_id: body.request_id,
+            query_count: body.query_count,
+            reported_symbol: body.ticker,
+            adjusted: body.adjusted,
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Massive, next)
     }))
 }
