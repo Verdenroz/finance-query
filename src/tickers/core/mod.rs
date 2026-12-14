@@ -36,6 +36,7 @@ mod fundamentals;
 mod membership;
 mod quotes;
 
+pub use corporate::BatchCalendarResponse;
 pub use quotes::BatchQuotesAs;
 
 // Type aliases: MapCache wraps values in CacheEntry for TTL support.
@@ -624,7 +625,9 @@ mod tests {
 
         let _ = tickers.options(None).await;
         let before = provider.options();
-        let _ = tickers.calendar(TimeRange::OneMonth).await;
+        let _ = tickers
+            .calendar(chrono::Utc::now().date_naive() + chrono::Days::new(30))
+            .await;
         assert_eq!(
             provider.options(),
             before,

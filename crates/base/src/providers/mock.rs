@@ -21,6 +21,7 @@ pub struct CountingProvider {
     events_calls: AtomicUsize,
     options_calls: AtomicUsize,
     failing_events: Option<&'static str>,
+    failing_quote: Option<&'static str>,
     slow_chart: Option<&'static str>,
 }
 
@@ -32,6 +33,14 @@ impl CountingProvider {
     /// A provider whose events fetch fails for `symbol` alone.
     pub fn failing_events(symbol: &'static str) -> Arc<Self> {
         Self::build(Some(symbol))
+    }
+
+    /// A provider whose quote fetch fails for `symbol` alone.
+    pub fn failing_quote(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_quote: Some(symbol),
+            ..Self::bare()
+        })
     }
 
     /// A provider whose chart fetch for `symbol` finishes after every other symbol's.
@@ -57,6 +66,7 @@ impl CountingProvider {
             events_calls: AtomicUsize::new(0),
             options_calls: AtomicUsize::new(0),
             failing_events: None,
+            failing_quote: None,
             slow_chart: None,
         }
     }
@@ -90,8 +100,14 @@ impl ProviderCore for CountingProvider {
 
 #[async_trait::async_trait]
 impl QuoteProvider for CountingProvider {
-    async fn fetch_quote(&self, _: &str) -> Result<QuoteSummaryResponse> {
+    async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse> {
         self.quote_calls.fetch_add(1, Ordering::SeqCst);
+        if self.failing_quote == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "quote upstream failed",
+            ));
+        }
         Ok(QuoteSummaryResponse::default())
     }
 }

@@ -24,8 +24,17 @@ pub async fn get_calendar(
             cache::ttl::HISTORICAL,
             cache::is_market_open(),
             || async move {
+                let until = chrono::Utc::now().date_naive()
+                    + chrono::TimeDelta::seconds(range.approx_duration_secs());
                 let tickers = Tickers::new(symbols).await?;
-                let events = tickers.calendar(range).await?;
+                let calendar = tickers.calendar(until).await?;
+                let mut events: Vec<_> = calendar
+                    .events
+                    .into_iter()
+                    .flat_map(|(_, events)| events)
+                    .chain(calendar.economic)
+                    .collect();
+                events.sort_by_key(|e| e.timestamp);
                 info!("Calendar fetch complete: {} events", events.len());
                 serde_json::to_value(&events).map_err(|e| Box::new(e) as ServiceError)
             },

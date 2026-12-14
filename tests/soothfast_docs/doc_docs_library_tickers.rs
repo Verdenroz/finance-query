@@ -21,10 +21,10 @@ fn doc_block_line_123() {
     }
 }
 
-// line 936: compile-only (no_run)
+// line 941: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_936() {
+fn doc_block_line_941() {
         use finance_query::{Interval, Tickers, TimeRange};
 
         #[tokio::main]

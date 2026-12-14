@@ -1167,10 +1167,11 @@ Puts:
 
 ## Event calendar
 
-`calendar(range)` aggregates this symbol's upcoming events into one list sorted
+`calendar(until)` aggregates this symbol's upcoming events into one list sorted
 ascending by timestamp: earnings (with analyst estimates), ex-dividend and
 dividend-payment dates, and standard monthly options expirations. Events are
-limited to the forward window `[now, now + range]`. When an `ECONOMIC` provider
+limited to today through `until` inclusive, in UTC days; a date before today
+returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
 serves release dates (FRED with the `fred` feature, or your own adapter),
 market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
 symbol.
@@ -1178,10 +1179,11 @@ symbol.
 ```rust capture-output
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use finance_query::{EventKind, Ticker, TimeRange};
+    use finance_query::{EventKind, Ticker};
 
     let ticker = Ticker::new("AAPL").await?;
-    let events = ticker.calendar(TimeRange::ThreeMonths).await?;
+    let until = chrono::Utc::now().date_naive() + chrono::Days::new(90);
+    let events = ticker.calendar(until).await?;
 
     for event in &events {
         let symbol = event.symbol.as_deref().unwrap_or("market");

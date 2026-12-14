@@ -735,33 +735,38 @@ MSFT Indicators:
 
 ## Event calendar
 
-`calendar(range)` merges every symbol's upcoming events (earnings, dividends,
-and standard monthly options expirations) into one list sorted ascending by
-timestamp, fetched concurrently (bounded by `max_concurrency`). When an `ECONOMIC`
-provider serves release dates, market-wide economic releases are appended once. It is best-effort per
-symbol: a symbol whose fetch fails contributes no events rather than failing the
-whole call. See the [Ticker event calendar](ticker.md#event-calendar) section
-for the `CalendarEvent` / `EventKind` shapes.
+`calendar(until)` collects every symbol's upcoming events (earnings, dividends,
+and standard monthly options expirations) from today through `until` inclusive,
+fetched concurrently (bounded by `max_concurrency`). It returns a
+`BatchCalendarResponse`: `events` maps each symbol to its events sorted
+ascending by timestamp, and `errors` holds the symbols whose quote fetch failed.
+When an `ECONOMIC` provider serves release dates, market-wide economic releases
+in the same window are in `economic`, once. A date before today returns
+`FinanceError::InvalidParameter`. See the [Ticker event calendar](ticker.md#event-calendar)
+section for the `CalendarEvent` / `EventKind` shapes.
 
 ```rust capture-output
-use finance_query::{Tickers, TimeRange};
+use finance_query::Tickers;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(["AAPL", "MSFT", "TSLA"]).await?;
-    let events = tickers.calendar(TimeRange::OneMonth).await?;
+    let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+    let calendar = tickers.calendar(until).await?;
 
-    for event in &events {
-        println!("{} {:?} {:?}", event.date, event.symbol, event.event);
+    for events in calendar.events.values() {
+        for event in events {
+            println!("{} {:?} {:?}", event.date, event.symbol, event.event);
+        }
     }
     Ok(())
 }
 ```
 
 ```text soothfast-output
-2026-07-22 Some("TSLA") Earnings { eps_estimate_low: Some(0.31), eps_estimate_avg: Some(0.53673), eps_estimate_high: Some(0.74), revenue_estimate_avg: Some(26364265520), is_estimate: true }
-2026-07-29 Some("MSFT") Earnings { eps_estimate_low: Some(4.07), eps_estimate_avg: Some(4.23972), eps_estimate_high: Some(4.89), revenue_estimate_avg: Some(87672487440), is_estimate: true }
 2026-07-30 Some("AAPL") Earnings { eps_estimate_low: Some(1.83), eps_estimate_avg: Some(1.89396), eps_estimate_high: Some(1.99), revenue_estimate_avg: Some(108881511420), is_estimate: true }
+2026-07-29 Some("MSFT") Earnings { eps_estimate_low: Some(4.07), eps_estimate_avg: Some(4.23972), eps_estimate_high: Some(4.89), revenue_estimate_avg: Some(87672487440), is_estimate: true }
+2026-07-22 Some("TSLA") Earnings { eps_estimate_low: Some(0.31), eps_estimate_avg: Some(0.53673), eps_estimate_high: Some(0.74), revenue_estimate_avg: Some(26364265520), is_estimate: true }
 ```
 
 ## Batch response utility methods

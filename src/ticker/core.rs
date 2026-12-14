@@ -242,6 +242,20 @@ pub struct Ticker {
     edgar_facts_fetch: Arc<tokio::sync::Mutex<()>>,
 }
 
+/// The `[start of today, end of until]` UTC window, in Unix seconds, that
+/// `calendar` methods collect events in.
+pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
+    let today = chrono::Utc::now().date_naive();
+    if until < today {
+        return Err(FinanceError::invalid_parameter(
+            "until",
+            format!("{until} is before today ({today})"),
+        ));
+    }
+    let midnight = |day: NaiveDate| day.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
+    Ok((midnight(today), midnight(until) + 86_399))
+}
+
 #[cfg(feature = "backtesting")]
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
@@ -1161,17 +1175,20 @@ impl Ticker {
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
     /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
-    /// the forward window `[now, now + range]` and sorted ascending by
-    /// timestamp.
+    /// events from today through `until` inclusive (UTC days) and sorted
+    /// ascending by timestamp.
     ///
     /// Options are best-effort: a symbol with no listed options contributes no
     /// expiration events rather than failing the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `until` is before today.
     pub async fn calendar(
         &self,
-        range: TimeRange,
+        until: NaiveDate,
     ) -> Result<Vec<crate::models::calendar::CalendarEvent>> {
-        let now = chrono::Utc::now().timestamp();
-        let window = (now, now + range.approx_duration_secs());
+        let window = calendar_window(until)?;
 
         // The economic-release fetch is independent of the per-symbol
         // quote/options work, so run all three concurrently.
@@ -1504,5 +1521,38 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ticker.translate_lang, Some(ja));
+    }
+
+    #[test]
+    fn calendar_window_covers_today_through_until_inclusive() {
+        let today = chrono::Utc::now().date_naive();
+        let until = today + chrono::Days::new(3);
+        let (start, end) = calendar_window(until).unwrap();
+
+        let midnight = |d: NaiveDate| d.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
+        assert_eq!(start, midnight(today));
+        assert_eq!(end, midnight(until + chrono::Days::new(1)) - 1);
+    }
+
+    #[test]
+    fn calendar_window_accepts_today() {
+        assert!(calendar_window(chrono::Utc::now().date_naive()).is_ok());
+    }
+
+    #[tokio::test]
+    async fn calendar_rejects_a_past_date() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let yesterday = chrono::Utc::now().date_naive() - chrono::Days::new(1);
+
+        let err = ticker.calendar(yesterday).await.unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err}"
+        );
     }
 }
