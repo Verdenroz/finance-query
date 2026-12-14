@@ -12,7 +12,7 @@ use finance_query_base::models::quote::price::Price;
 use finance_query_base::models::quote::{
     DefaultKeyStatistics, EarningsHistory, EquityPerformance, FundOwnership, FundPerformance,
     InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
-    TopHoldings,
+    TopHoldings, UpgradeDowngradeHistory,
 };
 use finance_query_base::providers::Provider;
 use serde_json::Value;
@@ -154,7 +154,9 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
         quote_type: deserialize_module!("quoteType"),
         summary_profile: deserialize_module!("summaryProfile"),
         sec_filings: deserialize_module!("secFilings"),
-        upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory"),
+        upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory")
+            .map(UpgradeDowngradeHistory::without_zero_prior_targets)
+            .map(Box::new),
         fund_performance: deserialize_module!("fundPerformance")
             .map(FundPerformance::with_percent_units)
             .map(Box::new),
@@ -314,6 +316,32 @@ mod tests {
         assert!(r.equity_performance.is_some());
         let profile = r.asset_profile.unwrap();
         assert!(profile.shareholder_rights_risk.is_some());
+    }
+
+    #[test]
+    fn zero_prior_price_target_is_absent() {
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "upgradeDowngradeHistory": {
+                        "history": [
+                            {"action": "init", "currentPriceTarget": 310.0, "priorPriceTarget": 0.0},
+                            {"action": "main", "currentPriceTarget": 300.0, "priorPriceTarget": 280.0}
+                        ]
+                    }
+                }],
+                "error": null
+            }
+        });
+
+        let history = parse_summary(json, "AAPL")
+            .unwrap()
+            .upgrade_downgrade_history
+            .unwrap()
+            .history;
+        assert_eq!(history[0].prior_price_target, None);
+        assert_eq!(history[0].current_price_target, Some(310.0));
+        assert_eq!(history[1].prior_price_target, Some(280.0));
     }
 
     #[test]
