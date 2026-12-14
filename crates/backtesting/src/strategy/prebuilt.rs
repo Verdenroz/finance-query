@@ -294,16 +294,16 @@ impl Strategy for RsiReversal {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        if !(0.0..100.0).contains(&self.oversold) || self.oversold >= self.overbought {
+        if !(self.overbought.is_finite() && self.overbought <= 100.0) {
+            return Err(BacktestError::invalid_param(
+                "overbought",
+                "must be finite and at most 100",
+            ));
+        }
+        if !(0.0 <= self.oversold && self.oversold < self.overbought) {
             return Err(BacktestError::invalid_param(
                 "oversold",
                 "must be at least 0 and below overbought",
-            ));
-        }
-        if self.overbought > 100.0 {
-            return Err(BacktestError::invalid_param(
-                "overbought",
-                "must be at most 100",
             ));
         }
         if let Some(v) = indicators.get(&self.rsi_key) {
@@ -1219,6 +1219,22 @@ mod tests {
         assert_eq!(
             invalid_param(RsiReversal::new(14).with_thresholds(30.0, 120.0)).as_deref(),
             Some("overbought")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(30.0, f64::NAN)).as_deref(),
+            Some("overbought")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(f64::NAN, 70.0)).as_deref(),
+            Some("oversold")
+        );
+        assert_eq!(
+            invalid_param(BollingerMeanReversion::new(20, f64::NAN)).as_deref(),
+            Some("std_dev")
+        );
+        assert_eq!(
+            invalid_param(SupertrendFollow::new(10, f64::NAN)).as_deref(),
+            Some("multiplier")
         );
         assert_eq!(
             invalid_param(BollingerMeanReversion::new(20, -2.0)).as_deref(),
