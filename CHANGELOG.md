@@ -87,7 +87,7 @@ check those by hand.
 | `finance::earnings_transcript`, `finance::earnings_transcripts` | `finance::yahoo_transcript`, `finance::yahoo_transcripts`, whose `limit` is `Option<u32>` |
 | `Tickers::spark` | `Tickers::sparks` |
 | `finance::industry("semiconductors")` | `finance::industry(Industry::Semiconductors)` |
-| `edgar::search(query, forms, start_date, end_date, from, size)` | `edgar::search(query, &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"))`, with `offset` and `limit` for `from` and `size` |
+| `edgar::search(query, forms, start_date, end_date, from, size)` | `edgar::search(query, &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01".parse()?))`, where `from` and `to` take a `NaiveDate`, with `offset` and `limit` for `from` and `size` |
 | `Filings::search(query, filters)`, `search_all(query, filters)` | the same with `&filters` |
 
 - Types a provider module re-exported are at the crate root only. Use
@@ -187,9 +187,10 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - `Market::grouped_daily`, `crypto_grouped_daily` and `forex_grouped_daily`
   return `GroupedBars`, which derefs to the old `Vec<(String, Candle)>` and
   adds `to_dataframe()` (#900).
-- `TreasuryYield.date` is `YYYY-MM-DD`, and `fred::treasury_yields` returns
-  rows oldest first, so the latest row is `yields.last()`. REST follows the
-  library; GraphQL and MCP stay newest first (#759).
+- `TreasuryYield.date` is a `NaiveDate` that serializes as `YYYY-MM-DD`,
+  and `fred::treasury_yields` returns rows oldest first, so the latest row
+  is `yields.last()`. REST follows the library; GraphQL and MCP stay newest
+  first (#759).
 - The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
   `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
   in percent points (#904).
@@ -300,8 +301,8 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
   `Option<FiscalQuarter>` as well.
 - `CalendarDetail` variants are `#[non_exhaustive]`. Build one with
   `init!(<CalendarDetail>::Economic { actual, ..CalendarDetail::economic() })`,
-  or `ipo()`, `dividend()`, `split()` and `market_holiday()` for the other
-  variants, and add `..` to a pattern. `Economic.change_percentage` is
+  or `earnings()`, `ipo()`, `dividend()`, `split()` and `market_holiday()`
+  for the other variants, and add `..` to a pattern. `Economic.change_percentage` is
   `change_percent`: JSON `changePercent`, frame column `change_percent`
   (#1041).
 - `CalendarDetail::MarketHoliday.status` held two things in one string and
@@ -694,7 +695,7 @@ while let Some(price) = stream.next().await {
 |---|---|
 | `id` | `symbol` |
 | `time` | `timestamp_ms` (`Option<i64>`; JSON `timestampMs`) |
-| `expire_date` | `expiration` (`Option<i64>`) |
+| `expire_date` | `expiration` (`Option<NaiveDate>`) |
 | `options_type` (field and frame column) | `option_type` |
 
 - `PriceUpdate::timestamp_ms`, `expiration`, `strike_price` and

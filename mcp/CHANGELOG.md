@@ -14,8 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [4.0.0] - 2026-12-12
 
-Tool parameters and results follow the library's 4.0 names and units. The
-tool set and tool names are unchanged.
+Tool parameters and results follow the library's 4.0 names and units. Two
+tools are new and no tool is renamed or removed.
+
+### Added
+
+- `custom_screener` runs a stock or mutual fund screener from a boolean
+  filter tree, with sorting and extra columns, and `screener_fields` lists
+  the fields, units, operators and allowed values it accepts for a quote
+  type (#1017).
 
 ### Changed
 
