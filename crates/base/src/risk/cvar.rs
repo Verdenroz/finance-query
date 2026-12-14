@@ -103,6 +103,17 @@ mod tests {
         assert!(cvar > 0.0, "CVaR must be positive");
     }
 
+    // phi(z) / (1 - c) for the standard normal: 0.95 -> 2.0627128, 0.99 -> 2.6652142.
+    #[test]
+    fn parametric_cvar_matches_normal_expected_shortfall() {
+        let returns = [0.01, -0.01, 0.01, -0.01];
+        let std_dev = (0.0004_f64 / 3.0).sqrt();
+        let cvar_95 = parametric_cvar(&returns, 0.95).unwrap();
+        let cvar_99 = parametric_cvar(&returns, 0.99).unwrap();
+        assert!((cvar_95 - 2.062712808 * std_dev).abs() < 1e-11);
+        assert!((cvar_99 - 2.665214220 * std_dev).abs() < 1e-11);
+    }
+
     #[test]
     fn confidence_outside_unit_interval_is_none() {
         let returns = [-0.05_f64, 0.0, 0.05, 0.10, -0.10];
