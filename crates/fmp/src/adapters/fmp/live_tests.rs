@@ -462,7 +462,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             number(e.estimated_eps_low, "epsLow")?;
             number(e.estimated_eps_high, "epsHigh")?;
             count(
-                e.number_analyst_estimated_revenue.map(i64::from),
+                e.number_analysts_estimated_revenue.map(i64::from),
                 "numAnalystsRevenue",
             )?;
             count(

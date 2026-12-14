@@ -461,7 +461,7 @@ fn analyst_estimate_columns() {
         "estimated_eps_avg:f64",
         "estimated_eps_high:f64",
         "estimated_eps_low:f64",
-        "number_analyst_estimated_revenue:i32",
+        "number_analysts_estimated_revenue:i32",
         "number_analysts_estimated_eps:i32",
     ];
     let df = row.to_dataframe().unwrap();
