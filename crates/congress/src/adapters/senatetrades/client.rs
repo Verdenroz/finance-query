@@ -51,7 +51,17 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
         .then_some("blocked by Akamai (IP reputation or rate limit)")
 }
 
-/// Chromium cannot start its sandbox as root, so only root launches without it.
+/// Set to `1` to launch Chromium without its sandbox, for hosts where the
+/// sandbox cannot start (a container with no user namespaces and
+/// no-new-privileges). This lowers the isolation between the browser and the
+/// host, so leave it unset wherever the sandbox works.
+const NO_SANDBOX_ENV: &str = "FINANCE_QUERY_CHROMIUM_NO_SANDBOX";
+
+fn no_sandbox_requested(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// Chromium cannot start its sandbox as root, so root launches without it.
 fn runs_as_root() -> bool {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -85,7 +95,9 @@ impl SenateTradesClient {
     /// browser/session, closed at the end of that call.
     pub(super) async fn launch() -> Result<Self> {
         let builder = BrowserConfig::builder();
-        let builder = if runs_as_root() {
+        let builder = if runs_as_root()
+            || no_sandbox_requested(std::env::var(NO_SANDBOX_ENV).ok().as_deref())
+        {
             builder.no_sandbox()
         } else {
             builder
@@ -174,6 +186,14 @@ pub(super) async fn wait_for_elements(page: &Page, selector: &str) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_1_requests_no_sandbox() {
+        assert!(no_sandbox_requested(Some("1")));
+        assert!(!no_sandbox_requested(Some("0")));
+        assert!(!no_sandbox_requested(Some("true")));
+        assert!(!no_sandbox_requested(None));
+    }
 
     #[test]
     fn effective_uid_is_the_second_uid_field() {
