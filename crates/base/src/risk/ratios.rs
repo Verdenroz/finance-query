@@ -13,10 +13,18 @@
 /// * `risk_free_rate` - Risk-free rate per period (e.g., 0.0001 for daily ≈ 2.5% annual)
 /// * `periods_per_year` - Trading periods in a year (252 for daily, 52 for weekly)
 ///
-/// Returns `None` when fewer than 2 observations or standard deviation is zero.
+/// Returns `None` when fewer than 2 observations, standard deviation is zero,
+/// or `periods_per_year` is not positive.
 pub fn sharpe_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64) -> Option<f64> {
+    if !is_positive(periods_per_year) {
+        return None;
+    }
     let (mean, std_dev) = mean_and_std(returns)?;
     sharpe_with_stats(mean, std_dev, risk_free_rate, periods_per_year)
+}
+
+fn is_positive(x: f64) -> bool {
+    x > 0.0
 }
 
 /// Sample mean and standard deviation (n-1 denominator).
@@ -47,9 +55,10 @@ pub(crate) fn sharpe_with_stats(
 ///
 /// `Sortino = (mean_return - risk_free_rate) / downside_std`, annualised.
 ///
-/// Returns `None` when fewer than 2 observations or downside deviation is zero.
+/// Returns `None` when fewer than 2 observations, downside deviation is zero,
+/// or `periods_per_year` is not positive.
 pub fn sortino_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64) -> Option<f64> {
-    if returns.len() < 2 {
+    if returns.len() < 2 || !is_positive(periods_per_year) {
         return None;
     }
 
@@ -112,25 +121,32 @@ pub fn ulcer_index(returns: &[f64]) -> f64 {
 /// return divided by tracking error.
 ///
 /// Returns `None` when the series differ in length, fewer than 2 aligned
-/// observations are available, or tracking error is zero.
+/// observations are available, tracking error is zero, or `periods_per_year`
+/// is not positive.
 pub fn information_ratio(
     asset_returns: &[f64],
     benchmark_returns: &[f64],
     periods_per_year: f64,
 ) -> Option<f64> {
+    if !is_positive(periods_per_year) {
+        return None;
+    }
     crate::perf_metrics::information_ratio(asset_returns, benchmark_returns, periods_per_year)
 }
 
 /// Compute the tracking error vs a benchmark: annualised standard deviation
 /// of (asset − benchmark) periodic returns.
 ///
-/// Returns `None` when the series differ in length or fewer than 2 aligned
-/// observations are available.
+/// Returns `None` when the series differ in length, fewer than 2 aligned
+/// observations are available, or `periods_per_year` is not positive.
 pub fn tracking_error(
     asset_returns: &[f64],
     benchmark_returns: &[f64],
     periods_per_year: f64,
 ) -> Option<f64> {
+    if !is_positive(periods_per_year) {
+        return None;
+    }
     crate::perf_metrics::tracking_error(asset_returns, benchmark_returns, periods_per_year)
 }
 
@@ -191,9 +207,9 @@ pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
 /// * `years` - Length of the period in years
 /// * `max_drawdown` - Maximum drawdown as a positive fraction (e.g., 0.30 = 30%)
 ///
-/// Returns `None` when `max_drawdown` is zero.
+/// Returns `None` when `max_drawdown` is zero or `years` is not positive.
 pub fn calmar_ratio(total_return: f64, years: f64, max_drawdown: f64) -> Option<f64> {
-    if max_drawdown == 0.0 || years <= 0.0 {
+    if max_drawdown == 0.0 || !is_positive(years) {
         return None;
     }
     let annualised = (1.0 + total_return).powf(1.0 / years) - 1.0;
@@ -216,6 +232,19 @@ mod tests {
         // All positive returns → downside std = 0 → None
         let returns = vec![0.01_f64; 252];
         assert!(sortino_ratio(&returns, 0.0, 252.0).is_none());
+    }
+
+    #[test]
+    fn non_positive_periods_per_year_is_none() {
+        let returns = [0.01, -0.02, 0.03, -0.01];
+        let bench = [0.02, -0.01, 0.01, 0.0];
+        for ppy in [0.0, -252.0, f64::NAN] {
+            assert_eq!(sharpe_ratio(&returns, 0.0, ppy), None);
+            assert_eq!(sortino_ratio(&returns, 0.0, ppy), None);
+            assert_eq!(information_ratio(&returns, &bench, ppy), None);
+            assert_eq!(tracking_error(&returns, &bench, ppy), None);
+        }
+        assert_eq!(calmar_ratio(0.2, f64::NAN, 0.1), None);
     }
 
     #[test]

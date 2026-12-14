@@ -4,7 +4,7 @@
 //! conservative tail-risk measure than VaR, which only reports the
 //! threshold loss itself rather than the average loss beyond it.
 
-use super::var::normal_quantile;
+use super::var::{is_confidence, normal_quantile};
 
 /// Compute historical CVaR (Expected Shortfall) at the given confidence level.
 ///
@@ -13,9 +13,9 @@ use super::var::normal_quantile;
 /// * `returns` - Daily log-returns or simple returns (as fractions, e.g. 0.02 = 2%)
 /// * `confidence` - Confidence level, e.g. 0.95 for 95% CVaR
 ///
-/// Returns `None` when `returns` is empty.
+/// Returns `None` when `returns` is empty or `confidence` is outside (0, 1).
 pub fn historical_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
-    if returns.is_empty() {
+    if returns.is_empty() || !is_confidence(confidence) {
         return None;
     }
     let mut sorted = returns.to_vec();
@@ -47,8 +47,12 @@ pub(crate) fn historical_cvar_sorted(sorted: &[f64], confidence: f64) -> Option<
 /// * `returns` - Daily returns as fractions
 /// * `confidence` - Confidence level (0.95 or 0.99 are common)
 ///
-/// Returns `None` when fewer than 2 observations are provided.
+/// Returns `None` when fewer than 2 observations are provided or `confidence`
+/// is outside (0, 1).
 pub fn parametric_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
+    if !is_confidence(confidence) {
+        return None;
+    }
     let (mean, std_dev) = super::ratios::mean_and_std(returns)?;
     Some(parametric_cvar_with_stats(mean, std_dev, confidence))
 }
@@ -97,6 +101,15 @@ mod tests {
             .collect();
         let cvar = parametric_cvar(&returns, 0.95).unwrap();
         assert!(cvar > 0.0, "CVaR must be positive");
+    }
+
+    #[test]
+    fn confidence_outside_unit_interval_is_none() {
+        let returns = [-0.05_f64, 0.0, 0.05, 0.10, -0.10];
+        for c in [0.0, 1.0, -0.5, 1.5, f64::NAN] {
+            assert_eq!(historical_cvar(&returns, c), None);
+            assert_eq!(parametric_cvar(&returns, c), None);
+        }
     }
 
     #[test]
