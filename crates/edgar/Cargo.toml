@@ -16,6 +16,7 @@ tokio = { workspace = true, features = ["sync", "time"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 chrono = { workspace = true, features = ["serde"] }
+chrono-tz = "0.10"
 regex = "1"
 async-trait = "0.1"
 futures = "0.3"
