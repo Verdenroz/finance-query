@@ -153,6 +153,18 @@ impl AlertCondition {
         }
     }
 
+    fn reads_price(&self) -> bool {
+        match self {
+            Self::CrossesAbove(_)
+            | Self::CrossesBelow(_)
+            | Self::PriceAbove(_)
+            | Self::PriceBelow(_) => true,
+            Self::PercentChangeAbove(_) | Self::PercentChangeBelow(_) | Self::VolumeAbove(_) => {
+                false
+            }
+        }
+    }
+
     /// Whether the condition holds for this tick.
     ///
     /// `previous` is the last price seen for the symbol; crossing conditions
@@ -320,15 +332,18 @@ impl AlertEvaluator {
 
     /// Feed one tick, returning the alerts it triggered.
     pub fn evaluate(&mut self, update: &PriceUpdate) -> Vec<AlertEvent> {
-        // Heartbeats and other priceless ticks would read as a price of zero.
-        if update.price == 0.0 || !self.watched.contains(&update.symbol) {
+        if !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
+        // Heartbeats and other priceless ticks would read as a price of zero.
+        let priceless = update.price == 0.0;
         let previous = self.last_price.get(&update.symbol).copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.symbol {
+            if state.rule.symbol != update.symbol
+                || (priceless && state.rule.condition.reads_price())
+            {
                 continue;
             }
             let holds = state.rule.condition.holds(update, previous);
@@ -346,10 +361,12 @@ impl AlertEvaluator {
             }
         }
 
-        match self.last_price.get_mut(&update.symbol) {
-            Some(last) => *last = update.price,
-            None => {
-                self.last_price.insert(update.symbol.clone(), update.price);
+        if !priceless {
+            match self.last_price.get_mut(&update.symbol) {
+                Some(last) => *last = update.price,
+                None => {
+                    self.last_price.insert(update.symbol.clone(), update.price);
+                }
             }
         }
         fired
@@ -525,6 +542,19 @@ mod tests {
         let fired = evaluator.evaluate(&tick("AAPL", 149.0));
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].previous_price, Some(151.0));
+    }
+
+    #[test]
+    fn priceless_ticks_still_feed_volume_and_percent_rules() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000_000.0)),
+            AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(1.0)),
+        ]);
+        let mut update = tick("AAPL", 0.0);
+        update.day_volume = Some(2_000_000.0);
+        let fired = evaluator.evaluate(&update);
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].condition, AlertCondition::VolumeAbove(1_000_000.0));
     }
 
     #[test]
