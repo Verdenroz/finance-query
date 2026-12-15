@@ -3,7 +3,9 @@
 use finance_query_base::error::Result;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart, range_start};
+use finance_query_base::support::common::crypto_chart::{
+    CryptoExchange, crypto_chart, range_start,
+};
 use finance_query_base::{Interval, TimeRange};
 
 use super::client::{BinanceClient, MAX_KLINES};
@@ -142,8 +144,7 @@ pub(crate) async fn fetch_chart_response(
     let start_ms = range_start(range, end_ms / 1_000) * 1_000;
     let step_ms = interval.duration_secs() * 1_000;
     let from_ms = capped_start(start_ms, end_ms, step_ms);
-    let klines =
-        collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
+    let klines = collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
 
     Ok(build_chart(
         symbol,
@@ -172,8 +173,7 @@ pub(crate) async fn fetch_chart_range_response(
     let step_ms = interval.duration_secs() * 1_000;
     let (start_ms, end_ms) = (start * 1_000, end * 1_000);
     let from_ms = capped_start(start_ms, end_ms, step_ms);
-    let klines =
-        collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
+    let klines = collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
     Ok(build_chart(
         symbol,
         &market,

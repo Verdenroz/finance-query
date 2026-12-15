@@ -130,7 +130,12 @@ async fn fetch_candles(
         .collect())
 }
 
-fn chart(symbol: &str, candles: Vec<Candle>, interval: Interval, range: Option<TimeRange>) -> Chart {
+fn chart(
+    symbol: &str,
+    candles: Vec<Candle>,
+    interval: Interval,
+    range: Option<TimeRange>,
+) -> Chart {
     init!(Chart {
         symbol: symbol.to_string(),
         meta: Default::default(),
@@ -178,7 +183,10 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> Vec<OhlcRowDTO> {
-        let path = format!("{}/tests/fixtures/coingecko/{name}", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/tests/fixtures/coingecko/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 
@@ -213,7 +221,10 @@ mod tests {
 
     #[test]
     fn plans_only_the_bars_coingecko_serves() {
-        assert_eq!(plan(Interval::ThirtyMinutes, DAY), Some(("1", THIRTY_MINUTES)));
+        assert_eq!(
+            plan(Interval::ThirtyMinutes, DAY),
+            Some(("1", THIRTY_MINUTES))
+        );
         assert_eq!(plan(Interval::OneDay, 5 * DAY), Some(("7", FOUR_HOURS)));
         assert_eq!(plan(Interval::OneDay, 10 * DAY), Some(("14", FOUR_HOURS)));
         assert_eq!(plan(Interval::OneDay, 30 * DAY), Some(("30", FOUR_HOURS)));
@@ -228,7 +239,10 @@ mod tests {
         let rows = fixture("ohlc_bitcoin_1d.json");
         let candles = rows_to_candles(&rows, THIRTY_MINUTES);
         assert_eq!(candles.len(), rows.len());
-        assert_eq!(candles[0].timestamp, rows[0].0 as i64 / 1000 - THIRTY_MINUTES);
+        assert_eq!(
+            candles[0].timestamp,
+            rows[0].0 as i64 / 1000 - THIRTY_MINUTES
+        );
         assert_eq!(candles[1].timestamp - candles[0].timestamp, THIRTY_MINUTES);
         assert_eq!(candles[0].volume, 0.0);
         assert_eq!(candles[0].provider_id, Some(Provider::CoinGecko));
@@ -239,7 +253,10 @@ mod tests {
         let candles = daily_candles(&fixture("ohlc_bitcoin_7d.json"), FETCHED_AT);
         let days: Vec<i64> = candles.iter().map(|c| c.timestamp).collect();
         // 2026-12-08 through 2026-12-14; today has no closed 4-hour bar yet.
-        assert_eq!(days, (0..7).map(|d| 1_796_688_000 + d * DAY).collect::<Vec<_>>());
+        assert_eq!(
+            days,
+            (0..7).map(|d| 1_796_688_000 + d * DAY).collect::<Vec<_>>()
+        );
 
         let dec_9 = &candles[1];
         assert_eq!(dec_9.timestamp, 1_796_774_400);

@@ -216,7 +216,9 @@ mod tests {
             .match_query(mockito::Matcher::Any)
             .with_status(401)
             .with_header("content-type", "application/json")
-            .with_body(include_str!("../../../tests/fixtures/coingecko/ohlc_past_365_days.json"))
+            .with_body(include_str!(
+                "../../../tests/fixtures/coingecko/ohlc_past_365_days.json"
+            ))
             .create_async()
             .await;
 
@@ -238,7 +240,9 @@ mod tests {
             ))
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(include_str!("../../../tests/fixtures/coingecko/markets.json"))
+            .with_body(include_str!(
+                "../../../tests/fixtures/coingecko/markets.json"
+            ))
             .create_async()
             .await;
 

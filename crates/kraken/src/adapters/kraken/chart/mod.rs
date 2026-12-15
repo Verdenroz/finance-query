@@ -3,7 +3,9 @@
 use finance_query_base::error::Result;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart, range_start};
+use finance_query_base::support::common::crypto_chart::{
+    CryptoExchange, crypto_chart, range_start,
+};
 use finance_query_base::{Interval, TimeRange};
 
 use super::models::KrakenCandle;

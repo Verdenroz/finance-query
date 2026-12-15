@@ -177,12 +177,17 @@ mod tests {
     #[test]
     fn volume_is_converted_to_the_quote_currency_with_the_24h_vwap() {
         let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =
-            serde_json::from_str(include_str!("../../../tests/fixtures/kraken/ticker_xbtusd.json"))
-                .unwrap();
+            serde_json::from_str(include_str!(
+                "../../../tests/fixtures/kraken/ticker_xbtusd.json"
+            ))
+            .unwrap();
         let raw = envelope.result.unwrap().into_values().next().unwrap();
         let quote = to_quote("bitcoin", "BTC", &raw);
         let volume = quote.volume_24h.unwrap();
-        assert!((volume - 5701.46442003 * 46387.86093).abs() < 1e-3, "{volume}");
+        assert!(
+            (volume - 5701.46442003 * 46387.86093).abs() < 1e-3,
+            "{volume}"
+        );
     }
 
     #[tokio::test]
@@ -190,10 +195,15 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let _m = server
             .mock("GET", "/Ticker")
-            .match_query(mockito::Matcher::UrlEncoded("pair".into(), "AVAXUSD".into()))
+            .match_query(mockito::Matcher::UrlEncoded(
+                "pair".into(),
+                "AVAXUSD".into(),
+            ))
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(include_str!("../../../tests/fixtures/kraken/ticker_avaxusd.json"))
+            .with_body(include_str!(
+                "../../../tests/fixtures/kraken/ticker_avaxusd.json"
+            ))
             .create_async()
             .await;
 

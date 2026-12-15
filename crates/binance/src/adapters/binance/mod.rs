@@ -178,7 +178,9 @@ mod tests {
             ))
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(include_str!("../../../tests/fixtures/binance/ticker_avaxusdt.json"))
+            .with_body(include_str!(
+                "../../../tests/fixtures/binance/ticker_avaxusdt.json"
+            ))
             .create_async()
             .await;
 
@@ -309,7 +311,9 @@ mod tests {
             ]))
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(include_str!("../../../tests/fixtures/binance/klines_btcusdt_1d.json"))
+            .with_body(include_str!(
+                "../../../tests/fixtures/binance/klines_btcusdt_1d.json"
+            ))
             .create_async()
             .await;
 

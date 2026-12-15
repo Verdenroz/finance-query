@@ -89,6 +89,9 @@ mod tests {
 
     #[test]
     fn other_ranges_count_back_their_approximate_span() {
-        assert_eq!(range_start(TimeRange::OneMonth, 1_797_302_900), 1_797_302_900 - 30 * 86_400);
+        assert_eq!(
+            range_start(TimeRange::OneMonth, 1_797_302_900),
+            1_797_302_900 - 30 * 86_400
+        );
     }
 }
