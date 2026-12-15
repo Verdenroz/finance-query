@@ -13,16 +13,16 @@ use crate::adapters::fmp::models::FmpQuoteDTO;
 fn index_quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
-) -> finance_query_base::models::indices::IndexQuote {
-    let q = quotes.first();
-    init!(finance_query_base::models::indices::IndexQuote {
+) -> Result<finance_query_base::models::indices::IndexQuote> {
+    let q = crate::adapters::fmp::first_quote(quotes, symbol)?;
+    Ok(init!(finance_query_base::models::indices::IndexQuote {
         symbol: symbol.to_string(),
-        name: q.and_then(|q| q.name.clone()),
-        price: q.and_then(|q| q.price),
-        change: q.and_then(|q| q.change),
-        change_percent: q.and_then(|q| q.changes_percentage),
+        name: q.name.clone(),
+        price: q.price,
+        change: q.change,
+        change_percent: q.changes_percentage,
         timestamp: None,
-    })
+    }))
 }
 
 /// Fetch a canonical index quote.
@@ -30,7 +30,7 @@ pub async fn fetch_canonical_index_quote(
     symbol: &str,
 ) -> Result<finance_query_base::models::indices::IndexQuote> {
     let quotes = crate::adapters::fmp::quote::quote(symbol).await?;
-    Ok(index_quote_to_canonical(symbol, &quotes))
+    index_quote_to_canonical(symbol, &quotes)
 }
 
 /// A constituent of a major index (S&P 500, Nasdaq, Dow Jones).
@@ -294,7 +294,7 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = index_quote_to_canonical("^GSPC", &quotes);
+        let quote = index_quote_to_canonical("^GSPC", &quotes).unwrap();
         assert_eq!(quote.symbol, "^GSPC");
         assert_eq!(quote.name.as_deref(), Some("S&P 500"));
         assert_eq!(quote.price, Some(4790.61));
@@ -303,10 +303,10 @@ mod tests {
     }
 
     #[test]
-    fn index_quote_to_canonical_empty_yields_no_values() {
-        let quote = index_quote_to_canonical("^GSPC", &[]);
-        assert_eq!(quote.symbol, "^GSPC");
-        assert!(quote.name.is_none());
-        assert!(quote.price.is_none());
+    fn an_empty_index_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            index_quote_to_canonical("^NOPE", &[]),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 }

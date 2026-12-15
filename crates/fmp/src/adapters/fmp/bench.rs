@@ -5,7 +5,7 @@ use finance_query_base::models::quote::Quote;
 /// Parse an FMP quote body and convert it to a [`Quote`].
 pub fn parse_fmp_quote(body: &[u8]) -> finance_query_base::Result<Quote> {
     let quotes: Vec<crate::adapters::fmp::FmpQuoteDTO> = serde_json::from_slice(body)?;
-    let response = crate::adapters::fmp::quote::prices::quote_to_canonical("AAPL", &quotes);
+    let response = crate::adapters::fmp::quote::prices::quote_to_canonical("AAPL", &quotes)?;
     Ok(Quote::from_response(&response, None, None))
 }
 

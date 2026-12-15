@@ -29,28 +29,24 @@ pub struct HistoricalPriceParams {
 pub(crate) fn quote_to_canonical(
     symbol: &str,
     quotes: &[FmpQuoteDTO],
-) -> finance_query_base::models::quote::QuoteSummaryResponse {
+) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
     use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
-    let q = quotes.first();
+    let q = crate::adapters::fmp::first_quote(quotes, symbol)?;
     let price = init!(Price {
-        regular_market_price: q.and_then(|q| q.price).map(FormattedValue::new),
-        regular_market_change_percent: q
-            .and_then(|q| q.changes_percentage)
-            .map(|v| { FormattedValue::new(v) }),
-        regular_market_volume: q.and_then(|q| q.volume).map(FormattedValue::new),
-        regular_market_day_high: q.and_then(|q| q.day_high).map(FormattedValue::new),
-        regular_market_day_low: q.and_then(|q| q.day_low).map(FormattedValue::new),
-        market_cap: q
-            .and_then(|q| q.market_cap.map(|v| v as i64))
-            .map(FormattedValue::new),
-        exchange: q.and_then(|q| q.exchange.clone()),
+        regular_market_price: q.price.map(FormattedValue::new),
+        regular_market_change_percent: q.changes_percentage.map(FormattedValue::new),
+        regular_market_volume: q.volume.map(FormattedValue::new),
+        regular_market_day_high: q.day_high.map(FormattedValue::new),
+        regular_market_day_low: q.day_low.map(FormattedValue::new),
+        market_cap: q.market_cap.map(|v| FormattedValue::new(v as i64)),
+        exchange: q.exchange.clone(),
         ..Default::default()
     });
-    init!(QuoteSummaryResponse {
+    Ok(init!(QuoteSummaryResponse {
         symbol: symbol.to_string(),
         price: Some(Box::new(price)),
         ..Default::default()
-    })
+    }))
 }
 
 /// Fetch a canonical quote summary for a symbol.
@@ -58,7 +54,7 @@ pub async fn fetch_canonical_quote(
     symbol: &str,
 ) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
     let quotes = quote(symbol).await?;
-    Ok(quote_to_canonical(symbol, &quotes))
+    quote_to_canonical(symbol, &quotes)
 }
 
 /// Fetch canonical quote summaries for many symbols in one request.
@@ -74,15 +70,13 @@ pub async fn fetch_canonical_quotes_batch(
     )>,
 > {
     let quotes = batch_quote(symbols).await?;
-    Ok(quotes
+    quotes
         .iter()
         .map(|q| {
-            (
-                q.symbol.clone(),
-                quote_to_canonical(&q.symbol, std::slice::from_ref(q)),
-            )
+            let canonical = quote_to_canonical(&q.symbol, std::slice::from_ref(q))?;
+            Ok((q.symbol.clone(), canonical))
         })
-        .collect())
+        .collect()
 }
 
 /// Convert historical daily price DTOs into canonical Chart candles.
@@ -306,7 +300,7 @@ mod tests {
         assert_eq!(quote.market_cap, Some(2_794_000_000_000.0));
         assert_eq!(quote.exchange.as_deref(), Some("NASDAQ"));
 
-        let canonical = quote_to_canonical("AAPL", &result);
+        let canonical = quote_to_canonical("AAPL", &result).unwrap();
         let price = canonical.price.unwrap();
         assert_eq!(price.regular_market_price.and_then(|v| v.raw), Some(178.72));
         assert_eq!(
@@ -441,7 +435,7 @@ mod tests {
         }]))
         .unwrap();
 
-        let resp = quote_to_canonical("AAPL", &quotes);
+        let resp = quote_to_canonical("AAPL", &quotes).unwrap();
         assert_eq!(resp.symbol, "AAPL");
         let price = resp.price.expect("price block present");
         assert_eq!(price.regular_market_price.and_then(|v| v.raw), Some(178.72));
@@ -462,12 +456,11 @@ mod tests {
     }
 
     #[test]
-    fn quote_to_canonical_empty_yields_no_raw_values() {
-        let resp = quote_to_canonical("AAPL", &[]);
-        assert_eq!(resp.symbol, "AAPL");
-        let price = resp.price.expect("price block present even when empty");
-        assert!(price.regular_market_price.is_none());
-        assert!(price.exchange.is_none());
+    fn an_empty_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            quote_to_canonical("NOPE", &[]),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 
     #[test]

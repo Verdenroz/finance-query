@@ -13,19 +13,19 @@ fn forex_quote_to_canonical(
     from: &str,
     to: &str,
     quotes: &[FmpQuoteDTO],
-) -> finance_query_base::models::forex::ForexQuote {
-    let q = quotes.first();
-    init!(finance_query_base::models::forex::ForexQuote {
+) -> Result<finance_query_base::models::forex::ForexQuote> {
+    let q = crate::adapters::fmp::first_quote(quotes, pair)?;
+    Ok(init!(finance_query_base::models::forex::ForexQuote {
         symbol: pair.to_string(),
         base_currency: Some(from.to_uppercase()),
         quote_currency: Some(to.to_uppercase()),
         bid: None,
         ask: None,
-        price: q.and_then(|q| q.price),
-        change: q.and_then(|q| q.change),
-        change_percent: q.and_then(|q| q.changes_percentage),
-        timestamp: q.and_then(|q| q.timestamp),
-    })
+        price: q.price,
+        change: q.change,
+        change_percent: q.changes_percentage,
+        timestamp: q.timestamp,
+    }))
 }
 
 /// Fetch a canonical forex quote.
@@ -35,7 +35,7 @@ pub async fn fetch_canonical_forex_quote(
 ) -> Result<finance_query_base::models::forex::ForexQuote> {
     let pair = format!("{}{}", from.to_uppercase(), to.to_uppercase());
     let quotes = forex_quote(&pair).await?;
-    Ok(forex_quote_to_canonical(&pair, from, to, &quotes))
+    forex_quote_to_canonical(&pair, from, to, &quotes)
 }
 
 /// Fetch a real-time forex quote.
@@ -90,7 +90,7 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = forex_quote_to_canonical("EURUSD", "eur", "usd", &quotes);
+        let quote = forex_quote_to_canonical("EURUSD", "eur", "usd", &quotes).unwrap();
         assert_eq!(quote.symbol, "EURUSD");
         assert_eq!(quote.base_currency.as_deref(), Some("EUR"));
         assert_eq!(quote.quote_currency.as_deref(), Some("USD"));
@@ -103,10 +103,10 @@ mod tests {
     }
 
     #[test]
-    fn forex_quote_to_canonical_empty_yields_no_price() {
-        let quote = forex_quote_to_canonical("EURUSD", "EUR", "USD", &[]);
-        assert_eq!(quote.symbol, "EURUSD");
-        assert!(quote.price.is_none());
-        assert!(quote.timestamp.is_none());
+    fn an_empty_forex_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            forex_quote_to_canonical("EURXXX", "EUR", "XXX", &[]),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 }

@@ -70,6 +70,14 @@ pub(crate) fn first_or_missing<T>(rows: Vec<T>, symbol: &str, field: &str) -> Re
     })
 }
 
+/// The first row of an FMP quote reply; an empty array means FMP does not
+/// know the symbol.
+pub(crate) fn first_quote<'a>(quotes: &'a [FmpQuoteDTO], symbol: &str) -> Result<&'a FmpQuoteDTO> {
+    quotes.first().ok_or_else(|| {
+        FinanceError::symbol_not_found(symbol, format!("FMP returned no quote for {symbol}"))
+    })
+}
+
 /// FMP default rate limit: 5 req/sec.
 const FMP_RATE_PER_SEC: f64 = 5.0;
 
