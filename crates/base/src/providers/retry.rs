@@ -24,7 +24,8 @@ use std::time::Duration;
 #[non_exhaustive]
 pub struct RetryPolicy {
     /// Maximum number of attempts per provider candidate, including the
-    /// first try. Values below `1` are treated as `1` (no retry).
+    /// first try. `1` means no retry; `0` makes `Providers` construction fail
+    /// with `FinanceError::InvalidParameter`.
     pub max_attempts: u32,
     /// Delay before the first retry when the error carries no `retry_after`
     /// hint. Default: 500ms.
@@ -50,7 +51,7 @@ impl RetryPolicy {
     /// jitter, 30s cap).
     pub fn new(max_attempts: u32) -> Self {
         Self {
-            max_attempts: max_attempts.max(1),
+            max_attempts,
             base_delay: Duration::from_millis(500),
             multiplier: 2.0,
             jitter: 0.2,
@@ -115,11 +116,6 @@ impl RetryPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn new_clamps_zero_attempts_to_one() {
-        assert_eq!(RetryPolicy::new(0).max_attempts, 1);
-    }
 
     #[test]
     fn defaults_are_sane() {

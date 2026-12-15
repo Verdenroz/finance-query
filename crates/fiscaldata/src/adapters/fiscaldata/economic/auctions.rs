@@ -227,7 +227,13 @@ fn to_upcoming(row: &FiscalRow) -> Option<UpcomingAuction> {
 pub(crate) async fn fetch_treasury_auctions_response(
     query: &TreasuryAuctionQuery,
 ) -> Result<Vec<TreasuryAuction>> {
-    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT);
+    if !(1..=MAX_LIMIT).contains(&limit) {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            format!("FiscalData serves 1 to {MAX_LIMIT} auctions, got {limit}"),
+        ));
+    }
     let filters = build_filters(query)?;
     let client = super::super::client()?;
     let pages = futures::future::try_join_all(filters.iter().map(|filter| async {
@@ -464,6 +470,17 @@ mod tests {
             build_filters(&query),
             Err(FinanceError::InvalidParameter { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn limit_outside_page_size_range_is_rejected() {
+        for limit in [0, MAX_LIMIT + 1] {
+            let query = TreasuryAuctionQuery::new().limit(limit);
+            assert!(matches!(
+                fetch_treasury_auctions_response(&query).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+        }
     }
 
     #[test]

@@ -144,7 +144,9 @@ pub struct TreasuryAuctionQuery {
     pub from: Option<String>,
     /// Latest auction date to include (`YYYY-MM-DD`).
     pub to: Option<String>,
-    /// Maximum auctions to return, newest first.
+    /// Maximum auctions to return, newest first: 1 to 1,000, default 100.
+    /// A value outside that range is rejected with
+    /// [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter).
     pub limit: Option<u32>,
 }
 
@@ -176,7 +178,7 @@ impl TreasuryAuctionQuery {
         self
     }
 
-    /// Return at most `limit` auctions, newest first.
+    /// Return at most `limit` auctions, newest first (1 to 1,000).
     pub fn limit(mut self, limit: u32) -> Self {
         self.limit = Some(limit);
         self
