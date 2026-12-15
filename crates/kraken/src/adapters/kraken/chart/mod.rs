@@ -3,7 +3,7 @@
 use finance_query_base::error::Result;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart};
+use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart, range_start};
 use finance_query_base::{Interval, TimeRange};
 
 use super::models::KrakenCandle;
@@ -98,8 +98,8 @@ pub(crate) async fn fetch_chart_response(
     let minutes = interval_minutes(interval)
         .ok_or_else(|| Operation::Chart.not_supported(Provider::Kraken))?;
 
-    let span = range.approx_duration_secs();
-    let since = chrono::Utc::now().timestamp() - span;
+    let now = chrono::Utc::now().timestamp();
+    let since = range_start(range, now);
     let raw = super::client()?.ohlc(&pair, minutes, since).await?;
 
     Ok(build_chart(
@@ -107,7 +107,7 @@ pub(crate) async fn fetch_chart_response(
         &pair,
         to_candles(raw),
         Some(interval),
-        (!exceeds_cap(span, interval)).then_some(range),
+        (!exceeds_cap(now - since, interval)).then_some(range),
     ))
 }
 

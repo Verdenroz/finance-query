@@ -15,6 +15,7 @@ use serde::Deserialize;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
+use finance_query_base::support::common::crypto_chart::range_start;
 use finance_query_base::{Interval, TimeRange};
 
 const DAY: i64 = 86_400;
@@ -151,7 +152,7 @@ pub async fn fetch_chart_response(
     range: TimeRange,
 ) -> Result<Chart> {
     let end = chrono::Utc::now().timestamp();
-    let start = end - range.approx_duration_secs();
+    let start = range_start(range, end);
     let candles = fetch_candles(symbol, interval, start, end, Operation::Chart).await?;
     Ok(chart(symbol, candles, interval, Some(range)))
 }

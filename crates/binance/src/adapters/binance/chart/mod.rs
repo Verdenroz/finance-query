@@ -3,7 +3,7 @@
 use finance_query_base::error::Result;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart};
+use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart, range_start};
 use finance_query_base::{Interval, TimeRange};
 
 use super::client::{BinanceClient, MAX_KLINES};
@@ -139,7 +139,7 @@ pub(crate) async fn fetch_chart_response(
         interval_code(interval).ok_or_else(|| Operation::Chart.not_supported(Provider::Binance))?;
 
     let end_ms = chrono::Utc::now().timestamp_millis();
-    let start_ms = end_ms - range.approx_duration_secs() * 1_000;
+    let start_ms = range_start(range, end_ms / 1_000) * 1_000;
     let step_ms = interval.duration_secs() * 1_000;
     let from_ms = capped_start(start_ms, end_ms, step_ms);
     let klines =

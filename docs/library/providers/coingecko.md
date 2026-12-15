@@ -119,7 +119,7 @@ intervals:
 | Interval | Ranges | Bars |
 |---|---|---|
 | `ThirtyMinutes` | `OneDay`, or a window starting within the last day | CoinGecko's 30-minute bars |
-| `OneDay` | Up to `OneMonth`, or a window starting within the last 30 days | 4-hour bars merged into UTC days; today's bar is partial |
+| `OneDay` | Up to `OneMonth`, `YearToDate` while January 1 is within the last 30 days, or a window starting within the last 30 days | 4-hour bars merged into UTC days; today's bar is partial |
 
 Any other interval or a longer range returns `NotSupported`, so sequential
 routing falls through to the next `CHART` provider. Put Binance or Kraken
