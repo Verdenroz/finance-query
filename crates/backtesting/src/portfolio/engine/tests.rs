@@ -413,7 +413,7 @@ fn test_empty_symbol_data_fails() {
 fn test_short_dividend_is_liability() {
     let prices = vec![100.0, 100.0, 100.0];
     let candles = make_candles(&prices);
-    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let dividends = vec![Dividend::__new(candles[2].timestamp, 1.0, None)];
     let symbol_data = vec![SymbolData::new("DIVS", candles).with_dividends(dividends)];
 
     let config = PortfolioConfig::new(
@@ -644,4 +644,27 @@ fn equity_point_for_a_signal_bar_excludes_the_next_open_fill() {
     assert!((curve[1] - quantity * CLOSES[1]).abs() < 1e-9, "{curve:?}");
     assert_eq!(result.symbols["X"].equity_curve[0].equity, CAPITAL);
     assert!(result.allocation_history[0].positions.is_empty());
+}
+
+#[test]
+fn a_portfolio_position_opened_at_the_ex_date_open_gets_no_dividend() {
+    let candles = make_candles(&[100.0; 4]);
+    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap(),
+    );
+    let result = PortfolioEngine::new(config)
+        .run(
+            &[SymbolData::new("X", candles).with_dividends(dividends)],
+            |_| FirstBarLongElseHold { enabled: true },
+        )
+        .unwrap();
+
+    assert_eq!(result.symbols["X"].trades[0].dividend_income, 0.0);
+    assert_eq!(result.final_equity, 10_000.0);
 }

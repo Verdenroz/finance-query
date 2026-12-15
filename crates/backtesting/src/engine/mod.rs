@@ -14,6 +14,7 @@ mod sizing;
 pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
 pub(crate) use indicators::{compute_htf_map, precompute};
 pub(crate) use margin::within_buying_power;
+pub(crate) use simulate::credit_dividends;
 pub(crate) use sizing::SizingSeries;
 
 use finance_query_types::{Candle, Dividend};
@@ -94,10 +95,12 @@ impl BacktestEngine {
     /// Run a backtest and credit dividend income for any dividends paid while a
     /// position is open.
     ///
-    /// `dividends` should be sorted by timestamp (ascending). The engine credits
-    /// each dividend whose ex-date falls on or before the current candle bar.
+    /// `dividends` should be sorted by timestamp (ascending), each timestamp an
+    /// ex-dividend date. A dividend is credited to the position held through
+    /// the close of the last bar before its ex-date, so an entry filled at the
+    /// ex-date open gets nothing and an exit filled there keeps it.
     /// When [`BacktestConfig::reinvest_dividends`] is `true`, the income is also
-    /// used to notionally purchase additional shares at the ex-date close price.
+    /// used to notionally purchase additional shares at the ex-date bar's open.
     pub fn run_with_dividends<S: Strategy>(
         &self,
         symbol: &str,

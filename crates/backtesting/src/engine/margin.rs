@@ -432,8 +432,8 @@ mod tests {
 
     #[test]
     fn test_max_leverage_used_accounts_for_the_current_bar_dividend() {
-        let candles = make_candles(&[100.0; 6]);
-        let dividends = vec![Dividend::__new(1, 5.0, None)];
+        let candles = make_candles(&[100.0, 100.0, 90.0, 90.0, 90.0, 90.0]);
+        let dividends = vec![Dividend::__new(2, 5.0, None)];
         let engine = BacktestEngine::new(levered_config(2.0));
 
         let without = engine.run("TEST", &candles, EnterLongHold).unwrap();
@@ -441,8 +441,12 @@ mod tests {
             .run_with_dividends("TEST", &candles, EnterLongHold, &dividends)
             .unwrap();
 
-        assert!((without.max_leverage_used - 2.0).abs() < 0.01);
-        assert!(with.max_leverage_used < without.max_leverage_used);
+        let quantity = 2.0 * 10_000.0 / 100.0;
+        let exposure = quantity * 90.0;
+        let equity = 10_000.0 - quantity * (100.0 - 90.0);
+        assert!((without.max_leverage_used - exposure / equity).abs() < 1e-9);
+        let dividend = quantity * 5.0;
+        assert!((with.max_leverage_used - exposure / (equity + dividend)).abs() < 1e-9);
     }
 
     #[test]

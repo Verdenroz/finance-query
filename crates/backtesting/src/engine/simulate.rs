@@ -81,11 +81,6 @@ impl BacktestEngine {
                 self.accrue_financing(&mut position, &mut cash, candle);
             }
 
-            // Credited before the equity snapshot so the ex-date bar's curve
-            // point and ctx.equity match the post-dividend value the margin
-            // check below measures.
-            self.credit_dividends(&mut position, candle, dividends, &mut div_idx);
-
             let peak_before_bar = peak_equity;
             equity = Self::update_equity_and_curve(
                 position.as_ref(),
@@ -152,6 +147,15 @@ impl BacktestEngine {
                     );
                     hwm = None; // Reset HWM when position is closed
                     extremes = None;
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
                     continue; // Skip strategy signal this bar
                 }
             }
@@ -190,6 +194,15 @@ impl BacktestEngine {
                     );
                     hwm = None;
                     extremes = None;
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
                     continue;
                 }
             }
@@ -303,6 +316,18 @@ impl BacktestEngine {
                 if margin_equity > 0.0 && exposure > max_leverage_used * margin_equity {
                     max_leverage_used = exposure / margin_equity;
                 }
+            }
+
+            // The position is now the one held through this bar's close, before
+            // any signal below queues a fill at the next open.
+            if let Some(ex_bar) = candles.get(i + 1) {
+                credit_dividends(
+                    &mut position,
+                    ex_bar,
+                    dividends,
+                    &mut div_idx,
+                    self.config.reinvest_dividends,
+                );
             }
 
             // Skip strategy signals during warmup period
@@ -622,30 +647,6 @@ impl BacktestEngine {
         }
     }
 
-    /// Credit any dividends whose ex-date falls on or before the current candle.
-    ///
-    /// Advances `div_idx` forward so each dividend is credited exactly once.
-    fn credit_dividends(
-        &self,
-        position: &mut Option<Position>,
-        candle: &Candle,
-        dividends: &[Dividend],
-        div_idx: &mut usize,
-    ) {
-        while *div_idx < dividends.len() && dividends[*div_idx].timestamp <= candle.timestamp {
-            if let Some(pos) = position.as_mut() {
-                let per_share = dividends[*div_idx].amount;
-                let income = if pos.is_long() {
-                    per_share * pos.quantity
-                } else {
-                    -(per_share * pos.quantity)
-                };
-                pos.credit_dividend(income, candle.close, self.config.reinvest_dividends);
-            }
-            *div_idx += 1;
-        }
-    }
-
     /// Dispatch a signal's order type: `Market` (and non-Long/Short directions)
     /// execute against the next bar's open; a Long/Short signal carrying a
     /// limit/stop order type is queued as a [`PendingOrder`] instead.
@@ -708,6 +709,35 @@ impl BacktestEngine {
                 }
             }
         }
+    }
+}
+
+/// Credit the dividends going ex on `ex_bar` to `position`, the position held
+/// through the close of the bar before it.
+///
+/// A position opened at `ex_bar`'s open or later is not entitled, and one
+/// closed at that open still is. Reinvested income buys at `ex_bar`'s open.
+pub(crate) fn credit_dividends(
+    position: &mut Option<Position>,
+    ex_bar: &Candle,
+    dividends: &[Dividend],
+    div_idx: &mut usize,
+    reinvest: bool,
+) {
+    while let Some(dividend) = dividends
+        .get(*div_idx)
+        .filter(|d| d.timestamp <= ex_bar.timestamp)
+    {
+        if let Some(pos) = position.as_mut() {
+            let per_share = dividend.amount;
+            let income = if pos.is_long() {
+                per_share * pos.quantity
+            } else {
+                -(per_share * pos.quantity)
+            };
+            pos.credit_dividend(income, ex_bar.open, reinvest);
+        }
+        *div_idx += 1;
     }
 }
 

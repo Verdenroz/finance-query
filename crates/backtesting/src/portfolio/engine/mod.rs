@@ -3,7 +3,9 @@
 use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::engine::{BacktestEngine, precompute, update_position_extremes, update_trailing_hwm};
+use crate::engine::{
+    BacktestEngine, credit_dividends, precompute, update_position_extremes, update_trailing_hwm,
+};
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
@@ -231,26 +233,6 @@ impl PortfolioEngine {
                     update_position_extremes(state.position.as_ref(), &mut state.extremes, candle);
                 }
 
-                // Credit dividends ex-dated on or before this bar
-                while state.div_idx < state.dividends.len()
-                    && state.dividends[state.div_idx].timestamp <= timestamp
-                {
-                    if let Some(ref mut pos) = state.position {
-                        let per_share = state.dividends[state.div_idx].amount;
-                        let income = if pos.is_long() {
-                            per_share * pos.quantity
-                        } else {
-                            -(per_share * pos.quantity)
-                        };
-                        pos.credit_dividend(
-                            income,
-                            candle.close,
-                            self.config.base.reinvest_dividends,
-                        );
-                    }
-                    state.div_idx += 1;
-                }
-
                 // Check SL/TP/trailing stop against the hwm as of the prior bar,
                 // before this bar's own high/low is folded in below.
                 if let Some(ref pos) = state.position
@@ -403,6 +385,21 @@ impl PortfolioEngine {
                 cash,
                 positions: position_values,
             });
+
+            // Positions are now the ones held through this bar's close, before
+            // any signal below queues a fill at the next open.
+            for &sym in &active_symbols {
+                let state = symbol_state_mut(&mut states, sym)?;
+                if let Some(ex_bar) = state.candles.get(state.ts_index[&timestamp] + 1) {
+                    credit_dividends(
+                        &mut state.position,
+                        ex_bar,
+                        &state.dividends,
+                        &mut state.div_idx,
+                        self.config.base.reinvest_dividends,
+                    );
+                }
+            }
 
             // --- Step 2: strategy signals; exits/scales execute, entries queue ---
             let pending_entries = dispatch_bar_signals(
