@@ -239,7 +239,10 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
         .find_map(|f| f.primary_document.clone().map(|document| (f, document)));
 
     let Some((filing, document)) = filing else {
-        return Ok(Vec::new());
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            format!("{symbol} has no 10-K filing on EDGAR"),
+        ));
     };
 
     let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;

@@ -191,7 +191,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Massive classifies each factor with its own risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
 
 !!! note "Recall caveat"
-    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error.
+    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error. A symbol with no 10-K on EDGAR is a `SymbolNotFound` error.
 
 ## Fails to deliver
 

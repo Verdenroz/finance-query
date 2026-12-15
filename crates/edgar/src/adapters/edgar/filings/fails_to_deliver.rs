@@ -15,6 +15,7 @@ use chrono::{Datelike, NaiveDate, Utc};
 use crate::adapters::edgar::build_client;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::FailToDeliver;
+use finance_query_base::providers::Provider;
 
 const SEC_WWW_BASE: &str = "https://www.sec.gov";
 
@@ -131,6 +132,12 @@ async fn fetch_fails_to_deliver_with(
         };
         records.extend(parse_period(&bytes, &symbol)?);
         periods_found += 1;
+    }
+    if periods_found == 0 {
+        return Err(FinanceError::provider_error(
+            Provider::Edgar,
+            format!("no fails-to-deliver file published in the last {max_attempts} half-months"),
+        ));
     }
 
     records.sort_by_key(|r| r.date);
@@ -258,6 +265,20 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(records.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn no_published_period_is_an_error() {
+        let _ = crate::adapters::edgar::init("test@example.com");
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", mockito::Matcher::Any)
+            .with_status(404)
+            .create_async()
+            .await;
+
+        let result = fetch_fails_to_deliver_with(&server.url(), "AAPL", 1, 2).await;
+        assert!(matches!(result, Err(FinanceError::Provider { .. })));
     }
 
     #[tokio::test]

@@ -6,7 +6,7 @@
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
-use futures::stream::{self, StreamExt};
+use futures::stream::{self, StreamExt, TryStreamExt};
 
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::build_client;
@@ -137,23 +137,10 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
         .collect();
 
     let trades: Vec<Vec<InsiderTrade>> = stream::iter(wanted)
-        .map(|filing| {
-            async move {
-                let accession = filing.accession_number.clone();
-                match fetch_one(client, cik, &accession).await {
-                    Ok(t) => t,
-                    // One unparseable filing must not sink the whole history:
-                    // ownership XML schemas vary across two decades of filings.
-                    Err(e) => {
-                        tracing::debug!(target: log_target!(), "EDGAR insider filing {accession} skipped: {e}");
-                        Vec::new()
-                    }
-                }
-            }
-        })
+        .map(|filing| async move { fetch_one(client, cik, &filing.accession_number).await })
         .buffered(CONCURRENCY)
-        .collect()
-        .await;
+        .try_collect()
+        .await?;
 
     Ok(trades.into_iter().flatten().collect())
 }
