@@ -67,18 +67,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 These operations are library-only; the REST, GraphQL and MCP servers do not expose them.
 
-`discovery().stock_listings_page(&request, cursor)` returns one page of the stock directory as of a date, active or inactive. Rows keep the CIK, composite FIGI, share-class FIGI and listing dates when Massive supplies them, along with Massive's reported status, locale and type. `details_at(symbol, date)` returns dated ticker details, and `stock_types("us")` lists Massive's stock-type codes. `ticker_changes(id)` lists every ticker a security has traded under, oldest first; pass a composite FIGI to follow it through renames (FB from 2012-05-18, then META from 2022-06-09). Bars are filed under the ticker in use at the time, so a download before a rename needs the old ticker.
+`discovery().stock_listings_page(&request, cursor)` returns one page of the stock directory as of a date, for `ListingStatus::Active` or `ListingStatus::Delisted` stocks. Rows keep the CIK, composite FIGI, share-class FIGI and listing dates when Massive supplies them, along with Massive's reported status, locale and type. `details_at(symbol, date)` returns dated ticker details, and `stock_types("us")` lists Massive's stock-type codes. `ticker_changes(id)` lists every ticker a security has traded under, oldest first; pass a composite FIGI to follow it through renames (FB from 2012-05-18, then META from 2022-06-09). Bars are filed under the ticker in use at the time, so a download before a rename needs the old ticker.
 
 <!-- soothfast:bind finance_query::StockBar -->
 `market().stock_bars_page(&request, cursor)` returns one page of minute or daily bars. `StockBarsRequest::new` takes an explicit `PriceAdjustment`. Bars keep fractional volume and optional transaction counts. Minute bars include pre-market and after-hours trading. How far back they go depends on the plan; older requests fail with `FinanceError::NotEntitled` rather than `AuthenticationFailed`.
 <!-- /soothfast:bind -->
 
-Store each page's items and its `next` cursor together, then pass the cursor back with the same request to continue. Cursors serialize with serde, so a download can resume after a restart, but a cursor cannot switch provider or change the request. An empty page with a `next` cursor is not the end. Pages are not cached; the application bounds concurrency, retries and storage.
+Store each page's items and its `next` cursor together, then pass the cursor back with the same request to continue. Cursors serialize with serde, so a download can resume after a restart, but a cursor cannot switch provider or change the request. An empty page with a `next` cursor is not the end. Pages are not cached; the application bounds concurrency, retries and storage. Massive's request id, query count, reported ticker and adjustment flag are in `page.metadata`.
 
 ```rust no_run feature=massive
 use finance_query::{
-    Capability, Interval, PageCursor, PriceAdjustment, Provider, Providers, StockBarsRequest,
-    StockListingRequest,
+    Capability, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider, Providers,
+    StockBarsRequest, StockListingRequest,
 };
 
 #[tokio::main]
@@ -90,7 +90,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
 
-    let listings = StockListingRequest::new("2020-01-02".parse()?, false).stock_type("CS");
+    let listings = StockListingRequest::new("2020-01-02".parse()?, ListingStatus::Delisted)
+        .with_stock_type("CS");
     let mut cursor: Option<PageCursor> = None;
     loop {
         let page = providers

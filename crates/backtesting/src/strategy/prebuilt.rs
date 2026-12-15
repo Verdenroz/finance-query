@@ -29,7 +29,7 @@
 use finance_query_types::indicators::Indicator;
 
 use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
-use crate::error::Result;
+use crate::error::{BacktestError, Result};
 use crate::signal::SignalStrength;
 
 // ── Per-key pointer cache ─────────────────────────────────────────────────────
@@ -76,6 +76,16 @@ impl IndicatorSlot {
     }
 }
 
+fn positive(param: &str, value: f64) -> Result<()> {
+    if !(value.is_finite() && value > 0.0) {
+        return Err(BacktestError::invalid_param(
+            param,
+            "must be finite and positive",
+        ));
+    }
+    Ok(())
+}
+
 /// SMA Crossover Strategy
 ///
 /// Goes long when fast SMA crosses above slow SMA.
@@ -95,7 +105,10 @@ pub struct SmaCrossover {
 }
 
 impl SmaCrossover {
-    /// Create a new SMA crossover strategy
+    /// Create a new SMA crossover strategy.
+    ///
+    /// A run fails with [`BacktestError::InvalidParameter`] unless `fast` is
+    /// less than `slow`.
     pub fn new(fast: usize, slow: usize) -> Self {
         Self {
             fast,
@@ -134,6 +147,12 @@ impl Strategy for SmaCrossover {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
+        if self.fast >= self.slow {
+            return Err(BacktestError::invalid_param(
+                "fast",
+                "must be less than slow",
+            ));
+        }
         if let Some(v) = indicators.get(&self.fast_key) {
             self.fast_slot.set(v);
         }
@@ -233,7 +252,10 @@ impl RsiReversal {
         }
     }
 
-    /// Set custom oversold/overbought thresholds
+    /// Set custom oversold/overbought thresholds.
+    ///
+    /// A run fails with [`BacktestError::InvalidParameter`] unless
+    /// `0 <= oversold < overbought <= 100`.
     pub fn with_thresholds(mut self, oversold: f64, overbought: f64) -> Self {
         self.oversold = oversold;
         self.overbought = overbought;
@@ -272,6 +294,18 @@ impl Strategy for RsiReversal {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
+        if !(self.overbought.is_finite() && self.overbought <= 100.0) {
+            return Err(BacktestError::invalid_param(
+                "overbought",
+                "must be finite and at most 100",
+            ));
+        }
+        if !(0.0 <= self.oversold && self.oversold < self.overbought) {
+            return Err(BacktestError::invalid_param(
+                "oversold",
+                "must be at least 0 and below overbought",
+            ));
+        }
         if let Some(v) = indicators.get(&self.rsi_key) {
             self.rsi_slot.set(v);
         }
@@ -522,7 +556,10 @@ pub struct BollingerMeanReversion {
 }
 
 impl BollingerMeanReversion {
-    /// Create a new Bollinger mean reversion strategy
+    /// Create a new Bollinger mean reversion strategy.
+    ///
+    /// A run fails with [`BacktestError::InvalidParameter`] unless `std_dev`
+    /// is finite and positive.
     pub fn new(period: usize, std_dev: f64) -> Self {
         let indicator = Indicator::bollinger_bands(period, std_dev);
         Self {
@@ -576,6 +613,7 @@ impl Strategy for BollingerMeanReversion {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
+        positive("std_dev", self.std_dev)?;
         if let Some(v) = indicators.get(&self.lower_key) {
             self.lower_slot.set(v);
         }
@@ -688,7 +726,10 @@ pub struct SupertrendFollow {
 }
 
 impl SupertrendFollow {
-    /// Create a new SuperTrend following strategy
+    /// Create a new SuperTrend following strategy.
+    ///
+    /// A run fails with [`BacktestError::InvalidParameter`] unless
+    /// `multiplier` is finite and positive.
     pub fn new(period: usize, multiplier: f64) -> Self {
         Self {
             period,
@@ -727,6 +768,7 @@ impl Strategy for SupertrendFollow {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
+        positive("multiplier", self.multiplier)?;
         if let Some(v) = indicators.get(&self.uptrend_key) {
             self.uptrend_slot.set(v);
         }
@@ -948,7 +990,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
-    use finance_query_types::indicators::SeriesMap;
+    use finance_query_types::indicators::{IndicatorError, SeriesMap};
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
@@ -1140,5 +1182,85 @@ mod tests {
         };
         let shallow_signal = strategy.on_candle(&shallow_ctx).unwrap();
         assert_eq!(shallow_signal.strength, SignalStrength::weak());
+    }
+
+    fn run<S: Strategy>(strategy: S) -> Result<crate::BacktestResult> {
+        let candles: Vec<Candle> = (0..80)
+            .map(|i| make_candle(i, 100.0 + (i as f64 * 0.7).sin() * 5.0))
+            .collect();
+        crate::BacktestEngine::new(crate::BacktestConfig::zero_cost()).run("T", &candles, strategy)
+    }
+
+    fn invalid_param<S: Strategy>(strategy: S) -> Option<String> {
+        match run(strategy) {
+            Err(BacktestError::InvalidParameter { param, .. })
+            | Err(BacktestError::Indicator(IndicatorError::InvalidParameter { param, .. })) => {
+                Some(param)
+            }
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn contradictory_parameters_fail_the_run() {
+        assert_eq!(
+            invalid_param(SmaCrossover::new(50, 10)).as_deref(),
+            Some("fast")
+        );
+        assert_eq!(
+            invalid_param(SmaCrossover::new(10, 10)).as_deref(),
+            Some("fast")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(70.0, 30.0)).as_deref(),
+            Some("oversold")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(-5.0, 70.0)).as_deref(),
+            Some("oversold")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(30.0, 120.0)).as_deref(),
+            Some("overbought")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(30.0, f64::NAN)).as_deref(),
+            Some("overbought")
+        );
+        assert_eq!(
+            invalid_param(RsiReversal::new(14).with_thresholds(f64::NAN, 70.0)).as_deref(),
+            Some("oversold")
+        );
+        assert_eq!(
+            invalid_param(BollingerMeanReversion::new(20, f64::NAN)).as_deref(),
+            Some("std_dev")
+        );
+        assert_eq!(
+            invalid_param(SupertrendFollow::new(10, f64::NAN)).as_deref(),
+            Some("multiplier")
+        );
+        assert_eq!(
+            invalid_param(BollingerMeanReversion::new(20, -2.0)).as_deref(),
+            Some("std_dev")
+        );
+        assert_eq!(
+            invalid_param(SupertrendFollow::new(10, 0.0)).as_deref(),
+            Some("multiplier")
+        );
+    }
+
+    #[test]
+    fn macd_with_fast_above_slow_fails_the_run() {
+        assert!(run(MacdSignal::new(26, 12, 9)).is_err());
+    }
+
+    #[test]
+    fn default_parameters_pass_validation() {
+        assert_eq!(invalid_param(SmaCrossover::default()), None);
+        assert_eq!(invalid_param(RsiReversal::default()), None);
+        assert_eq!(invalid_param(MacdSignal::default()), None);
+        assert_eq!(invalid_param(BollingerMeanReversion::default()), None);
+        assert_eq!(invalid_param(SupertrendFollow::default()), None);
+        assert_eq!(invalid_param(DonchianBreakout::default()), None);
     }
 }

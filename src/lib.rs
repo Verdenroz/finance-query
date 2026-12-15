@@ -265,8 +265,9 @@ pub use providers::{
     OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, ListingStatus, Operation, PageCursor, PageMetadata, Provider,
+    ProviderHealth, ProviderOptions, ProviderPage, RetryPolicy, StockBarsRequest,
+    StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 
@@ -314,7 +315,7 @@ pub use domains::Market;
 pub use domains::MarketCalendar;
 
 pub use tickers::{
-    BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
+    BatchCalendarResponse, BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
     SymbolError, SymbolMap, Tickers, TickersBuilder,
@@ -463,8 +464,8 @@ pub use models::discovery::screeners::{
     EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector, FundCategory,
     FundCategoryCondition, FundExchange, FundField, FundFilter, FundScreenerQuery,
     ScreenerCategory, ScreenerCategoryField, ScreenerComparison, ScreenerField, ScreenerFieldInfo,
-    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery,
-    ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
+    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerOperator, ScreenerPeerGroup,
+    ScreenerQuery, ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
 };
 
 // ============================================================================

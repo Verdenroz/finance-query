@@ -130,8 +130,9 @@ pub use providers::{
     OptionsProvider, ProviderAdapter, ProviderCore, ProviderSet, QuoteProvider, Routes,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, ListingStatus, Operation, PageCursor, PageMetadata, Provider,
+    ProviderHealth, ProviderOptions, ProviderPage, RetryPolicy, StockBarsRequest,
+    StockListingRequest,
 };
 
 /// The attribute every capability trait implementation needs.
@@ -300,8 +301,8 @@ pub use models::discovery::screeners::{
     EquityIndustry, EquityPeerGroup, EquityRegion, EquityScreenerQuery, EquitySector, FundCategory,
     FundCategoryCondition, FundExchange, FundField, FundFilter, FundScreenerQuery,
     ScreenerCategory, ScreenerCategoryField, ScreenerComparison, ScreenerField, ScreenerFieldInfo,
-    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerPeerGroup, ScreenerQuery,
-    ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
+    ScreenerFieldKind, ScreenerFilter, ScreenerFundCategory, ScreenerOperator, ScreenerPeerGroup,
+    ScreenerQuery, ScreenerQuoteType, ScreenerRow, ScreenerUnit, ScreenerValue, SortOrder,
 };
 
 // ============================================================================

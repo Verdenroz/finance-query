@@ -78,7 +78,7 @@ async fn main() -> Result<()> {
 }
 ```
 
-`with_adapter` registers the provider and `route` puts it in the list for a capability. A custom provider can share a route with built-in ones, in any order: `route(Capability::FOREX, [Provider::custom("fixed-rates"), Provider::Frankfurter])` asks yours first and falls back to Frankfurter.
+`with_adapter` registers the provider and `route` puts it in the list for a capability. A custom provider can share a route with built-in ones, in any order: `route(Capability::FOREX, [Provider::custom("fixed-rates"), Provider::Frankfurter])` asks yours first and falls back to Frankfurter. A custom id must not be a built-in provider id or alias, such as `fmp` or `polygon`, even in a build without that provider's feature: `build()` rejects the adapter with `FinanceError::InvalidParameter`.
 
 `ProviderAdapter::capabilities` is derived from the accessors you override, so a provider cannot advertise a capability it does not implement.
 

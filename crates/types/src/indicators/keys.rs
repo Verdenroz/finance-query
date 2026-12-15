@@ -167,8 +167,8 @@ impl Indicator {
                     |p| format!("balance_of_power_{p}"),
                 )
             }),
-            Self::PivotPointsStandard { .. } => outputs("pivot_points", &PIVOT_OUTPUTS, output),
-            Self::PivotPointsFibonacci { .. } => {
+            Self::PivotPoints { .. } => outputs("pivot_points", &PIVOT_OUTPUTS, output),
+            Self::FibonacciPivotPoints { .. } => {
                 outputs("fibonacci_pivot_points", &PIVOT_OUTPUTS, output)
             }
             Self::HeikinAshi { .. } => {
@@ -232,7 +232,7 @@ mod tests {
             Indicator::sma(20),
             Indicator::macd(12, 26, 9),
             Indicator::ichimoku(9, 26, 52, 26, 26),
-            Indicator::pivot_points_standard(),
+            Indicator::pivot_points(),
             Indicator::fibonacci_retracement(20),
         ] {
             let keys = indicator.keys();
@@ -284,8 +284,8 @@ mod tests {
             Indicator::ChaikinOscillator { .. } => "chaikin_oscillator",
             Indicator::AccumulationDistribution { .. } => "accumulation_distribution",
             Indicator::BalanceOfPower { .. } => "balance_of_power",
-            Indicator::PivotPointsStandard { .. } => "pivot_points",
-            Indicator::PivotPointsFibonacci { .. } => "fibonacci_pivot_points",
+            Indicator::PivotPoints { .. } => "pivot_points",
+            Indicator::FibonacciPivotPoints { .. } => "fibonacci_pivot_points",
             Indicator::HeikinAshi { .. } => "heikin_ashi",
             Indicator::ZigZag { .. } => "zigzag",
             Indicator::FibonacciRetracement { .. } => "fibonacci_retracement",
@@ -335,8 +335,8 @@ mod tests {
             Indicator::accumulation_distribution(),
             Indicator::balance_of_power(Some(14)),
             Indicator::balance_of_power(None),
-            Indicator::pivot_points_standard(),
-            Indicator::pivot_points_fibonacci(),
+            Indicator::pivot_points(),
+            Indicator::fibonacci_pivot_points(),
             Indicator::heikin_ashi(),
             Indicator::zigzag(0.05),
             Indicator::fibonacci_retracement(20),

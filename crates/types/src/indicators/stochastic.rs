@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result, sma::sma_raw};
+use super::{IndicatorError, Result, ensure_period, sma::sma_raw};
 use serde::{Deserialize, Serialize};
 
 /// Result of Stochastic Oscillator calculation
@@ -50,11 +50,9 @@ pub fn stochastic(
     k_slow: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if k_period == 0 || k_slow == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("k_period", k_period)?;
+    ensure_period("k_slow", k_slow)?;
+    ensure_period("d_period", d_period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);

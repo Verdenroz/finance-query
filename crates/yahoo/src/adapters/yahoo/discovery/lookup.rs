@@ -6,8 +6,50 @@
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::Result;
+use finance_query_base::init;
 pub(crate) use finance_query_base::models::discovery::lookup::LookupOptions;
+use finance_query_base::models::discovery::lookup::{LookupQuote, LookupResults};
+use serde::Deserialize;
 use tracing::info;
+
+#[derive(Deserialize)]
+struct LookupResponseDTO {
+    finance: Option<LookupFinanceDTO>,
+}
+
+#[derive(Deserialize)]
+struct LookupFinanceDTO {
+    result: Option<Vec<LookupResultDTO>>,
+}
+
+#[derive(Deserialize)]
+struct LookupResultDTO {
+    documents: Option<Vec<LookupQuote>>,
+    start: Option<i32>,
+    count: Option<i32>,
+}
+
+impl From<LookupResponseDTO> for LookupResults {
+    fn from(raw: LookupResponseDTO) -> Self {
+        let (quotes, start, count) = raw
+            .finance
+            .and_then(|f| f.result)
+            .and_then(|r| r.into_iter().next())
+            .map(|result| {
+                (
+                    result.documents.unwrap_or_default(),
+                    result.start,
+                    result.count,
+                )
+            })
+            .unwrap_or_default();
+        init!(LookupResults {
+            quotes,
+            start,
+            count,
+        })
+    }
+}
 
 /// Fetch and parse lookup results in a single pass over the body.
 ///
@@ -18,7 +60,7 @@ pub(crate) async fn fetch_results(
     client: &YahooClient,
     query: &str,
     options: &LookupOptions,
-) -> Result<finance_query_base::models::discovery::lookup::LookupResults> {
+) -> Result<LookupResults> {
     if query.trim().is_empty() {
         return Err(finance_query_base::error::FinanceError::invalid_parameter(
             "query",
@@ -61,12 +103,11 @@ pub(crate) async fn fetch_results(
     if options.get_include_logo() {
         let json: serde_json::Value = YahooClient::json(response).await?;
         let json = enrich_with_logos(client, json).await?;
-        Ok(finance_query_base::models::discovery::lookup::LookupResults::from_json(json)?)
+        Ok(serde_json::from_value::<LookupResponseDTO>(json)?.into())
     } else {
         Ok(
-            finance_query_base::models::discovery::lookup::LookupResults::from_slice(
-                &YahooClient::bytes(response).await?,
-            )?,
+            serde_json::from_slice::<LookupResponseDTO>(&YahooClient::bytes(response).await?)?
+                .into(),
         )
     }
 }
@@ -184,8 +225,9 @@ mod tests {
             }
         }"#;
 
-        let parsed =
-            finance_query_base::models::discovery::lookup::LookupResults::from_slice(body).unwrap();
+        let parsed: LookupResults = serde_json::from_slice::<LookupResponseDTO>(body)
+            .unwrap()
+            .into();
         assert_eq!(parsed.result_count(), 2);
         assert_eq!(parsed.quotes().len(), 2);
         assert_eq!(parsed.quotes()[0].symbol, "AAPL");
@@ -195,10 +237,10 @@ mod tests {
 
     #[test]
     fn lookup_results_parse_from_bytes_empty_result() {
-        let parsed = finance_query_base::models::discovery::lookup::LookupResults::from_slice(
-            br#"{"finance": {"result": []}}"#,
-        )
-        .unwrap();
+        let parsed: LookupResults =
+            serde_json::from_slice::<LookupResponseDTO>(br#"{"finance": {"result": []}}"#)
+                .unwrap()
+                .into();
         assert!(parsed.is_empty());
         assert_eq!(parsed.start, None);
         assert_eq!(parsed.count, None);
