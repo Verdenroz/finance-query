@@ -13,14 +13,16 @@ use futures::StreamExt;
 use tokio::sync::{RwLock, broadcast, mpsc};
 use tracing::warn;
 
-use crate::adapters::massive::options::snapshots::options_chain_snapshot;
+use crate::adapters::massive::options::snapshots::{OptionsSnapshotDTO, options_chain_snapshot};
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::options::{Greeks, OptionContractUpdate};
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::OptionType;
 
-use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
+use super::{
+    AssetClass, AssetClassExt, SessionHandler, covers, prune_symbols, run_massive_session,
+};
 
 /// Concurrent chain snapshots per refresh tick. Massive's own rate limiter
 /// still paces the requests.
@@ -100,11 +102,13 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
+        let merger = SharedMerger::default();
         let refresh = self.greeks_refresh.map(|interval| {
             tokio::spawn(refresh_snapshots(
                 interval,
                 Arc::clone(subscriptions),
                 broadcast_tx.clone(),
+                Arc::clone(&merger),
             ))
         });
 
@@ -115,7 +119,7 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
             broadcast_tx,
             command_rx,
             ready,
-            ContractMerger::default(),
+            Arc::clone(&merger),
         )
         .await;
 
@@ -142,6 +146,26 @@ impl SessionHandler<OptionContractUpdate> for ContractMerger {
     /// chain, thousands per underlying if never pruned.
     fn on_unsubscribe(&mut self, removed: &[String]) {
         prune_symbols(&mut self.contracts, AssetClass::Options, removed);
+    }
+}
+
+/// The session and the snapshot refresh fold into one merger, so a live event
+/// keeps the greeks a refresh supplied.
+type SharedMerger = Arc<std::sync::Mutex<ContractMerger>>;
+
+fn lock(merger: &SharedMerger) -> std::sync::MutexGuard<'_, ContractMerger> {
+    merger
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl SessionHandler<OptionContractUpdate> for SharedMerger {
+    fn on_event(&mut self, msg: MassiveMessage) -> Vec<OptionContractUpdate> {
+        lock(self).on_event(msg)
+    }
+
+    fn on_unsubscribe(&mut self, removed: &[String]) {
+        lock(self).on_unsubscribe(removed);
     }
 }
 
@@ -181,6 +205,53 @@ impl ContractMerger {
             _ => None,
         }
     }
+
+    /// Fold a REST chain snapshot into the contract. The snapshot supplies
+    /// what the live feed lacks and never overwrites a live quote or trade.
+    pub(crate) fn merge_snapshot(
+        &mut self,
+        snapshot: &OptionsSnapshotDTO,
+    ) -> Option<OptionContractUpdate> {
+        let update = snapshot_to_update(snapshot)?;
+        let contract = self.entry(&update.symbol)?;
+        contract.strike = update.strike.or(contract.strike);
+        contract.bid = contract.bid.or(update.bid);
+        contract.bid_size = contract.bid_size.or(update.bid_size);
+        contract.ask = contract.ask.or(update.ask);
+        contract.ask_size = contract.ask_size.or(update.ask_size);
+        contract.last_price = contract.last_price.or(update.last_price);
+        contract.last_size = contract.last_size.or(update.last_size);
+        contract.volume = update.volume.or(contract.volume);
+        contract.open_interest = update.open_interest.or(contract.open_interest);
+        contract.implied_volatility = update.implied_volatility.or(contract.implied_volatility);
+        contract.greeks = update.greeks.or(contract.greeks.take());
+        contract.timestamp_ms = contract.timestamp_ms.or(update.timestamp_ms);
+        Some(contract.clone())
+    }
+}
+
+/// Merge the snapshots of subscribed contracts; the rest of the chain is dropped.
+fn refresh_updates(
+    merger: &SharedMerger,
+    subscribed: &[String],
+    snapshots: &[OptionsSnapshotDTO],
+) -> Vec<OptionContractUpdate> {
+    let patterns: Vec<String> = subscribed
+        .iter()
+        .map(|s| AssetClass::Options.wire_symbol(s))
+        .collect();
+    let mut merger = lock(merger);
+    snapshots
+        .iter()
+        .filter(|snapshot| {
+            snapshot
+                .details
+                .as_ref()
+                .and_then(|d| d.ticker.as_deref())
+                .is_some_and(|ticker| patterns.iter().any(|p| covers(p, ticker)))
+        })
+        .filter_map(|snapshot| merger.merge_snapshot(snapshot))
+        .collect()
 }
 
 fn new_contract(symbol: &str, parts: &ContractParts) -> OptionContractUpdate {
@@ -215,6 +286,7 @@ async fn refresh_snapshots(
     interval: Duration,
     subscriptions: Arc<RwLock<HashSet<String>>>,
     broadcast_tx: broadcast::Sender<OptionContractUpdate>,
+    merger: SharedMerger,
 ) {
     let mut ticker = tokio::time::interval(interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -227,7 +299,9 @@ async fn refresh_snapshots(
         // Independent HTTP calls: serialising them would make one refresh
         // tick take as long as the sum of every underlying's round-trip.
         let sender = &broadcast_tx;
-        futures::stream::iter(underlyings(subscribed))
+        let merger = &merger;
+        let subscribed = &subscribed;
+        futures::stream::iter(underlyings(subscribed.iter().cloned()))
             .map(|underlying| async move {
                 let page = options_chain_snapshot(&underlying, &[("limit", "250")]).await;
                 (underlying, page)
@@ -236,12 +310,8 @@ async fn refresh_snapshots(
             .for_each(|(underlying, page)| async move {
                 match page {
                     Ok(page) => {
-                        for update in page
-                            .results
-                            .unwrap_or_default()
-                            .iter()
-                            .filter_map(snapshot_to_update)
-                        {
+                        let snapshots = page.results.unwrap_or_default();
+                        for update in refresh_updates(merger, subscribed, &snapshots) {
                             let _ = sender.send(update);
                         }
                     }
@@ -429,6 +499,62 @@ mod tests {
             merger.contracts.keys().collect::<Vec<_>>(),
             vec!["O:SPY261218P00512500"]
         );
+    }
+
+    fn chain() -> Vec<OptionsSnapshotDTO> {
+        serde_json::from_value(serde_json::json!([
+            {
+                "details": {"ticker": "O:AAPL250117C00150000", "strike_price": 150.0},
+                "greeks": {"delta": 0.55, "gamma": 0.02, "theta": -0.03, "vega": 0.11},
+                "implied_volatility": 0.28,
+                "open_interest": 4200,
+                "last_quote": {"bid": 3.0, "ask": 3.6, "last_updated": 1705363200000000000_i64}
+            },
+            {
+                "details": {"ticker": "O:AAPL250117P00150000", "strike_price": 150.0},
+                "greeks": {"delta": -0.45},
+                "open_interest": 3100
+            }
+        ]))
+        .unwrap()
+    }
+
+    #[test]
+    fn live_events_keep_the_greeks_a_refresh_supplied() {
+        let merger = SharedMerger::default();
+        let subscribed = ["O:AAPL250117C00150000".to_string()];
+        refresh_updates(&merger, &subscribed, &chain());
+
+        let mut handler = Arc::clone(&merger);
+        let update = handler
+            .on_event(event(
+                r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"ap":3.4,"t":2}]"#,
+            ))
+            .remove(0);
+        assert_eq!(update.greeks.unwrap().delta, Some(0.55));
+        assert_eq!(update.implied_volatility, Some(0.28));
+        assert_eq!(update.open_interest, Some(4200.0));
+        assert_eq!(update.bid, Some(3.2));
+    }
+
+    #[test]
+    fn a_refresh_keeps_live_quotes_and_skips_unsubscribed_contracts() {
+        let merger = SharedMerger::default();
+        let mut handler = Arc::clone(&merger);
+        handler.on_event(event(
+            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"ap":3.4,"t":2}]"#,
+        ));
+
+        let updates = refresh_updates(&merger, &["O:AAPL250117C00150000".to_string()], &chain());
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].symbol, "O:AAPL250117C00150000");
+        assert_eq!(updates[0].bid, Some(3.2));
+        assert_eq!(updates[0].ask, Some(3.4));
+        assert_eq!(updates[0].timestamp_ms, Some(2));
+        assert_eq!(updates[0].greeks.as_ref().unwrap().delta, Some(0.55));
+
+        let whole_chain = refresh_updates(&merger, &["aapl".to_string()], &chain());
+        assert_eq!(whole_chain.len(), 2);
     }
 
     #[test]

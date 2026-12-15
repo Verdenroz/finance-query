@@ -158,7 +158,7 @@ where
 }
 
 /// `true` when a wire symbol (possibly an `O:AAPL*` wildcard) covers `key`.
-fn covers(pattern: &str, key: &str) -> bool {
+pub(crate) fn covers(pattern: &str, key: &str) -> bool {
     match pattern.strip_suffix('*') {
         Some(prefix) => key.starts_with(prefix),
         None => key == pattern,
