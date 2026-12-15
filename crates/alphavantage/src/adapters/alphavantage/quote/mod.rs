@@ -1,10 +1,13 @@
 //! Core stock time series endpoints: intraday, daily, weekly, monthly, quotes, search, market status.
 
+use chrono::TimeZone;
+use chrono_tz::Tz;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::models::quote::{FormattedValue, MarketState, Price, QuoteSummaryResponse};
+use finance_query_base::support::common::dates::{midnight_epoch, parse_date};
 use finance_query_base::support::common::percent::strip_percent;
 
 use super::build_client;
@@ -109,6 +112,17 @@ fn extract_last_refreshed(json: &serde_json::Value) -> String {
         .to_string()
 }
 
+/// The "Time Zone" entry of AV Meta Data, whose numbered key differs per series.
+fn extract_time_zone(json: &serde_json::Value) -> Option<String> {
+    json.get("Meta Data")?
+        .as_object()?
+        .iter()
+        .find(|(k, _)| k.ends_with("Time Zone"))?
+        .1
+        .as_str()
+        .map(String::from)
+}
+
 /// Fetch intraday time series data.
 ///
 /// Returns OHLCV data at the specified interval (1min, 5min, 15min, 30min, 60min).
@@ -136,6 +150,7 @@ pub async fn time_series_intraday(
     Ok(TimeSeriesDTO {
         symbol: extract_symbol(&json),
         last_refreshed: extract_last_refreshed(&json),
+        time_zone: extract_time_zone(&json),
         entries,
     })
 }
@@ -158,6 +173,7 @@ pub async fn time_series_daily(
     Ok(TimeSeriesDTO {
         symbol: extract_symbol(&json),
         last_refreshed: extract_last_refreshed(&json),
+        time_zone: extract_time_zone(&json),
         entries,
     })
 }
@@ -173,6 +189,7 @@ pub async fn time_series_weekly_adjusted(symbol: &str) -> Result<AdjustedTimeSer
     Ok(AdjustedTimeSeriesDTO {
         symbol: extract_symbol(&json),
         last_refreshed: extract_last_refreshed(&json),
+        time_zone: extract_time_zone(&json),
         entries,
     })
 }
@@ -188,6 +205,7 @@ pub async fn time_series_monthly_adjusted(symbol: &str) -> Result<AdjustedTimeSe
     Ok(AdjustedTimeSeriesDTO {
         symbol: extract_symbol(&json),
         last_refreshed: extract_last_refreshed(&json),
+        time_zone: extract_time_zone(&json),
         entries,
     })
 }
@@ -507,7 +525,7 @@ pub async fn fetch_chart_response(
     Ok(init!(Chart {
         symbol: symbol.to_string(),
         meta: Default::default(),
-        candles: entries_to_candles(ts.entries),
+        candles: entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref())),
         interval: None,
         range: None,
         provider_id: Some(finance_query_base::Provider::AlphaVantage),
@@ -535,7 +553,7 @@ pub async fn fetch_chart_range_response(
     Ok(init!(Chart {
         symbol: symbol.to_string(),
         meta: Default::default(),
-        candles: entries_to_candles(in_range),
+        candles: entries_to_candles(in_range, series_zone(ts.time_zone.as_deref())),
         interval: None,
         range: None,
         provider_id: Some(finance_query_base::Provider::AlphaVantage),
@@ -546,19 +564,19 @@ fn adjusted_chart(symbol: &str, ts: AdjustedTimeSeriesDTO) -> Chart {
     init!(Chart {
         symbol: symbol.to_string(),
         meta: Default::default(),
-        candles: adjusted_entries_to_candles(ts.entries),
+        candles: adjusted_entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref())),
         interval: None,
         range: None,
         provider_id: Some(finance_query_base::Provider::AlphaVantage),
     })
 }
 
-fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<Candle> {
+fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>, zone: Tz) -> Vec<Candle> {
     let mut candles: Vec<Candle> = entries
         .into_iter()
-        .map(|bar| {
-            Candle::__new(
-                parse_entry_timestamp(&bar.timestamp),
+        .filter_map(|bar| {
+            Some(Candle::__new(
+                parse_entry_timestamp(&bar.timestamp, zone)?,
                 bar.open,
                 bar.high,
                 bar.low,
@@ -566,7 +584,7 @@ fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<
                 bar.volume,
                 Some(bar.adjusted_close),
                 Some(finance_query_base::Provider::AlphaVantage),
-            )
+            ))
         })
         .collect();
     candles.sort_unstable_by_key(|c| c.timestamp);
@@ -577,12 +595,12 @@ fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<
 ///
 /// The DTO layer sorts entries newest-first, but `BacktestEngine::run` rejects
 /// candles that are not ascending, so the chart bridge normalises here.
-fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>) -> Vec<Candle> {
+fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>, zone: Tz) -> Vec<Candle> {
     let mut candles: Vec<Candle> = entries
         .into_iter()
-        .map(|bar| {
-            Candle::__new(
-                parse_entry_timestamp(&bar.timestamp),
+        .filter_map(|bar| {
+            Some(Candle::__new(
+                parse_entry_timestamp(&bar.timestamp, zone)?,
                 bar.open,
                 bar.high,
                 bar.low,
@@ -590,28 +608,32 @@ fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>) -> Vec<Candle> {
                 bar.volume,
                 None,
                 Some(finance_query_base::Provider::AlphaVantage),
-            )
+            ))
         })
         .collect();
     candles.sort_unstable_by_key(|c| c.timestamp);
     candles
 }
 
+/// The zone a series' timestamps are written in; Alpha Vantage equity series are US/Eastern.
+fn series_zone(time_zone: Option<&str>) -> Tz {
+    time_zone
+        .and_then(|z| z.parse().ok())
+        .unwrap_or(chrono_tz::America::New_York)
+}
+
 /// Parse an Alpha Vantage time series key into a Unix timestamp.
 ///
-/// Daily series are keyed `YYYY-MM-DD`; intraday series carry a time component.
-/// An unparseable key yields 0 rather than dropping the bar, matching the
-/// previous behaviour.
-fn parse_entry_timestamp(key: &str) -> i64 {
-    chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S")
-        .ok()
-        .or_else(|| {
-            chrono::NaiveDate::parse_from_str(key, "%Y-%m-%d")
-                .ok()
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-        })
-        .map(|dt| dt.and_utc().timestamp())
-        .unwrap_or(0)
+/// Daily series are keyed `YYYY-MM-DD` and map to UTC midnight; intraday keys
+/// carry a wall-clock time in `zone`.
+fn parse_entry_timestamp(key: &str, zone: Tz) -> Option<i64> {
+    match chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S") {
+        Ok(local) => zone
+            .from_local_datetime(&local)
+            .earliest()
+            .map(|t| t.timestamp()),
+        Err(_) => parse_date(key).map(midnight_epoch),
+    }
 }
 
 /// Convert a Unix timestamp to a YYYY-MM-DD date string.
@@ -700,12 +722,14 @@ mod tests {
 
     #[test]
     fn entries_to_candles_sorts_newest_first_entries_ascending() {
-        // parse_time_series sorts descending; BacktestEngine::run rejects that order.
-        let candles = entries_to_candles(vec![
-            entry("2024-01-04", 3.0),
-            entry("2024-01-03", 2.0),
-            entry("2024-01-02", 1.0),
-        ]);
+        let candles = entries_to_candles(
+            vec![
+                entry("2024-01-04", 3.0),
+                entry("2024-01-03", 2.0),
+                entry("2024-01-02", 1.0),
+            ],
+            chrono_tz::America::New_York,
+        );
         assert!(
             candles.windows(2).all(|w| w[0].timestamp <= w[1].timestamp),
             "candles must be ascending"
@@ -715,25 +739,83 @@ mod tests {
     }
 
     #[test]
-    fn entries_to_candles_keeps_intraday_time_of_day() {
-        // Intraday keys carry a time component; collapsing them to midnight
-        // would flatten every bar of a session onto one timestamp.
-        let candles = entries_to_candles(vec![
-            entry("2024-01-02 09:35:00", 2.0),
-            entry("2024-01-02 09:30:00", 1.0),
-        ]);
-        assert_eq!(candles[0].timestamp, 1_704_187_800);
-        assert_eq!(candles[1].timestamp, 1_704_188_100);
-        assert_ne!(
-            candles[0].timestamp, candles[1].timestamp,
-            "intraday bars must keep distinct timestamps"
+    fn intraday_keys_are_eastern_wall_clock_in_winter_and_summer() {
+        let zone = series_zone(Some("US/Eastern"));
+        let candles = entries_to_candles(
+            vec![
+                entry("2026-07-14 09:35:00", 2.0),
+                entry("2026-01-02 09:30:00", 1.0),
+            ],
+            zone,
         );
+        // 2026-01-02T14:30:00Z (EST, UTC-5) and 2026-07-14T13:35:00Z (EDT, UTC-4).
+        assert_eq!(candles[0].timestamp, 1_767_364_200);
+        assert_eq!(candles[1].timestamp, 1_784_036_100);
     }
 
     #[test]
-    fn parse_entry_timestamp_falls_back_to_zero_on_garbage() {
-        assert_eq!(parse_entry_timestamp("not-a-date"), 0);
-        assert_eq!(parse_entry_timestamp("2024-01-02"), 1_704_153_600);
+    fn a_series_without_a_time_zone_is_read_as_new_york() {
+        assert_eq!(series_zone(None), chrono_tz::America::New_York);
+    }
+
+    #[test]
+    fn unparseable_keys_drop_the_bar() {
+        let zone = chrono_tz::America::New_York;
+        assert_eq!(parse_entry_timestamp("not-a-date", zone), None);
+        assert_eq!(
+            parse_entry_timestamp("2024-01-02", zone),
+            Some(1_704_153_600)
+        );
+        assert!(entries_to_candles(vec![entry("not-a-date", 1.0)], zone).is_empty());
+    }
+
+    #[tokio::test]
+    async fn intraday_series_reads_the_meta_time_zone() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "TIME_SERIES_INTRADAY".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(
+                r#"{
+                    "Meta Data": {
+                        "1. Information": "Intraday (5min) open, high, low, close prices and volume",
+                        "2. Symbol": "IBM",
+                        "3. Last Refreshed": "2026-12-14 19:55:00",
+                        "4. Interval": "5min",
+                        "5. Output Size": "Compact",
+                        "6. Time Zone": "US/Eastern"
+                    },
+                    "Time Series (5min)": {
+                        "2026-12-14 19:55:00": {
+                            "1. open": "271.2500",
+                            "2. high": "271.2500",
+                            "3. low": "271.2500",
+                            "4. close": "271.2500",
+                            "5. volume": "6"
+                        }
+                    }
+                }"#,
+            )
+            .create_async()
+            .await;
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let json = client
+            .get(
+                "TIME_SERIES_INTRADAY",
+                &[("symbol", "IBM"), ("interval", "5min")],
+            )
+            .await
+            .unwrap();
+        let zone = series_zone(extract_time_zone(&json).as_deref());
+        let candles = entries_to_candles(parse_time_series(&json, "5min").unwrap(), zone);
+        // 19:55 EST is 2026-12-15T00:55:00Z.
+        assert_eq!(candles[0].timestamp, 1_797_296_100);
     }
 
     #[test]

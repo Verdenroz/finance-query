@@ -125,6 +125,8 @@ pub struct TimeSeriesDTO {
     pub symbol: String,
     /// Last refreshed timestamp
     pub last_refreshed: String,
+    /// IANA zone of the entry timestamps (e.g. `"US/Eastern"`)
+    pub time_zone: Option<String>,
     /// Time series data points
     pub entries: Vec<TimeSeriesEntryDTO>,
 }
@@ -137,6 +139,8 @@ pub struct AdjustedTimeSeriesDTO {
     pub symbol: String,
     /// Last refreshed timestamp
     pub last_refreshed: String,
+    /// IANA zone of the entry timestamps (e.g. `"US/Eastern"`)
+    pub time_zone: Option<String>,
     /// Adjusted time series data points
     pub entries: Vec<AdjustedTimeSeriesEntryDTO>,
 }
