@@ -211,27 +211,65 @@ fn normalize_command(command: StreamCommand) -> StreamCommand {
     }
 }
 
-/// The error a status frame reports once the session is authenticated, if any.
-/// A `not_authorized` key has already authenticated, so it lacks entitlement.
-fn status_error(status: &serde_json::Value) -> Option<FinanceError> {
+fn status_parts(status: &serde_json::Value) -> Option<(&str, &str)> {
     let kind = status.get("status")?.as_str()?;
     let message = status
         .get("message")
         .and_then(|message| message.as_str())
-        .unwrap_or(kind)
-        .to_string();
-    let error = match kind {
-        "auth_failed" => FinanceError::authentication_failed(message),
-        "not_authorized" => FinanceError::not_entitled(message),
-        "error" | "max_connections" => {
-            return Some(FinanceError::stream(
-                StreamErrorKind::Protocol,
-                format!("Massive {kind}: {message}"),
-            ));
+        .unwrap_or(kind);
+    Some((kind, message))
+}
+
+/// The connection-level error a status frame reports, if any. Refusals of a
+/// single subscription are not fatal: see [`Subscribed::refuse`].
+fn fatal_status(status: &serde_json::Value) -> Option<FinanceError> {
+    let (kind, message) = status_parts(status)?;
+    match kind {
+        "auth_failed" => {
+            Some(FinanceError::authentication_failed(message).with_provider(Provider::Massive))
         }
-        _ => return None,
-    };
-    Some(error.with_provider(Provider::Massive))
+        "max_connections" => Some(FinanceError::stream(
+            StreamErrorKind::Protocol,
+            format!("Massive {kind}: {message}"),
+        )),
+        _ => None,
+    }
+}
+
+/// The channels a session has asked for and not yet seen refused.
+#[derive(Default)]
+struct Subscribed(HashSet<String>);
+
+impl Subscribed {
+    fn add(&mut self, channels: &[String]) {
+        self.0.extend(channels.iter().cloned());
+    }
+
+    fn remove(&mut self, channels: &[String]) {
+        for channel in channels {
+            self.0.remove(channel);
+        }
+    }
+
+    /// Drop the channels a `not_authorized` or `error` frame names, and return
+    /// `NotEntitled` once that leaves nothing subscribed. A frame naming no
+    /// subscribed channel cannot be attributed, so it changes nothing.
+    fn refuse(&mut self, status: &serde_json::Value) -> Option<FinanceError> {
+        let (kind, message) = status_parts(status)?;
+        if !matches!(kind, "not_authorized" | "error") {
+            return None;
+        }
+        let named: Vec<&str> = message
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .map(|token| token.trim_end_matches(['.', ':']))
+            .filter(|token| token.contains('.'))
+            .collect();
+        let before = self.0.len();
+        self.0
+            .retain(|channel| !named.iter().any(|token| covers(token, channel)));
+        (self.0.len() < before && self.0.is_empty())
+            .then(|| FinanceError::not_entitled(message).with_provider(Provider::Massive))
+    }
 }
 
 /// Run one connected Massive session, decoding wire events via `handler`.
@@ -256,6 +294,8 @@ where
     };
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
+    let mut subscribed = Subscribed::default();
+    subscribed.add(&channels);
 
     let mut stream = MassiveStream::from_singleton()
         .map_err(|e| {
@@ -294,7 +334,7 @@ where
                 };
                 match msg {
                     MassiveMessage::Status(status) => {
-                        if let Some(e) = status_error(&status) {
+                        if let Some(e) = fatal_status(&status).or_else(|| subscribed.refuse(&status)) {
                             ready.permanent();
                             return Err(e);
                         }
@@ -324,8 +364,10 @@ where
                 }
                 let channels = channels_for(class, prefixes, changed);
                 let result = if subscribing {
+                    subscribed.add(&channels);
                     sender.subscribe_channels(&channels).await
                 } else {
+                    subscribed.remove(&channels);
                     sender.unsubscribe_channels(&channels).await
                 };
                 if let Err(e) = result {
@@ -409,37 +451,71 @@ mod tests {
         assert!(subscriptions.read().await.is_empty());
     }
 
-    #[test]
-    fn failure_status_frames_become_errors() {
-        let status = |frame: &str| match crate::adapters::massive::websocket::parse_messages(frame)
-            .remove(0)
-        {
-            MassiveMessage::Status(status) => status_error(&status),
+    fn status(frame: &str) -> serde_json::Value {
+        match crate::adapters::massive::websocket::parse_messages(frame).remove(0) {
+            MassiveMessage::Status(status) => status,
             other => panic!("not a status frame: {other:?}"),
-        };
-        assert!(
-            status(r#"[{"ev":"status","status":"success","message":"subscribed to: T.AAPL"}]"#)
-                .is_none()
+        }
+    }
+
+    fn subscribed_to(channels: &[&str]) -> Subscribed {
+        let mut subscribed = Subscribed::default();
+        subscribed.add(&channels.iter().map(|c| c.to_string()).collect::<Vec<_>>());
+        subscribed
+    }
+
+    #[test]
+    fn a_refused_quote_channel_keeps_the_trade_stream() {
+        let mut subscribed = subscribed_to(&["T.AAPL", "Q.AAPL"]);
+        let refused = status(
+            r#"[{"ev":"status","status":"not_authorized","message":"not authorized for Q.AAPL"}]"#,
         );
+        assert!(fatal_status(&refused).is_none());
+        assert!(subscribed.refuse(&refused).is_none());
+
+        let unattributed =
+            status(r#"[{"ev":"status","status":"error","message":"subscription failed"}]"#);
+        assert!(subscribed.refuse(&unattributed).is_none());
+    }
+
+    #[test]
+    fn refusing_every_channel_ends_the_stream() {
+        let mut subscribed = subscribed_to(&["T.AAPL", "T.MSFT", "Q.AAPL"]);
         assert!(
-            status(r#"[{"ev":"status","status":"connected","message":"Connected Successfully"}]"#)
+            subscribed
+                .refuse(&status(
+                    r#"[{"ev":"status","status":"not_authorized","message":"not authorized for T.*"}]"#
+                ))
                 .is_none()
         );
         assert!(matches!(
-            status(
-                r#"[{"ev":"status","status":"not_authorized","message":"not authorized for T.*"}]"#
-            ),
+            subscribed.refuse(&status(
+                r#"[{"ev":"status","status":"error","message":"not authorized for: Q.AAPL."}]"#
+            )),
             Some(FinanceError::NotEntitled {
                 provider: Some(Provider::Massive),
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn connection_status_frames_become_errors() {
+        let fatal = |frame: &str| fatal_status(&status(frame));
+        assert!(
+            fatal(r#"[{"ev":"status","status":"success","message":"subscribed to: T.AAPL"}]"#)
+                .is_none()
+        );
+        assert!(
+            fatal(r#"[{"ev":"status","status":"connected","message":"Connected Successfully"}]"#)
+                .is_none()
+        );
         assert!(matches!(
-            status(r#"[{"ev":"status","status":"auth_failed","message":"authentication failed"}]"#),
+            fatal(r#"[{"ev":"status","status":"auth_failed","message":"authentication failed"}]"#),
             Some(FinanceError::AuthenticationFailed { .. })
         ));
         assert!(matches!(
-            status(r#"[{"ev":"status","status":"max_connections","message":"Maximum number of websocket connections exceeded."}]"#),
+            fatal(r#"[{"ev":"status","status":"max_connections","message":"Maximum number of websocket connections exceeded."}]"#),
             Some(FinanceError::Stream { kind: StreamErrorKind::Protocol, ref context, .. })
                 if context.contains("Maximum number")
         ));
