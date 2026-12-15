@@ -55,6 +55,15 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// Backtest execution engine.
 ///
 /// Handles indicator pre-computation, position management, and trade execution.
+///
+/// # Bracket exits
+///
+/// Stop-loss, take-profit and trailing-stop levels are checked against each
+/// bar's open, high and low before the strategy runs. A level the bar opens
+/// through fills at the open. Otherwise a touched level fills at the level
+/// itself. When the open lies between a stop and a target and the bar's range
+/// reaches both, OHLC data cannot say which came first, so the stop fills: the
+/// order is stop-loss, then take-profit, then trailing stop.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
