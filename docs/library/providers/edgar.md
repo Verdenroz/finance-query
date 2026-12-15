@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Rate limiting
 
-The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself.
+The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself. If SEC blocks the client for exceeding that rate anyway, calls return `RateLimited` with a ten-minute `retry_after`; any other 403 from SEC returns `AuthenticationFailed`, which usually means the contact email is missing from the User-Agent.
 
 ```rust no_run
 use finance_query::edgar;

@@ -20,6 +20,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use tracing::{debug, info};
 
+/// SEC blocks a client that exceeds its request rate for ten minutes.
+const RATE_BLOCK: Duration = Duration::from_secs(600);
+
 /// EFTS ignores `size` and always serves pages of this many hits.
 const SEARCH_PAGE: usize = 100;
 
@@ -140,12 +143,7 @@ impl EdgarClient {
         self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {}", url);
         let response = self.http.get(&*url).send().await?;
-
-        let status = response.status();
-        if !status.is_success() {
-            return Err(Self::map_status(status.as_u16(), &url));
-        }
-        Ok(response)
+        Self::check_status(response, &url).await
     }
 
     /// Fetch an arbitrary EDGAR archive document as bytes.
@@ -166,24 +164,42 @@ impl EdgarClient {
         self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {} (with params)", url);
         let response = self.http.get(&*url).query(params).send().await?;
+        Self::check_status(response, &url).await
+    }
 
-        let status = response.status();
-        if !status.is_success() {
-            return Err(Self::map_status(status.as_u16(), &url));
+    async fn check_status(response: reqwest::Response, url: &str) -> Result<reqwest::Response> {
+        match response.status().as_u16() {
+            200..=299 => Ok(response),
+            403 => Err(Self::map_forbidden(&response.text().await?, url)),
+            status => Err(Self::map_status(status, url)),
         }
-        Ok(response)
+    }
+
+    /// SEC answers both an undeclared User-Agent and a request-rate block with
+    /// 403 and the same page title, so only the body tells them apart.
+    fn map_forbidden(body: &str, url: &str) -> FinanceError {
+        if body.contains("requests per second") {
+            return FinanceError::rate_limited(Some(RATE_BLOCK)).with_provider(Provider::Edgar);
+        }
+        FinanceError::authentication_failed(format!(
+            "EDGAR returned 403 Forbidden for {url}. Ensure User-Agent includes a valid contact email."
+        ))
+        .with_provider(Provider::Edgar)
     }
 
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
-            403 => FinanceError::authentication_failed(format!(
-                    "EDGAR returned 403 Forbidden for {}. Ensure User-Agent includes a valid contact email.",
-                    url
-                )).with_provider(Provider::Edgar),
             404 => FinanceError::not_found(format!("EDGAR resource not found: {}", url)),
-            429 => FinanceError::rate_limited(Some(Duration::from_secs(1))).with_provider(Provider::Edgar),
-            status @ 500.. => FinanceError::server(status, format!("EDGAR server error for {}", url)).with_provider(Provider::Edgar),
-            _ => FinanceError::provider_error(Provider::Edgar, format!("unexpected status {} for {}", status, url)),
+            429 => FinanceError::rate_limited(Some(Duration::from_secs(1)))
+                .with_provider(Provider::Edgar),
+            status @ 500.. => {
+                FinanceError::server(status, format!("EDGAR server error for {}", url))
+                    .with_provider(Provider::Edgar)
+            }
+            _ => FinanceError::provider_error(
+                Provider::Edgar,
+                format!("unexpected status {} for {}", status, url),
+            ),
         }
     }
 
@@ -412,11 +428,44 @@ mod tests {
     }
 
     #[test]
-    fn test_map_status_codes() {
+    fn a_rejected_user_agent_is_an_authentication_failure() {
+        let page = include_str!("../../../../../tests/fixtures/edgar/forbidden_user_agent.html");
         assert!(matches!(
-            EdgarClient::map_status(403, "test"),
+            EdgarClient::map_forbidden(page, "test"),
             FinanceError::AuthenticationFailed { .. }
         ));
+    }
+
+    #[test]
+    fn a_request_rate_block_is_rate_limited() {
+        let page = include_str!("../../../../../tests/fixtures/edgar/rate_limited.html");
+        assert!(matches!(
+            EdgarClient::map_forbidden(page, "test"),
+            FinanceError::RateLimited { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_403_reads_the_body_before_choosing_the_error() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/files/company_tickers.json")
+            .with_status(403)
+            .with_body(include_str!(
+                "../../../../../tests/fixtures/edgar/rate_limited.html"
+            ))
+            .create_async()
+            .await;
+
+        let result = client_for(&server).resolve_cik("AAPL").await;
+        assert!(
+            matches!(result, Err(FinanceError::RateLimited { .. })),
+            "{result:?}"
+        );
+    }
+
+    #[test]
+    fn test_map_status_codes() {
         assert!(matches!(
             EdgarClient::map_status(404, "test"),
             FinanceError::SymbolNotFound { .. }
