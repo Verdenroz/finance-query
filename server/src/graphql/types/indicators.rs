@@ -195,7 +195,7 @@ pub struct GqlIndicatorsSummary {
     pub supertrend: Option<GqlSupertrendData>,
     pub ichimoku: Option<GqlIchimokuData>,
     pub parabolic_sar: Option<f64>,
-    pub elder_ray_index: Option<GqlElderRayData>,
+    pub elder_ray: Option<GqlElderRayData>,
     // Volatility Indicators
     pub bollinger_bands: Option<GqlBollingerBandsData>,
     pub atr_14: Option<f64>,

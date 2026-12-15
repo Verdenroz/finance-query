@@ -1731,7 +1731,7 @@ type GqlIndicatorsSummary {
 	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
-	elderRayIndex: GqlElderRayData
+	elderRay: GqlElderRayData
 	bollingerBands: GqlBollingerBandsData
 	atr14: Float
 	keltnerChannels: GqlKeltnerChannelsData
@@ -2584,33 +2584,33 @@ type GqlPriceUpdate {
 	currency: String
 	exchange: String
 	quoteType: String!
-	marketHours: String!
-	changePercent: Float!
-	dayVolume: Float!
-	dayHigh: Float!
-	dayLow: Float!
-	change: Float!
+	marketHours: String
+	changePercent: Float
+	dayVolume: Float
+	dayHigh: Float
+	dayLow: Float
+	change: Float
 	shortName: String
 	expiration: Int
-	openPrice: Float!
-	previousClose: Float!
-	strikePrice: Float
+	openPrice: Float
+	previousClose: Float
+	strike: Float
 	underlyingSymbol: String
 	openInterest: Float
-	optionType: String!
-	miniOption: Boolean!
-	lastSize: Float!
-	bid: Float!
-	bidSize: Float!
-	ask: Float!
-	askSize: Float!
-	priceHint: Int!
-	vol24Hr: Float!
-	volAllCurrencies: Float!
+	optionType: String
+	miniOption: Boolean
+	lastSize: Float
+	bid: Float
+	bidSize: Float
+	ask: Float
+	askSize: Float
+	priceHint: Int
+	volume24h: Float
+	volumeAllCurrencies: Float
 	fromCurrency: String
 	lastMarket: String
-	circulatingSupply: Float!
-	marketCap: Float!
+	circulatingSupply: Float
+	marketCap: Float
 }
 
 """
