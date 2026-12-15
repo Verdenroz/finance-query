@@ -3057,7 +3057,7 @@ fn de_screener() {
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::EdgarSubmissions")]
 fn de_edgar_submissions() {
-    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON.as_bytes())).unwrap());
+    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::CompanyFacts")]
