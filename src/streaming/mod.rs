@@ -5,17 +5,10 @@
 //!
 //! # Overview
 //!
-//! A `StreamSource` trait abstracts the provider-specific transport and wire
-//! protocol. Yahoo (`YahooStreamSource`) is the reference implementation,
-//! with additional providers (e.g. Massive) supported through the same
-//! abstraction.
-//!
-//! This module handles:
-//!
-//! - Provider-agnostic reconnection logic
-//! - Subscription management with automatic heartbeats
-//! - Protobuf message decoding (Yahoo)
-//! - A clean Stream API for consuming updates
+//! [`PriceStream`] yields a [`PriceUpdate`] per tick from the backend named by
+//! [`PriceSource`]: Yahoo by default, or a Massive cluster with the `massive`
+//! feature, chosen through [`PriceStreamBuilder::source`]. Every backend
+//! reconnects and resubscribes on its own after a dropped connection.
 //!
 //! # Example
 //!
@@ -30,11 +23,10 @@
 //! // Process updates as they arrive
 //! while let Some(price) = stream.next().await {
 //!     let price = price?;
-//!     println!("{}: ${:.2} ({:+.2}%)",
-//!         price.symbol,
-//!         price.price,
-//!         price.change_percent
-//!     );
+//!     match price.change_percent {
+//!         Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
+//!         None => println!("{}: ${:.2}", price.symbol, price.price),
+//!     }
 //! }
 //! # Ok(())
 //! # }
