@@ -389,6 +389,23 @@ mod tests {
     }
 
     #[test]
+    fn a_levered_entry_stopped_out_on_its_fill_bar_reports_its_leverage() {
+        let mut candles = make_candles(&[100.0, 100.0, 100.0]);
+        candles[1].low = 90.0;
+        let config = BacktestConfig {
+            stop_loss_rate: Some(0.05),
+            ..levered_config(2.0)
+        };
+        let result = BacktestEngine::new(config)
+            .run("TEST", &candles, EnterLongHold)
+            .unwrap();
+
+        assert_eq!(result.trades.len(), 1);
+        assert_eq!(result.trades[0].exit_timestamp, 1);
+        assert_eq!(result.max_leverage_used, 2.0);
+    }
+
+    #[test]
     fn test_short_scale_in_cannot_breach_the_leverage_ceiling() {
         let candles = make_candles(&[100.0; 6]);
         let config = BacktestConfig::builder()

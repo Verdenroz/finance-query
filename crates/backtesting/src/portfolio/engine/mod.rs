@@ -249,6 +249,20 @@ impl PortfolioEngine {
                 update_trailing_hwm(state.position.as_ref(), &mut state.hwm, candle);
             }
 
+            // Sampled before the exits below, so a position opened at this bar's
+            // open and stopped out on it still counts.
+            let marked_equity = compute_portfolio_equity(cash, &states, timestamp);
+            if marked_equity > 0.0 {
+                for &sym in &active_symbols {
+                    let state = symbol_state_mut(&mut states, sym)?;
+                    if let Some(pos) = state.position.as_ref() {
+                        let close = state.candles[state.ts_index[&timestamp]].close;
+                        let leverage = pos.quantity * close / marked_equity;
+                        state.sym_max_leverage = state.sym_max_leverage.max(leverage);
+                    }
+                }
+            }
+
             // Process auto-exits (SL/TP/trailing) and execute on the current bar at the
             // fill price embedded in the signal (stop/TP level with gap guard).
             let mut exited_this_bar: HashSet<String> = HashSet::new();
@@ -351,12 +365,6 @@ impl PortfolioEngine {
                 let sym_equity = state.sym_initial_capital + state.realized_pnl + unrealized;
                 if sym_equity > state.sym_peak {
                     state.sym_peak = sym_equity;
-                }
-                if portfolio_equity > 0.0
-                    && let Some(pos) = state.position.as_ref()
-                {
-                    let leverage = pos.quantity * close / portfolio_equity;
-                    state.sym_max_leverage = state.sym_max_leverage.max(leverage);
                 }
                 let sym_drawdown = if state.sym_peak > 0.0 {
                     (state.sym_peak - sym_equity) / state.sym_peak
