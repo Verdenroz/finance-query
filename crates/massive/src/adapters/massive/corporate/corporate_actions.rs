@@ -69,9 +69,9 @@ fn parse_date(d: &Option<String>) -> Option<i64> {
 
 /// Fetch chart events (dividends + splits, canonical) for a stock ticker.
 ///
-/// Reads one page of each: at most 5,000 dividends and 1,000 splits.
+/// Reads one page of each: at most 1,000 dividends and 1,000 splits.
 pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
-    let dividends = stock_dividends(&[("ticker", symbol), ("limit", "5000")]).await?;
+    let dividends = stock_dividends(&[("ticker", symbol), ("limit", "1000")]).await?;
     let splits = stock_splits(&[("ticker", symbol), ("limit", "1000")]).await?;
     Ok(chart_events(
         dividends.results.unwrap_or_default(),

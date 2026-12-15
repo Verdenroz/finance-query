@@ -74,7 +74,7 @@ Charts, options chains and corporate events read one page per request and do not
 |------|------------------|
 | Chart (`chart`, `chart_range`) | 50,000 base aggregates, so 50,000 minute bars for a minute interval |
 | Options chain | 250 contracts |
-| Dividends | 5,000 |
+| Dividends | 1,000 |
 | Splits | 1,000 |
 
 A chart window holding more bars than the limit returns its earliest bars and reports no `range`. For complete minute or daily history, use `stock_bars_page` below, which pages.
