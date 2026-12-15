@@ -60,7 +60,7 @@ async fn fmp_minute_pages_walk_weekday_windows_in_new_york_time() {
     assert_eq!(page.items[0].timestamp, 1_748_871_000, "09:30 EDT");
     assert_eq!(page.items[0].volume, 100.25);
     assert_eq!(page.items[1].timestamp, 1_749_067_200, "16:00 EDT");
-    assert_eq!(page.adjusted, Some(true));
+    assert_eq!(page.metadata.as_ref().unwrap().adjusted, Some(true));
     let cursor: finance_query::PageCursor =
         serde_json::from_str(&serde_json::to_string(&page.next.unwrap()).unwrap()).unwrap();
     let last = market

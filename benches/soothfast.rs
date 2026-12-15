@@ -44,13 +44,12 @@ use finance_query::backtesting::refs::{
     bollinger_bands as ref_bollinger, candle_body, candle_range, cci as ref_cci,
     chaikin_oscillator as ref_chaikin_oscillator, choppiness_index as ref_choppiness_index, close,
     cmf as ref_cmf, cmo as ref_cmo, coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
-    donchian_channels as ref_donchian, elder_bear_power as ref_elder_bear_power,
-    elder_bull_power as ref_elder_bull_power, ema as ref_ema, gap_rate, high, hma as ref_hma, htf,
-    htf_region, ichimoku as ref_ichimoku, ichimoku_custom as ref_ichimoku_custom, is_bearish,
-    is_bullish, keltner_channels as ref_keltner, low, macd as ref_macd,
-    mcginley_dynamic as ref_mcginley, median_price, mfi as ref_mfi, momentum as ref_momentum,
-    obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price, price_change_rate,
-    relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
+    donchian_channels as ref_donchian, elder_ray as ref_elder_ray, ema as ref_ema, gap_rate, high,
+    hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku, is_bearish, is_bullish,
+    keltner_channels as ref_keltner, low, macd as ref_macd, mcginley_dynamic as ref_mcginley,
+    median_price, mfi as ref_mfi, momentum as ref_momentum, obv as ref_obv, open,
+    parabolic_sar as ref_parabolic_sar, price, price_change_rate, relative_volume, roc as ref_roc,
+    rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
     stochastic_rsi as ref_stochastic_rsi, supertrend as ref_supertrend, tema as ref_tema,
     true_range as ref_true_range, typical_price, volume, vwap as ref_vwap, vwma as ref_vwma,
     williams_r as ref_williams_r, wma as ref_wma,
@@ -1391,8 +1390,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bear_power,
-    "finance_query::backtesting::refs::elder_bear_power",
-    ref_elder_bear_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bear_power().above(0.0)
 );
 ref_bench!(
     ref_bench_bollinger,
@@ -1401,8 +1400,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bull_power,
-    "finance_query::backtesting::refs::elder_bull_power",
-    ref_elder_bull_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bull_power().above(0.0)
 );
 ref_bench!(
     ref_bench_cci,
@@ -1446,13 +1445,13 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_elder_bear_power,
-    "finance_query::backtesting::refs::elder_bear_power",
-    ref_elder_bear_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bear_power().above(0.0)
 );
 ref_bench!(
     ref_bench_elder_bull_power,
-    "finance_query::backtesting::refs::elder_bull_power",
-    ref_elder_bull_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bull_power().above(0.0)
 );
 ref_bench!(
     ref_bench_ema,
@@ -1467,14 +1466,12 @@ ref_bench!(
 ref_bench!(
     ref_bench_ichimoku,
     "finance_query::backtesting::refs::ichimoku",
-    ref_ichimoku().conversion_line().above(0.0)
+    ref_ichimoku(9, 26, 52, 26, 26).conversion_line().above(0.0)
 );
 ref_bench!(
     ref_bench_ichimoku_custom,
-    "finance_query::backtesting::refs::ichimoku_custom",
-    ref_ichimoku_custom(9, 26, 52, 26, 26)
-        .conversion_line()
-        .above(0.0)
+    "finance_query::backtesting::refs::ichimoku",
+    ref_ichimoku(9, 26, 52, 26, 26).conversion_line().above(0.0)
 );
 #[bench(
     group = "backtesting_refs",

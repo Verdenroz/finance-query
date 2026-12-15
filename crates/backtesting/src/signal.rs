@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use finance_query_types::Candle;
 
+use super::config::{validated_profit_rate, validated_stop_rate};
 use super::error::{BacktestError, Result};
 
 /// Trading signal direction
@@ -553,10 +554,10 @@ impl Signal {
     /// // In a custom Strategy::on_candle implementation:
     /// # let (ctx_timestamp, ctx_price) = (0i64, 0.0f64);
     /// // Add 10% of current equity to the existing long position.
-    /// let signal = Signal::scale_in(0.10, ctx_timestamp, ctx_price)?;
+    /// let signal = Signal::scale_in(ctx_timestamp, ctx_price, 0.10)?;
     /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
-    pub fn scale_in(fraction: f64, timestamp: i64, price: f64) -> Result<Self> {
+    pub fn scale_in(timestamp: i64, price: f64, fraction: f64) -> Result<Self> {
         let scale_fraction = validated_fraction(fraction)?;
         Ok(Self {
             direction: SignalDirection::ScaleIn,
@@ -592,10 +593,10 @@ impl Signal {
     /// // In a custom Strategy::on_candle implementation:
     /// # let (ctx_timestamp, ctx_price) = (0i64, 0.0f64);
     /// // Close half the current position to lock in partial profits.
-    /// let signal = Signal::scale_out(0.50, ctx_timestamp, ctx_price)?;
+    /// let signal = Signal::scale_out(ctx_timestamp, ctx_price, 0.50)?;
     /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
-    pub fn scale_out(fraction: f64, timestamp: i64, price: f64) -> Result<Self> {
+    pub fn scale_out(timestamp: i64, price: f64, fraction: f64) -> Result<Self> {
         let scale_fraction = validated_fraction(fraction)?;
         Ok(Self {
             direction: SignalDirection::ScaleOut,
@@ -835,9 +836,12 @@ impl Signal {
 
     /// Attach a per-trade stop-loss to this entry signal.
     ///
-    /// `stop_loss_rate` is the loss fraction relative to the entry price (`0.0..=1.0`).
+    /// `stop_loss_rate` is the loss fraction relative to the entry price.
     /// When set, the resulting position's stop-loss overrides
     /// [`BacktestConfig::stop_loss_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `stop_loss_rate` is greater than 0 and at most 1.
     ///
     /// # Example
     ///
@@ -846,20 +850,24 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Stop out at -5% from entry, regardless of the config default.
-    /// let signal = Signal::long(ts, price).stop_loss(0.05);
+    /// let signal = Signal::long(ts, price).stop_loss(0.05)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::stop_loss_rate`]: crate::BacktestConfig::stop_loss_rate
-    pub fn stop_loss(mut self, stop_loss_rate: f64) -> Self {
-        self.bracket_stop_loss_rate = Some(stop_loss_rate.abs());
-        self
+    pub fn stop_loss(mut self, stop_loss_rate: f64) -> Result<Self> {
+        self.bracket_stop_loss_rate = Some(validated_stop_rate("stop_loss_rate", stop_loss_rate)?);
+        Ok(self)
     }
 
     /// Attach a per-trade take-profit to this entry signal.
     ///
-    /// `take_profit_rate` is the profit fraction relative to the entry price (`0.0..=1.0`).
+    /// `take_profit_rate` is the profit fraction relative to the entry price.
     /// When set, the resulting position's take-profit overrides
     /// [`BacktestConfig::take_profit_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `take_profit_rate` is finite and greater than 0.
     ///
     /// # Example
     ///
@@ -868,21 +876,25 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Take profit at +15% from entry.
-    /// let signal = Signal::long(ts, price).take_profit(0.15);
+    /// let signal = Signal::long(ts, price).take_profit(0.15)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::take_profit_rate`]: crate::BacktestConfig::take_profit_rate
-    pub fn take_profit(mut self, take_profit_rate: f64) -> Self {
-        self.bracket_take_profit_rate = Some(take_profit_rate.abs());
-        self
+    pub fn take_profit(mut self, take_profit_rate: f64) -> Result<Self> {
+        self.bracket_take_profit_rate =
+            Some(validated_profit_rate("take_profit_rate", take_profit_rate)?);
+        Ok(self)
     }
 
     /// Attach a per-trade trailing stop to this entry signal.
     ///
-    /// `trail_rate` is the trail fraction from the position's peak/trough price
-    /// (`0.0..=1.0`). When set, the resulting position's trailing stop
-    /// overrides [`BacktestConfig::trailing_stop_rate`] for the lifetime of
-    /// that trade.
+    /// `trail_rate` is the trail fraction from the position's peak/trough price.
+    /// When set, the resulting position's trailing stop overrides
+    /// [`BacktestConfig::trailing_stop_rate`] for the lifetime of that trade.
+    ///
+    /// # Errors
+    /// Returns an error unless `trail_rate` is greater than 0 and at most 1.
     ///
     /// # Example
     ///
@@ -891,13 +903,14 @@ impl Signal {
     ///
     /// # let (ts, price) = (0i64, 100.0f64);
     /// // Exit if price drops 3% from its peak since entry.
-    /// let signal = Signal::long(ts, price).trailing_stop(0.03);
+    /// let signal = Signal::long(ts, price).trailing_stop(0.03)?;
+    /// # Ok::<(), finance_query::backtesting::BacktestError>(())
     /// ```
     ///
     /// [`BacktestConfig::trailing_stop_rate`]: crate::BacktestConfig::trailing_stop_rate
-    pub fn trailing_stop(mut self, trail_rate: f64) -> Self {
-        self.bracket_trailing_stop_rate = Some(trail_rate.abs());
-        self
+    pub fn trailing_stop(mut self, trail_rate: f64) -> Result<Self> {
+        self.bracket_trailing_stop_rate = Some(validated_stop_rate("trail_rate", trail_rate)?);
+        Ok(self)
     }
 }
 
@@ -915,13 +928,26 @@ mod tests {
     #[test]
     fn scale_signals_reject_fractions_outside_unit_range() {
         for fraction in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
-            assert!(Signal::scale_in(fraction, 0, 100.0).is_err());
-            assert!(Signal::scale_out(fraction, 0, 100.0).is_err());
+            assert!(Signal::scale_in(0, 100.0, fraction).is_err());
+            assert!(Signal::scale_out(0, 100.0, fraction).is_err());
         }
         assert_eq!(
-            Signal::scale_in(1.0, 0, 100.0).unwrap().scale_fraction,
+            Signal::scale_in(0, 100.0, 1.0).unwrap().scale_fraction,
             Some(1.0)
         );
+    }
+
+    #[test]
+    fn scale_signals_take_timestamp_and_price_before_fraction() -> Result<()> {
+        for signal in [
+            Signal::scale_in(7, 100.0, 0.25)?,
+            Signal::scale_out(7, 100.0, 0.25)?,
+        ] {
+            assert_eq!(signal.timestamp, 7);
+            assert_eq!(signal.price, 100.0);
+            assert_eq!(signal.scale_fraction, Some(0.25));
+        }
+        Ok(())
     }
 
     fn make_candle(open: f64, high: f64, low: f64, close: f64) -> Candle {
@@ -1151,11 +1177,11 @@ mod tests {
     }
 
     #[test]
-    fn test_bracket_builders() {
+    fn test_bracket_builders() -> Result<()> {
         let sig = Signal::long(0, 100.0)
-            .stop_loss(0.05)
-            .take_profit(0.15)
-            .trailing_stop(0.03);
+            .stop_loss(0.05)?
+            .take_profit(0.15)?
+            .trailing_stop(0.03)?;
         assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
         assert_eq!(sig.bracket_take_profit_rate, Some(0.15));
         assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
@@ -1165,19 +1191,19 @@ mod tests {
         assert!(sig.bracket_stop_loss_rate.is_none());
         assert!(sig.bracket_take_profit_rate.is_none());
         assert!(sig.bracket_trailing_stop_rate.is_none());
+        Ok(())
     }
 
     #[test]
-    fn test_bracket_builders_abs_on_negative_input() {
-        // Negative inputs are converted to their absolute value so a fat-finger
-        // `-0.05` doesn't silently invert the stop-loss math.
-        let sig = Signal::long(0, 100.0)
-            .stop_loss(-0.05)
-            .take_profit(-0.10)
-            .trailing_stop(-0.03);
-        assert_eq!(sig.bracket_stop_loss_rate, Some(0.05));
-        assert_eq!(sig.bracket_take_profit_rate, Some(0.10));
-        assert_eq!(sig.bracket_trailing_stop_rate, Some(0.03));
+    fn bracket_builders_reject_out_of_range_rates() {
+        for rate in [0.0, -0.05, 1.5, f64::NAN, f64::INFINITY] {
+            assert!(Signal::long(0, 100.0).stop_loss(rate).is_err());
+            assert!(Signal::long(0, 100.0).trailing_stop(rate).is_err());
+        }
+        for rate in [0.0, -0.05, f64::NAN, f64::INFINITY] {
+            assert!(Signal::long(0, 100.0).take_profit(rate).is_err());
+        }
+        assert!(Signal::long(0, 100.0).take_profit(1.5).is_ok());
     }
 
     #[test]

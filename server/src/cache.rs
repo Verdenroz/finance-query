@@ -119,7 +119,7 @@ impl Cache {
             match redis::Client::open(url) {
                 Ok(client) => match ConnectionManager::new(client).await {
                     Ok(manager) => {
-                        tracing::info!("Redis cache connected: {}", url);
+                        tracing::info!("Redis cache connected");
                         Some(Arc::new(manager))
                     }
                     Err(e) => {
