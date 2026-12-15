@@ -174,9 +174,19 @@ fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
 const LIBRARY_ROUTING_HINT: &str = "; route it ";
 
 /// Error text safe to show API clients: transport failures name only the
-/// upstream host (a `reqwest::Error` renders the full request URL), and the
-/// library-only `Providers::builder()` routing advice is dropped.
+/// upstream host (a `reqwest::Error` renders the full request URL), a
+/// rejected server credential names only the provider, and the library-only
+/// `Providers::builder()` routing advice is dropped.
 pub fn client_message(err: &FinanceError) -> String {
+    if let FinanceError::AuthenticationFailed { provider, .. }
+    | FinanceError::NotEntitled { provider, .. } = err
+    {
+        tracing::error!("Upstream credential refused: {err}");
+        return match provider {
+            Some(provider) => format!("{provider} refused the server's credentials"),
+            None => "An upstream provider refused the server's credentials".to_string(),
+        };
+    }
     if matches!(err, FinanceError::Http(_)) {
         let e = transport_error(err);
         let host = e
@@ -237,6 +247,15 @@ mod tests {
             epoch_date("date", 1_735_689_600).unwrap().to_string(),
             "2025-01-01"
         );
+    }
+
+    #[test]
+    fn upstream_key_failures_name_only_the_provider() {
+        let err =
+            FinanceError::authentication_failed("key sk-123 rejected").with_provider(Provider::Fmp);
+        assert_eq!(client_message(&err), "fmp refused the server's credentials");
+        let err = FinanceError::not_entitled("plan lacks endpoint /v3/secret");
+        assert!(!client_message(&err).contains("secret"));
     }
 
     #[test]
