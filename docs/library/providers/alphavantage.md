@@ -8,7 +8,7 @@
     finance-query = { version = "...", features = ["alphavantage"] }
     ```
 
-Alpha Vantage provides financial data with wide technical indicator coverage (50+ indicators), plus economic indicators, forex, crypto, and commodities. Free tier: 25 requests per day.
+Alpha Vantage serves quotes, daily and intraday charts, fundamentals, news, options, forex, crypto, commodities and US economic indicators. The free tier allows 25 requests per day.
 
 ## Setup
 
@@ -18,7 +18,18 @@ Set the API key via environment variable:
 export ALPHAVANTAGE_API_KEY="your-alphavantage-key"
 ```
 
-No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
+The provider reads the key when `Providers::builder().build()` runs. To take the key from application configuration instead, call `alphavantage::init` (or `alphavantage::init_with` for a custom request timeout) before building:
+
+```rust no_run feature=alphavantage
+use finance_query::alphavantage;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    alphavantage::init("your-alphavantage-key")?;
+    Ok(())
+}
+```
+
+The key is process-wide. Calling `init` again, before or after `build()`, succeeds when the key and timeout match the ones in use, and returns `InvalidParameter` when they differ. A key set with `Providers::builder().api_key(Provider::AlphaVantage, key)` applies to that `Providers` instance only.
 
 ## Usage
 
@@ -42,29 +53,41 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Capabilities
 
-| Data type | Support |
-|-----------|---------|
-| Quote | ✓ |
-| Chart | ✓ |
-| Fundamentals | ✓ |
-| Corporate | ✓ |
-| Options | ✓ |
-| Market | ✓ |
-| Discovery | ✓ |
-| Indices | ✗ |
-| Commodities | ✓ |
-| Forex | ✓ |
-| Crypto | ✓ |
-| Futures | ✗ |
-| Technicals | ✓ |
-| Economic | ✓ |
-| Filings | ✓ |
-| Sentiment | ✗ |
+| Data type | Support | Notes |
+|-----------|---------|-------|
+| Quote | ✓ | `GLOBAL_QUOTE`; batches use `REALTIME_BULK_QUOTES`, a premium endpoint |
+| Chart | ✓ | Intervals 1m, 5m, 15m, 30m, 1h, 1d, 1wk and 1mo |
+| Fundamentals | ✓ | Statements, company profile, ETF profile, earnings surprises |
+| Corporate | ✓ | News, dividends and splits, earnings call transcripts |
+| Options | ✓ | The latest session's chain from `HISTORICAL_OPTIONS` |
+| Market | ✓ | Top gainers, losers and most active only |
+| Discovery | ✓ | Symbol search, listing status, exchanges |
+| Calendar | ✓ | Market open and closed status only |
+| Indices | ✗ | |
+| Commodities | ✓ | |
+| Forex | ✓ | |
+| Crypto | ✓ | |
+| Futures | ✗ | |
+| Economic | ✓ | |
+| Filings | ✓ | Insider transactions only; filings fall through to EDGAR |
 
-## Alpha Vantage-only methods
+Other chart intervals return `NotSupported`, so dispatch moves on to the next routed provider. A chart is trimmed to its range counted back from the newest bar, and ranges longer than 100 bars request the full series. Intraday bars are US/Eastern wall-clock times converted to UTC timestamps; daily, weekly and monthly bars are stamped at UTC midnight.
 
-ETF composition has no other wired source; symbol search and the listing
-universe route through `Capability::DISCOVERY`.
+`Ticker::options(Some(date))` returns the contracts of the latest session that expire on `date`, and `expiration_dates` lists every expiration in that session.
+
+## Errors
+
+| Response | Error |
+|----------|-------|
+| Daily request quota used up | `NotEntitled` (not retried) |
+| Premium endpoint on a free key | `NotEntitled` |
+| Requests sent too quickly | `RateLimited` with a 60 second retry hint |
+| Unknown symbol (empty `Global Quote`) | `SymbolNotFound` |
+
+## ETF profile and discovery
+
+The ETF profile routes through `Capability::FUNDAMENTALS`; symbol search and
+the listing universe route through `Capability::DISCOVERY`.
 
 <!-- soothfast:bind finance_query::EtfProfile -->
 `Ticker::etf_profile()` returns an `EtfProfile`: the fund's name, asset type, net assets, expense ratio, turnover, dividend yield and inception date, plus `holdings`, `sector_weightings` and `country_weightings` lists.
@@ -98,10 +121,38 @@ let delisted = disco.listing_status(false).await?;
 | `Discovery::listing_status(active)` | `Vec<SymbolMatch>` | `LISTING_STATUS` |
 | `Discovery::exchanges()` | `Vec<ExchangeInfo>` | `LISTING_STATUS` (derived) |
 
+`search` leaves `exchange` unset: Alpha Vantage reports a region, such as
+`United Kingdom`, rather than a listing venue.
+
 `listing_status` is an unfiltered dump of the whole universe, thousands of
 rows in one response, so prefer `search` when you have a query. Alpha Vantage
 has no exchange endpoint, so `exchanges()` derives the distinct venue list from
 that same CSV and can only populate `name`.
+
+## Calendars
+
+The earnings and IPO calendars are market-wide and are called directly on the
+`alphavantage` module. `earnings_calendar` looks ahead by an `EarningsHorizon`
+of three, six or twelve months.
+
+```rust no_run feature=alphavantage
+use finance_query::alphavantage::{self, EarningsHorizon};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let earnings = alphavantage::earnings_calendar(EarningsHorizon::SixMonths).await?;
+    let ipos = alphavantage::ipo_calendar().await?;
+    println!("{} earnings reports, {} IPOs", earnings.len(), ipos.len());
+    Ok(())
+}
+```
+
+| Function | Returns | Alpha Vantage function |
+|----------|---------|------------------------|
+| `earnings_calendar(horizon)` | `Vec<EarningsCalendarEntry>` | `EARNINGS_CALENDAR` |
+| `ipo_calendar()` | `Vec<IpoCalendarEntry>` | `IPO_CALENDAR` |
+
+An IPO whose price range is not yet set has `price_range` of `None`.
 
 ## See also
 
