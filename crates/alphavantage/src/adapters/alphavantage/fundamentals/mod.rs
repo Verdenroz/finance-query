@@ -5,6 +5,7 @@ use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
 use std::collections::HashMap;
 
+use super::api::EarningsHorizon;
 use super::build_client;
 use super::models::*;
 
@@ -372,9 +373,11 @@ pub async fn listing_status(status: Option<&str>) -> Result<Vec<ListingEntryDTO>
 }
 
 /// Fetch upcoming earnings calendar.
-pub async fn earnings_calendar() -> Result<Vec<EarningsCalendarEntryDTO>> {
+pub async fn earnings_calendar(horizon: EarningsHorizon) -> Result<Vec<EarningsCalendarEntryDTO>> {
     let client = build_client()?;
-    let csv = client.get_csv("EARNINGS_CALENDAR", &[]).await?;
+    let csv = client
+        .get_csv("EARNINGS_CALENDAR", &[("horizon", horizon.as_param())])
+        .await?;
     Ok(parse_earnings_calendar(&csv))
 }
 
