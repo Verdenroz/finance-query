@@ -191,6 +191,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_serialized_library_query_is_a_valid_body() {
+        let query = finance_query::EquityScreenerQuery::new().count(50).unwrap();
+        let Ok(body) = parse_body::<CustomScreenerRequest>(serde_json::to_value(&query).unwrap())
+        else {
+            panic!("rejected a serialized query");
+        };
+        assert_eq!(body.size, Some(50));
+    }
+
+    #[test]
     fn a_bad_body_format_is_a_400_naming_the_field() {
         let resp = parse_body::<CustomScreenerRequest>(serde_json::json!({"format": "bogus"}))
             .err()

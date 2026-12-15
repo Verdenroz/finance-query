@@ -1,6 +1,6 @@
 //! Awesome Oscillator (AO) indicator.
 
-use super::{IndicatorError, Result, sma::sma_raw};
+use super::{IndicatorError, Result, ensure_period, invalid_parameter, sma::sma_raw};
 
 /// Calculate Awesome Oscillator (AO).
 ///
@@ -29,14 +29,12 @@ pub fn awesome_oscillator(
     fast: usize,
     slow: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if fast == 0 || slow == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("fast", fast)?;
+    ensure_period("slow", slow)?;
     if fast >= slow {
-        return Err(IndicatorError::InvalidPeriod(
-            "fast period must be less than slow period".to_string(),
+        return Err(invalid_parameter(
+            "fast",
+            format_args!("must be less than slow ({slow}), got {fast}"),
         ));
     }
     let len = highs.len();

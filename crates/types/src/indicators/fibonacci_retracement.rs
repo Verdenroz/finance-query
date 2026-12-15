@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Fibonacci retracement levels between a swing high and swing low.
@@ -64,11 +64,7 @@ pub fn fibonacci_retracement(
     lows: &[f64],
     period: usize,
 ) -> Result<Vec<Option<FibonacciLevels>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len {
         return Err(IndicatorError::LengthMismatch);

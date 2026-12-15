@@ -1,6 +1,6 @@
 //! Arnaud Legoux Moving Average (ALMA) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period, ensure_positive, invalid_parameter};
 
 /// Calculate Arnaud Legoux Moving Average (ALMA).
 ///
@@ -12,7 +12,7 @@ use super::{IndicatorError, Result};
 /// * `data` - Price data (typically close prices)
 /// * `period` - Number of periods
 /// * `offset` - Offset parameter (0.0 to 1.0)
-/// * `sigma` - Sigma parameter
+/// * `sigma` - Sigma parameter (finite and greater than 0)
 ///
 /// # Example
 ///
@@ -23,11 +23,14 @@ use super::{IndicatorError, Result};
 /// let result = alma(&prices, 3, 0.85, 6.0).unwrap();
 /// ```
 pub fn alma(data: &[f64], period: usize, offset: f64, sigma: f64) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
+    ensure_period("period", period)?;
+    if !(0.0..=1.0).contains(&offset) {
+        return Err(invalid_parameter(
+            "offset",
+            format_args!("must be between 0 and 1, got {offset}"),
         ));
     }
+    ensure_positive("sigma", sigma)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
@@ -83,5 +86,27 @@ mod tests {
         assert!(result[0].is_none());
         assert!(result[1].is_none());
         assert!(result[2].is_some());
+    }
+
+    #[test]
+    fn rejects_offset_outside_unit_range() {
+        let prices = vec![10.0, 11.0, 12.0];
+        for offset in [-0.1, 1.1, f64::NAN] {
+            assert!(matches!(
+                alma(&prices, 3, offset, 6.0),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "offset"
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_non_positive_sigma() {
+        let prices = vec![10.0, 11.0, 12.0];
+        for sigma in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                alma(&prices, 3, 0.85, sigma),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "sigma"
+            ));
+        }
     }
 }
