@@ -46,6 +46,26 @@ impl From<CoinQuoteDTO> for CoinQuote {
 }
 
 // ============================================================================
+// Errors
+// ============================================================================
+
+/// CoinGecko's error body: `{"error": {"status": {"error_code": ..}}}`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct ErrorResponseDTO {
+    pub error: ErrorDTO,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct ErrorDTO {
+    pub status: ErrorStatusDTO,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct ErrorStatusDTO {
+    pub error_code: u32,
+}
+
+// ============================================================================
 // Search (`/search`)
 // ============================================================================
 
