@@ -15,9 +15,9 @@ pub struct GqlCommitmentsOfTraders {
     /// The symbol the series was requested with (`"GC=F"`, or a raw CFTC code).
     pub symbol: String,
     /// CFTC's own market and exchange name.
-    pub market_and_exchange_name: String,
+    pub market_and_exchange_name: Option<String>,
     /// CFTC contract market code identifying this market.
-    pub cftc_contract_market_code: String,
+    pub cftc_contract_market_code: Option<String>,
     /// Weekly observations, oldest first. Paginated via the resolver below.
     #[graphql(skip)]
     pub observations: Vec<GqlCotObservation>,

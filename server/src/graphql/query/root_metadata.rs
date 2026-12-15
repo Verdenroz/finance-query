@@ -4,7 +4,7 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, optional_date, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, optional_date, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -112,11 +112,27 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         symbol: String,
+        #[graphql(desc = "First report date to include (YYYY-MM-DD); requires `to`")] from: Option<
+            String,
+        >,
+        #[graphql(
+            desc = "Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports"
+        )]
+        to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
         let state = ctx.data::<AppState>()?;
+        let range = match (
+            optional_date("from", from.as_deref())?,
+            optional_date("to", to.as_deref())?,
+        ) {
+            (Some(from), Some(to)) => Some((from, to)),
+            (None, None) => None,
+            _ => return Err(bad_request("`from` and `to` must be given together")),
+        };
         exec_gql(crate::services::keyless::get_commitments_of_traders(
             &state.cache,
             &symbol,
+            range,
         ))
         .await
     }

@@ -104,12 +104,10 @@ pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<Commit
 
     let market_and_exchange_name = rows
         .last()
-        .and_then(|r| r.market_and_exchange_names.clone())
-        .unwrap_or_default();
+        .and_then(|r| r.market_and_exchange_names.clone());
     let cftc_contract_market_code = rows
         .last()
-        .and_then(|r| r.cftc_contract_market_code.clone())
-        .unwrap_or_default();
+        .and_then(|r| r.cftc_contract_market_code.clone());
     let observations = rows
         .iter()
         .map(to_observation)
@@ -123,10 +121,25 @@ pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<Commit
     }))
 }
 
-/// Fetch the canonical Commitments of Traders series for a futures symbol.
-pub async fn fetch_commitments_of_traders_response(symbol: &str) -> Result<CommitmentsOfTraders> {
+/// Fetch the canonical Commitments of Traders series for a futures symbol:
+/// every weekly report dated within `range` (inclusive), or the latest 104
+/// reports (about two years) when `range` is `None`.
+pub async fn fetch_commitments_of_traders_response(
+    symbol: &str,
+    range: Option<(NaiveDate, NaiveDate)>,
+) -> Result<CommitmentsOfTraders> {
+    if let Some((start, end)) = range
+        && start > end
+    {
+        return Err(FinanceError::invalid_parameter(
+            "end",
+            "must not be before `start`",
+        ));
+    }
     let code = resolve_contract_code(symbol);
-    let rows = super::client()?.commitments_of_traders(&code).await?;
+    let rows = super::client()?
+        .commitments_of_traders(&code, range)
+        .await?;
     to_canonical(symbol, rows)
 }
 
@@ -213,10 +226,10 @@ mod tests {
         // API order: newest first.
         let series = to_canonical("GC=F", vec![newest, oldest]).unwrap();
         assert_eq!(
-            series.market_and_exchange_name,
-            "GOLD - COMMODITY EXCHANGE INC."
+            series.market_and_exchange_name.as_deref(),
+            Some("GOLD - COMMODITY EXCHANGE INC.")
         );
-        assert_eq!(series.cftc_contract_market_code, "088691");
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
         assert_eq!(series.observations.len(), 2);
         assert_eq!(series.observations[0].report_date.to_string(), "2026-07-14");
         assert_eq!(series.observations[1].report_date.to_string(), "2026-07-28");

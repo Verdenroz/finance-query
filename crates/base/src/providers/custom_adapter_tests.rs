@@ -123,7 +123,11 @@ impl FuturesProvider for Acme {
         Ok(FuturesQuote::default())
     }
 
-    async fn fetch_commitments_of_traders(&self, symbol: &str) -> Result<CommitmentsOfTraders> {
+    async fn fetch_commitments_of_traders(
+        &self,
+        symbol: &str,
+        _: Option<(NaiveDate, NaiveDate)>,
+    ) -> Result<CommitmentsOfTraders> {
         Ok(init!(CommitmentsOfTraders {
             symbol: symbol.to_string(),
             ..Default::default()
@@ -257,7 +261,7 @@ async fn upcoming_auctions_reach_a_custom_provider() {
 async fn commitments_of_traders_reach_a_custom_provider() {
     let contract = FuturesContract::with_providers("GC=F".into(), acme_set());
 
-    let cot = contract.commitments_of_traders().await.unwrap();
+    let cot = contract.commitments_of_traders(None).await.unwrap();
 
     assert_eq!(cot.symbol, "GC=F");
 }
