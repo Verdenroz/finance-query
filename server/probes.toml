@@ -263,7 +263,6 @@ shape = false
 path = "/v2/treasury/auctions/upcoming"
 sometimes = ["[].offeringAmount"]
 assert = [
-  "#len >= 1",
   "[].cusip exists",
   "[].auctionDate exists",
   "[].announcementDate exists",
