@@ -14,7 +14,7 @@ use redis::aio::ConnectionManager;
 
 /// Cache key prefix. Bump the format segment when a cached model's
 /// serialized key names or value shapes change.
-const CACHE_PREFIX: &str = "v2:f8:";
+const CACHE_PREFIX: &str = "v2:f9:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
@@ -329,15 +329,15 @@ mod tests {
 
     #[test]
     fn test_cache_key_generation() {
-        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f8:quotes:AAPL");
+        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f9:quotes:AAPL");
         assert_eq!(
             Cache::key("quotes", &["AAPL", "NVDA"]),
-            "v2:f8:quotes:AAPL:NVDA"
+            "v2:f9:quotes:AAPL:NVDA"
         );
-        assert_eq!(Cache::key("indices", &[]), "v2:f8:indices");
+        assert_eq!(Cache::key("indices", &[]), "v2:f9:indices");
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
-            "v2:f8:chart:AAPL:1d:1mo"
+            "v2:f9:chart:AAPL:1d:1mo"
         );
     }
 
