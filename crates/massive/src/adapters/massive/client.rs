@@ -202,8 +202,8 @@ impl MassiveClient {
         })
         .transpose()
     }
-    /// A 401 is a bad key and a 403 a plan refusal, each with an explanatory
-    /// body, so the error keeps the provider's message, as does a 400.
+    /// Plan refusals arrive as 401/403 with an explanatory body, so an
+    /// authentication error keeps the provider's message, as does a 400.
     async fn check_response(&self, response: reqwest::Response) -> Result<reqwest::Response> {
         let status = response.status();
         if !matches!(
@@ -230,9 +230,6 @@ impl MassiveClient {
             }
             (StatusCode::BAD_REQUEST, None) => {
                 FinanceError::external_api(400).with_provider(Provider::Massive)
-            }
-            (StatusCode::UNAUTHORIZED, Some(message)) => {
-                FinanceError::authentication_failed(message).with_provider(Provider::Massive)
             }
             (_, Some(message)) => refusal(message),
             (_, None) => FinanceError::authentication_failed(MISSING_KEY.to_string())
@@ -652,7 +649,7 @@ mod tests {
             (
                 "/plan-401",
                 401,
-                r#"{"status":"ERROR","request_id":"a2","error":"Unknown API Key. Upgrade your plan at https://massive.com/pricing"}"#,
+                r#"{"status":"ERROR","request_id":"a2","error":"Your plan doesn't include this data. Upgrade your plan at https://massive.com/pricing"}"#,
             ),
             (
                 "/plan-403",
@@ -691,7 +688,7 @@ mod tests {
         ));
         assert!(matches!(
             err("/plan-401").await,
-            FinanceError::AuthenticationFailed { .. }
+            FinanceError::NotEntitled { .. }
         ));
         assert!(matches!(
             err("/plan-403").await,
