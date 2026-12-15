@@ -248,26 +248,53 @@ impl Price<Both> {
     ///
     /// Returns the post-market price in post-market and the pre-market price in pre-market.
     /// Between sessions (`PostPost`, `PrePre`) it returns whichever of the two was quoted
-    /// later. Falls back to the regular market price when that price is missing.
+    /// later, but only when that is later than the regular market price. Falls back to the
+    /// regular market price.
     pub fn live_price(&self) -> Option<f64> {
-        let regular = || self.regular_market_price.as_ref()?.raw;
-        let post = || self.post_market_price.as_ref()?.raw;
-        let pre = || self.pre_market_price.as_ref()?.raw;
-        match &self.market_state {
-            Some(MarketState::Post) => post().or_else(regular),
-            Some(MarketState::Pre) => pre().or_else(regular),
-            Some(MarketState::PostPost | MarketState::PrePre) => {
-                let post = post().map(|price| (self.post_market_time, price));
-                let pre = pre().map(|price| (self.pre_market_time, price));
-                post.into_iter()
-                    .chain(pre)
-                    .max_by_key(|(time, _)| *time)
-                    .map(|(_, price)| price)
-                    .or_else(regular)
-            }
-            _ => regular(),
-        }
+        live_price(
+            self.market_state.as_ref(),
+            (raw(&self.regular_market_price), self.regular_market_time),
+            (raw(&self.pre_market_price), self.pre_market_time),
+            (raw(&self.post_market_price), self.post_market_time),
+        )
     }
+}
+
+/// A price and the Unix time it was quoted at.
+pub(crate) type Quoted = (Option<f64>, Option<i64>);
+
+pub(crate) fn raw(value: &Option<FormattedValue<f64>>) -> Option<f64> {
+    value.as_ref()?.raw
+}
+
+/// The live price shared by [`Price::live_price`] and `Quote::live_price`.
+pub(crate) fn live_price(
+    state: Option<&MarketState>,
+    regular: Quoted,
+    pre: Quoted,
+    post: Quoted,
+) -> Option<f64> {
+    match state {
+        Some(MarketState::Post) => post.0.or(regular.0),
+        Some(MarketState::Pre) => pre.0.or(regular.0),
+        Some(MarketState::PostPost) => latest_extended(regular, [pre, post]),
+        Some(MarketState::PrePre) => latest_extended(regular, [post, pre]),
+        _ => regular.0,
+    }
+}
+
+/// The later-quoted extended-hours price when it postdates the regular price; on equal or
+/// missing times the last entry of `extended` wins.
+fn latest_extended((regular, regular_time): Quoted, extended: [Quoted; 2]) -> Option<f64> {
+    extended
+        .into_iter()
+        .filter_map(|(price, time)| Some((price?, time)))
+        .filter(|(_, time)| {
+            regular.is_none() || time.is_some_and(|t| regular_time.is_none_or(|r| t > r))
+        })
+        .max_by_key(|(_, time)| *time)
+        .map(|(price, _)| price)
+        .or(regular)
 }
 
 #[cfg(test)]
@@ -337,6 +364,35 @@ mod tests {
 
         assert_eq!(price.live_price(), Some(101.0));
         assert!(price.is_post_market());
+    }
+
+    #[test]
+    fn live_price_after_hours_keeps_a_later_regular_price() {
+        use super::super::FormattedValue;
+
+        let price = Price {
+            regular_market_price: Some(FormattedValue::new(100.0)),
+            regular_market_time: Some(1_784_232_000),
+            pre_market_price: Some(FormattedValue::new(99.0)),
+            pre_market_time: Some(1_784_203_200),
+            market_state: Some(MarketState::PostPost),
+            ..Default::default()
+        };
+        assert_eq!(price.live_price(), Some(100.0));
+    }
+
+    #[test]
+    fn live_price_without_times_breaks_ties_by_session() {
+        use super::super::FormattedValue;
+
+        let price = |state| Price {
+            post_market_price: Some(FormattedValue::new(101.0)),
+            pre_market_price: Some(FormattedValue::new(99.0)),
+            market_state: Some(state),
+            ..Default::default()
+        };
+        assert_eq!(price(MarketState::PostPost).live_price(), Some(101.0));
+        assert_eq!(price(MarketState::PrePre).live_price(), Some(99.0));
     }
 
     #[test]

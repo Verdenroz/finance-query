@@ -1143,27 +1143,15 @@ impl Quote<Both> {
 
     /// Returns the most relevant current price based on market state
     ///
-    /// Returns the post-market price in post-market and the pre-market price in pre-market.
-    /// Between sessions (`PostPost`, `PrePre`) it returns whichever of the two was quoted
-    /// later. Falls back to the regular market price when that price is missing.
+    /// Same rules as [`Price::live_price`](super::price::Price::live_price).
     pub fn live_price(&self) -> Option<f64> {
-        let regular = || self.regular_market_price.as_ref()?.raw;
-        let post = || self.post_market_price.as_ref()?.raw;
-        let pre = || self.pre_market_price.as_ref()?.raw;
-        match &self.market_state {
-            Some(MarketState::Post) => post().or_else(regular),
-            Some(MarketState::Pre) => pre().or_else(regular),
-            Some(MarketState::PostPost | MarketState::PrePre) => {
-                let post = post().map(|price| (self.post_market_time, price));
-                let pre = pre().map(|price| (self.pre_market_time, price));
-                post.into_iter()
-                    .chain(pre)
-                    .max_by_key(|(time, _)| *time)
-                    .map(|(_, price)| price)
-                    .or_else(regular)
-            }
-            _ => regular(),
-        }
+        use super::price::{live_price, raw};
+        live_price(
+            self.market_state.as_ref(),
+            (raw(&self.regular_market_price), self.regular_market_time),
+            (raw(&self.pre_market_price), self.pre_market_time),
+            (raw(&self.post_market_price), self.post_market_time),
+        )
     }
 
     /// Returns the day's trading range as (low, high)
