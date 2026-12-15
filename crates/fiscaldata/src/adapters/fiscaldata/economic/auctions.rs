@@ -151,15 +151,15 @@ fn to_auction(row: &FiscalRow) -> Option<TreasuryAuction> {
         total_accepted: number(row, "total_accepted"),
         bid_to_cover_ratio: number(row, "bid_to_cover_ratio"),
         high_yield: number(row, "high_yield"),
-        high_discnt_rate: number(row, "high_discnt_rate"),
+        high_discount_rate: number(row, "high_discnt_rate"),
         high_investment_rate: number(row, "high_investment_rate"),
         high_price: number(row, "high_price"),
         primary_dealer_accepted: number(row, "primary_dealer_accepted"),
         direct_bidder_accepted: number(row, "direct_bidder_accepted"),
         indirect_bidder_accepted: number(row, "indirect_bidder_accepted"),
-        comp_accepted: number(row, "comp_accepted"),
-        noncomp_accepted: number(row, "noncomp_accepted"),
-        soma_accepted: number(row, "soma_accepted"),
+        competitive_accepted: number(row, "comp_accepted"),
+        noncompetitive_accepted: number(row, "noncomp_accepted"),
+        federal_reserve_accepted: number(row, "soma_accepted"),
     }))
 }
 
@@ -346,12 +346,12 @@ mod tests {
         assert_eq!(auction.maturity_date.to_string(), "2026-10-15");
         assert_eq!(auction.reopening, Some(true));
         assert_eq!(auction.bid_to_cover_ratio, Some(2.85));
-        assert_eq!(auction.high_discnt_rate, Some(3.735));
+        assert_eq!(auction.high_discount_rate, Some(3.735));
         assert_eq!(auction.high_investment_rate, Some(3.803));
         assert_eq!(auction.high_yield, None);
         assert_eq!(auction.interest_rate, None);
         // Columns absent from the response, not merely null.
-        assert_eq!(auction.comp_accepted, None);
+        assert_eq!(auction.competitive_accepted, None);
     }
 
     #[test]

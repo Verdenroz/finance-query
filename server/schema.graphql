@@ -4180,7 +4180,7 @@ type GqlTranscriptParagraphEdge {
 """
 One US Treasury securities auction. Rows exist from announcement onwards,
 so an auction that has not been held yet carries its terms with every
-result field `null`. Bills report `highDiscntRate`/`highInvestmentRate`
+result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse.
 """
 type GqlTreasuryAuction {
@@ -4199,15 +4199,15 @@ type GqlTreasuryAuction {
 	totalAccepted: Float
 	bidToCoverRatio: Float
 	highYield: Float
-	highDiscntRate: Float
+	highDiscountRate: Float
 	highInvestmentRate: Float
 	highPrice: Float
 	primaryDealerAccepted: Float
 	directBidderAccepted: Float
 	indirectBidderAccepted: Float
-	compAccepted: Float
-	noncompAccepted: Float
-	somaAccepted: Float
+	competitiveAccepted: Float
+	noncompetitiveAccepted: Float
+	federalReserveAccepted: Float
 }
 
 type GqlTreasuryAuctionConnection {

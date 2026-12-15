@@ -18,7 +18,7 @@ use super::TreasurySecurityType;
 /// field still `None`.
 ///
 /// Bills and coupon securities report their price differently: a bill prices
-/// off [`high_discnt_rate`](Self::high_discnt_rate) and
+/// off [`high_discount_rate`](Self::high_discount_rate) and
 /// [`high_investment_rate`](Self::high_investment_rate) and leaves
 /// [`high_yield`](Self::high_yield) unset, while notes and bonds do the
 /// reverse.
@@ -55,7 +55,8 @@ pub struct TreasuryAuction {
     pub reopening: Option<bool>,
     /// Auction pricing method (e.g. `"Single-Price"`).
     pub auction_format: Option<String>,
-    /// Coupon rate (%), for coupon-bearing securities.
+    /// Coupon rate in percent points (`4.25` is 4.25%), for coupon-bearing
+    /// securities.
     pub interest_rate: Option<f64>,
     /// Par amount offered (US dollars).
     pub offering_amount: Option<f64>,
@@ -65,11 +66,12 @@ pub struct TreasuryAuction {
     pub total_accepted: Option<f64>,
     /// Total tendered divided by total accepted, the standard demand gauge.
     pub bid_to_cover_ratio: Option<f64>,
-    /// Highest accepted yield (%), for notes and bonds.
+    /// Highest accepted yield in percent points, for notes and bonds.
     pub high_yield: Option<f64>,
-    /// Highest accepted discount rate (%), for bills.
-    pub high_discnt_rate: Option<f64>,
-    /// Coupon-equivalent yield of the high discount rate (%), for bills.
+    /// Highest accepted discount rate in percent points, for bills.
+    pub high_discount_rate: Option<f64>,
+    /// Coupon-equivalent yield of the high discount rate in percent points, for
+    /// bills.
     pub high_investment_rate: Option<f64>,
     /// Price per $100 par at the highest accepted bid.
     pub high_price: Option<f64>,
@@ -80,12 +82,12 @@ pub struct TreasuryAuction {
     /// Par amount awarded to indirect bidders (US dollars).
     pub indirect_bidder_accepted: Option<f64>,
     /// Par amount awarded on competitive bids (US dollars).
-    pub comp_accepted: Option<f64>,
+    pub competitive_accepted: Option<f64>,
     /// Par amount awarded on non-competitive bids (US dollars).
-    pub noncomp_accepted: Option<f64>,
+    pub noncompetitive_accepted: Option<f64>,
     /// Par amount awarded to the Federal Reserve's System Open Market Account
-    /// (US dollars).
-    pub soma_accepted: Option<f64>,
+    /// (SOMA) (US dollars).
+    pub federal_reserve_accepted: Option<f64>,
 }
 
 /// A US Treasury auction that has been scheduled but not yet held.

@@ -561,15 +561,15 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
     "totalAccepted",
     "bidToCoverRatio",
     "highYield",
-    "highDiscntRate",
+    "highDiscountRate",
     "highInvestmentRate",
     "highPrice",
     "primaryDealerAccepted",
     "directBidderAccepted",
     "indirectBidderAccepted",
-    "compAccepted",
-    "noncompAccepted",
-    "somaAccepted",
+    "competitiveAccepted",
+    "noncompetitiveAccepted",
+    "federalReserveAccepted",
 ];
 
 pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[

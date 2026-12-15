@@ -248,7 +248,7 @@ assert = ["[].y10 exists"]
 name = "treasury-auctions"
 shape = false
 path = "/v2/treasury/auctions?from=2025-01-01&to=2025-01-31&count=50"
-sometimes = ["[].highYield", "[].interestRate", "[].highDiscntRate", "[].highInvestmentRate"]
+sometimes = ["[].highYield", "[].interestRate", "[].highDiscountRate", "[].highInvestmentRate"]
 assert = [
   "#len >= 1",
   "[].cusip exists",

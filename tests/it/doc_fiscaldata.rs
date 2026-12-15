@@ -132,7 +132,7 @@ async fn recent_bill_auctions_carry_their_results() {
         .iter()
         .find(|a| a.bid_to_cover_ratio.is_some())
         .expect("at least one of the last 20 bill auctions has settled");
-    assert!(settled.high_discnt_rate.is_some());
+    assert!(settled.high_discount_rate.is_some());
     assert!(settled.total_accepted.is_some_and(|v| v > 0.0));
     assert!(settled.cusip.len() == 9);
 }
