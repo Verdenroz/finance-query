@@ -256,7 +256,8 @@ fn is_dashed_accession(s: &str) -> bool {
 
 /// Resolve a ticker symbol to its SEC CIK number.
 ///
-/// The ticker-to-CIK mapping is fetched once and cached process-wide.
+/// The ticker-to-CIK mapping is cached process-wide. A symbol that misses a
+/// copy older than a day refetches it once before returning `SymbolNotFound`.
 /// Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and
 /// `BRKB` all resolve.
 ///

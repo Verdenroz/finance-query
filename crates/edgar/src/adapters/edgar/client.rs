@@ -17,7 +17,7 @@ use finance_query_base::support::rate_limiter::RateLimiter;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tracing::{debug, info};
 
 /// EFTS ignores `size` and always serves pages of this many hits.
@@ -193,8 +193,9 @@ impl EdgarClient {
 
     /// Resolve a ticker symbol to its SEC CIK number.
     ///
-    /// The ticker-to-CIK mapping is fetched once and cached process-wide.
-    /// Lookups ignore case and share-class separators (`BRK-B`, `BRK.B`, `BRKB`).
+    /// The ticker-to-CIK mapping is cached process-wide and refetched once when
+    /// a symbol misses a copy older than a day. Lookups ignore case and
+    /// share-class separators (`BRK-B`, `BRK.B`, `BRKB`).
     ///
     /// # Example
     ///
@@ -209,32 +210,40 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
-        self.ensure_cik_map_loaded().await?;
-        let cache = self.cik_cache.read().await;
-        cache
+        let cached = self
+            .cik_cache
+            .read()
+            .await
             .as_ref()
-            .and_then(|map| map.get(symbol))
-            .ok_or_else(|| {
-                FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
-            })
+            .map(|map| (map.get(symbol), map.is_stale(), map.loaded_at));
+        let cik = match cached {
+            Some((Some(cik), _, _)) => Some(cik),
+            Some((None, false, _)) => None,
+            Some((None, true, loaded_at)) => self.reload_cik_map(symbol, Some(loaded_at)).await?,
+            None => self.reload_cik_map(symbol, None).await?,
+        };
+        cik.ok_or_else(|| {
+            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
+        })
     }
 
-    /// Ensure the CIK map is loaded (double-checked locking).
-    async fn ensure_cik_map_loaded(&self) -> Result<()> {
-        if self.cik_cache.read().await.is_some() {
-            return Ok(());
-        }
+    /// Refetch the map unless another task replaced the copy `seen` while this
+    /// one waited for the lock, then look `symbol` up in the current copy.
+    async fn reload_cik_map(&self, symbol: &str, seen: Option<SystemTime>) -> Result<Option<u64>> {
         let mut cache = self.cik_cache.write().await;
-        if cache.is_none() {
+        if cache.as_ref().map(|map| map.loaded_at) == seen {
             *cache = Some(self.fetch_cik_map().await?);
         }
-        Ok(())
+        Ok(cache.as_ref().and_then(|map| map.get(symbol)))
     }
 
     async fn fetch_cik_map(&self) -> Result<CikMap> {
         let entries: HashMap<String, CompanyTickerEntry> =
             self.get(urls::COMPANY_TICKERS).await?.json().await?;
-        let map = CikMap::new(entries.into_values().map(|e| (e.ticker, e.cik)));
+        let map = CikMap::new(
+            entries.into_values().map(|e| (e.ticker, e.cik)),
+            SystemTime::now(),
+        );
         info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
         Ok(map)
     }
@@ -550,6 +559,54 @@ mod tests {
             .search("iphone", &FilingSearchFilters::default().limit(0))
             .await;
         assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
+    }
+
+    fn client_with_map(server: &mockito::ServerGuard, age: Duration) -> EdgarClient {
+        let map = CikMap::new([("OLD".to_string(), 1)], SystemTime::now() - age);
+        EdgarClientBuilder::new("test@example.com")
+            .origin(Some(server.url().into()))
+            .build_with_shared_state(
+                Arc::new(RateLimiter::new(10.0)),
+                Arc::new(tokio::sync::RwLock::new(Some(map))),
+            )
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_miss_on_a_day_old_map_refetches_it_once() {
+        let mut server = mockito::Server::new_async().await;
+        let tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_body(r#"{"0":{"cik_str":2,"ticker":"NEW","title":"New Inc"}}"#)
+            .expect(1)
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
+
+        assert_eq!(client.resolve_cik("NEW").await.unwrap(), 2);
+        assert!(matches!(
+            client.resolve_cik("MISSING").await,
+            Err(FinanceError::SymbolNotFound { .. })
+        ));
+        tickers.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_miss_on_a_fresh_map_does_not_refetch() {
+        let mut server = mockito::Server::new_async().await;
+        let tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .expect(0)
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(60));
+
+        assert!(matches!(
+            client.resolve_cik("NEW").await,
+            Err(FinanceError::SymbolNotFound { .. })
+        ));
+        assert_eq!(client.resolve_cik("old").await.unwrap(), 1);
+        tickers.assert_async().await;
     }
 
     #[tokio::test]
