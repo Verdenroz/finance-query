@@ -591,3 +591,57 @@ fn entry_costing_more_than_buying_power_is_rejected() {
     assert!(result.symbols["X"].signals.iter().all(|s| !s.executed));
     assert!(result.symbols["X"].trades.is_empty());
 }
+
+#[test]
+fn equity_point_for_a_signal_bar_excludes_the_next_open_fill() {
+    const CAPITAL: f64 = 10_000.0;
+    const FILL_OPEN: f64 = 110.0;
+    const CLOSES: [f64; 3] = [100.0, 120.0, 120.0];
+    let candles: Vec<Candle> = [
+        (100.0, CLOSES[0]),
+        (FILL_OPEN, CLOSES[1]),
+        (120.0, CLOSES[2]),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, &(open, close))| {
+        Candle::__new(
+            i as i64 * 86400,
+            open,
+            125.0,
+            95.0,
+            close,
+            1_000.0,
+            None,
+            None,
+        )
+    })
+    .collect();
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(CAPITAL)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&[SymbolData::new("X", candles)], |_| TimedLongStrategy {
+            entry_idx: 0,
+            exit_idx: usize::MAX,
+        })
+        .unwrap();
+
+    let quantity = CAPITAL / FILL_OPEN;
+    let curve: Vec<f64> = result
+        .portfolio_equity_curve
+        .iter()
+        .map(|p| p.equity)
+        .collect();
+    assert_eq!(curve[0], CAPITAL);
+    assert!((curve[1] - quantity * CLOSES[1]).abs() < 1e-9, "{curve:?}");
+    assert_eq!(result.symbols["X"].equity_curve[0].equity, CAPITAL);
+    assert!(result.allocation_history[0].positions.is_empty());
+}

@@ -334,29 +334,7 @@ impl PortfolioEngine {
                 }
             }
 
-            // --- Step 2: strategy signals; exits/scales execute, entries queue ---
-            let pending_entries = dispatch_bar_signals(
-                &self.config,
-                &mut states,
-                &active_symbols,
-                &exited_this_bar,
-                timestamp,
-                &mut cash,
-            )?;
-
-            // --- Step 3: Open entry positions (highest strength first) ----------
-            open_pending_entries(
-                &self.config,
-                &helper_engine,
-                &mut states,
-                pending_entries,
-                timestamp,
-                initial_capital,
-                n_symbols,
-                &mut cash,
-            )?;
-
-            // --- Step 4: Record portfolio equity and allocation snapshot --------
+            // --- Record equity at this bar's close, before next-open fills -----
             let portfolio_equity = compute_portfolio_equity(cash, &states, timestamp);
 
             if portfolio_equity > portfolio_peak {
@@ -425,6 +403,28 @@ impl PortfolioEngine {
                 cash,
                 positions: position_values,
             });
+
+            // --- Step 2: strategy signals; exits/scales execute, entries queue ---
+            let pending_entries = dispatch_bar_signals(
+                &self.config,
+                &mut states,
+                &active_symbols,
+                &exited_this_bar,
+                timestamp,
+                &mut cash,
+            )?;
+
+            // --- Step 3: Open entry positions (highest strength first) ----------
+            open_pending_entries(
+                &self.config,
+                &helper_engine,
+                &mut states,
+                pending_entries,
+                timestamp,
+                initial_capital,
+                n_symbols,
+                &mut cash,
+            )?;
         }
 
         // ── Close any remaining open positions at end ──────────────────────────
