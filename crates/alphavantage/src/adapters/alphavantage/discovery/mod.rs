@@ -8,12 +8,14 @@ use crate::adapters::alphavantage::models::{ListingEntryDTO, SymbolMatchDTO};
 use finance_query_base::error::Result;
 use finance_query_base::models::discovery::reference::{ExchangeInfo, SymbolMatch};
 
+/// `SYMBOL_SEARCH` names a region (`"United Kingdom"`), not a listing venue, so
+/// `exchange` stays `None`.
 pub(crate) fn to_symbol_match(dto: SymbolMatchDTO) -> SymbolMatch {
     init!(SymbolMatch {
         symbol: dto.symbol,
         id: None,
         name: Some(dto.name),
-        exchange: Some(dto.region),
+        exchange: None,
         asset_type: Some(dto.asset_type),
         currency: Some(dto.currency),
         // SYMBOL_SEARCH only returns tradable symbols, so a hit is active.
@@ -134,9 +136,63 @@ mod tests {
         let out = to_symbol_match(dto);
         assert_eq!(out.symbol, "TSCO.LON");
         assert_eq!(out.name.as_deref(), Some("Tesco PLC"));
-        assert_eq!(out.exchange.as_deref(), Some("United Kingdom"));
+        assert_eq!(out.exchange, None);
         assert_eq!(out.currency.as_deref(), Some("GBX"));
         assert_eq!(out.active, Some(true));
+    }
+
+    #[tokio::test]
+    async fn search_leaves_the_region_out_of_exchange() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("function".into(), "SYMBOL_SEARCH".into()),
+                mockito::Matcher::UrlEncoded("keywords".into(), "tesco".into()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(
+                r#"{
+                    "bestMatches": [
+                        {
+                            "1. symbol": "TSCO.LON",
+                            "2. name": "Tesco PLC",
+                            "3. type": "Equity",
+                            "4. region": "United Kingdom",
+                            "5. marketOpen": "08:00",
+                            "6. marketClose": "16:30",
+                            "7. timezone": "UTC+01",
+                            "8. currency": "GBX",
+                            "9. matchScore": "0.7273"
+                        },
+                        {
+                            "1. symbol": "TSCDF",
+                            "2. name": "Tesco plc",
+                            "3. type": "Equity",
+                            "4. region": "United States",
+                            "5. marketOpen": "09:30",
+                            "6. marketClose": "16:00",
+                            "7. timezone": "UTC-04",
+                            "8. currency": "USD",
+                            "9. matchScore": "0.7143"
+                        }
+                    ]
+                }"#,
+            )
+            .create_async()
+            .await;
+
+        let hits = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_symbol_search_response("tesco", 10),
+        )
+        .await
+        .unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].symbol, "TSCO.LON");
+        assert_eq!(hits[1].currency.as_deref(), Some("USD"));
+        assert!(hits.iter().all(|h| h.exchange.is_none()));
     }
 
     #[test]
