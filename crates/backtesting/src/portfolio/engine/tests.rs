@@ -668,3 +668,38 @@ fn a_portfolio_position_opened_at_the_ex_date_open_gets_no_dividend() {
     assert_eq!(result.symbols["X"].trades[0].dividend_income, 0.0);
     assert_eq!(result.final_equity, 10_000.0);
 }
+
+#[derive(Clone)]
+struct FirstBarBuyLimit;
+
+impl Strategy for FirstBarBuyLimit {
+    fn name(&self) -> &str {
+        "First Bar Buy Limit"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            Signal::buy_limit(ctx.timestamp(), ctx.close(), 95.0)
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn a_limit_entry_in_a_portfolio_run_is_an_error() {
+    let err = PortfolioEngine::new(PortfolioConfig::default())
+        .run(&[SymbolData::new("X", make_candles(&[100.0; 4]))], |_| {
+            FirstBarBuyLimit
+        })
+        .unwrap_err();
+
+    assert!(
+        matches!(&err, BacktestError::InvalidParameter { param, .. } if param == "order_type"),
+        "{err}"
+    );
+}

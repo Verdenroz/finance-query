@@ -76,6 +76,11 @@ impl PortfolioEngine {
     ///
     /// Entry signals across symbols are ranked by strength (descending); ties
     /// broken alphabetically, giving deterministic results.
+    ///
+    /// # Errors
+    /// Entries fill at the next bar's open only: a long or short signal with a
+    /// limit or stop [`OrderType`](crate::OrderType) stops the run with
+    /// [`BacktestError::InvalidParameter`].
     pub fn run<S, F>(&self, symbol_data: &[SymbolData], factory: F) -> Result<PortfolioResult>
     where
         S: Strategy,

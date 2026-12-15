@@ -2,9 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::error::Result;
+use crate::error::{BacktestError, Result};
 use crate::result::SignalRecord;
-use crate::signal::{Signal, SignalDirection};
+use crate::signal::{OrderType, Signal, SignalDirection};
 use crate::strategy::{Strategy, StrategyContext};
 
 use super::super::config::PortfolioConfig;
@@ -63,6 +63,14 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             continue;
         }
         let signal = outcome?;
+        if signal.is_entry() && signal.order_type != OrderType::Market {
+            return Err(BacktestError::invalid_param(
+                "order_type",
+                format!(
+                    "{sym}: the portfolio engine fills entries at the next open and does not support limit or stop orders"
+                ),
+            ));
+        }
         if signal.strength.value() < config.base.min_signal_strength {
             state.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
