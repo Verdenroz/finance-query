@@ -8,6 +8,7 @@ use finance_query_server::{
     AppState, FeedHub, StreamHub,
     cache::Cache,
     graphql,
+    limits::MAX_WS_MESSAGE,
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
 };
 use futures_util::{SinkExt, StreamExt};
@@ -86,7 +87,7 @@ fn subscribe(id: &str) -> Message {
 #[tokio::test]
 async fn a_message_over_the_size_limit_ends_the_connection() {
     let mut socket = connect(serve(60).await).await;
-    let pad = "x".repeat(64 * 1024);
+    let pad = "x".repeat(MAX_WS_MESSAGE);
     socket
         .send(Message::text(format!(
             r#"{{"type":"ping","payload":{{"pad":"{pad}"}}}}"#

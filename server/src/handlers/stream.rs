@@ -580,8 +580,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_over_the_size_limit_ends_the_connection() {
-        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
-        let mut socket = test_support::connect(router, "/v2/stream").await;
+        let mut socket = stream_socket().await;
         let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
         assert_eq!(reply, None);
     }
