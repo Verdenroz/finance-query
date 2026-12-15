@@ -153,7 +153,7 @@ Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `section` | `Option<String>` | Section key/name (e.g. `"risk_factors"`, `"mdna"`) |
+| `section` | `Option<String>` | Section key: `"risk_factors"` and `"mdna"` for 10-K Items 1A and 7, `item_<n>` for other 10-K items and `item_<n>_<nn>` for 8-K items from EDGAR, Massive's own names otherwise |
 | `content` | `Option<String>` | Section text content |
 
 <!-- /soothfast:bind -->

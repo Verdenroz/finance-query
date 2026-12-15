@@ -125,7 +125,7 @@ async fn edgar_services_shape_scoped_sec_responses_and_map_errors() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|s| s["section"] == "item_1a")
+                .find(|s| s["section"] == "risk_factors")
                 .unwrap();
             assert!(
                 risk["content"]

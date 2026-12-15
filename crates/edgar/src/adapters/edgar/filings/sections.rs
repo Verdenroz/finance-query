@@ -105,6 +105,15 @@ fn last_occurrence_per_label(matches: Vec<(String, usize)>) -> Vec<(String, usiz
     out
 }
 
+/// Neutral names for the items other providers also key by name; the rest stay `item_*`.
+fn section_key(label: &str) -> String {
+    match label {
+        "1A" => "risk_factors".to_string(),
+        "7" => "mdna".to_string(),
+        _ => format!("item_{}", label.to_lowercase().replace('.', "_")),
+    }
+}
+
 fn slice_sections(text: &str, heading: &Regex) -> Vec<FilingSection> {
     let matches = last_occurrence_per_label(heading_matches(text, heading));
     matches
@@ -118,7 +127,7 @@ fn slice_sections(text: &str, heading: &Regex) -> Vec<FilingSection> {
             let content_end = matches.get(i + 1).map(|(_, s)| *s).unwrap_or(text.len());
             let content = text[heading_end..content_end].trim();
             init!(FilingSection {
-                section: Some(format!("item_{}", label.to_lowercase().replace('.', "_"))),
+                section: Some(section_key(label)),
                 content: (!content.is_empty()).then(|| content.to_string()),
             })
         })
@@ -242,7 +251,7 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
 
     let risk_section = slice_sections(&text, &TEN_K_ITEM)
         .into_iter()
-        .find(|s| s.section.as_deref() == Some("item_1a"));
+        .find(|s| s.section.as_deref() == Some("risk_factors"));
 
     Ok(match risk_section.and_then(|s| s.content) {
         Some(content) => split_risk_factors(&content, filing.filing_date),
@@ -320,12 +329,25 @@ mod tests {
         let sections = slice_sections(text, &TEN_K_ITEM);
         let risk = sections
             .iter()
-            .find(|s| s.section.as_deref() == Some("item_1a"))
+            .find(|s| s.section.as_deref() == Some("risk_factors"))
             .unwrap();
         assert_eq!(
             risk.content.as_deref(),
             Some("Our business faces many risks.")
         );
+    }
+
+    #[test]
+    fn ten_k_items_use_neutral_names_where_one_exists() {
+        let text = "Item 1. Business\nWe make phones.\n\
+                     Item 1A. Risk Factors\nCompetition.\n\
+                     Item 7. Management's Discussion and Analysis\nRevenue grew.\n\
+                     Item 7A. Market Risk\nRates.\n";
+        let keys: Vec<_> = slice_sections(text, &TEN_K_ITEM)
+            .into_iter()
+            .filter_map(|s| s.section)
+            .collect();
+        assert_eq!(keys, ["item_1", "risk_factors", "mdna", "item_7a"]);
     }
 
     #[test]
