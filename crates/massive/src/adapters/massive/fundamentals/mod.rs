@@ -4,9 +4,9 @@ use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::error::Result;
 use finance_query_base::models::fundamentals::FinancialStatement;
-use finance_query_base::providers::build_financial_statement;
+use finance_query_base::providers::{Operation, build_financial_statement};
 use finance_query_base::{Frequency, Provider, StatementType};
 
 use super::build_client;
@@ -367,12 +367,7 @@ pub async fn fetch_financials_response(
     let timeframe = match frequency {
         Frequency::Annual => "annual",
         Frequency::Quarterly => "quarterly",
-        _ => {
-            return Err(FinanceError::invalid_parameter(
-                "frequency",
-                format!("{frequency:?} is not supported by Massive"),
-            ));
-        }
+        _ => return Err(Operation::Financials.not_supported(Provider::Massive)),
     };
     let params = [("timeframe", timeframe), ("limit", "100")];
 
@@ -395,12 +390,7 @@ pub async fn fetch_financials_response(
                 .results
                 .unwrap_or_default(),
         ),
-        _ => {
-            return Err(FinanceError::invalid_parameter(
-                "stmt_type",
-                format!("{stmt_type:?} is not supported by Massive"),
-            ));
-        }
+        _ => return Err(Operation::Financials.not_supported(Provider::Massive)),
     };
 
     Ok(build_financial_statement(
