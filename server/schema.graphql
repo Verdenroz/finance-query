@@ -1080,7 +1080,7 @@ A supported stock exchange with its symbol suffix and data provider.
 type GqlExchange {
 	country: String!
 	market: String!
-	suffix: String!
+	suffix: String
 	delay: String!
 	dataProvider: String!
 }

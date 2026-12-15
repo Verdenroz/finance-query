@@ -54,7 +54,9 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
 
         let country = cells[0].text().trim().to_string();
         let market = cells[1].text().trim().to_string();
-        let suffix = cells[2].text().trim().to_string();
+        let suffix = Some(cells[2].text().trim())
+            .filter(|s| !s.is_empty() && *s != "N/A")
+            .map(str::to_string);
         let delay = cells[3].text().trim().to_string();
         let data_provider = cells[4].text().trim().to_string();
 
@@ -88,6 +90,7 @@ mod tests {
             <html><body>
             <table>
               <tr><th>Country</th><th>Market</th><th>Suffix</th><th>Delay</th><th>Provider</th></tr>
+              <tr><td>United States of America</td><td>Blue Ocean ATS (BOATS)</td><td>N/A</td><td>Real-time</td><td>ICE Data Services</td></tr>
               <tr><td>United States of America</td><td>NASDAQ</td><td></td><td>Real-time</td><td>Nasdaq</td></tr>
               <tr><td>Japan</td><td>Tokyo Stock Exchange</td><td>.T</td><td>20 min</td><td>Tokyo</td></tr>
             </table>
@@ -95,9 +98,11 @@ mod tests {
         "#;
 
         let exchanges = parse_exchanges_html(html).unwrap();
-        assert_eq!(exchanges.len(), 2);
+        assert_eq!(exchanges.len(), 3);
         assert_eq!(exchanges[0].country, "United States of America");
-        assert_eq!(exchanges[1].suffix, ".T");
+        assert_eq!(exchanges[0].suffix, None);
+        assert_eq!(exchanges[1].suffix, None);
+        assert_eq!(exchanges[2].suffix.as_deref(), Some(".T"));
     }
 
     #[test]
@@ -123,7 +128,7 @@ mod tests {
 
         let has_tokyo = exchanges
             .iter()
-            .any(|e| e.market.contains("Tokyo") && e.suffix == ".T");
+            .any(|e| e.market.contains("Tokyo") && e.suffix.as_deref() == Some(".T"));
         assert!(has_tokyo, "Should have Tokyo Stock Exchange with .T suffix");
     }
 }
