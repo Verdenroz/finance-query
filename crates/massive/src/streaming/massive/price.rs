@@ -15,16 +15,22 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
-use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
+use super::{
+    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, run_massive_session,
+};
 
 /// Real-time price source backed by one Massive cluster.
 pub struct MassivePriceSource {
     class: AssetClass,
+    key: BuilderKey,
 }
 
 impl MassivePriceSource {
     pub fn new(class: AssetClass) -> Self {
-        Self { class }
+        Self {
+            class,
+            key: BuilderKey::capture(),
+        }
     }
 }
 
@@ -41,16 +47,17 @@ impl StreamSource<PriceUpdate> for MassivePriceSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
-        run_massive_session(
-            self.class,
-            self.class.price_channels(),
-            subscriptions,
-            broadcast_tx,
-            command_rx,
-            ready,
-            PriceMerger::new(self.class),
-        )
-        .await
+        self.key
+            .scope(run_massive_session(
+                self.class,
+                self.class.price_channels(),
+                subscriptions,
+                broadcast_tx,
+                command_rx,
+                ready,
+                PriceMerger::new(self.class),
+            ))
+            .await
     }
 }
 

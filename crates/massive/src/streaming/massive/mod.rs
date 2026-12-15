@@ -25,6 +25,7 @@ use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStr
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 
+use finance_query_base::support::keys::{KeyMap, ScopedKey, scope, scoped_key};
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, apply_command};
 
 pub use book_stream::{DepthStream, DepthStreamBuilder};
@@ -36,6 +37,22 @@ pub use finance_query_base::AssetClass;
 pub(crate) use options::MassiveOptionsSource;
 pub use price::MassivePriceSource;
 pub(crate) use trades::MassiveTradeSource;
+
+/// The `Providers` key a stream was built under. Sessions run on a spawned
+/// task outside that scope, so a source carries the key into each one.
+#[derive(Clone, Default)]
+pub(crate) struct BuilderKey(Option<ScopedKey>);
+
+impl BuilderKey {
+    pub(crate) fn capture() -> Self {
+        Self(scoped_key("massive"))
+    }
+
+    pub(crate) async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
+        let keys: KeyMap = self.0.iter().map(|k| ("massive", k.clone())).collect();
+        scope(Arc::new(keys), f).await
+    }
+}
 
 /// Massive's per-class wire vocabulary for the shared [`AssetClass`].
 pub(crate) trait AssetClassExt: Copy {
@@ -355,6 +372,22 @@ mod tests {
             HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
         prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[tokio::test]
+    async fn a_stream_built_under_providers_keeps_their_key() {
+        let keys: KeyMap = HashMap::from([(
+            "massive",
+            ScopedKey::new("builder-key".to_string(), std::time::Duration::from_secs(5)),
+        )]);
+        let key = scope(Arc::new(keys), async { BuilderKey::capture() }).await;
+        let resolved = tokio::spawn(async move {
+            key.scope(async { crate::adapters::massive::api_key() })
+                .await
+        })
+        .await
+        .unwrap();
+        assert_eq!(resolved.unwrap(), "builder-key");
     }
 
     #[tokio::test]

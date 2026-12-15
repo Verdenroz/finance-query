@@ -98,7 +98,7 @@ impl DepthStreamBuilder {
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);
         Ok(DepthStream {
             inner: SourceStream::start(
-                Arc::new(MassiveBookSource),
+                Arc::new(MassiveBookSource::new()),
                 self.pairs,
                 reconnect,
                 CHANNEL_CAPACITY,

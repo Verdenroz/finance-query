@@ -2,11 +2,11 @@
 // source: docs/library/providers/massive.md
 #![allow(unused)]
 
-// line 27: compile-only (no_run)
+// line 29: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_27() {
+fn doc_block_line_29() {
     use finance_query::format::Raw;
     use finance_query::{Capability, Fetch, Provider, Providers};
 
@@ -24,11 +24,11 @@ fn doc_block_line_27() {
     }
 }
 
-// line 94: compile-only (no_run)
+// line 96: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_94() {
+fn doc_block_line_96() {
     use finance_query::{
         Capability, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider, Providers,
         StockBarsRequest, StockListingRequest,

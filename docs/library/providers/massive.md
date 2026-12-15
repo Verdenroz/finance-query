@@ -22,6 +22,8 @@ export MASSIVE_API_KEY="your-massive-api-key"
 
 No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
 
+A stream reads the key set with `.api_key(Provider::Massive, key)` when it is built inside `providers.scope(...)`, for example `providers.scope(TradeStream::subscribe(["AAPL"]))`; otherwise it uses the process-wide key.
+
 ## Usage
 
 ```rust no_run feature=massive

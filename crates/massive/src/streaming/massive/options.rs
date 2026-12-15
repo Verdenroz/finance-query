@@ -21,7 +21,8 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 use finance_query_base::support::streaming::update::OptionType;
 
 use super::{
-    AssetClass, AssetClassExt, SessionHandler, covers, prune_symbols, run_massive_session,
+    AssetClass, AssetClassExt, BuilderKey, SessionHandler, covers, prune_symbols,
+    run_massive_session,
 };
 
 /// Concurrent chain snapshots per refresh tick. Massive's own rate limiter
@@ -81,11 +82,15 @@ fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
 /// Live options-chain source backed by Massive's options cluster.
 pub(crate) struct MassiveOptionsSource {
     greeks_refresh: Option<Duration>,
+    key: BuilderKey,
 }
 
 impl MassiveOptionsSource {
     pub(crate) fn new(greeks_refresh: Option<Duration>) -> Self {
-        Self { greeks_refresh }
+        Self {
+            greeks_refresh,
+            key: BuilderKey::capture(),
+        }
     }
 }
 
@@ -104,24 +109,28 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
     ) -> Result<()> {
         let merger = SharedMerger::default();
         let refresh = self.greeks_refresh.map(|interval| {
-            tokio::spawn(refresh_snapshots(
+            let key = self.key.clone();
+            let refresh = refresh_snapshots(
                 interval,
                 Arc::clone(subscriptions),
                 broadcast_tx.clone(),
                 Arc::clone(&merger),
-            ))
+            );
+            tokio::spawn(async move { key.scope(refresh).await })
         });
 
-        let result = run_massive_session(
-            AssetClass::Options,
-            AssetClass::Options.price_channels(),
-            subscriptions,
-            broadcast_tx,
-            command_rx,
-            ready,
-            Arc::clone(&merger),
-        )
-        .await;
+        let result = self
+            .key
+            .scope(run_massive_session(
+                AssetClass::Options,
+                AssetClass::Options.price_channels(),
+                subscriptions,
+                broadcast_tx,
+                command_rx,
+                ready,
+                Arc::clone(&merger),
+            ))
+            .await;
 
         if let Some(handle) = refresh {
             handle.abort();

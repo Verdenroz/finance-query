@@ -121,8 +121,12 @@ pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()>
     set_singleton(api_key, options.request_timeout())
 }
 
-/// Internal: read the configured API key. Used by the websocket module.
+/// Internal: read the configured API key, preferring one scoped to a
+/// `Providers` instance. Used by the websocket module.
 pub(crate) fn api_key() -> Result<String> {
+    if let Some(scoped) = finance_query_base::support::keys::scoped_key("massive") {
+        return Ok(scoped.api_key);
+    }
     if PG_SINGLETON.get().is_none() {
         let _ = build_client()?;
     }
