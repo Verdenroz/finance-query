@@ -90,7 +90,7 @@ massive = ["finance-query-types/massive"]
 # Enable Financial Modeling Prep (FMP) financial data API
 fmp = ["finance-query-types/fmp"]
 # Enable standalone risk analytics: VaR, Sharpe/Sortino/Calmar ratios, beta, drawdown
-risk = ["indicators"]
+risk = []
 # Enable translation of human-readable response fields: built-in dictionary
 # for finite finance terms + pluggable ML backend (pure Rust, no heavy deps)
 translation = []
