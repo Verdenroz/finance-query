@@ -212,50 +212,50 @@ components:
         - $ref: "#/components/schemas/PriceUpdate"
         - $ref: "#/components/schemas/AlertEvent"
     PriceUpdate:
-      description: Real-time price update from Yahoo Finance WebSocket.
+      description: Real-time price update from a price stream.
       type: object
       properties:
         ask:
-          description: Ask price.
+          description: "Ask price, absent when not provided."
           type: number
           format: double
         askSize:
-          description: Ask size.
+          description: "Ask size, absent when not provided."
           type: number
           format: double
         bid:
-          description: Bid price.
+          description: "Bid price, absent when not provided."
           type: number
           format: double
         bidSize:
-          description: Bid size.
+          description: "Bid size, absent when not provided."
           type: number
           format: double
         change:
-          description: Price change from the previous close.
+          description: "Price change from the previous close, absent when not provided."
           type: number
           format: double
         changePercent:
-          description: Percent change from the previous close.
+          description: "Percent change from the previous close, absent when not provided."
           type: number
           format: double
         circulatingSupply:
-          description: "Circulating supply, meaningful on crypto ticks."
+          description: "Circulating supply, absent when not provided."
           type: number
           format: double
         currency:
           description: "Currency code (e.g., \"USD\"), absent when not provided."
           type: string
         dayHigh:
-          description: "Day's high price."
+          description: "Day's high price, absent when not provided."
           type: number
           format: double
         dayLow:
-          description: "Day's low price."
+          description: "Day's low price, absent when not provided."
           type: number
           format: double
         dayVolume:
-          description: "Day's trading volume."
+          description: "Day's trading volume, absent when not provided."
           type: number
           format: double
         exchange:
@@ -269,32 +269,32 @@ components:
           description: "Venue of the last crypto trade, absent when not provided."
           type: string
         lastSize:
-          description: Size of the last trade.
+          description: "Size of the last trade, absent when not provided."
           type: number
           format: double
         marketCap:
-          description: "Market capitalization, meaningful on crypto ticks."
+          description: "Market capitalization, absent when not provided."
           type: number
           format: double
         marketHours:
-          description: Trading session the update belongs to.
+          description: "Trading session the update belongs to, absent when the feed does not say."
           $ref: "#/components/schemas/MarketHoursType"
         miniOption:
-          description: Whether the option is a mini contract.
+          description: "Whether the option is a mini contract, present only on option ticks."
           type: boolean
         openInterest:
           description: "Option open interest. A zero on the wire is `Some(0.0)` on an option tick and `None` on any other."
           type: number
           format: double
         openPrice:
-          description: Opening price.
+          description: "Opening price, absent when not provided."
           type: number
           format: double
         optionType:
-          description: "Call or put, meaningful on option ticks."
+          description: "Call or put, present only on option ticks."
           $ref: "#/components/schemas/OptionType"
         previousClose:
-          description: Previous close price.
+          description: "Previous close price, absent when not provided."
           type: number
           format: double
         price:
@@ -302,7 +302,7 @@ components:
           type: number
           format: double
         priceHint:
-          description: Decimal places Yahoo quotes the price to.
+          description: "Decimal places the price is quoted to, absent when not provided."
           type: integer
           format: int32
           minimum: 0
@@ -312,7 +312,7 @@ components:
         shortName:
           description: "Short name or description, absent when not provided."
           type: string
-        strikePrice:
+        strike:
           description: "Option strike price, absent when not provided."
           type: number
           format: double
@@ -326,38 +326,18 @@ components:
         underlyingSymbol:
           description: "Underlying symbol of an option or derivative, absent when not provided."
           type: string
-        vol24hr:
-          description: "24-hour volume, meaningful on crypto ticks."
+        volume24h:
+          description: "24-hour volume. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other."
           type: number
           format: double
-        volAllCurrencies:
-          description: "Volume across all currencies, meaningful on crypto ticks."
+        volumeAllCurrencies:
+          description: "Volume across all currencies. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other."
           type: number
           format: double
       required:
         - symbol
         - price
         - quoteType
-        - marketHours
-        - changePercent
-        - dayVolume
-        - dayHigh
-        - dayLow
-        - change
-        - openPrice
-        - previousClose
-        - optionType
-        - miniOption
-        - lastSize
-        - bid
-        - bidSize
-        - ask
-        - askSize
-        - priceHint
-        - vol24hr
-        - volAllCurrencies
-        - circulatingSupply
-        - marketCap
     QuoteType:
       description: The kind of instrument a quote describes.
       type: string
