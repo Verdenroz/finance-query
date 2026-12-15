@@ -264,7 +264,7 @@ fn newest_auctions<'a>(
     limit: usize,
 ) -> Vec<TreasuryAuction> {
     let mut auctions: Vec<TreasuryAuction> = rows.filter_map(to_auction).collect();
-    auctions.sort_by(|a, b| b.auction_date.cmp(&a.auction_date));
+    auctions.sort_by_key(|a| std::cmp::Reverse(a.auction_date));
     auctions.truncate(limit);
     auctions
 }
