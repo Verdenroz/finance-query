@@ -49,7 +49,7 @@ use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
 use finance_query_server::limits::{self, MAX_BATCH};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
 use finance_query_server::rate_limit::{ClientQuota, charge_command};
-use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics};
+use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics, stream_symbol};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -86,6 +86,11 @@ fn error_msg(e: impl Display) -> Message {
     )
 }
 
+/// `symbols` in the form the hub counts them under, blanks dropped.
+fn normalized<'a>(symbols: impl Iterator<Item = &'a String>) -> impl Iterator<Item = String> {
+    symbols.filter_map(|s| stream_symbol(s)).map(str::to_string)
+}
+
 /// Per-connection state shared by this client's send and receive tasks.
 ///
 /// The locks are `std`, not `tokio`: no guard is ever held across an `await`,
@@ -102,7 +107,7 @@ struct ClientState {
 impl ClientState {
     fn new(symbols: &[String], rules: Option<Vec<AlertRule>>) -> Self {
         Self {
-            subscriptions: RwLock::new(symbols.iter().cloned().collect()),
+            subscriptions: RwLock::new(normalized(symbols.iter()).collect()),
             has_rules: AtomicBool::new(rules.is_some()),
             evaluator: Mutex::new(rules.map(AlertEvaluator::new)),
         }
@@ -138,7 +143,9 @@ impl ClientState {
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        let mut fresh: Vec<String> = symbols.into_iter().filter(|s| !subs.contains(s)).collect();
+        let mut fresh: Vec<String> = normalized(symbols.iter())
+            .filter(|s| !subs.contains(s))
+            .collect();
         fresh.sort();
         fresh.dedup();
         if subs.len() + fresh.len() > MAX_BATCH {
@@ -154,7 +161,9 @@ impl ClientState {
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        symbols.into_iter().filter(|s| subs.remove(s)).collect()
+        normalized(symbols.iter())
+            .filter(|s| subs.remove(s))
+            .collect()
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
@@ -553,6 +562,20 @@ mod tests {
 
         assert!(evaluator.evaluate(&below).is_empty());
         assert_eq!(evaluator.evaluate(&above).len(), 1);
+    }
+
+    #[test]
+    fn padded_and_plain_symbols_are_one_subscription() {
+        let client = ClientState::new(&[" X".to_string()], None);
+        assert!(
+            client
+                .add(vec!["X".to_string(), "X ".to_string()])
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(client.snapshot(), ["X"]);
+        assert_eq!(client.remove(vec![" X ".to_string()]), ["X"]);
+        assert!(client.snapshot().is_empty());
     }
 
     #[test]
