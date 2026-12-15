@@ -146,11 +146,13 @@ pub(crate) fn drawdown_series(returns: &[f64]) -> Vec<f64> {
 
 /// Cumulative equity starting at 1.0, one longer than `returns`.
 fn equity_curve(returns: &[f64]) -> Vec<f64> {
-    let path = returns.iter().scan(1.0_f64, |equity, r| {
+    let mut curve = Vec::with_capacity(returns.len() + 1);
+    curve.push(1.0_f64);
+    curve.extend(returns.iter().scan(1.0_f64, |equity, r| {
         *equity *= 1.0 + r;
         Some(*equity)
-    });
-    std::iter::once(1.0).chain(path).collect()
+    }));
+    curve
 }
 
 #[cfg(test)]
