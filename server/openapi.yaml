@@ -8467,7 +8467,7 @@ components:
           format: double
         donchianChannels:
           $ref: "#/components/schemas/GqlDonchianChannelsData"
-        elderRayIndex:
+        elderRay:
           $ref: "#/components/schemas/GqlElderRayData"
         ema10:
           type: number

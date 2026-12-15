@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Validate indicator parameters, align indicator and screener names (#1077)
+- Explicit translation, calendar end date (#1078)
 - Private stock requests, page metadata, provider id rules (#1081)
 - Backtest exit-rate validation and ref naming (#1076)
 - Align backtesting keys, wire format and validation (#1060)
@@ -307,6 +309,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ```
 ADDED    finance_query::AcquiredDisposed
 ADDED    finance_query::AroonData::to_dataframe
+ADDED    finance_query::BatchCalendarResponse
 ADDED    finance_query::BatchQuotesAs
 ADDED    finance_query::BenchmarkPerformance
 ADDED    finance_query::BenchmarkPerformance::to_dataframe
@@ -522,6 +525,7 @@ ADDED    finance_query::ScreenerFilter::all
 ADDED    finance_query::ScreenerFilter::and
 ADDED    finance_query::ScreenerFilter::any
 ADDED    finance_query::ScreenerFilter::or
+ADDED    finance_query::ScreenerOperator
 ADDED    finance_query::ScreenerOptions
 ADDED    finance_query::ScreenerQuery::page_after
 ADDED    finance_query::ScreenerQuote::to_dataframe
@@ -977,9 +981,12 @@ ADDED    finance_query::streaming::update::PriceUpdate::to_dataframe
 ADDED    finance_query::ticker::core::Ticker::nearest_expiration
 ADDED    finance_query::ticker::core::Ticker::new
 ADDED    finance_query::ticker::core::Ticker::options
+ADDED    finance_query::ticker::core::TickerBuilder::translate_to
 ADDED    finance_query::tickers::core::Tickers::new
 ADDED    finance_query::tickers::core::Tickers::quotes
 ADDED    finance_query::tickers::core::Tickers::quotes_as
+ADDED    finance_query::tickers::core::TickersBuilder::translate_to
+ADDED    finance_query::tickers::core::corporate::BatchCalendarResponse
 ADDED    finance_query::tickers::core::quotes::BatchQuotesAs
 ADDED    finance_query::tickers::symbol_error::SymbolError
 ADDED    finance_query::tickers::symbol_map::SymbolMap
@@ -1700,8 +1707,10 @@ CHANGED  finance_query::SymbolDetails (signature)
 CHANGED  finance_query::SymbolMatch (signature)
 CHANGED  finance_query::SymbolSentiment (signature)
 CHANGED  finance_query::Ticker (body)
+CHANGED  finance_query::TickerBuilder (body)
 CHANGED  finance_query::TickerChange (signature)
 CHANGED  finance_query::Tickers (body)
+CHANGED  finance_query::TickersBuilder (body)
 CHANGED  finance_query::TreasuryAuction (signature)
 CHANGED  finance_query::TreasuryAuctionQuery (signature)
 CHANGED  finance_query::UpcomingAuction (signature)
@@ -2067,6 +2076,8 @@ CHANGED  finance_query::indicators::accumulation_distribution (body)
 CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
 CHANGED  finance_query::indicators::adx (body)
 CHANGED  finance_query::indicators::adx::adx (body)
+CHANGED  finance_query::indicators::alma (body)
+CHANGED  finance_query::indicators::alma::alma (body)
 CHANGED  finance_query::indicators::aroon (body)
 CHANGED  finance_query::indicators::aroon::AroonResult (signature)
 CHANGED  finance_query::indicators::aroon::aroon (body)
@@ -2086,6 +2097,10 @@ CHANGED  finance_query::indicators::cmf (body)
 CHANGED  finance_query::indicators::cmf::cmf (body)
 CHANGED  finance_query::indicators::cmo (body)
 CHANGED  finance_query::indicators::cmo::cmo (body)
+CHANGED  finance_query::indicators::coppock_curve (body)
+CHANGED  finance_query::indicators::coppock_curve::coppock_curve (body)
+CHANGED  finance_query::indicators::dema (body)
+CHANGED  finance_query::indicators::dema::dema (body)
 CHANGED  finance_query::indicators::donchian_channels (body)
 CHANGED  finance_query::indicators::donchian_channels::donchian_channels (body)
 CHANGED  finance_query::indicators::elder_ray (body)
@@ -2105,24 +2120,34 @@ CHANGED  finance_query::indicators::keltner_channels::keltner_channels (body)
 CHANGED  finance_query::indicators::macd (signature)
 CHANGED  finance_query::indicators::macd::MacdResult (signature)
 CHANGED  finance_query::indicators::macd::macd (signature)
+CHANGED  finance_query::indicators::mcginley_dynamic (body)
+CHANGED  finance_query::indicators::mcginley_dynamic::mcginley_dynamic (body)
 CHANGED  finance_query::indicators::mfi (body)
 CHANGED  finance_query::indicators::mfi::mfi (body)
+CHANGED  finance_query::indicators::momentum (body)
+CHANGED  finance_query::indicators::momentum::momentum (body)
 CHANGED  finance_query::indicators::obv (body)
 CHANGED  finance_query::indicators::obv::obv (body)
 CHANGED  finance_query::indicators::parabolic_sar (signature)
 CHANGED  finance_query::indicators::parabolic_sar::parabolic_sar (signature)
 CHANGED  finance_query::indicators::patterns::CandlePattern (body)
+CHANGED  finance_query::indicators::roc (body)
+CHANGED  finance_query::indicators::roc::roc (body)
 CHANGED  finance_query::indicators::sma (signature)
 CHANGED  finance_query::indicators::sma::sma (signature)
 CHANGED  finance_query::indicators::stochastic (body)
 CHANGED  finance_query::indicators::stochastic::StochasticResult (body)
 CHANGED  finance_query::indicators::stochastic::stochastic (body)
+CHANGED  finance_query::indicators::stochastic_rsi (body)
+CHANGED  finance_query::indicators::stochastic_rsi::stochastic_rsi (body)
 CHANGED  finance_query::indicators::summary::AroonData (signature)
 CHANGED  finance_query::indicators::summary::IndicatorsSummary (signature)
 CHANGED  finance_query::indicators::summary::MacdData (signature)
 CHANGED  finance_query::indicators::summary::StochasticData (body)
 CHANGED  finance_query::indicators::supertrend (signature)
 CHANGED  finance_query::indicators::supertrend::supertrend (signature)
+CHANGED  finance_query::indicators::tema (body)
+CHANGED  finance_query::indicators::tema::tema (body)
 CHANGED  finance_query::indicators::true_range (body)
 CHANGED  finance_query::indicators::true_range::true_range (body)
 CHANGED  finance_query::indicators::vwap (body)
@@ -2131,6 +2156,8 @@ CHANGED  finance_query::indicators::vwma (body)
 CHANGED  finance_query::indicators::vwma::vwma (body)
 CHANGED  finance_query::indicators::williams_r (body)
 CHANGED  finance_query::indicators::williams_r::williams_r (body)
+CHANGED  finance_query::indicators::wma (body)
+CHANGED  finance_query::indicators::wma::wma (body)
 CHANGED  finance_query::indicators::zigzag (signature)
 CHANGED  finance_query::indicators::zigzag::zigzag (signature)
 CHANGED  finance_query::openfigi::SecurityIdKind (body)
@@ -2201,6 +2228,7 @@ CHANGED  finance_query::streaming::trades::TradeTick (signature)
 CHANGED  finance_query::ticker::core::Ticker (body)
 CHANGED  finance_query::ticker::core::Ticker::client_handle (signature)
 CHANGED  finance_query::ticker::core::Ticker::recommendations (body)
+CHANGED  finance_query::ticker::core::TickerBuilder (body)
 CHANGED  finance_query::ticker::core::TickerBuilder::build (body)
 CHANGED  finance_query::tickers::core::BatchCapitalGainsResponse (signature)
 CHANGED  finance_query::tickers::core::BatchChartsResponse (signature)
@@ -2216,6 +2244,7 @@ CHANGED  finance_query::tickers::core::BatchSplitsResponse (signature)
 CHANGED  finance_query::tickers::core::Tickers (body)
 CHANGED  finance_query::tickers::core::Tickers::charts (body)
 CHANGED  finance_query::tickers::core::Tickers::client_handle (signature)
+CHANGED  finance_query::tickers::core::TickersBuilder (body)
 CHANGED  finance_query::translation::translate_texts (body)
 ```
 

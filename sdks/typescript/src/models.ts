@@ -855,7 +855,7 @@ export interface GqlIndicatorsSummary {
   coppockCurve?: number;
   dema20?: number;
   donchianChannels?: GqlDonchianChannelsData;
-  elderRayIndex?: GqlElderRayData;
+  elderRay?: GqlElderRayData;
   ema10?: number;
   ema100?: number;
   ema20?: number;

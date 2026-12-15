@@ -1,6 +1,6 @@
 //! Volume Weighted Moving Average (VWMA) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Volume Weighted Moving Average (VWMA).
 ///
@@ -26,11 +26,7 @@ use super::{IndicatorError, Result};
 /// let result = vwma(&prices, &volumes, 2).unwrap();
 /// ```
 pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() != volumes.len() {
         return Err(IndicatorError::LengthMismatch);
     }

@@ -1,17 +1,13 @@
 //! Relative Strength Index (RSI) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Internal RSI returning only valid values as plain `f64` (no `Option` wrapping, no padding).
 /// Length = `data.len() - period`. Index `k` corresponds to original index `k + period`.
 ///
 /// Inlines Wilder's smoothing of gains/losses to eliminate 4 intermediate `Vec` allocations.
 pub(crate) fn rsi_raw(data: &[f64], period: usize) -> Result<Vec<f64>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() <= period {
         return Err(IndicatorError::InsufficientData {
             need: period + 1,
