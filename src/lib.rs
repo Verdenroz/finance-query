@@ -315,7 +315,7 @@ pub use domains::Market;
 pub use domains::MarketCalendar;
 
 pub use tickers::{
-    BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
+    BatchCalendarResponse, BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
     SymbolError, SymbolMap, Tickers, TickersBuilder,

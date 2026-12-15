@@ -68,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Builder methods:
 
 - `.region(Region)`: Set region (also sets lang and region_code)
-- `.lang(String)`: Set language code (e.g., "en-US", "de-DE", "zh-TW")
+- `.lang(String)`: Set the language code sent to the provider (e.g., "en-US", "de-DE", "zh-TW"); never translates text
 - `.region_code(String)`: Set region code (e.g., "US", "JP")
 - `.timeout(Duration)`: Set HTTP request timeout
 - `.proxy(String)`: Set proxy URL
@@ -76,6 +76,7 @@ Builder methods:
 - `.cache(Duration)`: Set how long a cached response is reused (default: 60 seconds)
 - `.cache_forever()`: Cache for the handle's lifetime
 - `.no_cache()`: Disable caching, so every call fetches fresh data
+- `.translate_to(Lang)`: Translate quote and news text fields into `Lang` (`translation` feature; see [Translations](translation.md))
 
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.
@@ -1166,10 +1167,12 @@ Puts:
 
 ## Event calendar
 
-`calendar(range)` aggregates this symbol's upcoming events into one list sorted
+`calendar(until)` aggregates this symbol's upcoming events into one list sorted
 ascending by timestamp: earnings (with analyst estimates), ex-dividend and
 dividend-payment dates, and standard monthly options expirations. Events are
-limited to the forward window `[now, now + range]`. When an `ECONOMIC` provider
+limited to a UTC window from the start of the current UTC day through the end
+of `until`. The day before the current UTC day is read as today, and an earlier
+date returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
 serves release dates (FRED with the `fred` feature, or your own adapter),
 market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
 symbol.
@@ -1177,10 +1180,11 @@ symbol.
 ```rust capture-output
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use finance_query::{EventKind, Ticker, TimeRange};
+    use finance_query::{EventKind, Ticker};
 
     let ticker = Ticker::new("AAPL").await?;
-    let events = ticker.calendar(TimeRange::ThreeMonths).await?;
+    let until = chrono::Utc::now().date_naive() + chrono::Days::new(90);
+    let events = ticker.calendar(until).await?;
 
     for event in &events {
         let symbol = event.symbol.as_deref().unwrap_or("market");
