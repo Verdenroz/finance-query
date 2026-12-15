@@ -13,7 +13,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
-use finance_query_base::support::streaming::update::{MarketHoursType, PriceUpdate, QuoteType};
+use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
 
@@ -98,7 +98,6 @@ impl PriceMerger {
                 symbol: symbol.to_string(),
                 currency: Some(default_currency(symbol).to_string()),
                 quote_type: self.quote_type,
-                market_hours: MarketHoursType::RegularMarket,
                 ..PriceUpdate::default()
             });
             self.snapshots.insert(symbol.to_string(), update);
@@ -114,9 +113,7 @@ impl PriceMerger {
                 if let Some(p) = trade.p {
                     snapshot.price = p;
                 }
-                if let Some(s) = trade.s {
-                    snapshot.last_size = s;
-                }
+                snapshot.last_size = trade.s.or(snapshot.last_size);
                 if let Some(x) = trade.x {
                     snapshot.exchange = Some(x.to_string());
                 }
@@ -127,40 +124,30 @@ impl PriceMerger {
             }
             MassiveMessage::Quote(quote) => {
                 let snapshot = self.entry(quote.symbol()?);
-                if let Some(bp) = quote.bp {
-                    snapshot.bid = bp;
-                }
-                if let Some(ap) = quote.ap {
-                    snapshot.ask = ap;
-                }
-                if let Some(bs) = quote.bs {
-                    snapshot.bid_size = bs;
-                }
-                if let Some(a_s) = quote.ask_size {
-                    snapshot.ask_size = a_s;
-                }
+                snapshot.bid = quote.bp.or(snapshot.bid);
+                snapshot.ask = quote.ap.or(snapshot.ask);
+                snapshot.bid_size = quote.bs.or(snapshot.bid_size);
+                snapshot.ask_size = quote.ask_size.or(snapshot.ask_size);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
                 // Quote-only symbols would otherwise never report a price.
-                if snapshot.price == 0.0 && snapshot.bid > 0.0 && snapshot.ask > 0.0 {
-                    snapshot.price = (snapshot.bid + snapshot.ask) / 2.0;
+                if snapshot.price == 0.0
+                    && let Some(mid) = midpoint(snapshot)
+                {
+                    snapshot.price = mid;
                 }
                 Some(snapshot.clone())
             }
             MassiveMessage::ForexQuote(quote) => {
                 let snapshot = self.entry(quote.p.as_deref()?);
-                if let Some(b) = quote.b {
-                    snapshot.bid = b;
-                }
-                if let Some(a) = quote.a {
-                    snapshot.ask = a;
-                }
+                snapshot.bid = quote.b.or(snapshot.bid);
+                snapshot.ask = quote.a.or(snapshot.ask);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                if snapshot.bid > 0.0 && snapshot.ask > 0.0 {
-                    snapshot.price = (snapshot.bid + snapshot.ask) / 2.0;
+                if let Some(mid) = midpoint(snapshot) {
+                    snapshot.price = mid;
                 }
                 Some(snapshot.clone())
             }
@@ -169,22 +156,10 @@ impl PriceMerger {
                 if let Some(c) = agg.c {
                     snapshot.price = c;
                 }
-                if let Some(o) = agg.o {
-                    snapshot.open_price = o;
-                }
-                if let Some(h) = agg.h {
-                    snapshot.day_high = snapshot.day_high.max(h);
-                }
-                if let Some(l) = agg.l {
-                    snapshot.day_low = if snapshot.day_low == 0.0 {
-                        l
-                    } else {
-                        snapshot.day_low.min(l)
-                    };
-                }
-                if let Some(v) = agg.v {
-                    snapshot.day_volume = v;
-                }
+                snapshot.open_price = agg.o.or(snapshot.open_price);
+                snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
+                snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
+                snapshot.day_volume = agg.v.or(snapshot.day_volume);
                 if let Some(e) = agg.e {
                     snapshot.timestamp_ms = Some(e);
                 }
@@ -207,11 +182,27 @@ impl PriceMerger {
 }
 
 /// Intraday change against the session open. Massive's real-time feed carries
-/// no previous close, so that field stays zero.
+/// no previous close, so that field stays absent.
 fn recompute_change(snapshot: &mut PriceUpdate) {
-    if snapshot.open_price > 0.0 && snapshot.price > 0.0 {
-        snapshot.change = snapshot.price - snapshot.open_price;
-        snapshot.change_percent = snapshot.change / snapshot.open_price * 100.0;
+    if let Some(open) = snapshot.open_price
+        && open > 0.0
+        && snapshot.price > 0.0
+    {
+        let change = snapshot.price - open;
+        snapshot.change = Some(change);
+        snapshot.change_percent = Some(change / open * 100.0);
+    }
+}
+
+fn midpoint(snapshot: &PriceUpdate) -> Option<f64> {
+    let (bid, ask) = (snapshot.bid?, snapshot.ask?);
+    (bid > 0.0 && ask > 0.0).then(|| (bid + ask) / 2.0)
+}
+
+fn extreme(current: Option<f64>, next: Option<f64>, pick: fn(f64, f64) -> f64) -> Option<f64> {
+    match (current, next) {
+        (Some(current), Some(next)) => Some(pick(current, next)),
+        (current, next) => current.or(next),
     }
 }
 
@@ -247,8 +238,8 @@ mod tests {
         let snapshot = last.expect("no snapshot emitted");
         assert_eq!(snapshot.symbol, "AAPL");
         assert!((snapshot.price - 186.19).abs() < 0.01, "trade price kept");
-        assert!((snapshot.bid - 186.18).abs() < 0.01);
-        assert!((snapshot.ask - 186.25).abs() < 0.01);
+        assert_eq!(snapshot.bid, Some(186.18));
+        assert_eq!(snapshot.ask, Some(186.25));
         assert_eq!(snapshot.quote_type, QuoteType::Equity);
         assert_eq!(snapshot.timestamp_ms, Some(1705363200001));
     }
@@ -284,11 +275,51 @@ mod tests {
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("aggregate dropped");
-        assert_eq!(snapshot.day_volume, 1500.0);
-        assert!((snapshot.day_high - 110.0).abs() < 0.01);
-        assert!((snapshot.day_low - 95.0).abs() < 0.01);
-        assert!((snapshot.change - 5.0).abs() < 0.01);
-        assert!((snapshot.change_percent - 5.0).abs() < 0.01);
+        assert_eq!(snapshot.day_volume, Some(1500.0));
+        assert_eq!(snapshot.day_high, Some(110.0));
+        assert_eq!(snapshot.day_low, Some(95.0));
+        assert_eq!(snapshot.change, Some(5.0));
+        assert_eq!(snapshot.change_percent, Some(5.0));
+    }
+
+    #[test]
+    fn later_aggregates_widen_the_day_range() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","h":110.0,"l":95.0},
+                        {"ev":"AM","sym":"AAPL","h":105.0,"l":90.0}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.day_high, Some(110.0));
+        assert_eq!(snapshot.day_low, Some(90.0));
+    }
+
+    #[test]
+    fn fields_the_feed_never_sends_stay_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"s":100,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("trade dropped");
+        assert_eq!(snapshot.market_hours, None);
+        assert_eq!(snapshot.previous_close, None);
+        assert_eq!(snapshot.bid, None);
+        assert_eq!(snapshot.change_percent, None);
+        assert_eq!(snapshot.price_hint, None);
+        assert_eq!(snapshot.market_cap, None);
+
+        let json = serde_json::to_value(&snapshot).unwrap();
+        for key in [
+            "marketHours",
+            "previousClose",
+            "bid",
+            "dayHigh",
+            "marketCap",
+        ] {
+            assert!(json.get(key).is_none(), "{key}");
+        }
     }
 
     #[test]
