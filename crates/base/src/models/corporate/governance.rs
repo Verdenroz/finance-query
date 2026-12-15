@@ -21,7 +21,7 @@ pub struct ExecutiveCompensation {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// SEC Central Index Key of the filer.
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     /// Company name as filed.
     pub company_name: Option<String>,
     /// Executive name and position, as a single filed string.
@@ -60,7 +60,7 @@ pub struct EmployeeCount {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// SEC Central Index Key of the filer.
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     /// Company name as filed.
     pub company_name: Option<String>,
     /// Number of employees reported.

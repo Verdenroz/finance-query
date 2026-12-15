@@ -19,8 +19,8 @@ pub struct FilingSearchFilters {
     pub start_date: Option<NaiveDate>,
     /// Latest filing date.
     pub end_date: Option<NaiveDate>,
-    /// Restrict to a single filer's CIK (zero-padded or not).
-    pub cik: Option<String>,
+    /// Restrict to a single filer's CIK.
+    pub cik: Option<u64>,
     /// Maximum hits to return. Providers cap this; EDGAR's ceiling is 100.
     pub limit: Option<u32>,
     /// Hits to skip, for paging.
@@ -47,8 +47,8 @@ impl FilingSearchFilters {
     }
 
     /// Restrict the search to one filer.
-    pub fn cik(mut self, cik: impl Into<String>) -> Self {
-        self.cik = Some(cik.into());
+    pub fn cik(mut self, cik: u64) -> Self {
+        self.cik = Some(cik);
         self
     }
 

@@ -9,8 +9,8 @@ use finance_query_base::support::common::dates::parse_date;
 use futures::stream::{self, StreamExt};
 
 use super::xml::{self, XmlNode};
+use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
-use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
 use finance_query_base::error::Result;
 use finance_query_base::models::filings::InsiderTrade;
 
@@ -76,7 +76,9 @@ pub(crate) fn parse_ownership_document(
         symbol: doc.text_at(&["issuer", "issuerTradingSymbol"]),
         issuer_name: doc.text_at(&["issuer", "issuerName"]),
         insider_name: owner.and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerName"])),
-        insider_cik: owner.and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"])),
+        insider_cik: owner
+            .and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"]))
+            .and_then(|cik| cik.parse().ok()),
         is_director: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isDirector"])),
         is_officer: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isOfficer"])),
         is_ten_percent_owner: owner
@@ -126,8 +128,8 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
     // a fresh client per request discards the pool before it is ever reused.
     let client = build_client()?;
     let client = &client;
-    let subs = submissions_for_symbol_with(client, symbol).await?;
-    let cik = subs.cik.clone().unwrap_or_default();
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let filings = subs.filings.map(|f| f.recent).unwrap_or_default();
 
     let wanted: Vec<_> = filings
@@ -138,10 +140,9 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
 
     let trades: Vec<Vec<InsiderTrade>> = stream::iter(wanted)
         .map(|filing| {
-            let cik = cik.clone();
             async move {
                 let accession = filing.accession_number.clone();
-                match fetch_one(client, &cik, &accession).await {
+                match fetch_one(client, cik, &accession).await {
                     Ok(t) => t,
                     // One unparseable filing must not sink the whole history:
                     // ownership XML schemas vary across two decades of filings.
@@ -159,7 +160,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
     Ok(trades.into_iter().flatten().collect())
 }
 
-async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<Vec<InsiderTrade>> {
+async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Vec<InsiderTrade>> {
     let index = client.filing_index(accession).await?;
     let names: Vec<String> = index
         .directory
@@ -172,10 +173,8 @@ async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<V
     };
 
     let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-        cik.trim_start_matches('0'),
-        accession.replace('-', ""),
-        doc_name
+        "https://www.sec.gov/Archives/edgar/data/{cik}/{}/{doc_name}",
+        accession.replace('-', "")
     );
     let bytes = client.get_document(&url).await?;
     parse_ownership_document(&bytes, Some(accession.to_string()), Some(url))

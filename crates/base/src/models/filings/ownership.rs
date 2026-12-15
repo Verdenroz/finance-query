@@ -33,7 +33,7 @@ pub struct InsiderTrade {
     /// Reporting insider's name.
     pub insider_name: Option<String>,
     /// Reporting insider's CIK.
-    pub insider_cik: Option<String>,
+    pub insider_cik: Option<u64>,
     /// Whether the insider is a director of the issuer.
     pub is_director: bool,
     /// Whether the insider is an officer of the issuer.

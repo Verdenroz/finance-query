@@ -59,7 +59,7 @@ Each entry is a `ProviderFiling`:
 | `filing_type` | `Option<String>` | Filing type (e.g., `"10-K"`, `"10-Q"`, `"8-K"`) |
 | `filing_url` | `Option<String>` | URL to the filing document |
 | `company_name` | `Option<String>` | Company name at time of filing |
-| `cik` | `Option<String>` | SEC CIK number |
+| `cik` | `Option<u64>` | SEC Central Index Key |
 
 <!-- /soothfast:bind -->
 

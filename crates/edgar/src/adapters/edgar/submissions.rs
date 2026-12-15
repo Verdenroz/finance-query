@@ -47,7 +47,7 @@ pub(crate) struct EdgarSubmissionsDTO {
 impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
     fn from(d: EdgarSubmissionsDTO) -> Self {
         init!(EdgarSubmissions {
-            cik: non_empty(d.cik),
+            cik: d.cik.and_then(|cik| cik.parse().ok()),
             name: non_empty(d.name),
             entity_type: non_empty(d.entity_type),
             sic: non_empty(d.sic),

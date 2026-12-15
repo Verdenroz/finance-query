@@ -84,7 +84,7 @@ pub async fn fetch_filing_search_response(
     let mut filters = filters.clone();
     filters.limit = filters.limit.map(|l| l.min(MAX_SIZE));
     if let (None, Some(sym)) = (&filters.cik, symbol) {
-        filters.cik = Some(format!("{:010}", client.resolve_cik(sym).await?));
+        filters.cik = Some(client.resolve_cik(sym).await?);
     }
 
     let results = client.search(query, &filters).await?;

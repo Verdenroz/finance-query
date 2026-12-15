@@ -4,7 +4,7 @@
 //! fetch costs one submissions call, one index lookup, and one document fetch.
 
 use super::xml::{self, XmlNode};
-use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
+use crate::adapters::edgar::build_client;
 use chrono::NaiveDate;
 use finance_query_base::OptionType;
 use finance_query_base::error::{FinanceError, Result};
@@ -89,8 +89,8 @@ pub async fn fetch_institutional_holdings_response(
     // One client for all three requests (CIK lookup, index, document) so the
     // connection pool survives the whole call.
     let client = build_client()?;
-    let subs = submissions_for_symbol_with(&client, symbol).await?;
-    let cik = subs.cik.clone().unwrap_or_default();
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let filing = subs
         .filings
         .map(|f| f.recent)
@@ -120,10 +120,8 @@ pub async fn fetch_institutional_holdings_response(
     })?;
 
     let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-        cik.trim_start_matches('0'),
-        accession.replace('-', ""),
-        doc_name
+        "https://www.sec.gov/Archives/edgar/data/{cik}/{}/{doc_name}",
+        accession.replace('-', "")
     );
     let bytes = client.get_document(&url).await?;
     parse_information_table(&bytes, Some(accession), filing.report_date)

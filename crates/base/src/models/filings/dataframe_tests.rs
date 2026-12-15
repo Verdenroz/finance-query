@@ -48,7 +48,7 @@ fn provider_filings_frame() {
         "filing_type:str",
         "filing_url:str",
         "company_name:str",
-        "cik:str",
+        "cik:u64",
     ];
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
@@ -200,7 +200,7 @@ fn edgar_search_source_columns() {
 #[test]
 fn submissions_nest_the_filing_history() {
     let submissions: EdgarSubmissions = serde_json::from_value(json!({
-        "cik": "320193",
+        "cik": 320193,
         "name": "Apple",
         "tickers": ["AAPL"],
         "filings": {

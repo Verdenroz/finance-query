@@ -173,7 +173,7 @@ fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
     init!(InsiderTrade {
         symbol: dto.symbol,
         insider_name: dto.reporting_name,
-        insider_cik: dto.reporting_cik,
+        insider_cik: dto.reporting_cik.and_then(|cik| cik.parse().ok()),
         officer_title: dto.type_of_owner,
         transaction_code: dto
             .transaction_type

@@ -25,7 +25,7 @@ async fn edgar_endpoint_reaches_the_client_without_a_key() {
         .mock("GET", "/submissions/CIK0000320193.json")
         .with_body(
             json!({
-                "cik": "320193", "name": "Apple Inc.",
+                "cik": "0000320193", "name": "Apple Inc.",
                 "filings": {"recent": {
                     "accessionNumber": ["0000320193-24-000123"],
                     "filingDate": ["2024-11-01"], "form": ["10-K"],

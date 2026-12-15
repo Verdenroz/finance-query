@@ -367,7 +367,7 @@ impl EdgarClient {
                 filters.end_date.map(|e| ("enddt", e.to_string())),
                 filters.offset.map(|f| ("from", f.to_string())),
                 filters.limit.map(|s| ("size", s.to_string())),
-                filters.cik.as_ref().map(|c| ("ciks", c.clone())),
+                filters.cik.map(|cik| ("ciks", format!("{cik:010}"))),
             ]
             .into_iter()
             .flatten(),
@@ -439,6 +439,31 @@ mod tests {
         assert_eq!(map.get("AAPL"), Some(&320193));
         assert_eq!(map.get("MSFT"), Some(&789019));
         assert_eq!(map.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn search_sends_the_cik_zero_padded() {
+        let mut server = mockito::Server::new_async().await;
+        let search = server
+            .mock("GET", "/LATEST/search-index")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "ciks".into(),
+                "0000320193".into(),
+            ))
+            .with_body(r#"{"hits": {"hits": []}}"#)
+            .create_async()
+            .await;
+        let client = EdgarClientBuilder::new("test@example.com")
+            .origin(Some(server.url().into()))
+            .build()
+            .unwrap();
+
+        client
+            .search("iphone", &FilingSearchFilters::default().cik(320193))
+            .await
+            .unwrap();
+
+        search.assert_async().await;
     }
 
     #[tokio::test]

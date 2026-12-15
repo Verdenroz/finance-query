@@ -118,7 +118,7 @@ pub(crate) fn to_executive_compensation(
 ) -> ExecutiveCompensation {
     init!(ExecutiveCompensation {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
-        cik: dto.cik,
+        cik: dto.cik.and_then(|cik| cik.parse().ok()),
         company_name: dto.company_name,
         name_and_position: dto.name_and_position,
         year: dto.year,
@@ -137,7 +137,7 @@ pub(crate) fn to_executive_compensation(
 pub(crate) fn to_employee_count(dto: EmployeeCountDTO, symbol: &str) -> EmployeeCount {
     init!(EmployeeCount {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
-        cik: dto.cik,
+        cik: dto.cik.and_then(|cik| cik.parse().ok()),
         company_name: dto.company_name,
         employee_count: dto.employee_count,
         period_of_report: dto.period_of_report.as_deref().and_then(parse_date),
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn executive_compensation_maps_every_pay_component() {
         let out = to_executive_compensation(comp_dto(2023), "AAPL");
-        assert_eq!(out.cik.as_deref(), Some("0000320193"));
+        assert_eq!(out.cik, Some(320193));
         assert_eq!(out.company_name.as_deref(), Some("Apple Inc."));
         assert_eq!(
             out.name_and_position.as_deref(),
