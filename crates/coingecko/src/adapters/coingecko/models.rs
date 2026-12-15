@@ -32,7 +32,7 @@ impl From<CoinQuoteDTO> for CoinQuote {
     fn from(d: CoinQuoteDTO) -> Self {
         init!(CoinQuote {
             id: d.id,
-            symbol: d.symbol,
+            symbol: d.symbol.to_ascii_uppercase(),
             name: d.name,
             price: d.current_price,
             market_cap: d.market_cap,
@@ -123,4 +123,22 @@ pub(crate) struct GlobalDataDTO {
     #[serde(default)]
     pub market_cap_percentage: HashMap<String, f64>,
     pub market_cap_change_percentage_24h_usd: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn market_rows_carry_uppercase_tickers() {
+        let rows: Vec<CoinQuoteDTO> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/coingecko/markets.json"
+        ))
+        .unwrap();
+        let quotes: Vec<CoinQuote> = rows.into_iter().map(CoinQuote::from).collect();
+        assert_eq!(quotes[0].id, "bitcoin");
+        assert_eq!(quotes[0].symbol, "BTC");
+        assert_eq!(quotes[1].id, "avalanche-2");
+        assert_eq!(quotes[1].symbol, "AVAX");
+    }
 }
