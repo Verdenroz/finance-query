@@ -15,8 +15,21 @@ use async_graphql::connection::{Connection, CursorType, Edge, OpaqueCursor, quer
 use async_graphql::{OutputType, Result};
 use std::future::Future;
 
+use super::error::bad_request;
+
 /// The `Connection` type every paginated GraphQL field returns.
 pub type Page<T> = Connection<OpaqueCursor<usize>, T>;
+
+/// The offset a page resumes from: the item after the `after` cursor.
+fn page_start(after: Option<OpaqueCursor<usize>>) -> Result<usize> {
+    after.map_or(Ok(0), |OpaqueCursor(offset)| {
+        offset.checked_add(1).ok_or_else(cursor_out_of_range)
+    })
+}
+
+fn cursor_out_of_range() -> async_graphql::Error {
+    bad_request("`after` cursor is out of range")
+}
 
 /// Paginate a slice already held in memory, the common case (feeds, holders,
 /// dividends, chart candles, news, search quotes, batch results, FRED
@@ -38,7 +51,7 @@ pub async fn paginate<T: OutputType + Clone>(
         first,
         None,
         |after: Option<OpaqueCursor<usize>>, _before, first, _last| async move {
-            let start = after.map(|OpaqueCursor(o)| o + 1).unwrap_or(0).min(total);
+            let start = page_start(after)?.min(total);
             let end = first.map(|f| (start + f).min(total)).unwrap_or(total);
             let mut connection = Connection::new(start > 0, end < total);
             connection.edges.extend(
@@ -74,9 +87,12 @@ where
         first,
         None,
         |after: Option<OpaqueCursor<usize>>, _before, first, _last| async move {
-            let start = after.map(|OpaqueCursor(o)| o + 1).unwrap_or(0);
+            let start = page_start(after)?;
             let limit = first.unwrap_or_else(|| total.saturating_sub(start));
-            let end = (start + limit).min(total);
+            let end = start
+                .checked_add(limit)
+                .ok_or_else(cursor_out_of_range)?
+                .min(total);
             let page_items = fetch_page(start, end.saturating_sub(start)).await?;
             let mut connection = Connection::new(start > 0, end < total);
             connection.edges.extend(
@@ -263,6 +279,30 @@ mod tests {
 
     async fn page(items: Vec<i32>, first: Option<i32>, after: Option<String>) -> Page<i32> {
         paginate(&items, first, after).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_overflowing_cursor_is_a_400() {
+        let after = Some(OpaqueCursor(usize::MAX).encode_cursor());
+        let status = |result: Result<Page<i32>>| {
+            result
+                .err()
+                .and_then(|err| err.extensions)
+                .and_then(|ext| ext.get("status").cloned())
+        };
+        let in_memory = paginate(&[1, 2, 3], None, after.clone()).await;
+        assert_eq!(status(in_memory), Some(async_graphql::Value::from(400)));
+        let fetched =
+            paginate_with_fetcher(3, Some(1), after, |_, _| async { Ok(Vec::<i32>::new()) }).await;
+        assert_eq!(status(fetched), Some(async_graphql::Value::from(400)));
+    }
+
+    #[tokio::test]
+    async fn a_page_size_past_the_end_of_the_offset_space_is_a_400() {
+        let after = Some(OpaqueCursor(usize::MAX - 1).encode_cursor());
+        let result =
+            paginate_with_fetcher(3, Some(1), after, |_, _| async { Ok(Vec::<i32>::new()) }).await;
+        assert!(result.is_err());
     }
 
     #[tokio::test]

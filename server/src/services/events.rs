@@ -86,8 +86,7 @@ pub async fn get_batch_dividends(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("dividends", &[&symbols_key, range_str]);
+    let cache_key = Cache::batch_key("dividends", &symbols, &[range_str]);
 
     cache
         .get_or_fetch(
@@ -116,8 +115,7 @@ pub async fn get_batch_splits(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("splits", &[&symbols_key, range_str]);
+    let cache_key = Cache::batch_key("splits", &symbols, &[range_str]);
 
     cache
         .get_or_fetch(
@@ -146,8 +144,7 @@ pub async fn get_batch_capital_gains(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("capital-gains", &[&symbols_key, range_str]);
+    let cache_key = Cache::batch_key("capital-gains", &symbols, &[range_str]);
 
     cache
         .get_or_fetch(

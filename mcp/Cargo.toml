@@ -69,6 +69,7 @@ axum = "0.8"
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the production binary (this crate isn't published anyway).
 soothfast = { version = "0.15.1", features = ["runner"] }
+tower = "0.5"
 
 [[bench]]
 name = "soothfast-routes"
