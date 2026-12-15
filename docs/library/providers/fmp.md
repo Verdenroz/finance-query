@@ -8,7 +8,7 @@
     finance-query = { version = "...", features = ["fmp"] }
     ```
 
-Financial Modeling Prep provides fundamentals, historical prices, insider trading data, institutional holdings, and screening. Free tier: 250 requests per day.
+Financial Modeling Prep provides quotes, historical prices, fundamentals, analyst data, insider and congressional trades, market data, and screening. Free tier: 250 requests per day.
 
 ## Setup
 
@@ -19,6 +19,28 @@ export FMP_API_KEY="your-fmp-api-key"
 ```
 
 No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
+To supply the key in code, pass it to the builder with `.api_key(Provider::Fmp, key)`, or
+call `fmp::init(key)` once at startup. `fmp::init_with(key, options)` also sets the request
+timeout. The client is a process-wide singleton, so a second `init` or `init_with` call
+returns `FinanceError::InvalidParameter`.
+
+```rust no_run feature=fmp
+use finance_query::fmp::{self, InitOptions};
+use std::time::Duration;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    fmp::init_with(
+        "your-fmp-api-key",
+        InitOptions::new().timeout(Duration::from_secs(60)),
+    )?;
+    Ok(())
+}
+```
+
+FMP's own error messages map to these errors: "Limit Reach" (the plan's daily
+allowance is spent) is `RateLimited` with a 24-hour `retry_after`, an endpoint
+or parameter outside the plan (HTTP 402, or 403 without a key error) is
+`NotEntitled`, and a rejected key is `AuthenticationFailed`.
 
 ## Usage
 
@@ -167,24 +189,29 @@ the configured account rate. The
 currently describes four parts (0 through 3), so retrieve each part you need
 explicitly.
 
-| Data type | Support |
-|-----------|---------|
-| Quote | ✓ |
-| Chart | ✓ |
-| Fundamentals | ✓ |
-| Corporate | ✓ |
-| Options | ✗ |
-| Market | ✓ |
-| Discovery | ✓ |
-| Indices | ✓ |
-| Commodities | ✓ |
-| Forex | ✓ |
-| Crypto | ✓ |
-| Futures | ✗ |
-| Technicals | ✓ |
-| Economic | ✗ |
-| Filings | ✓ |
-| Sentiment | ✗ |
+The FMP provider serves these capabilities. Anything it does not serve returns
+`NotSupported`, so dispatch falls through to the next routed provider.
+
+| Capability | Served by FMP |
+|------------|---------------|
+| `QUOTE` | Quotes and batch quotes |
+| `CHART` | Charts at 1m (ranges up to three days), 5m, 15m, 30m, 1h and 1d; minute and daily stock bars |
+| `FUNDAMENTALS` | Company profile, financial statements, price target consensus and summary, rating consensus, TTM key metrics and ratios, share float, ETF profile, earnings surprises, grading actions |
+| `CORPORATE` | News, dividends and splits, similar symbols, press releases, executive compensation, employee count |
+| `FILINGS` | Insider trades, congressional trades, fails to deliver |
+| `DISCOVERY` | Symbol search, screener, stock list, listing status, delisted pages, bulk profiles |
+| `CALENDAR` | Earnings, IPO, dividend, split and economic calendars |
+| `MARKET` | Market movers, sector performance and its history, sector and industry P/E |
+| `INDICES` | Index quotes; constituents of the S&P 500, Nasdaq 100 and Dow Jones; constituent changes for the S&P 500 |
+| `COMMODITIES` | Commodity quotes |
+| `FOREX` | Forex quotes and news |
+| `CRYPTO` | Crypto quotes and news |
+| `OPTIONS`, `ECONOMIC`, `FUTURES` | Not served |
+
+Weekly, monthly and quarterly charts are not served; FMP has no native bars at
+those intervals. Daily candles are stamped at midnight New York time. Forex
+quotes carry no bid or ask. Raw SEC filings and institutional holdings come
+from EDGAR.
 
 ## FMP-only `Ticker` methods
 
@@ -228,6 +255,14 @@ The TTM snapshots are single always-current rollups; `financials(..)` remains th
 period-indexed series. FMP computes the trailing window server-side, so partial
 periods and restatements are handled there rather than by summing four quarters
 client-side.
+
+## FMP-only functions
+
+`finance_query::fmp` also exposes two calls no routed capability covers.
+`fmp::analyst_estimates(symbol, frequency, limit)` returns up to `limit`
+`AnalystEstimate` rows, one per annual or quarterly period; a `limit` of 0 is
+`InvalidParameter`. `fmp::analyst_recommendations(symbol)` returns the dated
+history of `AnalystRecommendation` counts.
 
 ## Insider trades
 
