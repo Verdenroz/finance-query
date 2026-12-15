@@ -202,6 +202,10 @@ pub async fn fetch_grouped_daily_response(date: &str) -> Result<Vec<(String, Can
 }
 
 /// Fetch chart data (canonical) for a stock ticker by interval and time range.
+///
+/// Reads one response of at most 50,000 base aggregates (minute bars for a
+/// minute interval). A window holding more returns its earliest bars and
+/// reports no range.
 pub async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
@@ -222,6 +226,9 @@ pub async fn fetch_chart_response(
 }
 
 /// Fetch chart data (canonical) for a stock ticker by explicit date range.
+///
+/// Reads one response of at most 50,000 base aggregates; a window holding
+/// more returns its earliest bars.
 pub async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,

@@ -177,12 +177,15 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> Option<OptionContract> {
 }
 
 /// Fetch options chain (canonical) for a stock ticker.
+///
+/// Reads one page of at most 250 contracts, the most Massive returns per
+/// request; a chain with more contracts is cut short.
 pub async fn fetch_options_response(
     symbol: &str,
     date: Option<chrono::NaiveDate>,
 ) -> Result<Options> {
     let date_str_opt = date.map(|date| date.to_string());
-    let mut params: Vec<(&str, &str)> = vec![("limit", "1000")];
+    let mut params: Vec<(&str, &str)> = vec![("limit", "250")];
     if let Some(ref ds) = date_str_opt {
         params.push(("expiration_date", ds.as_str()));
     }
