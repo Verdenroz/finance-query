@@ -1,14 +1,16 @@
 //! Core stock time series endpoints: intraday, daily, weekly, monthly, quotes, search, market status.
 
-use chrono::TimeZone;
+use chrono::{Datelike, TimeZone};
 use chrono_tz::Tz;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::models::quote::{FormattedValue, MarketState, Price, QuoteSummaryResponse};
-use finance_query_base::support::common::dates::{midnight_epoch, parse_date};
+use finance_query_base::providers::Operation;
+use finance_query_base::support::common::dates::{epoch_day_of, midnight_epoch, parse_date};
 use finance_query_base::support::common::percent::strip_percent;
+use finance_query_base::{Interval, TimeRange};
 
 use super::build_client;
 use super::models::*;
@@ -481,94 +483,146 @@ pub async fn fetch_quotes_batch_response(
         .collect())
 }
 
-/// Fetch canonical Chart from a symbol with interval/range.
-pub async fn fetch_chart_response(
-    symbol: &str,
-    interval: finance_query_base::Interval,
-    _range: finance_query_base::TimeRange,
-) -> Result<Chart> {
-    let ts = match interval {
-        finance_query_base::Interval::OneMinute => {
-            time_series_intraday(symbol, AvInterval::OneMin, None).await?
-        }
-        finance_query_base::Interval::FiveMinutes => {
-            time_series_intraday(symbol, AvInterval::FiveMin, None).await?
-        }
-        finance_query_base::Interval::FifteenMinutes => {
-            time_series_intraday(symbol, AvInterval::FifteenMin, None).await?
-        }
-        finance_query_base::Interval::ThirtyMinutes => {
-            time_series_intraday(symbol, AvInterval::ThirtyMin, None).await?
-        }
-        finance_query_base::Interval::OneHour => {
-            time_series_intraday(symbol, AvInterval::SixtyMin, None).await?
-        }
-        // Intraday has no adjusted variant upstream; the daily and longer bars
-        // do, and `Candle::adj_close` has nowhere to come from without them.
-        finance_query_base::Interval::OneWeek => {
-            return Ok(adjusted_chart(
-                symbol,
-                time_series_weekly_adjusted(symbol).await?,
-            ));
-        }
-        finance_query_base::Interval::OneMonth => {
-            return Ok(adjusted_chart(
-                symbol,
-                time_series_monthly_adjusted(symbol).await?,
-            ));
+/// The Alpha Vantage series that serves one chart interval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Series {
+    Intraday(AvInterval),
+    Daily,
+    Weekly,
+    Monthly,
+}
+
+impl Series {
+    fn for_interval(interval: Interval) -> Option<Self> {
+        Some(match interval {
+            Interval::OneMinute => Self::Intraday(AvInterval::OneMin),
+            Interval::FiveMinutes => Self::Intraday(AvInterval::FiveMin),
+            Interval::FifteenMinutes => Self::Intraday(AvInterval::FifteenMin),
+            Interval::ThirtyMinutes => Self::Intraday(AvInterval::ThirtyMin),
+            Interval::OneHour => Self::Intraday(AvInterval::SixtyMin),
+            Interval::OneDay => Self::Daily,
+            Interval::OneWeek => Self::Weekly,
+            Interval::OneMonth => Self::Monthly,
+            _ => return None,
+        })
+    }
+
+    /// Whether the default compact output (the latest 100 bars) spans `secs`.
+    /// Weekly and monthly series have no compact form.
+    fn compact_spans(self, secs: i64) -> bool {
+        let bar_secs = match self {
+            Self::Intraday(AvInterval::OneMin) => 60,
+            Self::Intraday(AvInterval::FiveMin) => 300,
+            Self::Intraday(AvInterval::FifteenMin) => 900,
+            Self::Intraday(AvInterval::ThirtyMin) => 1_800,
+            Self::Intraday(AvInterval::SixtyMin) => 3_600,
+            Self::Daily => 86_400,
+            Self::Weekly | Self::Monthly => return true,
+        };
+        secs <= 100 * bar_secs
+    }
+}
+
+async fn fetch_candles(symbol: &str, series: Series, full: bool) -> Result<Vec<Candle>> {
+    let output_size = full.then_some(OutputSize::Full);
+    Ok(match series {
+        Series::Intraday(interval) => {
+            let ts = time_series_intraday(symbol, interval, output_size).await?;
+            entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
         }
         // TIME_SERIES_DAILY_ADJUSTED is premium-only, and the free tier is the
         // expected configuration here, so daily bars carry no adj_close.
-        _ => time_series_daily(symbol, None).await?,
-    };
+        Series::Daily => {
+            let ts = time_series_daily(symbol, output_size).await?;
+            entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
+        }
+        Series::Weekly => {
+            let ts = time_series_weekly_adjusted(symbol).await?;
+            adjusted_entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
+        }
+        Series::Monthly => {
+            let ts = time_series_monthly_adjusted(symbol).await?;
+            adjusted_entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
+        }
+    })
+}
 
-    Ok(init!(Chart {
+/// Earliest timestamp `range` keeps, counted back from the newest bar so a range
+/// requested outside trading hours still covers the latest session.
+fn range_cutoff(range: TimeRange, newest: i64) -> Option<i64> {
+    match range {
+        TimeRange::Max => None,
+        TimeRange::YearToDate => epoch_day_of(newest)
+            .and_then(|day| day.with_ordinal(1))
+            .map(midnight_epoch),
+        _ => Some(newest - range.approx_duration_secs() + 1),
+    }
+}
+
+fn trim_to_range(candles: Vec<Candle>, range: TimeRange) -> Vec<Candle> {
+    let Some(cutoff) = candles
+        .last()
+        .and_then(|c| range_cutoff(range, c.timestamp))
+    else {
+        return candles;
+    };
+    candles
+        .into_iter()
+        .filter(|c| c.timestamp >= cutoff)
+        .collect()
+}
+
+fn chart(
+    symbol: &str,
+    interval: Interval,
+    range: Option<TimeRange>,
+    candles: Vec<Candle>,
+) -> Chart {
+    init!(Chart {
         symbol: symbol.to_string(),
         meta: Default::default(),
-        candles: entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref())),
-        interval: None,
-        range: None,
+        candles,
+        interval: Some(interval),
+        range,
         provider_id: Some(finance_query_base::Provider::AlphaVantage),
-    }))
+    })
+}
+
+/// Fetch canonical Chart from a symbol with interval/range.
+pub async fn fetch_chart_response(
+    symbol: &str,
+    interval: Interval,
+    range: TimeRange,
+) -> Result<Chart> {
+    let series = Series::for_interval(interval).ok_or_else(|| {
+        Operation::Chart.not_supported(finance_query_base::Provider::AlphaVantage)
+    })?;
+    let full = !series.compact_spans(range.approx_duration_secs());
+    let candles = fetch_candles(symbol, series, full).await?;
+    Ok(chart(
+        symbol,
+        interval,
+        Some(range),
+        trim_to_range(candles, range),
+    ))
 }
 
 /// Fetch canonical Chart from a symbol with explicit date range.
 pub async fn fetch_chart_range_response(
     symbol: &str,
-    _interval: finance_query_base::Interval,
+    interval: Interval,
     start: i64,
     end: i64,
 ) -> Result<Chart> {
-    let from_date = timestamp_to_date_string(start);
-    let to_date = timestamp_to_date_string(end);
-
-    let ts = time_series_daily(symbol, Some(super::models::OutputSize::Full)).await?;
-
-    let in_range: Vec<_> = ts
-        .entries
+    let series = Series::for_interval(interval).ok_or_else(|| {
+        Operation::ChartRange.not_supported(finance_query_base::Provider::AlphaVantage)
+    })?;
+    let candles = fetch_candles(symbol, series, true)
+        .await?
         .into_iter()
-        .filter(|bar| bar.timestamp >= from_date && bar.timestamp <= to_date)
+        .filter(|c| (start..=end).contains(&c.timestamp))
         .collect();
-
-    Ok(init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles: entries_to_candles(in_range, series_zone(ts.time_zone.as_deref())),
-        interval: None,
-        range: None,
-        provider_id: Some(finance_query_base::Provider::AlphaVantage),
-    }))
-}
-
-fn adjusted_chart(symbol: &str, ts: AdjustedTimeSeriesDTO) -> Chart {
-    init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles: adjusted_entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref())),
-        interval: None,
-        range: None,
-        provider_id: Some(finance_query_base::Provider::AlphaVantage),
-    })
+    Ok(chart(symbol, interval, None, candles))
 }
 
 fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>, zone: Tz) -> Vec<Candle> {
@@ -634,13 +688,6 @@ fn parse_entry_timestamp(key: &str, zone: Tz) -> Option<i64> {
             .map(|t| t.timestamp()),
         Err(_) => parse_date(key).map(midnight_epoch),
     }
-}
-
-/// Convert a Unix timestamp to a YYYY-MM-DD date string.
-fn timestamp_to_date_string(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
 }
 
 #[cfg(test)]
@@ -767,6 +814,136 @@ mod tests {
             Some(1_704_153_600)
         );
         assert!(entries_to_candles(vec![entry("not-a-date", 1.0)], zone).is_empty());
+    }
+
+    const DAILY_IBM: &str = r#"{
+        "Meta Data": {
+            "1. Information": "Daily Prices (open, high, low, close) and Volumes",
+            "2. Symbol": "IBM",
+            "3. Last Refreshed": "2026-12-14",
+            "4. Output Size": "Compact",
+            "5. Time Zone": "US/Eastern"
+        },
+        "Time Series (Daily)": {
+            "2026-12-14": {"1. open": "275.0000", "2. high": "276.6700", "3. low": "270.0100", "4. close": "270.7500", "5. volume": "4958708"},
+            "2026-12-11": {"1. open": "280.3100", "2. high": "282.7350", "3. low": "272.3800", "4. close": "275.3000", "5. volume": "8828517"},
+            "2026-11-13": {"1. open": "250.1000", "2. high": "252.0000", "3. low": "248.5000", "4. close": "251.2000", "5. volume": "5120000"},
+            "2026-10-01": {"1. open": "240.0000", "2. high": "243.0000", "3. low": "239.1000", "4. close": "242.5000", "5. volume": "4100000"}
+        }
+    }"#;
+
+    async fn daily_mock(server: &mut mockito::Server, full: bool) -> mockito::Mock {
+        let mut query = vec![mockito::Matcher::UrlEncoded(
+            "function".into(),
+            "TIME_SERIES_DAILY".into(),
+        )];
+        if full {
+            query.push(mockito::Matcher::UrlEncoded(
+                "outputsize".into(),
+                "full".into(),
+            ));
+        }
+        server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::AllOf(query))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(DAILY_IBM)
+            .expect(1)
+            .create_async()
+            .await
+    }
+
+    #[tokio::test]
+    async fn chart_trims_to_the_range_and_reports_interval_and_range() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = daily_mock(&mut server, false).await;
+
+        let chart = super::super::with_mock_server(
+            &server.url(),
+            fetch_chart_response("IBM", Interval::OneDay, TimeRange::OneMonth),
+        )
+        .await
+        .unwrap();
+
+        let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        // 2026-12-11 and 2026-12-14; the November and October bars fall outside one month.
+        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+        assert_eq!(chart.interval, Some(Interval::OneDay));
+        assert_eq!(chart.range, Some(TimeRange::OneMonth));
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn chart_beyond_the_compact_window_requests_full_output() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = daily_mock(&mut server, true).await;
+
+        let chart = super::super::with_mock_server(
+            &server.url(),
+            fetch_chart_response("IBM", Interval::OneDay, TimeRange::OneYear),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(chart.candles.len(), 4);
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn chart_range_filters_by_timestamp_and_keeps_the_interval() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = daily_mock(&mut server, true).await;
+
+        let chart = super::super::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_794_528_000, 1_796_947_200),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(chart.candles.len(), 2);
+        assert_eq!(chart.interval, Some(Interval::OneDay));
+        assert_eq!(chart.range, None);
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn an_interval_without_a_series_is_not_supported() {
+        for interval in [
+            Interval::TwoMinutes,
+            Interval::NinetyMinutes,
+            Interval::FiveDays,
+            Interval::ThreeMonths,
+        ] {
+            let err = fetch_chart_response("IBM", interval, TimeRange::OneMonth)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, FinanceError::NotSupported { .. }),
+                "{interval:?}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_output_spans_100_bars() {
+        let five_min = Series::Intraday(AvInterval::FiveMin);
+        assert!(five_min.compact_spans(TimeRange::OneDay.approx_duration_secs() / 3));
+        assert!(!five_min.compact_spans(TimeRange::OneDay.approx_duration_secs()));
+        assert!(Series::Daily.compact_spans(TimeRange::ThreeMonths.approx_duration_secs()));
+        assert!(!Series::Daily.compact_spans(TimeRange::SixMonths.approx_duration_secs()));
+        assert!(Series::Monthly.compact_spans(TimeRange::Max.approx_duration_secs()));
+    }
+
+    #[test]
+    fn year_to_date_starts_on_january_first_of_the_newest_bar() {
+        // 2026-12-14 00:00 UTC.
+        assert_eq!(
+            range_cutoff(TimeRange::YearToDate, 1_797_206_400),
+            Some(1_767_225_600)
+        );
+        assert_eq!(range_cutoff(TimeRange::Max, 1_797_206_400), None);
     }
 
     #[tokio::test]

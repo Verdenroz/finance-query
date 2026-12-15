@@ -105,6 +105,21 @@ pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()>
     set_singleton(api_key, options.request_timeout())
 }
 
+/// Run `f` with the Alpha Vantage key scoped to a mock server at `url`.
+#[cfg(test)]
+pub(crate) async fn with_mock_server<F: std::future::Future>(url: &str, f: F) -> F::Output {
+    use finance_query_base::support::keys::{ScopedKey, scope};
+
+    let mut key = ScopedKey::new("test-key".into(), std::time::Duration::from_secs(5));
+    key.base_url = Some(url.into());
+    key.rpm = Some(600_000);
+    scope(
+        std::sync::Arc::new([("alphavantage", key)].into_iter().collect()),
+        f,
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
