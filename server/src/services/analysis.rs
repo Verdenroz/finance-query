@@ -108,8 +108,7 @@ pub async fn get_batch_recommendations(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("recommendations", &[&symbols_key, &limit.to_string()]);
+    let cache_key = Cache::batch_key("recommendations", &symbols, &[&limit.to_string()]);
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
