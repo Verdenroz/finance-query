@@ -92,7 +92,7 @@ impl PriceMerger {
     ///
     /// Keyed by `&str` so a cache hit costs no allocation; borrowck needs the
     /// second lookup to hand back the mutable borrow.
-    fn entry(&mut self, symbol: &str) -> &mut PriceUpdate {
+    fn entry(&mut self, symbol: &str) -> Option<&mut PriceUpdate> {
         if !self.snapshots.contains_key(symbol) {
             let update = init!(PriceUpdate {
                 symbol: symbol.to_string(),
@@ -103,14 +103,14 @@ impl PriceMerger {
             });
             self.snapshots.insert(symbol.to_string(), update);
         }
-        self.snapshots.get_mut(symbol).expect("inserted above")
+        self.snapshots.get_mut(symbol)
     }
 
     /// Merge one event, returning the updated snapshot when it carried a price.
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<PriceUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
-                let snapshot = self.entry(trade.symbol()?);
+                let snapshot = self.entry(trade.symbol()?)?;
                 if let Some(p) = trade.p {
                     snapshot.price = p;
                 }
@@ -126,7 +126,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
-                let snapshot = self.entry(quote.symbol()?);
+                let snapshot = self.entry(quote.symbol()?)?;
                 if let Some(bp) = quote.bp {
                     snapshot.bid = bp;
                 }
@@ -149,7 +149,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::ForexQuote(quote) => {
-                let snapshot = self.entry(quote.p.as_deref()?);
+                let snapshot = self.entry(quote.p.as_deref()?)?;
                 if let Some(b) = quote.b {
                     snapshot.bid = b;
                 }
@@ -165,7 +165,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
-                let snapshot = self.entry(agg.symbol()?);
+                let snapshot = self.entry(agg.symbol()?)?;
                 if let Some(c) = agg.c {
                     snapshot.price = c;
                 }
@@ -192,7 +192,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::IndexValue(index) => {
-                let snapshot = self.entry(index.ticker.as_deref()?);
+                let snapshot = self.entry(index.ticker.as_deref()?)?;
                 if let Some(val) = index.val {
                     snapshot.price = val;
                 }
