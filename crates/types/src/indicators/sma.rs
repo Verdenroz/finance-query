@@ -1,6 +1,6 @@
 //! Simple Moving Average (SMA) indicator.
 
-use super::{IndicatorError, Result};
+use super::{Result, ensure_period};
 
 /// Internal O(N) SMA: returns only valid values as plain `f64` (no None padding).
 ///
@@ -55,11 +55,7 @@ pub(crate) fn sma_raw(data: &[f64], period: usize) -> Vec<f64> {
 /// ```
 #[inline]
 pub fn sma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
 
     if data.len() < period {
         return Ok(vec![None; data.len()]);

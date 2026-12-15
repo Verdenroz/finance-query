@@ -879,7 +879,7 @@ mod tests {
     use super::*;
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
-    use finance_query_types::indicators::SeriesMap;
+    use finance_query_types::indicators::{IndicatorError, SeriesMap};
 
     fn make_candle(ts: i64, close: f64) -> Candle {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
@@ -1113,7 +1113,10 @@ mod tests {
 
     fn invalid_param<S: Strategy>(strategy: S) -> Option<String> {
         match run(strategy) {
-            Err(BacktestError::InvalidParameter { param, .. }) => Some(param),
+            Err(BacktestError::InvalidParameter { param, .. })
+            | Err(BacktestError::Indicator(IndicatorError::InvalidParameter { param, .. })) => {
+                Some(param)
+            }
             _ => None,
         }
     }
