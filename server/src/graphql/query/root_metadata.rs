@@ -32,7 +32,7 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
-        #[graphql(default = 50, desc = "Overall cap on coins fetched")] count: u32,
+        #[graphql(default = 50, desc = "Coins to fetch by market cap, 1 to 250")] count: u32,
         #[graphql(
             desc = "Max coins per page; omitted = every fetched coin (up to `count`) in one page"
         )]
@@ -41,7 +41,7 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlCoinQuote>> {
         let state = ctx.data::<AppState>()?;
-        let json = crate::services::crypto::get_coins(&state.cache, &vs_currency, count as usize)
+        let json = crate::services::crypto::get_coins(&state.cache, &vs_currency, count)
             .await
             .map_err(to_gql_error)?;
         let coins: Vec<GqlCoinQuote> = from_gql_json(json)?;

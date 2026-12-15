@@ -494,7 +494,7 @@ pub struct RiskParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct CryptoParams {
-    /// Number of top coins to return (default: 50, max: 250)
+    /// Number of top coins to return, 1 to 250 (default: 50)
     pub count: Option<u32>,
     /// Quote currency (default: usd)
     pub vs_currency: Option<String>,

@@ -1826,9 +1826,11 @@ dependencies = [
  "async-trait",
  "const_format",
  "finance-query-base",
+ "mockito",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

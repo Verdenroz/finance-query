@@ -19,6 +19,8 @@ pub(super) const COINGECKO_ORIGIN: &str = "https://api.coingecko.com";
 const COINGECKO_PATH: &str = "/api/v3";
 /// 30 req/min = 0.5 req/sec
 pub(super) const COINGECKO_RATE_PER_SEC: f64 = 0.5;
+/// Largest `per_page` `/coins/markets` honours.
+pub(super) const MAX_COINS_PER_PAGE: u32 = 250;
 
 #[derive(Clone)]
 pub(crate) struct CoinGeckoClient {
@@ -43,17 +45,22 @@ impl CoinGeckoClient {
     /// # Arguments
     ///
     /// * `vs_currency` - Quote currency (e.g., `"usd"`, `"eur"`)
-    /// * `count` - Number of coins to return (max 250 per request)
-    pub async fn coins(&self, vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
+    /// * `limit` - Number of coins to return, 1 to [`MAX_COINS_PER_PAGE`]
+    pub async fn coins(&self, vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
+        if !(1..=MAX_COINS_PER_PAGE).contains(&limit) {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                format!("must be between 1 and {MAX_COINS_PER_PAGE}, got {limit}"),
+            ));
+        }
         self.limiter.acquire().await;
 
-        let per_page = count.min(250);
         let base = &self.base_url;
         let url = format!(
-            "{base}/coins/markets?vs_currency={vs_currency}&order=market_cap_desc&per_page={per_page}&page=1&sparkline=false"
+            "{base}/coins/markets?vs_currency={vs_currency}&order=market_cap_desc&per_page={limit}&page=1&sparkline=false"
         );
 
-        debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
+        debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, limit={limit})");
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         let list: Vec<CoinQuoteDTO> = resp.json().await?;
@@ -150,5 +157,59 @@ impl CoinGeckoClient {
             }
             s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::CoinGecko)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_client(origin: &str) -> CoinGeckoClient {
+        CoinGeckoClient::new(origin, Arc::new(RateLimiter::new(100.0))).unwrap()
+    }
+
+    #[tokio::test]
+    async fn coins_rejects_a_limit_outside_the_page_size_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let never = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        for limit in [0, MAX_COINS_PER_PAGE + 1] {
+            let err = test_client(&server.url())
+                .coins("usd", limit)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, FinanceError::InvalidParameter { .. }),
+                "{limit}: {err:?}"
+            );
+        }
+        never.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn coins_sends_the_limit_as_the_page_size() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "per_page".into(),
+                "250".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!("../../../tests/fixtures/coingecko/markets.json"))
+            .create_async()
+            .await;
+
+        let coins = test_client(&server.url())
+            .coins("usd", MAX_COINS_PER_PAGE)
+            .await
+            .unwrap();
+        assert_eq!(coins.len(), 2);
     }
 }

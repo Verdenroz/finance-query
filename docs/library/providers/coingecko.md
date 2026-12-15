@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Each call spends most of its time on the network round trip and little on parsing.
 
 - `vs_currency`: quote currency, such as `"usd"`, `"eur"`, `"btc"` or `"eth"`.
-- `count`: number of coins to return (max 250).
+- `limit`: number of coins to return, 1 to 250. Any other value returns `FinanceError::InvalidParameter`.
 
 ## Single coin lookup
 
