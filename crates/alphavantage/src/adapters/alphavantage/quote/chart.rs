@@ -149,6 +149,10 @@ pub async fn fetch_chart_range_response(
     let series = Series::for_interval(interval).ok_or_else(|| {
         Operation::ChartRange.not_supported(finance_query_base::Provider::AlphaVantage)
     })?;
+    let start = match series {
+        Series::Intraday(_) => start,
+        _ => start - start.rem_euclid(86_400),
+    };
     let full = !series.compact_spans(chrono::Utc::now().timestamp() - start);
     let candles = fetch_candles(symbol, series, full)
         .await?
@@ -379,6 +383,23 @@ mod tests {
         assert_eq!(chart.interval, Some(Interval::OneDay));
         assert_eq!(chart.range, None);
         mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_daily_range_keeps_the_bar_of_its_start_day() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = daily_mock(&mut server, false).await;
+
+        // 2026-12-11T14:30:00Z to 2026-12-14T00:00:00Z.
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_999_400, 1_797_206_400),
+        )
+        .await
+        .unwrap();
+
+        let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
     }
 
     #[tokio::test]
