@@ -30,7 +30,8 @@ pub struct CryptoQuote {
     pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
-    /// 24-hour trading volume, in the requested quote currency
+    /// 24-hour traded volume in the quote currency. `None` when the provider
+    /// reports only base-asset volume.
     pub volume_24h: Option<f64>,
     /// Absolute price change over the trailing 24 hours
     pub change: Option<f64>,
