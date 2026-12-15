@@ -1136,6 +1136,7 @@ pub struct CustomScreenerRequest {
     /// Quote type: equity or mutualfund (default: equity)
     pub quote_type: Option<String>,
     /// Number of results (default: 25, max: 250)
+    #[serde(alias = "count")]
     pub size: Option<u32>,
     /// Pagination offset (default: 0)
     pub offset: Option<u32>,

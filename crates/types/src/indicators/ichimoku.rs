@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Result of Ichimoku Cloud calculation
@@ -60,11 +60,11 @@ pub fn ichimoku(
     lagging: usize,
     displacement: usize,
 ) -> Result<IchimokuResult> {
-    if conversion == 0 || base == 0 || span_b == 0 || lagging == 0 || displacement == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "All periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("conversion", conversion)?;
+    ensure_period("base", base)?;
+    ensure_period("span_b", span_b)?;
+    ensure_period("lagging", lagging)?;
+    ensure_period("displacement", displacement)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);

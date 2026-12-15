@@ -1345,7 +1345,7 @@ class GqlIndicatorsSummary:
     coppock_curve: float | None = None
     dema20: float | None = None
     donchian_channels: GqlDonchianChannelsData | None = None
-    elder_ray_index: GqlElderRayData | None = None
+    elder_ray: GqlElderRayData | None = None
     ema10: float | None = None
     ema100: float | None = None
     ema20: float | None = None
@@ -1395,7 +1395,7 @@ class GqlIndicatorsSummary:
         "choppiness_index14": "choppinessIndex14",
         "coppock_curve": "coppockCurve",
         "donchian_channels": "donchianChannels",
-        "elder_ray_index": "elderRayIndex",
+        "elder_ray": "elderRay",
         "fibonacci_pivot_points": "fibonacciPivotPoints",
         "fibonacci_retracement50": "fibonacciRetracement50",
         "heikin_ashi": "heikinAshi",

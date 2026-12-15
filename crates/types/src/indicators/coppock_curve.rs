@@ -1,6 +1,6 @@
 //! Coppock Curve indicator.
 
-use super::{IndicatorError, Result, wma::wma_raw};
+use super::{IndicatorError, Result, ensure_period, wma::wma_raw};
 
 /// Calculate Coppock Curve.
 ///
@@ -28,11 +28,9 @@ pub fn coppock_curve(
     short_roc: usize,
     wma_period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if long_roc == 0 || short_roc == 0 || wma_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("long_roc", long_roc)?;
+    ensure_period("short_roc", short_roc)?;
+    ensure_period("wma_period", wma_period)?;
     let roc_period = long_roc.max(short_roc);
     let min_len = roc_period + wma_period - 1;
     if data.len() < min_len {

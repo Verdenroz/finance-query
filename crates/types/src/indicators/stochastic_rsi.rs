@@ -2,7 +2,9 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result, rsi::rsi_raw, sma::sma_raw, stochastic::StochasticResult};
+use super::{
+    IndicatorError, Result, ensure_period, rsi::rsi_raw, sma::sma_raw, stochastic::StochasticResult,
+};
 
 /// Calculate Stochastic RSI.
 ///
@@ -38,11 +40,10 @@ pub fn stochastic_rsi(
     k_period: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if rsi_period == 0 || stoch_period == 0 || k_period == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("rsi_period", rsi_period)?;
+    ensure_period("stoch_period", stoch_period)?;
+    ensure_period("k_period", k_period)?;
+    ensure_period("d_period", d_period)?;
     let min_len = rsi_period + stoch_period;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
@@ -76,11 +77,9 @@ pub(crate) fn stochastic_rsi_from_rsi_dense(
     k_period: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if stoch_period == 0 || k_period == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("stoch_period", stoch_period)?;
+    ensure_period("k_period", k_period)?;
+    ensure_period("d_period", d_period)?;
     let rsi_len = rsi_dense.len();
     if rsi_len < stoch_period {
         return Err(IndicatorError::InsufficientData {
