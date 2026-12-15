@@ -542,8 +542,8 @@ impl ProviderAdapter for FmpProvider {
 
 /// Fetch daily or intraday candles for `[from, to]`.
 ///
-/// Intervals FMP does not serve natively, and windows it would return only
-/// part of, are `NotSupported` so dispatch falls through to the next provider.
+/// Intervals FMP does not serve natively, and minute windows it would return
+/// only part of, are `NotSupported` so dispatch falls through to the next provider.
 async fn fetch_candles(
     symbol: &str,
     interval: Interval,
@@ -552,18 +552,13 @@ async fn fetch_candles(
     operation: Operation,
 ) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let unsupported = || operation.not_supported(Provider::Fmp);
+    if interval == Interval::OneDay {
+        return crate::adapters::fmp::quote::fetch_daily_chart_candles(symbol, from, to).await;
+    }
     let params = crate::adapters::fmp::quote::HistoricalPriceParams {
         from: Some(from.to_string()),
         to: Some(to.to_string()),
     };
-    if interval == Interval::OneDay {
-        return crate::adapters::fmp::quote::fetch_daily_chart_candles(
-            symbol,
-            Some(params),
-            operation,
-        )
-        .await;
-    }
     let code = fmp_interval_str(interval).ok_or_else(unsupported)?;
     if interval == Interval::OneMinute && (to - from).num_days() >= MINUTE_WINDOW_DAYS {
         return Err(unsupported());

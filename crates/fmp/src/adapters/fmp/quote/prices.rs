@@ -1,12 +1,12 @@
 //! FMP price and historical data endpoints.
 
-use finance_query_base::error::Result;
+use chrono::{Duration, NaiveDate};
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::providers::{Operation, Provider};
 
-use crate::adapters::fmp::models::{
-    FmpQuoteDTO, HistoricalPriceDTO, HistoricalPriceResponseDTO, IntradayPriceDTO,
-};
+use crate::adapters::fmp::client::FmpClient;
+
+use crate::adapters::fmp::models::{FmpQuoteDTO, HistoricalPriceDTO, IntradayPriceDTO};
 
 // ============================================================================
 // Additional response types
@@ -148,26 +148,61 @@ pub(crate) fn intraday_to_candles(
     candles
 }
 
-/// Daily candles for a window FMP returned whole; a full page of rows means
-/// FMP cut the window short, which is `NotSupported` for `operation`.
-pub(crate) fn daily_chart_candles(
-    rows: Vec<HistoricalPriceDTO>,
-    operation: Operation,
-) -> Result<Vec<finance_query_base::models::chart::Candle>> {
-    if rows.len() >= super::bars::DAILY_ROW_CAP {
-        return Err(operation.not_supported(Provider::Fmp));
-    }
-    Ok(historical_to_candles(rows))
-}
-
-/// Fetch canonical chart candles from daily historical price data.
+/// Fetch daily candles for `[from, to]`, ascending.
+///
+/// FMP returns at most 5,000 daily rows per request, so the range is read in
+/// 4,900-day windows, newest first, until a window comes back empty (the
+/// symbol's history has started) or the range is covered.
 pub async fn fetch_daily_chart_candles(
     symbol: &str,
-    params: Option<HistoricalPriceParams>,
-    operation: Operation,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Result<Vec<finance_query_base::models::chart::Candle>> {
-    let resp = historical_price_daily(symbol, params).await?;
-    daily_chart_candles(resp.historical, operation)
+    let client = crate::adapters::fmp::build_client()?;
+    let rows = daily_history(&client, symbol, from, to).await?;
+    let mut candles = historical_to_candles(rows);
+    candles.dedup_by_key(|c| c.timestamp);
+    Ok(candles)
+}
+
+/// Calendar days per daily-history request: under 5,000 rows even for a
+/// market that trades every day.
+pub(crate) const DAILY_CHART_WINDOW_DAYS: i64 = 4_900;
+
+async fn daily_history(
+    client: &FmpClient,
+    symbol: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<HistoricalPriceDTO>> {
+    let mut rows = Vec::new();
+    let mut last = to;
+    while last >= from {
+        let first = (last - Duration::days(DAILY_CHART_WINDOW_DAYS - 1)).max(from);
+        let (first_str, last_str) = (first.to_string(), last.to_string());
+        let window: Vec<HistoricalPriceDTO> = client
+            .get(
+                "/stable/historical-price-eod/full",
+                &[
+                    ("from", first_str.as_str()),
+                    ("to", last_str.as_str()),
+                    ("symbol", symbol),
+                ],
+            )
+            .await?;
+        if window.len() >= super::bars::DAILY_ROW_CAP {
+            return Err(FinanceError::response_structure(
+                "historical",
+                "FMP truncated a daily history window",
+            ));
+        }
+        if window.is_empty() {
+            break;
+        }
+        rows.extend(window);
+        last = first - Duration::days(1);
+    }
+    Ok(rows)
 }
 
 /// Fetch canonical chart candles from intraday price data.
@@ -193,30 +228,6 @@ pub async fn batch_quote(symbols: &[&str]) -> Result<Vec<FmpQuoteDTO>> {
     client
         .get("/stable/batch-quote", &[("symbols", &joined)])
         .await
-}
-
-/// Fetch historical daily prices for a symbol.
-pub async fn historical_price_daily(
-    symbol: &str,
-    params: Option<HistoricalPriceParams>,
-) -> Result<HistoricalPriceResponseDTO> {
-    let client = crate::adapters::fmp::build_client()?;
-    let p = params.unwrap_or_default();
-    let mut query_params: Vec<(&str, &str)> = Vec::new();
-    if let Some(ref from) = p.from {
-        query_params.push(("from", from));
-    }
-    if let Some(ref to) = p.to {
-        query_params.push(("to", to));
-    }
-    query_params.push(("symbol", symbol));
-    let historical = client
-        .get("/stable/historical-price-eod/full", &query_params)
-        .await?;
-    Ok(HistoricalPriceResponseDTO {
-        symbol: Some(symbol.to_string()),
-        historical,
-    })
 }
 
 /// Fetch intraday historical prices for a symbol.
@@ -248,6 +259,7 @@ pub async fn historical_price_intraday(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::fmp::models::HistoricalPriceResponseDTO;
 
     #[tokio::test]
     async fn test_quote_mock() {
@@ -518,24 +530,84 @@ mod tests {
         assert_eq!(candles[0].close, 1.0);
     }
 
-    #[test]
-    fn truncated_daily_history_is_not_supported() {
-        let row = |date: &str| -> HistoricalPriceDTO {
-            serde_json::from_value(serde_json::json!({
-                "date": date, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0
-            }))
-            .unwrap()
+    #[tokio::test]
+    async fn daily_history_pages_back_until_an_empty_window() {
+        let mut server = mockito::Server::new_async().await;
+        let window = |from: &str, to: &str| {
+            mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("from".into(), from.into()),
+                mockito::Matcher::UrlEncoded("to".into(), to.into()),
+            ])
         };
-        let full = vec![row("2024-01-02"); super::super::bars::DAILY_ROW_CAP];
-        assert!(matches!(
-            daily_chart_candles(full, Operation::Chart),
-            Err(finance_query_base::error::FinanceError::NotSupported { .. })
-        ));
-        let short = vec![row("2024-01-02"), row("2024-01-03")];
-        assert_eq!(
-            daily_chart_candles(short, Operation::Chart).unwrap().len(),
-            2
-        );
+        let bar = |date: &str, close: f64| serde_json::json!({"date": date, "open": 1.0, "high": 1.0, "low": 1.0, "close": close});
+        let to = NaiveDate::from_ymd_opt(2024, 1, 3).unwrap();
+        let seam = to - Duration::days(DAILY_CHART_WINDOW_DAYS);
+        let newest = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(window(
+                &(seam + Duration::days(1)).to_string(),
+                "2024-01-03",
+            ))
+            .with_body(
+                serde_json::json!([bar("2024-01-03", 3.0), bar("2024-01-02", 2.0)]).to_string(),
+            )
+            .create_async()
+            .await;
+        let older = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(window(
+                &(seam - Duration::days(DAILY_CHART_WINDOW_DAYS - 1)).to_string(),
+                &seam.to_string(),
+            ))
+            .with_body(serde_json::json!([bar(&seam.to_string(), 1.0)]).to_string())
+            .create_async()
+            .await;
+        let empty = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "to".into(),
+                (seam - Duration::days(DAILY_CHART_WINDOW_DAYS)).to_string(),
+            ))
+            .with_body("[]")
+            .create_async()
+            .await;
+
+        let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
+        let from = NaiveDate::from_ymd_opt(1980, 1, 1).unwrap();
+        let rows = daily_history(&client, "AAPL", from, to).await.unwrap();
+        let candles = historical_to_candles(rows);
+
+        newest.assert_async().await;
+        older.assert_async().await;
+        empty.assert_async().await;
+        let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
+        assert_eq!(closes, [1.0, 2.0, 3.0]);
+    }
+
+    #[tokio::test]
+    async fn daily_history_stops_at_the_start_of_the_range() {
+        let mut server = mockito::Server::new_async().await;
+        let only = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("from".into(), "2024-01-01".into()),
+                mockito::Matcher::UrlEncoded("to".into(), "2024-01-31".into()),
+            ]))
+            .with_body(
+                serde_json::json!([{"date": "2024-01-02", "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0}])
+                    .to_string(),
+            )
+            .expect(1)
+            .create_async()
+            .await;
+
+        let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
+        let day = |d: u32| NaiveDate::from_ymd_opt(2024, 1, d).unwrap();
+        let rows = daily_history(&client, "AAPL", day(1), day(31))
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        only.assert_async().await;
     }
 
     #[test]

@@ -209,7 +209,10 @@ The FMP provider serves these capabilities. Anything it does not serve returns
 | `OPTIONS`, `ECONOMIC`, `FUTURES` | Not served |
 
 Weekly, monthly and quarterly charts are not served; FMP has no native bars at
-those intervals. Daily candles are stamped at midnight New York time. Forex
+those intervals. FMP returns at most 5,000 daily rows per request, so a daily
+chart reads its range in 4,900-day windows, newest first, one request each,
+and stops at the first empty window. Daily candles are stamped at midnight New
+York time. Forex
 quotes carry no bid or ask. Raw SEC filings and institutional holdings come
 from EDGAR.
 

@@ -249,18 +249,6 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
 
     // ---- CHART -------------------------------------------------------------
     m.check(
-        "historical_price_daily",
-        quote::prices::historical_price_daily("AAPL", Some(history.clone())),
-        |resp| {
-            let bar = first(&resp.historical, "daily price")?;
-            text(bar.date.as_deref(), "date")?;
-            number(bar.close, "close")?;
-            number(bar.volume, "volume")
-        },
-    )
-    .await;
-
-    m.check(
         "historical_price_intraday",
         quote::prices::historical_price_intraday("AAPL", "1hour", Some(history.clone())),
         |rows| {
@@ -275,8 +263,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_daily_chart_candles",
         quote::prices::fetch_daily_chart_candles(
             "AAPL",
-            Some(history.clone()),
-            finance_query_base::providers::Operation::Chart,
+            today.checked_sub_days(Days::new(30)).unwrap(),
+            today,
         ),
         |candles| {
             non_empty(candles, "daily candles")?;
