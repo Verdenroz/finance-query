@@ -36,8 +36,6 @@ impl BacktestEngine {
         // Pre-compute all required indicators (base timeframe + HTF stretched arrays)
         let indicators = precompute(candles, &strategy)?;
 
-        // Let the strategy cache direct pointers into the indicator map, eliminating
-        // per-bar HashMap lookups in on_candle.
         strategy.setup(IndicatorSeries::new(&indicators))?;
 
         let sizing_series = self.compute_sizing_series(candles);

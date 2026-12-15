@@ -411,7 +411,7 @@ mod tests {
             .build();
         precompute(candles, &strategy)
             .unwrap()
-            .remove(&key)
+            .swap_remove(&key)
             .unwrap()
     }
 

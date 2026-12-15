@@ -113,6 +113,26 @@ impl<'a> IndicatorSeries<'a> {
     }
 }
 
+/// A series key and its position in the engine's series map.
+///
+/// Resolved once in [`Strategy::setup`], so a per-bar read indexes the map
+/// instead of hashing the key.
+#[derive(Debug, Clone)]
+pub(crate) struct SeriesSlot {
+    key: String,
+    index: Option<usize>,
+}
+
+impl SeriesSlot {
+    pub(crate) fn new(key: String) -> Self {
+        Self { key, index: None }
+    }
+
+    pub(crate) fn resolve(&mut self, indicators: IndicatorSeries<'_>) {
+        self.index = indicators.0.get_index_of(&self.key);
+    }
+}
+
 /// Context passed to strategy on each candle.
 ///
 /// Provides access to historical data, current position, and pre-computed indicators.
@@ -163,6 +183,15 @@ impl<'a> StrategyContext<'a> {
     /// Get candle at specific index (None if out of bounds)
     pub fn candle_at(&self, index: usize) -> Option<&Candle> {
         self.candles.get(index)
+    }
+
+    /// Series behind `slot`: by its resolved position, or by key when the
+    /// strategy's `setup` has not run.
+    pub(crate) fn series(&self, slot: &SeriesSlot) -> Option<&'a [Option<f64>]> {
+        match slot.index {
+            Some(i) => self.indicators.get_index(i).map(|(_, v)| v.as_slice()),
+            None => self.indicators.get(&slot.key).map(Vec::as_slice),
+        }
     }
 
     /// Get indicator value at current index
@@ -397,10 +426,13 @@ pub trait Strategy: Send + Sync {
         Vec::new()
     }
 
-    /// Called once by the engine after indicator pre-computation, before the
-    /// simulation loop.  Strategies may cache references into the indicator
-    /// map here to avoid per-bar HashMap lookups.  The default implementation
-    /// does nothing; pre-built strategies override this for performance.
+    /// Called by the engine at the start of every run, after indicator
+    /// pre-computation and before the simulation loop.
+    ///
+    /// The borrow of `indicators` ends with this call, so use it to validate
+    /// parameters or check series, not to keep slices for `on_candle`. Each
+    /// `StrategyContext::indicator()` call during the run is one hash lookup
+    /// by key. The default implementation does nothing.
     ///
     /// # Errors
     /// An error stops the run and is returned from the engine.

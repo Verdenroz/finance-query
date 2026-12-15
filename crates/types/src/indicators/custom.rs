@@ -1,12 +1,14 @@
 //! User-defined indicators.
 
-use std::collections::HashMap;
+use indexmap::IndexMap;
 
 use super::{Indicator, Result};
 use crate::Candle;
 
+/// Computed series by key, in insertion order, so a key can be resolved to a
+/// position once and read by index afterwards.
 #[doc(hidden)]
-pub type SeriesMap = HashMap<String, Vec<Option<f64>>, rustc_hash::FxBuildHasher>;
+pub type SeriesMap = IndexMap<String, Vec<Option<f64>>, rustc_hash::FxBuildHasher>;
 
 /// A user-defined indicator.
 ///
