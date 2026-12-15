@@ -4962,7 +4962,7 @@ type QueryRoot {
 	"""
 	treasuryAuctions(
 		"""
-		Comma-separated security classes (Bill, Note, Bond, CMB)
+		Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)
 		"""
 		securityType: String,
 		"""

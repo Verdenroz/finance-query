@@ -1047,7 +1047,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
 | `frequency` | `EconomicSeries` | `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual`, `unknown` |
-| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `unknown` |
+| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `tips`, `frn`, `unknown` |
 | `transaction_code` | `InsiderTrade` | `purchase`, `sale`, `voluntary_report`, `award`, `disposition_to_issuer`, `tax_withholding`, `discretionary`, `exercise`, `conversion`, `short_expiration`, `long_expiration`, `out_of_money_exercise`, `in_money_exercise`, `gift`, `small_acquisition`, `inheritance`, `voting_trust`, `other`, `equity_swap`, `tender`, `unknown` |
 | `acquired_disposed` | `InsiderTrade` | `acquired`, `disposed`, `unknown` |
 | `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |

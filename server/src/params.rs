@@ -759,7 +759,7 @@ pub struct TreasuryYieldsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreasuryAuctionsQuery {
-    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)
+    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)
     pub security_type: Option<String>,
     /// Security term filter, spelled as Treasury spells it (e.g. `13-Week`)
     pub security_term: Option<String>,

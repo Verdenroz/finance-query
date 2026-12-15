@@ -135,7 +135,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Auctions come back newest first; the schedule comes back soonest first.
 
-Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `security_term`, `from`, and `to` are rejected with `FinanceError::InvalidParameter` if they carry a `,` or `:`, which FiscalData's filter grammar reads as clause separators; `from` and `to` must be `YYYY-MM-DD`. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way.
+Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `security_term`, `from`, and `to` are rejected with `FinanceError::InvalidParameter` if they carry a `,` or `:`, which FiscalData's filter grammar reads as clause separators; `from` and `to` must be `YYYY-MM-DD`. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way. `Bill`, `Note` and `Bond` exclude cash management bills, TIPS and FRNs, which have their own classes.
 
 !!! warning "Result fields are empty until an auction settles"
     `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discount_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.

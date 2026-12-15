@@ -346,7 +346,7 @@ impl RootMetadataQuery {
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Comma-separated security classes (Bill, Note, Bond, CMB)")]
+        #[graphql(desc = "Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)")]
         security_type: Option<String>,
         #[graphql(desc = "Security term filter, e.g. 13-Week")] security_term: Option<String>,
         #[graphql(desc = "Earliest auction date to include (YYYY-MM-DD)")] from: Option<String>,
