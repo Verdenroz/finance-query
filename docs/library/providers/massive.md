@@ -51,17 +51,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Fundamentals | ✓ |
 | Corporate | ✓ |
 | Options | ✓ |
-| Market | ✓ |
+| Market | ✗ |
 | Discovery | ✓ |
 | Indices | ✓ |
 | Commodities | ✗ |
 | Forex | ✓ |
 | Crypto | ✓ |
 | Futures | ✓ |
-| Technicals | ✓ |
+| Technicals | ✗ |
 | Economic | ✓ |
 | Filings | ✓ |
-| Sentiment | ✓ |
+| Calendar | Market holidays only |
+| Sentiment | Symbol sentiment from news insights |
 
 ## Limits
 
