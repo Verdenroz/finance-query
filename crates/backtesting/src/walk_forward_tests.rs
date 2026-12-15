@@ -185,6 +185,26 @@ fn test_step_bars_zero_errors() {
 }
 
 #[test]
+fn test_walk_forward_rejects_an_invalid_config() {
+    let candles = make_candles(&trending_prices(300));
+    let config = BacktestConfig {
+        stop_loss_rate: Some(5.0),
+        ..BacktestConfig::default()
+    };
+    let grid = GridSearch::new().param("fast", ParamRange::int_range(3, 6, 3));
+
+    let result = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(200)
+        .out_of_sample_bars(100)
+        .run("TEST", &candles, |_| SmaCrossover::new(5, 20));
+
+    assert!(matches!(
+        result,
+        Err(BacktestError::InvalidParameter { ref param, .. }) if param == "stop_loss_rate"
+    ));
+}
+
+#[test]
 fn test_insufficient_data_errors() {
     let candles = make_candles(&trending_prices(50));
     let config = BacktestConfig::default();

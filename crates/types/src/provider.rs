@@ -148,6 +148,13 @@ impl Provider {
     ///
     /// Interning is process-wide and append-only, so the same id always maps
     /// to the same value and `Provider::custom("x") == Provider::custom("x")`.
+    ///
+    /// This accepts any id. A built-in id or alias (see
+    /// [`is_built_in_id`](Self::is_built_in_id)) is rejected later, when an
+    /// adapter carrying it is registered: `ProvidersBuilder::build` returns an
+    /// error whether or not that provider's feature is enabled. Such an id also
+    /// never reads back as [`Provider::Custom`] through
+    /// [`from_id_str`](Self::from_id_str).
     pub fn custom(id: &'static str) -> Self {
         Self::Custom(intern(id))
     }
@@ -241,6 +248,12 @@ impl Provider {
         Self::LocalMarketCalendar,
         Self::LocalExchange,
     ];
+
+    /// Whether `id` names a built-in provider or one of its aliases, whether or
+    /// not that provider's feature is compiled into this build.
+    pub fn is_built_in_id(id: &str) -> bool {
+        BUILT_IN_IDS.contains(&id) || BUILT_IN_ALIASES.contains(&id)
+    }
 
     /// Every built-in provider variant compiled into this build, whether or
     /// not it is configured.
@@ -406,6 +419,9 @@ fn intern(id: &'static str) -> CustomId {
 }
 
 fn lookup(id: &str) -> Option<CustomId> {
+    if Provider::is_built_in_id(id) {
+        return None;
+    }
     registry()
         .read()
         .ok()?
@@ -457,35 +473,41 @@ impl std::str::FromStr for Provider {
     }
 }
 
+/// Every built-in id, including those of providers not compiled in.
+const BUILT_IN_IDS: &[&str] = &[
+    "yahoo",
+    "massive",
+    "fmp",
+    "alphavantage",
+    "coingecko",
+    "fred",
+    "worldbank",
+    "fiscaldata",
+    "bls",
+    "frankfurter",
+    "binance",
+    "kraken",
+    "finra",
+    "defillama",
+    "gdelt",
+    "cftc",
+    "nasdaq",
+    "wikipedia",
+    "congresstrades",
+    "edgar",
+    "local_market_calendar",
+    "local_exchange",
+];
+
+/// Ids [`Provider::from_id_str`] accepts for a built-in under another name.
+const BUILT_IN_ALIASES: &[&str] = &["polygon"];
+
 /// Every built-in id, including those of providers not compiled in, so frame schemas do not
 /// depend on features. The set is open: a custom provider keeps its own id as a category.
 impl crate::FrameEnum for Provider {
     const OPEN: bool = true;
 
-    const VARIANTS: &'static [&'static str] = &[
-        "yahoo",
-        "massive",
-        "fmp",
-        "alphavantage",
-        "coingecko",
-        "fred",
-        "worldbank",
-        "fiscaldata",
-        "bls",
-        "frankfurter",
-        "binance",
-        "kraken",
-        "finra",
-        "defillama",
-        "gdelt",
-        "cftc",
-        "nasdaq",
-        "wikipedia",
-        "congresstrades",
-        "edgar",
-        "local_market_calendar",
-        "local_exchange",
-    ];
+    const VARIANTS: &'static [&'static str] = BUILT_IN_IDS;
 
     fn frame_value(&self) -> &'static str {
         self.as_str()
@@ -509,6 +531,26 @@ mod tests {
         assert_eq!("yahoo".parse::<Provider>().unwrap(), Provider::Yahoo);
         let err = "no-such-provider".parse::<Provider>().unwrap_err();
         assert_eq!(err.kind, "Provider");
+    }
+
+    #[test]
+    fn a_custom_built_in_id_never_reads_back_as_custom() {
+        for &id in BUILT_IN_IDS.iter().chain(BUILT_IN_ALIASES) {
+            Provider::custom(id);
+            assert!(Provider::is_built_in_id(id));
+            assert_eq!(lookup(id), None, "{id}");
+            assert!(!matches!(
+                Provider::from_id_str(id),
+                Some(Provider::Custom(_))
+            ));
+        }
+    }
+
+    #[cfg(not(feature = "fmp"))]
+    #[test]
+    fn a_built_in_id_without_its_feature_does_not_parse() {
+        Provider::custom("fmp");
+        assert_eq!(Provider::from_id_str("fmp"), None);
     }
 
     #[test]

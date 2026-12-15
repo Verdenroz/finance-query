@@ -9,8 +9,8 @@ use finance_query_base::init;
 use finance_query_base::providers::stock_listing::date;
 use finance_query_base::support::common::dates::parse_date;
 use finance_query_base::{
-    FinanceError, PageCursor, Provider, ProviderPage, Result, StockListing, StockListingRequest,
-    StockType, SymbolDetails, TickerChange,
+    FinanceError, ListingStatus, PageCursor, PageMetadata, Provider, ProviderPage, Result,
+    StockListing, StockListingRequest, StockType, SymbolDetails, TickerChange,
 };
 
 fn validate_delisting(value: Option<&str>) -> Result<()> {
@@ -79,27 +79,27 @@ pub(crate) async fn fetch_stock_listings_page(
     request: &StockListingRequest,
     cursor: Option<&PageCursor>,
 ) -> Result<ProviderPage<StockListing>> {
-    if request.locale.is_empty() || request.stock_type.as_ref().is_some_and(|s| s.is_empty()) {
+    if request.locale().is_empty() || request.stock_type().is_some_and(str::is_empty) {
         return Err(FinanceError::invalid_parameter(
             "stock_listings",
             "locale and stock type must not be empty",
         ));
     }
     let client = build_client()?;
-    let active = request.active.to_string();
-    let as_of = request.date.to_string();
-    let limit = request.limit.to_string();
+    let active = (request.status() == ListingStatus::Active).to_string();
+    let as_of = request.as_of().to_string();
+    let limit = request.page_size().to_string();
     let mut params = vec![
         ("market", "stocks"),
-        ("locale", request.locale.as_str()),
+        ("locale", request.locale()),
         ("active", active.as_str()),
         ("date", as_of.as_str()),
         ("limit", limit.as_str()),
         ("sort", "ticker"),
         ("order", "asc"),
     ];
-    if let Some(kind) = &request.stock_type {
-        params.push(("type", kind.as_str()));
+    if let Some(kind) = request.stock_type() {
+        params.push(("type", kind));
     }
     let path = "/v3/reference/tickers";
     let (body, current): (PaginatedResponseDTO<TickerRefDTO>, _) =
@@ -110,11 +110,14 @@ pub(crate) async fn fetch_stock_listings_page(
         .collect::<Result<Vec<_>>>()?;
     let next = client.continuation(body.next_url, path, &params, PathRule::Exact, &current)?;
     Ok(init!(ProviderPage {
-        request_id: body.request_id,
         results_count: body.results_count,
-        query_count: body.query_count,
-        reported_symbol: body.ticker,
-        adjusted: body.adjusted,
+        metadata: Some(init!(PageMetadata {
+            request_id: body.request_id,
+            query_count: body.query_count,
+            reported_symbol: body.ticker,
+            adjusted: body.adjusted,
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Massive, next)
     }))
 }

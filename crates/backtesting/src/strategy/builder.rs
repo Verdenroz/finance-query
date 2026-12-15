@@ -30,11 +30,12 @@ use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
 
-use super::{Strategy, StrategyContext};
+use super::{IndicatorSeries, Strategy, StrategyContext};
 
 trait ErasedCondition: Send + Sync {
     fn evaluate(&self, ctx: &StrategyContext) -> bool;
     fn series_keys(&self, visit: &mut dyn FnMut(&str));
+    fn validate(&self) -> Result<()>;
 }
 
 impl<C: Condition> ErasedCondition for C {
@@ -44,6 +45,10 @@ impl<C: Condition> ErasedCondition for C {
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         Condition::series_keys(self, visit);
+    }
+
+    fn validate(&self) -> Result<()> {
+        Condition::validate(self)
     }
 }
 
@@ -92,6 +97,10 @@ impl BoxedCondition {
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.condition.series_keys(visit);
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.condition.validate()
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -402,6 +411,19 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
                 .regime_filter
                 .as_ref()
                 .is_some_and(|c| c.tracks_position_extremes())
+    }
+
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) -> Result<()> {
+        self.entry_condition.validate()?;
+        self.exit_condition.validate()?;
+        [
+            &self.short_entry_condition,
+            &self.short_exit_condition,
+            &self.regime_filter,
+        ]
+        .into_iter()
+        .flatten()
+        .try_for_each(BoxedCondition::validate)
     }
 
     fn warmup_period(&self) -> usize {

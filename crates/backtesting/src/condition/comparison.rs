@@ -243,7 +243,7 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
 
 /// Condition: indicator is between two thresholds.
 ///
-/// True when `low < value < high`.
+/// True when `low <= value <= high`.
 #[derive(Clone)]
 pub struct Between<R: IndicatorRef> {
     indicator: R,
@@ -266,7 +266,7 @@ impl<R: IndicatorRef> Condition for Between<R> {
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
         self.indicator
             .value(ctx)
-            .map(|v| v > self.low && v < self.high)
+            .map(|v| (self.low..=self.high).contains(&v))
             .unwrap_or(false)
     }
 
@@ -284,7 +284,7 @@ impl<R: IndicatorRef> Condition for Between<R> {
 
     fn description(&self) -> String {
         format!(
-            "{:.2} < {} < {:.2}",
+            "{:.2} <= {} <= {:.2}",
             self.low,
             self.indicator.key(),
             self.high
@@ -344,7 +344,9 @@ impl<R: IndicatorRef> Condition for Equals<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::refs::{rsi, sma};
+    use crate::refs::{price, rsi, sma};
+    use finance_query_types::Candle;
+    use finance_query_types::indicators::SeriesMap;
 
     #[test]
     fn test_above_description() {
@@ -373,7 +375,28 @@ mod tests {
     #[test]
     fn test_between_description() {
         let cond = Between::new(rsi(14), 30.0, 70.0);
-        assert_eq!(cond.description(), "30.00 < rsi_14 < 70.00");
+        assert_eq!(cond.description(), "30.00 <= rsi_14 <= 70.00");
+    }
+
+    #[test]
+    fn between_includes_both_bounds() {
+        let candles = [Candle::__new(
+            0, 100.0, 100.0, 100.0, 100.0, 1.0, None, None,
+        )];
+        let indicators = SeriesMap::default();
+        let ctx = StrategyContext {
+            candles: &candles,
+            index: 0,
+            position: None,
+            equity: 0.0,
+            indicators: &indicators,
+            extremes: None,
+            indicator_index: None,
+        };
+
+        assert!(Between::new(price(), 100.0, 110.0).evaluate(&ctx));
+        assert!(Between::new(price(), 90.0, 100.0).evaluate(&ctx));
+        assert!(!Between::new(price(), 100.5, 110.0).evaluate(&ctx));
     }
 
     #[test]

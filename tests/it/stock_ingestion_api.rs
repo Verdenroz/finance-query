@@ -1,8 +1,8 @@
 #![cfg(all(feature = "massive", feature = "fmp"))]
 
 use finance_query::{
-    Capability, FinanceError, Interval, PageCursor, PriceAdjustment, Provider, Providers,
-    StockBarsRequest, StockListingRequest,
+    Capability, FinanceError, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider,
+    Providers, StockBarsRequest, StockListingRequest,
 };
 use mockito::{Matcher, Server};
 use serde_json::json;
@@ -57,7 +57,8 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .with_body(r#"{"status":"OK","results":[]}"#)
         .create_async()
         .await;
-    let request = StockListingRequest::new(crate::day("2020-01-02"), false).stock_type("CS");
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted)
+        .with_stock_type("CS");
     let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
@@ -79,7 +80,8 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .unwrap();
     assert!(page.items.is_empty());
     assert!(page.next.is_none());
-    let changed = StockListingRequest::new(crate::day("2020-01-03"), false).stock_type("CS");
+    let changed = StockListingRequest::new(crate::day("2020-01-03"), ListingStatus::Delisted)
+        .with_stock_type("CS");
     assert!(
         client
             .discovery()
@@ -114,7 +116,8 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
         .create_async()
         .await;
     let client = providers(&server, Provider::Massive).await;
-    let request = StockListingRequest::new(crate::day("2020-01-02"), true).stock_type("CS");
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Active)
+        .with_stock_type("CS");
     let page = client
         .discovery()
         .stock_listings_page(&request, None)
@@ -395,7 +398,7 @@ async fn stock_ingestion_counted_empty_listings_are_an_empty_page() {
             .create_async()
             .await;
         let client = providers(&server, Provider::Massive).await;
-        let request = StockListingRequest::new(crate::day("2020-01-02"), false);
+        let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted);
         let page = client.discovery().stock_listings_page(&request, None).await;
         if empty {
             let page = page.unwrap();

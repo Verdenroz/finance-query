@@ -1,7 +1,7 @@
 <h1 align="center">Finance Query</h1>
 
 <p align="center">
-  <img src=".github/assets/logo.png" alt="FinanceQuery" width="187" style="background:white; border-radius:8px; padding:8px;">
+  <img src="https://raw.githubusercontent.com/Verdenroz/finance-query/master/.github/assets/logo.png" alt="FinanceQuery" width="187" style="background:white; border-radius:8px; padding:8px;">
 </p>
 
 [![Crates.io](https://img.shields.io/crates/v/finance-query.svg)](https://crates.io/crates/finance-query)
@@ -48,9 +48,9 @@ Add to your `Cargo.toml`:
 ```toml
 [dependencies]
 finance-query = "4"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
-# Or with additional features
-finance-query = { version = "4", features = ["dataframe", "indicators", "fred", "coingecko", "risk", "translation"] }
+# With features: finance-query = { version = "4", features = ["dataframe", "indicators", "fred", "coingecko", "risk", "translation"] }
 ```
 
 Single symbol:
@@ -174,9 +174,9 @@ The v2 server provides REST endpoints at `/v2/*` and WebSocket streaming at `/v2
 Package guides:
 
 - [CLI](https://github.com/Verdenroz/fq-cli): command-line tool with examples, installation, and features
-- [Server](server/README.md): REST API, WebSocket, and GraphQL server setup and endpoints
-- [MCP Server](mcp/README.md): AI agent integration (67 tools, hosted at `finance-query.com/mcp`)
-- [Derive Macros](crates/derive/README.md): procedural macros for Polars DataFrame support
+- [Server](https://github.com/Verdenroz/finance-query/blob/master/server/README.md): REST API, WebSocket, and GraphQL server setup and endpoints
+- [MCP Server](https://github.com/Verdenroz/finance-query/blob/master/mcp/README.md): AI agent integration (67 tools, hosted at `finance-query.com/mcp`)
+- [Derive Macros](https://github.com/Verdenroz/finance-query/blob/master/crates/derive/README.md): procedural macros for Polars DataFrame support
 
 Full documentation is at [verdenroz.github.io/finance-query](https://verdenroz.github.io/finance-query):
 
@@ -198,7 +198,7 @@ API documentation:
 
 ## Legacy Python version (v1)
 
-The original Python implementation is available in the [`v1/`](./v1/) directory. It is no longer actively maintained but remains available for reference.
+The original Python implementation is available in the [`v1/`](https://github.com/Verdenroz/finance-query/tree/master/v1) directory. It is no longer actively maintained but remains available for reference.
 
 ## Contributing
 
@@ -218,4 +218,4 @@ Thanks to [yfinance](https://github.com/ranaroussi/yfinance), the Python library
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](https://github.com/Verdenroz/finance-query/blob/master/LICENSE) for details.

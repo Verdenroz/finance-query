@@ -27,7 +27,7 @@ pub async fn get_crypto_coins(
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
     let n = count.unwrap_or(50);
-    let currency = vs_currency.as_deref().unwrap_or("usd");
+    let currency = escape_gql_string(vs_currency.as_deref().unwrap_or("usd"));
     let field_list = parse_fields(fields);
     let inner_selection = build_selection_or_default(
         field_list.as_deref(),

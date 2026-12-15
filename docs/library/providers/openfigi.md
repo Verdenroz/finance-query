@@ -36,7 +36,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly, including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way.
+`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly, including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way. A `SecurityIdKind` serializes and displays as OpenFIGI's `idType` value (`ID_CUSIP`, `ID_ISIN`, `ID_SEDOL`, `ID_BB_GLOBAL`, `TICKER`).
 
 !!! note "One identifier, many instruments"
     A CUSIP or ISIN identifies a *security*, which trades on many venues, so resolution returns a list. Entries sharing a `composite_figi` are the same security on different venues; `share_class_figi` groups share classes across countries. Filter on `exchange_code == "US"` for the country composite.

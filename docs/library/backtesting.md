@@ -658,16 +658,19 @@ let signal = Signal::buy_limit(ts, px, 148.0)
 
 ### Per-trade bracket orders
 
-Override global stop-loss / take-profit / trailing-stop on a per-signal basis:
+Override global stop-loss / take-profit / trailing-stop on a per-signal basis. Stop-loss and trailing-stop rates must be greater than 0 and at most 1, and a take-profit rate must be finite and greater than 0, the same ranges `BacktestConfig` accepts; anything else is an error:
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let signal = Signal::long(ts, px)
-    .stop_loss(0.03)       // 3% stop for this trade
-    .take_profit(0.10)     // 10% take-profit for this trade
-    .trailing_stop(0.02);  // 2% trailing stop for this trade
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let signal = Signal::long(ts, px)
+        .stop_loss(0.03)?       // 3% stop for this trade
+        .take_profit(0.10)?     // 10% take-profit for this trade
+        .trailing_stop(0.02)?;  // 2% trailing stop for this trade
+    Ok(())
+}
 ```
 
 ### Scale in / out
@@ -679,8 +682,8 @@ use finance_query::backtesting::Signal;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (ts, px) = (0i64, 150.0);
-    let add_to_position = Signal::scale_in(0.25, ts, px)?;   // add 25% of position size
-    let reduce_position = Signal::scale_out(0.50, ts, px)?;  // exit 50% of position
+    let add_to_position = Signal::scale_in(ts, px, 0.25)?;   // add 25% of equity to the position
+    let reduce_position = Signal::scale_out(ts, px, 0.50)?;  // exit 50% of position
     Ok(())
 }
 ```
@@ -894,9 +897,9 @@ A number is a constant. A bare string is a reference without parameters. An obje
 |---|---|
 | Number | A constant, e.g. `30` |
 | Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
-| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `elderBullPower`, `elderBearPower`, `relativeVolume` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `relativeVolume` |
 | Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
-| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `elderRay {period}`: `bullPower`, `bearPower`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
 | Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
 
 `macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
@@ -908,11 +911,11 @@ For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogra
 | Form | Meaning |
 |---|---|
 | `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
-| `{"between": {"ref": ref, "low": x, "high": y}}` | `low < value < high` |
+| `{"between": {"ref": ref, "low": x, "high": y}}` | `low <= value <= high` |
 | `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x`; `tolerance` is required and not negative |
 | `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
 | `{"not": cond}` | Negation |
-| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction |
+| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction (`0.05` is 5%), greater than 0 and at most 1 for `stopLoss` and `trailingStop`, finite and greater than 0 for `takeProfit` and `trailingTakeProfit` |
 | `{"heldForBars": n}` | Position held for at least `n` bars |
 | `"hasPosition"`, `"noPosition"`, `"isLong"`, `"isShort"`, `"inProfit"`, `"inLoss"` | Position state |
 | `{"htf": {"interval": "1wk", "condition": cond, "region": "JP"}}` | Evaluate `cond` on a higher timeframe; `region` is optional and `htf` does not nest |
@@ -1083,7 +1086,7 @@ let candles = synthetic_candles(1000);
 let config = BacktestConfig::zero_cost();
 
 let report = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .optimize_for(OptimizeMetric::SharpeRatio)
     .run("SYNTH", &candles, &config, |params| {
@@ -1130,7 +1133,7 @@ let candles = synthetic_candles(1000);
 let config = BacktestConfig::zero_cost();
 
 let report = BayesianSearch::new()
-    .param("fast", ParamRange::int_bounds(5, 50))
+    .param("fast", ParamRange::int_bounds(5, 19))
     .param("slow", ParamRange::int_bounds(20, 200))
     .max_evaluations(100)
     .initial_points(10)
@@ -1176,7 +1179,7 @@ use finance_query::backtesting::{
 };
 
 let report = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .run_pareto(
         "AAPL",
@@ -1224,7 +1227,7 @@ fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
 let candles = synthetic_candles(1000);
 
 let grid = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .optimize_for(OptimizeMetric::SharpeRatio);
 
@@ -1408,7 +1411,7 @@ Oscillators:
 `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
 Trend:
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_bull_power`, `elder_bear_power`
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_ray`
 
 Volatility:
 `atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
@@ -1424,7 +1427,7 @@ Comparisons:
 - `below(other)`: Value below a threshold or another reference
 - `crosses_above(other)`: Crosses from below to above a threshold or reference
 - `crosses_below(other)`: Crosses from above to below a threshold or reference
-- `between(lower, upper)`: Value between two thresholds
+- `between(lower, upper)`: Value between two thresholds, both included
 - `equals(value, tolerance)`: Value within `tolerance` of `value`
 
 Composites:
@@ -1482,7 +1485,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_above(m.signal_line())
+                m.line().crosses_above(m.signal())
                     .and(price().above(ema(50)))
                     .and(volume().above(sma(20)))
             }
@@ -1490,7 +1493,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .exit(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_below(m.signal_line())
+                m.line().crosses_below(m.signal())
                     .or(stop_loss(0.08))
                     .or(take_profit(0.15))
             }

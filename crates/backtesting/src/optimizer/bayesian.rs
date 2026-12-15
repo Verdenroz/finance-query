@@ -31,7 +31,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = BayesianSearch::new()
-//!     .param("fast", ParamRange::int_bounds(5, 50))
+//!     .param("fast", ParamRange::int_bounds(5, 19))
 //!     .param("slow", ParamRange::int_bounds(20, 200))
 //!     .param("rsi_period", ParamRange::int_bounds(7, 21))
 //!     .param("threshold", ParamRange::float_bounds(0.3, 0.7))
@@ -234,6 +234,7 @@ impl BayesianSearch {
         }
 
         // Checked once here rather than inside every candidate's backtest.
+        config.validate()?;
         validate_series_order(candles, &[])?;
 
         let d = self.params.len();
@@ -704,6 +705,23 @@ mod tests {
         assert_eq!(report.strategy_name, "SMA Crossover");
         assert!(report.n_evaluations > 0);
         assert!(!report.convergence_curve.is_empty());
+    }
+
+    #[test]
+    fn test_bayesian_search_rejects_an_invalid_config() {
+        let candles = make_candles(&trending_prices(200));
+        let config = BacktestConfig {
+            trailing_stop_rate: Some(2.0),
+            ..BacktestConfig::default()
+        };
+        let result = BayesianSearch::new()
+            .param("fast", ParamRange::int_bounds(3, 10))
+            .max_evaluations(5)
+            .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
+        assert!(matches!(
+            result,
+            Err(BacktestError::InvalidParameter { ref param, .. }) if param == "trailing_stop_rate"
+        ));
     }
 
     #[test]
