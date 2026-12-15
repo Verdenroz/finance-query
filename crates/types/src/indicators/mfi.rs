@@ -1,6 +1,6 @@
 //! Money Flow Index (MFI) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Money Flow Index (MFI).
 ///
@@ -32,11 +32,7 @@ pub fn mfi(
     volumes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
         return Err(IndicatorError::LengthMismatch);

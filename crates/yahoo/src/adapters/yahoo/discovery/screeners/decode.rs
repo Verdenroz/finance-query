@@ -55,7 +55,7 @@ pub(crate) fn decode_predefined(raw: Value, screener: Screener) -> Result<Screen
             .collect(),
         screener,
         description: result.description,
-        last_updated: result.last_updated,
+        last_updated: result.last_updated.map(|ms| ms / 1000),
         total: result.total,
     }))
 }
@@ -131,7 +131,7 @@ pub(super) fn decode_page<F: WireField>(
         }
     }
     Ok(init!(CustomScreenerResults::<F> {
-        size: rows.len() as u32 + skipped,
+        records: rows.len() as u32 + skipped,
         rows,
         total: result.total.map(|total| total.max(0) as u64),
         offset: result.start,
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn page_metadata_comes_from_the_response() {
         let page = decode_page::<EquityField>(equity_fixture(), &[]).unwrap();
-        assert_eq!((page.offset, page.size, page.skipped), (0, 5, 0));
+        assert_eq!((page.offset, page.records, page.skipped), (0, 5, 0));
         assert_eq!(page.total, Some(19999));
         assert_eq!(page.next_offset(), Some(5));
     }
@@ -341,7 +341,7 @@ mod tests {
         let page = decode_page::<EquityField>(body, &[]).unwrap();
         assert_eq!(page.rows.len(), 4);
         assert_eq!(page.skipped, 1);
-        assert_eq!(page.size, 5);
+        assert_eq!(page.records, 5);
     }
 
     #[test]
@@ -455,5 +455,29 @@ mod tests {
         assert!((raw(&quote.fifty_two_week_change_percent) - 33.2).abs() < 1e-9);
         assert!((raw(&quote.dividend_yield) - 0.0078).abs() < 1e-9);
         assert!((raw(&quote.trailing_annual_dividend_yield) - 0.0041).abs() < 1e-9);
+    }
+
+    #[test]
+    fn captured_most_actives_last_updated_is_epoch_seconds() {
+        let page: Value = serde_json::from_str(include_str!(
+            "../../../../../../../benches/fixtures/screener.json"
+        ))
+        .unwrap();
+        let response = decode_predefined(
+            json!({"finance": {"result": [page]}}),
+            Screener::MostActives,
+        )
+        .unwrap();
+        assert_eq!(response.last_updated, Some(1747133602));
+    }
+
+    #[test]
+    fn predefined_last_updated_is_epoch_seconds() {
+        let response = decode_predefined(
+            json!({"finance": {"result": [{"lastUpdated": 1747133602605_i64, "quotes": []}]}}),
+            Screener::MostActives,
+        )
+        .unwrap();
+        assert_eq!(response.last_updated, Some(1747133602));
     }
 }

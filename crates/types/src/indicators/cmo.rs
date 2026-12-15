@@ -1,6 +1,6 @@
 //! Chande Momentum Oscillator (CMO) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Chande Momentum Oscillator (CMO).
 ///
@@ -21,11 +21,7 @@ use super::{IndicatorError, Result};
 /// let result = cmo(&prices, 3).unwrap();
 /// ```
 pub fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period + 1 {
         return Err(IndicatorError::InsufficientData {
             need: period + 1,

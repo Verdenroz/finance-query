@@ -164,15 +164,11 @@ pub enum IndicatorError {
         got: usize,
     },
 
-    /// Invalid period parameter provided
-    #[error("Invalid period: {0}")]
-    InvalidPeriod(String),
-
     /// Input series passed to one calculation have different lengths
     #[error("Input series lengths must match")]
     LengthMismatch,
 
-    /// A parameter other than a period is out of range or unsupported
+    /// A parameter is out of range or unsupported
     #[error("Invalid parameter '{param}': {reason}")]
     InvalidParameter {
         /// Parameter name
@@ -195,6 +191,38 @@ impl IndicatorError {
 
 /// Result type for indicator calculations
 pub type Result<T> = std::result::Result<T, IndicatorError>;
+
+// Out of line: inlining the error formatting slows the loops of the indicators it guards.
+#[cold]
+#[inline(never)]
+pub(crate) fn invalid_parameter(param: &str, reason: std::fmt::Arguments<'_>) -> IndicatorError {
+    IndicatorError::InvalidParameter {
+        param: param.to_string(),
+        reason: reason.to_string(),
+    }
+}
+
+#[inline]
+pub(crate) fn ensure_period(param: &str, period: usize) -> Result<()> {
+    if period > 0 {
+        return Ok(());
+    }
+    Err(invalid_parameter(
+        param,
+        format_args!("must be greater than 0"),
+    ))
+}
+
+#[inline]
+pub(crate) fn ensure_positive(param: &str, value: f64) -> Result<()> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(());
+    }
+    Err(invalid_parameter(
+        param,
+        format_args!("must be finite and greater than 0, got {value}"),
+    ))
+}
 
 /// Result of an indicator calculation
 ///
@@ -505,10 +533,10 @@ pub enum Indicator {
     },
     /// Standard (classic) Pivot Points, derived from the previous bar's high/low/close
     #[non_exhaustive]
-    PivotPointsStandard {},
+    PivotPoints {},
     /// Fibonacci Pivot Points, derived from the previous bar's high/low/close
     #[non_exhaustive]
-    PivotPointsFibonacci {},
+    FibonacciPivotPoints {},
     /// Heikin-Ashi candle transform
     #[non_exhaustive]
     HeikinAshi {},
@@ -761,13 +789,13 @@ impl Indicator {
     }
 
     /// Standard (classic) Pivot Points, derived from the previous bar's high/low/close.
-    pub fn pivot_points_standard() -> Self {
-        Self::PivotPointsStandard {}
+    pub fn pivot_points() -> Self {
+        Self::PivotPoints {}
     }
 
     /// Fibonacci Pivot Points, derived from the previous bar's high/low/close.
-    pub fn pivot_points_fibonacci() -> Self {
-        Self::PivotPointsFibonacci {}
+    pub fn fibonacci_pivot_points() -> Self {
+        Self::FibonacciPivotPoints {}
     }
 
     /// Heikin-Ashi candle transform.
@@ -827,8 +855,8 @@ impl Indicator {
             Self::ChaikinOscillator { .. } => "Chaikin Oscillator",
             Self::AccumulationDistribution { .. } => "Accumulation/Distribution",
             Self::BalanceOfPower { .. } => "Balance of Power",
-            Self::PivotPointsStandard { .. } => "Pivot Points (Standard)",
-            Self::PivotPointsFibonacci { .. } => "Pivot Points (Fibonacci)",
+            Self::PivotPoints { .. } => "Pivot Points (Standard)",
+            Self::FibonacciPivotPoints { .. } => "Pivot Points (Fibonacci)",
             Self::HeikinAshi { .. } => "Heikin-Ashi",
             Self::ZigZag { .. } => "ZigZag",
             Self::FibonacciRetracement { .. } => "Fibonacci Retracement",
@@ -912,8 +940,8 @@ impl Indicator {
             Self::ChaikinOscillator { .. } => 1,
             Self::AccumulationDistribution { .. } => 1,
             Self::BalanceOfPower { period } => period.unwrap_or(1),
-            Self::PivotPointsStandard { .. } => 2,
-            Self::PivotPointsFibonacci { .. } => 2,
+            Self::PivotPoints { .. } => 2,
+            Self::FibonacciPivotPoints { .. } => 2,
             Self::HeikinAshi { .. } => 1,
             Self::ZigZag { .. } => 2,
             Self::FibonacciRetracement { period } => period,

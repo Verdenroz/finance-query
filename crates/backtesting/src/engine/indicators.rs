@@ -38,8 +38,8 @@ fn needs_high_low(indicator: &Indicator) -> bool {
             | Indicator::BalanceOfPower { .. }
             | Indicator::ElderRay { .. }
             | Indicator::AwesomeOscillator { .. }
-            | Indicator::PivotPointsStandard { .. }
-            | Indicator::PivotPointsFibonacci { .. }
+            | Indicator::PivotPoints { .. }
+            | Indicator::FibonacciPivotPoints { .. }
             | Indicator::HeikinAshi { .. }
             | Indicator::ZigZag { .. }
             | Indicator::FibonacciRetracement { .. }
@@ -227,10 +227,10 @@ fn compute_one(
             let er = indicators::elder_ray(highs, lows, closes, period)?;
             vec![er.bull_power, er.bear_power]
         }
-        Indicator::PivotPointsStandard { .. } => {
+        Indicator::PivotPoints { .. } => {
             pivot_series(&indicators::pivot_points(highs, lows, closes)?)
         }
-        Indicator::PivotPointsFibonacci { .. } => {
+        Indicator::FibonacciPivotPoints { .. } => {
             pivot_series(&indicators::fibonacci_pivot_points(highs, lows, closes)?)
         }
         Indicator::HeikinAshi { .. } => {
