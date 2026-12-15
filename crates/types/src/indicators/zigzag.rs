@@ -1,7 +1,7 @@
 //! ZigZag indicator: filters out price moves smaller than a relative
 //! threshold, connecting only the significant swing highs and lows.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// A single confirmed ZigZag swing point.
@@ -51,12 +51,7 @@ pub struct ZigZagPoint {
 /// assert!(!pivots[1].is_high);
 /// ```
 pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
-    if deviation_rate <= 0.0 {
-        return Err(IndicatorError::InvalidParameter {
-            param: "deviation_rate".to_string(),
-            reason: "must be greater than 0".to_string(),
-        });
-    }
+    ensure_positive("deviation_rate", deviation_rate)?;
     if highs.len() != lows.len() {
         return Err(IndicatorError::LengthMismatch);
     }
@@ -211,5 +206,16 @@ mod tests {
     #[test]
     fn test_zigzag_empty() {
         assert!(zigzag(&[], &[], 0.05).is_err());
+    }
+
+    #[test]
+    fn rejects_non_positive_deviation_rate() {
+        let prices = vec![100.0, 110.0, 90.0];
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                zigzag(&prices, &prices, value),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "deviation_rate"
+            ));
+        }
     }
 }

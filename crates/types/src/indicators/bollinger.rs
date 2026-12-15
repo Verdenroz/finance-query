@@ -1,6 +1,6 @@
 //! Bollinger Bands indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// Bollinger Bands result containing upper, middle, and lower bands.
@@ -28,7 +28,7 @@ pub struct BollingerBandsResult {
 ///
 /// * `data` - Price data (typically close prices)
 /// * `period` - Number of periods for the SMA (typically 20)
-/// * `std_dev` - Number of standard deviations (typically 2.0)
+/// * `std_dev` - Number of standard deviations (typically 2.0, finite and greater than 0)
 ///
 /// # Formula
 ///
@@ -49,11 +49,8 @@ pub struct BollingerBandsResult {
 /// assert_eq!(result.lower.len(), prices.len());
 /// ```
 pub fn bollinger_bands(data: &[f64], period: usize, std_dev: f64) -> Result<BollingerBandsResult> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
+    ensure_positive("std_dev", std_dev)?;
 
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
@@ -194,5 +191,16 @@ mod tests {
             high_vol_width,
             low_vol_width
         );
+    }
+
+    #[test]
+    fn rejects_non_positive_std_dev() {
+        let data: Vec<f64> = (1..=30).map(|x| x as f64).collect();
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                bollinger_bands(&data, 20, value),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "std_dev"
+            ));
+        }
     }
 }

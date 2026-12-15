@@ -119,7 +119,8 @@ pub struct GqlCustomScreenerResults {
     pub total: Option<i64>,
     pub offset: i64,
     /// Records on this page, including skipped ones.
-    pub size: i64,
+    #[graphql(name = "size")]
+    pub records: i64,
     /// Records dropped because they carried no symbol or failed to decode.
     pub skipped: i64,
 }
