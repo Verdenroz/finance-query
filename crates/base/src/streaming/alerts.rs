@@ -337,7 +337,8 @@ impl AlertEvaluator {
         }
         // Heartbeats and other priceless ticks would read as a price of zero.
         let priceless = update.price == 0.0;
-        let previous = self.last_price.get(&update.symbol).copied();
+        let last = self.last_price.get_mut(&update.symbol);
+        let previous = last.as_deref().copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
@@ -362,7 +363,7 @@ impl AlertEvaluator {
         }
 
         if !priceless {
-            match self.last_price.get_mut(&update.symbol) {
+            match last {
                 Some(last) => *last = update.price,
                 None => {
                     self.last_price.insert(update.symbol.clone(), update.price);
