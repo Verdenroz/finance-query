@@ -1,7 +1,9 @@
 //! US options data endpoints: realtime and historical options chains.
 
+use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
+use finance_query_base::providers::Operation;
 use finance_query_base::support::common::dates::parse_date;
 
 use super::build_client;
@@ -91,30 +93,45 @@ pub async fn historical_options(symbol: &str, date: Option<&str>) -> Result<Opti
 // Canonical model conversion functions
 // ============================================================================
 
-/// Fetch the canonical options chain for a symbol, narrowed to `expiration` when given.
+/// Fetch the canonical options chain of one expiration, the nearest when `expiration` is `None`.
 ///
 /// `HISTORICAL_OPTIONS` without a date returns every contract of the latest
-/// session; `REALTIME_OPTIONS` needs a premium plan.
+/// session; `REALTIME_OPTIONS` needs a premium plan. `expiration_dates` lists
+/// every expiration in that session. An expiration the session does not list
+/// is `NotSupported`.
 pub async fn fetch_options_response(
     symbol: &str,
     expiration: Option<chrono::NaiveDate>,
 ) -> Result<finance_query_base::models::options::Options> {
     let chain = historical_options(symbol, None).await?;
-    Ok(chain_to_canonical(chain, expiration))
+    chain_to_canonical(chain, expiration)
 }
 
 fn chain_to_canonical(
     chain: OptionsChainDTO,
     wanted: Option<chrono::NaiveDate>,
-) -> finance_query_base::models::options::Options {
+) -> Result<finance_query_base::models::options::Options> {
+    let mut expiration_dates: Vec<chrono::NaiveDate> = chain
+        .contracts
+        .iter()
+        .filter_map(|contract| parse_date(&contract.expiration))
+        .collect();
+    expiration_dates.sort_unstable();
+    expiration_dates.dedup();
+
+    let selected = match wanted {
+        Some(date) if !expiration_dates.contains(&date) => {
+            return Err(Operation::Options.not_supported(Provider::AlphaVantage));
+        }
+        Some(date) => Some(date),
+        None => expiration_dates.first().copied(),
+    };
+
     let mut calls = Vec::new();
     let mut puts = Vec::new();
-    let mut expiration_dates_set = std::collections::HashSet::new();
-
     for contract in chain.contracts {
         let expiration = parse_date(&contract.expiration);
-        expiration_dates_set.extend(expiration);
-        if wanted.is_some() && expiration != wanted {
+        if expiration != selected {
             continue;
         }
 
@@ -143,16 +160,13 @@ fn chain_to_canonical(
         }
     }
 
-    let mut expiration_dates: Vec<chrono::NaiveDate> = expiration_dates_set.into_iter().collect();
-    expiration_dates.sort();
-
-    finance_query_base::providers::build_options(
+    Ok(finance_query_base::providers::build_options(
         chain.symbol,
-        finance_query_base::Provider::AlphaVantage,
+        Provider::AlphaVantage,
         expiration_dates,
         calls,
         puts,
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -228,7 +242,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn no_expiration_returns_every_contract() {
+    async fn no_expiration_returns_the_nearest_chain_and_every_date() {
         let mut server = mockito::Server::new_async().await;
         let mock = historical_mock(&mut server).await;
 
@@ -237,8 +251,29 @@ mod tests {
                 .await
                 .unwrap();
 
-        assert_eq!(options.calls().len(), 2);
+        assert_eq!(options.chains.len(), 1);
+        assert_eq!(
+            options.chains[0].expiration_date,
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 18)
+        );
+        assert_eq!(options.calls().len(), 1);
         assert_eq!(options.puts().len(), 1);
+        assert_eq!(options.expiration_dates().len(), 2);
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn an_expiration_the_session_lacks_is_not_supported() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = historical_mock(&mut server).await;
+        let wanted = chrono::NaiveDate::from_ymd_opt(2027, 2, 19);
+
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_options_response("IBM", wanted))
+                .await
+                .unwrap_err();
+
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
         mock.assert_async().await;
     }
 }
