@@ -17,11 +17,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(price) = stream.next().await {
         let price = price?;
-        println!("{}: ${:.2} ({:+.2}%)",
-            price.symbol,
-            price.price,
-            price.change_percent
-        );
+        match price.change_percent {
+            Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
+            None => println!("{}: ${:.2}", price.symbol, price.price),
+        }
     }
     Ok(())
 }
@@ -133,21 +132,23 @@ Each update yielded by the stream contains:
 |-------|------|-------------|
 | `symbol` | `String` | Ticker symbol (e.g., `"AAPL"`) |
 | `price` | `f64` | Current price |
-| `change` | `f64` | Price change from previous close |
-| `change_percent` | `f64` | Percent change from previous close |
-| `day_high` | `f64` | Day's high price |
-| `day_low` | `f64` | Day's low price |
-| `day_volume` | `f64` | Day's trading volume |
-| `open_price` | `f64` | Opening price |
-| `previous_close` | `f64` | Previous close price |
+| `change` | `Option<f64>` | Price change from previous close |
+| `change_percent` | `Option<f64>` | Percent change from previous close |
+| `day_high` | `Option<f64>` | Day's high price |
+| `day_low` | `Option<f64>` | Day's low price |
+| `day_volume` | `Option<f64>` | Day's trading volume |
+| `open_price` | `Option<f64>` | Opening price |
+| `previous_close` | `Option<f64>` | Previous close price |
 | `short_name` | `Option<String>` | Short name/description |
 | `currency` | `Option<String>` | Currency code (e.g., `"USD"`) |
 | `exchange` | `Option<String>` | Exchange code (e.g., `"NMS"`) |
 | `quote_type` | `QuoteType` | Asset type (Equity, Etf, Cryptocurrency, etc.), the same enum `Quote.quote_type` holds |
-| `market_hours` | `MarketHoursType` | Session (PreMarket, RegularMarket, PostMarket) |
+| `market_hours` | `Option<MarketHoursType>` | Session (PreMarket, RegularMarket, PostMarket, ExtendedHoursMarket) |
 | `timestamp_ms` | `Option<i64>` | Unix timestamp in milliseconds, the `timestamp` (`Datetime(us, UTC)`) column in frames |
 
 <!-- /soothfast:bind -->
+
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
 
 ## Filtering updates
 
@@ -162,7 +163,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(price) = stream.next().await {
         let price = price?;
         // Only process regular market updates
-        if price.market_hours == MarketHoursType::RegularMarket {
+        if price.market_hours == Some(MarketHoursType::RegularMarket) {
             println!("{}: ${:.2}", price.symbol, price.price);
         }
     }
