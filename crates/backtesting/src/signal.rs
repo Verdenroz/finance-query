@@ -393,7 +393,9 @@ pub struct Signal {
     ///
     /// Only meaningful for [`SignalDirection::Long`] and
     /// [`SignalDirection::Short`] signals; ignored for Exit / ScaleIn /
-    /// ScaleOut / Hold.
+    /// ScaleOut / Hold. A long entry must carry a buy order type and a short
+    /// entry a sell order type; a mismatch stops the run with
+    /// [`BacktestError::InvalidParameter`].
     #[serde(default)]
     pub order_type: OrderType,
 
@@ -484,7 +486,9 @@ impl Signal {
         }
     }
 
-    /// Create an exit signal
+    /// Create an exit signal.
+    ///
+    /// Exits fill at the next bar's open; an [`OrderType`] set on one is ignored.
     pub fn exit(timestamp: i64, price: f64) -> Self {
         Self {
             direction: SignalDirection::Exit,
@@ -552,6 +556,7 @@ impl Signal {
     ///
     /// `fraction` is the portion of current portfolio equity to allocate to
     /// the additional shares. Has no effect if no position is currently open.
+    /// Fills at the next bar's open; an [`OrderType`] set on it is ignored.
     ///
     /// # Errors
     /// Returns an error if `fraction` is not in `0.0..=1.0`.
@@ -591,6 +596,7 @@ impl Signal {
     /// `fraction` is the portion of the current position quantity to close.
     /// A fraction of `1.0` closes the entire position (equivalent to
     /// [`Signal::exit`]). Has no effect if no position is currently open.
+    /// Fills at the next bar's open; an [`OrderType`] set on it is ignored.
     ///
     /// # Errors
     /// Returns an error if `fraction` is not in `0.0..=1.0`.
@@ -795,6 +801,34 @@ impl Signal {
             bracket_take_profit_rate: None,
             bracket_trailing_stop_rate: None,
         }
+    }
+
+    /// Rejects a long entry carrying a sell order type or a short entry
+    /// carrying a buy order type.
+    pub(crate) fn check_order_side(&self) -> Result<()> {
+        let buys = match self.order_type {
+            OrderType::Market => return Ok(()),
+            OrderType::BuyLimit { .. }
+            | OrderType::BuyStop { .. }
+            | OrderType::BuyStopLimit { .. } => true,
+            OrderType::SellLimit { .. } | OrderType::SellStop { .. } => false,
+        };
+        let long = match self.direction {
+            SignalDirection::Long => true,
+            SignalDirection::Short => false,
+            _ => return Ok(()),
+        };
+        if buys == long {
+            return Ok(());
+        }
+        Err(BacktestError::invalid_param(
+            "order_type",
+            format!(
+                "a {} entry cannot carry a {} order",
+                self.direction,
+                if buys { "buy" } else { "sell" }
+            ),
+        ))
     }
 
     /// Set an expiry (in bars) for this pending limit/stop order.

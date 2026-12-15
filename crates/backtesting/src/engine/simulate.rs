@@ -354,6 +354,7 @@ impl BacktestEngine {
                 continue;
             }
             let signal = outcome?;
+            signal.check_order_side()?;
 
             // Check signal strength threshold
             if signal.strength.value() < self.config.min_signal_strength {
@@ -417,6 +418,7 @@ impl BacktestEngine {
                     indicator_index: None,
                 };
                 let follow = strategy.on_candle(&ctx2)?;
+                follow.check_order_side()?;
                 if !follow.is_hold() && follow.strength.value() >= self.config.min_signal_strength {
                     let follow_executed = self.dispatch_entry_signal(
                         &follow,

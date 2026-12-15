@@ -763,3 +763,57 @@ fn a_position_closed_at_the_ex_date_open_keeps_the_dividend() {
     const PER_SHARE: f64 = 1.0;
     assert_eq!(dividend_income(3, 2), QUANTITY * PER_SHARE);
 }
+
+struct EmitOnce(Signal);
+
+impl Strategy for EmitOnce {
+    fn name(&self) -> &str {
+        "emit-once"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            self.0.clone()
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+fn order_side_error(signal: Signal) -> Option<String> {
+    let config = BacktestConfig::builder().allow_short(true).build().unwrap();
+    match BacktestEngine::new(config).run("TEST", &make_candles(&[100.0; 4]), EmitOnce(signal)) {
+        Err(BacktestError::InvalidParameter { param, .. }) => Some(param),
+        Err(other) => panic!("unexpected error {other}"),
+        Ok(_) => None,
+    }
+}
+
+#[test]
+fn an_entry_whose_order_type_trades_the_other_side_stops_the_run() {
+    let mut long_selling = Signal::long(0, 100.0);
+    long_selling.order_type = OrderType::sell_stop(95.0);
+    assert_eq!(
+        order_side_error(long_selling).as_deref(),
+        Some("order_type")
+    );
+
+    let mut short_json = serde_json::to_value(Signal::short(0, 100.0)).unwrap();
+    short_json["orderType"] = serde_json::json!({"type": "buy_limit", "limitPrice": 95.0});
+    let short_buying: Signal = serde_json::from_value(short_json).unwrap();
+    assert_eq!(short_buying.order_type, OrderType::buy_limit(95.0));
+    assert_eq!(
+        order_side_error(short_buying).as_deref(),
+        Some("order_type")
+    );
+
+    assert_eq!(order_side_error(Signal::buy_limit(0, 100.0, 95.0)), None);
+    assert_eq!(order_side_error(Signal::sell_stop(0, 100.0, 95.0)), None);
+    let mut exit_with_limit = Signal::exit(0, 100.0);
+    exit_with_limit.order_type = OrderType::buy_limit(95.0);
+    assert_eq!(order_side_error(exit_with_limit), None);
+}
