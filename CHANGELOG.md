@@ -512,7 +512,7 @@ let chain = ticker.options(Some(expiry)).await?;
 
 - `finance::custom_screener` takes a typed `&ScreenerQuery` and returns
   `CustomScreenerResults`, a page of `ScreenerRow`s with `total`, `offset`
-  and `size`, where it returned `ScreenerResults`. Numeric fields keep `gt`,
+  and `records`, where it returned `ScreenerResults`. Numeric fields keep `gt`,
   `gte`, `lt`, `lte`, `eq` and `between`, and conditions combine with `and`,
   `or`, `ScreenerFilter::all` and `ScreenerFilter::any`. `Operator`,
   `LogicalOperator`, `ConditionValue`, `QueryCondition`, `QueryGroup`,
@@ -544,7 +544,7 @@ let symbol = &page.rows[0].quote().symbol;
 | `add_condition(c)`, `add_or_conditions(vec)` | `filter(c)`, `filter(ScreenerFilter::any(vec))` |
 | `sort_by(field, ascending)` with a `bool` | `sort_by(field, SortOrder)` |
 | `include_fields(vec)`, `add_include_field(field)` | `columns(fields)`; read a value with `row.get(field)` |
-| `size(n)`, capped at 250 | `count(n)?`; above 250 (`MAX_COUNT`) is `InvalidParameter`. The JSON key stays `size` |
+| `size(n)`, capped at 250 | `count(n)?`; above 250 (`MAX_COUNT`) is `InvalidParameter`. `ScreenerQuery` serializes the page size as `count` and still reads `size` |
 | `top_operator(op)` | removed; nest `and` and `or` |
 | Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `get_count()`, `get_offset()`, `get_sort_field()`, `get_sort_order()`, `get_columns()`, `get_filter()` |
 | `EquityField::Region`, `Sector`, `Industry`, `Exchange`, `PeerGroup` with `eq_str` | `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` with `is` and `any_of` over `Region`, `Sector`, `Industry`, `ExchangeCode` and `ScreenerPeerGroup` |
@@ -914,6 +914,7 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | 3.4 | 4.0 |
 |---|---|
 | `Indicator::Sma(20)`, `Indicator::Rsi(14)`, `Indicator::Obv` | `Indicator::sma(20)`, `Indicator::rsi(14)`, `Indicator::obv()` |
+| `Indicator::PivotPointsStandard`, `Indicator::PivotPointsFibonacci` | `Indicator::pivot_points()`, `Indicator::fibonacci_pivot_points()`, the variants `PivotPoints` and `FibonacciPivotPoints` (#1077) |
 | `Indicator::Macd { fast: 12, slow: 26, signal: 9 }` | `Indicator::macd(12, 26, 9)` |
 | `Indicator::Bollinger { period, std_dev }` | `Indicator::bollinger_bands(period, std_dev)`, the variant `BollingerBands` |
 | `Indicator::Ichimoku { conversion, base, lagging, displacement }` | `Indicator::ichimoku(conversion, base, span_b, lagging, displacement)` |
@@ -1002,9 +1003,8 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | `fib_{swing_high,swing_low}` | `fibonacci_retracement_{swing_high,swing_low}_{p}` |
 | `fib_{23_6,38_2,50,61_8,78_6}` | `fibonacci_retracement_level_{23_6,38_2,50,61_8,78_6}_{p}` |
 
-  The indicator summary frame columns `elder_ray_index_bull_power` and
-  `elder_ray_index_bear_power` are a separate namespace and keep their
-  names.
+  The indicator summary frame columns `elder_ray_bull_power` and
+  `elder_ray_bear_power` are a separate namespace from these keys.
 - `Strategy::setup` takes `IndicatorSeries<'_>`, read with `get(key)`,
   where it took the `HashMap`. `StrategyContext::indicators` and
   `indicator_index` are private; use `ctx.indicator(key)` and
@@ -1024,10 +1024,11 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   `finance_query::indicators` where they were also at the crate root.
   `IndicatorSeries::get` returns `Option<&[Option<f64>]>` where it returned
   a `&Vec` (#1042).
-- `IndicatorError::InvalidPeriod` no longer reports every bad input. Inputs
-  of different lengths are `LengthMismatch`, and a bad `deviation_rate` or
-  an unsupported indicator is `InvalidParameter { param, reason }`. The
-  enum gains `Custom`, which boxes an error from a custom indicator (#1042).
+- `IndicatorError::InvalidPeriod` is removed. A bad period, a bad
+  `deviation_rate` and an unsupported indicator are all
+  `InvalidParameter { param, reason }`, and inputs of different lengths are
+  `LengthMismatch`. The enum gains `Custom`, which boxes an error from a
+  custom indicator (#1042, #1077).
 - The struct variants of `PositionSizing`, `OrderType` and
   `MonteCarloMethod` are `#[non_exhaustive]`; a pattern needs `..`, and a
   literal becomes a constructor (#1042):
@@ -1048,7 +1049,7 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | `indicators::bull_bear_power(h, l, c, p)`, `BullBearPowerResult` | `indicators::elder_ray(h, l, c, p)`, `ElderRayResult` with the same `bull_power` and `bear_power` fields |
 | `Indicator::bull_bear_power(p)`, `IndicatorResult::BullBearPower` | `Indicator::elder_ray(p)`, `IndicatorResult::ElderRay` |
 | Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
-| `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray_index`, `ElderRayData`; JSON `elderRayIndex` |
+| `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray`, `ElderRayData`; JSON `elderRay` |
 | `refs::bull_power(p)`, `refs::bear_power(p)`, `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` | `refs::elder_ray(p).bull_power()`, `refs::elder_ray(p).bear_power()` |
 | Strategy spec names `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower` | `{"elderRay": {"period": 13, "output": "bullPower"}}`, or `"bearPower"` |
 
@@ -1155,10 +1156,10 @@ let ensemble = EnsembleStrategy::new("mix").add(SmaCrossover::new(10, 50), 0.6)?
   `TrailingStop` and `TrailingTakeProfit` are `#[non_exhaustive]`; build
   them through the condition functions (#1076).
 
-**Backtest results that change**
+**Results that change**
 
-A backtest that ran on 3.4 can fail or report different numbers on 4.0
-with no change to its code. Each entry says what moved.
+Code that ran on 3.4 can fail or report different numbers on 4.0 with no
+change on your side. Each entry says what moved.
 
 - `BacktestConfig` is validated before a run, in `BacktestEngine::run`,
   grid search, Bayesian search and walk-forward. A stop-loss or
@@ -1171,6 +1172,15 @@ with no change to its code. Each entry says what moved.
   where it ran and traded nothing or nonsense: `SmaCrossover` with
   `fast >= slow`, `RsiReversal` with thresholds out of order or NaN, and
   a Bollinger or Supertrend multiplier at or below 0 (#1076).
+- Indicator functions reject parameters they used to compute with: a
+  zero, negative, NaN or infinite `std_dev`, `multiplier`, `sigma`, `step`,
+  `max` or `deviation_rate`, an ALMA `offset` outside `0..=1`, and a
+  Parabolic SAR `max` below `step`. Each is
+  `IndicatorError::InvalidParameter`, and a backtest that uses one fails
+  when its indicators are computed (#1077).
+- `ScreenerResults::last_updated` is epoch seconds where it was
+  milliseconds: JSON `lastUpdated` reads `1747133602` where it read
+  `1747133602605` (#1077).
 
 **Statements**
 
@@ -1221,7 +1231,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 | `first_trade_date_epoch_utc` | `first_trade_date` |
 | `date` on yearly and quarterly financials and earnings | `year`, `quarter` |
 | `earnings_earnings_*`, `aroon_aroon_*` | `earnings_*`, `aroon_*` |
-| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `elder_ray_index_bull_power`, `elder_ray_index_bear_power` |
+| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `elder_ray_bull_power`, `elder_ray_bear_power` |
 | `week_52_change`, `sand_p_52_week_change` | `fifty_two_week_change_percent`, `sp500_fifty_two_week_change_percent` |
 | `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
 | `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
@@ -1309,7 +1319,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
   `instrumentType` reads `UNKNOWN` for a type the library does not know
   (#1041).
-- The indicator summary reads `elderRayIndex` where it read
+- The indicator summary reads `elderRay` where it read
   `bullBearPower`, and GraphQL drops `GqlBullBearPowerData` for
   `GqlElderRayData`. Backtest metrics read `maxDrawdownBars`,
   `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and

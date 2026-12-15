@@ -82,8 +82,8 @@ tools are new and no tool is renamed or removed.
 - `run_backtest` reports `sqn` as `null` for fewer than 2 trades or
   identical trade returns, and `tailRatio` as `null` for fewer than 2
   trades (#1060).
-- `get_indicators` reads `elderRayIndex` where it read `bullBearPower`
-  (#1042).
+- `get_indicators` reads `elderRay` where it read `bullBearPower`
+  (#1042, #1077).
 - The `screener` tool names its parameter `screener` where it was
   `screener_type`, and the result's `type` reads `most-actives` where it
   read `MOST_ACTIVES` (#1029).

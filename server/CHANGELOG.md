@@ -162,7 +162,7 @@ read the renamed fields must update; none are aliased.
   and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
   `instrumentType` reads `UNKNOWN` for a type the library does not know
   (#1041).
-- The indicator summary reads `elderRayIndex` where it read
+- The indicator summary reads `elderRay` where it read
   `bullBearPower`, and GraphQL drops `GqlBullBearPowerData` for
   `GqlElderRayData`. Backtest metrics read `maxDrawdownBars`,
   `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and
