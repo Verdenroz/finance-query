@@ -38,12 +38,17 @@ const CURATED_CODES: &[(&str, &str)] = &[
 /// resolve through [`CURATED_CODES`]; anything else is treated as a literal
 /// contract code, uppercased and trimmed.
 pub(crate) fn resolve_contract_code(symbol: &str) -> String {
+    curated_code(symbol)
+        .map(str::to_string)
+        .unwrap_or_else(|| symbol.trim().to_uppercase())
+}
+
+fn curated_code(symbol: &str) -> Option<&'static str> {
     let upper = symbol.trim().to_uppercase();
     CURATED_CODES
         .iter()
         .find(|(root, _)| *root == upper)
-        .map(|(_, code)| (*code).to_string())
-        .unwrap_or(upper)
+        .map(|(_, code)| *code)
 }
 
 /// Parse a Socrata numeric-as-string field into `Option<f64>`. Values arrive
@@ -93,12 +98,29 @@ fn to_observation(row: &CotRow) -> Result<CotObservation> {
 /// Map raw rows (newest-first, the API's own order) onto the canonical
 /// [`CommitmentsOfTraders`], reversed into chronological order to match
 /// every other history-shaped model in the library.
-pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<CommitmentsOfTraders> {
+///
+/// No rows for a curated symbol within a `range` is an empty series, since
+/// the range can fall between weekly reports; otherwise it is `SymbolNotFound`.
+pub(crate) fn to_canonical(
+    symbol: &str,
+    mut rows: Vec<CotRow>,
+    range: Option<(NaiveDate, NaiveDate)>,
+) -> Result<CommitmentsOfTraders> {
     if rows.is_empty() {
-        return Err(FinanceError::symbol_not_found(
-            symbol,
-            "CFTC reported no Commitments of Traders rows for this contract code/symbol",
-        ));
+        let code = curated_code(symbol)
+            .filter(|_| range.is_some())
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(
+                    symbol,
+                    "CFTC reported no Commitments of Traders rows for this contract code/symbol",
+                )
+            })?;
+        return Ok(init!(CommitmentsOfTraders {
+            symbol: symbol.to_string(),
+            market_and_exchange_name: None,
+            cftc_contract_market_code: Some(code.to_string()),
+            observations: Vec::new(),
+        }));
     }
     rows.reverse();
 
@@ -140,7 +162,7 @@ pub async fn fetch_commitments_of_traders_response(
     let rows = super::client()?
         .commitments_of_traders(&code, range)
         .await?;
-    to_canonical(symbol, rows)
+    to_canonical(symbol, rows, range)
 }
 
 #[cfg(test)]
@@ -202,7 +224,40 @@ mod tests {
 
     #[test]
     fn empty_rows_map_to_symbol_not_found() {
-        let err = to_canonical("NOSUCHCODE", Vec::new()).unwrap_err();
+        let err = to_canonical("NOSUCHCODE", Vec::new(), None).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn empty_rows_for_a_curated_symbol_without_a_range_are_symbol_not_found() {
+        let err = to_canonical("GC=F", Vec::new(), None).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn empty_rows_for_a_curated_symbol_in_a_range_are_an_empty_series() {
+        let between_reports = Some((
+            NaiveDate::from_ymd_opt(2020, 1, 8).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 10).unwrap(),
+        ));
+        let series = to_canonical("GC=F", Vec::new(), between_reports).unwrap();
+        assert!(series.observations.is_empty());
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
+    }
+
+    #[test]
+    fn empty_rows_for_a_literal_code_in_a_range_are_symbol_not_found() {
+        let range = Some((
+            NaiveDate::from_ymd_opt(2020, 1, 8).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 10).unwrap(),
+        ));
+        let err = to_canonical("999999", Vec::new(), range).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"
@@ -224,7 +279,7 @@ mod tests {
         oldest.open_interest_all = Some("383689".to_string());
 
         // API order: newest first.
-        let series = to_canonical("GC=F", vec![newest, oldest]).unwrap();
+        let series = to_canonical("GC=F", vec![newest, oldest], None).unwrap();
         assert_eq!(
             series.market_and_exchange_name.as_deref(),
             Some("GOLD - COMMODITY EXCHANGE INC.")

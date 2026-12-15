@@ -130,7 +130,7 @@ mod tests {
             .commitments_of_traders(&resolve_contract_code("GC=F"), None)
             .await
             .unwrap();
-        let series = to_canonical("GC=F", rows).unwrap();
+        let series = to_canonical("GC=F", rows, None).unwrap();
 
         assert_eq!(series.symbol, "GC=F");
         assert_eq!(
@@ -178,7 +178,7 @@ mod tests {
             .commitments_of_traders("088691", Some(range))
             .await
             .unwrap();
-        let series = to_canonical("088691", rows).unwrap();
+        let series = to_canonical("088691", rows, None).unwrap();
         let dates: Vec<String> = series
             .observations
             .iter()
@@ -219,7 +219,7 @@ mod tests {
             .commitments_of_traders("999999", None)
             .await
             .unwrap();
-        let err = to_canonical("999999", rows).unwrap_err();
+        let err = to_canonical("999999", rows, None).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"

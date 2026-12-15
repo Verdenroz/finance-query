@@ -68,7 +68,7 @@ Each weekly `CotObservation` breaks total open interest down by trader category:
 
 Observations come back oldest first, like every other history model in the library, although the Socrata API answers newest first. With `range` set to `Some((start, end))`, every report dated from `start` through `end` inclusive comes back, as far back as 2006; with `None`, the latest 104 weekly reports (about two years). A `start` after `end` returns `FinanceError::InvalidParameter`. `market_and_exchange_name` and `cftc_contract_market_code` are `None` when the newest report in the result leaves them blank.
 
-A contract code with no rows returns `SymbolNotFound` rather than an empty series. CFTC's Socrata endpoint answers an unrecognised `cftc_contract_market_code` with zero rows, and there's no way to distinguish that from a valid but quiet code, so it's treated as not found.
+A contract code with no rows returns `SymbolNotFound` rather than an empty series. CFTC's Socrata endpoint answers an unrecognised `cftc_contract_market_code` with zero rows, and there's no way to distinguish that from a valid but quiet code, so it's treated as not found. The exception is a symbol from the table above with a `range` set: reports are dated Tuesdays, so a range between two reports or in the future holds none, and the result is a series with no observations.
 
 ## Rate limits
 
