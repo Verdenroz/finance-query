@@ -3,6 +3,7 @@
 //! Provides access to EDGAR APIs: submissions, company facts, and full-text search.
 //! Handles the SEC-required User-Agent header and 10 req/sec rate limit internally.
 
+use super::cik_map::{CikCache, CikMap};
 use super::endpoints as urls;
 use super::search::EdgarSearchResultsDTO;
 use super::submissions::EdgarSubmissionsDTO;
@@ -17,7 +18,6 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::RwLock;
 use tracing::{debug, info};
 
 /// EFTS ignores `size` and always serves pages of this many hits.
@@ -88,7 +88,7 @@ impl EdgarClientBuilder {
     pub fn build(self) -> Result<EdgarClient> {
         self.build_with_shared_state(
             Arc::new(RateLimiter::new(10.0)),
-            Arc::new(RwLock::new(None)),
+            Arc::new(tokio::sync::RwLock::new(None)),
         )
     }
 
@@ -100,7 +100,7 @@ impl EdgarClientBuilder {
     pub(super) fn build_with_shared_state(
         self,
         rate_limiter: Arc<RateLimiter>,
-        cik_cache: Arc<RwLock<Option<HashMap<String, u64>>>>,
+        cik_cache: CikCache,
     ) -> Result<EdgarClient> {
         let version = env!("CARGO_PKG_VERSION");
         let user_agent = format!("{}/{} ({})", self.app_name, version, self.email);
@@ -129,7 +129,7 @@ impl EdgarClientBuilder {
 pub(super) struct EdgarClient {
     http: reqwest::Client,
     rate_limiter: Arc<RateLimiter>,
-    cik_cache: Arc<RwLock<Option<HashMap<String, u64>>>>,
+    cik_cache: CikCache,
     origin: Option<Arc<str>>,
 }
 
@@ -193,8 +193,8 @@ impl EdgarClient {
 
     /// Resolve a ticker symbol to its SEC CIK number.
     ///
-    /// The ticker-to-CIK mapping is fetched once and cached for the lifetime
-    /// of this client. Lookups are case-insensitive.
+    /// The ticker-to-CIK mapping is fetched once and cached process-wide.
+    /// Lookups ignore case and share-class separators (`BRK-B`, `BRK.B`, `BRKB`).
     ///
     /// # Example
     ///
@@ -211,55 +211,32 @@ impl EdgarClient {
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
         self.ensure_cik_map_loaded().await?;
         let cache = self.cik_cache.read().await;
-        let map = cache.as_ref().unwrap();
-        map.get(&symbol.to_uppercase()).copied().ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
-        })
+        cache
+            .as_ref()
+            .and_then(|map| map.get(symbol))
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
+            })
     }
 
     /// Ensure the CIK map is loaded (double-checked locking).
     async fn ensure_cik_map_loaded(&self) -> Result<()> {
-        // Quick read check
-        {
-            let cache = self.cik_cache.read().await;
-            if cache.is_some() {
-                return Ok(());
-            }
-        }
-
-        // Acquire write lock
-        let mut cache = self.cik_cache.write().await;
-
-        // Double-check (another task may have loaded while we waited)
-        if cache.is_some() {
+        if self.cik_cache.read().await.is_some() {
             return Ok(());
         }
-
-        // Fetch the full mapping
-        let response = self.get(urls::COMPANY_TICKERS).await?;
-        let json: serde_json::Value = response.json().await?;
-
-        // Parse: {"0":{"cik_str":320193,"ticker":"AAPL","title":"Apple Inc"},...}
-        let mut map = HashMap::new();
-        if let Some(obj) = json.as_object() {
-            for (_key, entry) in obj {
-                if let (Some(ticker), Some(cik)) = (
-                    entry.get("ticker").and_then(|t| t.as_str()),
-                    entry.get("cik_str").and_then(|c| c.as_u64()).or_else(|| {
-                        entry
-                            .get("cik_str")
-                            .and_then(|c| c.as_i64())
-                            .map(|v| v as u64)
-                    }),
-                ) {
-                    map.insert(ticker.to_uppercase(), cik);
-                }
-            }
+        let mut cache = self.cik_cache.write().await;
+        if cache.is_none() {
+            *cache = Some(self.fetch_cik_map().await?);
         }
-
-        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
-        *cache = Some(map);
         Ok(())
+    }
+
+    async fn fetch_cik_map(&self) -> Result<CikMap> {
+        let entries: HashMap<String, CompanyTickerEntry> =
+            self.get(urls::COMPANY_TICKERS).await?.json().await?;
+        let map = CikMap::new(entries.into_values().map(|e| (e.ticker, e.cik)));
+        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
+        Ok(map)
     }
 
     // ========================================================================

@@ -33,6 +33,7 @@
 
 #[cfg(feature = "bench-internals")]
 pub mod bench;
+mod cik_map;
 mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
@@ -47,7 +48,6 @@ use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
 use finance_query_base::support::rate_limiter::RateLimiter;
-use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::sync::RwLock;
@@ -70,7 +70,7 @@ struct EdgarSingleton {
     app_name: String,
     timeout: Duration,
     rate_limiter: Arc<RateLimiter>,
-    cik_cache: Arc<RwLock<Option<HashMap<String, u64>>>>,
+    cik_cache: cik_map::CikCache,
 }
 
 static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
@@ -257,7 +257,8 @@ fn is_dashed_accession(s: &str) -> bool {
 /// Resolve a ticker symbol to its SEC CIK number.
 ///
 /// The ticker-to-CIK mapping is fetched once and cached process-wide.
-/// Lookups are case-insensitive.
+/// Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and
+/// `BRKB` all resolve.
 ///
 /// # Example
 ///
@@ -620,7 +621,7 @@ mod tests {
         assert_eq!(cik, 42);
         tickers.assert_async().await;
         let shared = EDGAR_SINGLETON.get().unwrap().cik_cache.read().await;
-        assert!(shared.as_ref().is_none_or(|map| !map.contains_key("MOCK")));
+        assert!(shared.as_ref().is_none_or(|map| map.get("MOCK").is_none()));
     }
 
     #[tokio::test]

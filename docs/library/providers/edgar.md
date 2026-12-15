@@ -67,7 +67,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Ticker to CIK resolution
 
-Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the lifetime of the client.
+Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the lifetime of the client. Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and `BRKB` all resolve.
 
 ```rust no_run
 use finance_query::edgar;
