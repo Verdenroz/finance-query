@@ -153,7 +153,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                 })
         },
         parabolic_sar: last_from_result(parabolic_sar(&highs, &lows, &closes, 0.02, 0.2)),
-        elder_ray_index: {
+        elder_ray: {
             elder_ray(&highs, &lows, &closes, 13)
                 .ok()
                 .map(|result| ElderRayData {
@@ -381,7 +381,7 @@ pub struct IndicatorsSummary {
     /// Elder Ray Index (13-period EMA based)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub elder_ray_index: Option<ElderRayData>,
+    pub elder_ray: Option<ElderRayData>,
 
     // === VOLATILITY INDICATORS ===
     /// Bollinger Bands (20, 2.0)

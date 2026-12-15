@@ -227,6 +227,7 @@ pub struct CustomScreenerParams {
     /// Quote type: equity | mutualfund (default: equity)
     pub quote_type: Option<String>,
     /// Number of results to return (default: 25, max: 250)
+    #[serde(alias = "count")]
     pub size: Option<u32>,
     /// Pagination offset (default: 0)
     pub offset: Option<u32>,
@@ -1929,6 +1930,12 @@ mod param_tests {
         assert_eq!(p.filter.unwrap()["and"][0]["field"], "peRatio");
         assert_eq!(p.quote_type, None);
         assert_eq!(p.columns, None);
+    }
+
+    #[test]
+    fn custom_screener_params_read_count_as_size() {
+        let p: CustomScreenerParams = serde_json::from_value(json!({"count": 50})).unwrap();
+        assert_eq!(p.size, Some(50));
     }
 
     #[test]

@@ -1732,7 +1732,7 @@ type GqlIndicatorsSummary {
 	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
-	elderRayIndex: GqlElderRayData
+	elderRay: GqlElderRayData
 	bollingerBands: GqlBollingerBandsData
 	atr14: Float
 	keltnerChannels: GqlKeltnerChannelsData
