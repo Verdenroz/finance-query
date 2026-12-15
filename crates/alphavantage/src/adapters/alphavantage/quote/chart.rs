@@ -55,11 +55,19 @@ impl Series {
     }
 }
 
-async fn fetch_candles(symbol: &str, series: Series, full: bool) -> Result<Vec<Candle>> {
+/// How far back the intraday series reaches when no `month` is requested.
+const TRAILING_INTRADAY_SECS: i64 = 30 * 86_400;
+
+async fn fetch_candles(
+    symbol: &str,
+    series: Series,
+    full: bool,
+    month: Option<&str>,
+) -> Result<Vec<Candle>> {
     let output_size = full.then_some(OutputSize::Full);
     Ok(match series {
         Series::Intraday(interval) => {
-            let ts = time_series_intraday(symbol, interval, output_size).await?;
+            let ts = time_series_intraday(symbol, interval, output_size, month).await?;
             entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
         }
         // TIME_SERIES_DAILY_ADJUSTED is premium-only, and the free tier is the
@@ -129,8 +137,13 @@ pub async fn fetch_chart_response(
     let series = Series::for_interval(interval).ok_or_else(|| {
         Operation::Chart.not_supported(finance_query_base::Provider::AlphaVantage)
     })?;
+    if matches!(series, Series::Intraday(_))
+        && range.approx_duration_secs() > TRAILING_INTRADAY_SECS
+    {
+        return Err(Operation::Chart.not_supported(finance_query_base::Provider::AlphaVantage));
+    }
     let full = !series.compact_spans(range.approx_duration_secs());
-    let candles = fetch_candles(symbol, series, full).await?;
+    let candles = fetch_candles(symbol, series, full, None).await?;
     Ok(chart(
         symbol,
         interval,
@@ -153,13 +166,40 @@ pub async fn fetch_chart_range_response(
         Series::Intraday(_) => start,
         _ => start - start.rem_euclid(86_400),
     };
-    let full = !series.compact_spans(chrono::Utc::now().timestamp() - start);
-    let candles = fetch_candles(symbol, series, full)
-        .await?
+    let now = chrono::Utc::now().timestamp();
+    let month = match series {
+        Series::Intraday(_) => intraday_month(start, end, now)?,
+        _ => None,
+    };
+    let full = month.is_some() || !series.compact_spans(now - start);
+    let candles = fetch_candles(symbol, series, full, month.as_deref()).await?;
+    if candles.first().is_some_and(|oldest| end < oldest.timestamp) {
+        return Err(Operation::ChartRange.not_supported(finance_query_base::Provider::AlphaVantage));
+    }
+    let candles = candles
         .into_iter()
         .filter(|c| (start..=end).contains(&c.timestamp))
         .collect();
     Ok(chart(symbol, interval, None, candles))
+}
+
+/// The `month` an intraday window needs: none inside the trailing series, else
+/// the one US/Eastern month holding the whole window.
+fn intraday_month(start: i64, end: i64, now: i64) -> Result<Option<String>> {
+    if now - start <= TRAILING_INTRADAY_SECS {
+        return Ok(None);
+    }
+    let month_of = |t: i64| {
+        chrono::DateTime::from_timestamp(t, 0).map(|utc| {
+            utc.with_timezone(&chrono_tz::America::New_York)
+                .format("%Y-%m")
+                .to_string()
+        })
+    };
+    match (month_of(start), month_of(end)) {
+        (Some(first), Some(last)) if first == last => Ok(Some(first)),
+        _ => Err(Operation::ChartRange.not_supported(finance_query_base::Provider::AlphaVantage)),
+    }
 }
 
 fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>, zone: Tz) -> Vec<Candle> {
@@ -400,6 +440,81 @@ mod tests {
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
         assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+    }
+
+    #[test]
+    fn an_intraday_window_picks_its_month() {
+        // now = 2026-12-14T00:00:00Z.
+        let now = 1_797_206_400;
+        assert_eq!(intraday_month(now - 5 * 86_400, now, now).unwrap(), None);
+        // 2026-06-01T14:00:00Z to 2026-06-30T20:00:00Z.
+        assert_eq!(
+            intraday_month(1_780_322_400, 1_782_849_600, now).unwrap(),
+            Some("2026-06".to_string())
+        );
+        // 2026-05-29T14:00:00Z to 2026-06-01T20:00:00Z.
+        let err = intraday_month(1_780_063_200, 1_780_344_000, now).unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_past_intraday_window_requests_its_month() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("function".into(), "TIME_SERIES_INTRADAY".into()),
+                mockito::Matcher::UrlEncoded("month".into(), "2026-06".into()),
+                mockito::Matcher::UrlEncoded("outputsize".into(), "full".into()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(
+                r#"{
+                    "Meta Data": {"2. Symbol": "IBM", "6. Time Zone": "US/Eastern"},
+                    "Time Series (60min)": {
+                        "2026-06-30 15:00:00": {"1. open": "1", "2. high": "1", "3. low": "1", "4. close": "1", "5. volume": "1"},
+                        "2026-06-01 10:00:00": {"1. open": "1", "2. high": "1", "3. low": "1", "4. close": "1", "5. volume": "1"}
+                    }
+                }"#,
+            )
+            .expect(1)
+            .create_async()
+            .await;
+
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneHour, 1_780_322_400, 1_782_849_600),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(chart.candles.len(), 2);
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_window_older_than_the_series_is_not_supported() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = daily_mock(&mut server, false).await;
+
+        // 2026-09-01 to 2026-09-15, before the oldest bar on 2026-10-01.
+        let err = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_788_220_800, 1_789_430_400),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
+    }
+
+    #[tokio::test]
+    async fn an_intraday_range_beyond_the_trailing_month_is_not_supported() {
+        let err = fetch_chart_response("IBM", Interval::FiveMinutes, TimeRange::ThreeMonths)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
     }
 
     #[tokio::test]

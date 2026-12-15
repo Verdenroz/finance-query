@@ -124,10 +124,12 @@ pub(super) fn extract_time_zone(json: &serde_json::Value) -> Option<String> {
 /// * `symbol` - Ticker symbol (e.g., `"AAPL"`)
 /// * `interval` - Time interval
 /// * `output_size` - `None` for compact (100 points), or specify `OutputSize::Full`
+/// * `month` - `YYYY-MM` for that month's bars, or `None` for the trailing 30 days
 pub async fn time_series_intraday(
     symbol: &str,
     interval: AvInterval,
     output_size: Option<OutputSize>,
+    month: Option<&str>,
 ) -> Result<TimeSeriesDTO> {
     let client = build_client()?;
     let mut params = vec![("symbol", symbol), ("interval", interval.as_str())];
@@ -135,6 +137,9 @@ pub async fn time_series_intraday(
     if let Some(os) = output_size {
         os_str = os.as_str().to_string();
         params.push(("outputsize", &os_str));
+    }
+    if let Some(month) = month {
+        params.push(("month", month));
     }
     let json = client.get("TIME_SERIES_INTRADAY", &params).await?;
     let entries = parse_time_series(&json, "Intraday")?;
