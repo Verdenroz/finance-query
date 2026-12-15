@@ -32,16 +32,6 @@ use super::{IndicatorSeries, SeriesSlot, Signal, Strategy, StrategyContext};
 use crate::error::{BacktestError, Result};
 use crate::signal::SignalStrength;
 
-fn positive(param: &str, value: f64) -> Result<()> {
-    if !(value.is_finite() && value > 0.0) {
-        return Err(BacktestError::invalid_param(
-            param,
-            "must be finite and positive",
-        ));
-    }
-    Ok(())
-}
-
 /// SMA Crossover Strategy
 ///
 /// Goes long when fast SMA crosses above slow SMA.
@@ -532,7 +522,6 @@ impl Strategy for BollingerMeanReversion {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        positive("std_dev", self.std_dev)?;
         self.lower_series.resolve(indicators);
         self.middle_series.resolve(indicators);
         self.upper_series.resolve(indicators);
@@ -677,7 +666,6 @@ impl Strategy for SupertrendFollow {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        positive("multiplier", self.multiplier)?;
         self.uptrend_series.resolve(indicators);
         Ok(())
     }
