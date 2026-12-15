@@ -393,6 +393,33 @@ for p in &t.paragraphs { /* p.speaker: Option<String> */ }
   `CoinQuote` keeps `change_percent_24h`. `DividendEvent`, `SplitEvent`,
   `CapitalGainEvent`, `ChartResult`, `ChartIndicators`, `QuoteIndicator`,
   `AdjCloseIndicator` and `GroupedBars` are `#[non_exhaustive]`.
+- Translation is requested, not implied. On 3.4 with the `translation`
+  feature on, `.lang("fr")` on a `Ticker` or `Tickers` builder translated
+  text fields. `.lang(..)` is now only the language hint sent to the
+  provider, and `.translate_to(Lang::parse("fr")?)` asks for translation.
+  Enabling the feature alone translates nothing, and an unknown tag passed
+  to `.lang(..)` no longer fails `build()`. The hosted quote and news
+  endpoints still translate on `lang` (#1078):
+
+```rust
+// 3.4
+let ticker = Ticker::builder("AAPL").lang("fr").build().await?;
+
+// 4.0
+let ticker = Ticker::builder("AAPL")
+    .translate_to(Lang::parse("fr")?)
+    .build()
+    .await?;
+```
+
+- `Ticker::calendar` and `Tickers::calendar` take an end date,
+  `until: NaiveDate`, where they took a `TimeRange`. The window runs from
+  the start of the current UTC day through the end of `until`. Yesterday
+  in UTC is read as today, and an earlier date is `InvalidParameter`.
+  `Tickers::calendar` returns `BatchCalendarResponse` with `events` per
+  symbol, the shared `economic` events and per-symbol `errors`, where it
+  returned one flat list and dropped a symbol that failed. REST
+  `/v2/calendar` and GraphQL `calendar` are unchanged (#1078).
 
 **Dates**
 
