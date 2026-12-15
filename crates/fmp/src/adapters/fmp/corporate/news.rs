@@ -57,18 +57,21 @@ pub struct PressReleaseDTO {
 // Canonical conversion functions
 // ============================================================================
 
-/// Convert stock news DTOs into canonical News items.
+/// Convert stock news DTOs into canonical News items, dropping articles with
+/// no title or link.
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
 ) -> Vec<finance_query_base::models::corporate::news::News> {
     let now = chrono::Utc::now();
     articles
         .into_iter()
-        .map(|a| {
+        .filter_map(|a| {
+            let present = |s: Option<String>| s.filter(|s| !s.trim().is_empty());
+            let (title, link) = (present(a.title)?, present(a.url)?);
             let time = a.published_date.unwrap_or_default();
-            init!(finance_query_base::models::corporate::news::News {
-                title: a.title.unwrap_or_default(),
-                link: a.url.unwrap_or_default(),
+            Some(init!(finance_query_base::models::corporate::news::News {
+                title,
+                link,
                 source: a.site.or(a.publisher).unwrap_or_default(),
                 image: a.image.unwrap_or_default(),
                 published_at: finance_query_base::models::corporate::news::News::parse_published_at(
@@ -76,7 +79,7 @@ fn stock_news_to_canonical(
                 ),
                 time,
                 provider_id: Some(finance_query_base::providers::Provider::Fmp),
-            })
+            }))
         })
         .collect()
 }
@@ -183,6 +186,21 @@ pub async fn fetch_press_releases_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn articles_without_a_title_or_link_are_dropped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_value(serde_json::json!([
+            {"title": "Apple ships", "url": "https://example.com/a", "site": "Reuters"},
+            {"title": "", "url": "https://example.com/b"},
+            {"title": "No link"}
+        ]))
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Apple ships");
+        assert_eq!(news[0].source, "Reuters");
+    }
 
     #[tokio::test]
     async fn test_stock_news_mock() {

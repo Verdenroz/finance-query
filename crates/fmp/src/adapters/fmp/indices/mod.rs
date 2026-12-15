@@ -105,20 +105,23 @@ pub async fn historical_sp500() -> Result<Vec<HistoricalConstituentDTO>> {
         .await
 }
 
-/// Convert a constituent DTO into the canonical model.
+/// Convert a constituent DTO into the canonical model; a row without a symbol
+/// identifies nothing and is dropped.
 fn constituent_to_canonical(
     c: IndexConstituentDTO,
-) -> finance_query_base::models::indices::IndexConstituent {
-    init!(finance_query_base::models::indices::IndexConstituent {
-        symbol: c.symbol.unwrap_or_default(),
-        name: c.name,
-        sector: c.sector,
-        sub_sector: c.sub_sector,
-        headquarters: c.head_quarter,
-        date_first_added: c.date_first_added.as_deref().and_then(parse_date),
-        cik: c.cik,
-        founded: c.founded,
-    })
+) -> Option<finance_query_base::models::indices::IndexConstituent> {
+    Some(init!(
+        finance_query_base::models::indices::IndexConstituent {
+            symbol: c.symbol.filter(|s| !s.trim().is_empty())?,
+            name: c.name,
+            sector: c.sector,
+            sub_sector: c.sub_sector,
+            headquarters: c.head_quarter,
+            date_first_added: c.date_first_added.as_deref().and_then(parse_date),
+            cik: c.cik,
+            founded: c.founded,
+        }
+    ))
 }
 
 /// Fetch canonical constituents for a major index.
@@ -135,7 +138,10 @@ pub async fn fetch_index_constituents_response(
                 .not_supported(finance_query_base::Provider::Fmp));
         }
     };
-    Ok(dtos.into_iter().map(constituent_to_canonical).collect())
+    Ok(dtos
+        .into_iter()
+        .filter_map(constituent_to_canonical)
+        .collect())
 }
 
 /// Fetch canonical historical constituent changes for a major index.
@@ -189,13 +195,23 @@ mod tests {
             "founded": "1976"
         }))
         .unwrap();
-        let c = constituent_to_canonical(dto);
+        let c = constituent_to_canonical(dto).unwrap();
         assert_eq!(c.symbol, "AAPL");
         assert_eq!(c.sub_sector.as_deref(), Some("Technology Hardware"));
         assert_eq!(c.headquarters.as_deref(), Some("Cupertino, CA"));
         assert_eq!(c.date_first_added, NaiveDate::from_ymd_opt(1982, 11, 30));
         assert_eq!(c.cik.as_deref(), Some("0000320193"));
         assert_eq!(c.founded.as_deref(), Some("1976"));
+    }
+
+    #[test]
+    fn constituents_without_a_symbol_are_dropped() {
+        for symbol in [serde_json::Value::Null, serde_json::json!("")] {
+            let dto: IndexConstituentDTO =
+                serde_json::from_value(serde_json::json!({"symbol": symbol, "name": "Gone"}))
+                    .unwrap();
+            assert!(constituent_to_canonical(dto).is_none());
+        }
     }
 
     #[tokio::test]
