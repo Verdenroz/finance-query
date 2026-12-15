@@ -277,22 +277,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ).await?;
 
     // Display results
-    if let Some(hits) = &results.hits {
-        if let Some(value) = hits.total.as_ref().and_then(|t| t.value) {
-            println!("Total hits: {}", value);
-        }
+    if let Some(total) = results.total {
+        println!("Total hits: {}", total);
+    }
 
-        for hit in &hits.hits {
-            if let Some(source) = &hit._source {
-                let form = source.form.as_deref().unwrap_or("Unknown");
-                let file_date = source.file_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+    for hit in &results.hits {
+        let form = hit.form.as_deref().unwrap_or("Unknown");
+        let filed = hit.filed_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+        println!("{} filed on {}", form, filed);
 
-                println!("{} filed on {}", form, file_date);
-
-                if !source.display_names.is_empty() {
-                    println!("  Companies: {:?}", source.display_names);
-                }
-            }
+        if !hit.company_names.is_empty() {
+            println!("  Companies: {:?}", hit.company_names);
         }
     }
     Ok(())
@@ -343,8 +338,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Routed search (`Filings` handle)
 
 The same EFTS index is reachable through the `FILINGS` capability, which returns
-the flattened `FilingSearchHit` model instead of EDGAR's raw Elasticsearch
-envelope and derives a direct archive URL per hit where possible.
+the same `FilingSearchHit` rows without the total. Each hit carries a direct
+archive URL where one can be derived.
 
 ```rust,ignore
 use finance_query::{FilingSearchFilters, Providers};
@@ -483,8 +478,7 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
         &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
     ).await?;
 
-    if let Some(hits) = &search_results.hits {
-        let count = hits.total.as_ref().and_then(|t| t.value).unwrap_or(0);
+    if let Some(count) = search_results.total {
         println!("Found {} mentions", count);
     }
 

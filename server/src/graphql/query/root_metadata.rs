@@ -433,31 +433,19 @@ impl RootMetadataQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        let results: finance_query::EdgarSearchResults = from_gql_json(json)?;
+        let results: finance_query::FilingSearchResults = from_gql_json(json)?;
         let hits: Vec<GqlEdgarSearchHit> = results
             .hits
-            .as_ref()
-            .map(|h| {
-                h.hits
-                    .iter()
-                    .filter_map(|hit| {
-                        hit._source.as_ref().map(|src| GqlEdgarSearchHit {
-                            file_date: src.file_date.map(|d| d.to_string()),
-                            form: src.form.clone(),
-                            adsh: src.adsh.clone(),
-                            display_names: src.display_names.clone(),
-                            ciks: src.ciks.clone(),
-                        })
-                    })
-                    .collect()
+            .into_iter()
+            .map(|hit| GqlEdgarSearchHit {
+                file_date: hit.filed_date.map(|d| d.to_string()),
+                form: hit.form,
+                adsh: hit.accession_number,
+                display_names: hit.company_names,
+                ciks: hit.ciks,
             })
-            .unwrap_or_default();
-        let total_hits = results
-            .hits
-            .as_ref()
-            .and_then(|h| h.total.as_ref())
-            .and_then(|t| t.value)
-            .map(|v| v as i64);
+            .collect();
+        let total_hits = results.total.map(|v| v as i64);
         let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {

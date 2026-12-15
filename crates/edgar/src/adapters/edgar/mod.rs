@@ -44,7 +44,7 @@ use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
+    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
 use finance_query_base::support::rate_limiter::RateLimiter;
 use std::collections::HashMap;
@@ -422,13 +422,11 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 ///     "artificial intelligence",
 ///     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).limit(100),
 /// ).await?;
-/// if let Some(hits_container) = &results.hits {
-///     println!("Found {} results", hits_container.total.as_ref().and_then(|t| t.value).unwrap_or(0));
-/// }
+/// println!("Found {:?} results", results.total);
 /// # Ok(())
 /// # }
 /// ```
-pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<EdgarSearchResults> {
+pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<FilingSearchResults> {
     build_client()?.search(query, filters).await
 }
 

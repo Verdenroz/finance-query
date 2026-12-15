@@ -8,7 +8,7 @@ use super::search::EdgarSearchResultsDTO;
 use super::submissions::EdgarSubmissionsDTO;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
+    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
 use finance_query_base::providers::Provider;
 use finance_query_base::support::rate_limiter::RateLimiter;
@@ -340,12 +340,8 @@ impl EdgarClient {
     ///     "artificial intelligence",
     ///     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).limit(100),
     /// ).await?;
-    /// if let Some(hits_container) = &results.hits {
-    ///     for hit in &hits_container.hits {
-    ///         if let Some(source) = &hit._source {
-    ///             println!("{}: {:?}", source.form.as_deref().unwrap_or("?"), source.display_names);
-    ///         }
-    ///     }
+    /// for hit in &results.hits {
+    ///     println!("{}: {:?}", hit.form.as_deref().unwrap_or("?"), hit.company_names);
     /// }
     /// # Ok(())
     /// # }
@@ -354,7 +350,7 @@ impl EdgarClient {
         &self,
         query: &str,
         filters: &FilingSearchFilters,
-    ) -> Result<EdgarSearchResults> {
+    ) -> Result<FilingSearchResults> {
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
 
         // Add optional parameters
@@ -503,9 +499,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(results.hits.is_some());
-        if let Some(hits_container) = &results.hits {
-            assert!(hits_container.total.is_some());
-        }
+        assert!(!results.hits.is_empty());
+        assert!(results.total.is_some());
     }
 }
