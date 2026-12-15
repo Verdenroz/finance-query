@@ -729,13 +729,13 @@ pub struct ExchangeRateDTO {
     /// Target currency name
     pub to_currency_name: String,
     /// Exchange rate
-    pub exchange_rate: f64,
+    pub exchange_rate: Option<f64>,
     /// Last refreshed timestamp
     pub last_refreshed: String,
     /// Bid price
-    pub bid_price: f64,
+    pub bid_price: Option<f64>,
     /// Ask price
-    pub ask_price: f64,
+    pub ask_price: Option<f64>,
 }
 
 // ============================================================================
