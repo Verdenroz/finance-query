@@ -12,15 +12,15 @@ pub mod pagination;
 pub mod query;
 pub mod subscription;
 pub mod types;
+mod ws;
 
 use async_graphql::{EmptyMutation, Schema};
-use async_graphql_axum::{GraphQLRequest, GraphQLResponse, GraphQLSubscription};
+use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
 use axum::{
     Extension, Router,
     response::{Html, IntoResponse},
-    routing::post,
+    routing::{get, post},
 };
-
 use futures_util::future::BoxFuture;
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -96,5 +96,8 @@ pub fn graphql_routes(schema: FinanceSchema) -> Router {
                 .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY))
                 .get(graphql_playground),
         )
-        .route_service("/graphql/ws", GraphQLSubscription::new(schema))
+        .route(
+            "/graphql/ws",
+            get(move |quota, protocol, upgrade| ws::graphql_ws(schema, quota, protocol, upgrade)),
+        )
 }

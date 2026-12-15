@@ -160,6 +160,16 @@ impl Cache {
         }
     }
 
+    /// Key for a batch fetch under `endpoint`. Batch responses have their own
+    /// shape, so they never share an entry with the single-symbol key.
+    pub fn batch_key(endpoint: &str, symbols: &[impl AsRef<str>], params: &[&str]) -> String {
+        let symbols_key = Self::symbols_key(symbols);
+        let parts: Vec<&str> = std::iter::once(symbols_key.as_str())
+            .chain(params.iter().copied())
+            .collect();
+        Self::key(&format!("batch-{endpoint}"), &parts)
+    }
+
     /// Cache-key segment for a symbol list: case-folded before sorting, so
     /// `["aapl", "MSFT"]` and `["AAPL", "msft"]` share one entry.
     pub fn symbols_key(symbols: &[impl AsRef<str>]) -> String {
@@ -338,6 +348,20 @@ mod tests {
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
             "v2:f8:chart:AAPL:1d:1mo"
+        );
+    }
+
+    #[test]
+    fn a_one_symbol_batch_never_shares_the_single_symbol_entry() {
+        for endpoint in ["dividends", "splits", "capital-gains", "options"] {
+            assert_ne!(
+                Cache::batch_key(endpoint, &["aapl"], &["1y"]),
+                Cache::key(endpoint, &["AAPL", "1y"])
+            );
+        }
+        assert_eq!(
+            Cache::batch_key("indicators", &["msft", "AAPL"], &["1d", "1y"]),
+            "v2:f8:batch-indicators:AAPL,MSFT:1d:1y"
         );
     }
 

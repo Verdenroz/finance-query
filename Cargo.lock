@@ -2057,6 +2057,7 @@ dependencies = [
  "serde_json",
  "soothfast",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2104,6 +2105,7 @@ dependencies = [
  "chrono-tz",
  "dotenvy",
  "finance-query",
+ "futures-channel",
  "futures-util",
  "lazy_static",
  "mockito",
@@ -2116,6 +2118,7 @@ dependencies = [
  "soothfast",
  "tokio",
  "tokio-stream",
+ "tokio-tungstenite 0.28.0",
  "tower",
  "tower-http",
  "tracing",

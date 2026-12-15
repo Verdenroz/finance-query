@@ -156,12 +156,12 @@ pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpErr
         p.interval
             .as_deref()
             .unwrap_or(BACKTEST_DEFAULT_INTERVAL.as_str()),
-    );
+    )?;
     let range = parse_range(
         p.range
             .as_deref()
             .unwrap_or(BACKTEST_DEFAULT_RANGE.as_str()),
-    );
+    )?;
     let (strategy, default_short) = resolve_strategy(&p)?;
     let config = build_config(&p, interval, default_short)?;
 
@@ -182,11 +182,11 @@ mod tests {
     #[test]
     fn the_shared_defaults_survive_their_string_form() {
         assert_eq!(
-            parse_range(BACKTEST_DEFAULT_RANGE.as_str()),
+            parse_range(BACKTEST_DEFAULT_RANGE.as_str()).unwrap(),
             BACKTEST_DEFAULT_RANGE.into()
         );
         assert_eq!(
-            parse_interval(BACKTEST_DEFAULT_INTERVAL.as_str()),
+            parse_interval(BACKTEST_DEFAULT_INTERVAL.as_str()).unwrap(),
             BACKTEST_DEFAULT_INTERVAL.into()
         );
     }
