@@ -8,59 +8,68 @@
 #[allow(dead_code)]
 fn doc_block_line_30() {
     use finance_query::Ticker;
+    use finance_query::translation::Lang;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
+        let ticker = Ticker::builder("7203.T")
+            .translate_to(Lang::parse("ja")?)
+            .build()
+            .await?;
         let quote = ticker.quote::<finance_query::format::Raw>().await?;
         // quote.sector_display / long_business_summary are now Japanese.
         Ok(())
     }
 }
 
-// line 44: compile-only (no_run)
+// line 48: compile-only (no_run)
 #[cfg(feature = "translation")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_44() {
+fn doc_block_line_48() {
     use finance_query::Tickers;
+    use finance_query::translation::Lang;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let tickers = Tickers::builder(["AAPL", "NVDA"]).lang("de").build().await?;
+        let tickers = Tickers::builder(["AAPL", "NVDA"])
+            .translate_to(Lang::parse("de")?)
+            .build()
+            .await?;
         let news = tickers.news().await?; // titles translated to German
         Ok(())
     }
 }
 
-// line 61: compile-only (no_run)
+// line 69: compile-only (no_run)
 #[cfg(feature = "translation")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_61() {
+fn doc_block_line_69() {
+    use finance_query::translation::Lang;
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
             .route(Capability::QUOTE, [Provider::Yahoo])
-            .lang("ja")
             .build().await?;
 
-        let ticker = providers.ticker("7203.T").build().await?;
+        let ticker = providers
+            .ticker("7203.T")
+            .translate_to(Lang::parse("ja")?)
+            .build()
+            .await?;
         let quote = ticker.quote::<finance_query::format::Raw>().await?; // Japanese
-
-        // Override per handle if needed:
-        let en = providers.ticker("AAPL").lang("en-US").build().await?;
         Ok(())
     }
 }
 
-// line 87: compile-only (no_run)
+// line 93: compile-only (no_run)
 #[cfg(feature = "translation")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_87() {
+fn doc_block_line_93() {
     use finance_query::{SearchOptions, finance, translation};
 
     #[tokio::main]
@@ -71,11 +80,11 @@ fn doc_block_line_87() {
     }
 }
 
-// line 106
+// line 112
 #[cfg(feature = "translation")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_106() {
+fn doc_block_line_112() {
     use finance_query::translation::{self, Lang};
 
     #[tokio::main]
@@ -92,11 +101,11 @@ fn doc_block_line_106() {
     main();
 }
 
-// line 181: compile-only (no_run)
+// line 187: compile-only (no_run)
 #[cfg(feature = "translation-offline")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_181() {
+fn doc_block_line_187() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         finance_query::translation::preload().await?;

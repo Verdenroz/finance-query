@@ -598,14 +598,14 @@
     },
     "earnings-transcript": {
       "fields": {
+        "date": "always",
         "quarter": "always",
         "symbol": "always",
         "text": "always",
+        "title": "always",
+        "url": "always",
         "year": "always"
-      },
-      "uncovered": [
-        "date"
-      ]
+      }
     },
     "edgar-cik": {
       "fields": {
