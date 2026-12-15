@@ -78,10 +78,10 @@ impl CryptoCoin {
     /// route `Capability::CHART` to a crypto-aware provider.
     ///
     /// With the `coingecko` feature, `.route(Capability::CHART,
-    /// [Provider::CoinGecko])` serves history keylessly by coin id. CoinGecko
-    /// picks its own bar granularity from the requested range, so `interval` is
-    /// advisory there, and its OHLC endpoint carries no volume. Those candles
-    /// report `volume: 0`.
+    /// [Provider::CoinGecko])` serves history keylessly by coin id, but only
+    /// `Interval::ThirtyMinutes` over `TimeRange::OneDay` and `Interval::OneDay`
+    /// over ranges up to 30 days; anything else is `NotSupported` there. Its
+    /// OHLC endpoint carries no volume, so those candles report `volume: 0`.
     pub async fn chart(
         &self,
         vs_currency: &str,

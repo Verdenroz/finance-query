@@ -14,6 +14,7 @@ finance-query-base = { workspace = true, features = ["coingecko"] }
 reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+chrono.workspace = true
 async-trait = "0.1"
 const_format = "0.2"
 tracing.workspace = true

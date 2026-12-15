@@ -79,7 +79,7 @@ CoinGecko-style coin ids are recognised for about 25 majors, hyphenated ones suc
 
 ## Intervals
 
-Every library interval maps to a Binance kline code except `ThreeMonths`, which Binance does not offer. That interval returns `NotSupported`, so sequential routing falls through to the next provider.
+Binance serves 1, 5, 15 and 30 minute, 1 hour, 1 day, 1 week and calendar-month klines. `TwoMinutes`, `NinetyMinutes`, `FiveDays` and `ThreeMonths` have no Binance kline code and return `NotSupported`, so sequential routing falls through to the next provider.
 
 Binance caps a single kline response at 1000 candles. Longer windows are walked forward automatically, up to 10 requests (10,000 candles) per chart, which is enough for five years of daily or a year of hourly data. A window that needs more keeps the newest 10,000 candles, oldest first, and a `TimeRange` chart then reports `range: None`, since it covers less than the range asked for.
 

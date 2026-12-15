@@ -45,7 +45,7 @@ pub(crate) use crypto::fetch_crypto_quote_response;
 
 #[cfg(test)]
 mod tests {
-    use super::chart::{interval_minutes, to_candles};
+    use super::chart::{exceeds_cap, interval_minutes, to_candles};
     use super::crypto::to_quote;
     use super::models::KrakenCandle;
     use super::*;
@@ -101,13 +101,12 @@ mod tests {
     }
 
     #[test]
-    fn every_interval_but_three_months_maps_to_kraken_minutes() {
+    fn intervals_map_to_kraken_minutes() {
         assert_eq!(interval_minutes(Interval::OneMinute), Some(1));
+        assert_eq!(interval_minutes(Interval::ThirtyMinutes), Some(30));
         assert_eq!(interval_minutes(Interval::OneHour), Some(60));
         assert_eq!(interval_minutes(Interval::OneDay), Some(1_440));
         assert_eq!(interval_minutes(Interval::OneWeek), Some(10_080));
-        assert_eq!(interval_minutes(Interval::OneMonth), Some(21_600));
-        assert_eq!(interval_minutes(Interval::ThreeMonths), None);
     }
 
     #[test]
@@ -115,6 +114,17 @@ mod tests {
         assert_eq!(interval_minutes(Interval::TwoMinutes), None);
         assert_eq!(interval_minutes(Interval::NinetyMinutes), None);
         assert_eq!(interval_minutes(Interval::FiveDays), None);
+        assert_eq!(interval_minutes(Interval::OneMonth), None);
+        assert_eq!(interval_minutes(Interval::ThreeMonths), None);
+    }
+
+    #[test]
+    fn a_range_past_the_candle_cap_is_flagged() {
+        let day = 86_400;
+        assert!(!exceeds_cap(365 * day, Interval::OneDay));
+        assert!(!exceeds_cap(30 * day, Interval::OneHour));
+        assert!(exceeds_cap(365 * day, Interval::OneHour));
+        assert!(exceeds_cap(5 * day, Interval::FiveMinutes));
     }
 
     #[test]

@@ -27,8 +27,8 @@ pub(super) const MAX_CANDLES: i64 = MAX_PAGES as i64 * MAX_KLINES as i64;
 /// Map a library interval to Binance's kline interval code.
 ///
 /// `TwoMinutes`, `NinetyMinutes`, `FiveDays`, and `ThreeMonths` have no
-/// Binance equivalent
-/// the next routed provider.
+/// Binance equivalent and return `None`, so the caller reports `NotSupported`
+/// and dispatch falls through to the next routed provider.
 pub(super) fn interval_code(interval: Interval) -> Option<&'static str> {
     Some(match interval {
         Interval::OneMinute => "1m",
