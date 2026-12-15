@@ -146,16 +146,18 @@ fn http_router(
             .with_allowed_hosts(allowed_hosts),
     );
 
+    let tools = Router::new()
+        .fallback_service(service)
+        .layer(middleware::from_fn_with_state(
+            rate_limiter,
+            rate_limit_middleware,
+        ));
     Router::new()
         .route("/health", get(|| async { "ok" }))
         // Unauthenticated by design: Caddy blocks /mcp/metrics at the edge,
         // so this route is only reachable from inside the docker network.
         .route("/metrics", get(|| async { metrics::gather() }))
-        .fallback_service(service)
-        .layer(middleware::from_fn_with_state(
-            rate_limiter,
-            rate_limit_middleware,
-        ))
+        .merge(tools)
 }
 
 fn init_edgar() {
@@ -210,19 +212,31 @@ mod tests {
         )
     }
 
-    fn health() -> Request<Body> {
-        let mut request = Request::get("/health").body(Body::empty()).unwrap();
+    fn get(path: &str) -> Request<Body> {
+        let mut request = Request::get(path)
+            .header("host", "localhost")
+            .body(Body::empty())
+            .unwrap();
         let peer: SocketAddr = "203.0.113.1:4000".parse().unwrap();
         request.extensions_mut().insert(ConnectInfo(peer));
         request
     }
 
     #[tokio::test]
-    async fn http_requests_past_the_rate_limit_are_refused() {
+    async fn mcp_requests_past_the_rate_limit_are_refused() {
         let router = router(1).await;
-        let first = router.clone().oneshot(health()).await.unwrap();
-        assert_eq!(first.status(), StatusCode::OK);
-        let second = router.oneshot(health()).await.unwrap();
+        let first = router.clone().oneshot(get("/mcp")).await.unwrap();
+        assert_ne!(first.status(), StatusCode::TOO_MANY_REQUESTS);
+        let second = router.oneshot(get("/mcp")).await.unwrap();
         assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn health_and_metrics_are_not_rate_limited() {
+        let router = router(1).await;
+        for path in ["/health", "/health", "/metrics", "/metrics"] {
+            let response = router.clone().oneshot(get(path)).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+        }
     }
 }
