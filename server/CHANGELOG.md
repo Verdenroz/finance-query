@@ -208,6 +208,8 @@ read the renamed fields must update; none are aliased.
 
 ### Fixed
 
+- `/v2/quotes` escapes its symbol list before it builds the query, and the
+  Redis connect log no longer prints the connection URL (#1074).
 - The feeds stream answers a bad request with an error reply instead of
   closing (#776).
 - Batch cache keys ignore symbol case (#788).

@@ -124,6 +124,7 @@ tools are new and no tool is renamed or removed.
 
 ### Fixed
 
+- `get_crypto` escapes `vs_currency` before it builds the query (#1074).
 - The hosted image is built with the backtesting feature, so `run_backtest`
   is served (#777).
 - A bad argument answers with an invalid-params error, and a server-side

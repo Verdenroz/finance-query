@@ -281,12 +281,27 @@ let q = init!(ForexQuote { symbol, bid, ..Default::default() });
 - `SortType` is removed. `SortOrder::Ascending` and `SortOrder::Descending`
   replace `Asc` and `Desc`, and serialize as `asc` and `desc` where they
   were `ASC` and `DESC` (#1016, #1031).
-- `StockBarsRequest` and `StockListingRequest` setters drop the `with_`
-  prefix: `sort`, `page_size`, `stock_type` and `locale`. The getters that
-  had those names are `get_sort`, `get_page_size`, `get_stock_type` and
-  `get_locale`. Both requests are `#[non_exhaustive]`, so build them with
-  `new`. `LookupOptions` and `SearchOptions` fields are private; read them
-  with `get_count()`, `get_region()` and the other `get_*` methods (#1031).
+- `StockListingRequest::new` takes a `ListingStatus`, `Active` or
+  `Delisted`, where it took `active: bool`, and the `active()` getter is
+  `status()`. `StockBarsRequest` and `StockListingRequest` keep their
+  `with_*` setters and plain getters, and their fields are private, so
+  build them with `new`. `LookupOptions` and `SearchOptions` fields are
+  private; read them with `get_count()`, `get_region()` and the other
+  `get_*` methods (#1031, #1081).
+- `ProviderPage.request_id`, `query_count`, `reported_symbol` and
+  `adjusted` move to `page.metadata`, an `Option<PageMetadata>` that only
+  providers reporting them fill. In JSON they sit under `metadata`, and a
+  page stored with the flat keys reads back with `metadata: None` (#1081).
+- `Discovery::delisted_stocks_page_at` and
+  `DiscoveryProvider::fetch_delisted_stocks_page_at` take `(limit, page)`
+  where they took `(page, limit)`. Both are `u32`, so a 3.4 call compiles
+  and asks for the wrong page: exchange the arguments (#1081).
+- `Provider::custom` with a built-in id or alias, such as `"fmp"` or
+  `"polygon"`, is rejected by `ProvidersBuilder::build`. Pick an id no
+  built-in provider uses (#1081).
+- `SearchResults::from_json` and `LookupResults::from_json` are removed.
+  They parsed Yahoo's response envelope, not the JSON these types
+  serialize to; use `serde_json::from_value` for the latter (#1081).
 - Three more string fields are enums, and their frame columns are `Enum`
   columns (#1041):
 
@@ -394,7 +409,7 @@ for p in &t.paragraphs { /* p.speaker: Option<String> */ }
 | `Market::grouped_daily`, `crypto_grouped_daily`, `forex_grouped_daily` | `date: &str` | `NaiveDate` |
 | `Discovery::details_at`, `EconomicIndicator::as_of` | `date: &str` | `NaiveDate` |
 | `StockBarsRequest::new`, and its `from()` and `to()` getters | `&str` | `NaiveDate` |
-| `StockListingRequest::new` | `(&str, bool) -> Result<Self>` | `(NaiveDate, bool) -> Self` |
+| `StockListingRequest::new` | `(&str, bool) -> Result<Self>` | `(NaiveDate, ListingStatus) -> Self` |
 | `StockListingRequest::as_of` | `&str` | `NaiveDate` |
 | `FilingSearchFilters::from`, `to` | `impl Into<String>` | `NaiveDate` |
 | `FilingSearchFilters::start_date`, `end_date` | `Option<String>` | `Option<NaiveDate>` |
@@ -638,6 +653,10 @@ let symbol = &page.rows[0].quote().symbol;
   `macd.macd`, `aroon.up` and `aroon.down` for `aroonUp` and `aroonDown`,
   and `supertrend.isUptrend`, a boolean, for `supertrend.trend`.
   `StochasticData` writes `k` and `d` where it wrote `%K` and `%D` (#1030).
+
+- `SecurityIdKind` serializes as the OpenFIGI `idType`, `"ID_CUSIP"`
+  where it wrote `"Cusip"`, matching its `Display`. The 3.4 spellings
+  still deserialize (#1081).
 
 **Streaming**
 
@@ -893,7 +912,7 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   was 52, so a `StrategyBuilder` strategy that reads Ichimoku warms up for
   26 more bars (#1030).
 - Strategy refs are renamed like their indicators, and one comparison
-  method takes either a ref or an `f64` (#1030):
+  method takes either a ref or an `f64` (#1030, #1076):
 
 | 3.4 | 4.0 |
 |---|---|
@@ -901,7 +920,9 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | `bollinger(..)`, `donchian(..)`, `mcginley(..)` | `bollinger_bands(..)`, `donchian_channels(..)`, `mcginley_dynamic(..)` |
 | `keltner(period, multiplier, atr_period)` | `keltner_channels(period, atr_period, multiplier)` |
 | `coppock_curve(wma_period, long_roc, short_roc)` | `coppock_curve(long_roc, short_roc, wma_period)` |
-| `ichimoku_custom(conversion, base, lagging, displacement)` | `ichimoku_custom(conversion, base, span_b, lagging, displacement)` |
+| `ichimoku()`, `ichimoku_custom(conversion, base, lagging, displacement)` | `ichimoku(conversion, base, span_b, lagging, displacement)`; the 3.4 default is `ichimoku(9, 26, 52, 26, 26)` |
+| `macd(..).signal_line()` | `macd(..).signal()` |
+| `StochasticRsiRef` | `StochasticRsiKRef` |
 | `supertrend(..).uptrend()` | `supertrend(..).is_uptrend()` |
 
   `coppock_curve` keeps its name and its three arguments are all `usize`,
@@ -1001,8 +1022,8 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
 | `Indicator::bull_bear_power(p)`, `IndicatorResult::BullBearPower` | `Indicator::elder_ray(p)`, `IndicatorResult::ElderRay` |
 | Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
 | `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray_index`, `ElderRayData`; JSON `elderRayIndex` |
-| `refs::bull_power(p)`, `refs::bear_power(p)` | `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` |
-| Strategy spec names `bullPower`, `bearPower` | `elderBullPower`, `elderBearPower` |
+| `refs::bull_power(p)`, `refs::bear_power(p)`, `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` | `refs::elder_ray(p).bull_power()`, `refs::elder_ray(p).bear_power()` |
+| Strategy spec names `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower` | `{"elderRay": {"period": 13, "output": "bullPower"}}`, or `"bearPower"` |
 
 - A ratio with no finite value is `None` where it was `f64::MAX`:
   `PerformanceMetrics.profit_factor`, `calmar_ratio`, `omega_ratio` and
@@ -1039,8 +1060,12 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   result, for every symbol in a portfolio run. `Signal::scale_in`,
   `Signal::scale_out` and `Position::partial_close` return `Result` and
   reject an out-of-range or non-finite fraction where they clamped it.
+  `scale_in` and `scale_out` take `(timestamp, price, fraction)` where the
+  fraction came first. The bracket builders `stop_loss`, `take_profit` and
+  `trailing_stop` on `Signal` return `Result<Signal>` and reject a rate
+  outside the ranges below, where they took its absolute value.
   `EnsembleStrategy::add` returns `Result` for the same reason, and
-  `EnsembleStrategy::build` is removed (#1060):
+  `EnsembleStrategy::build` is removed (#1060, #1076):
 
 ```rust
 // 3.4
@@ -1056,7 +1081,7 @@ let ensemble = EnsembleStrategy::new("mix")
 // 4.0
 impl Strategy for MyStrategy {
     fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
-        Signal::scale_in(0.25, ctx.timestamp(), ctx.close())
+        Signal::scale_in(ctx.timestamp(), ctx.close(), 0.25)
     }
 }
 let ensemble = EnsembleStrategy::new("mix").add(SmaCrossover::new(10, 50), 0.6)?;
@@ -1099,6 +1124,26 @@ let ensemble = EnsembleStrategy::new("mix").add(SmaCrossover::new(10, 50), 0.6)?
   walk-forward and Pareto run takes. `SignalMetadata.indicators` is a
   `BTreeMap<String, f64>`. Keys now iterate and serialize in sorted order
   (#1042).
+- The condition structs `StopLoss`, `TakeProfit`, `HeldForBars`,
+  `TrailingStop` and `TrailingTakeProfit` are `#[non_exhaustive]`; build
+  them through the condition functions (#1076).
+
+**Backtest results that change**
+
+A backtest that ran on 3.4 can fail or report different numbers on 4.0
+with no change to its code. Each entry says what moved.
+
+- `BacktestConfig` is validated before a run, in `BacktestEngine::run`,
+  grid search, Bayesian search and walk-forward. A stop-loss or
+  trailing-stop rate must be in `(0, 1]`, and a take-profit or
+  trailing-take-profit rate finite and above 0. `Some(0.0)` ran on 3.4 and
+  is an error now (#1076).
+- `between(low, high)` is true at both bounds, so a condition such as
+  `rsi(14).between(30.0, 70.0)` also holds at exactly 30 and 70 (#1076).
+- A prebuilt strategy with contradictory parameters fails in `setup`
+  where it ran and traded nothing or nonsense: `SmaCrossover` with
+  `fast >= slow`, `RsiReversal` with thresholds out of order or NaN, and
+  a Bollinger or Supertrend multiplier at or below 0 (#1076).
 
 **Statements**
 
