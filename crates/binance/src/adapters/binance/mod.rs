@@ -47,7 +47,7 @@ pub(crate) use crypto::fetch_crypto_quote_response;
 
 #[cfg(test)]
 mod tests {
-    use super::chart::{interval_code, to_candles};
+    use super::chart::{MAX_CANDLES, capped_start, collect_klines, interval_code, to_candles};
     use super::crypto::to_quote;
     use super::models::Kline;
     use super::*;
@@ -276,6 +276,48 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, FinanceError::RateLimited { .. }), "{err:?}");
+    }
+
+    #[test]
+    fn a_window_within_the_cap_keeps_its_start() {
+        let day = 86_400_000;
+        assert_eq!(capped_start(0, 30 * day, day), 0);
+    }
+
+    #[test]
+    fn a_window_past_the_cap_starts_at_the_newest_bars() {
+        let day = 86_400_000;
+        let end = 1_785_715_199_999;
+        let from = capped_start(0, end, day);
+        assert_eq!(from, end - MAX_CANDLES * day + 1);
+        // Bars open on day boundaries, so exactly MAX_CANDLES of them fit.
+        let first_open = (from + day - 1) / day * day;
+        assert_eq!((end - first_open) / day + 1, MAX_CANDLES);
+    }
+
+    #[tokio::test]
+    async fn paging_past_the_cap_requests_the_newest_window() {
+        let day = 86_400_000;
+        let end = 1_700_000_000_000;
+        let from = capped_start(0, end, day);
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/klines")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("startTime".into(), from.to_string()),
+                mockito::Matcher::UrlEncoded("endTime".into(), end.to_string()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!("../../../tests/fixtures/binance/klines_btcusdt_1d.json"))
+            .create_async()
+            .await;
+
+        let klines = collect_klines(&test_client(&server.url()), "BTCUSDT", "1d", day, from, end)
+            .await
+            .unwrap();
+        let opens: Vec<i64> = klines.iter().map(|k| k.open_time).collect();
+        assert_eq!(opens, [1699747200000, 1699833600000, 1699920000000]);
     }
 
     #[tokio::test]

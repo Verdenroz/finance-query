@@ -6,7 +6,7 @@ use finance_query_base::providers::{Operation, Provider};
 use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart};
 use finance_query_base::{Interval, TimeRange};
 
-use super::client::MAX_KLINES;
+use super::client::{BinanceClient, MAX_KLINES};
 use super::models::Kline;
 use super::symbols;
 
@@ -20,6 +20,9 @@ const EXCHANGE: CryptoExchange = CryptoExchange {
 /// Requests one chart may spend walking forward through Binance's 1000-candle
 /// page cap. Enough for five years of daily or a year of hourly candles.
 const MAX_PAGES: u32 = 10;
+
+/// Most candles one chart returns: [`MAX_PAGES`] full pages.
+pub(super) const MAX_CANDLES: i64 = MAX_PAGES as i64 * MAX_KLINES as i64;
 
 /// Map a library interval to Binance's kline interval code.
 ///
@@ -86,16 +89,21 @@ fn market_for(symbol: &str, operation: Operation) -> Result<String> {
     symbols::parse_market(symbol).ok_or_else(|| operation.not_supported(Provider::Binance))
 }
 
-/// Walk Binance's paginated kline endpoint from `start_ms` to `end_ms`.
-async fn collect_klines(
+/// The start of the newest [`MAX_CANDLES`]-bar window ending at `end_ms`, or
+/// `start_ms` when the whole window fits.
+pub(super) fn capped_start(start_ms: i64, end_ms: i64, step_ms: i64) -> i64 {
+    start_ms.max(end_ms - MAX_CANDLES * step_ms + 1)
+}
+
+/// Walk Binance's paginated kline endpoint forward from `start_ms` to `end_ms`.
+pub(super) async fn collect_klines(
+    client: &BinanceClient,
     market: &str,
     code: &str,
-    interval: Interval,
+    step_ms: i64,
     start_ms: i64,
     end_ms: i64,
 ) -> Result<Vec<Kline>> {
-    let client = super::client()?;
-    let step_ms = interval.duration_secs() * 1_000;
     let mut cursor = start_ms;
     let mut out: Vec<Kline> = Vec::new();
 
@@ -116,7 +124,11 @@ async fn collect_klines(
     Ok(out)
 }
 
-/// Fetch candles for `symbol` over `range` at `interval`.
+/// Fetch candles for `symbol` over `range` at `interval`, oldest first.
+///
+/// Returns at most 10,000 candles. A range that needs more keeps the newest
+/// 10,000 and reports `range: None`, since the window served is shorter than
+/// the one asked for.
 pub(crate) async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
@@ -128,18 +140,25 @@ pub(crate) async fn fetch_chart_response(
 
     let end_ms = chrono::Utc::now().timestamp_millis();
     let start_ms = end_ms - range.approx_duration_secs() * 1_000;
-    let klines = collect_klines(&market, code, interval, start_ms, end_ms).await?;
+    let step_ms = interval.duration_secs() * 1_000;
+    let from_ms = capped_start(start_ms, end_ms, step_ms);
+    let klines =
+        collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
 
     Ok(build_chart(
         symbol,
         &market,
         to_candles(klines),
         Some(interval),
-        Some(range),
+        (from_ms == start_ms).then_some(range),
     ))
 }
 
-/// Fetch candles for `symbol` between two unix-second timestamps.
+/// Fetch candles for `symbol` between two unix-second timestamps, oldest
+/// first.
+///
+/// Returns at most 10,000 candles. A window that needs more keeps the newest
+/// 10,000, ending at `end`.
 pub(crate) async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,
@@ -150,7 +169,11 @@ pub(crate) async fn fetch_chart_range_response(
     let code = interval_code(interval)
         .ok_or_else(|| Operation::ChartRange.not_supported(Provider::Binance))?;
 
-    let klines = collect_klines(&market, code, interval, start * 1_000, end * 1_000).await?;
+    let step_ms = interval.duration_secs() * 1_000;
+    let (start_ms, end_ms) = (start * 1_000, end * 1_000);
+    let from_ms = capped_start(start_ms, end_ms, step_ms);
+    let klines =
+        collect_klines(&super::client()?, &market, code, step_ms, from_ms, end_ms).await?;
     Ok(build_chart(
         symbol,
         &market,
