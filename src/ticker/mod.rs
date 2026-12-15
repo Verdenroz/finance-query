@@ -2,4 +2,5 @@
 
 mod core;
 mod macros;
+pub(crate) use core::calendar_window;
 pub use core::{Ticker, TickerBuilder};

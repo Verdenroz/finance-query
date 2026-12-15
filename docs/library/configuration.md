@@ -100,6 +100,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Language and region should match. A mismatched pair (e.g., `de-DE` with `US` region) may produce inconsistent results.
 
+The language is a hint sent to the provider and never translates response text, with or without the `translation` feature. To translate text fields, call `.translate_to(Lang)` on the builder; see [Translations](translation.md).
+
 ## Network settings
 
 ### Timeout
@@ -175,6 +177,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `.region_code(String)`
 - `.timeout(Duration)`
 - `.proxy(String)`
+- `.translate_to(Lang)` (`translation` feature)
 
 ## Intervals and time ranges
 
