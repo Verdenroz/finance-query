@@ -160,7 +160,7 @@ FiscalData encodes every column as a string, including numbers, and marks a miss
 
 ## Pagination
 
-Series are fetched at the API's maximum page size (10,000 rows) and pagination is followed automatically, capped at 5 pages. A dataset larger than that logs a warning rather than silently returning a truncated series.
+Series are fetched newest first at the API's maximum page size (10,000 rows) and pagination is followed automatically, capped at 5 pages. A dataset larger than that keeps its newest 50,000 rows, drops the oldest, and logs a warning.
 
 Auction queries ask for a single page sized to `limit`, so `limit` bounds the request itself rather than trimming a larger response.
 

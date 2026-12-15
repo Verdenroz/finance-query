@@ -33,6 +33,10 @@ const MAX_CONCURRENT_PAGES: usize = 4;
 /// turning into an unbounded crawl.
 const MAX_PAGES: u32 = 5;
 
+/// Newest first at the wire, so a series past [`MAX_PAGES`] loses its oldest
+/// rows.
+const SERIES_SORT: &str = const_format::concatcp!("-", DATE_FIELD);
+
 /// The date column every FiscalData dataset keys its rows by.
 pub(super) const DATE_FIELD: &str = "record_date";
 
@@ -76,21 +80,23 @@ impl FiscalDataClient {
         })
     }
 
-    /// Fetch every row of `query`, oldest first, following pagination.
+    /// Fetch the rows of `query`, oldest first, following pagination.
     ///
-    /// Returns the rows together with the response `meta`, which self-describes
-    /// the requested column (label and type).
+    /// At most [`MAX_PAGES`] pages of [`PAGE_SIZE`] rows (50,000) are read;
+    /// a longer series keeps its newest 50,000 rows. Returns the rows together
+    /// with the response `meta`, which self-describes the requested column
+    /// (label and type).
     pub(super) async fn series(
         &self,
         query: &SeriesQuery<'_>,
     ) -> Result<(Vec<FiscalRow>, FiscalMeta)> {
         let fields = format!("{DATE_FIELD},{}", query.value_field);
-        let (rows, meta) = self
+        let (mut rows, meta) = self
             .rows(
                 &RowQuery {
                     dataset: query.dataset,
                     fields: &fields,
-                    sort: DATE_FIELD,
+                    sort: SERIES_SORT,
                     filter: query.filter,
                     page_size: PAGE_SIZE,
                 },
@@ -100,7 +106,7 @@ impl FiscalDataClient {
 
         if meta.total_pages.is_some_and(|pages| pages > MAX_PAGES) {
             warn!(target: log_target!(),
-                "FiscalData series {}/{} has {} pages; truncated at {MAX_PAGES}",
+                "FiscalData series {}/{} has {} pages; oldest dropped past {MAX_PAGES}",
                 query.dataset,
                 query.value_field,
                 meta.total_pages.unwrap_or_default()
@@ -113,6 +119,7 @@ impl FiscalDataClient {
                 "FiscalData returned no rows for this dataset/filter combination",
             ));
         }
+        rows.reverse();
         Ok((rows, meta))
     }
 
