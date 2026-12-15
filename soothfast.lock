@@ -46,7 +46,7 @@
     "finance_query::Ticker": "79df18194da3c485",
     "finance_query::TickersBuilder": "dd272e13598d4b70",
     "finance_query::TimeRange": "e71e5d31a7115fe3",
-    "finance_query::backtesting::BacktestConfig": "2e690bee7f73893b",
+    "finance_query::backtesting::BacktestConfig": "89132f9a9a82d9ea",
     "finance_query::backtesting::BacktestEngine": "de98e01c8b31704b",
     "finance_query::backtesting::strategy::prebuilt::SmaCrossover": "492cdf05d90b0944",
     "finance_query::coingecko::CoinQuote": "c74d05a16e019846",

@@ -12,8 +12,8 @@ pub trait DiscoveryProvider: ProviderCore {
     /// Fetch an independently numbered delisted page; callers validate scan progress.
     async fn fetch_delisted_stocks_page_at(
         &self,
-        _page: u32,
         _limit: u32,
+        _page: u32,
     ) -> Result<Vec<crate::SymbolMatch>> {
         Err(self.not_supported(Operation::DelistedStocksPageAt))
     }

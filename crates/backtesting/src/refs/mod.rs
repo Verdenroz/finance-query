@@ -260,7 +260,7 @@ pub trait IndicatorRefExt: IndicatorRef + Sized {
 
     /// Create a condition that checks if this indicator is between two thresholds.
     ///
-    /// Returns true when `low < value < high`.
+    /// Returns true when `low <= value <= high`.
     ///
     /// # Example
     ///
