@@ -84,19 +84,21 @@ pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
         .results
         .into_iter()
         .flatten()
-        .map(|a| {
-            let time = a.published_utc.unwrap_or_default();
-            init!(News {
-                title: a.title.unwrap_or_default(),
-                link: a.article_url.unwrap_or_default(),
-                source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
-                image: String::new(),
-                published_at: News::parse_published_at(&time, now),
-                time,
-                provider_id: Some(Provider::Massive),
-            })
-        })
+        .map(|a| article_to_news(a, now))
         .collect())
+}
+
+fn article_to_news(a: NewsArticle, now: chrono::DateTime<chrono::Utc>) -> News {
+    let time = a.published_utc.unwrap_or_default();
+    init!(News {
+        title: a.title.unwrap_or_default(),
+        link: a.article_url.unwrap_or_default(),
+        source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
+        image: a.image_url.unwrap_or_default(),
+        published_at: News::parse_published_at(&time, now),
+        time,
+        provider_id: Some(Provider::Massive),
+    })
 }
 
 /// Score a symbol from the sentiment insights on its 10 most recent articles.
@@ -104,40 +106,101 @@ pub async fn fetch_symbol_sentiment_response(
     symbol: &str,
 ) -> Result<finance_query_base::models::sentiment::SymbolSentiment> {
     let paginated = stock_news(&[("ticker", symbol), ("limit", "10")]).await?;
-    let articles = paginated.results.unwrap_or_default();
+    Ok(score_sentiment(
+        symbol,
+        &paginated.results.unwrap_or_default(),
+    ))
+}
 
-    let mut positive = 0u32;
-    let mut negative = 0u32;
-    let total = articles.len().max(1) as f64;
-    for article in &articles {
-        if let Some(ref insights) = article.insights {
-            for insight in insights {
-                if insight.ticker.as_deref() == Some(symbol) {
-                    match insight.sentiment.as_deref() {
-                        Some("positive") => positive += 1,
-                        Some("negative") => negative += 1,
-                        _ => {}
-                    }
-                }
+fn score_sentiment(
+    symbol: &str,
+    articles: &[NewsArticle],
+) -> finance_query_base::models::sentiment::SymbolSentiment {
+    let sentiments: Vec<&str> = articles
+        .iter()
+        .flat_map(|article| article.insights.iter().flatten())
+        .filter(|insight| {
+            insight
+                .ticker
+                .as_deref()
+                .is_some_and(|ticker| ticker.eq_ignore_ascii_case(symbol))
+        })
+        .filter_map(|insight| insight.sentiment.as_deref())
+        .collect();
+    if sentiments.is_empty() {
+        return init!(
+            finance_query_base::models::sentiment::SymbolSentiment {
+                score: None,
+                label: None,
             }
-        }
+        );
     }
 
-    let (score, label) = if total > 0.0 {
-        let s = (positive as f64 - negative as f64) / total;
-        let l = if s > 0.2 {
-            SentimentLabel::Bullish
-        } else if s < -0.2 {
-            SentimentLabel::Bearish
-        } else {
-            SentimentLabel::Neutral
-        };
-        (Some(s), Some(l))
+    let count = |label| sentiments.iter().filter(|s| **s == label).count() as f64;
+    let score = (count("positive") - count("negative")) / articles.len() as f64;
+    let label = if score > 0.2 {
+        SentimentLabel::Bullish
+    } else if score < -0.2 {
+        SentimentLabel::Bearish
     } else {
-        (None, None)
+        SentimentLabel::Neutral
     };
+    init!(
+        finance_query_base::models::sentiment::SymbolSentiment {
+            score: Some(score),
+            label: Some(label),
+        }
+    )
+}
 
-    Ok(init!(
-        finance_query_base::models::sentiment::SymbolSentiment { score, label }
-    ))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn articles(body: serde_json::Value) -> Vec<NewsArticle> {
+        serde_json::from_value(body).unwrap()
+    }
+
+    #[test]
+    fn news_keeps_the_article_image() {
+        let article = articles(serde_json::json!([{
+            "id": "8ec638777ca03b553ae516761c2a22ba2fdd2f37befae3ab6fdab74e9e5193eb",
+            "publisher": { "name": "Investing.com" },
+            "title": "Markets are underestimating Fed cuts",
+            "published_utc": "2024-06-24T18:33:53Z",
+            "article_url": "https://www.investing.com/news/stock-market-news/markets-are-underestimating-fed-cuts-ubs-3559968",
+            "image_url": "https://i-invdn-com.investing.com/news/LYNXNPEC4I0AL_L.jpg",
+            "tickers": ["UBS"]
+        }]))
+        .remove(0);
+        let news = article_to_news(article, chrono::Utc::now());
+        assert_eq!(
+            news.image,
+            "https://i-invdn-com.investing.com/news/LYNXNPEC4I0AL_L.jpg"
+        );
+    }
+
+    #[test]
+    fn sentiment_is_absent_when_no_article_rates_the_symbol() {
+        let unrated = articles(serde_json::json!([
+            { "title": "a", "insights": [{ "ticker": "MSFT", "sentiment": "positive" }] },
+            { "title": "b" }
+        ]));
+        let sentiment = score_sentiment("AAPL", &unrated);
+        assert_eq!(sentiment.score, None);
+        assert_eq!(sentiment.label, None);
+    }
+
+    #[test]
+    fn sentiment_scores_rated_articles_for_the_symbol() {
+        let rated = articles(serde_json::json!([
+            { "insights": [{ "ticker": "AAPL", "sentiment": "positive" }] },
+            { "insights": [{ "ticker": "AAPL", "sentiment": "positive" }] },
+            { "insights": [{ "ticker": "AAPL", "sentiment": "neutral" }] },
+            { "title": "unrated" }
+        ]));
+        let sentiment = score_sentiment("aapl", &rated);
+        assert_eq!(sentiment.score, Some(0.5));
+        assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
+    }
 }
