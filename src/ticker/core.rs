@@ -57,6 +57,8 @@ pub struct TickerBuilder {
     injected_providers: Option<Arc<ProviderSet>>,
     cache_mode: CacheMode,
     include_logo: bool,
+    #[cfg(feature = "translation")]
+    translate_to: Option<crate::translation::Lang>,
 }
 
 impl TickerBuilder {
@@ -68,6 +70,8 @@ impl TickerBuilder {
             injected_providers: None,
             cache_mode: CacheMode::default(),
             include_logo: false,
+            #[cfg(feature = "translation")]
+            translate_to: None,
         }
     }
     /// Set the region (automatically sets correct lang and region).
@@ -76,7 +80,10 @@ impl TickerBuilder {
         self.config.region = region.region().to_string();
         self
     }
-    /// Set the language code (e.g., "en-US", "ja-JP").
+    /// Set the language code sent to the provider (e.g., "en-US", "ja-JP").
+    ///
+    /// This is a request hint only: it never translates response text. See
+    /// [`translate_to`](Self::translate_to) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
@@ -139,14 +146,19 @@ impl TickerBuilder {
         self.include_logo = true;
         self
     }
+    /// Translate the human-readable text fields of quote and news responses
+    /// into `lang`.
+    ///
+    /// Nothing is translated unless this is called. A translation failure
+    /// fails the call that fetched the response.
+    #[cfg(feature = "translation")]
+    pub fn translate_to(mut self, lang: crate::translation::Lang) -> Self {
+        self.translate_to = Some(lang);
+        self
+    }
 
     /// Build the Ticker instance.
     pub async fn build(self) -> Result<Ticker> {
-        #[cfg(feature = "translation")]
-        let translate_lang = {
-            let lang = crate::translation::Lang::parse(&self.config.lang)?;
-            (!lang.is_english()).then_some(lang)
-        };
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -169,7 +181,7 @@ impl TickerBuilder {
             cache_mode: self.cache_mode,
             include_logo: self.include_logo,
             #[cfg(feature = "translation")]
-            translate_lang,
+            translate_lang: self.translate_to,
             quote_cache: Default::default(),
             quote_fetch: Arc::new(tokio::sync::Mutex::new(())),
             chart_cache: Default::default(),
@@ -230,6 +242,24 @@ pub struct Ticker {
     edgar_facts_fetch: Arc<tokio::sync::Mutex<()>>,
 }
 
+/// The `[start of today, end of until]` UTC window, in Unix seconds, that
+/// `calendar` methods collect events in.
+///
+/// `until` may be the day before UTC today, read as today, so a caller whose
+/// local date is still a day behind UTC is not rejected.
+pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
+    let today = chrono::Utc::now().date_naive();
+    if until < today - chrono::Days::new(1) {
+        return Err(FinanceError::invalid_parameter(
+            "until",
+            format!("{until} is before today ({today} UTC)"),
+        ));
+    }
+    let until = until.max(today);
+    let midnight = |day: NaiveDate| day.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
+    Ok((midnight(today), midnight(until) + 86_399))
+}
+
 #[cfg(feature = "backtesting")]
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
@@ -276,7 +306,7 @@ impl Ticker {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// Translate a response value when a non-English language is configured
+    /// Translate a response value when a target language was requested
     /// (no-op otherwise).
     #[cfg(feature = "translation")]
     pub(crate) async fn translate_response<T: crate::translation::Translatable>(
@@ -1158,18 +1188,23 @@ impl Ticker {
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
-    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). Limited to
-    /// the forward window `[now, now + range]` and sorted ascending by
-    /// timestamp.
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
+    /// window is in UTC, from the start of the current UTC day through the end
+    /// of `until`, and events are sorted ascending by timestamp.
     ///
     /// Options are best-effort: a symbol with no listed options contributes no
     /// expiration events rather than failing the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
+    /// day before the current UTC day. The day before is read as today, so a
+    /// caller whose local date trails UTC is not rejected.
     pub async fn calendar(
         &self,
-        range: TimeRange,
+        until: NaiveDate,
     ) -> Result<Vec<crate::models::calendar::CalendarEvent>> {
-        let now = chrono::Utc::now().timestamp();
-        let window = (now, now + range.approx_duration_secs());
+        let window = calendar_window(until)?;
 
         // The economic-release fetch is independent of the per-symbol
         // quote/options work, so run all three concurrently.
@@ -1467,5 +1502,91 @@ mod tests {
             .await
             .unwrap();
         assert!(client_of(&ticker.providers).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn lang_is_not_validated_at_build() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("!")
+            .build()
+            .await;
+        assert!(ticker.is_ok());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn lang_alone_does_not_translate() {
+        let ticker = Ticker::builder("7203.T")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .lang("ja-JP")
+            .build()
+            .await
+            .unwrap();
+        assert!(ticker.translate_lang.is_none());
+    }
+
+    #[cfg(feature = "translation")]
+    #[tokio::test]
+    async fn translate_to_sets_the_target_language() {
+        let ja = crate::translation::Lang::parse("ja").unwrap();
+        let ticker = Ticker::builder("7203.T")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .translate_to(ja.clone())
+            .build()
+            .await
+            .unwrap();
+        assert_eq!(ticker.translate_lang, Some(ja));
+    }
+
+    #[test]
+    fn calendar_window_covers_today_through_until_inclusive() {
+        let today = chrono::Utc::now().date_naive();
+        let until = today + chrono::Days::new(3);
+        let (start, end) = calendar_window(until).unwrap();
+
+        let midnight = |d: NaiveDate| d.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
+        assert_eq!(start, midnight(today));
+        assert_eq!(end, midnight(until + chrono::Days::new(1)) - 1);
+    }
+
+    #[test]
+    fn calendar_window_accepts_today() {
+        assert!(calendar_window(chrono::Utc::now().date_naive()).is_ok());
+    }
+
+    #[test]
+    fn calendar_window_reads_the_day_before_utc_today_as_today() {
+        let today = chrono::Utc::now().date_naive();
+        assert_eq!(
+            calendar_window(today - chrono::Days::new(1)).unwrap(),
+            calendar_window(today).unwrap()
+        );
+    }
+
+    #[test]
+    fn calendar_window_rejects_two_days_past() {
+        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+        assert!(matches!(
+            calendar_window(two_days_ago),
+            Err(FinanceError::InvalidParameter { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn calendar_rejects_a_past_date() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+
+        let err = ticker.calendar(two_days_ago).await.unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err}"
+        );
     }
 }
