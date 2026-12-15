@@ -7,7 +7,7 @@ use finance_query_base::error::Result;
 use finance_query_base::init;
 pub(crate) use finance_query_base::models::discovery::search::SearchOptions;
 use finance_query_base::models::discovery::search::{
-    ResearchReport, ResearchReports, SearchNewsList, SearchQuotes, SearchResults,
+    ResearchReports, SearchNewsList, SearchQuotes, SearchResults,
 };
 use serde::Deserialize;
 use tracing::info;
@@ -77,51 +77,43 @@ pub(crate) async fn fetch_bytes(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SearchResultsDTO {
+pub(crate) struct SearchResultsDTO {
     count: Option<i32>,
     #[serde(default)]
     quotes: SearchQuotes,
     #[serde(default)]
     news: SearchNewsList,
-    #[serde(default)]
-    research_reports: Vec<ResearchReportDTO>,
+    #[serde(default, deserialize_with = "reports_in_seconds")]
+    research_reports: ResearchReports,
     total_time: Option<i64>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ResearchReportDTO {
-    report_headline: Option<String>,
-    author: Option<String>,
-    /// Epoch milliseconds.
-    report_date: Option<i64>,
-    id: Option<String>,
-    provider: Option<String>,
+/// Yahoo dates research reports in epoch milliseconds.
+fn reports_in_seconds<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<ResearchReports, D::Error> {
+    let mut reports = ResearchReports::deserialize(deserializer)?;
+    for report in &mut reports.0 {
+        report.report_date = report.report_date.map(|ms| ms.div_euclid(1000));
+    }
+    Ok(reports)
+}
+
+impl From<SearchResultsDTO> for SearchResults {
+    fn from(dto: SearchResultsDTO) -> Self {
+        init!(SearchResults {
+            count: dto.count,
+            quotes: dto.quotes,
+            news: dto.news,
+            research_reports: dto.research_reports,
+            total_time: dto.total_time,
+        })
+    }
 }
 
 /// Parse a Yahoo search body into [`SearchResults`].
 pub(crate) fn parse(body: &[u8]) -> Result<SearchResults> {
-    let dto: SearchResultsDTO = serde_json::from_slice(body)?;
-    let research_reports = dto
-        .research_reports
-        .into_iter()
-        .map(|r| {
-            init!(ResearchReport {
-                report_headline: r.report_headline,
-                author: r.author,
-                report_date: r.report_date.map(|ms| ms.div_euclid(1000)),
-                id: r.id,
-                provider: r.provider,
-            })
-        })
-        .collect();
-    Ok(init!(SearchResults {
-        count: dto.count,
-        quotes: dto.quotes,
-        news: dto.news,
-        research_reports: ResearchReports(research_reports),
-        total_time: dto.total_time,
-    }))
+    Ok(serde_json::from_slice::<SearchResultsDTO>(body)?.into())
 }
 
 #[cfg(test)]

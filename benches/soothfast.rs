@@ -2951,7 +2951,7 @@ static HOURS_JSON: &str = include_str!("fixtures/hours.json");
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::SearchResults")]
 fn de_search() {
-    keep(__bench::parse_search(keep(SEARCH_JSON.as_bytes())).unwrap());
+    keep(__bench::parse_search(keep(SEARCH_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::News")]
