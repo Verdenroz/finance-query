@@ -30,8 +30,8 @@ fn doc_block_line_27() {
 #[allow(dead_code)]
 fn doc_block_line_78() {
     use finance_query::{
-        Capability, Interval, PageCursor, PriceAdjustment, Provider, Providers, StockBarsRequest,
-        StockListingRequest,
+        Capability, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider, Providers,
+        StockBarsRequest, StockListingRequest,
     };
 
     #[tokio::main]
@@ -43,7 +43,8 @@ fn doc_block_line_78() {
             .build()
             .await?;
 
-        let listings = StockListingRequest::new("2020-01-02".parse()?, false).stock_type("CS");
+        let listings = StockListingRequest::new("2020-01-02".parse()?, ListingStatus::Delisted)
+            .with_stock_type("CS");
         let mut cursor: Option<PageCursor> = None;
         loop {
             let page = providers

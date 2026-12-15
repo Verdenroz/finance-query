@@ -9,24 +9,18 @@ use crate::{FinanceError, Interval, PriceAdjustment, Result};
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct StockBarsRequest {
-    #[doc(hidden)]
-    pub symbol: String,
-    #[doc(hidden)]
-    pub from: NaiveDate,
-    #[doc(hidden)]
-    pub to: NaiveDate,
-    #[doc(hidden)]
-    pub timespan: String,
-    pub(crate) adjustment: PriceAdjustment,
-    #[doc(hidden)]
-    pub sort: SortOrder,
-    #[doc(hidden)]
-    pub limit: u32,
+    symbol: String,
+    from: NaiveDate,
+    to: NaiveDate,
+    interval: Interval,
+    adjustment: PriceAdjustment,
+    sort: SortOrder,
+    page_size: u32,
 }
 
 impl StockBarsRequest {
     /// Set inclusive date bounds and the adjustment policy. Currently supports
-    /// OneMinute and OneDay. Bars are oldest first unless [`sort`](Self::sort) says otherwise.
+    /// OneMinute and OneDay. Bars are oldest first unless [`with_sort`](Self::with_sort) says otherwise.
     pub fn new(
         symbol: &str,
         from: NaiveDate,
@@ -40,41 +34,37 @@ impl StockBarsRequest {
                 "symbol and ordered date bounds are required",
             ));
         }
-        let timespan = match interval {
-            Interval::OneMinute => "minute",
-            Interval::OneDay => "day",
-            _ => {
-                return Err(FinanceError::invalid_parameter(
-                    "interval",
-                    "stock pages support OneMinute and OneDay",
-                ));
-            }
-        };
+        if !matches!(interval, Interval::OneMinute | Interval::OneDay) {
+            return Err(FinanceError::invalid_parameter(
+                "interval",
+                "stock pages support OneMinute and OneDay",
+            ));
+        }
         Ok(Self {
             symbol: symbol.into(),
             from,
             to,
-            timespan: timespan.into(),
+            interval,
             adjustment,
             sort: SortOrder::Ascending,
-            limit: 50_000,
+            page_size: 50_000,
         })
     }
 
     /// Select oldest-first ([`SortOrder::Ascending`]) or newest-first order.
-    pub fn sort(mut self, order: SortOrder) -> Self {
+    pub fn with_sort(mut self, order: SortOrder) -> Self {
         self.sort = order;
         self
     }
     /// Set the provider page size in 1 to 50000.
-    pub fn page_size(mut self, limit: u32) -> Result<Self> {
-        if !(1..=50_000).contains(&limit) {
+    pub fn with_page_size(mut self, page_size: u32) -> Result<Self> {
+        if !(1..=50_000).contains(&page_size) {
             return Err(FinanceError::invalid_parameter(
                 "page_size",
                 "expected 1..=50000",
             ));
         }
-        self.limit = limit;
+        self.page_size = page_size;
         Ok(self)
     }
 
@@ -95,11 +85,7 @@ impl StockBarsRequest {
 
     /// Bar interval: [`Interval::OneMinute`] or [`Interval::OneDay`].
     pub fn interval(&self) -> Interval {
-        if self.timespan == "minute" {
-            Interval::OneMinute
-        } else {
-            Interval::OneDay
-        }
+        self.interval
     }
 
     /// Requested price adjustment.
@@ -108,13 +94,13 @@ impl StockBarsRequest {
     }
 
     /// Requested bar order.
-    pub fn get_sort(&self) -> SortOrder {
+    pub fn sort(&self) -> SortOrder {
         self.sort
     }
 
     /// Maximum bars per provider page.
-    pub fn get_page_size(&self) -> u32 {
-        self.limit
+    pub fn page_size(&self) -> u32 {
+        self.page_size
     }
 
     #[cfg(any(feature = "massive", feature = "fmp"))]
@@ -137,14 +123,18 @@ impl StockBarsRequest {
             PriceAdjustment::Unadjusted => "unadjusted",
             PriceAdjustment::SplitAdjusted => "split",
         };
+        let timespan = match self.interval {
+            Interval::OneMinute => "minute",
+            _ => "day",
+        };
         serde_json::json!([
             self.symbol,
             self.from,
             self.to,
-            self.timespan,
+            timespan,
             adjustment,
             self.sort_param(),
-            self.limit
+            self.page_size
         ])
         .to_string()
     }
@@ -168,10 +158,27 @@ mod tests {
             request.cursor_identity(),
             r#"["AAPL","2020-01-02","2020-01-03","day","unadjusted","asc",50000]"#
         );
-        let changed = request.sort(SortOrder::Descending).page_size(10).unwrap();
+        let changed = request
+            .with_sort(SortOrder::Descending)
+            .with_page_size(10)
+            .unwrap();
         assert_eq!(
             changed.cursor_identity(),
             r#"["AAPL","2020-01-02","2020-01-03","day","unadjusted","desc",10]"#
         );
+    }
+
+    #[test]
+    fn page_size_outside_the_provider_range_is_rejected() {
+        let request = StockBarsRequest::new(
+            "AAPL",
+            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 3).unwrap(),
+            Interval::OneMinute,
+            PriceAdjustment::Unadjusted,
+        )
+        .unwrap();
+        assert!(request.clone().with_page_size(0).is_err());
+        assert!(request.with_page_size(50_001).is_err());
     }
 }

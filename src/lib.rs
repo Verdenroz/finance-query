@@ -265,8 +265,9 @@ pub use providers::{
     OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 pub use providers::{
-    Capability, CustomId, Fetch, Operation, PageCursor, Provider, ProviderHealth, ProviderOptions,
-    ProviderPage, RetryPolicy, StockBarsRequest, StockListingRequest,
+    Capability, CustomId, Fetch, ListingStatus, Operation, PageCursor, PageMetadata, Provider,
+    ProviderHealth, ProviderOptions, ProviderPage, RetryPolicy, StockBarsRequest,
+    StockListingRequest,
 };
 pub use providers::{ProviderSet, Routes};
 
@@ -314,7 +315,7 @@ pub use domains::Market;
 pub use domains::MarketCalendar;
 
 pub use tickers::{
-    BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
+    BatchCalendarResponse, BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
     SymbolError, SymbolMap, Tickers, TickersBuilder,
