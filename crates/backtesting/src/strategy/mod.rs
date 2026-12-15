@@ -202,8 +202,14 @@ impl<'a> StrategyContext<'a> {
             .and_then(|&v| v)
     }
 
-    /// Get indicator value at specific index
+    /// Get indicator value at specific index.
+    ///
+    /// Returns `None` for an index after the current bar, which has not
+    /// happened yet at this point in the run.
     pub fn indicator_at(&self, name: &str, index: usize) -> Option<f64> {
+        if index > self.indicator_index.unwrap_or(self.index) {
+            return None;
+        }
         self.indicators
             .get(name)
             .and_then(|v| v.get(index))
@@ -558,6 +564,31 @@ mod tests {
         // fast was 9 (below slow 10), now 11 (above slow 10) -> crossed above
         assert!(ctx.crossed_above("fast", "slow"));
         assert!(!ctx.crossed_below("fast", "slow"));
+    }
+
+    #[test]
+    fn indicator_at_reads_nothing_past_the_current_bar() {
+        let candles = [
+            Candle::__new(1, 100.0, 101.0, 99.0, 100.0, 1000.0, None, None),
+            Candle::__new(2, 100.0, 102.0, 99.0, 101.0, 1000.0, None, None),
+            Candle::__new(3, 101.0, 103.0, 100.0, 102.0, 1000.0, None, None),
+        ];
+        let mut indicators = SeriesMap::default();
+        indicators.insert("x".to_string(), vec![Some(1.0), Some(2.0), Some(3.0)]);
+
+        let ctx = StrategyContext {
+            candles: &candles[..2],
+            index: 1,
+            position: None,
+            equity: 10000.0,
+            indicators: &indicators,
+            extremes: None,
+            indicator_index: None,
+        };
+
+        assert_eq!(ctx.indicator_at("x", 0), Some(1.0));
+        assert_eq!(ctx.indicator_at("x", 1), Some(2.0));
+        assert_eq!(ctx.indicator_at("x", 2), None);
     }
 
     #[test]
