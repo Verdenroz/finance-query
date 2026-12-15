@@ -89,7 +89,7 @@ fn window(
 }
 
 /// FMP reports minute bars in New York local time.
-fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
+pub(crate) fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
     New_York
         .from_local_datetime(&local)
         .earliest()

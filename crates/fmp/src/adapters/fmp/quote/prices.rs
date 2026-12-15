@@ -88,18 +88,18 @@ pub async fn fetch_canonical_quotes_batch(
 /// Convert historical daily price DTOs into canonical Chart candles.
 ///
 /// FMP serves newest-first; candles are returned ascending by timestamp, which
-/// is what the backtesting engine and every consumer of `Chart` expect.
+/// is what the backtesting engine and every consumer of `Chart` expect. Each
+/// day is stamped at midnight New York time, as the daily stock bars are.
 pub(crate) fn historical_to_candles(
     historical: Vec<HistoricalPriceDTO>,
 ) -> Vec<finance_query_base::models::chart::Candle> {
     let mut candles: Vec<finance_query_base::models::chart::Candle> = historical
         .into_iter()
         .filter_map(|r| {
-            let ts = chrono::NaiveDate::parse_from_str(r.date.as_deref()?, "%Y-%m-%d")
+            let midnight = chrono::NaiveDate::parse_from_str(r.date.as_deref()?, "%Y-%m-%d")
                 .ok()?
-                .and_hms_opt(0, 0, 0)?
-                .and_utc()
-                .timestamp();
+                .and_hms_opt(0, 0, 0)?;
+            let ts = super::bars::new_york_seconds(midnight)?;
             Some(finance_query_base::models::chart::Candle::__new(
                 ts,
                 r.open?,
@@ -471,8 +471,10 @@ mod tests {
 
         let candles = historical_to_candles(resp.historical);
         assert_eq!(candles.len(), 2);
-        // 2024-01-02T00:00:00Z.
-        assert_eq!(candles[0].timestamp, 1_704_153_600);
+        assert_eq!(
+            candles[0].timestamp, 1_704_171_600,
+            "2024-01-02 00:00 New York"
+        );
         assert_eq!(candles[0].close, 185.64);
         assert_eq!(candles[0].volume, 82_488_700.0);
         assert_eq!(
@@ -551,7 +553,7 @@ mod tests {
 
         let candles = historical_to_candles(resp.historical);
         assert_eq!(candles.len(), 1, "bad-date and missing-close rows dropped");
-        assert_eq!(candles[0].timestamp, 1_704_153_600);
+        assert_eq!(candles[0].timestamp, 1_704_171_600);
     }
 
     #[test]
