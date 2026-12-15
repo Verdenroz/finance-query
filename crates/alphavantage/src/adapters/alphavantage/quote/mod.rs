@@ -234,44 +234,23 @@ pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
             .and_then(|v| v.as_str())
             .unwrap_or(symbol)
             .to_string(),
-        open: q
-            .get("02. open")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        high: q
-            .get("03. high")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        low: q
-            .get("04. low")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        price: q
-            .get("05. price")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        volume: q
-            .get("06. volume")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+        open: q.get("02. open").and_then(|v| v.as_str()?.parse().ok()),
+        high: q.get("03. high").and_then(|v| v.as_str()?.parse().ok()),
+        low: q.get("04. low").and_then(|v| v.as_str()?.parse().ok()),
+        price: q.get("05. price").and_then(|v| v.as_str()?.parse().ok()),
+        volume: q.get("06. volume").and_then(|v| v.as_str()?.parse().ok()),
         latest_trading_day: q
             .get("07. latest trading day")
             .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string(),
+            .map(String::from),
         previous_close: q
             .get("08. previous close")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        change: q
-            .get("09. change")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+            .and_then(|v| v.as_str()?.parse().ok()),
+        change: q.get("09. change").and_then(|v| v.as_str()?.parse().ok()),
         change_percent: q
             .get("10. change percent")
             .and_then(|v| v.as_str())
-            .unwrap_or("0%")
-            .to_string(),
+            .map(String::from),
     })
 }
 
@@ -435,14 +414,18 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
 pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> {
     let gq = global_quote(symbol).await?;
     let price = init!(Price {
-        regular_market_price: Some(FormattedValue::new(gq.price)),
-        regular_market_change: Some(FormattedValue::new(gq.change)),
-        regular_market_change_percent: strip_percent(&gq.change_percent).map(FormattedValue::new),
-        regular_market_volume: Some(FormattedValue::new(gq.volume)),
-        regular_market_previous_close: Some(FormattedValue::new(gq.previous_close)),
-        regular_market_open: Some(FormattedValue::new(gq.open)),
-        regular_market_day_high: Some(FormattedValue::new(gq.high)),
-        regular_market_day_low: Some(FormattedValue::new(gq.low)),
+        regular_market_price: gq.price.map(FormattedValue::new),
+        regular_market_change: gq.change.map(FormattedValue::new),
+        regular_market_change_percent: gq
+            .change_percent
+            .as_deref()
+            .and_then(strip_percent)
+            .map(FormattedValue::new),
+        regular_market_volume: gq.volume.map(FormattedValue::new),
+        regular_market_previous_close: gq.previous_close.map(FormattedValue::new),
+        regular_market_open: gq.open.map(FormattedValue::new),
+        regular_market_day_high: gq.high.map(FormattedValue::new),
+        regular_market_day_low: gq.low.map(FormattedValue::new),
         ..Default::default()
     });
     Ok(init!(QuoteSummaryResponse {
@@ -1166,6 +1149,25 @@ mod tests {
             price.regular_market_change_percent.unwrap().raw,
             Some(-1.6527)
         );
+    }
+
+    #[tokio::test]
+    async fn quote_fields_the_response_lacks_stay_unset() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(
+            &mut server,
+            r#"{"Global Quote": {"01. symbol": "IBM", "05. price": "270.7500"}}"#,
+        )
+        .await;
+
+        let quote = super::super::with_mock_server(&server.url(), fetch_quote_response("IBM"))
+            .await
+            .unwrap();
+        let price = quote.price.unwrap();
+        assert_eq!(price.regular_market_price.unwrap().raw, Some(270.75));
+        assert!(price.regular_market_open.is_none());
+        assert!(price.regular_market_volume.is_none());
+        assert!(price.regular_market_change_percent.is_none());
     }
 
     #[tokio::test]

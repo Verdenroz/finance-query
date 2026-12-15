@@ -182,26 +182,16 @@ pub async fn top_gainers_losers() -> Result<TopMoversDTO> {
                     .filter_map(|t| {
                         Some(TopMoverTickerDTO {
                             ticker: t.get("ticker")?.as_str()?.to_string(),
-                            price: t
-                                .get("price")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                            price: t.get("price").and_then(|v| v.as_str()).map(String::from),
                             change_amount: t
                                 .get("change_amount")
                                 .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                                .map(String::from),
                             change_percentage: t
                                 .get("change_percentage")
                                 .and_then(|v| v.as_str())
-                                .unwrap_or("0%")
-                                .to_string(),
-                            volume: t
-                                .get("volume")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                                .map(String::from),
+                            volume: t.get("volume").and_then(|v| v.as_str()).map(String::from),
                         })
                     })
                     .collect()
@@ -328,9 +318,9 @@ fn movers_to_canonical(
             init!(MoverQuote {
                 symbol: t.ticker,
                 name: None,
-                price: strip_percent(&t.price),
-                change: strip_percent(&t.change_amount),
-                change_percent: strip_percent(&t.change_percentage),
+                price: t.price.as_deref().and_then(strip_percent),
+                change: t.change_amount.as_deref().and_then(strip_percent),
+                change_percent: t.change_percentage.as_deref().and_then(strip_percent),
                 exchange: None,
             })
         })
@@ -348,17 +338,17 @@ mod tests {
             last_updated: "2026-08-01 16:00:00 US/Eastern".into(),
             top_gainers: vec![TopMoverTickerDTO {
                 ticker: "AAA".into(),
-                price: "12.34".into(),
-                change_amount: "1.50".into(),
-                change_percentage: "13.85%".into(),
-                volume: "1000000".into(),
+                price: Some("12.34".into()),
+                change_amount: Some("1.50".into()),
+                change_percentage: Some("13.85%".into()),
+                volume: Some("1000000".into()),
             }],
             top_losers: vec![TopMoverTickerDTO {
                 ticker: "BBB".into(),
-                price: "5.00".into(),
-                change_amount: "-0.55".into(),
-                change_percentage: "-9.91%".into(),
-                volume: "5".into(),
+                price: Some("5.00".into()),
+                change_amount: Some("-0.55".into()),
+                change_percentage: None,
+                volume: Some("5".into()),
             }],
             most_actively_traded: vec![],
         }
@@ -374,7 +364,8 @@ mod tests {
         assert_eq!(g[0].change_percent, Some(13.85));
 
         let l = movers_to_canonical(movers(), MoverDirection::Losers);
-        assert_eq!(l[0].change_percent, Some(-9.91));
+        assert_eq!(l[0].change, Some(-0.55));
+        assert_eq!(l[0].change_percent, None);
 
         assert!(movers_to_canonical(movers(), MoverDirection::MostActive).is_empty());
     }

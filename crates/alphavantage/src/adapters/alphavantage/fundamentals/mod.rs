@@ -336,6 +336,17 @@ fn parse_splits(json: &serde_json::Value) -> Result<Vec<SplitEventDTO>> {
         .collect())
 }
 
+/// A CSV field, with the empty and `null` placeholders Alpha Vantage writes for missing values as `None`.
+fn csv_cell(cols: &[&str], index: usize) -> Option<String> {
+    cols.get(index)
+        .filter(|s| !s.is_empty() && **s != "null")
+        .map(|s| s.to_string())
+}
+
+fn csv_rows(csv: &str) -> impl Iterator<Item = Vec<&str>> {
+    csv.lines().skip(1).map(|line| line.split(',').collect())
+}
+
 /// Fetch listing status (active or delisted).
 ///
 /// * `status` - `"active"` (default) or `"delisted"`
@@ -347,74 +358,67 @@ pub async fn listing_status(status: Option<&str>) -> Result<Vec<ListingEntryDTO>
     };
     let csv = client.get_csv("LISTING_STATUS", &params).await?;
 
-    let mut entries = Vec::with_capacity(csv.lines().count().saturating_sub(1));
-    let mut lines = csv.lines();
-    let _header = lines.next();
-
-    for line in lines {
-        let cols: Vec<&str> = line.split(',').collect();
-        if !cols.is_empty() {
-            entries.push(ListingEntryDTO {
-                symbol: cols[0].to_string(),
-                name: cols.get(1).map(|s| s.to_string()),
-                exchange: cols.get(2).map(|s| s.to_string()),
-                asset_type: cols.get(3).map(|s| s.to_string()),
-                ipo_date: cols.get(4).map(|s| s.to_string()),
-                delisting_date: cols.get(5).map(|s| s.to_string()),
-                status: cols.get(6).map(|s| s.to_string()),
-            });
-        }
-    }
-    Ok(entries)
+    Ok(csv_rows(&csv)
+        .map(|cols| ListingEntryDTO {
+            symbol: cols[0].to_string(),
+            name: csv_cell(&cols, 1),
+            exchange: csv_cell(&cols, 2),
+            asset_type: csv_cell(&cols, 3),
+            ipo_date: csv_cell(&cols, 4),
+            delisting_date: csv_cell(&cols, 5),
+            status: csv_cell(&cols, 6),
+        })
+        .collect())
 }
 
 /// Fetch upcoming earnings calendar.
 pub async fn earnings_calendar() -> Result<Vec<EarningsCalendarEntryDTO>> {
     let client = build_client()?;
     let csv = client.get_csv("EARNINGS_CALENDAR", &[]).await?;
+    Ok(parse_earnings_calendar(&csv))
+}
 
-    let mut entries = Vec::new();
-    let mut lines = csv.lines();
-    let _header = lines.next();
-
-    for line in lines {
-        let cols: Vec<&str> = line.split(',').collect();
-        if !cols.is_empty() {
-            entries.push(EarningsCalendarEntryDTO {
-                symbol: cols[0].to_string(),
-                name: cols.get(1).map(|s| s.to_string()),
-                report_date: cols.get(2).map(|s| s.to_string()),
-                fiscal_date_ending: cols.get(3).map(|s| s.to_string()),
-                estimate: cols.get(4).and_then(|s| s.parse().ok()),
-                currency: cols.get(5).map(|s| s.to_string()),
-            });
-        }
-    }
-    Ok(entries)
+fn parse_earnings_calendar(csv: &str) -> Vec<EarningsCalendarEntryDTO> {
+    csv_rows(csv)
+        .map(|cols| EarningsCalendarEntryDTO {
+            symbol: cols[0].to_string(),
+            name: csv_cell(&cols, 1),
+            report_date: csv_cell(&cols, 2),
+            fiscal_date_ending: csv_cell(&cols, 3),
+            estimate: csv_cell(&cols, 4).and_then(|s| s.parse().ok()),
+            currency: csv_cell(&cols, 5),
+        })
+        .collect()
 }
 
 /// Fetch upcoming IPO calendar.
 pub async fn ipo_calendar() -> Result<Vec<IpoCalendarEntryDTO>> {
     let client = build_client()?;
     let csv = client.get_csv("IPO_CALENDAR", &[]).await?;
+    Ok(parse_ipo_calendar(&csv))
+}
 
-    let mut entries = Vec::new();
-    let mut lines = csv.lines();
-    let _header = lines.next();
+/// Columns: `symbol,name,ipoDate,priceRangeLow,priceRangeHigh,currency,exchange`.
+fn parse_ipo_calendar(csv: &str) -> Vec<IpoCalendarEntryDTO> {
+    csv_rows(csv)
+        .map(|cols| IpoCalendarEntryDTO {
+            symbol: csv_cell(&cols, 0),
+            name: csv_cell(&cols, 1),
+            ipo_date: csv_cell(&cols, 2),
+            price_range: price_range(csv_cell(&cols, 3), csv_cell(&cols, 4)),
+            exchange: csv_cell(&cols, 6),
+        })
+        .collect()
+}
 
-    for line in lines {
-        let cols: Vec<&str> = line.split(',').collect();
-        if !cols.is_empty() {
-            entries.push(IpoCalendarEntryDTO {
-                symbol: cols.first().map(|s| s.to_string()),
-                name: cols.get(1).map(|s| s.to_string()),
-                ipo_date: cols.get(2).map(|s| s.to_string()),
-                price_range: cols.get(3).map(|s| s.to_string()),
-                exchange: cols.get(4).map(|s| s.to_string()),
-            });
-        }
+/// `low-high`, or one price when both match; a range of zeros means none is set yet.
+fn price_range(low: Option<String>, high: Option<String>) -> Option<String> {
+    let priced = |s: Option<String>| s.filter(|v| v.parse::<f64>().is_ok_and(|p| p > 0.0));
+    match (priced(low), priced(high)) {
+        (Some(low), Some(high)) if low == high => Some(low),
+        (Some(low), Some(high)) => Some(format!("{low}-{high}")),
+        (low, high) => low.or(high),
     }
-    Ok(entries)
 }
 
 // ============================================================================
@@ -619,6 +623,32 @@ mod tests {
         let obj = json.as_object().unwrap();
         assert_eq!(obj.get("Symbol").unwrap().as_str().unwrap(), "AAPL");
         assert_eq!(obj.get("Name").unwrap().as_str().unwrap(), "Apple Inc");
+    }
+
+    #[test]
+    fn ipo_calendar_reads_each_column_and_drops_zero_price_ranges() {
+        let csv = "symbol,name,ipoDate,priceRangeLow,priceRangeHigh,currency,exchange\n\
+                   TACK,Amplify ETF Trust,2026-12-14,0,0,USD,NYSE\n\
+                   NEWC,New Co,2026-12-21,15.00,17.00,USD,NASDAQ\n";
+        let entries = parse_ipo_calendar(csv);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].symbol.as_deref(), Some("TACK"));
+        assert_eq!(entries[0].price_range, None);
+        assert_eq!(entries[0].exchange.as_deref(), Some("NYSE"));
+        assert_eq!(entries[1].price_range.as_deref(), Some("15.00-17.00"));
+        assert_eq!(entries[1].exchange.as_deref(), Some("NASDAQ"));
+    }
+
+    #[test]
+    fn earnings_calendar_empty_cells_are_none() {
+        let csv = "symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay\n\
+                   ABVX,ABIVAX SA,2026-12-14,2026-09-30,-1.27,USD,post-market\n\
+                   AIV,APARTMENT INVESTMENT AND MANAGEMENT COMPANY,2026-12-14,2026-09-30,,USD,\n";
+        let entries = parse_earnings_calendar(csv);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].estimate, Some(-1.27));
+        assert_eq!(entries[1].estimate, None);
+        assert_eq!(entries[1].currency.as_deref(), Some("USD"));
     }
 
     #[test]

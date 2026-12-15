@@ -156,23 +156,23 @@ pub struct GlobalQuoteDTO {
     /// Ticker symbol
     pub symbol: String,
     /// Open price
-    pub open: f64,
+    pub open: Option<f64>,
     /// High price
-    pub high: f64,
+    pub high: Option<f64>,
     /// Low price
-    pub low: f64,
+    pub low: Option<f64>,
     /// Current/last price
-    pub price: f64,
+    pub price: Option<f64>,
     /// Trading volume
-    pub volume: f64,
+    pub volume: Option<f64>,
     /// Latest trading day
-    pub latest_trading_day: String,
+    pub latest_trading_day: Option<String>,
     /// Previous close
-    pub previous_close: f64,
+    pub previous_close: Option<f64>,
     /// Price change
-    pub change: f64,
+    pub change: Option<f64>,
     /// Percent change (as string, e.g. `"1.23%"`)
-    pub change_percent: String,
+    pub change_percent: Option<String>,
 }
 
 /// A single quote within a bulk quotes response.
@@ -403,13 +403,13 @@ pub struct TopMoverTickerDTO {
     /// Ticker symbol
     pub ticker: String,
     /// Current price
-    pub price: String,
+    pub price: Option<String>,
     /// Absolute change
-    pub change_amount: String,
+    pub change_amount: Option<String>,
     /// Percentage change
-    pub change_percentage: String,
+    pub change_percentage: Option<String>,
     /// Trading volume
-    pub volume: String,
+    pub volume: Option<String>,
 }
 
 /// Top gainers, losers, and most actively traded tickers.
@@ -757,7 +757,7 @@ pub struct CryptoEntryDTO {
     /// Closing price
     pub close: f64,
     /// Trading volume
-    pub volume: f64,
+    pub volume: Option<f64>,
 }
 
 /// Cryptocurrency time series response.
@@ -793,11 +793,11 @@ pub struct CommodityDataPointDTO {
 #[non_exhaustive]
 pub struct CommoditySeriesDTO {
     /// Commodity name/identifier
-    pub name: String,
+    pub name: Option<String>,
     /// Interval
     pub interval: String,
     /// Unit
-    pub unit: String,
+    pub unit: Option<String>,
     /// Data points
     pub data: Vec<CommodityDataPointDTO>,
 }
@@ -821,11 +821,11 @@ pub struct EconomicDataPointDTO {
 #[non_exhaustive]
 pub struct EconomicSeriesDTO {
     /// Indicator name
-    pub name: String,
+    pub name: Option<String>,
     /// Interval
     pub interval: String,
     /// Unit
-    pub unit: String,
+    pub unit: Option<String>,
     /// Data points
     pub data: Vec<EconomicDataPointDTO>,
 }
