@@ -3,19 +3,6 @@ use finance_query_derive::Init;
 use finance_query_types::constants::screeners::Screener;
 use serde::{Deserialize, Serialize};
 
-/// Flattened, user-friendly response for screener results
-///
-/// Returned by the screeners API with a clean structure:
-/// ```json
-/// {
-///   "quotes": [...],
-///   "type": "most-actives",
-///   "description": "Stocks ordered in descending order by intraday trade volume",
-///   "lastUpdated": 1234567890,
-///   "total": 100
-/// }
-/// ```
-///
 /// One page of a predefined screener: the quotes, the screener's description and the match total.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
@@ -32,7 +19,7 @@ pub struct ScreenerResults {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 
-    /// Last updated timestamp (Unix epoch)
+    /// When the provider last refreshed the screener, in Unix epoch seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_updated: Option<i64>,
 
