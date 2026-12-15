@@ -356,7 +356,11 @@ impl RequestTimer {
         if status >= 500 {
             ERRORS_TOTAL.with_label_values(&["http_5xx"]).inc();
         }
+    }
+}
 
+impl Drop for RequestTimer {
+    fn drop(&mut self) {
         HTTP_REQUESTS_IN_FLIGHT.dec();
     }
 }
@@ -481,6 +485,9 @@ mod tests {
         timer.observe(200);
 
         // Verify in-flight gauge returned to baseline
+        assert_eq!(HTTP_REQUESTS_IN_FLIGHT.get() as i64, 0);
+
+        drop(RequestTimer::new("GET", "/v2/cancelled"));
         assert_eq!(HTTP_REQUESTS_IN_FLIGHT.get() as i64, 0);
     }
 }

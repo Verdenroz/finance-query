@@ -12,6 +12,7 @@ use finance_query::streaming::{AlertEvaluator, AlertRule};
 
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
+use crate::limits::MaxBatch;
 use crate::{AppState, FeedHub, StreamHub};
 
 pub struct SubscriptionRoot;
@@ -26,7 +27,7 @@ impl SubscriptionRoot {
     async fn price_stream(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
     ) -> Result<impl Stream<Item = Result<GqlPriceUpdate>>> {
         let state = ctx.data::<AppState>()?;
         let hub = state.stream_hub.clone();
@@ -73,7 +74,7 @@ impl SubscriptionRoot {
     async fn price_alerts(
         &self,
         ctx: &Context<'_>,
-        rules: Vec<GqlAlertRuleInput>,
+        #[graphql(validator(custom = "MaxBatch"))] rules: Vec<GqlAlertRuleInput>,
     ) -> Result<impl Stream<Item = Result<GqlAlertEvent>>> {
         if rules.is_empty() {
             return Err(Error::new("at least one alert rule is required"));
@@ -140,7 +141,7 @@ impl SubscriptionRoot {
     async fn feed_stream(
         &self,
         ctx: &Context<'_>,
-        sources: Option<Vec<String>>,
+        #[graphql(validator(custom = "MaxBatch"))] sources: Option<Vec<String>>,
         form_type: Option<String>,
     ) -> Result<impl Stream<Item = Result<GqlFeedEntry>>> {
         let state = ctx.data::<AppState>()?;

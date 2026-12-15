@@ -1,17 +1,20 @@
 use finance_query::{Frequency, Interval, StatementType, TimeRange};
 use finance_query_server::graphql::literals;
+use finance_query_server::limits;
 use rmcp::ErrorData as McpError;
 
-use crate::error::unmapped_variant;
+use crate::error::{invalid_params, unmapped_variant};
 
-/// Parse a raw interval string, falling back to `1d` for unknown input.
-pub fn parse_interval(s: &str) -> Interval {
-    s.parse().unwrap_or(Interval::OneDay)
+/// Parse a raw interval string such as `1d`.
+pub fn parse_interval(s: &str) -> Result<Interval, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid interval '{s}' (e.g. 1m, 1h, 1d)")))
 }
 
-/// Parse a raw range string, falling back to `1mo` for unknown input.
-pub fn parse_range(s: &str) -> TimeRange {
-    s.parse().unwrap_or(TimeRange::OneMonth)
+/// Parse a raw range string such as `1mo`.
+pub fn parse_range(s: &str) -> Result<TimeRange, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid range '{s}' (e.g. 1d, 1mo, 1y, max)")))
 }
 
 pub fn parse_statement_type(s: &str) -> Option<StatementType> {
@@ -42,13 +45,18 @@ pub fn range_to_gql(range: TimeRange) -> Result<&'static str, McpError> {
     literals::time_range(range).map_err(unmapped_variant)
 }
 
-/// Split a comma-separated symbols param into a trimmed, non-empty list.
-pub fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
+/// Split a comma-separated symbols param into a trimmed, non-empty list of
+/// at most [`limits::MAX_BATCH`] symbols.
+pub fn split_symbols(symbols: &str) -> Result<Vec<String>, McpError> {
+    let symbols: Vec<String> = symbols
         .split(',')
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .collect()
+        .collect();
+    if symbols.len() > limits::MAX_BATCH {
+        return Err(invalid_params(limits::batch_too_large()));
+    }
+    Ok(symbols)
 }
 
 #[cfg(test)]
@@ -57,21 +65,43 @@ mod tests {
 
     #[test]
     fn split_symbols_trims_and_filters_empty_entries() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
+        assert_eq!(split_symbols("AAPL").unwrap(), vec!["AAPL".to_string()]);
         assert_eq!(
-            split_symbols("AAPL, MSFT ,GOOG"),
+            split_symbols("AAPL, MSFT ,GOOG").unwrap(),
             vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
         );
         assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
+            split_symbols("AAPL,,MSFT,").unwrap(),
             vec!["AAPL".to_string(), "MSFT".to_string()]
         );
     }
 
     #[test]
     fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-        assert_eq!(split_symbols(","), Vec::<String>::new());
+        assert_eq!(split_symbols("").unwrap(), Vec::<String>::new());
+        assert_eq!(split_symbols("   ").unwrap(), Vec::<String>::new());
+        assert_eq!(split_symbols(",").unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn unparseable_intervals_and_ranges_are_invalid_params() {
+        assert_eq!(parse_interval("1h").unwrap(), Interval::OneHour);
+        assert_eq!(parse_range("1y").unwrap(), TimeRange::OneYear);
+        for err in [
+            parse_interval("2y").unwrap_err(),
+            parse_range("forever").unwrap_err(),
+        ] {
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        }
+    }
+
+    #[test]
+    fn split_symbols_rejects_more_than_the_batch_limit() {
+        let at_limit = vec!["A"; limits::MAX_BATCH].join(",");
+        assert_eq!(split_symbols(&at_limit).unwrap().len(), limits::MAX_BATCH);
+        let over = format!("{at_limit},B");
+        let err = split_symbols(&over).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains(&limits::MAX_BATCH.to_string()));
     }
 }

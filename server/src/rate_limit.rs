@@ -34,7 +34,7 @@ use axum::{
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tracing::warn;
@@ -215,6 +215,7 @@ impl PerIpLimiter {
 #[derive(Clone)]
 pub struct RateLimiterState {
     limiter: Arc<Mutex<PerIpLimiter>>,
+    open_sockets: Arc<Mutex<HashMap<IpAddr, usize>>>,
     trust_forwarded_for: bool,
 }
 
@@ -225,6 +226,7 @@ impl RateLimiterState {
 
         Self {
             limiter: Arc::new(Mutex::new(PerIpLimiter::new(config.requests_per_minute))),
+            open_sockets: Arc::default(),
             trust_forwarded_for: config.trust_forwarded_for,
         }
     }
@@ -234,9 +236,9 @@ impl RateLimiterState {
         if self.trust_forwarded_for
             && let Some(ip) = rightmost_forwarded_for(headers)
         {
-            return ip;
+            return bucket_key(ip);
         }
-        peer.ip()
+        bucket_key(peer.ip())
     }
 
     fn check(&self, ip: IpAddr) -> Result<(), Duration> {
@@ -244,6 +246,78 @@ impl RateLimiterState {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .check(ip)
+    }
+}
+
+/// Error text for a request or command refused by the rate limit.
+pub const RATE_LIMITED: &str = "Rate limit exceeded";
+
+/// Charge a command sent on an open socket to `quota`, when the upgrade
+/// request carried one.
+pub fn charge_command(quota: Option<&ClientQuota>) -> Result<(), String> {
+    match quota.map(ClientQuota::charge) {
+        Some(Err(_)) => Err(RATE_LIMITED.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// The bucket a request was admitted under, left in the request's extensions
+/// so a long-lived connection can charge later work to the same client.
+#[derive(Clone)]
+pub struct ClientQuota {
+    limiter: RateLimiterState,
+    ip: IpAddr,
+}
+
+impl ClientQuota {
+    /// Count one more open socket for this client, or `None` when it already
+    /// holds `max`.
+    pub fn open_socket(&self, max: usize) -> Option<SocketPermit> {
+        let open_sockets = &self.limiter.open_sockets;
+        let mut open = open_sockets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let count = open.entry(self.ip).or_insert(0);
+        if *count >= max {
+            return None;
+        }
+        *count += 1;
+        Some(SocketPermit {
+            open_sockets: Arc::clone(open_sockets),
+            ip: self.ip,
+        })
+    }
+
+    /// Take one token from the client's bucket; `Err` holds the wait until
+    /// the next one.
+    pub fn charge(&self) -> Result<(), Duration> {
+        let result = self.limiter.check(self.ip);
+        match result {
+            Ok(()) => crate::metrics::RATE_LIMIT_ALLOWED.inc(),
+            Err(_) => crate::metrics::RATE_LIMIT_REJECTIONS.inc(),
+        }
+        result
+    }
+}
+
+/// One open WebSocket counted against its client; released on drop.
+pub struct SocketPermit {
+    open_sockets: Arc<Mutex<HashMap<IpAddr, usize>>>,
+    ip: IpAddr,
+}
+
+impl Drop for SocketPermit {
+    fn drop(&mut self) {
+        let mut open = self
+            .open_sockets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(count) = open.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                open.remove(&self.ip);
+            }
+        }
     }
 }
 
@@ -290,6 +364,20 @@ pub mod bench_hooks {
     }
 }
 
+/// IPv6 clients are keyed by their /64, the smallest block a host is
+/// usually assigned, so rotating addresses within it shares one bucket.
+fn bucket_key(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(v6.to_bits() & !u128::from(u64::MAX))),
+        v4 => v4,
+    }
+}
+
+/// Whole seconds until `wait` has passed, never less than one.
+fn retry_after_seconds(wait: Duration) -> u64 {
+    (wait.as_secs() + u64::from(wait.subsec_nanos() > 0)).max(1)
+}
+
 fn rightmost_forwarded_for(headers: &HeaderMap) -> Option<IpAddr> {
     headers
         .get_all("x-forwarded-for")
@@ -327,23 +415,25 @@ pub struct RateLimitError {
 pub async fn rate_limit_middleware(
     State(limiter): State<RateLimiterState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    request: Request<Body>,
+    mut request: Request<Body>,
     next: Next,
 ) -> impl IntoResponse {
-    match limiter.check(limiter.client_ip(peer, request.headers())) {
+    let quota = ClientQuota {
+        ip: limiter.client_ip(peer, request.headers()),
+        limiter,
+    };
+    match quota.charge() {
         Ok(()) => {
-            crate::metrics::RATE_LIMIT_ALLOWED.inc();
+            request.extensions_mut().insert(quota);
             next.run(request).await.into_response()
         }
         Err(retry_after) => {
-            let retry_after = retry_after.as_secs().max(1);
+            let retry_after = retry_after_seconds(retry_after);
 
             warn!("Rate limit exceeded (retry after {} seconds)", retry_after);
 
-            crate::metrics::RATE_LIMIT_REJECTIONS.inc();
-
             let error_response = RateLimitError {
-                error: "Rate limit exceeded".to_string(),
+                error: RATE_LIMITED.to_string(),
                 status: StatusCode::TOO_MANY_REQUESTS.as_u16(),
                 message: format!(
                     "Too many requests. Please retry after {} seconds.",
@@ -439,6 +529,34 @@ mod tests {
         assert_eq!(s.client_ip(peer(), &HeaderMap::new()), peer().ip());
         assert_eq!(s.client_ip(peer(), &headers("garbage")), peer().ip());
         assert_eq!(s.client_ip(peer(), &headers("1.2.3.4, nope")), peer().ip());
+    }
+
+    #[test]
+    fn ipv6_clients_share_a_bucket_per_64() {
+        let s = state(false);
+        let peer = |ip: &str| SocketAddr::new(ip.parse().unwrap(), 4000);
+        let a = s.client_ip(peer("2001:db8:1:2::1"), &HeaderMap::new());
+        let b = s.client_ip(peer("2001:db8:1:2:ffff::9"), &HeaderMap::new());
+        let other = s.client_ip(peer("2001:db8:1:3::1"), &HeaderMap::new());
+        assert_eq!(a, b);
+        assert!(s.check(a).is_ok());
+        assert!(s.check(b).is_err());
+        assert!(s.check(other).is_ok());
+    }
+
+    #[test]
+    fn ipv4_mapped_clients_keep_their_ipv4_bucket() {
+        let s = state(false);
+        let mapped = SocketAddr::new("::ffff:203.0.113.9".parse().unwrap(), 4000);
+        let ip = s.client_ip(mapped, &HeaderMap::new());
+        assert_eq!(ip, "203.0.113.9".parse::<IpAddr>().unwrap());
+    }
+
+    #[test]
+    fn retry_after_rounds_up_to_whole_seconds() {
+        assert_eq!(retry_after_seconds(Duration::from_millis(1200)), 2);
+        assert_eq!(retry_after_seconds(Duration::from_secs(3)), 3);
+        assert_eq!(retry_after_seconds(Duration::from_millis(10)), 1);
     }
 
     #[test]
