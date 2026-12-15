@@ -202,7 +202,7 @@ impl FiscalDataClient {
 }
 
 fn dataset_url(base_url: &str, dataset: &str) -> String {
-    let path: Vec<String> = dataset.split('/').map(encode_path_segment).collect();
+    let path: Vec<_> = dataset.split('/').map(encode_path_segment).collect();
     format!("{base_url}/{}", path.join("/"))
 }
 

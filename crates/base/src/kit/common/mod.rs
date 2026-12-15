@@ -1,5 +1,7 @@
 //! Shared internal helpers for adapter modules.
 
+use std::borrow::Cow;
+
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::StatusCode;
 
@@ -82,11 +84,11 @@ const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
 ///
 /// Use whenever a user-supplied symbol/ticker/CIK is interpolated into a
 /// URL path via `format!`.
-pub fn encode_path_segment(segment: &str) -> String {
+pub fn encode_path_segment(segment: &str) -> Cow<'_, str> {
     match segment {
-        "." => "%252E".to_string(),
-        ".." => "%252E%252E".to_string(),
-        _ => utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).to_string(),
+        "." => Cow::Borrowed("%252E"),
+        ".." => Cow::Borrowed("%252E%252E"),
+        _ => utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).into(),
     }
 }
 

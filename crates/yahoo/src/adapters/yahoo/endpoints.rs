@@ -35,8 +35,18 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
 
 /// Percent-encode a symbol for a Yahoo URL path. `=` stays literal: forex and
 /// futures symbols (`EURUSD=X`, `ES=F`) carry it, and it cannot end a segment.
-pub(crate) fn encode_symbol(symbol: &str) -> String {
-    finance_query_base::support::common::encode_path_segment(symbol).replace("%3D", "=")
+pub(crate) fn encode_symbol(symbol: &str) -> Cow<'_, str> {
+    use finance_query_base::support::common::encode_path_segment;
+    if !symbol.contains('=') {
+        return encode_path_segment(symbol);
+    }
+    Cow::Owned(
+        symbol
+            .split('=')
+            .map(encode_path_segment)
+            .collect::<Vec<_>>()
+            .join("="),
+    )
 }
 
 /// Yahoo Finance API base URLs
