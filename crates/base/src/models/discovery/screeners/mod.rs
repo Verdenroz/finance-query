@@ -29,7 +29,7 @@ pub use categories::{
     ScreenerCategoryField, ScreenerValue,
 };
 pub use fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
-pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter};
+pub use filter::{EquityFilter, FundFilter, ScreenerComparison, ScreenerFilter, ScreenerOperator};
 pub use info::{ScreenerFieldInfo, ScreenerFieldKind};
 pub use options::ScreenerOptions;
 pub use query::{

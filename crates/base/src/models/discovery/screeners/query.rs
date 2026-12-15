@@ -303,7 +303,6 @@ struct SortWire<F> {
 #[serde(rename_all = "camelCase")]
 struct QueryOut<'a, F: ScreenerField> {
     quote_type: &'static str,
-    #[serde(rename = "size")]
     count: u32,
     offset: u32,
     sort: SortWire<F>,
@@ -348,7 +347,7 @@ struct SortIn<F: ScreenerField> {
 )]
 struct QueryIn<F: ScreenerField> {
     quote_type: Option<ScreenerQuoteType>,
-    #[serde(rename = "size")]
+    #[serde(alias = "size")]
     count: Option<u32>,
     offset: Option<u32>,
     sort: Option<SortIn<F>>,
@@ -368,7 +367,7 @@ impl<'de, F: ScreenerField> Deserialize<'de> for ScreenerQuery<F> {
         }
         if wire.count.is_some_and(|count| count > Self::MAX_COUNT) {
             return Err(serde::de::Error::custom(format!(
-                "size must be at most {}",
+                "page size must be at most {}",
                 Self::MAX_COUNT
             )));
         }

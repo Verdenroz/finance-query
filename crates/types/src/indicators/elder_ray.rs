@@ -1,6 +1,6 @@
 //! Elder Ray Index indicator.
 
-use super::{IndicatorError, Result, ema::ema_raw};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Result of the Elder Ray Index calculation
@@ -42,11 +42,7 @@ pub fn elder_ray(
     closes: &[f64],
     period: usize,
 ) -> Result<ElderRayResult> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);

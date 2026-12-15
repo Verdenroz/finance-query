@@ -1,6 +1,6 @@
 //! Keltner Channels indicator.
 
-use super::{IndicatorError, Result, atr::atr_raw, ema::ema_raw};
+use super::{IndicatorError, Result, atr::atr_raw, ema::ema_raw, ensure_period, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// Result of Keltner Channels calculation
@@ -29,7 +29,7 @@ pub struct KeltnerChannelsResult {
 /// * `closes` - Close prices
 /// * `period` - EMA period
 /// * `atr_period` - ATR period
-/// * `multiplier` - ATR multiplier
+/// * `multiplier` - ATR multiplier (finite and greater than 0)
 ///
 /// # Example
 ///
@@ -49,11 +49,9 @@ pub fn keltner_channels(
     atr_period: usize,
     multiplier: f64,
 ) -> Result<KeltnerChannelsResult> {
-    if period == 0 || atr_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
+    ensure_period("atr_period", atr_period)?;
+    ensure_positive("multiplier", multiplier)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
@@ -79,11 +77,8 @@ pub(crate) fn keltner_with_atr_dense(
     atr_period: usize,
     multiplier: f64,
 ) -> Result<KeltnerChannelsResult> {
-    if period == 0 || atr_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
+    ensure_period("atr_period", atr_period)?;
     let len = closes.len();
     if len < period {
         return Err(IndicatorError::InsufficientData {
@@ -127,5 +122,16 @@ mod tests {
         assert_eq!(result.upper.len(), 20);
         assert!(result.upper[8].is_none());
         assert!(result.upper[9].is_some());
+    }
+
+    #[test]
+    fn rejects_non_positive_multiplier() {
+        let (highs, lows, closes) = (vec![10.0; 20], vec![8.0; 20], vec![9.0; 20]);
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                keltner_channels(&highs, &lows, &closes, 10, 10, value),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "multiplier"
+            ));
+        }
     }
 }

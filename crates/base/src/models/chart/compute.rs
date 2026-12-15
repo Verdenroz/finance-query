@@ -143,10 +143,10 @@ pub fn compute_indicator(indicator: &Indicator, chart: &Chart) -> Result<Indicat
         Indicator::BalanceOfPower { period: p, .. } => {
             IndicatorResult::Series(indicators::balance_of_power(&o, &h, &l, &c, p)?)
         }
-        Indicator::PivotPointsStandard { .. } => {
+        Indicator::PivotPoints { .. } => {
             IndicatorResult::PivotPoints(indicators::pivot_points(&h, &l, &c)?)
         }
-        Indicator::PivotPointsFibonacci { .. } => {
+        Indicator::FibonacciPivotPoints { .. } => {
             IndicatorResult::PivotPoints(indicators::fibonacci_pivot_points(&h, &l, &c)?)
         }
         Indicator::HeikinAshi { .. } => {

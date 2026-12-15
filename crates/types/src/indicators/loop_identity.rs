@@ -1,6 +1,6 @@
 //! Bit-identity checks of the mfi, cmo, dema and tema loops against reference copies.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 fn ema_raw(data: &[f64], period: usize) -> Vec<f64> {
     if period == 0 || data.is_empty() || data.len() < period {
@@ -26,11 +26,7 @@ fn mfi(
     volumes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
         return Err(IndicatorError::LengthMismatch);
@@ -100,11 +96,7 @@ fn mfi(
 }
 
 fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period + 1 {
         return Err(IndicatorError::InsufficientData {
             need: period + 1,
@@ -165,11 +157,7 @@ fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 }
 
 fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
@@ -198,11 +186,7 @@ fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 }
 
 fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
