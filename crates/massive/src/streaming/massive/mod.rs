@@ -179,6 +179,21 @@ pub(crate) fn prune_symbols<V>(
     state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
 }
 
+/// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
+/// in the subscription set.
+fn subscription_key(symbol: &str) -> String {
+    symbol.trim().to_uppercase()
+}
+
+fn normalize_command(command: StreamCommand) -> StreamCommand {
+    let keys = |symbols: Vec<String>| symbols.iter().map(|s| subscription_key(s)).collect();
+    match command {
+        StreamCommand::Subscribe(symbols) => StreamCommand::Subscribe(keys(symbols)),
+        StreamCommand::Unsubscribe(symbols) => StreamCommand::Unsubscribe(keys(symbols)),
+        other => other,
+    }
+}
+
 /// The error a status frame reports once the session is authenticated, if any.
 /// A `not_authorized` key has already authenticated, so it lacks entitlement.
 fn status_error(status: &serde_json::Value) -> Option<FinanceError> {
@@ -217,7 +232,11 @@ where
     H: SessionHandler<T>,
 {
     let cluster = class.cluster()?;
-    let initial: Vec<String> = subscriptions.read().await.iter().cloned().collect();
+    let initial: Vec<String> = {
+        let mut subs = subscriptions.write().await;
+        *subs = subs.drain().map(|s| subscription_key(&s)).collect();
+        subs.iter().cloned().collect()
+    };
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
 
@@ -275,6 +294,7 @@ where
 
             cmd = command_rx.recv() => {
                 let Some(cmd) = cmd else { return Ok(()) };
+                let cmd = normalize_command(cmd);
                 let Some(changed) = apply_command(&cmd, subscriptions).await else {
                     return Ok(());
                 };
@@ -335,6 +355,25 @@ mod tests {
             HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
         prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[tokio::test]
+    async fn symbols_differing_in_case_share_one_subscription() {
+        let subscriptions = Arc::new(RwLock::new(HashSet::new()));
+        let subscribe = normalize_command(StreamCommand::Subscribe(vec!["AAPL".to_string()]));
+        apply_command(&subscribe, &subscriptions).await;
+        let again = normalize_command(StreamCommand::Subscribe(vec![" aapl".to_string()]));
+        assert_eq!(
+            apply_command(&again, &subscriptions).await,
+            Some(Vec::new())
+        );
+
+        let unsubscribe = normalize_command(StreamCommand::Unsubscribe(vec!["aapl".to_string()]));
+        assert_eq!(
+            apply_command(&unsubscribe, &subscriptions).await,
+            Some(vec!["AAPL".to_string()])
+        );
+        assert!(subscriptions.read().await.is_empty());
     }
 
     #[test]
