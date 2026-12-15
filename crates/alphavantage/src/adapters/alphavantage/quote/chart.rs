@@ -112,6 +112,32 @@ fn trim_to_range(candles: Vec<Candle>, range: TimeRange) -> Vec<Candle> {
         .collect()
 }
 
+/// Keep the bars of the last `sessions` trading dates in US/Eastern.
+fn trim_to_sessions(candles: Vec<Candle>, sessions: usize) -> Vec<Candle> {
+    let session_of = |c: &Candle| {
+        chrono::DateTime::from_timestamp(c.timestamp, 0).map(|utc| {
+            utc.with_timezone(&chrono_tz::America::New_York)
+                .date_naive()
+        })
+    };
+    let mut dates = Vec::with_capacity(sessions);
+    for date in candles.iter().rev().filter_map(session_of) {
+        if dates.last() != Some(&date) {
+            if dates.len() == sessions {
+                break;
+            }
+            dates.push(date);
+        }
+    }
+    let Some(&first) = dates.last() else {
+        return candles;
+    };
+    candles
+        .into_iter()
+        .filter(|c| session_of(c).is_some_and(|date| date >= first))
+        .collect()
+}
+
 fn chart(
     symbol: &str,
     interval: Interval,
@@ -144,12 +170,12 @@ pub async fn fetch_chart_response(
     }
     let full = !series.compact_spans(range.approx_duration_secs());
     let candles = fetch_candles(symbol, series, full, None).await?;
-    Ok(chart(
-        symbol,
-        interval,
-        Some(range),
-        trim_to_range(candles, range),
-    ))
+    let candles = match (series, range) {
+        (Series::Intraday(_), TimeRange::OneDay) => trim_to_sessions(candles, 1),
+        (Series::Intraday(_), TimeRange::FiveDays) => trim_to_sessions(candles, 5),
+        _ => trim_to_range(candles, range),
+    };
+    Ok(chart(symbol, interval, Some(range), candles))
 }
 
 /// Fetch canonical Chart from a symbol with explicit date range.
@@ -440,6 +466,57 @@ mod tests {
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
         assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+    }
+
+    fn week_of_bars() -> Vec<Candle> {
+        let keys = [
+            "2026-12-07 15:00:00",
+            "2026-12-08 10:00:00",
+            "2026-12-09 10:00:00",
+            "2026-12-10 10:00:00",
+            "2026-12-11 10:00:00",
+            "2026-12-14 09:30:00",
+            "2026-12-14 19:55:00",
+        ];
+        entries_to_candles(
+            keys.iter().map(|key| entry(key, 1.0)).collect(),
+            chrono_tz::America::New_York,
+        )
+    }
+
+    fn session_dates(candles: &[Candle]) -> Vec<chrono::NaiveDate> {
+        let mut dates: Vec<_> = candles
+            .iter()
+            .map(|c| {
+                chrono::DateTime::from_timestamp(c.timestamp, 0)
+                    .unwrap()
+                    .with_timezone(&chrono_tz::America::New_York)
+                    .date_naive()
+            })
+            .collect();
+        dates.dedup();
+        dates
+    }
+
+    #[test]
+    fn five_days_from_a_monday_keeps_five_sessions() {
+        let kept = trim_to_sessions(week_of_bars(), 5);
+        let dates = session_dates(&kept);
+        assert_eq!(dates.len(), 5);
+        assert_eq!(
+            dates[0],
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap()
+        );
+    }
+
+    #[test]
+    fn one_day_keeps_only_the_newest_session() {
+        let kept = trim_to_sessions(week_of_bars(), 1);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(
+            session_dates(&kept),
+            vec![chrono::NaiveDate::from_ymd_opt(2026, 12, 14).unwrap()]
+        );
     }
 
     #[test]
