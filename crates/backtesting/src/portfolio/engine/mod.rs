@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::engine::{
     BacktestEngine, credit_dividends, precompute, update_position_extremes, update_trailing_hwm,
+    validate_series_order,
 };
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
@@ -12,7 +13,7 @@ use crate::signal::Signal;
 use crate::strategy::{IndicatorSeries, Strategy};
 use finance_query_types::{Candle, Dividend};
 
-use super::config::PortfolioConfig;
+use super::config::{PortfolioConfig, RebalanceMode};
 use super::result::{AllocationSnapshot, PortfolioResult};
 
 // ── Public types ──────────────────────────────────────────────────────────────
@@ -88,6 +89,7 @@ impl PortfolioEngine {
     {
         let n_symbols = symbol_data.len();
         self.config.validate(n_symbols)?;
+        validate_symbol_data(&self.config, symbol_data)?;
 
         let initial_capital = self.config.base.initial_capital;
 
@@ -506,6 +508,38 @@ impl PortfolioEngine {
             final_equity,
         ))
     }
+}
+
+/// Reject symbol data the run cannot simulate as given: a repeated symbol, an
+/// empty or unsorted series, or custom weights that fund none of the symbols.
+fn validate_symbol_data(config: &PortfolioConfig, symbol_data: &[SymbolData]) -> Result<()> {
+    let mut seen = BTreeSet::new();
+    for data in symbol_data {
+        if !seen.insert(data.symbol.as_str()) {
+            return Err(BacktestError::invalid_param(
+                "symbol_data",
+                format!("duplicate symbol '{}'", data.symbol),
+            ));
+        }
+        if data.candles.is_empty() {
+            return Err(BacktestError::invalid_param(
+                "candles",
+                format!("no candles for '{}'", data.symbol),
+            ));
+        }
+        validate_series_order(&data.candles, &data.dividends)?;
+    }
+    if let RebalanceMode::CustomWeights(weights) = &config.rebalance
+        && !seen
+            .iter()
+            .any(|sym| weights.get(*sym).is_some_and(|&w| w > 0.0))
+    {
+        return Err(BacktestError::invalid_param(
+            "rebalance",
+            "custom weights give no symbol in symbol_data a positive weight",
+        ));
+    }
+    Ok(())
 }
 
 mod entries;

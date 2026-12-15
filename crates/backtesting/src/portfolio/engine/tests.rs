@@ -741,3 +741,62 @@ fn symbol_order_does_not_change_any_result_bit() {
         assert_eq!(bits(&forward), bits(&run(&reversed)));
     }
 }
+
+fn invalid_param(config: PortfolioConfig, data: &[SymbolData]) -> String {
+    match PortfolioEngine::new(config).run(data, |_| SmaCrossover::new(2, 3)) {
+        Err(BacktestError::InvalidParameter { param, .. }) => param,
+        other => panic!("expected an invalid parameter, got {other:?}"),
+    }
+}
+
+#[test]
+fn portfolio_input_errors_are_reported_before_the_run() {
+    let candles = make_candles(&[100.0; 6]);
+    let mut unsorted = candles.clone();
+    unsorted.swap(1, 2);
+    let config = PortfolioConfig::default;
+
+    assert_eq!(
+        invalid_param(
+            config(),
+            &[
+                SymbolData::new("A", candles.clone()),
+                SymbolData::new("A", candles.clone()),
+            ]
+        ),
+        "symbol_data"
+    );
+    assert_eq!(
+        invalid_param(config(), &[SymbolData::new("A", vec![])]),
+        "candles"
+    );
+    assert_eq!(
+        invalid_param(config(), &[SymbolData::new("A", unsorted)]),
+        "candles"
+    );
+    assert_eq!(
+        invalid_param(
+            config().rebalance(RebalanceMode::CustomWeights(HashMap::from([(
+                "B".to_string(),
+                0.5
+            )]))),
+            &[SymbolData::new("A", candles.clone())]
+        ),
+        "rebalance"
+    );
+    assert_eq!(
+        invalid_param(
+            config().max_total_positions(0),
+            &[SymbolData::new("A", candles.clone())]
+        ),
+        "max_total_positions"
+    );
+    let base = BacktestConfig {
+        initial_capital: f64::NAN,
+        ..BacktestConfig::default()
+    };
+    assert_eq!(
+        invalid_param(PortfolioConfig::new(base), &[SymbolData::new("A", candles)]),
+        "initial_capital"
+    );
+}
