@@ -42,7 +42,7 @@ pub async fn get_financials(
     metrics: Option<String>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_financials(
             schema,
