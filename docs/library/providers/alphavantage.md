@@ -71,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Economic | ✓ | |
 | Filings | ✓ | Insider transactions only; filings fall through to EDGAR |
 
-Other chart intervals return `NotSupported`, so dispatch moves on to the next routed provider. A chart is trimmed to its range counted back from the newest bar, and ranges longer than 100 bars request the full series. Intraday bars are US/Eastern wall-clock times converted to UTC timestamps; daily, weekly and monthly bars are stamped at UTC midnight.
+Other chart intervals return `NotSupported`, so dispatch moves on to the next routed provider. A chart is trimmed to its range counted back from the newest bar, and ranges longer than 100 bars request the full series, which Alpha Vantage serves only to premium keys and otherwise answers with `NotEntitled`. Intraday bars are US/Eastern wall-clock times converted to UTC timestamps; daily, weekly and monthly bars are stamped at UTC midnight.
 
 `Ticker::options(Some(date))` returns the contracts of the latest session that expire on `date`, and `expiration_dates` lists every expiration in that session.
 
@@ -80,7 +80,7 @@ Other chart intervals return `NotSupported`, so dispatch moves on to the next ro
 | Response | Error |
 |----------|-------|
 | Daily request quota used up | `RateLimited` with a 24 hour retry hint |
-| Premium endpoint on a free key | `NotEntitled` |
+| Premium endpoint or parameter value on a free key | `NotEntitled` |
 | Requests sent too quickly | `RateLimited` with a 60 second retry hint |
 | Unknown symbol (empty `Global Quote`) | `SymbolNotFound` |
 

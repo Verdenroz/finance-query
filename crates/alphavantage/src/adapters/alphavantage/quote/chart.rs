@@ -149,7 +149,8 @@ pub async fn fetch_chart_range_response(
     let series = Series::for_interval(interval).ok_or_else(|| {
         Operation::ChartRange.not_supported(finance_query_base::Provider::AlphaVantage)
     })?;
-    let candles = fetch_candles(symbol, series, true)
+    let full = !series.compact_spans(chrono::Utc::now().timestamp() - start);
+    let candles = fetch_candles(symbol, series, full)
         .await?
         .into_iter()
         .filter(|c| (start..=end).contains(&c.timestamp))
@@ -365,7 +366,7 @@ mod tests {
     #[tokio::test]
     async fn chart_range_filters_by_timestamp_and_keeps_the_interval() {
         let mut server = mockito::Server::new_async().await;
-        let mock = daily_mock(&mut server, true).await;
+        let mock = daily_mock(&mut server, false).await;
 
         let chart = crate::adapters::alphavantage::with_mock_server(
             &server.url(),

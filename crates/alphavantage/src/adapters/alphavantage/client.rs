@@ -115,7 +115,7 @@ impl AlphaVantageClient {
                     .with_provider(Provider::AlphaVantage));
             }
             let info = redact_key(info, api_key);
-            if info.contains("premium endpoint") {
+            if info.contains("premium endpoint") || info.contains("premium feature") {
                 return Err(FinanceError::not_entitled(info).with_provider(Provider::AlphaVantage));
             }
             if is_auth_error(&info.to_ascii_lowercase()) {
@@ -412,6 +412,15 @@ mod tests {
         )
         .await;
         assert!(matches!(err, FinanceError::RateLimited { .. }), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_premium_parameter_value_is_not_entitled() {
+        let err = error_for(
+            r#"{"Information": "Thank you for using Alpha Vantage! The outputsize=full parameter value is a premium feature for the TIME_SERIES_DAILY endpoint. You may subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly unlock all premium features"}"#,
+        )
+        .await;
+        assert!(matches!(err, FinanceError::NotEntitled { .. }), "{err}");
     }
 
     #[tokio::test]
