@@ -147,13 +147,11 @@ pub async fn fetch_index_constituent_changes_response(
     use finance_query_base::models::indices::MajorIndex;
     let dtos = match index {
         MajorIndex::Sp500 => historical_sp500().await?,
-        other => {
-            return Err(finance_query_base::error::FinanceError::invalid_parameter(
-                "index",
-                format!(
-                    "FMP provides historical constituent changes for the S&P 500 only, not {other}"
-                ),
-            ));
+        _ => {
+            return Err(
+                finance_query_base::providers::Operation::IndexConstituentChanges
+                    .not_supported(finance_query_base::Provider::Fmp),
+            );
         }
     };
     Ok(dtos
@@ -198,6 +196,22 @@ mod tests {
         assert_eq!(c.date_first_added, NaiveDate::from_ymd_opt(1982, 11, 30));
         assert_eq!(c.cik.as_deref(), Some("0000320193"));
         assert_eq!(c.founded.as_deref(), Some("1976"));
+    }
+
+    #[tokio::test]
+    async fn constituent_changes_outside_the_sp500_are_not_supported() {
+        let err = fetch_index_constituent_changes_response(
+            finance_query_base::models::indices::MajorIndex::Nasdaq100,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                finance_query_base::error::FinanceError::NotSupported { .. }
+            ),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
