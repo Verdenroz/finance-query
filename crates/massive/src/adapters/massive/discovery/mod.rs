@@ -35,8 +35,10 @@ pub struct TickerRefDTO {
     pub asset_type: Option<String>,
     /// Whether the ticker is active.
     pub active: Option<bool>,
-    /// Currency name.
+    /// Currency name: a code such as `usd` for stocks, a full name for crypto and forex.
     pub currency_name: Option<String>,
+    /// Currency code (e.g., `"USD"`), present for crypto and forex.
+    pub currency_symbol: Option<String>,
     /// CIK number.
     pub cik: Option<String>,
     /// Composite FIGI.
@@ -238,7 +240,11 @@ fn ticker_to_match(
         name: t.name,
         exchange: t.primary_exchange,
         asset_type: t.asset_type,
-        currency: t.currency_name.map(|c| c.to_uppercase()),
+        currency: t.currency_symbol.or_else(|| {
+            t.currency_name
+                .filter(|c| c.len() == 3 && c.chars().all(|ch| ch.is_ascii_alphabetic()))
+                .map(|c| c.to_uppercase())
+        }),
         active: t.active,
         market_cap_rank: None,
         thumbnail: None,
@@ -383,6 +389,28 @@ mod tests {
         .unwrap();
         let found = ticker_to_match(ticker).unwrap();
         assert_eq!(found.currency.as_deref(), Some("USD"));
+    }
+
+    #[test]
+    fn crypto_search_matches_take_the_currency_code() {
+        let row = |symbol: serde_json::Value| -> TickerRefDTO {
+            serde_json::from_value(serde_json::json!({
+                "ticker": "X:BTCUSD",
+                "name": "Bitcoin - United States dollar",
+                "market": "crypto",
+                "locale": "global",
+                "active": true,
+                "currency_name": "United States dollar",
+                "currency_symbol": symbol,
+                "base_currency_name": "Bitcoin",
+                "base_currency_symbol": "BTC"
+            }))
+            .unwrap()
+        };
+        let found = ticker_to_match(row(serde_json::json!("USD"))).unwrap();
+        assert_eq!(found.currency.as_deref(), Some("USD"));
+        let unnamed = ticker_to_match(row(serde_json::Value::Null)).unwrap();
+        assert_eq!(unnamed.currency, None);
     }
 
     #[test]
