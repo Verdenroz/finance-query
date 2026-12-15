@@ -403,6 +403,11 @@ Notes:
 - `value` on a holding is in dollars. Filings made before 2023-01-03 report
   thousands of dollars and are scaled up.
 
+## Limits
+
+- Filing sections and risk factors come from `Item N` headings in the filing's HTML, so a filing with unusual headings can yield missing or merged sections.
+- Executive compensation is read from the proxy statement's Summary Compensation Table HTML, so columns a filer names unusually are left empty and a table the parser does not recognise is an error.
+
 ## Complete example
 
 This example resolves a CIK, reads filing history and XBRL facts, and runs a full-text search:
