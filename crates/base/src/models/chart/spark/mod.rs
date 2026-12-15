@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Build one with `init!`, or obtain it via `Tickers::sparks()`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",

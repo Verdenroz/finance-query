@@ -257,6 +257,25 @@ async fn upcoming_auctions_reach_a_custom_provider() {
     assert_eq!(auctions[0].cusip, "acme-upcoming");
 }
 
+#[test]
+fn trait_return_models_build_from_defaults() {
+    let spark = init!(crate::models::chart::spark::Spark {
+        symbol: "X".into(),
+        ..Default::default()
+    });
+    let sentiment = init!(SymbolSentiment {
+        score: Some(0.5),
+        ..Default::default()
+    });
+    let release = init!(crate::models::economic::ReleaseDate {
+        release_id: 10,
+        ..Default::default()
+    });
+    assert_eq!(spark.symbol, "X");
+    assert_eq!(sentiment.label, None);
+    assert_eq!(release.release_id, 10);
+}
+
 #[tokio::test]
 async fn commitments_of_traders_reach_a_custom_provider() {
     let contract = FuturesContract::with_providers("GC=F".into(), acme_set());

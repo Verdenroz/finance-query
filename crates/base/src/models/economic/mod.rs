@@ -65,7 +65,7 @@ pub struct MacroSeries {
 
 /// A single scheduled economic-data release date from the FRED
 /// `releases/dates` endpoint.
-#[derive(Debug, Clone, Init)]
+#[derive(Debug, Clone, Default, Init)]
 #[non_exhaustive]
 pub struct ReleaseDate {
     /// FRED release identifier.

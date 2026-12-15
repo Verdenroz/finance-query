@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 /// Scores range from -1.0 (very negative) to 1.0 (very positive).
 /// Unlike [`FearAndGreed`] (a market-wide 0 to 100 gauge from Alternative.me),
 /// this reflects news sentiment for a specific stock.
-#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
