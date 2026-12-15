@@ -149,6 +149,16 @@ impl OrderType {
         }
     }
 
+    /// The worst fill price this order accepts, for the types that carry one.
+    pub(crate) fn limit_price(&self) -> Option<f64> {
+        match self {
+            Self::BuyLimit { limit_price }
+            | Self::SellLimit { limit_price }
+            | Self::BuyStopLimit { limit_price, .. } => Some(*limit_price),
+            _ => None,
+        }
+    }
+
     /// Try to fill this order type against `candle`.
     ///
     /// Returns the computed fill price if the order's price level was reached,

@@ -277,6 +277,7 @@ impl BacktestEngine {
                         candle,
                         &order.signal,
                         fill_price,
+                        order.order_type.limit_price(),
                         &sizing,
                     );
                     if executed {
