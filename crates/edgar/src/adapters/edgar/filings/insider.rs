@@ -46,9 +46,7 @@ fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool
                 "value",
             ])
             .and_then(|a| a.parse().ok()),
-        shares: tx
-            .number_at(&["transactionAmounts", "transactionShares", "value"])
-            .or_else(|| tx.number_at(&["transactionAmounts", "transactionTotalValue", "value"])),
+        shares: tx.number_at(&["transactionAmounts", "transactionShares", "value"]),
         price_per_share: tx.number_at(&["transactionAmounts", "transactionPricePerShare", "value"]),
         shares_owned_after: tx.number_at(&[
             "postTransactionAmounts",
@@ -289,6 +287,20 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_dollar_total_without_shares_leaves_shares_empty() {
+        let doc = br#"<ownershipDocument><documentType>4</documentType>
+            <derivativeTable><derivativeTransaction>
+              <transactionAmounts>
+                <transactionTotalValue><value>250000</value></transactionTotalValue>
+              </transactionAmounts>
+            </derivativeTransaction></derivativeTable>
+        </ownershipDocument>"#;
+        let trades = parse_ownership_document(doc, None, None).unwrap();
+        assert_eq!(trades.len(), 1);
+        assert_eq!(trades[0].shares, None);
     }
 
     #[test]
