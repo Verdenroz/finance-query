@@ -84,18 +84,40 @@ impl AlphaVantageClient {
                 redact_key(error_msg, api_key),
             ));
         }
-        if let Some(note) = json.get("Note").and_then(|v| v.as_str())
-            && note.contains("call frequency")
+        if let Some(message) = json.get("message").and_then(|v| v.as_str())
+            && message.contains("premium endpoint")
         {
-            return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+            return Err(FinanceError::not_entitled(redact_key(message, api_key))
                 .with_provider(Provider::AlphaVantage));
         }
-        if let Some(info) = json.get("Information").and_then(|v| v.as_str()) {
-            if info.contains("rate limit") || info.contains("API call frequency") {
+        let note = json.get("Note").and_then(|v| v.as_str());
+        let info = json.get("Information").and_then(|v| v.as_str());
+        for text in note.into_iter().chain(info) {
+            // The burst notice also quotes the daily allowance, so it is matched first.
+            if ["per second", "per minute", "call frequency"]
+                .iter()
+                .any(|marker| text.contains(marker))
+            {
+                return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::AlphaVantage));
+            }
+            if text.contains("per day") {
+                return Err(FinanceError::not_entitled(format!(
+                    "daily request quota exhausted: {}",
+                    redact_key(text, api_key)
+                ))
+                .with_provider(Provider::AlphaVantage));
+            }
+        }
+        if let Some(info) = info {
+            if info.contains("rate limit") {
                 return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
                     .with_provider(Provider::AlphaVantage));
             }
             let info = redact_key(info, api_key);
+            if info.contains("premium endpoint") {
+                return Err(FinanceError::not_entitled(info).with_provider(Provider::AlphaVantage));
+            }
             if is_auth_error(&info.to_ascii_lowercase()) {
                 return Err(
                     FinanceError::authentication_failed(info).with_provider(Provider::AlphaVantage)
@@ -254,6 +276,68 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, FinanceError::RateLimited { .. }));
         assert!(err.is_retriable());
+    }
+
+    async fn error_for(body: &str) -> FinanceError {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await;
+        client("test-key", &server.url())
+            .get("GLOBAL_QUOTE", &[("symbol", "IBM")])
+            .await
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn the_daily_quota_is_not_retried() {
+        let err = error_for(
+            r#"{"Information": "We have detected your API key as test-key and our standard API rate limit is 25 requests per day. Please subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly remove all daily rate limits."}"#,
+        )
+        .await;
+        assert!(matches!(err, FinanceError::NotEntitled { .. }), "{err}");
+        assert!(!err.is_retriable());
+        assert!(format!("{err}").contains("daily request quota"));
+        assert!(!format!("{err}").contains("test-key"));
+    }
+
+    #[tokio::test]
+    async fn a_burst_notice_is_rate_limited() {
+        let err = error_for(
+            r#"{"Information": "Please query the demo URLs at no more than 2 requests per second."}"#,
+        )
+        .await;
+        assert!(matches!(err, FinanceError::RateLimited { .. }), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_premium_endpoint_is_not_entitled() {
+        let information = error_for(
+            r#"{"Information": "Thank you for using Alpha Vantage! This is a premium endpoint. You may subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly unlock all premium endpoints"}"#,
+        )
+        .await;
+        assert!(
+            matches!(information, FinanceError::NotEntitled { .. }),
+            "{information}"
+        );
+
+        let sample = error_for(
+            r#"{
+                "endpoint": "Realtime Options",
+                "message": "This is a premium endpoint. ***THE SAMPLE DATA SCHEMA BELOW IS ARTIFICIAL AND FOR ILLUSTRATION PURPOSES ONLY***.",
+                "data": [{"contractID": "XXYYZZ999999C00020000", "symbol": "XXYYZZ", "expiration": "2099-99-99", "strike": "20.00", "type": "call"}]
+            }"#,
+        )
+        .await;
+        assert!(
+            matches!(sample, FinanceError::NotEntitled { .. }),
+            "{sample}"
+        );
     }
 
     #[tokio::test]
