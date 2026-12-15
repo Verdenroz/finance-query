@@ -192,24 +192,36 @@ impl IndicatorError {
 /// Result type for indicator calculations
 pub type Result<T> = std::result::Result<T, IndicatorError>;
 
+// Out of line: inlining the error formatting slows the loops of the indicators it guards.
+#[cold]
+#[inline(never)]
+pub(crate) fn invalid_parameter(param: &str, reason: std::fmt::Arguments<'_>) -> IndicatorError {
+    IndicatorError::InvalidParameter {
+        param: param.to_string(),
+        reason: reason.to_string(),
+    }
+}
+
+#[inline]
 pub(crate) fn ensure_period(param: &str, period: usize) -> Result<()> {
     if period > 0 {
         return Ok(());
     }
-    Err(IndicatorError::InvalidParameter {
-        param: param.to_string(),
-        reason: "must be greater than 0".to_string(),
-    })
+    Err(invalid_parameter(
+        param,
+        format_args!("must be greater than 0"),
+    ))
 }
 
+#[inline]
 pub(crate) fn ensure_positive(param: &str, value: f64) -> Result<()> {
     if value.is_finite() && value > 0.0 {
         return Ok(());
     }
-    Err(IndicatorError::InvalidParameter {
-        param: param.to_string(),
-        reason: format!("must be finite and greater than 0, got {value}"),
-    })
+    Err(invalid_parameter(
+        param,
+        format_args!("must be finite and greater than 0, got {value}"),
+    ))
 }
 
 /// Result of an indicator calculation

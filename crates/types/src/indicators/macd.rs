@@ -1,6 +1,6 @@
 //! Moving Average Convergence Divergence (MACD) indicator.
 
-use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period, invalid_parameter};
 use serde::{Deserialize, Serialize};
 
 /// MACD calculation result containing the MACD line, signal line, and histogram.
@@ -54,10 +54,10 @@ pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<Mac
     ensure_period("signal", signal)?;
 
     if fast >= slow {
-        return Err(IndicatorError::InvalidParameter {
-            param: "fast".to_string(),
-            reason: format!("must be less than slow ({slow}), got {fast}"),
-        });
+        return Err(invalid_parameter(
+            "fast",
+            format_args!("must be less than slow ({slow}), got {fast}"),
+        ));
     }
 
     let min_data_points = slow + signal;

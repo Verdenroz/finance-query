@@ -1,6 +1,6 @@
 //! Hull Moving Average (HMA) indicator.
 
-use super::{IndicatorError, Result, wma::wma_raw};
+use super::{IndicatorError, Result, invalid_parameter, wma::wma_raw};
 
 /// Calculate Hull Moving Average (HMA).
 ///
@@ -26,10 +26,10 @@ use super::{IndicatorError, Result, wma::wma_raw};
 /// ```
 pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     if period < 2 {
-        return Err(IndicatorError::InvalidParameter {
-            param: "period".to_string(),
-            reason: format!("must be at least 2, got {period}"),
-        });
+        return Err(invalid_parameter(
+            "period",
+            format_args!("must be at least 2, got {period}"),
+        ));
     }
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {

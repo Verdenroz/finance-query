@@ -1,6 +1,6 @@
 //! Parabolic SAR indicator.
 
-use super::{IndicatorError, Result, ensure_positive};
+use super::{IndicatorError, Result, ensure_positive, invalid_parameter};
 
 /// Calculate Parabolic SAR.
 ///
@@ -34,10 +34,10 @@ pub fn parabolic_sar(
     ensure_positive("step", step)?;
     ensure_positive("max", max)?;
     if max < step {
-        return Err(IndicatorError::InvalidParameter {
-            param: "max".to_string(),
-            reason: format!("must be at least step ({step}), got {max}"),
-        });
+        return Err(invalid_parameter(
+            "max",
+            format_args!("must be at least step ({step}), got {max}"),
+        ));
     }
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
