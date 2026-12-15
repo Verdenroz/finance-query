@@ -1,6 +1,7 @@
 //! Stock aggregate bar endpoints: OHLCV bars, daily summary, previous close.
 
-use chrono::Datelike;
+use chrono::{Datelike, Days, Months, NaiveDate};
+use chrono_tz::America::New_York;
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -84,26 +85,36 @@ fn interval_to_massive(interval: Interval) -> Result<(u32, Timespan)> {
     })
 }
 
-/// Helper: convert TimeRange to (from, to) date strings.
-fn range_to_dates(range: TimeRange) -> (String, String) {
-    let now = chrono::Utc::now();
+/// First trading day in Massive's stock aggregate history.
+const FIRST_AGGREGATE_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2003, 9, 10) {
+    Some(date) => date,
+    None => panic!("invalid first aggregate date"),
+};
+
+/// Today's date on the US exchanges.
+fn exchange_today() -> NaiveDate {
+    chrono::Utc::now().with_timezone(&New_York).date_naive()
+}
+
+/// The `(from, to)` dates spanning `range` and ending on `today`.
+fn range_to_dates(range: TimeRange, today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    let months = |n| today.checked_sub_months(Months::new(n));
     let from = match range {
-        TimeRange::OneDay => now - chrono::Duration::days(1),
-        TimeRange::FiveDays => now - chrono::Duration::days(5),
-        TimeRange::OneMonth => now - chrono::Duration::days(30),
-        TimeRange::ThreeMonths => now - chrono::Duration::days(90),
-        TimeRange::SixMonths => now - chrono::Duration::days(180),
-        TimeRange::OneYear | TimeRange::TwoYears => now - chrono::Duration::days(365),
-        TimeRange::YearToDate => chrono::Utc::now()
-            .with_day(1)
-            .and_then(|d| d.with_month(1))
-            .unwrap_or(now - chrono::Duration::days(365)),
-        TimeRange::FiveYears | TimeRange::TenYears => now - chrono::Duration::days(1825),
-        _ => chrono::DateTime::from_timestamp(0, 0).unwrap_or(now),
+        TimeRange::OneDay => today.checked_sub_days(Days::new(1)),
+        TimeRange::FiveDays => today.checked_sub_days(Days::new(5)),
+        TimeRange::OneMonth => months(1),
+        TimeRange::ThreeMonths => months(3),
+        TimeRange::SixMonths => months(6),
+        TimeRange::OneYear => months(12),
+        TimeRange::TwoYears => months(24),
+        TimeRange::FiveYears => months(60),
+        TimeRange::TenYears => months(120),
+        TimeRange::YearToDate => today.with_ordinal(1),
+        _ => None,
     };
     (
-        from.format("%Y-%m-%d").to_string(),
-        now.format("%Y-%m-%d").to_string(),
+        from.map_or(FIRST_AGGREGATE_DATE, |from| from.max(FIRST_AGGREGATE_DATE)),
+        today,
     )
 }
 
@@ -174,9 +185,17 @@ pub async fn fetch_chart_response(
     interval: Interval,
     range: TimeRange,
 ) -> Result<Chart> {
-    let (from, to) = range_to_dates(range);
+    let (from, to) = range_to_dates(range, exchange_today());
     let (mult, timespan) = interval_to_massive(interval)?;
-    let aggs = stock_aggregates(symbol, mult, timespan, &from, &to, None).await?;
+    let aggs = stock_aggregates(
+        symbol,
+        mult,
+        timespan,
+        &from.to_string(),
+        &to.to_string(),
+        None,
+    )
+    .await?;
     let candles = aggs_to_candles(aggs);
     Ok(init!(Chart {
         symbol: symbol.to_string(),
@@ -249,6 +268,40 @@ mod tests {
         assert_eq!(
             interval_to_massive(Interval::FiveDays).unwrap(),
             (5, Timespan::Day)
+        );
+    }
+
+    #[test]
+    fn range_to_dates_spans_each_range_in_calendar_terms() {
+        let today = NaiveDate::from_ymd_opt(2024, 3, 31).unwrap();
+        let cases = [
+            (TimeRange::OneDay, "2024-03-30"),
+            (TimeRange::FiveDays, "2024-03-26"),
+            (TimeRange::OneMonth, "2024-02-29"),
+            (TimeRange::ThreeMonths, "2023-12-31"),
+            (TimeRange::SixMonths, "2023-09-30"),
+            (TimeRange::OneYear, "2023-03-31"),
+            (TimeRange::TwoYears, "2022-03-31"),
+            (TimeRange::FiveYears, "2019-03-31"),
+            (TimeRange::TenYears, "2014-03-31"),
+            (TimeRange::YearToDate, "2024-01-01"),
+            (TimeRange::Max, "2003-09-10"),
+        ];
+        for (range, from) in cases {
+            assert_eq!(
+                range_to_dates(range, today),
+                (from.parse().unwrap(), today),
+                "{range:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn range_to_dates_starts_no_earlier_than_the_first_aggregate() {
+        let today = NaiveDate::from_ymd_opt(2010, 1, 4).unwrap();
+        assert_eq!(
+            range_to_dates(TimeRange::TenYears, today).0,
+            FIRST_AGGREGATE_DATE
         );
     }
 
