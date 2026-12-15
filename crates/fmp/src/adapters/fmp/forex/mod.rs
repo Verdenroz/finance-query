@@ -6,7 +6,8 @@ use finance_query_base::init;
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::FmpQuoteDTO;
 
-/// Convert FMP quote DTOs into a canonical ForexQuote.
+/// Convert FMP quote DTOs into a canonical ForexQuote. FMP's quote carries
+/// no bid or ask, so both stay `None`.
 fn forex_quote_to_canonical(
     pair: &str,
     from: &str,
@@ -14,16 +15,15 @@ fn forex_quote_to_canonical(
     quotes: &[FmpQuoteDTO],
 ) -> finance_query_base::models::forex::ForexQuote {
     let q = quotes.first();
-    let price = q.and_then(|q| q.price);
     init!(finance_query_base::models::forex::ForexQuote {
         symbol: pair.to_string(),
         base_currency: Some(from.to_uppercase()),
         quote_currency: Some(to.to_uppercase()),
-        bid: price,
+        bid: None,
         ask: None,
-        price,
-        change: None,
-        change_percent: None,
+        price: q.and_then(|q| q.price),
+        change: q.and_then(|q| q.change),
+        change_percent: q.and_then(|q| q.changes_percentage),
         timestamp: q.and_then(|q| q.timestamp),
     })
 }
@@ -65,7 +65,21 @@ mod tests {
             .with_body(
                 serde_json::json!([{
                     "symbol": "EURUSD",
+                    "name": "EUR/USD",
                     "price": 1.1050,
+                    "changePercentage": 0.2268,
+                    "change": 0.0025,
+                    "volume": 0,
+                    "dayLow": 1.1012,
+                    "dayHigh": 1.1061,
+                    "yearHigh": 1.1276,
+                    "yearLow": 1.0448,
+                    "marketCap": 0,
+                    "priceAvg50": 1.0921,
+                    "priceAvg200": 1.0842,
+                    "exchange": "FOREX",
+                    "open": 1.1025,
+                    "previousClose": 1.1025,
                     "timestamp": 1705363200
                 }])
                 .to_string(),
@@ -81,12 +95,10 @@ mod tests {
         assert_eq!(quote.base_currency.as_deref(), Some("EUR"));
         assert_eq!(quote.quote_currency.as_deref(), Some("USD"));
         assert_eq!(quote.price, Some(1.1050));
-        assert_eq!(
-            quote.bid,
-            Some(1.1050),
-            "bid mirrors price (FMP has no bid/ask)"
-        );
-        assert!(quote.ask.is_none());
+        assert_eq!(quote.bid, None);
+        assert_eq!(quote.ask, None);
+        assert_eq!(quote.change, Some(0.0025));
+        assert_eq!(quote.change_percent, Some(0.2268));
         assert_eq!(quote.timestamp, Some(1705363200));
     }
 
