@@ -47,6 +47,7 @@ GDELT has no ticker vocabulary of its own, so `Ticker::news()` searches GDELT fo
 | `source` | Publishing domain (e.g. `"reuters.com"`), `None` when GDELT omits it |
 | `image` | `socialimage`, `None` when GDELT has no thumbnail for the article |
 | `published_at` | `seendate`, GDELT's own first-indexed timestamp, as epoch seconds (UTC); `None` when it is missing or unparseable |
+| `provider_id` | Always `Provider::Gdelt` |
 <!-- /soothfast:bind -->
 
 For older or thinly indexed sources GDELT sometimes omits a field entirely. An article without a title is skipped; any other missing field becomes `None`.

@@ -155,7 +155,8 @@ The `EdgarSubmissions` response contains:
 
 - Company info: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
 - Filings: `filings.recent`, one `EdgarFiling` per recent filing with its form type, dates, accession number and primary document
-- History: references to additional filing history files for older filings
+- Insider flags: `insider_transaction_for_owner_exists` and `insider_transaction_for_issuer_exists` as `Option<bool>`
+- History: `filings.files`, references to additional filing history files for older filings, each with its `filing_from` and `filing_to` dates
 
 <!-- /soothfast:bind -->
 
