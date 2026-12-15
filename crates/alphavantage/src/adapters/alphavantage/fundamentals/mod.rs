@@ -357,7 +357,13 @@ pub async fn listing_status(status: Option<&str>) -> Result<Vec<ListingEntryDTO>
         Some(s) => vec![("state", s)],
         None => vec![],
     };
-    let csv = client.get_csv("LISTING_STATUS", &params).await?;
+    let csv = client
+        .get_csv(
+            "LISTING_STATUS",
+            &params,
+            "symbol,name,exchange,assetType,ipoDate,delistingDate,status",
+        )
+        .await?;
 
     Ok(csv_rows(&csv)
         .map(|cols| ListingEntryDTO {
@@ -376,7 +382,11 @@ pub async fn listing_status(status: Option<&str>) -> Result<Vec<ListingEntryDTO>
 pub async fn earnings_calendar(horizon: EarningsHorizon) -> Result<Vec<EarningsCalendarEntryDTO>> {
     let client = build_client()?;
     let csv = client
-        .get_csv("EARNINGS_CALENDAR", &[("horizon", horizon.as_param())])
+        .get_csv(
+            "EARNINGS_CALENDAR",
+            &[("horizon", horizon.as_param())],
+            "symbol,name,reportDate,fiscalDateEnding,estimate,currency",
+        )
         .await?;
     Ok(parse_earnings_calendar(&csv))
 }
@@ -397,7 +407,13 @@ fn parse_earnings_calendar(csv: &str) -> Vec<EarningsCalendarEntryDTO> {
 /// Fetch upcoming IPO calendar.
 pub async fn ipo_calendar() -> Result<Vec<IpoCalendarEntryDTO>> {
     let client = build_client()?;
-    let csv = client.get_csv("IPO_CALENDAR", &[]).await?;
+    let csv = client
+        .get_csv(
+            "IPO_CALENDAR",
+            &[],
+            "symbol,name,ipoDate,priceRangeLow,priceRangeHigh,currency,exchange",
+        )
+        .await?;
     Ok(parse_ipo_calendar(&csv))
 }
 
