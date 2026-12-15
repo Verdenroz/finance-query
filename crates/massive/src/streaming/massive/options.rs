@@ -143,7 +143,34 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
 /// publishes the contract's most recent trade (and vice versa).
 #[derive(Default)]
 pub(crate) struct ContractMerger {
-    contracts: HashMap<String, OptionContractUpdate>,
+    contracts: HashMap<String, Contract>,
+}
+
+struct Contract {
+    update: OptionContractUpdate,
+    quote: Origin,
+    trade: Origin,
+}
+
+/// Where a contract's quote or trade fields last came from.
+#[derive(Clone, Copy, Default)]
+enum Origin {
+    #[default]
+    Snapshot,
+    Live(Option<i64>),
+}
+
+impl Origin {
+    /// A snapshot replaces snapshot values, and live values only when it is
+    /// provably newer.
+    fn yields_to(self, snapshot_ms: Option<i64>) -> bool {
+        match self {
+            Origin::Snapshot => true,
+            Origin::Live(live) => {
+                matches!((live, snapshot_ms), (Some(live), Some(snapshot)) if snapshot > live)
+            }
+        }
+    }
 }
 
 impl SessionHandler<OptionContractUpdate> for ContractMerger {
@@ -179,11 +206,15 @@ impl SessionHandler<OptionContractUpdate> for SharedMerger {
 }
 
 impl ContractMerger {
-    fn entry(&mut self, symbol: &str) -> Option<&mut OptionContractUpdate> {
+    fn entry(&mut self, symbol: &str) -> Option<&mut Contract> {
         if !self.contracts.contains_key(symbol) {
             let parts = parse_contract_symbol(symbol)?;
-            self.contracts
-                .insert(symbol.to_string(), new_contract(symbol, &parts));
+            let contract = Contract {
+                update: new_contract(symbol, &parts),
+                quote: Origin::Snapshot,
+                trade: Origin::Snapshot,
+            };
+            self.contracts.insert(symbol.to_string(), contract);
         }
         self.contracts.get_mut(symbol)
     }
@@ -192,7 +223,12 @@ impl ContractMerger {
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<OptionContractUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
-                let contract = self.entry(trade.symbol()?)?;
+                let Contract {
+                    update: contract,
+                    trade: origin,
+                    ..
+                } = self.entry(trade.symbol()?)?;
+                *origin = Origin::Live(trade.t);
                 contract.last_price = trade.p.or(contract.last_price);
                 contract.last_size = trade.s.or(contract.last_size);
                 if let Some(t) = trade.t {
@@ -201,7 +237,12 @@ impl ContractMerger {
                 Some(contract.clone())
             }
             MassiveMessage::Quote(quote) => {
-                let contract = self.entry(quote.symbol()?)?;
+                let Contract {
+                    update: contract,
+                    quote: origin,
+                    ..
+                } = self.entry(quote.symbol()?)?;
+                *origin = Origin::Live(quote.t);
                 contract.bid = quote.bp.or(contract.bid);
                 contract.ask = quote.ap.or(contract.ask);
                 contract.bid_size = quote.bs.or(contract.bid_size);
@@ -215,26 +256,38 @@ impl ContractMerger {
         }
     }
 
-    /// Fold a REST chain snapshot into the contract. The snapshot supplies
-    /// what the live feed lacks and never overwrites a live quote or trade.
+    /// Fold a REST chain snapshot into the contract. The snapshot's quote and
+    /// trade replace earlier snapshot values but never a newer live event.
     pub(crate) fn merge_snapshot(
         &mut self,
         snapshot: &OptionsSnapshotDTO,
     ) -> Option<OptionContractUpdate> {
         let update = snapshot_to_update(snapshot)?;
-        let contract = self.entry(&update.symbol)?;
+        let quote_ms = nanos_to_ms(snapshot.last_quote.as_ref().and_then(|q| q.last_updated));
+        let trade_ms = nanos_to_ms(snapshot.last_trade.as_ref().and_then(|t| t.sip_timestamp));
+        let Contract {
+            update: contract,
+            quote,
+            trade,
+        } = self.entry(&update.symbol)?;
+        if quote.yields_to(quote_ms) {
+            *quote = Origin::Snapshot;
+            contract.bid = update.bid.or(contract.bid);
+            contract.bid_size = update.bid_size.or(contract.bid_size);
+            contract.ask = update.ask.or(contract.ask);
+            contract.ask_size = update.ask_size.or(contract.ask_size);
+        }
+        if trade.yields_to(trade_ms) {
+            *trade = Origin::Snapshot;
+            contract.last_price = update.last_price.or(contract.last_price);
+            contract.last_size = update.last_size.or(contract.last_size);
+        }
         contract.strike = update.strike.or(contract.strike);
-        contract.bid = contract.bid.or(update.bid);
-        contract.bid_size = contract.bid_size.or(update.bid_size);
-        contract.ask = contract.ask.or(update.ask);
-        contract.ask_size = contract.ask_size.or(update.ask_size);
-        contract.last_price = contract.last_price.or(update.last_price);
-        contract.last_size = contract.last_size.or(update.last_size);
         contract.volume = update.volume.or(contract.volume);
         contract.open_interest = update.open_interest.or(contract.open_interest);
         contract.implied_volatility = update.implied_volatility.or(contract.implied_volatility);
         contract.greeks = update.greeks.or(contract.greeks.take());
-        contract.timestamp_ms = contract.timestamp_ms.or(update.timestamp_ms);
+        contract.timestamp_ms = contract.timestamp_ms.max(update.timestamp_ms);
         Some(contract.clone())
     }
 }
@@ -331,6 +384,10 @@ async fn refresh_snapshots(
     }
 }
 
+fn nanos_to_ms(nanos: Option<i64>) -> Option<i64> {
+    nanos.map(|nanos| nanos / 1_000_000)
+}
+
 /// Map a REST chain snapshot entry onto the live update shape.
 pub(crate) fn snapshot_to_update(
     snapshot: &crate::adapters::massive::options::snapshots::OptionsSnapshotDTO,
@@ -366,10 +423,11 @@ pub(crate) fn snapshot_to_update(
         open_interest: snapshot.open_interest.map(|oi| oi as f64),
         implied_volatility: snapshot.implied_volatility,
         greeks: greeks.filter(|g| !g.is_empty()),
-        timestamp_ms: quote
-            .and_then(|q| q.last_updated)
-            .or_else(|| trade.and_then(|t| t.sip_timestamp))
-            .map(|nanos| nanos / 1_000_000),
+        timestamp_ms: nanos_to_ms(
+            quote
+                .and_then(|q| q.last_updated)
+                .or_else(|| trade.and_then(|t| t.sip_timestamp)),
+        ),
     }))
 }
 
@@ -551,7 +609,7 @@ mod tests {
         let merger = SharedMerger::default();
         let mut handler = Arc::clone(&merger);
         handler.on_event(event(
-            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"ap":3.4,"t":2}]"#,
+            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"ap":3.4,"t":1705363260000}]"#,
         ));
 
         let updates = refresh_updates(&merger, &["O:AAPL250117C00150000".to_string()], &chain());
@@ -559,11 +617,38 @@ mod tests {
         assert_eq!(updates[0].symbol, "O:AAPL250117C00150000");
         assert_eq!(updates[0].bid, Some(3.2));
         assert_eq!(updates[0].ask, Some(3.4));
-        assert_eq!(updates[0].timestamp_ms, Some(2));
+        assert_eq!(updates[0].timestamp_ms, Some(1_705_363_260_000));
         assert_eq!(updates[0].greeks.as_ref().unwrap().delta, Some(0.55));
 
         let whole_chain = refresh_updates(&merger, &["aapl".to_string()], &chain());
         assert_eq!(whole_chain.len(), 2);
+    }
+
+    fn quoted(bid: f64, nanos: i64) -> Vec<OptionsSnapshotDTO> {
+        serde_json::from_value(serde_json::json!([{
+            "details": {"ticker": "O:AAPL250117C00150000"},
+            "last_quote": {"bid": bid, "last_updated": nanos}
+        }]))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_newer_refresh_replaces_snapshot_quotes_but_not_newer_live_ones() {
+        let merger = SharedMerger::default();
+        let subscribed = ["O:AAPL250117C00150000".to_string()];
+        let refresh = |bid: f64, nanos: i64| {
+            refresh_updates(&merger, &subscribed, &quoted(bid, nanos))[0].bid
+        };
+
+        assert_eq!(refresh(3.0, 1_000_000_000), Some(3.0));
+        assert_eq!(refresh(2.5, 2_000_000_000), Some(2.5));
+
+        let mut handler = Arc::clone(&merger);
+        handler.on_event(event(
+            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":2.7,"t":3000}]"#,
+        ));
+        assert_eq!(refresh(2.6, 2_500_000_000), Some(2.7));
+        assert_eq!(refresh(2.8, 4_000_000_000), Some(2.8));
     }
 
     #[test]
