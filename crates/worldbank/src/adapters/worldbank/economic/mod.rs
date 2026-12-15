@@ -24,6 +24,18 @@ pub(crate) fn split_series_id(series_id: &str) -> (String, String) {
     }
 }
 
+/// Reject `all` and `;`-joined country lists: the API answers them with every
+/// country's rows in one list, which one [`EconomicSeries`] cannot represent.
+pub(crate) fn check_single_country(country: &str) -> Result<()> {
+    if country == "ALL" || country.contains(';') {
+        return Err(FinanceError::invalid_parameter(
+            "series_id",
+            format!("'{country}' names several countries; request one country or aggregate"),
+        ));
+    }
+    Ok(())
+}
+
 /// Normalise a World Bank period label to the start date of that period,
 /// which is what [`MacroObservation::date`] documents.
 ///
@@ -123,6 +135,7 @@ pub(crate) fn to_canonical(
 /// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let (country, indicator) = split_series_id(series_id);
+    check_single_country(&country)?;
     let raw = super::client()?.indicator(&country, &indicator).await?;
     to_canonical(series_id, raw)
 }
