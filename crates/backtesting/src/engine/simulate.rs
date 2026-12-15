@@ -720,6 +720,7 @@ impl BacktestEngine {
 ///
 /// A position opened at `ex_bar`'s open or later is not entitled, and one
 /// closed at that open still is. Reinvested income buys at `ex_bar`'s open.
+#[inline]
 pub(crate) fn credit_dividends(
     position: &mut Option<Position>,
     ex_bar: &Candle,
