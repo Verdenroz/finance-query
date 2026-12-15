@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `office` field says which chamber it came from, `"House"` or `"Senate"`. If the Senate source fails (a network error, or Akamai bot protection blocking the request; see the Senate PTR page for why that happens), the merge drops those rows and returns House-only results, and the call still succeeds. The call returns an error only when both sources fail (or when the single compiled source fails, if just one is enabled).
+Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `office` field says which chamber it came from, `"House"` or `"Senate"`. If either source fails (a network error, or Akamai bot protection blocking the Senate request; see the Senate PTR page for why that happens), the merge drops that source's rows and returns the other's, even when the other had none, and the call still succeeds. The call returns an error only when both sources fail (or when the single compiled source fails, if just one is enabled).
 
 <!-- soothfast:bind finance_query::CongressionalTrade -->
 

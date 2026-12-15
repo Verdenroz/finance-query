@@ -44,7 +44,7 @@ There is no per-symbol or per-filing-type query endpoint on `disclosures-clerk.h
 
 1. Downloading the current year's bulk index archive (`{year}FD.zip`), a tab-delimited list of every filing that year, and filtering to Periodic Transaction Reports (`FilingType == "P"`).
 2. Sorting by filing date (newest first) and taking the most recent 120 filings, topping up with the prior year's archive if the current year hasn't accumulated that many yet (early January).
-3. Fetching each filing's PDF, extracting its text, and keeping only the transaction rows whose ticker matches the requested symbol.
+3. Fetching each filing's PDF, extracting its text, and keeping only the transaction rows whose ticker matches the requested symbol. A PDF that fails to download is skipped; the lookup returns an error only when every PDF fails.
 
 !!! warning "Bounded recency window, not a full historical search"
     Only the most recent 120 PTR filings across all members of the House are scanned per request, which bounds the cost of a lookup. A symbol traded only in an older filing won't appear.
@@ -67,7 +67,7 @@ Extracting the transaction lines from one encrypted filing PDF takes under 13 mi
 | `first_name` / `last_name` | From the yearly filing index |
 | `office` | Always `"House"` for this adapter |
 | `district` | State plus district (e.g. `"AL-04"`), from the filing index |
-| `trade_type` | `Purchase`, `Sale`, or `Exchange`, decoded from the PTR's `P`/`S`/`E` code |
+| `trade_type` | `Purchase`, `Sale`, `SalePartial`, or `Exchange`, decoded from the PTR's `P`/`S`/`S (partial)`/`E` code |
 | `amount` | Reported range as filed (e.g. `"$1,001 - $15,000"`), unparsed |
 | `amount_low` / `amount_high` | Dollar bounds parsed from `amount`; `amount_high` is `None` for an `"Over ..."` range |
 | `transaction_date` / `disclosure_date` | `NaiveDate` |
