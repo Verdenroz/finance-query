@@ -17,9 +17,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(price) = stream.next().await {
         let price = price?;
+        let Some(last) = price.price else { continue };
         match price.change_percent {
-            Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
-            None => println!("{}: ${:.2}", price.symbol, price.price),
+            Some(change) => println!("{}: ${last:.2} ({change:+.2}%)", price.symbol),
+            None => println!("{}: ${last:.2}", price.symbol),
         }
     }
     Ok(())
@@ -108,7 +109,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(async move {
         while let Some(price) = stream2.next().await {
             match price {
-                Ok(price) => println!("Consumer 2: {} ${:.2}", price.symbol, price.price),
+                Ok(price) => println!("Consumer 2: {} {:?}", price.symbol, price.price),
                 Err(e) => eprintln!("Consumer 2 stopped: {e}"),
             }
         }
@@ -116,7 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(price) = stream1.next().await {
         let price = price?;
-        println!("Consumer 1: {} ${:.2}", price.symbol, price.price);
+        println!("Consumer 1: {} {:?}", price.symbol, price.price);
     }
     Ok(())
 }
@@ -131,7 +132,7 @@ Each update yielded by the stream contains:
 | Field | Type | Description |
 |-------|------|-------------|
 | `symbol` | `String` | Ticker symbol (e.g., `"AAPL"`) |
-| `price` | `f64` | Current price |
+| `price` | `Option<f64>` | Last traded price, `None` on a tick that carries no price |
 | `change` | `Option<f64>` | Price change from previous close |
 | `change_percent` | `Option<f64>` | Percent change from previous close |
 | `day_high` | `Option<f64>` | Day's high price |
@@ -148,7 +149,7 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any trade, aggregate or two-sided quote for the symbol. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
 
 ## Filtering updates
 
@@ -163,8 +164,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(price) = stream.next().await {
         let price = price?;
         // Only process regular market updates
-        if price.market_hours == Some(MarketHoursType::RegularMarket) {
-            println!("{}: ${:.2}", price.symbol, price.price);
+        if price.market_hours == Some(MarketHoursType::RegularMarket)
+            && let Some(last) = price.price
+        {
+            println!("{}: ${last:.2}", price.symbol);
         }
     }
     Ok(())
@@ -297,13 +300,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(alert) = alerts.next().await {
         let alert = alert?;
-        println!("{} at {}", alert.update.symbol, alert.update.price);
+        println!("{} at {:?}", alert.update.symbol, alert.update.price);
     }
     Ok(())
 }
 ```
 
-The conditions are `CrossesAbove`, `CrossesBelow`, `PriceAbove`, `PriceBelow`, `PercentChangeAbove`, `PercentChangeBelow` and `VolumeAbove`. The crossing conditions compare against the last price seen for the symbol, so they never fire on a symbol's first tick.
+The conditions are `CrossesAbove`, `CrossesBelow`, `PriceAbove`, `PriceBelow`, `PercentChangeAbove`, `PercentChangeBelow` and `VolumeAbove`. The crossing conditions compare against the last price seen for the symbol, so they never fire on a symbol's first tick. A price condition skips a tick whose `price` is `None`, and that tick does not count as the last price.
 
 If you already own a stream, `AlertEvaluator` applies the same rules to one tick at a time:
 
