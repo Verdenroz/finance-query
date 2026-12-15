@@ -2,6 +2,7 @@
 
 use finance_query_base::error::Result;
 use finance_query_base::init;
+use finance_query_base::providers::{Operation, Provider};
 
 use crate::adapters::fmp::models::{
     FmpQuoteDTO, HistoricalPriceDTO, HistoricalPriceResponseDTO, IntradayPriceDTO,
@@ -147,13 +148,26 @@ pub(crate) fn intraday_to_candles(
     candles
 }
 
+/// Daily candles for a window FMP returned whole; a full page of rows means
+/// FMP cut the window short, which is `NotSupported` for `operation`.
+pub(crate) fn daily_chart_candles(
+    rows: Vec<HistoricalPriceDTO>,
+    operation: Operation,
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
+    if rows.len() >= super::bars::DAILY_ROW_CAP {
+        return Err(operation.not_supported(Provider::Fmp));
+    }
+    Ok(historical_to_candles(rows))
+}
+
 /// Fetch canonical chart candles from daily historical price data.
 pub async fn fetch_daily_chart_candles(
     symbol: &str,
     params: Option<HistoricalPriceParams>,
+    operation: Operation,
 ) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let resp = historical_price_daily(symbol, params).await?;
-    Ok(historical_to_candles(resp.historical))
+    daily_chart_candles(resp.historical, operation)
 }
 
 /// Fetch canonical chart candles from intraday price data.
@@ -500,6 +514,26 @@ mod tests {
             "intraday candles must be ascending"
         );
         assert_eq!(candles[0].close, 1.0);
+    }
+
+    #[test]
+    fn truncated_daily_history_is_not_supported() {
+        let row = |date: &str| -> HistoricalPriceDTO {
+            serde_json::from_value(serde_json::json!({
+                "date": date, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0
+            }))
+            .unwrap()
+        };
+        let full = vec![row("2024-01-02"); super::super::bars::DAILY_ROW_CAP];
+        assert!(matches!(
+            daily_chart_candles(full, Operation::Chart),
+            Err(finance_query_base::error::FinanceError::NotSupported { .. })
+        ));
+        let short = vec![row("2024-01-02"), row("2024-01-03")];
+        assert_eq!(
+            daily_chart_candles(short, Operation::Chart).unwrap().len(),
+            2
+        );
     }
 
     #[test]

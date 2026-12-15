@@ -273,7 +273,11 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
 
     m.check(
         "fetch_daily_chart_candles",
-        quote::prices::fetch_daily_chart_candles("AAPL", Some(history.clone())),
+        quote::prices::fetch_daily_chart_candles(
+            "AAPL",
+            Some(history.clone()),
+            finance_query_base::providers::Operation::Chart,
+        ),
         |candles| {
             non_empty(candles, "daily candles")?;
             let c = &candles[0];

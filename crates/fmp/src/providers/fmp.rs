@@ -1,12 +1,17 @@
 //! Financial Modeling Prep (FMP) provider implementation.
 
-use finance_query_base::error::Result;
+use chrono::{Datelike, NaiveDate};
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::providers::{
     CalendarProvider, ChartProvider, CommoditiesProvider, CorporateProvider, CryptoProvider,
     DiscoveryProvider, FilingsProvider, ForexProvider, FundamentalsProvider, IndicesProvider,
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_base::support::common::dates::epoch_day_of;
+use finance_query_base::{Interval, TimeRange};
+
+use crate::adapters::fmp::quote::bars::MINUTE_WINDOW_DAYS;
 
 #[doc(hidden)]
 pub struct FmpProvider;
@@ -52,11 +57,11 @@ impl ChartProvider for FmpProvider {
     async fn fetch_chart(
         &self,
         symbol: &str,
-        interval: finance_query_base::Interval,
-        range: finance_query_base::TimeRange,
+        interval: Interval,
+        range: TimeRange,
     ) -> Result<finance_query_base::models::chart::Chart> {
         let (from, to) = range_dates(range);
-        let candles = fetch_candles(symbol, interval, from, to).await?;
+        let candles = fetch_candles(symbol, interval, from, to, Operation::Chart).await?;
 
         Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -71,13 +76,17 @@ impl ChartProvider for FmpProvider {
     async fn fetch_chart_range(
         &self,
         symbol: &str,
-        interval: finance_query_base::Interval,
+        interval: Interval,
         start: i64,
         end: i64,
     ) -> Result<finance_query_base::models::chart::Chart> {
-        let from = timestamp_to_date_str(start);
-        let to = timestamp_to_date_str(end);
-        let candles = fetch_candles(symbol, interval, from, to).await?;
+        let day = |ts: i64, name: &str| {
+            epoch_day_of(ts).ok_or_else(|| {
+                FinanceError::invalid_parameter(name, format!("{ts} is out of range"))
+            })
+        };
+        let (from, to) = (day(start, "start")?, day(end, "end")?);
+        let candles = fetch_candles(symbol, interval, from, to, Operation::ChartRange).await?;
 
         Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -531,110 +540,146 @@ impl ProviderAdapter for FmpProvider {
     }
 }
 
-/// Fetch daily or intraday candles for `[from, to]`, picking the endpoint by
-/// interval granularity.
+/// Fetch daily or intraday candles for `[from, to]`.
+///
+/// Intervals FMP does not serve natively, and windows it would return only
+/// part of, are `NotSupported` so dispatch falls through to the next provider.
 async fn fetch_candles(
     symbol: &str,
-    interval: finance_query_base::Interval,
-    from: String,
-    to: String,
+    interval: Interval,
+    from: NaiveDate,
+    to: NaiveDate,
+    operation: Operation,
 ) -> Result<Vec<finance_query_base::models::chart::Candle>> {
+    let unsupported = || operation.not_supported(Provider::Fmp);
     let params = crate::adapters::fmp::quote::HistoricalPriceParams {
-        from: Some(from),
-        to: Some(to),
+        from: Some(from.to_string()),
+        to: Some(to.to_string()),
     };
-    match interval {
-        finance_query_base::Interval::OneDay
-        | finance_query_base::Interval::OneWeek
-        | finance_query_base::Interval::OneMonth
-        | finance_query_base::Interval::ThreeMonths => {
-            crate::adapters::fmp::quote::fetch_daily_chart_candles(symbol, Some(params)).await
-        }
-        _ => {
-            let code = fmp_interval_str(interval)
-                .ok_or_else(|| Operation::Chart.not_supported(Provider::Fmp))?;
-            crate::adapters::fmp::quote::fetch_intraday_chart_candles(symbol, code, Some(params))
-                .await
-        }
+    if interval == Interval::OneDay {
+        return crate::adapters::fmp::quote::fetch_daily_chart_candles(
+            symbol,
+            Some(params),
+            operation,
+        )
+        .await;
     }
+    let code = fmp_interval_str(interval).ok_or_else(unsupported)?;
+    if interval == Interval::OneMinute && (to - from).num_days() >= MINUTE_WINDOW_DAYS {
+        return Err(unsupported());
+    }
+    crate::adapters::fmp::quote::fetch_intraday_chart_candles(symbol, code, Some(params)).await
 }
 
-fn range_dates(range: finance_query_base::TimeRange) -> (String, String) {
-    finance_query_base::providers::range_to_dates(range)
+fn range_dates(range: TimeRange) -> (NaiveDate, NaiveDate) {
+    let to = chrono::Utc::now().date_naive();
+    let days = match range {
+        TimeRange::YearToDate => i64::from(to.ordinal0()),
+        _ => range.approx_duration_secs() / 86_400,
+    };
+    (to - chrono::Duration::days(days), to)
 }
 
-/// Convert a unix timestamp to YYYY-MM-DD date string.
-fn timestamp_to_date_str(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
-}
-
-/// Map finance_query_base::Interval to FMP's intraday interval string. `TwoMinutes`,
-/// `NinetyMinutes`, and `FiveDays` have no FMP equivalent (its
-/// historical-chart endpoint only documents
-/// 1min/5min/15min/30min/1hour/4hour) and return `None`.
-fn fmp_interval_str(interval: finance_query_base::Interval) -> Option<&'static str> {
-    Some(match interval {
-        finance_query_base::Interval::OneMinute => "1min",
-        finance_query_base::Interval::FiveMinutes => "5min",
-        finance_query_base::Interval::FifteenMinutes => "15min",
-        finance_query_base::Interval::ThirtyMinutes => "30min",
-        finance_query_base::Interval::OneHour => "1hour",
-        finance_query_base::Interval::TwoMinutes
-        | finance_query_base::Interval::NinetyMinutes
-        | finance_query_base::Interval::FiveDays => {
-            return None;
-        }
-        _ => "1hour",
-    })
+/// FMP's native intraday intervals; its historical-chart endpoint documents
+/// 1min/5min/15min/30min/1hour/4hour.
+fn fmp_interval_str(interval: Interval) -> Option<&'static str> {
+    match interval {
+        Interval::OneMinute => Some("1min"),
+        Interval::FiveMinutes => Some("5min"),
+        Interval::FifteenMinutes => Some("15min"),
+        Interval::ThirtyMinutes => Some("30min"),
+        Interval::OneHour => Some("1hour"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::Interval;
 
     #[test]
-    fn timestamp_to_date_str_formats_utc_day() {
-        // 2024-01-02T00:00:00Z.
-        assert_eq!(timestamp_to_date_str(1_704_153_600), "2024-01-02");
-        // Within the day still rounds to the same date string.
-        assert_eq!(timestamp_to_date_str(1_704_153_600 + 3_600), "2024-01-02");
-    }
-
-    #[test]
-    fn timestamp_to_date_str_clamps_invalid_to_epoch() {
-        assert_eq!(timestamp_to_date_str(i64::MAX), "1970-01-01");
-    }
-
-    #[test]
-    fn fmp_interval_str_maps_intraday_and_falls_back() {
+    fn fmp_interval_str_maps_native_intraday_intervals_only() {
         assert_eq!(fmp_interval_str(Interval::OneMinute), Some("1min"));
         assert_eq!(fmp_interval_str(Interval::FiveMinutes), Some("5min"));
         assert_eq!(fmp_interval_str(Interval::FifteenMinutes), Some("15min"));
         assert_eq!(fmp_interval_str(Interval::ThirtyMinutes), Some("30min"));
         assert_eq!(fmp_interval_str(Interval::OneHour), Some("1hour"));
-        // Daily/weekly/monthly aren't intraday intervals → documented fallback.
-        assert_eq!(fmp_interval_str(Interval::OneDay), Some("1hour"));
-        assert_eq!(fmp_interval_str(Interval::OneWeek), Some("1hour"));
+        for interval in [
+            Interval::TwoMinutes,
+            Interval::NinetyMinutes,
+            Interval::OneDay,
+            Interval::FiveDays,
+            Interval::OneWeek,
+            Interval::OneMonth,
+            Interval::ThreeMonths,
+        ] {
+            assert_eq!(fmp_interval_str(interval), None, "{interval:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn coarser_than_daily_intervals_are_not_supported() {
+        for interval in [Interval::OneWeek, Interval::OneMonth, Interval::ThreeMonths] {
+            let err = FmpProvider
+                .fetch_chart("AAPL", interval, TimeRange::OneYear)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    FinanceError::NotSupported {
+                        operation: Operation::Chart,
+                        ..
+                    }
+                ),
+                "{interval:?}: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn minute_windows_longer_than_fmp_serves_are_not_supported() {
+        let err = FmpProvider
+            .fetch_chart("AAPL", Interval::OneMinute, TimeRange::FiveDays)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+
+        let err = FmpProvider
+            .fetch_chart_range("AAPL", Interval::OneMinute, 1_704_153_600, 1_704_499_200)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                FinanceError::NotSupported {
+                    operation: Operation::ChartRange,
+                    ..
+                }
+            ),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn out_of_range_chart_bounds_are_invalid() {
+        let err = FmpProvider
+            .fetch_chart_range("AAPL", Interval::OneDay, i64::MAX, i64::MAX)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
     }
 
     #[test]
-    fn fmp_interval_str_has_no_mapping_for_unsupported_granularities() {
-        assert_eq!(fmp_interval_str(Interval::TwoMinutes), None);
-        assert_eq!(fmp_interval_str(Interval::NinetyMinutes), None);
-        assert_eq!(fmp_interval_str(Interval::FiveDays), None);
-    }
+    fn range_dates_span_the_range_ending_today() {
+        let (from, to) = range_dates(TimeRange::OneMonth);
+        assert_eq!(to, chrono::Utc::now().date_naive());
+        assert_eq!((to - from).num_days(), 30);
 
-    #[test]
-    fn range_dates_returns_well_formed_ordered_bounds() {
-        let (from, to) = range_dates(finance_query_base::TimeRange::OneMonth);
-        // YYYY-MM-DD shape.
-        assert_eq!(from.len(), 10);
-        assert_eq!(to.len(), 10);
-        assert_eq!(from.matches('-').count(), 2);
-        // Start precedes end (lexicographic works for ISO dates).
-        assert!(from <= to, "from {from} should be <= to {to}");
+        let (from, _) = range_dates(TimeRange::YearToDate);
+        assert_eq!(from.ordinal(), 1);
     }
 }
