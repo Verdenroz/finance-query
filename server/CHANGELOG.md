@@ -88,6 +88,13 @@ read the renamed fields must update; none are aliased.
   of `/v2/stream` messages when the feed does not send them, and are
   nullable on `GqlPriceUpdate`. A zero `openInterest` is still sent on
   option ticks (#951).
+- On `/v2/stream`, `strikePrice` is `strike`, `vol24hr` is `volume24h`
+  and `volAllCurrencies` is `volumeAllCurrencies`. `marketHours`, `change`,
+  `changePercent`, the day and bid and ask fields, `priceHint`, the volume,
+  supply and market cap fields, `optionType` and `miniOption` are left out
+  when the feed does not send them, where they were `0`, `false` or
+  `CALL`, and are nullable on `GqlPriceUpdate`. Price alerts no longer
+  fire on a tick with no price (#1079).
 - **GraphQL `timestampMs` and `reportDate` are `EpochMillis`**, a 64-bit
   scalar serialized as a JSON number, where they were `Int` (#951).
 - **`fiveYearAvgDividendYield` is a fraction** like `dividendYield`: `0.46`

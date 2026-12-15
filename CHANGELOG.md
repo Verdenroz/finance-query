@@ -735,7 +735,7 @@ while let Some(price) = stream.next().await {
   drop the `.await` (#1041).
 
 - `PriceUpdate` field renames, with the JSON keys on REST and WebSocket
-  following the struct (#924):
+  following the struct (#924, #1079):
 
 | 3.4 | 4.0 |
 |---|---|
@@ -743,8 +743,11 @@ while let Some(price) = stream.next().await {
 | `time` | `timestamp_ms` (`Option<i64>`; JSON `timestampMs`) |
 | `expire_date` | `expiration` (`Option<NaiveDate>`) |
 | `options_type` (field and frame column) | `option_type` |
+| `strike_price`, JSON `strikePrice` | `strike` |
+| `vol_24hr`, JSON `vol24hr` | `volume_24h`, JSON `volume24h` |
+| `vol_all_currencies`, JSON `volAllCurrencies` | `volume_all_currencies`, JSON `volumeAllCurrencies` |
 
-- `PriceUpdate::timestamp_ms`, `expiration`, `strike_price` and
+- `PriceUpdate::timestamp_ms`, `expiration`, `strike` and
   `underlying_symbol` are `Option`. They were `0` or `""` when absent; the
   last three are now left out of the JSON. Volume, size and open interest
   fields are `f64` (were `i64`), `mini_option` is `bool` and serializes as
@@ -755,6 +758,14 @@ while let Some(price) = stream.next().await {
   omitted and the GraphQL fields are nullable. A zero open interest is kept
   as `Some(0.0)` on an option tick and is `None` on any other quote type
   (#951).
+- Every other `PriceUpdate` field a feed can leave out is `Option` as
+  well: `market_hours`, `change`, `change_percent`, `day_volume`,
+  `day_high`, `day_low`, `open_price`, `previous_close`, `last_size`,
+  `bid`, `bid_size`, `ask`, `ask_size`, `price_hint`, `volume_24h`,
+  `volume_all_currencies`, `circulating_supply`, `market_cap`,
+  `option_type` and `mini_option`. They were `0.0`, `false` or `Call` when
+  absent, and the JSON key is now omitted. `OptionType` and
+  `MarketHoursType` no longer implement `Default` (#1079).
 - GraphQL `GqlPriceUpdate.timestampMs` and `GqlResearchReport.reportDate`
   are the new `EpochMillis` scalar, a JSON number of milliseconds since the
   Unix epoch, where they were `Int`. A generated client needs a 64-bit
@@ -1178,6 +1189,12 @@ change on your side. Each entry says what moved.
   Parabolic SAR `max` below `step`. Each is
   `IndicatorError::InvalidParameter`, and a backtest that uses one fails
   when its indicators are computed (#1077).
+- A Yahoo price tick with a zero size, volume, supply or market cap
+  decodes that field to `None`, and an unknown session code is `None`
+  where it read as pre-market. A Massive snapshot no longer sets
+  `market_hours`. Alert price conditions (`PriceAbove`, `PriceBelow`,
+  `CrossesAbove`, `CrossesBelow`) skip a tick whose price is zero;
+  `PriceBelow` and `CrossesBelow` used to fire on such heartbeats (#1079).
 - `ScreenerResults::last_updated` is epoch seconds where it was
   milliseconds: JSON `lastUpdated` reads `1747133602` where it read
   `1747133602605` (#1077).
