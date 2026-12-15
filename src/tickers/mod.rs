@@ -11,7 +11,7 @@ mod symbol_error;
 mod symbol_map;
 
 pub use core::{
-    BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
+    BatchCalendarResponse, BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
     Tickers, TickersBuilder,

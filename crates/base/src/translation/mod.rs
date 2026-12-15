@@ -2,8 +2,8 @@
 //!
 //! Yahoo Finance returns natural-language fields (company summaries, sector
 //! names, news titles) in English regardless of the `lang`/`region` request
-//! parameters. This module post-processes responses so the existing
-//! `.lang()` / `.region()` builder surface actually localizes text.
+//! parameters. This module post-processes responses into a target language
+//! requested with `.translate_to()` on the `Ticker` and `Tickers` builders.
 //!
 //! # Tiers
 //!
@@ -25,12 +25,13 @@
 //! # Example
 //!
 //! ```no_run
-//! use finance_query::Ticker;
+//! use finance_query::{Ticker, translation::Lang};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-//! // With the `translation` feature, setting a language translates
-//! // text fields automatically.
-//! let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
+//! let ticker = Ticker::builder("7203.T")
+//!     .translate_to(Lang::parse("ja")?)
+//!     .build()
+//!     .await?;
 //! let quote = ticker.quote::<finance_query::format::Both>().await?;
 //! // quote.sector_display / long_business_summary are now Japanese.
 //! # Ok(())

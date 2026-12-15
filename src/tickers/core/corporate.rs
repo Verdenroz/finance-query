@@ -1,9 +1,10 @@
 use super::{BatchCapitalGainsResponse, BatchDividendsResponse, BatchSplitsResponse, Tickers};
 use crate::constants::TimeRange;
 use crate::error::Result;
+use crate::models::calendar::CalendarEvent;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
-use crate::tickers::SymbolError;
+use crate::tickers::{SymbolError, SymbolMap};
 use chrono::NaiveDate;
 use finance_query_base::support::cache::{CacheEntry, filter_by_range};
 use finance_query_base::support::common::dates::epoch_day_of;
@@ -16,6 +17,51 @@ fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) ->
         .get(symbol)
         .cloned()
         .unwrap_or_else(|| SymbolError::not_found("No events data available"))
+}
+
+/// Upcoming calendar events for multiple symbols.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct BatchCalendarResponse {
+    /// Per-symbol events, keyed by symbol, each sorted by timestamp.
+    pub events: SymbolMap<Vec<CalendarEvent>>,
+    /// Market-wide economic releases in the window, sorted by timestamp.
+    pub economic: Vec<CalendarEvent>,
+    /// Symbols whose quote fetch failed, with the failure. Such a symbol has no
+    /// earnings or dividend events but keeps its options expirations in `events`.
+    pub errors: SymbolMap<SymbolError>,
+}
+
+impl BatchCalendarResponse {
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            events: SymbolMap::with_capacity(capacity),
+            economic: Vec::new(),
+            errors: SymbolMap::new(),
+        }
+    }
+
+    fn in_symbol_order(mut self, symbols: &[Arc<str>]) -> Self {
+        self.events.sort_by_symbols(symbols);
+        self.errors.sort_by_symbols(symbols);
+        self
+    }
+
+    /// Number of symbols with events fetched.
+    pub fn success_count(&self) -> usize {
+        self.events.len()
+    }
+
+    /// Number of failed symbols.
+    pub fn error_count(&self) -> usize {
+        self.errors.len()
+    }
+
+    /// Check if all symbols were successful.
+    pub fn all_successful(&self) -> bool {
+        self.errors.is_empty()
+    }
 }
 
 impl Tickers {
@@ -163,37 +209,45 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Aggregate upcoming financial events across all symbols into a single
-    /// time-sorted list.
+    /// Collect upcoming financial events for every symbol.
     ///
-    /// Merges earnings, dividend, and standard-monthly options-expiration events
-    /// for every symbol, plus, when an `ECONOMIC` provider serves release dates, major economic releases
-    /// (CPI, NFP, GDP, …), within the forward window `[now, now + range]`,
-    /// sorted ascending by timestamp.
+    /// Each symbol gets its earnings, dividend, and standard-monthly
+    /// options-expiration events in a UTC window from the start of the current
+    /// UTC day through the end of `until`, sorted ascending by timestamp. When an `ECONOMIC` provider serves
+    /// release dates, major economic releases (CPI, NFP, GDP, …) in the same
+    /// window go in [`BatchCalendarResponse::economic`].
     ///
-    /// Best-effort per symbol: a symbol whose quote or options fetch fails
-    /// simply contributes no events rather than failing the whole call.
+    /// A symbol whose quote fetch fails is reported in
+    /// [`errors`](BatchCalendarResponse::errors) and still gets its
+    /// options-expiration events. Options are best-effort: a symbol with no
+    /// listed options contributes no expiration events.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
+    /// when `until` is more than one day before the current UTC day. The day
+    /// before is read as today, so a caller whose local date trails UTC is not
+    /// rejected.
     ///
     /// # Example
     ///
     /// ```no_run
-    /// use finance_query::{Tickers, TimeRange};
+    /// use finance_query::Tickers;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let tickers = Tickers::new(["AAPL", "MSFT", "TSLA"]).await?;
-    /// let events = tickers.calendar(TimeRange::OneMonth).await?;
-    /// for e in &events {
-    ///     println!("{} {:?} {:?}", e.date, e.symbol, e.event);
+    /// let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+    /// let calendar = tickers.calendar(until).await?;
+    /// for (symbol, events) in &calendar.events {
+    ///     for e in events {
+    ///         println!("{symbol} {} {:?}", e.date, e.event);
+    ///     }
     /// }
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn calendar(
-        &self,
-        range: TimeRange,
-    ) -> Result<Vec<crate::models::calendar::CalendarEvent>> {
-        let now = chrono::Utc::now().timestamp();
-        let window = (now, now + range.approx_duration_secs());
+    pub async fn calendar(&self, until: NaiveDate) -> Result<BatchCalendarResponse> {
+        let window = crate::ticker::calendar_window(until)?;
 
         let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
         let providers = Arc::clone(&self.providers);
@@ -218,7 +272,7 @@ impl Tickers {
                         })
                         .await
                 };
-                (sym, quote.ok())
+                (sym, quote)
             }
         });
 
@@ -254,31 +308,37 @@ impl Tickers {
             }
         }
 
-        let mut events: Vec<crate::models::calendar::CalendarEvent> = per_symbol_quotes
-            .into_iter()
-            .flat_map(|(sym, quote)| {
-                crate::models::calendar::build_symbol_events(
-                    &sym,
-                    quote.as_ref().and_then(|q| q.calendar_events.as_deref()),
-                    options_map.get(&sym),
-                    extra_chains.get(&sym).map_or(&[], Vec::as_slice),
-                    quote
-                        .as_ref()
-                        .and_then(|q| q.default_key_statistics.as_deref())
-                        .and_then(crate::models::calendar::last_dividend_value),
-                    window,
-                )
-            })
-            .collect();
-
-        if let Ok(releases) = releases {
-            events.extend(
-                finance_query_base::support::calendar::build_economic_events(releases, window),
+        let mut response = BatchCalendarResponse::with_capacity(self.symbols.len());
+        for (sym, quote) in per_symbol_quotes {
+            let quote = match quote {
+                Ok(quote) => Some(quote),
+                Err(error) => {
+                    response.errors.push(sym.clone(), SymbolError::from(&error));
+                    None
+                }
+            };
+            let mut events = crate::models::calendar::build_symbol_events(
+                &sym,
+                quote.as_ref().and_then(|q| q.calendar_events.as_deref()),
+                options_map.get(&sym),
+                extra_chains.get(&sym).map_or(&[], Vec::as_slice),
+                quote
+                    .as_ref()
+                    .and_then(|q| q.default_key_statistics.as_deref())
+                    .and_then(crate::models::calendar::last_dividend_value),
+                window,
             );
+            crate::models::calendar::sort_events(&mut events);
+            response.events.push(sym, events);
         }
 
-        crate::models::calendar::sort_events(&mut events);
-        Ok(events)
+        if let Ok(releases) = releases {
+            response.economic =
+                finance_query_base::support::calendar::build_economic_events(releases, window);
+            crate::models::calendar::sort_events(&mut response.economic);
+        }
+
+        Ok(response.in_symbol_order(&self.symbols))
     }
 
     /// Ensures events are loaded for all symbols using chart requests.
@@ -393,6 +453,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn calendar_reports_a_failed_quote_per_symbol() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(CountingProvider::failing_quote("AAPL")))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        let calendar = tickers.calendar(until).await.unwrap();
+
+        assert!(calendar.events.contains_key("MSFT"));
+        let error = &calendar.errors["AAPL"];
+        assert!(error.message.contains("quote upstream failed"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_failed_quote_keeps_the_symbols_options_expirations() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(
+                CountingProvider::failing_quote_with_expiration("AAPL", third_friday),
+            ))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert!(calendar.errors.contains_key("AAPL"));
+        assert!(calendar.events["AAPL"].iter().any(|e| matches!(
+            e.event,
+            crate::models::calendar::EventKind::OptionsExpiration { .. }
+        )));
+    }
+
+    #[tokio::test]
+    async fn calendar_rejects_a_past_date() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+
+        let err = tickers.calendar(two_days_ago).await.unwrap_err();
+
+        assert!(
+            matches!(err, crate::FinanceError::InvalidParameter { .. }),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
     #[cfg(feature = "fred")]
     async fn calendar_includes_fred_releases_from_a_default_set() {
         use crate::providers::{Fetch, ProviderAdapter, ProviderSet, Routes};
@@ -409,9 +533,10 @@ mod tests {
             .await
             .unwrap();
 
-        let events = tickers.calendar(TimeRange::OneMonth).await.unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+        let calendar = tickers.calendar(until).await.unwrap();
 
-        assert!(events.iter().any(|e| matches!(
+        assert!(calendar.economic.iter().any(|e| matches!(
             &e.event,
             crate::models::calendar::EventKind::EconomicRelease { series_id, .. } if series_id == "10"
         )));
