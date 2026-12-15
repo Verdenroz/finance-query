@@ -220,6 +220,13 @@ pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
     let q = json.get("Global Quote").ok_or_else(|| {
         FinanceError::response_structure("Global Quote", "Missing Global Quote in response")
     })?;
+    if q.as_object().is_some_and(|o| o.is_empty()) {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "Alpha Vantage returned an empty Global Quote",
+        )
+        .with_provider(finance_query_base::Provider::AlphaVantage));
+    }
 
     Ok(GlobalQuoteDTO {
         symbol: q
@@ -1112,6 +1119,64 @@ mod tests {
         assert_eq!(q.get("01. symbol").unwrap().as_str().unwrap(), "AAPL");
         assert_eq!(q.get("05. price").unwrap().as_str().unwrap(), "186.1900");
         mock.assert_async().await;
+    }
+
+    async fn global_quote_mock(server: &mut mockito::Server, body: &str) -> mockito::Mock {
+        server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "GLOBAL_QUOTE".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await
+    }
+
+    #[tokio::test]
+    async fn quote_maps_the_global_quote_fields() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(
+            &mut server,
+            r#"{
+                "Global Quote": {
+                    "01. symbol": "IBM",
+                    "02. open": "275.0000",
+                    "03. high": "276.6700",
+                    "04. low": "270.0100",
+                    "05. price": "270.7500",
+                    "06. volume": "4958708",
+                    "07. latest trading day": "2026-12-14",
+                    "08. previous close": "275.3000",
+                    "09. change": "-4.5500",
+                    "10. change percent": "-1.6527%"
+                }
+            }"#,
+        )
+        .await;
+
+        let quote = super::super::with_mock_server(&server.url(), fetch_quote_response("IBM"))
+            .await
+            .unwrap();
+        let price = quote.price.unwrap();
+        assert_eq!(price.regular_market_price.unwrap().raw, Some(270.75));
+        assert_eq!(
+            price.regular_market_change_percent.unwrap().raw,
+            Some(-1.6527)
+        );
+    }
+
+    #[tokio::test]
+    async fn an_empty_global_quote_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(&mut server, r#"{"Global Quote": {}}"#).await;
+
+        let err = super::super::with_mock_server(&server.url(), fetch_quote_response("NOPE"))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::SymbolNotFound { .. }), "{err}");
     }
 
     #[tokio::test]
