@@ -153,7 +153,7 @@ mod tests {
 
         assert_eq!(quote.id, "bitcoin");
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "Bitcoin");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
         assert_eq!(quote.price, Some(63243.8));
         // Index 1 of each packed array is the rolling 24-hour figure, not today's.
         assert_eq!(quote.volume_24h, Some(810.57235439));
@@ -162,6 +162,16 @@ mod tests {
         // Change is against today's open, the only reference Kraken publishes.
         assert_eq!(quote.change, Some(63243.8 - 63500.0));
         assert_eq!(quote.market_cap, None);
+    }
+
+    #[test]
+    fn an_unrecognised_coin_has_no_name() {
+        let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =
+            serde_json::from_str(&ticker_payload()).unwrap();
+        let raw = envelope.result.unwrap().into_values().next().unwrap();
+        let quote = to_quote("wif", "WIF", &raw);
+        assert_eq!(quote.symbol, "WIF");
+        assert_eq!(quote.name, None);
     }
 
     #[tokio::test]

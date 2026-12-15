@@ -23,8 +23,9 @@ pub struct CryptoQuote {
     pub id: String,
     /// Ticker symbol in uppercase (e.g., `"BTC"`, `"ETH"`)
     pub symbol: String,
-    /// Full coin name (e.g., `"Bitcoin"`)
-    pub name: String,
+    /// Full coin name (e.g., `"Bitcoin"`), or `None` when the provider
+    /// publishes no name for the coin
+    pub name: Option<String>,
     /// Current price in the requested currency
     pub price: Option<f64>,
     /// Market capitalisation

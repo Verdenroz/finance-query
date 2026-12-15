@@ -18,7 +18,7 @@ fn crypto_quote_to_canonical(
         symbol: q
             .map(|q| q.symbol.clone())
             .unwrap_or_else(|| id.to_uppercase()),
-        name: q.and_then(|q| q.name.clone()).unwrap_or_default(),
+        name: q.and_then(|q| q.name.clone()),
         price: q.and_then(|q| q.price),
         market_cap: q.and_then(|q| q.market_cap),
         volume_24h: q.and_then(|q| q.volume),
@@ -87,7 +87,7 @@ mod tests {
         let quote = crypto_quote_to_canonical("btc", "usd", &quotes);
         assert_eq!(quote.id, "btc", "id preserves caller input");
         assert_eq!(quote.symbol, "BTCUSD");
-        assert_eq!(quote.name, "Bitcoin USD");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin USD"));
         assert_eq!(quote.price, Some(43200.0));
         assert_eq!(quote.market_cap, Some(845000000000.0));
         assert_eq!(quote.volume_24h, Some(28000000000.0));
@@ -102,7 +102,7 @@ mod tests {
         let quote = crypto_quote_to_canonical("btc", "usd", &[]);
         assert_eq!(quote.id, "btc");
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "");
+        assert_eq!(quote.name, None);
         assert!(quote.price.is_none());
     }
 }

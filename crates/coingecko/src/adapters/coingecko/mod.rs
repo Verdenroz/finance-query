@@ -103,7 +103,7 @@ pub async fn fetch_crypto_quote_response(
     Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: quote.id,
         symbol: quote.symbol,
-        name: quote.name,
+        name: Some(quote.name),
         price: quote.price,
         market_cap: quote.market_cap,
         volume_24h: quote.volume_24h,

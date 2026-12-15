@@ -68,7 +68,7 @@ CoinGecko-style coin ids are recognised for about 25 majors so a route swap betw
 
 - `volume_24h` is the quote-asset volume (dollars for a `*USDT` market), which is comparable to other providers' figures. Binance also returns the base-asset volume, which is not used here.
 - `market_cap` and `circulating_supply` are always `None`. An exchange sees its own trades and has no figure for how much of an asset exists; route `CRYPTO` to CoinGecko for supply-side figures.
-- `name` is the full coin name for the recognised majors, and the ticker otherwise.
+- `name` is the full coin name for the recognised majors, and `None` otherwise.
 <!-- /soothfast:bind -->
 
 `Chart`:

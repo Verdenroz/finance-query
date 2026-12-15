@@ -16,9 +16,7 @@ pub(super) fn to_quote(id: &str, ticker: Ticker24hr) -> CryptoQuote {
     let base = symbols::split_pair(&ticker.symbol)
         .map(|(base, _)| base.to_string())
         .unwrap_or_else(|| ticker.symbol.clone());
-    let name = symbols::asset_name(&base)
-        .map(str::to_string)
-        .unwrap_or_else(|| base.clone());
+    let name = symbols::asset_name(&base).map(str::to_string);
 
     let num = |s: &str| s.parse::<f64>().ok();
 

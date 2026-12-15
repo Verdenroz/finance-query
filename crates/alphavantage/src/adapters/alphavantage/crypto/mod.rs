@@ -152,7 +152,7 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
     init!(finance_query_base::models::crypto::CryptoQuote {
         id: series.symbol.clone(),
         symbol: series.symbol,
-        name: String::new(),
+        name: None,
         price,
         market_cap: None,
         volume_24h,

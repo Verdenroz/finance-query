@@ -8,7 +8,7 @@ pub fn main() {
     let quote = init!(CryptoQuote {
         id: "BTC".to_string(),
         symbol: "BTC".to_string(),
-        name: "Bitcoin".to_string(),
+        name: Some("Bitcoin".to_string()),
         price: Some(67234.50),
         market_cap: Some(1_325_000_000_000.0),
         volume_24h: Some(28_400_000_000.0),

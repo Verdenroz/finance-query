@@ -30,9 +30,7 @@ pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> Cr
     init!(CryptoQuote {
         id: id.to_string(),
         symbol: base_ticker.to_string(),
-        name: symbols::asset_name(base_ticker)
-            .map(str::to_string)
-            .unwrap_or_else(|| base_ticker.to_string()),
+        name: symbols::asset_name(base_ticker).map(str::to_string),
         price: last,
         // An exchange knows what trades on it, not how much of an asset exists.
         market_cap: None,

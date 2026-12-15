@@ -154,7 +154,7 @@ mod tests {
 
         assert_eq!(quote.id, "bitcoin");
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "Bitcoin");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
         assert_eq!(quote.price, Some(63317.6));
         assert_eq!(quote.change, Some(487.6));
         assert_eq!(quote.change_percent, Some(0.776));
@@ -165,6 +165,16 @@ mod tests {
         // An exchange knows flow, not supply.
         assert_eq!(quote.market_cap, None);
         assert_eq!(quote.circulating_supply, None);
+    }
+
+    #[test]
+    fn an_unrecognised_coin_has_no_name() {
+        let mut ticker: super::models::Ticker24hr =
+            serde_json::from_str(&ticker_payload()).unwrap();
+        ticker.symbol = "WIFUSDT".to_string();
+        let quote = to_quote("wif", ticker);
+        assert_eq!(quote.symbol, "WIF");
+        assert_eq!(quote.name, None);
     }
 
     #[tokio::test]
