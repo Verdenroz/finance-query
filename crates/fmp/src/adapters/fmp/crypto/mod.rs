@@ -9,25 +9,24 @@ use crate::adapters::fmp::models::FmpQuoteDTO;
 /// Convert FMP quote DTOs into a canonical CryptoQuote.
 fn crypto_quote_to_canonical(
     id: &str,
-    _vs_currency: &str,
+    vs_currency: &str,
     quotes: &[FmpQuoteDTO],
-) -> finance_query_base::models::crypto::CryptoQuote {
-    let q = quotes.first();
-    init!(finance_query_base::models::crypto::CryptoQuote {
+) -> Result<finance_query_base::models::crypto::CryptoQuote> {
+    let pair = format!("{}{}", id.to_uppercase(), vs_currency.to_uppercase());
+    let q = crate::adapters::fmp::first_quote(quotes, &pair)?;
+    Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: id.to_string(),
-        symbol: q
-            .map(|q| q.symbol.clone())
-            .unwrap_or_else(|| id.to_uppercase()),
-        name: q.and_then(|q| q.name.clone()).unwrap_or_default(),
-        price: q.and_then(|q| q.price),
-        market_cap: q.and_then(|q| q.market_cap),
-        volume_24h: q.and_then(|q| q.volume),
-        change: q.and_then(|q| q.change),
-        change_percent: q.and_then(|q| q.changes_percentage),
-        high_24h: q.and_then(|q| q.day_high),
-        low_24h: q.and_then(|q| q.day_low),
+        symbol: q.symbol.clone(),
+        name: q.name.clone().unwrap_or_default(),
+        price: q.price,
+        market_cap: q.market_cap,
+        volume_24h: q.volume,
+        change: q.change,
+        change_percent: q.changes_percentage,
+        high_24h: q.day_high,
+        low_24h: q.day_low,
         circulating_supply: None,
-    })
+    }))
 }
 
 /// Fetch a canonical crypto quote.
@@ -37,7 +36,7 @@ pub async fn fetch_canonical_crypto_quote(
 ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
     let pair = format!("{}{}", id.to_uppercase(), vs_currency.to_uppercase());
     let quotes = crypto_quote(&pair).await?;
-    Ok(crypto_quote_to_canonical(id, vs_currency, &quotes))
+    crypto_quote_to_canonical(id, vs_currency, &quotes)
 }
 
 /// Fetch a real-time crypto quote.
@@ -84,7 +83,7 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = crypto_quote_to_canonical("btc", "usd", &quotes);
+        let quote = crypto_quote_to_canonical("btc", "usd", &quotes).unwrap();
         assert_eq!(quote.id, "btc", "id preserves caller input");
         assert_eq!(quote.symbol, "BTCUSD");
         assert_eq!(quote.name, "Bitcoin USD");
@@ -98,11 +97,10 @@ mod tests {
     }
 
     #[test]
-    fn crypto_quote_to_canonical_empty_uppercases_id_as_symbol() {
-        let quote = crypto_quote_to_canonical("btc", "usd", &[]);
-        assert_eq!(quote.id, "btc");
-        assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "");
-        assert!(quote.price.is_none());
+    fn an_empty_crypto_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            crypto_quote_to_canonical("nope", "usd", &[]),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 }

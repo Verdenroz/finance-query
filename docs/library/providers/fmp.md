@@ -213,8 +213,8 @@ those intervals. FMP returns at most 5,000 daily rows per request, so a daily
 chart reads its range in 4,900-day windows, newest first, one request each,
 and stops at the first empty window. Daily candles are stamped at midnight New
 York time. Forex
-quotes carry no bid or ask. A stock, index or forex quote that FMP answers with
-no rows is `SymbolNotFound`. Raw SEC filings and institutional holdings come
+quotes carry no bid or ask. A stock, index, forex, commodity or crypto quote
+that FMP answers with no rows is `SymbolNotFound`. Raw SEC filings and institutional holdings come
 from EDGAR.
 
 ## FMP-only `Ticker` methods
