@@ -480,7 +480,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_massive_body_error_status_returns_external_api_error() {
+    async fn test_massive_body_error_status_returns_provider_error() {
         let mut server = mockito::Server::new_async().await;
         let _mock = server
             .mock("GET", mockito::Matcher::Any)
@@ -494,7 +494,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(finance_query_base::error::FinanceError::ExternalApi { .. })
+            Err(finance_query_base::error::FinanceError::Provider { .. })
         ));
     }
 
