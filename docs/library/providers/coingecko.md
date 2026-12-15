@@ -91,6 +91,17 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 
 <!-- /soothfast:bind -->
 
+## Routed capabilities
+
+Besides the `coingecko` module functions above, `Provider::CoinGecko` can be
+routed for three capabilities:
+
+| Capability | What CoinGecko serves |
+|------------|----------------------|
+| `CRYPTO` | `providers.crypto(id).quote(vs)` by CoinGecko id, `market().crypto_trending()`, `market().crypto_global()` |
+| `CHART` | `CryptoCoin` charts by range or by start and end time, at the intervals below |
+| `DISCOVERY` | `discovery().search(query, limit)` over CoinGecko's coin catalog |
+
 ## Price history (keyless `CHART` route)
 
 Route `Capability::CHART` to CoinGecko and `CryptoCoin` serves OHLC history by

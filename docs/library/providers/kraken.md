@@ -27,8 +27,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Capability | What Kraken serves |
 |------------|-------------------|
-| `CRYPTO` | 24-hour ticker per spot pair |
-| `CHART` | OHLC candles |
+| `CRYPTO` | 24-hour ticker per spot pair (`CryptoCoin::quote`) |
+| `CHART` | OHLCV candles by range or by start and end time, at the [intervals below](#intervals-and-history-depth) |
 
 ```rust no_run feature=kraken
 use finance_query::{Capability, Provider, Providers};

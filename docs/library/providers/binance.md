@@ -16,8 +16,8 @@ Binance gives keyless, exchange-grade crypto data, where CoinGecko is aggregated
 
 | Capability | What Binance serves |
 |------------|--------------------|
-| `CRYPTO` | Rolling 24-hour quote per spot market |
-| `CHART` | Arbitrary-interval OHLCV klines |
+| `CRYPTO` | Rolling 24-hour quote per spot market (`CryptoCoin::quote`) |
+| `CHART` | OHLCV klines by range or by start and end time, at the [intervals below](#intervals) |
 
 ```rust no_run feature=binance
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};

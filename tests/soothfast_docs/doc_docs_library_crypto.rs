@@ -67,11 +67,11 @@ fn doc_block_line_141() {
     }
 }
 
-// line 163: compile-only (no_run)
+// line 164: compile-only (no_run)
 #[cfg(feature = "coingecko")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_163() {
+fn doc_block_line_164() {
     use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
 
     #[tokio::main]
@@ -89,11 +89,11 @@ fn doc_block_line_163() {
     }
 }
 
-// line 225: compile-only (no_run)
+// line 226: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_225() {
+fn doc_block_line_226() {
     use finance_query::indicators::Indicator;
     use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
 
