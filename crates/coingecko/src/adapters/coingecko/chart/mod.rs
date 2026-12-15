@@ -105,29 +105,41 @@ pub(crate) fn daily_candles(rows: &[OhlcRowDTO], now: i64) -> Vec<Candle> {
         .collect()
 }
 
-/// Fetch `interval` candles for a `"{id}-{vs_currency}"` symbol opening
-/// between `start` and `end` (unix seconds), or `NotSupported` when CoinGecko
-/// serves no such bars for a window starting at `start`.
-async fn fetch_candles(
-    symbol: &str,
-    interval: Interval,
-    start: i64,
-    end: i64,
-    operation: Operation,
-) -> Result<Vec<Candle>> {
-    let now = chrono::Utc::now().timestamp();
-    let (days, bar) =
-        plan(interval, now - start).ok_or_else(|| operation.not_supported(Provider::CoinGecko))?;
-    let (id, vs_currency) = split_chart_symbol(symbol)?;
-    let rows = super::client()?.ohlc(&id, &vs_currency, days).await?;
-    let candles = match bar {
-        FOUR_HOURS => daily_candles(&rows, now),
-        _ => rows_to_candles(&rows, bar),
+/// Candles opening between `start` and `end`. Daily candles count from the
+/// UTC day holding `start`.
+pub(crate) fn window(rows: &[OhlcRowDTO], bar: i64, start: i64, end: i64, now: i64) -> Vec<Candle> {
+    let (candles, from) = match bar {
+        FOUR_HOURS => (daily_candles(rows, now), start.div_euclid(DAY) * DAY),
+        _ => (rows_to_candles(rows, bar), start),
     };
-    Ok(candles
+    candles
         .into_iter()
-        .filter(|c| (start..=end).contains(&c.timestamp))
-        .collect())
+        .filter(|c| (from..=end).contains(&c.timestamp))
+        .collect()
+}
+
+/// The newest candles of `range` as seen at `now`: one daily candle per day
+/// the range spans.
+pub(crate) fn range_window(
+    rows: &[OhlcRowDTO],
+    bar: i64,
+    range: TimeRange,
+    now: i64,
+) -> Vec<Candle> {
+    let start = range_start(range, now);
+    let candles = window(rows, bar, start, now, now);
+    match bar {
+        FOUR_HOURS => {
+            let days = ((now - start + DAY - 1) / DAY) as usize;
+            candles[candles.len().saturating_sub(days)..].to_vec()
+        }
+        _ => candles,
+    }
+}
+
+async fn fetch_rows(symbol: &str, days: &str) -> Result<Vec<OhlcRowDTO>> {
+    let (id, vs_currency) = split_chart_symbol(symbol)?;
+    super::client()?.ohlc(&id, &vs_currency, days).await
 }
 
 fn chart(
@@ -148,18 +160,30 @@ fn chart(
 
 /// Fetch OHLC candles for a `"{id}-{vs_currency}"` chart symbol over `range`.
 ///
-/// Serves [`Interval::ThirtyMinutes`] over [`TimeRange::OneDay`] and
-/// [`Interval::OneDay`] over ranges up to 30 days. Today's daily candle is
-/// partial. Anything else returns `NotSupported`.
+/// Serves [`Interval::ThirtyMinutes`] over [`TimeRange::OneDay`], and
+/// [`Interval::OneDay`] over `OneDay`, `FiveDays`, `OneMonth`, and
+/// `YearToDate` while January 1 is within the last 30 days. Anything else
+/// returns `NotSupported`.
+///
+/// Daily candles cover complete UTC days, plus today's partial candle once
+/// its first 4-hour bar has closed, newest last and at most one per day of
+/// the range. CoinGecko's 30-day window starts mid-day, so `OneMonth` returns
+/// 29 or 30 candles.
 pub async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
     range: TimeRange,
 ) -> Result<Chart> {
-    let end = chrono::Utc::now().timestamp();
-    let start = range_start(range, end);
-    let candles = fetch_candles(symbol, interval, start, end, Operation::Chart).await?;
-    Ok(chart(symbol, candles, interval, Some(range)))
+    let now = chrono::Utc::now().timestamp();
+    let (days, bar) = plan(interval, now - range_start(range, now))
+        .ok_or_else(|| Operation::Chart.not_supported(Provider::CoinGecko))?;
+    let rows = fetch_rows(symbol, days).await?;
+    Ok(chart(
+        symbol,
+        range_window(&rows, bar, range, now),
+        interval,
+        Some(range),
+    ))
 }
 
 /// Fetch OHLC candles for a `"{id}-{vs_currency}"` chart symbol opening
@@ -174,8 +198,16 @@ pub async fn fetch_chart_range_response(
     start: i64,
     end: i64,
 ) -> Result<Chart> {
-    let candles = fetch_candles(symbol, interval, start, end, Operation::ChartRange).await?;
-    Ok(chart(symbol, candles, interval, None))
+    let now = chrono::Utc::now().timestamp();
+    let (days, bar) = plan(interval, now - start)
+        .ok_or_else(|| Operation::ChartRange.not_supported(Provider::CoinGecko))?;
+    let rows = fetch_rows(symbol, days).await?;
+    Ok(chart(
+        symbol,
+        window(&rows, bar, start, end, now),
+        interval,
+        None,
+    ))
 }
 
 #[cfg(test)]
@@ -265,6 +297,67 @@ mod tests {
         assert_eq!(dec_9.low, 46850.0);
         assert_eq!(dec_9.close, 50425.0);
         assert_eq!(dec_9.volume, 0.0);
+    }
+
+    // 2026-12-14T23:00:00Z, with the bars that had closed by then.
+    const LATE_DEC_14: i64 = 1_797_206_400 + 23 * 3_600;
+
+    fn closed_by(rows: Vec<OhlcRowDTO>, now: i64) -> Vec<OhlcRowDTO> {
+        rows.into_iter()
+            .filter(|r| r.0 as i64 / 1000 <= now)
+            .collect()
+    }
+
+    #[test]
+    fn the_widest_ranges_plan_from_one_clock_reading() {
+        for now in [FETCHED_AT, LATE_DEC_14] {
+            let month = now - range_start(TimeRange::OneMonth, now);
+            assert_eq!(plan(Interval::OneDay, month), Some(("30", FOUR_HOURS)));
+            let day = now - range_start(TimeRange::OneDay, now);
+            assert_eq!(
+                plan(Interval::ThirtyMinutes, day),
+                Some(("1", THIRTY_MINUTES))
+            );
+        }
+    }
+
+    #[test]
+    fn five_days_returns_five_daily_candles_early_in_the_utc_day() {
+        let rows = fixture("ohlc_bitcoin_7d.json");
+        let candles = range_window(&rows, FOUR_HOURS, TimeRange::FiveDays, FETCHED_AT);
+        let days: Vec<i64> = candles.iter().map(|c| c.timestamp).collect();
+        // 2026-12-10 through 2026-12-14; 2026-12-15 has no closed bar at 02:48.
+        assert_eq!(
+            days,
+            (2..7).map(|d| 1_796_688_000 + d * DAY).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn five_days_returns_five_daily_candles_late_in_the_utc_day() {
+        let rows = closed_by(fixture("ohlc_bitcoin_7d.json"), LATE_DEC_14);
+        let candles = range_window(&rows, FOUR_HOURS, TimeRange::FiveDays, LATE_DEC_14);
+        let days: Vec<i64> = candles.iter().map(|c| c.timestamp).collect();
+        // 2026-12-10 through today's partial 2026-12-14.
+        assert_eq!(
+            days,
+            (2..7).map(|d| 1_796_688_000 + d * DAY).collect::<Vec<_>>()
+        );
+        assert_eq!(candles[4].close, rows[rows.len() - 1].4);
+    }
+
+    #[test]
+    fn one_day_returns_one_daily_candle_at_any_hour() {
+        let rows = fixture("ohlc_bitcoin_7d.json");
+        let early = range_window(&rows, FOUR_HOURS, TimeRange::OneDay, FETCHED_AT);
+        assert_eq!(early.len(), 1);
+        assert_eq!(early[0].timestamp, 1_797_206_400);
+
+        let rows = closed_by(rows, LATE_DEC_14);
+        let late = range_window(&rows, FOUR_HOURS, TimeRange::OneDay, LATE_DEC_14);
+        assert_eq!(late.len(), 1);
+        assert_eq!(late[0].timestamp, 1_797_206_400);
+        assert_eq!(late[0].close, rows[rows.len() - 1].4);
     }
 
     #[test]
