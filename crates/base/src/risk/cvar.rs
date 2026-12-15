@@ -4,18 +4,22 @@
 //! conservative tail-risk measure than VaR, which only reports the
 //! threshold loss itself rather than the average loss beyond it.
 
-use super::var::normal_quantile;
+use super::var::{is_confidence, normal_quantile, tail_len};
 
 /// Compute historical CVaR (Expected Shortfall) at the given confidence level.
 ///
+/// The mean loss of the `k = ceil(n * (1 - confidence))` worst returns, at
+/// least one, the same tail whose boundary is [`historical_var`](super::historical_var).
+///
 /// # Arguments
 ///
-/// * `returns` - Daily log-returns or simple returns (as fractions, e.g. 0.02 = 2%)
+/// * `returns` - Per-period simple returns as fractions (e.g. 0.02 = 2%); the
+///   result covers a horizon of one period
 /// * `confidence` - Confidence level, e.g. 0.95 for 95% CVaR
 ///
-/// Returns `None` when `returns` is empty.
+/// Returns `None` when `returns` is empty or `confidence` is outside (0, 1).
 pub fn historical_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
-    if returns.is_empty() {
+    if returns.is_empty() || !is_confidence(confidence) {
         return None;
     }
     let mut sorted = returns.to_vec();
@@ -25,15 +29,8 @@ pub fn historical_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
 
 /// `historical_cvar` over an already-sorted slice.
 pub(crate) fn historical_cvar_sorted(sorted: &[f64], confidence: f64) -> Option<f64> {
-    if sorted.is_empty() {
-        return None;
-    }
-    let n = sorted.len();
-    let idx = (((1.0 - confidence) * n as f64) as usize).min(n - 1);
-    // Average of the tail up to and including the VaR threshold index.
-    let tail = &sorted[..=idx];
-    let mean_tail = tail.iter().sum::<f64>() / tail.len() as f64;
-    Some(-mean_tail)
+    let k = tail_len(sorted.len(), confidence)?;
+    Some(-sorted[..k].iter().sum::<f64>() / k as f64)
 }
 
 /// Compute parametric CVaR assuming normally distributed returns.
@@ -44,11 +41,16 @@ pub(crate) fn historical_cvar_sorted(sorted: &[f64], confidence: f64) -> Option<
 ///
 /// # Arguments
 ///
-/// * `returns` - Daily returns as fractions
+/// * `returns` - Per-period returns as fractions; the result covers a horizon
+///   of one period
 /// * `confidence` - Confidence level (0.95 or 0.99 are common)
 ///
-/// Returns `None` when fewer than 2 observations are provided.
+/// Returns `None` when fewer than 2 observations are provided or `confidence`
+/// is outside (0, 1).
 pub fn parametric_cvar(returns: &[f64], confidence: f64) -> Option<f64> {
+    if !is_confidence(confidence) {
+        return None;
+    }
     let (mean, std_dev) = super::ratios::mean_and_std(returns)?;
     Some(parametric_cvar_with_stats(mean, std_dev, confidence))
 }
@@ -79,6 +81,15 @@ mod tests {
     }
 
     #[test]
+    fn historical_cvar_averages_exactly_the_tail() {
+        let returns: Vec<f64> = (1..=100).map(|i| -(i as f64) / 1000.0).collect();
+        for (c, expected) in [(0.90, 0.0955), (0.95, 0.098), (0.99, 0.100)] {
+            let cvar = historical_cvar(&returns, c).unwrap();
+            assert!((cvar - expected).abs() < 1e-12, "c = {c}: {cvar}");
+        }
+    }
+
+    #[test]
     fn test_historical_cvar_worse_than_var() {
         // CVaR (average of the tail) should be at least as large as VaR
         // (the single threshold loss) for a fat left tail.
@@ -97,6 +108,26 @@ mod tests {
             .collect();
         let cvar = parametric_cvar(&returns, 0.95).unwrap();
         assert!(cvar > 0.0, "CVaR must be positive");
+    }
+
+    // phi(z) / (1 - c) for the standard normal: 0.95 -> 2.0627128, 0.99 -> 2.6652142.
+    #[test]
+    fn parametric_cvar_matches_normal_expected_shortfall() {
+        let returns = [0.01, -0.01, 0.01, -0.01];
+        let std_dev = (0.0004_f64 / 3.0).sqrt();
+        let cvar_95 = parametric_cvar(&returns, 0.95).unwrap();
+        let cvar_99 = parametric_cvar(&returns, 0.99).unwrap();
+        assert!((cvar_95 - 2.062712808 * std_dev).abs() < 1e-11);
+        assert!((cvar_99 - 2.665214220 * std_dev).abs() < 1e-11);
+    }
+
+    #[test]
+    fn confidence_outside_unit_interval_is_none() {
+        let returns = [-0.05_f64, 0.0, 0.05, 0.10, -0.10];
+        for c in [0.0, 1.0, -0.5, 1.5, f64::NAN] {
+            assert_eq!(historical_cvar(&returns, c), None);
+            assert_eq!(parametric_cvar(&returns, c), None);
+        }
     }
 
     #[test]
