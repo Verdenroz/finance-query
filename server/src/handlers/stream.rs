@@ -43,7 +43,7 @@ use axum::{
         Extension, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
 use finance_query_server::limits::{self, MAX_BATCH};
@@ -201,11 +201,18 @@ pub(crate) async fn ws_stream_handler(
     Extension(state): Extension<AppState>,
     quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
-) -> impl IntoResponse {
+) -> Response {
+    let quota = quota.map(|Extension(q)| q);
+    let permit = match limits::admit_socket(quota.as_ref()) {
+        Ok(permit) => permit,
+        Err(refused) => return refused.into_response(),
+    };
     // Track new WebSocket connection
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    let quota = quota.map(|Extension(q)| q);
-    limits::limit_messages(ws).on_upgrade(move |socket| handle_stream_socket(state, quota, socket))
+    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+        let _permit = permit;
+        handle_stream_socket(state, quota, socket).await;
+    })
 }
 
 /// Handle the WebSocket connection for streaming
@@ -289,8 +296,15 @@ async fn run_send_task(
     mut out_rx: mpsc::Receiver<Message>,
     client: Arc<ClientState>,
 ) {
+    let mut ping = limits::ping_interval();
     loop {
         tokio::select! {
+            _ = ping.tick() => {
+                if sender.send(Message::Ping(Default::default())).await.is_err() {
+                    break;
+                }
+            }
+
             msg = out_rx.recv() => {
                 // Control channel closed.
                 let Some(msg) = msg else { break };
@@ -359,7 +373,7 @@ async fn run_recv_task(
     out_tx: mpsc::Sender<Message>,
     quota: Option<ClientQuota>,
 ) {
-    while let Some(Ok(msg)) = receiver.next().await {
+    while let Some(msg) = limits::next_message(&mut receiver).await {
         if matches!(msg, Message::Close(_)) {
             info!("WebSocket closed by client");
             break;
@@ -458,7 +472,7 @@ async fn wait_for_subscription(
     socket: &mut WebSocket,
     quota: Option<&ClientQuota>,
 ) -> Option<(Vec<String>, Option<Vec<AlertRule>>)> {
-    while let Some(Ok(msg)) = socket.next().await {
+    while let Some(msg) = limits::next_message(socket).await {
         let Message::Text(text) = msg else {
             continue;
         };

@@ -8,7 +8,7 @@ use finance_query_server::{
     AppState, FeedHub, StreamHub,
     cache::Cache,
     graphql,
-    limits::MAX_WS_MESSAGE,
+    limits::{MAX_SOCKETS_PER_CLIENT, MAX_WS_MESSAGE},
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
 };
 use futures_util::{SinkExt, StreamExt};
@@ -118,4 +118,30 @@ async fn an_operation_over_the_rate_limit_gets_an_error_and_the_socket_stays_ope
         .unwrap();
     let pong = next_text(&mut socket).await.unwrap();
     assert!(pong.contains("pong"), "{pong}");
+}
+
+#[tokio::test]
+async fn a_client_holds_at_most_the_socket_cap() {
+    let addr = serve(1000).await;
+    let mut open = Vec::new();
+    for _ in 0..MAX_SOCKETS_PER_CLIENT {
+        open.push(connect(addr).await);
+    }
+    let mut request = format!("ws://{addr}/graphql/ws")
+        .into_client_request()
+        .unwrap();
+    request.headers_mut().insert(
+        "sec-websocket-protocol",
+        "graphql-transport-ws".parse().unwrap(),
+    );
+    match tokio_tungstenite::connect_async(request).await {
+        Err(tokio_tungstenite::tungstenite::Error::Http(response)) => {
+            assert_eq!(response.status(), 429);
+        }
+        other => panic!("expected a 429, got {other:?}"),
+    }
+
+    open.pop().unwrap().close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    connect(addr).await;
 }

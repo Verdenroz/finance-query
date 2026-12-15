@@ -42,7 +42,7 @@ use axum::{
         Extension, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
@@ -67,11 +67,17 @@ pub(crate) async fn ws_feeds_stream_handler(
     Extension(state): Extension<AppState>,
     quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
-) -> impl IntoResponse {
-    metrics::WEBSOCKET_CONNECTIONS.inc();
+) -> Response {
     let quota = quota.map(|Extension(q)| q);
-    limits::limit_messages(ws)
-        .on_upgrade(move |socket| handle_feeds_stream_socket(state, quota, socket))
+    let permit = match limits::admit_socket(quota.as_ref()) {
+        Ok(permit) => permit,
+        Err(refused) => return refused.into_response(),
+    };
+    metrics::WEBSOCKET_CONNECTIONS.inc();
+    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+        let _permit = permit;
+        handle_feeds_stream_socket(state, quota, socket).await;
+    })
 }
 
 /// Parse requested source slugs into `FeedSource`s.
@@ -157,8 +163,15 @@ async fn handle_feeds_stream_socket(
     // Forward filtered feed entries + outbound messages to the client.
     let names_for_send = Arc::clone(&subscribed_names);
     let mut send_task = tokio::spawn(async move {
+        let mut ping = limits::ping_interval();
         loop {
             tokio::select! {
+                _ = ping.tick() => {
+                    if sender.send(Message::Ping(Default::default())).await.is_err() {
+                        break;
+                    }
+                }
+
                 msg = out_rx.recv() => {
                     match msg {
                         Some(msg) => {
@@ -207,7 +220,7 @@ async fn handle_feeds_stream_socket(
     let sources_for_recv = Arc::clone(&subscribed_sources);
     let feed_hub = state.feed_hub.clone();
     let mut recv_task = tokio::spawn(async move {
-        while let Some(Ok(msg)) = receiver.next().await {
+        while let Some(msg) = limits::next_message(&mut receiver).await {
             match msg {
                 Message::Text(text) => match read_command(&text, quota.as_ref()) {
                     Err(msg) => {
@@ -298,7 +311,7 @@ async fn wait_for_subscription(
     socket: &mut WebSocket,
     quota: Option<&ClientQuota>,
 ) -> Option<(Vec<FeedSource>, HashSet<String>)> {
-    while let Some(Ok(msg)) = socket.next().await {
+    while let Some(msg) = limits::next_message(socket).await {
         let Message::Text(text) = msg else { continue };
         let cmd = match read_command(&text, quota) {
             Ok(cmd) => cmd,

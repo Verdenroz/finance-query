@@ -215,6 +215,7 @@ impl PerIpLimiter {
 #[derive(Clone)]
 pub struct RateLimiterState {
     limiter: Arc<Mutex<PerIpLimiter>>,
+    open_sockets: Arc<Mutex<HashMap<IpAddr, usize>>>,
     trust_forwarded_for: bool,
 }
 
@@ -225,6 +226,7 @@ impl RateLimiterState {
 
         Self {
             limiter: Arc::new(Mutex::new(PerIpLimiter::new(config.requests_per_minute))),
+            open_sockets: Arc::default(),
             trust_forwarded_for: config.trust_forwarded_for,
         }
     }
@@ -268,6 +270,24 @@ pub struct ClientQuota {
 }
 
 impl ClientQuota {
+    /// Count one more open socket for this client, or `None` when it already
+    /// holds `max`.
+    pub fn open_socket(&self, max: usize) -> Option<SocketPermit> {
+        let open_sockets = &self.limiter.open_sockets;
+        let mut open = open_sockets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let count = open.entry(self.ip).or_insert(0);
+        if *count >= max {
+            return None;
+        }
+        *count += 1;
+        Some(SocketPermit {
+            open_sockets: Arc::clone(open_sockets),
+            ip: self.ip,
+        })
+    }
+
     /// Take one token from the client's bucket; `Err` holds the wait until
     /// the next one.
     pub fn charge(&self) -> Result<(), Duration> {
@@ -277,6 +297,27 @@ impl ClientQuota {
             Err(_) => crate::metrics::RATE_LIMIT_REJECTIONS.inc(),
         }
         result
+    }
+}
+
+/// One open WebSocket counted against its client; released on drop.
+pub struct SocketPermit {
+    open_sockets: Arc<Mutex<HashMap<IpAddr, usize>>>,
+    ip: IpAddr,
+}
+
+impl Drop for SocketPermit {
+    fn drop(&mut self) {
+        let mut open = self
+            .open_sockets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(count) = open.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                open.remove(&self.ip);
+            }
+        }
     }
 }
 
