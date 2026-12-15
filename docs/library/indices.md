@@ -189,7 +189,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{}: +{} -{}",
             change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             change.added_security.as_deref().unwrap_or("-"),
-            change.removed_ticker.as_deref().unwrap_or("-")
+            change.removed_symbol.as_deref().unwrap_or("-")
         );
     }
     Ok(())
@@ -326,9 +326,9 @@ close: 5123.45
 | Field | Type | Description |
 |-------|------|-------------|
 | `date` | `Option<NaiveDate>` | Date of the change |
-| `symbol` | `Option<String>` | Ticker symbol the change concerns |
+| `added_symbol` | `Option<String>` | Ticker that was added; `None` on a removal-only change |
 | `added_security` | `Option<String>` | Security that was added |
-| `removed_ticker` | `Option<String>` | Ticker that was removed |
+| `removed_symbol` | `Option<String>` | Ticker that was removed; `None` on an addition-only change |
 | `removed_security` | `Option<String>` | Security that was removed |
 | `reason` | `Option<String>` | Reason for the change |
 

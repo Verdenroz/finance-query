@@ -1628,9 +1628,9 @@ One addition or removal from an index's constituent list.
 """
 type GqlIndexConstituentChange {
 	date: String
-	symbol: String
+	addedSymbol: String
 	addedSecurity: String
-	removedTicker: String
+	removedSymbol: String
 	removedSecurity: String
 	reason: String
 }

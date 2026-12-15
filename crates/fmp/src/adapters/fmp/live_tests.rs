@@ -1059,7 +1059,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |rows| {
             let c = first(rows, "constituent change")?;
             text(c.date.map(|d| d.to_string()).as_deref(), "date")?;
-            text(c.symbol.as_deref(), "symbol")
+            text(c.added_symbol.as_deref(), "added_symbol")
         },
     )
     .await;

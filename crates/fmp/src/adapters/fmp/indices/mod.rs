@@ -162,9 +162,9 @@ pub async fn fetch_index_constituent_changes_response(
             init!(
                 finance_query_base::models::indices::IndexConstituentChange {
                     date: c.date.as_deref().and_then(parse_date),
-                    symbol: c.symbol,
+                    added_symbol: c.symbol,
                     added_security: c.added_security,
-                    removed_ticker: c.removed_ticker,
+                    removed_symbol: c.removed_ticker,
                     removed_security: c.removed_security,
                     reason: c.reason,
                 }

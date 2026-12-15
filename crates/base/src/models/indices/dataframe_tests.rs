@@ -39,12 +39,12 @@ fn constituent_columns() {
 #[test]
 fn constituent_change_columns_and_empty() {
     let rows: Vec<IndexConstituentChange> =
-        serde_json::from_value(json!([{"date": "2024-03-18", "symbol": "SMCI"}])).unwrap();
+        serde_json::from_value(json!([{"date": "2024-03-18", "addedSymbol": "SMCI"}])).unwrap();
     let expected = [
         "date:date",
-        "symbol:str",
+        "added_symbol:str",
         "added_security:str",
-        "removed_ticker:str",
+        "removed_symbol:str",
         "removed_security:str",
         "reason:str",
     ];

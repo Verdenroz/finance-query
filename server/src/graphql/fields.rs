@@ -1359,9 +1359,9 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
 /// Valid GraphQL field names for `GqlIndexConstituentChange`.
 pub const GQL_INDEX_CONSTITUENT_CHANGE_VALID_FIELDS: &[&str] = &[
     "date",
-    "symbol",
+    "addedSymbol",
     "addedSecurity",
-    "removedTicker",
+    "removedSymbol",
     "removedSecurity",
     "reason",
 ];

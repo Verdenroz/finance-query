@@ -105,9 +105,9 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
                 let text: Vec<String> = cells.iter().map(|c| c.text().trim().to_string()).collect();
                 init!(IndexConstituentChange {
                     date: parse_wiki_date(&text[0]),
-                    symbol: non_empty(&text[1]),
+                    added_symbol: non_empty(&text[1]),
                     added_security: non_empty(&text[2]),
-                    removed_ticker: non_empty(&text[3]),
+                    removed_symbol: non_empty(&text[3]),
                     removed_security: non_empty(&text[4]),
                     reason: non_empty(&text[5]),
                 })
@@ -216,9 +216,9 @@ mod tests {
         assert_eq!(changes.len(), 1);
         let change = &changes[0];
         assert_eq!(change.date, NaiveDate::from_ymd_opt(2026, 8, 18));
-        assert_eq!(change.symbol.as_deref(), Some("RDDT"));
+        assert_eq!(change.added_symbol.as_deref(), Some("RDDT"));
         assert_eq!(change.added_security.as_deref(), Some("Reddit"));
-        assert_eq!(change.removed_ticker.as_deref(), Some("AVB"));
+        assert_eq!(change.removed_symbol.as_deref(), Some("AVB"));
         assert_eq!(
             change.removed_security.as_deref(),
             Some("AvalonBay Communities")
