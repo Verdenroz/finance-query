@@ -405,8 +405,8 @@ impl Chart {
 
 #[cfg(feature = "risk")]
 impl Chart {
-    /// Simple close-to-close returns of the candles, one fewer than
-    /// `candles`. See [`risk::returns`](crate::risk::returns).
+    /// Simple close-to-close returns of the candles with a finite, positive
+    /// close. See [`risk::returns`](crate::risk::returns).
     ///
     /// `close` is not dividend-adjusted, so returns exclude dividends.
     pub fn returns(&self) -> Vec<f64> {
