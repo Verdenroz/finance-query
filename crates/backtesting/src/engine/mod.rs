@@ -77,6 +77,7 @@ impl BacktestEngine {
         candles: &[Candle],
         strategy: S,
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, &[])?;
         self.simulate(symbol, candles, strategy, &[])
     }
@@ -95,6 +96,7 @@ impl BacktestEngine {
         strategy: S,
         dividends: &[Dividend],
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, dividends)?;
         self.simulate(symbol, candles, strategy, dividends)
     }
@@ -117,6 +119,7 @@ impl BacktestEngine {
         benchmark_symbol: &str,
         benchmark_candles: &[Candle],
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, dividends)?;
         let mut result = self.simulate(symbol, candles, strategy, dividends)?;
         result.benchmark = Some(compute_benchmark_metrics(
@@ -244,5 +247,35 @@ mod tests {
         // Not guaranteed to fire given the specific crossover timing, but engine must not crash
         let _ = trail_exits;
         assert!(!result.equity_curve.is_empty());
+    }
+
+    #[test]
+    fn every_run_entry_point_rejects_an_invalid_config() {
+        let candles = make_candles(&[100.0; 30]);
+        let engine = BacktestEngine::new(BacktestConfig {
+            stop_loss_rate: Some(5.0),
+            ..BacktestConfig::default()
+        });
+        let invalid = |r: Result<BacktestResult>| matches!(r, Err(BacktestError::InvalidParameter { ref param, .. }) if param == "stop_loss_rate");
+
+        assert!(invalid(engine.run(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6)
+        )));
+        assert!(invalid(engine.run_with_dividends(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6),
+            &[]
+        )));
+        assert!(invalid(engine.run_with_benchmark(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6),
+            &[],
+            "SPY",
+            &candles
+        )));
     }
 }

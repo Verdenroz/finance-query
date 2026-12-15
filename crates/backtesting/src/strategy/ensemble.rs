@@ -496,12 +496,12 @@ mod tests {
                     s
                 }
                 SignalDirection::ScaleIn => {
-                    let mut s = Signal::scale_in(0.1, ctx.timestamp(), ctx.close()).unwrap();
+                    let mut s = Signal::scale_in(ctx.timestamp(), ctx.close(), 0.1).unwrap();
                     s.strength = SignalStrength::clamped(self.strength);
                     s
                 }
                 SignalDirection::ScaleOut => {
-                    let mut s = Signal::scale_out(0.5, ctx.timestamp(), ctx.close()).unwrap();
+                    let mut s = Signal::scale_out(ctx.timestamp(), ctx.close(), 0.5).unwrap();
                     s.strength = SignalStrength::clamped(self.strength);
                     s
                 }
@@ -869,7 +869,7 @@ mod tests {
                 vec![]
             }
             fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
-                Ok(Signal::scale_out(self.fraction, ctx.timestamp(), ctx.close()).unwrap())
+                Ok(Signal::scale_out(ctx.timestamp(), ctx.close(), self.fraction).unwrap())
             }
         }
 
