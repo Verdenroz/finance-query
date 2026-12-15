@@ -24,7 +24,13 @@ pub async fn get_quote(
                 let builder = Ticker::builder(&symbol);
                 let builder = if logo { builder.logo() } else { builder };
                 let builder = match &lang {
-                    Some(lang) => builder.lang(lang),
+                    Some(lang) => {
+                        let builder = builder.lang(lang);
+                        #[cfg(feature = "translation")]
+                        let builder =
+                            builder.translate_to(finance_query::translation::Lang::parse(lang)?);
+                        builder
+                    }
                     None => builder,
                 };
                 let ticker = builder.build().await?;
@@ -58,7 +64,13 @@ pub async fn get_quotes(
                 let builder = Tickers::builder(symbols);
                 let builder = if logo { builder.logo() } else { builder };
                 let builder = match &lang {
-                    Some(lang) => builder.lang(lang),
+                    Some(lang) => {
+                        let builder = builder.lang(lang);
+                        #[cfg(feature = "translation")]
+                        let builder =
+                            builder.translate_to(finance_query::translation::Lang::parse(lang)?);
+                        builder
+                    }
                     None => builder,
                 };
                 let tickers = builder.build().await?;
