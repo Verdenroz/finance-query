@@ -18,7 +18,7 @@ use super::state::{SymbolState, compute_buying_power, symbol_state, symbol_state
 pub(super) fn open_pending_entries<S: Strategy>(
     config: &PortfolioConfig,
     helper_engine: &BacktestEngine,
-    states: &mut BTreeMap<String, SymbolState<S>>,
+    states: &mut BTreeMap<String, SymbolState<'_, S>>,
     mut pending_entries: Vec<(String, Signal)>,
     timestamp: i64,
     initial_capital: f64,

@@ -76,7 +76,7 @@ pub(super) fn sync_terminal_equity_point(
 /// Assemble per-symbol results and aggregate portfolio metrics.
 pub(super) fn build_portfolio_result<S: Strategy>(
     config: &PortfolioConfig,
-    mut states: BTreeMap<String, SymbolState<S>>,
+    mut states: BTreeMap<String, SymbolState<'_, S>>,
     symbol_data: &[SymbolData],
     portfolio_equity_curve: Vec<EquityPoint>,
     allocation_history: Vec<AllocationSnapshot>,

@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+
 use crate::config::SizingContext;
 use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
@@ -36,7 +38,9 @@ impl BacktestEngine {
         // Pre-compute all required indicators (base timeframe + HTF stretched arrays)
         let indicators = precompute(candles, &strategy)?;
 
-        strategy.setup(IndicatorSeries::new(&indicators))?;
+        let slots = RefCell::new(Vec::new());
+        strategy.setup(IndicatorSeries::new(&indicators, &slots))?;
+        let slots = slots.take();
 
         let sizing_series = self.compute_sizing_series(candles);
 
@@ -343,6 +347,7 @@ impl BacktestEngine {
                 position: position.as_ref(),
                 equity,
                 indicators: &indicators,
+                slots: &slots,
                 extremes: position.as_ref().and(extremes.as_ref()),
                 indicator_index: None,
             };
@@ -414,6 +419,7 @@ impl BacktestEngine {
                     position: None,
                     equity,
                     indicators: &indicators,
+                    slots: &slots,
                     extremes: None,
                     indicator_index: None,
                 };

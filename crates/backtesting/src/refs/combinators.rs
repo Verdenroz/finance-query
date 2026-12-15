@@ -313,6 +313,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
                     position: None,
                     equity: 0.0,
                     indicators: computed,
+                    slots: &[],
                     extremes: None,
                     indicator_index: None,
                 };
@@ -411,7 +412,7 @@ mod tests {
             .build();
         precompute(candles, &strategy)
             .unwrap()
-            .swap_remove(&key)
+            .remove(&key)
             .unwrap()
     }
 
@@ -428,6 +429,7 @@ mod tests {
             position: None,
             equity: 0.0,
             indicators: map,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };

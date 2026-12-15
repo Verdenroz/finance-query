@@ -449,6 +449,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         }
@@ -521,6 +522,7 @@ mod tests {
             position: Some(position),
             equity: 10_000.0,
             indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         }

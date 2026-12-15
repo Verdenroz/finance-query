@@ -15,7 +15,7 @@ use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, 
 /// for the priority-ordered open pass.
 pub(super) fn dispatch_bar_signals<S: Strategy>(
     config: &PortfolioConfig,
-    states: &mut BTreeMap<String, SymbolState<S>>,
+    states: &mut BTreeMap<String, SymbolState<'_, S>>,
     active_symbols: &[&String],
     exited_this_bar: &HashSet<String>,
     timestamp: i64,
@@ -53,7 +53,8 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             index: candle_idx,
             position: state.position.as_ref(),
             equity: portfolio_equity,
-            indicators: &state.indicators,
+            indicators: state.indicators,
+            slots: &state.slots,
             extremes: state.position.as_ref().and(state.extremes.as_ref()),
             indicator_index: None,
         };

@@ -1,6 +1,7 @@
 //! Multi-symbol portfolio backtesting engine.
 
 use indexmap::IndexMap;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::engine::{
@@ -11,6 +12,7 @@ use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
 use crate::strategy::{IndicatorSeries, Strategy};
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
 use super::config::{PortfolioConfig, RebalanceMode};
@@ -96,19 +98,32 @@ impl PortfolioEngine {
         // ── Build per-symbol state ─────────────────────────────────────────────
         let helper_engine = BacktestEngine::new(self.config.base.clone());
 
-        let mut states: BTreeMap<String, SymbolState<S>> = BTreeMap::new();
-        for data in symbol_data {
-            let mut strategy = factory(&data.symbol);
+        let (strategies, maps): (Vec<S>, Vec<SeriesMap>) = symbol_data
+            .iter()
+            .map(|data| {
+                let strategy = factory(&data.symbol);
+                let warmup = strategy
+                    .warmup_period()
+                    .max(self.config.base.sizing_warmup());
+                if data.candles.len() < warmup {
+                    return Err(BacktestError::insufficient_data(warmup, data.candles.len()));
+                }
+                let indicators = precompute(&data.candles, &strategy)?;
+                Ok((strategy, indicators))
+            })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .unzip();
+
+        let slots = RefCell::new(Vec::new());
+        let mut states: BTreeMap<String, SymbolState<'_, S>> = BTreeMap::new();
+        for ((data, mut strategy), indicators) in symbol_data.iter().zip(strategies).zip(&maps) {
             let warmup = strategy
                 .warmup_period()
                 .max(self.config.base.sizing_warmup());
             let track_extremes = strategy.tracks_position_extremes();
-            if data.candles.len() < warmup {
-                return Err(BacktestError::insufficient_data(warmup, data.candles.len()));
-            }
             let strategy_name = strategy.name().to_string();
-            let indicators = precompute(&data.candles, &strategy)?;
-            strategy.setup(IndicatorSeries::new(&indicators))?;
+            strategy.setup(IndicatorSeries::new(indicators, &slots))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles
@@ -135,6 +150,7 @@ impl PortfolioEngine {
                     dividends: data.dividends.clone(),
                     ts_index,
                     indicators,
+                    slots: slots.take(),
                     sizing_series,
                     strategy,
                     warmup,

@@ -11,11 +11,12 @@ use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
 /// Per-symbol simulation state (private to the engine).
-pub(super) struct SymbolState<S: Strategy> {
+pub(super) struct SymbolState<'m, S: Strategy> {
     pub(super) candles: Vec<Candle>,
     pub(super) dividends: Vec<Dividend>,
     pub(super) ts_index: HashMap<i64, usize>,
-    pub(super) indicators: SeriesMap,
+    pub(super) indicators: &'m SeriesMap,
+    pub(super) slots: Vec<&'m [Option<f64>]>,
     pub(super) sizing_series: SizingSeries,
     pub(super) strategy: S,
     pub(super) warmup: usize,
@@ -56,7 +57,7 @@ pub(super) struct SymbolState<S: Strategy> {
 /// sale proceeds sit in cash while its exposure consumes the same headroom.
 pub(super) fn compute_buying_power<S: Strategy>(
     cash: f64,
-    states: &BTreeMap<String, SymbolState<S>>,
+    states: &BTreeMap<String, SymbolState<'_, S>>,
     timestamp: i64,
     max_leverage: f64,
 ) -> f64 {
@@ -79,7 +80,7 @@ pub(super) fn compute_buying_power<S: Strategy>(
 /// Compute total portfolio equity: cash + sum of all open position values.
 pub(super) fn compute_portfolio_equity<S: Strategy>(
     cash: f64,
-    states: &BTreeMap<String, SymbolState<S>>,
+    states: &BTreeMap<String, SymbolState<'_, S>>,
     timestamp: i64,
 ) -> f64 {
     cash + states
@@ -94,7 +95,7 @@ pub(super) fn compute_portfolio_equity<S: Strategy>(
 }
 
 pub(super) fn close_at_or_before<S: Strategy>(
-    state: &SymbolState<S>,
+    state: &SymbolState<'_, S>,
     timestamp: i64,
 ) -> Option<f64> {
     // Fast path: ts_index covers all candle timestamps.
@@ -113,20 +114,20 @@ pub(super) fn close_at_or_before<S: Strategy>(
 }
 
 #[inline]
-pub(super) fn symbol_state_mut<'a, S: Strategy>(
-    states: &'a mut BTreeMap<String, SymbolState<S>>,
+pub(super) fn symbol_state_mut<'a, 'm, S: Strategy>(
+    states: &'a mut BTreeMap<String, SymbolState<'m, S>>,
     symbol: &str,
-) -> Result<&'a mut SymbolState<S>> {
+) -> Result<&'a mut SymbolState<'m, S>> {
     states
         .get_mut(symbol)
         .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))
 }
 
 #[inline]
-pub(super) fn symbol_state<'a, S: Strategy>(
-    states: &'a BTreeMap<String, SymbolState<S>>,
+pub(super) fn symbol_state<'a, 'm, S: Strategy>(
+    states: &'a BTreeMap<String, SymbolState<'m, S>>,
     symbol: &str,
-) -> Result<&'a SymbolState<S>> {
+) -> Result<&'a SymbolState<'m, S>> {
     states
         .get(symbol)
         .ok_or_else(|| BacktestError::position(format!("no simulation state for {symbol}")))

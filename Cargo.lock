@@ -2130,7 +2130,6 @@ dependencies = [
  "chrono",
  "finance-query",
  "finance-query-derive",
- "indexmap",
  "polars",
  "rustc-hash",
  "serde",

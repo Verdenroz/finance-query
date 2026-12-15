@@ -23,6 +23,8 @@ mod builder;
 mod ensemble;
 pub mod prebuilt;
 
+use std::cell::RefCell;
+
 use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
 use crate::indicator::CustomSeries;
@@ -99,23 +101,26 @@ impl PositionExtremes {
 /// Read-only view of the engine's pre-computed indicator series, handed to
 /// [`Strategy::setup`].
 #[derive(Clone, Copy)]
-pub struct IndicatorSeries<'a>(&'a SeriesMap);
+pub struct IndicatorSeries<'a> {
+    map: &'a SeriesMap,
+    slots: &'a RefCell<Vec<&'a [Option<f64>]>>,
+}
 
 impl<'a> IndicatorSeries<'a> {
-    pub(crate) fn new(series: &'a SeriesMap) -> Self {
-        Self(series)
+    pub(crate) fn new(map: &'a SeriesMap, slots: &'a RefCell<Vec<&'a [Option<f64>]>>) -> Self {
+        Self { map, slots }
     }
 
     /// Series stored under `key`, as produced by `Indicator::keys()` or a
     /// custom series key.
     pub fn get(&self, key: &str) -> Option<&'a [Option<f64>]> {
-        self.0.get(key).map(Vec::as_slice)
+        self.map.get(key).map(Vec::as_slice)
     }
 }
 
-/// A series key and its position in the engine's series map.
+/// A series key and its position in the engine's slot table.
 ///
-/// Resolved once in [`Strategy::setup`], so a per-bar read indexes the map
+/// Resolved once in [`Strategy::setup`], so a per-bar read indexes the table
 /// instead of hashing the key.
 #[derive(Debug, Clone)]
 pub(crate) struct SeriesSlot {
@@ -129,7 +134,11 @@ impl SeriesSlot {
     }
 
     pub(crate) fn resolve(&mut self, indicators: IndicatorSeries<'_>) {
-        self.index = indicators.0.get_index_of(&self.key);
+        self.index = indicators.get(&self.key).map(|series| {
+            let mut slots = indicators.slots.borrow_mut();
+            slots.push(series);
+            slots.len() - 1
+        });
     }
 }
 
@@ -151,6 +160,10 @@ pub struct StrategyContext<'a> {
     pub equity: f64,
 
     pub(crate) indicators: &'a SeriesMap,
+
+    // Series resolved by `SeriesSlot` during setup; empty outside the engine's
+    // bar loop, where slots fall back to their key.
+    pub(crate) slots: &'a [&'a [Option<f64>]],
 
     /// Price extremes since the open position was entered.
     ///
@@ -188,8 +201,8 @@ impl<'a> StrategyContext<'a> {
     /// Series behind `slot`: by its resolved position, or by key when the
     /// strategy's `setup` has not run.
     pub(crate) fn series(&self, slot: &SeriesSlot) -> Option<&'a [Option<f64>]> {
-        match slot.index {
-            Some(i) => self.indicators.get_index(i).map(|(_, v)| v.as_slice()),
+        match slot.index.and_then(|i| self.slots.get(i)) {
+            Some(&series) => Some(series),
             None => self.indicators.get(&slot.key).map(Vec::as_slice),
         }
     }
@@ -557,6 +570,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
@@ -582,6 +596,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
@@ -608,6 +623,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };

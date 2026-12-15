@@ -987,6 +987,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
@@ -999,6 +1000,7 @@ mod tests {
     #[test]
     fn setup_resolves_each_key_to_its_own_series() {
         use crate::signal::SignalDirection;
+        use std::cell::RefCell;
 
         let mut strategy = SmaCrossover::new(5, 10);
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
@@ -1006,16 +1008,22 @@ mod tests {
         indicators.insert("rsi_14".to_string(), vec![Some(50.0), Some(50.0)]);
         indicators.insert("sma_10".to_string(), vec![Some(10.0), Some(10.0)]);
         indicators.insert("sma_5".to_string(), vec![Some(9.0), Some(11.0)]);
-        strategy.setup(IndicatorSeries::new(&indicators)).unwrap();
-        assert_eq!(strategy.fast_series.index, Some(2));
+        let slots = RefCell::new(Vec::new());
+        strategy
+            .setup(IndicatorSeries::new(&indicators, &slots))
+            .unwrap();
+        let slots = slots.take();
+        assert_eq!(strategy.fast_series.index, Some(0));
         assert_eq!(strategy.slow_series.index, Some(1));
 
+        let empty = SeriesMap::default();
         let ctx = StrategyContext {
             candles: &candles,
             index: 1,
             position: None,
             equity: 10_000.0,
-            indicators: &indicators,
+            indicators: &empty,
+            slots: &slots,
             extremes: None,
             indicator_index: None,
         };
@@ -1061,6 +1069,7 @@ mod tests {
             position: Some(&position),
             equity: 10_000.0,
             indicators: &indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
@@ -1083,6 +1092,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &deep_indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
@@ -1097,6 +1107,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &shallow_indicators,
+            slots: &[],
             extremes: None,
             indicator_index: None,
         };
