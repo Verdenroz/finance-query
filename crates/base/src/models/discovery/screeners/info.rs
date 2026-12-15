@@ -2,7 +2,7 @@
 
 use super::categories::ScreenerCategory;
 use super::fields::{EquityField, FundField, ScreenerField, ScreenerUnit};
-use super::filter::NUMERIC_OPERATORS;
+use super::filter::ScreenerOperator;
 use super::query::ScreenerQuoteType;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,7 @@ pub struct ScreenerFieldInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit: Option<ScreenerUnit>,
     /// Filter operators the field accepts.
-    pub operators: Vec<String>,
+    pub operators: Vec<ScreenerOperator>,
     /// Allowed values of a categorical field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub values: Vec<String>,
@@ -62,7 +62,7 @@ impl ScreenerFieldInfo {
             kind: ScreenerFieldKind::Categorical,
             description: description.to_string(),
             unit: None,
-            operators: vec!["is".to_string(), "anyOf".to_string()],
+            operators: ScreenerOperator::CATEGORICAL.to_vec(),
             values,
         }
     }
@@ -74,7 +74,7 @@ fn list<F: ScreenerField>() -> Vec<ScreenerFieldInfo> {
         kind: ScreenerFieldKind::Numeric,
         description: field.description().to_string(),
         unit: Some(field.unit()),
-        operators: NUMERIC_OPERATORS.iter().map(|n| n.to_string()).collect(),
+        operators: ScreenerOperator::NUMERIC.to_vec(),
         values: Vec::new(),
     });
     numeric.chain(F::Category::describe()).collect()

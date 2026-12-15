@@ -1,6 +1,6 @@
 //! Average True Range (ATR) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Internal ATR returning only valid values as plain `f64` (no `Option` wrapping, no padding).
 /// Length = `highs.len() - (period - 1)`. Index `k` corresponds to original index `k + period - 1`.
@@ -10,11 +10,7 @@ pub(crate) fn atr_raw(
     closes: &[f64],
     period: usize,
 ) -> Result<Vec<f64>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if highs.len() != lows.len() || highs.len() != closes.len() {
         return Err(IndicatorError::LengthMismatch);
     }
