@@ -14,6 +14,7 @@ use crate::graphql::types::{
     },
     search::{GqlLookupResults, GqlSearchResults},
 };
+use crate::limits::{AtMost, MAX_SEARCH_RESULTS, MaxLength};
 
 #[derive(Default)]
 pub(super) struct RootDiscoveryQuery;
@@ -25,18 +26,20 @@ impl RootDiscoveryQuery {
     async fn search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default = 6)] quotes: u32,
-        #[graphql(default = 0)] news: u32,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
+        #[graphql(default = 6, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] quotes: u32,
+        #[graphql(default = 0, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] news: u32,
         #[graphql(default)] fuzzy: bool,
         #[graphql(default = true)] logo: bool,
         #[graphql(default)] research: bool,
         #[graphql(default)] cultural: bool,
         #[graphql(desc = "Region code for localization (e.g. \"US\", \"JP\", \"GB\")")]
         region: Option<String>,
-        #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
-            String,
-        >,
+        #[graphql(
+            desc = "Target language for translated text fields (BCP 47)",
+            validator(custom = "MaxLength")
+        )]
+        lang: Option<String>,
     ) -> Result<GqlSearchResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
@@ -63,15 +66,17 @@ impl RootDiscoveryQuery {
     async fn lookup(
         &self,
         ctx: &Context<'_>,
-        query: String,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
         #[graphql(name = "type", default)] lookup_type: GqlLookupType,
-        #[graphql(default = 25)] count: u32,
+        #[graphql(default = 25, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] count: u32,
         #[graphql(default)] logo: bool,
         #[graphql(desc = "Region code for localization (e.g. \"US\", \"JP\", \"GB\")")]
         region: Option<String>,
-        #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
-            String,
-        >,
+        #[graphql(
+            desc = "Target language for translated text fields (BCP 47)",
+            validator(custom = "MaxLength")
+        )]
+        lang: Option<String>,
     ) -> Result<GqlLookupResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());

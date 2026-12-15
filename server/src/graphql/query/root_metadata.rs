@@ -23,7 +23,9 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
-use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
+use crate::limits::{
+    AtMost, MAX_CRYPTO_RESULTS, MAX_TREASURY_AUCTIONS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
+};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -34,8 +36,14 @@ impl RootMetadataQuery {
     async fn crypto_coins(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
-        #[graphql(default = 50, desc = "Overall cap on coins fetched")] count: u32,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
+        #[graphql(
+            default = 50,
+            desc = "Overall cap on coins fetched",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        count: u32,
         #[graphql(
             desc = "Max coins per page; omitted = every fetched coin (up to `count`) in one page"
         )]
@@ -55,8 +63,9 @@ impl RootMetadataQuery {
     async fn crypto_coin(
         &self,
         ctx: &Context<'_>,
-        id: String,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
     ) -> Result<GqlCoinQuote> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::crypto::get_coin(
@@ -145,8 +154,8 @@ impl RootMetadataQuery {
     async fn crypto_search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default = 25)] limit: u32,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
+        #[graphql(default = 25, validator(custom = "AtMost(MAX_CRYPTO_RESULTS)"))] limit: u32,
         #[graphql(desc = "Max matches per page; omitted = every match in one page")] first: Option<
             i32,
         >,
@@ -176,7 +185,12 @@ impl RootMetadataQuery {
     async fn crypto_news(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 20, desc = "Overall cap on articles fetched")] limit: u32,
+        #[graphql(
+            default = 20,
+            desc = "Overall cap on articles fetched",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        limit: u32,
         #[graphql(
             desc = "Max entries per page; omitted = every fetched article (up to `limit`) in one page"
         )]
@@ -348,13 +362,29 @@ impl RootMetadataQuery {
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Comma-separated security classes (Bill, Note, Bond, CMB)")]
-        security_type: Option<String>,
-        #[graphql(desc = "Security term filter, e.g. 13-Week")] security_term: Option<String>,
-        #[graphql(desc = "Earliest auction date to include (YYYY-MM-DD)")] from: Option<String>,
-        #[graphql(desc = "Latest auction date to include (YYYY-MM-DD)")] to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them"
+            desc = "Comma-separated security classes (Bill, Note, Bond, CMB)",
+            validator(custom = "MaxLength")
+        )]
+        security_type: Option<String>,
+        #[graphql(
+            desc = "Security term filter, e.g. 13-Week",
+            validator(custom = "MaxLength")
+        )]
+        security_term: Option<String>,
+        #[graphql(
+            desc = "Earliest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        from: Option<String>,
+        #[graphql(
+            desc = "Latest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        to: Option<String>,
+        #[graphql(
+            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them",
+            validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,
         #[graphql(desc = "Max auctions per page; omitted = every fetched auction in one page")]

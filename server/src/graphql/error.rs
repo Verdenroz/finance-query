@@ -54,15 +54,21 @@ pub fn optional_region(value: Option<&str>) -> Result<Option<Region>, Error> {
 
 /// Parse comma-separated Treasury security classes, rejecting unknown ones.
 pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
-    csv.split(',')
-        .map(str::trim)
-        .map(|name| match name.parse() {
-            Ok(TreasurySecurityType::Unknown) | Err(_) => Err(bad_request(format!(
-                "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB"
-            ))),
-            Ok(security_type) => Ok(security_type),
-        })
-        .collect()
+    let mut types = Vec::new();
+    for name in csv.split(',').map(str::trim) {
+        let security_type = match name.parse() {
+            Ok(TreasurySecurityType::Unknown) | Err(_) => {
+                return Err(bad_request(format!(
+                    "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB"
+                )));
+            }
+            Ok(security_type) => security_type,
+        };
+        if !types.contains(&security_type) {
+            types.push(security_type);
+        }
+    }
+    Ok(types)
 }
 
 /// Read an epoch-seconds argument as the UTC calendar day it falls on.
@@ -259,6 +265,14 @@ mod tests {
         );
         let err = security_types("Bill,Bnd").unwrap_err();
         assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[test]
+    fn repeated_security_types_are_kept_once() {
+        assert_eq!(
+            security_types("Bill,bill, Bill").unwrap(),
+            [TreasurySecurityType::Bill]
+        );
     }
 
     #[test]

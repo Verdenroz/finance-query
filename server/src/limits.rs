@@ -102,9 +102,65 @@ impl<T: InputType> CustomValidator<Vec<T>> for MaxBatch {
     }
 }
 
+/// Longest free-text argument (a search query, a coin ID, a date) a request
+/// may pass; each distinct value is its own cache entry.
+pub const MAX_ARG_LENGTH: usize = 128;
+
+/// GraphQL argument validator enforcing [`MAX_ARG_LENGTH`].
+pub struct MaxLength;
+
+impl CustomValidator<String> for MaxLength {
+    fn check(&self, value: &String) -> Result<(), InputValueError<String>> {
+        if value.chars().count() > MAX_ARG_LENGTH {
+            return Err(InputValueError::custom(format!(
+                "must be at most {MAX_ARG_LENGTH} characters"
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Most results a Yahoo search or lookup may ask for.
+pub const MAX_SEARCH_RESULTS: u32 = 100;
+
+/// Most coins, matches or articles a crypto request may ask for: CoinGecko's
+/// page size, and the GDELT article cap.
+pub const MAX_CRYPTO_RESULTS: u32 = 250;
+
+/// Most auctions one Treasury request returns.
+pub const MAX_TREASURY_AUCTIONS: u32 = 1_000;
+
+/// GraphQL argument validator capping a count at the value it holds.
+pub struct AtMost(pub u32);
+
+impl CustomValidator<u32> for AtMost {
+    fn check(&self, value: &u32) -> Result<(), InputValueError<u32>> {
+        if *value > self.0 {
+            return Err(InputValueError::custom(format!(
+                "must be at most {}",
+                self.0
+            )));
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn free_text_is_capped_in_characters() {
+        let at_cap = "\u{e9}".repeat(MAX_ARG_LENGTH);
+        assert!(MaxLength.check(&at_cap).is_ok());
+        assert!(MaxLength.check(&format!("{at_cap}x")).is_err());
+    }
+
+    #[test]
+    fn counts_are_capped_at_the_bound() {
+        assert!(AtMost(250).check(&250).is_ok());
+        assert!(AtMost(250).check(&251).is_err());
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_silent_client_is_dropped_after_the_idle_timeout() {

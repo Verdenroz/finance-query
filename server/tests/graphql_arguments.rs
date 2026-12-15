@@ -3,14 +3,18 @@ use std::sync::Arc;
 use finance_query::Providers;
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 
-async fn status_of(query: &str) -> Option<i64> {
+async fn execute(query: &str) -> async_graphql::Response {
     let schema = graphql::build_schema(AppState {
         cache: Cache::new(None).await,
         stream_hub: StreamHub::new(),
         feed_hub: FeedHub::new(),
         providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
     });
-    let response = schema.execute(query).await;
+    schema.execute(query).await
+}
+
+async fn status_of(query: &str) -> Option<i64> {
+    let response = execute(query).await;
     let error = response.errors.first()?;
     error
         .extensions
@@ -37,4 +41,25 @@ async fn an_unknown_region_is_a_bad_request() {
 async fn an_unknown_treasury_security_type_is_a_bad_request() {
     let query = r#"{ treasuryAuctions(securityType: "Bill,Bnd") { edges { cursor } } }"#;
     assert_eq!(status_of(query).await, Some(400));
+}
+
+#[tokio::test]
+async fn cache_keyed_arguments_are_bounded() {
+    let long = "a".repeat(129);
+    for query in [
+        format!(r#"{{ search(query: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ lookup(query: "apple", lang: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ cryptoSearch(query: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ cryptoCoin(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ treasuryAuctions(securityTerm: "{long}") {{ __typename }} }}"#),
+        r#"{ search(query: "apple", quotes: 101) { __typename } }"#.to_string(),
+        r#"{ lookup(query: "apple", count: 101) { __typename } }"#.to_string(),
+        r#"{ cryptoCoins(count: 251) { __typename } }"#.to_string(),
+        r#"{ cryptoNews(limit: 251) { __typename } }"#.to_string(),
+        r#"{ treasuryAuctions(count: 1001) { __typename } }"#.to_string(),
+    ] {
+        let response = execute(&query).await;
+        let message = &response.errors.first().expect(&query).message;
+        assert!(message.contains("must be at most"), "{query}: {message}");
+    }
 }
