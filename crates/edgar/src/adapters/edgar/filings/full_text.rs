@@ -8,9 +8,6 @@ use crate::adapters::edgar::build_client;
 use finance_query_base::error::Result;
 use finance_query_base::models::filings::{FilingSearchFilters, FilingSearchHit};
 
-/// EFTS refuses page sizes above 100.
-const MAX_SIZE: u32 = 100;
-
 /// Run a full-text search over EDGAR filings and return canonical hits.
 ///
 /// `symbol` scopes the search to one filer. EFTS is keyed by CIK, so resolving
@@ -22,7 +19,6 @@ pub async fn fetch_filing_search_response(
 ) -> Result<Vec<FilingSearchHit>> {
     let client = build_client()?;
     let mut filters = filters.clone();
-    filters.limit = filters.limit.map(|l| l.min(MAX_SIZE));
     if let (None, Some(sym)) = (&filters.cik, symbol) {
         filters.cik = Some(client.resolve_cik(sym).await?);
     }

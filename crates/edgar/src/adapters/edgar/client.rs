@@ -7,6 +7,7 @@ use super::endpoints as urls;
 use super::search::EdgarSearchResultsDTO;
 use super::submissions::EdgarSubmissionsDTO;
 use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
@@ -18,6 +19,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
 use tracing::{debug, info};
+
+/// EFTS ignores `size` and always serves pages of this many hits.
+const SEARCH_PAGE: usize = 100;
 
 /// One row of SEC's ticker reference file.
 #[derive(Debug, Clone, Deserialize)]
@@ -326,8 +330,9 @@ impl EdgarClient {
 
     /// Search SEC EDGAR filings by text content.
     ///
-    /// `filters` carries the form types, date range, `cik`, page `limit`
-    /// (default and maximum 100) and `offset`.
+    /// `filters` carries the form types, date range, `cik`, `limit` (default
+    /// 100) and `offset`. EDGAR serves fixed pages of 100 hits, so a larger
+    /// `limit` costs one request per page.
     ///
     /// # Example
     ///
@@ -351,9 +356,17 @@ impl EdgarClient {
         query: &str,
         filters: &FilingSearchFilters,
     ) -> Result<FilingSearchResults> {
+        let limit = match filters.limit {
+            Some(0) => {
+                return Err(FinanceError::invalid_parameter(
+                    "limit",
+                    "must be at least 1",
+                ));
+            }
+            Some(limit) => limit as usize,
+            None => SEARCH_PAGE,
+        };
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
-
-        // Add optional parameters
         let has_date_filter = filters.start_date.is_some() || filters.end_date.is_some();
         params.extend(
             [
@@ -361,18 +374,38 @@ impl EdgarClient {
                 has_date_filter.then(|| ("dateRange", "custom".to_string())),
                 filters.start_date.map(|s| ("startdt", s.to_string())),
                 filters.end_date.map(|e| ("enddt", e.to_string())),
-                filters.offset.map(|f| ("from", f.to_string())),
-                filters.limit.map(|s| ("size", s.to_string())),
                 filters.cik.map(|cik| ("ciks", format!("{cik:010}"))),
             ]
             .into_iter()
             .flatten(),
         );
 
-        let response = self
-            .get_with_params(urls::FULL_TEXT_SEARCH, &params)
-            .await?;
-        Ok(response.json::<EdgarSearchResultsDTO>().await?.into())
+        let mut from = filters.offset.unwrap_or(0) as usize;
+        let mut hits = Vec::new();
+        let mut total = None;
+        loop {
+            let page_params: Vec<(&str, String)> = params
+                .iter()
+                .cloned()
+                .chain([("from", from.to_string())])
+                .collect();
+            let page: FilingSearchResults = self
+                .get_with_params(urls::FULL_TEXT_SEARCH, &page_params)
+                .await?
+                .json::<EdgarSearchResultsDTO>()
+                .await?
+                .into();
+            total = total.or(page.total);
+            let fetched = page.hits.len();
+            hits.extend(page.hits);
+            from += fetched;
+            let exhausted = fetched < SEARCH_PAGE || total.is_some_and(|t| from as u64 >= t);
+            if exhausted || hits.len() >= limit {
+                break;
+            }
+        }
+        hits.truncate(limit);
+        Ok(init!(FilingSearchResults { hits, total }))
     }
 }
 
@@ -449,17 +482,97 @@ mod tests {
             .with_body(r#"{"hits": {"hits": []}}"#)
             .create_async()
             .await;
-        let client = EdgarClientBuilder::new("test@example.com")
-            .origin(Some(server.url().into()))
-            .build()
-            .unwrap();
-
-        client
+        client_for(&server)
             .search("iphone", &FilingSearchFilters::default().cik(320193))
             .await
             .unwrap();
 
         search.assert_async().await;
+    }
+
+    fn search_page(count: usize, total: u64) -> String {
+        let hits: Vec<_> = (0..count)
+            .map(|i| serde_json::json!({"_id": format!("{i}:a.htm"), "_source": {"form": "10-K"}}))
+            .collect();
+        serde_json::json!({"hits": {"total": {"value": total}, "hits": hits}}).to_string()
+    }
+
+    async fn mock_search_page(
+        server: &mut mockito::ServerGuard,
+        from: &str,
+        body: String,
+    ) -> mockito::Mock {
+        server
+            .mock("GET", "/LATEST/search-index")
+            .match_query(mockito::Matcher::UrlEncoded("from".into(), from.into()))
+            .with_body(body)
+            .expect(1)
+            .create_async()
+            .await
+    }
+
+    fn client_for(server: &mockito::ServerGuard) -> EdgarClient {
+        EdgarClientBuilder::new("test@example.com")
+            .origin(Some(server.url().into()))
+            .build()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn search_pages_until_the_limit_and_truncates() {
+        let mut server = mockito::Server::new_async().await;
+        let first = mock_search_page(&mut server, "0", search_page(100, 250)).await;
+        let second = mock_search_page(&mut server, "100", search_page(100, 250)).await;
+
+        let results = client_for(&server)
+            .search("iphone", &FilingSearchFilters::default().limit(150))
+            .await
+            .unwrap();
+
+        assert_eq!(results.hits.len(), 150);
+        assert_eq!(results.total, Some(250));
+        first.assert_async().await;
+        second.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_truncates_a_single_page_to_a_small_limit() {
+        let mut server = mockito::Server::new_async().await;
+        let page = mock_search_page(&mut server, "20", search_page(100, 500)).await;
+
+        let results = client_for(&server)
+            .search(
+                "iphone",
+                &FilingSearchFilters::default().limit(5).offset(20),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(results.hits.len(), 5);
+        page.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_stops_at_the_last_page() {
+        let mut server = mockito::Server::new_async().await;
+        let page = mock_search_page(&mut server, "0", search_page(24, 24)).await;
+
+        let results = client_for(&server)
+            .search("iphone", &FilingSearchFilters::default().limit(500))
+            .await
+            .unwrap();
+
+        assert_eq!(results.hits.len(), 24);
+        page.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_zero_limit() {
+        let server = mockito::Server::new_async().await;
+        let result = client_for(&server)
+            .search("iphone", &FilingSearchFilters::default().limit(0))
+            .await;
+        assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
     }
 
     #[tokio::test]

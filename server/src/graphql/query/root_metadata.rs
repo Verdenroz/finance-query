@@ -4,7 +4,7 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, optional_date, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, optional_date, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -422,6 +422,10 @@ impl RootMetadataQuery {
         let state = ctx.data::<AppState>()?;
         let start_date = optional_date("startDate", start_date.as_deref())?;
         let end_date = optional_date("endDate", end_date.as_deref())?;
+        let size = size.unwrap_or(100);
+        if !(1..=100).contains(&size) {
+            return Err(bad_request("`size` must be between 1 and 100"));
+        }
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
@@ -429,7 +433,7 @@ impl RootMetadataQuery {
             start_date,
             end_date,
             from.map(|v| v.max(0) as usize),
-            size.map(|v| v.max(0) as usize).or(Some(100)),
+            Some(size as usize),
         )
         .await
         .map_err(to_gql_error)?;
