@@ -71,14 +71,19 @@ fn parse_date(d: &Option<String>) -> Option<i64> {
 pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
     let dividends = stock_dividends(&[("ticker", symbol)]).await?;
     let splits = stock_splits(&[("ticker", symbol)]).await?;
+    Ok(chart_events(
+        dividends.results.unwrap_or_default(),
+        splits.results.unwrap_or_default(),
+    ))
+}
 
+/// Dividends are keyed by ex-dividend date, the date the price adjusts on.
+fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
     let mut chart_events = ChartEvents::default();
     chart_events.dividends = dividends
-        .results
         .into_iter()
-        .flatten()
         .filter_map(|d| {
-            let date = parse_date(&d.pay_date)?;
+            let date = parse_date(&d.ex_dividend_date)?;
             Some((
                 date.to_string(),
                 init!(DividendEvent {
@@ -89,9 +94,7 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
         })
         .collect();
     chart_events.splits = splits
-        .results
         .into_iter()
-        .flatten()
         .filter_map(|s| {
             let date = parse_date(&s.execution_date)?;
             let numerator = s.split_to.unwrap_or(1.0);
@@ -107,7 +110,7 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
             ))
         })
         .collect();
-    Ok(chart_events)
+    chart_events
 }
 
 #[cfg(test)]
@@ -119,5 +122,28 @@ mod tests {
         assert_eq!(parse_date(&None), None);
         assert_eq!(parse_date(&Some("not-a-date".to_string())), None);
         assert_eq!(parse_date(&Some("1970-01-02".to_string())), Some(86_400));
+    }
+
+    #[test]
+    fn dividends_are_dated_by_the_ex_dividend_date() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            {
+                "ticker": "AAPL",
+                "cash_amount": 0.25,
+                "currency": "USD",
+                "declaration_date": "2024-10-31",
+                "dividend_type": "CD",
+                "ex_dividend_date": "2024-11-08",
+                "frequency": 4,
+                "pay_date": "2024-11-14",
+                "record_date": "2024-11-11"
+            },
+            { "ticker": "AAPL", "cash_amount": 0.24, "pay_date": "2024-08-15" }
+        ]))
+        .unwrap();
+        let events = chart_events(dividends, Vec::new());
+        let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
+        assert_eq!(events.dividends.len(), 1);
+        assert_eq!(events.dividends[&ex_date.to_string()].date, ex_date);
     }
 }
