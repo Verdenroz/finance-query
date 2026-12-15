@@ -86,12 +86,18 @@ fn parse_source_slug(slug: &str, form_type: Option<&str>) -> Option<FeedSource> 
     }
 }
 
-/// Whether `form` matches `^[A-Z0-9/-]{1,12}$`, the shape of an SEC form type.
-fn is_form_type(form: &str) -> bool {
-    (1..=12).contains(&form.len())
+/// Longest SEC form type accepted.
+const MAX_FORM_TYPE: usize = 20;
+
+/// `form` upper-cased, when it has the shape of an SEC form type: letters,
+/// digits, spaces, `/` and `-`, as in `10-K`, `SC 13D/A` or `N-CSRS`.
+fn form_type(form: &str) -> Option<String> {
+    let form = form.trim().to_ascii_uppercase();
+    let valid = (1..=MAX_FORM_TYPE).contains(&form.len())
         && form
             .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/' || b == b'-')
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'/' | b'-'));
+    valid.then_some(form)
 }
 
 /// Parse feed-source slugs into `FeedSource`s, shared by the `feeds` GraphQL
@@ -108,11 +114,15 @@ pub fn parse_sources(
     {
         return Err("formType only applies to the sec-filings source".to_string());
     }
-    if form_type.is_some_and(|form| !is_form_type(form)) {
-        return Err(
-            "formType must be 1 to 12 characters of A-Z, 0-9, '/' or '-' (e.g. 10-K)".to_string(),
-        );
-    }
+    let form_type = form_type
+        .map(|form| {
+            self::form_type(form).ok_or_else(|| {
+                format!(
+                    "formType must be 1 to {MAX_FORM_TYPE} letters, digits, spaces, '/' or '-' (e.g. 10-K)"
+                )
+            })
+        })
+        .transpose()?;
 
     let default_sources = || {
         vec![
@@ -129,7 +139,7 @@ pub fn parse_sources(
 
     let mut parsed: Vec<FeedSource> = Vec::new();
     for slug in slugs.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        match parse_source_slug(slug, form_type) {
+        match parse_source_slug(slug, form_type.as_deref()) {
             Some(source) if parsed.iter().any(|p| p.name() == source.name()) => {}
             Some(source) => parsed.push(source),
             None => {
@@ -195,11 +205,28 @@ mod tests {
     #[test]
     fn a_malformed_form_type_is_rejected() {
         let sec_filings = slugs(&["sec-filings"]);
-        for form in ["", "10-k", "8-K&type=4", "ABCDEFGHIJKLM", "10 K"] {
+        for form in ["", "  ", "8-K&type=4", "10-K#x", &"A".repeat(21)] {
             let err = parse_sources(Some(&sec_filings), Some(form)).unwrap_err();
             assert!(err.contains("formType"), "{form}: {err}");
         }
-        assert!(parse_sources(Some(&sec_filings), Some("S-1/A")).is_ok());
+    }
+
+    #[test]
+    fn real_edgar_form_types_are_accepted_upper_cased() {
+        let sec_filings = slugs(&["sec-filings"]);
+        for (form, expected) in [
+            ("SC 13G", "SC 13G"),
+            ("sc 13d/a", "SC 13D/A"),
+            ("10-K405", "10-K405"),
+            ("424B2", "424B2"),
+            ("n-csrs", "N-CSRS"),
+        ] {
+            let parsed = parse_sources(Some(&sec_filings), Some(form)).unwrap();
+            assert_eq!(
+                parsed[0].name(),
+                FeedSource::SecFilings(expected.into()).name()
+            );
+        }
     }
 
     #[test]
