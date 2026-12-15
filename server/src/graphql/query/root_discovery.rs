@@ -4,7 +4,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::types::crypto::GqlSymbolMatch as GqlListedSymbol;
 use crate::graphql::types::search::GqlSymbolDetails;
 use crate::graphql::types::{
@@ -40,9 +40,7 @@ impl RootDiscoveryQuery {
     ) -> Result<GqlSearchResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::search::search(
             &state.cache,
             &query,
@@ -77,9 +75,7 @@ impl RootDiscoveryQuery {
     ) -> Result<GqlLookupResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::search::lookup(
             &state.cache,
             &query,

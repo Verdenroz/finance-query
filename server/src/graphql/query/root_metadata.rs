@@ -4,7 +4,9 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, optional_date, to_gql_error};
+use crate::graphql::error::{
+    exec_gql, from_gql_json, optional_date, optional_region, security_types, to_gql_error,
+};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -233,9 +235,7 @@ impl RootMetadataQuery {
         #[graphql(desc = "Region code (e.g. \"US\", \"JP\", \"GB\")")] region: Option<String>,
     ) -> Result<GqlMarketHours> {
         let state = ctx.data::<AppState>()?;
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::metadata::get_hours(&state.cache, region)).await
     }
 
@@ -365,11 +365,7 @@ impl RootMetadataQuery {
         let mut query =
             finance_query::TreasuryAuctionQuery::new().dates(from.as_deref(), to.as_deref());
         if let Some(security_type) = security_type {
-            query = query.security_types(
-                security_type
-                    .split(',')
-                    .map(|t| t.trim().parse().unwrap_or_default()),
-            );
+            query = query.security_types(security_types(&security_type)?);
         }
         if let Some(security_term) = security_term {
             query = query.security_term(security_term);

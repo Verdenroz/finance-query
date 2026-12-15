@@ -5,7 +5,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     enums::{GqlIndicesRegion, GqlValueFormat},
@@ -31,9 +31,7 @@ impl RootMarketQuery {
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<Vec<GqlTrendingQuote>> {
         let state = ctx.data::<AppState>()?;
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         let json = crate::services::market::get_trending(&state.cache, region)
             .await
             .map_err(to_gql_error)?;
@@ -60,9 +58,7 @@ impl RootMarketQuery {
     ) -> Result<Vec<GqlMarketSummaryQuote>> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         let json =
             crate::services::market::get_market_summary(&state.cache, region, lang.as_deref())
                 .await

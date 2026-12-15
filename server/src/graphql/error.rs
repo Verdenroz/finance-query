@@ -2,8 +2,8 @@
 
 use async_graphql::{Error, ErrorExtensions};
 use chrono::NaiveDate;
-use finance_query::FinanceError;
 use finance_query::backtesting::BacktestError;
+use finance_query::{FinanceError, Region, TreasurySecurityType};
 
 use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
@@ -40,6 +40,29 @@ pub fn optional_date(arg_name: &str, value: Option<&str>) -> Result<Option<Naive
         .filter(|value| !value.is_empty())
         .map(|value| parse_date(arg_name, value))
         .transpose()
+}
+
+/// Parse an optional region code such as `US`, rejecting unknown codes.
+pub fn optional_region(value: Option<&str>) -> Result<Option<Region>, Error> {
+    value
+        .map(|code| {
+            code.parse()
+                .map_err(|_| bad_request(format!("Invalid region: '{code}'")))
+        })
+        .transpose()
+}
+
+/// Parse comma-separated Treasury security classes, rejecting unknown ones.
+pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
+    csv.split(',')
+        .map(str::trim)
+        .map(|name| match name.parse() {
+            Ok(TreasurySecurityType::Unknown) | Err(_) => Err(bad_request(format!(
+                "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB"
+            ))),
+            Ok(security_type) => Ok(security_type),
+        })
+        .collect()
 }
 
 /// Read an epoch-seconds argument as the UTC calendar day it falls on.
@@ -218,6 +241,24 @@ mod tests {
         ] {
             assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
         }
+    }
+
+    #[test]
+    fn unknown_regions_and_security_types_are_a_400() {
+        assert_eq!(optional_region(Some("jp")).unwrap(), Some(Region::Japan));
+        assert_eq!(optional_region(None).unwrap(), None);
+        let err = optional_region(Some("XX")).unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+
+        assert_eq!(
+            security_types("Bill, CMB").unwrap(),
+            [
+                TreasurySecurityType::Bill,
+                TreasurySecurityType::CashManagementBill
+            ]
+        );
+        let err = security_types("Bill,Bnd").unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
     }
 
     #[test]
