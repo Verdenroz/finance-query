@@ -263,7 +263,8 @@ fn newest_auctions<'a>(
     auctions
 }
 
-/// Fetch the auctions Treasury has scheduled but not yet held, soonest first.
+/// Fetch the auctions Treasury has scheduled on or after today in US Eastern
+/// time, soonest first.
 pub(crate) async fn fetch_upcoming_auctions_response() -> Result<Vec<UpcomingAuction>> {
     let (rows, _) = super::super::client()?
         .rows(
@@ -278,15 +279,20 @@ pub(crate) async fn fetch_upcoming_auctions_response() -> Result<Vec<UpcomingAuc
         )
         .await?;
 
-    Ok(newest_schedule(&rows))
+    let today = chrono::Utc::now()
+        .with_timezone(&chrono_tz::America::New_York)
+        .date_naive();
+    Ok(newest_schedule(&rows, today))
 }
 
-/// Keep the newest published schedule out of `rows`, soonest auction first.
+/// Keep the auctions of the newest published schedule held on or after
+/// `today`, soonest first.
 ///
 /// The dataset appends each week's schedule without retiring the last, so rows
-/// below the newest record_date describe auctions already held. Expects `rows`
-/// ordered by descending record_date.
-fn newest_schedule(rows: &[FiscalRow]) -> Vec<UpcomingAuction> {
+/// below the newest record_date describe auctions already held, and the newest
+/// schedule itself goes stale once its week passes. Expects `rows` ordered by
+/// descending record_date.
+fn newest_schedule(rows: &[FiscalRow], today: NaiveDate) -> Vec<UpcomingAuction> {
     let Some(newest) = rows.first().and_then(|row| text(row, DATE_FIELD)) else {
         return Vec::new();
     };
@@ -294,6 +300,7 @@ fn newest_schedule(rows: &[FiscalRow]) -> Vec<UpcomingAuction> {
         .iter()
         .take_while(|row| text(row, DATE_FIELD).as_deref() == Some(newest.as_str()))
         .filter_map(to_upcoming)
+        .filter(|auction| auction.auction_date >= today)
         .collect();
     upcoming.sort_by_key(|a| a.auction_date);
     upcoming
@@ -498,7 +505,7 @@ mod tests {
             schedule_row("2026-09-04", "912797VL8", "2026-09-10"),
             schedule_row("2024-03-08", "912797JW8", "2024-03-14"),
         ];
-        let schedule = newest_schedule(&rows);
+        let schedule = newest_schedule(&rows, NaiveDate::from_ymd_opt(2026, 9, 1).unwrap());
         assert_eq!(schedule.len(), 2);
         assert_eq!(
             schedule
@@ -514,7 +521,25 @@ mod tests {
 
     #[test]
     fn schedule_of_no_rows_is_empty() {
-        assert!(newest_schedule(&[]).is_empty());
+        assert!(newest_schedule(&[], NaiveDate::from_ymd_opt(2026, 9, 1).unwrap()).is_empty());
+    }
+
+    #[test]
+    fn schedule_drops_auctions_before_today() {
+        let rows = fixture_rows(include_str!(
+            "../../../../../../tests/fixtures/fiscaldata/upcoming_auctions.json"
+        ));
+        let dates = |today| {
+            newest_schedule(&rows, today)
+                .iter()
+                .map(|a| a.auction_date.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            dates(NaiveDate::from_ymd_opt(2026, 10, 28).unwrap()),
+            ["2026-10-28", "2026-10-29"]
+        );
+        assert!(dates(NaiveDate::from_ymd_opt(2026, 12, 15).unwrap()).is_empty());
     }
 
     #[tokio::test]

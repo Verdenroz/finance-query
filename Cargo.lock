@@ -1921,6 +1921,8 @@ name = "finance-query-fiscaldata"
 version = "3.4.0"
 dependencies = [
  "async-trait",
+ "chrono",
+ "chrono-tz",
  "const_format",
  "finance-query-base",
  "finance-query-types",

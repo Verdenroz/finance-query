@@ -140,7 +140,7 @@ Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many au
 !!! warning "Result fields are empty until an auction settles"
     `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discount_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
 
-`upcoming_auctions()` returns only the newest published schedule. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held.
+`upcoming_auctions()` returns the auctions of the newest published schedule dated today or later in US Eastern time. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held, and the list is empty when Treasury has not yet published the coming week's schedule.
 
 ## Response shape
 

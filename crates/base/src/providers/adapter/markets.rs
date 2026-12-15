@@ -292,8 +292,8 @@ pub trait EconomicProvider: ProviderCore {
         Err(self.not_supported(Operation::TreasuryAuctions))
     }
 
-    /// Fetch the US Treasury auctions scheduled but not yet held, soonest
-    /// first.
+    /// Fetch the US Treasury auctions scheduled for today or later (US
+    /// Eastern time), soonest first.
     ///
     /// Among the built-in providers, only FiscalData serves this.
     async fn fetch_upcoming_auctions(
