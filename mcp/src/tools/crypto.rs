@@ -86,6 +86,31 @@ pub async fn get_crypto_news(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query::{Provider, Providers};
+    use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn a_coin_count_outside_1_to_250_is_invalid_params() {
+        let providers = Providers::builder()
+            .providers([Provider::CoinGecko])
+            .build()
+            .await
+            .unwrap();
+        let schema = graphql::build_schema(AppState {
+            cache: Cache::new(None).await,
+            stream_hub: StreamHub::new(),
+            feed_hub: FeedHub::new(),
+            providers: Arc::new(providers),
+        });
+        for count in [0, 251] {
+            let err = get_crypto_coins(&schema, Some(count), None, None, None, None)
+                .await
+                .unwrap_err();
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS, "{count}");
+            assert!(err.message.contains("must be between 1 and 250"), "{err:?}");
+        }
+    }
 
     #[test]
     fn build_conn_args_uses_default_limit_without_cursor() {

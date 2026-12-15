@@ -1585,7 +1585,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get top cryptocurrency coins by market cap from CoinGecko (no API key required)."
+        description = "Get top cryptocurrency coins by market cap from CoinGecko (no API key required); `count` takes 1 to 250."
     )]
     async fn get_crypto(&self, p: Parameters<CryptoParams>) -> Result<CallToolResult, McpError> {
         crypto::get_crypto_coins(

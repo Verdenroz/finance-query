@@ -24,7 +24,7 @@ use super::gql_bridge::{
     unwrap_connection,
 };
 
-/// Query: `vsCurrency` (alias `vs_currency`) (str, default "usd"), `count` (u32, default 50)
+/// Query: `vsCurrency` (alias `vs_currency`) (str, default "usd"), `count` (u32, 1 to 250, default 50)
 pub(crate) async fn get_crypto_coins(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<CryptoCoinsQuery>,
@@ -202,4 +202,69 @@ pub(crate) async fn get_crypto_news(
     let paginated = params.page_limit.is_some() || params.page_cursor.is_some();
     let result = unwrap_connection(unwrap_field(data, "cryptoNews"), paginated);
     (StatusCode::OK, Json(result)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use finance_query::{Provider, Providers};
+    use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache};
+    use std::sync::Arc;
+
+    async fn schema() -> graphql::FinanceSchema {
+        let providers = Providers::builder()
+            .providers([Provider::CoinGecko])
+            .build()
+            .await
+            .unwrap();
+        graphql::build_schema(AppState {
+            cache: Cache::new(None).await,
+            stream_hub: StreamHub::new(),
+            feed_hub: FeedHub::new(),
+            providers: Arc::new(providers),
+        })
+    }
+
+    #[tokio::test]
+    async fn a_coin_count_outside_1_to_250_is_a_400() {
+        let schema = schema().await;
+        for count in [0, 251, 500] {
+            let params: CryptoCoinsQuery =
+                serde_json::from_value(serde_json::json!({ "count": count })).unwrap();
+            let response = get_crypto_coins(Extension(schema.clone()), Query(params))
+                .await
+                .into_response();
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{count}");
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(json["status"], 400);
+            assert!(
+                json["error"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("must be between 1 and 250")),
+                "{json}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn graphql_reports_a_bad_coin_count_as_bad_request() {
+        let response = schema()
+            .await
+            .execute("{ cryptoCoins(count: 0) { nodes { id } } }")
+            .await;
+        let error = &response.errors[0];
+        assert!(
+            error.message.contains("must be between 1 and 250"),
+            "{error:?}"
+        );
+        let ext = error.extensions.as_ref().unwrap();
+        assert_eq!(
+            ext.get("code"),
+            Some(&async_graphql::Value::from("BAD_REQUEST"))
+        );
+        assert_eq!(ext.get("status"), Some(&async_graphql::Value::from(400)));
+    }
 }
