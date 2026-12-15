@@ -273,7 +273,8 @@ history of `AnalystRecommendation` counts.
 FMP's insider-trading feed is served through the FILINGS route. Route
 `Capability::FILINGS` to FMP and call `providers.filings(symbol).insider_trades(limit)`,
 which returns the same `InsiderTrade` records as EDGAR, including the insider's
-CIK. FMP has no form type or accession number, so those stay `None`.
+CIK and the filing date. FMP has no form type or accession number, so those
+stay `None`.
 
 ## See also
 

@@ -149,6 +149,7 @@ fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
             .and_then(|t| t.split('-').next())
             .and_then(|c| c.parse().ok()),
         url: dto.link,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
         transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
         shares: dto.securities_transacted,
         price_per_share: dto.price,
@@ -227,6 +228,7 @@ mod tests {
     fn maps_insider_trade_fields() {
         let dto: InsiderTradeDTO = serde_json::from_value(serde_json::json!({
             "symbol": "AAPL",
+            "filingDate": "2024-01-16",
             "transactionDate": "2024-01-12",
             "reportingCik": "0001234567",
             "reportingName": "Cook Timothy D",
@@ -242,6 +244,10 @@ mod tests {
         let out = to_insider_trade(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.insider_name.as_deref(), Some("Cook Timothy D"));
+        assert_eq!(
+            out.filing_date,
+            chrono::NaiveDate::from_ymd_opt(2024, 1, 16)
+        );
         assert_eq!(out.transaction_code, Some(TransactionCode::Sale));
         assert_eq!(out.shares, Some(50000.0));
         assert_eq!(out.shares_owned_after, Some(3200000.0));
