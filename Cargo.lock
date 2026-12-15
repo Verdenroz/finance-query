@@ -2175,7 +2175,6 @@ dependencies = [
  "finance-query-base",
  "finance-query-types",
  "futures",
- "http",
  "mockito",
  "prost",
  "regex",

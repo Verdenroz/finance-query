@@ -46,27 +46,6 @@ fn is_auth_error(e: &FinanceError) -> bool {
     matches!(e, FinanceError::AuthenticationFailed { .. })
 }
 
-/// Rebuild `response` with the crumb removed from its URL. reqwest copies that
-/// URL into body-read and decode errors.
-fn without_crumb(response: reqwest::Response) -> reqwest::Response {
-    use reqwest::ResponseBuilderExt;
-    let mut url = response.url().clone();
-    let query: Vec<(String, String)> = url
-        .query_pairs()
-        .filter(|(key, _)| key != "crumb")
-        .map(|(key, value)| (key.into_owned(), value.into_owned()))
-        .collect();
-    url.set_query(None);
-    if !query.is_empty() {
-        url.query_pairs_mut().extend_pairs(query);
-    }
-    let (mut parts, body) = http::Response::from(response).into_parts();
-    if let Some(extensions) = http::response::Builder::new().url(url).extensions_mut() {
-        parts.extensions.extend(std::mem::take(extensions));
-    }
-    reqwest::Response::from(http::Response::from_parts(parts, body))
-}
-
 /// Yahoo describes a rejected crumb in the error body. A 403 without this is a
 /// datacenter-IP block or abuse throttle, which no amount of re-handshaking fixes.
 fn body_blames_the_crumb(body: &str) -> bool {
@@ -92,6 +71,28 @@ impl YahooClient {
         Ok(())
     }
 
+    /// Read a crumbed response body as JSON. The error drops the URL, which
+    /// carries the crumb.
+    pub(crate) async fn json<T: serde::de::DeserializeOwned>(
+        response: reqwest::Response,
+    ) -> Result<T> {
+        response
+            .json()
+            .await
+            .map_err(|e| FinanceError::from(e.without_url()))
+    }
+
+    /// Read a crumbed response body. The error drops the URL, which carries
+    /// the crumb.
+    pub(crate) async fn bytes(
+        response: reqwest::Response,
+    ) -> Result<impl std::ops::Deref<Target = [u8]>> {
+        response
+            .bytes()
+            .await
+            .map_err(|e| FinanceError::from(e.without_url()))
+    }
+
     /// Check response status and return it if successful, or map the error code.
     ///
     /// A 401/403 body is read so a stale crumb can be told apart from an IP
@@ -99,7 +100,7 @@ impl YahooClient {
     async fn check_response(response: reqwest::Response) -> Result<reqwest::Response> {
         let status = response.status();
         if status.is_success() {
-            return Ok(without_crumb(response));
+            return Ok(response);
         }
         let code = status.as_u16();
         if matches!(code, 401 | 403) {
@@ -364,7 +365,7 @@ impl YahooClient {
             .request_with_params(&url, &params)
             .await
             .map_err(|e| e.with_symbol(symbol))?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
 
         let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
@@ -444,7 +445,7 @@ impl YahooClient {
             .request_with_params(&url, &params)
             .await
             .map_err(|e| e.with_symbol(symbol))?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
 
         let chart_response = crate::adapters::yahoo::wire::ChartResponse::from_json(json)
             .map_err(FinanceError::from)?;
@@ -533,7 +534,7 @@ impl YahooClient {
             .request_with_params(&url, &params)
             .await
             .map_err(|e| e.with_symbol(symbol))?;
-        let json = response.json().await?;
+        let json = Self::json(response).await?;
         let recs: RecommendationResponse = serde_json::from_value(json).map_err(|e| {
             finance_query_base::error::FinanceError::response_structure(
                 "recommendations",
@@ -601,7 +602,7 @@ impl YahooClient {
             .request_with_params(&url, &params)
             .await
             .map_err(|e| e.with_symbol(symbol))?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
 
         crate::adapters::yahoo::fundamentals::parse::parse_statement(
             json,
@@ -634,7 +635,7 @@ impl YahooClient {
                 .await
                 .map_err(|e| e.with_symbol(symbol))?
         };
-        let envelope: super::options::OptionChainEnvelope = response.json().await?;
+        let envelope: super::options::OptionChainEnvelope = Self::json(response).await?;
         Ok(envelope.into_options(symbol))
     }
 
@@ -654,7 +655,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::discovery::screeners::ScreenerResults> {
         let url = crate::adapters::yahoo::endpoints::builders::screener(screener, options);
         let response = self.request_with_crumb(&url).await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         crate::adapters::yahoo::discovery::screeners::decode_predefined(json, screener)
     }
 
@@ -665,7 +666,7 @@ impl YahooClient {
     ) -> Result<serde_json::Value> {
         let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
         let response = self.request_post_with_crumb(&url, body).await?;
-        Ok(response.json().await?)
+        Ok(Self::json(response).await?)
     }
 
     /// Fetch detailed sector data from Yahoo Finance
@@ -682,7 +683,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::market::sectors::SectorData> {
         let url = crate::adapters::yahoo::endpoints::builders::sector(sector_type.as_api_path());
         let response = self.request_with_crumb(&url).await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         finance_query_base::models::market::sectors::SectorData::from_response(json)
             .map_err(|e| finance_query_base::error::FinanceError::response_structure("sector", e))
     }
@@ -701,7 +702,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::market::industries::IndustryData> {
         let url = crate::adapters::yahoo::endpoints::builders::industry(industry_key);
         let response = self.request_with_crumb(&url).await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         finance_query_base::models::market::industries::IndustryData::from_response(json)
             .map_err(|e| finance_query_base::error::FinanceError::response_structure("industry", e))
     }
@@ -727,7 +728,7 @@ impl YahooClient {
         let response = self
             .request_with_params(crate::adapters::yahoo::endpoints::api::MARKET_TIME, &params)
             .await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         finance_query_base::models::market::hours::MarketHours::from_response(json)
             .map_err(|e| finance_query_base::error::FinanceError::response_structure("hours", e))
     }
@@ -751,7 +752,7 @@ impl YahooClient {
         let response = self
             .request_with_params(crate::adapters::yahoo::endpoints::api::CURRENCIES, &params)
             .await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         Ok(finance_query_base::models::market::currencies::Currency::from_response(json)?)
     }
 
@@ -779,7 +780,7 @@ impl YahooClient {
                 &params,
             )
             .await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         Ok(
             finance_query_base::models::market::market_summary::MarketSummaryQuote::from_response(
                 json,
@@ -811,7 +812,7 @@ impl YahooClient {
         let url = crate::adapters::yahoo::endpoints::api::trending(region);
         let params = [("lang", lang), ("region", region)];
         let response = self.request_with_params(&url, &params).await?;
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = Self::json(response).await?;
         Ok(finance_query_base::models::discovery::trending::TrendingQuote::from_response(json)?)
     }
 }
@@ -838,10 +839,9 @@ mod tests {
             .await
             .unwrap();
         let response = super::YahooClient::check_response(response).await.unwrap();
-        assert_eq!(response.url().query(), Some("symbols=AAPL"));
-        let err = finance_query_base::error::FinanceError::from(
-            response.json::<serde_json::Value>().await.unwrap_err(),
-        );
+        let err = super::YahooClient::json::<serde_json::Value>(response)
+            .await
+            .unwrap_err();
         assert!(!err.to_string().contains("crumb-secret"), "{err}");
         assert!(!format!("{err:?}").contains("crumb-secret"));
     }

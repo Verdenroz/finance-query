@@ -125,7 +125,7 @@ async fn fetch_direct(
         .await
         .map_err(|e| e.with_symbol(symbol))?;
 
-    Ok(response.json().await?)
+    Ok(YahooClient::json(response).await?)
 }
 
 /// Fetch entire history by chunking into 10-year periods.
@@ -490,7 +490,7 @@ pub async fn fetch_with_dates(
         .await
         .map_err(|e| e.with_symbol(symbol))?;
 
-    Ok(response.json().await?)
+    Ok(YahooClient::json(response).await?)
 }
 
 /// Convert raw chart JSON into a canonical `Chart` model.

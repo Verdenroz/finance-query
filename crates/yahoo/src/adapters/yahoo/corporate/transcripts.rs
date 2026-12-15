@@ -31,7 +31,7 @@ pub(crate) async fn fetch(
     ];
 
     let response = client.request_with_params(url, &params).await?;
-    let dto = response.json::<TranscriptDTO>().await?;
+    let dto = YahooClient::json::<TranscriptDTO>(response).await?;
     Ok(dto.into_transcript(symbol, Some(call.url.clone())))
 }
 
@@ -41,7 +41,7 @@ pub(crate) async fn get_quartr_id(client: &YahooClient, symbol: &str) -> Result<
 
     let url = api::quote_type(symbol);
     let response = client.request_with_crumb(&url).await?;
-    let data: QuoteTypeResponse = response.json().await?;
+    let data: QuoteTypeResponse = YahooClient::json(response).await?;
 
     data.quote_type
         .result

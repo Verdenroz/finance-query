@@ -59,13 +59,13 @@ pub(crate) async fn fetch_results(
     let response = client.request_with_params(api::LOOKUP, &params).await?;
 
     if options.get_include_logo() {
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = YahooClient::json(response).await?;
         let json = enrich_with_logos(client, json).await?;
         Ok(finance_query_base::models::discovery::lookup::LookupResults::from_json(json)?)
     } else {
         Ok(
             finance_query_base::models::discovery::lookup::LookupResults::from_slice(
-                &response.bytes().await?,
+                &YahooClient::bytes(response).await?,
             )?,
         )
     }
