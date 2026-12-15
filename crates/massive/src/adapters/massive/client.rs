@@ -265,6 +265,7 @@ impl MassiveClient {
         let Some(text) = env.text() else {
             return Err(match status {
                 "NOT_FOUND" => FinanceError::not_found("Unknown error"),
+                "NOT_AUTHORIZED" => refusal("Unknown error".to_string()),
                 _ => FinanceError::external_api(400).with_provider(Provider::Massive),
             });
         };
@@ -488,6 +489,7 @@ mod tests {
                 r#"{"status":"NOT_AUTHORIZED","message":"plan restriction"}"#,
                 Want::NotEntitled,
             ),
+            (r#"{"status":"NOT_AUTHORIZED"}"#, Want::Auth),
             (r#"{"status":"OK"}"#, Want::Ok),
             (r#"[{"ticker":"AAPL"}]"#, Want::Ok),
             (r#"{}"#, Want::Ok),
