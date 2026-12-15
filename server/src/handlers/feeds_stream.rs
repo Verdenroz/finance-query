@@ -46,6 +46,7 @@ use axum::{
 };
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
+use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::{AppState, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -64,10 +65,13 @@ impl Drop for ConnectionGuard {
 /// WebSocket /v2/feeds/stream
 pub(crate) async fn ws_feeds_stream_handler(
     Extension(state): Extension<AppState>,
+    quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    limits::limit_messages(ws).on_upgrade(move |socket| handle_feeds_stream_socket(state, socket))
+    let quota = quota.map(|Extension(q)| q);
+    limits::limit_messages(ws)
+        .on_upgrade(move |socket| handle_feeds_stream_socket(state, quota, socket))
 }
 
 /// Parse requested source slugs into `FeedSource`s.
@@ -93,24 +97,36 @@ fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
     Ok(cmd)
 }
 
+/// Parse a client command and charge it to the client's rate limit.
+fn read_command(text: &str, quota: Option<&ClientQuota>) -> Result<FeedStreamCommand, String> {
+    let cmd = parse_command(text)?;
+    charge_command(quota)?;
+    Ok(cmd)
+}
+
 fn error_message(msg: &str) -> Message {
     Message::Text(serde_json::json!({"error": msg}).to_string().into())
 }
 
-async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
+async fn handle_feeds_stream_socket(
+    state: AppState,
+    quota: Option<ClientQuota>,
+    mut socket: WebSocket,
+) {
     let _guard = ConnectionGuard;
     info!("New feeds streaming WebSocket connection");
 
     let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<Message>(32);
 
     // Wait for initial subscription message.
-    let (initial_sources, initial_names) = match wait_for_subscription(&mut socket).await {
-        Some(v) => v,
-        None => {
-            warn!("Feeds WebSocket closed before subscription");
-            return;
-        }
-    };
+    let (initial_sources, initial_names) =
+        match wait_for_subscription(&mut socket, quota.as_ref()).await {
+            Some(v) => v,
+            None => {
+                warn!("Feeds WebSocket closed before subscription");
+                return;
+            }
+        };
 
     info!("Starting feeds stream for sources: {:?}", initial_names);
 
@@ -193,7 +209,7 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = receiver.next().await {
             match msg {
-                Message::Text(text) => match parse_command(&text) {
+                Message::Text(text) => match read_command(&text, quota.as_ref()) {
                     Err(msg) => {
                         let _ = out_tx.send(error_message(&msg)).await;
                     }
@@ -280,10 +296,11 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 /// on the socket and continuing to wait rather than closing on a bad message.
 async fn wait_for_subscription(
     socket: &mut WebSocket,
+    quota: Option<&ClientQuota>,
 ) -> Option<(Vec<FeedSource>, HashSet<String>)> {
     while let Some(Ok(msg)) = socket.next().await {
         let Message::Text(text) = msg else { continue };
-        let cmd = match parse_command(&text) {
+        let cmd = match read_command(&text, quota) {
             Ok(cmd) => cmd,
             Err(msg) => {
                 let _ = socket.send(error_message(&msg)).await;
@@ -347,6 +364,22 @@ mod tests {
             .map(FeedSource::name)
             .collect();
         assert_eq!(fresh, [FeedSource::Cnbc.name(), FeedSource::Ecb.name()]);
+    }
+
+    #[tokio::test]
+    async fn commands_over_the_rate_limit_get_an_error_reply() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_support::connect_limited(router, "/v2/feeds/stream", 2).await;
+        let unsubscribe = r#"{"unsubscribe":["sec"]}"#.to_string();
+        let first = test_support::round_trip(&mut socket, unsubscribe.clone()).await;
+        assert!(first.unwrap().contains("subscribe"));
+        for _ in 0..2 {
+            let reply = test_support::round_trip(&mut socket, unsubscribe.clone()).await;
+            assert!(reply.unwrap().contains("Rate limit exceeded"));
+        }
     }
 
     #[tokio::test]

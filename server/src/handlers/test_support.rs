@@ -3,8 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::{Extension, Router};
+use std::net::SocketAddr;
+
+use axum::{Extension, Router, middleware};
 use finance_query::Providers;
+use finance_query_server::rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache};
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::Message;
@@ -24,10 +27,29 @@ pub(crate) async fn empty_state() -> AppState {
 
 /// Serve `router` with [`empty_state`] and open a socket on `path`.
 pub(crate) async fn connect(router: Router, path: &str) -> Socket {
+    connect_limited(router, path, u32::MAX).await
+}
+
+/// [`connect`] behind the rate limiter at `requests_per_minute` per client.
+pub(crate) async fn connect_limited(
+    router: Router,
+    path: &str,
+    requests_per_minute: u32,
+) -> Socket {
     let state = empty_state().await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let app = router.layer(Extension(state));
+    let limiter = RateLimiterState::new(RateLimitConfig {
+        requests_per_minute,
+        trust_forwarded_for: false,
+    });
+    let app = router
+        .layer(Extension(state))
+        .layer(middleware::from_fn_with_state(
+            limiter,
+            rate_limit_middleware,
+        ))
+        .into_make_service_with_connect_info::<SocketAddr>();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let (socket, _) = tokio_tungstenite::connect_async(format!("ws://{addr}{path}"))
         .await

@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 use super::FinanceSchema;
 use crate::limits;
-use crate::rate_limit::ClientQuota;
+use crate::rate_limit::{ClientQuota, RATE_LIMITED};
 
 /// Outbound frames buffered between the protocol task and the socket.
 const OUTBOUND_CAPACITY: usize = 32;
@@ -56,7 +56,7 @@ async fn serve_operations(
         async move {
             match refused {
                 Some(operation) => {
-                    let _ = refusals.send(operation.error("Rate limit exceeded")).await;
+                    let _ = refusals.send(operation.error(RATE_LIMITED)).await;
                     false
                 }
                 None => true,

@@ -247,6 +247,18 @@ impl RateLimiterState {
     }
 }
 
+/// Error text for a request or command refused by the rate limit.
+pub const RATE_LIMITED: &str = "Rate limit exceeded";
+
+/// Charge a command sent on an open socket to `quota`, when the upgrade
+/// request carried one.
+pub fn charge_command(quota: Option<&ClientQuota>) -> Result<(), String> {
+    match quota.map(ClientQuota::charge) {
+        Some(Err(_)) => Err(RATE_LIMITED.to_string()),
+        _ => Ok(()),
+    }
+}
+
 /// The bucket a request was admitted under, left in the request's extensions
 /// so a long-lived connection can charge later work to the same client.
 #[derive(Clone)]
@@ -380,7 +392,7 @@ pub async fn rate_limit_middleware(
             warn!("Rate limit exceeded (retry after {} seconds)", retry_after);
 
             let error_response = RateLimitError {
-                error: "Rate limit exceeded".to_string(),
+                error: RATE_LIMITED.to_string(),
                 status: StatusCode::TOO_MANY_REQUESTS.as_u16(),
                 message: format!(
                     "Too many requests. Please retry after {} seconds.",

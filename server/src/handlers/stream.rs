@@ -48,6 +48,7 @@ use axum::{
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
 use finance_query_server::limits::{self, MAX_BATCH};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
+use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
@@ -69,8 +70,11 @@ fn parse_rules(rules: &[WsAlertRule]) -> Result<Vec<AlertRule>, String> {
     rules.iter().map(WsAlertRule::parse).collect()
 }
 
-fn parse_command(text: &str) -> Result<StreamCommand, String> {
-    serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))
+/// Parse a client command and charge it to the client's rate limit.
+fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<StreamCommand, String> {
+    let cmd = serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
+    charge_command(quota)?;
+    Ok(cmd)
 }
 
 /// One `{"error": ...}` frame.
@@ -186,19 +190,22 @@ impl Drop for ConnectionGuard {
 /// WebSocket /v2/stream
 pub(crate) async fn ws_stream_handler(
     Extension(state): Extension<AppState>,
+    quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
     // Track new WebSocket connection
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    limits::limit_messages(ws).on_upgrade(move |socket| handle_stream_socket(state, socket))
+    let quota = quota.map(|Extension(q)| q);
+    limits::limit_messages(ws).on_upgrade(move |socket| handle_stream_socket(state, quota, socket))
 }
 
 /// Handle the WebSocket connection for streaming
-async fn handle_stream_socket(state: AppState, mut socket: WebSocket) {
+async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut socket: WebSocket) {
     let _guard = ConnectionGuard; // Ensures connection count is decremented on exit
     info!("New streaming WebSocket connection");
 
-    let Some((symbols, initial_rules)) = wait_for_subscription(&mut socket).await else {
+    let Some((symbols, initial_rules)) = wait_for_subscription(&mut socket, quota.as_ref()).await
+    else {
         warn!("WebSocket closed before subscription");
         return;
     };
@@ -225,6 +232,7 @@ async fn handle_stream_socket(state: AppState, mut socket: WebSocket) {
         Arc::clone(&client),
         state.stream_hub.clone(),
         out_tx,
+        quota,
     ));
 
     // Wait for either task to complete, then ensure per-client resources are torn down.
@@ -340,6 +348,7 @@ async fn run_recv_task(
     client: Arc<ClientState>,
     hub: StreamHub,
     out_tx: mpsc::Sender<Message>,
+    quota: Option<ClientQuota>,
 ) {
     while let Some(Ok(msg)) = receiver.next().await {
         if matches!(msg, Message::Close(_)) {
@@ -349,7 +358,7 @@ async fn run_recv_task(
         let Message::Text(text) = msg else {
             continue;
         };
-        let cmd = match parse_command(&text) {
+        let cmd = match parse_command(&text, quota.as_ref()) {
             Ok(cmd) => cmd,
             Err(message) => {
                 let _ = out_tx.send(error_msg(message)).await;
@@ -438,12 +447,13 @@ async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &Str
 /// parsed rules, if any.
 async fn wait_for_subscription(
     socket: &mut WebSocket,
+    quota: Option<&ClientQuota>,
 ) -> Option<(Vec<String>, Option<Vec<AlertRule>>)> {
     while let Some(Ok(msg)) = socket.next().await {
         let Message::Text(text) = msg else {
             continue;
         };
-        let cmd = match parse_command(&text) {
+        let cmd = match parse_command(&text, quota) {
             Ok(cmd) => cmd,
             Err(message) => {
                 let _ = socket.send(error_msg(message)).await;
@@ -485,6 +495,7 @@ mod tests {
     use super::*;
     use crate::handlers::test_support;
     use finance_query::streaming::AlertCondition;
+    use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
 
     fn command(json: &str) -> StreamCommand {
         serde_json::from_str(json).expect("command should deserialize")
@@ -558,6 +569,21 @@ mod tests {
     async fn stream_socket() -> test_support::Socket {
         let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
         test_support::connect(router, "/v2/stream").await
+    }
+
+    #[tokio::test]
+    async fn commands_over_the_rate_limit_get_an_error_reply() {
+        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
+        let mut socket = test_support::connect_limited(router, "/v2/stream", 2).await;
+        let unsubscribe = r#"{"unsubscribe":["A"]}"#;
+        socket
+            .send(TungsteniteMessage::text(unsubscribe))
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            let reply = test_support::round_trip(&mut socket, unsubscribe.to_string()).await;
+            assert!(reply.unwrap().contains("Rate limit exceeded"));
+        }
     }
 
     #[tokio::test]
