@@ -3,10 +3,10 @@
 use chrono::{Datelike, Days, Months, NaiveDate};
 use chrono_tz::America::New_York;
 use finance_query_base::Provider;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::providers::Operation;
 use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::providers::Operation;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::{Interval, TimeRange};
 
@@ -121,11 +121,11 @@ fn range_to_dates(range: TimeRange, today: NaiveDate) -> Result<(NaiveDate, Naiv
     ))
 }
 
-/// Helper: convert a Unix timestamp to "YYYY-MM-DD".
-fn timestamp_to_date(ts: i64) -> String {
+/// Convert a Unix timestamp to its UTC date.
+fn timestamp_to_date(param: &str, ts: i64) -> Result<NaiveDate> {
     chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
+        .map(|dt| dt.date_naive())
+        .ok_or_else(|| FinanceError::invalid_parameter(param, "timestamp out of range"))
 }
 
 /// Build a chart from one aggregates response. A response with a `next_url`
@@ -228,8 +228,8 @@ pub async fn fetch_chart_range_response(
     start: i64,
     end: i64,
 ) -> Result<Chart> {
-    let from = timestamp_to_date(start);
-    let to = timestamp_to_date(end);
+    let from = timestamp_to_date("start", start)?.to_string();
+    let to = timestamp_to_date("end", end)?.to_string();
     let (mult, timespan) = interval_to_massive(interval)?;
     let aggs = stock_aggregates(
         symbol,
@@ -320,6 +320,18 @@ mod tests {
     }
 
     #[test]
+    fn out_of_range_timestamps_are_rejected() {
+        assert_eq!(
+            timestamp_to_date("start", 1_704_067_200).unwrap(),
+            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()
+        );
+        assert!(matches!(
+            timestamp_to_date("start", i64::MAX),
+            Err(FinanceError::InvalidParameter { .. })
+        ));
+    }
+
+    #[test]
     fn a_chart_cut_short_by_the_row_limit_reports_no_range() {
         let body = |next_url: Option<&str>| {
             serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({
@@ -341,7 +353,9 @@ mod tests {
             "AAPL",
             Interval::OneMinute,
             Some(TimeRange::OneYear),
-            body(Some("https://api.massive.com/v2/aggs/ticker/AAPL/range/1/minute/1704153600000/2024-12-31")),
+            body(Some(
+                "https://api.massive.com/v2/aggs/ticker/AAPL/range/1/minute/1704153600000/2024-12-31",
+            )),
         );
         assert_eq!(whole.range, Some(TimeRange::OneYear));
         assert_eq!(cut.range, None);

@@ -87,7 +87,7 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
             Some((
                 date.to_string(),
                 init!(DividendEvent {
-                    amount: d.cash_amount.unwrap_or(0.0),
+                    amount: d.cash_amount?,
                     date,
                 }),
             ))
@@ -97,8 +97,8 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
         .into_iter()
         .filter_map(|s| {
             let date = parse_date(&s.execution_date)?;
-            let numerator = s.split_to.unwrap_or(1.0);
-            let denominator = s.split_from.unwrap_or(1.0);
+            let numerator = s.split_to?;
+            let denominator = s.split_from?;
             Some((
                 date.to_string(),
                 init!(SplitEvent {
@@ -145,5 +145,22 @@ mod tests {
         let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
         assert_eq!(events.dividends.len(), 1);
         assert_eq!(events.dividends[&ex_date.to_string()].date, ex_date);
+    }
+
+    #[test]
+    fn events_without_an_amount_or_ratio_are_dropped() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "ex_dividend_date": "2024-11-08" }
+        ]))
+        .unwrap();
+        let splits: Vec<Split> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "execution_date": "2020-08-31", "split_from": 1.0, "split_to": 4.0 },
+            { "ticker": "AAPL", "execution_date": "2014-06-09", "split_from": 1.0 }
+        ]))
+        .unwrap();
+        let events = chart_events(dividends, splits);
+        assert!(events.dividends.is_empty());
+        assert_eq!(events.splits.len(), 1);
+        assert!(events.splits.values().all(|s| s.split_ratio == "4:1"));
     }
 }

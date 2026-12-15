@@ -697,7 +697,10 @@ mod tests {
         ));
         assert!(matches!(
             err("/rate").await,
-            FinanceError::RateLimited { provider: Some(Provider::Massive), .. }
+            FinanceError::RateLimited {
+                provider: Some(Provider::Massive),
+                ..
+            }
         ));
         assert!(matches!(
             err("/bad-request").await,

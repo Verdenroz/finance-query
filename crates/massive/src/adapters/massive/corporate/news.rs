@@ -84,21 +84,21 @@ pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
         .results
         .into_iter()
         .flatten()
-        .map(|a| article_to_news(a, now))
+        .filter_map(|a| article_to_news(a, now))
         .collect())
 }
 
-fn article_to_news(a: NewsArticle, now: chrono::DateTime<chrono::Utc>) -> News {
+fn article_to_news(a: NewsArticle, now: chrono::DateTime<chrono::Utc>) -> Option<News> {
     let time = a.published_utc.unwrap_or_default();
-    init!(News {
-        title: a.title.unwrap_or_default(),
-        link: a.article_url.unwrap_or_default(),
+    Some(init!(News {
+        title: a.title?,
+        link: a.article_url?,
         source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
         image: a.image_url.unwrap_or_default(),
         published_at: News::parse_published_at(&time, now),
         time,
         provider_id: Some(Provider::Massive),
-    })
+    }))
 }
 
 /// Score a symbol from the sentiment insights on its 10 most recent articles.
@@ -128,12 +128,10 @@ fn score_sentiment(
         .filter_map(|insight| insight.sentiment.as_deref())
         .collect();
     if sentiments.is_empty() {
-        return init!(
-            finance_query_base::models::sentiment::SymbolSentiment {
-                score: None,
-                label: None,
-            }
-        );
+        return init!(finance_query_base::models::sentiment::SymbolSentiment {
+            score: None,
+            label: None,
+        });
     }
 
     let count = |label| sentiments.iter().filter(|s| **s == label).count() as f64;
@@ -145,12 +143,10 @@ fn score_sentiment(
     } else {
         SentimentLabel::Neutral
     };
-    init!(
-        finance_query_base::models::sentiment::SymbolSentiment {
-            score: Some(score),
-            label: Some(label),
-        }
-    )
+    init!(finance_query_base::models::sentiment::SymbolSentiment {
+        score: Some(score),
+        label: Some(label),
+    })
 }
 
 #[cfg(test)]
@@ -173,11 +169,21 @@ mod tests {
             "tickers": ["UBS"]
         }]))
         .remove(0);
-        let news = article_to_news(article, chrono::Utc::now());
+        let news = article_to_news(article, chrono::Utc::now()).unwrap();
         assert_eq!(
             news.image,
             "https://i-invdn-com.investing.com/news/LYNXNPEC4I0AL_L.jpg"
         );
+    }
+
+    #[test]
+    fn articles_without_a_title_or_link_are_dropped() {
+        for article in articles(serde_json::json!([
+            { "title": "No link" },
+            { "article_url": "https://example.com/untitled" }
+        ])) {
+            assert!(article_to_news(article, chrono::Utc::now()).is_none());
+        }
     }
 
     #[test]

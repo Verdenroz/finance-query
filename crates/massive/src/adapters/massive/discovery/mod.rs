@@ -203,11 +203,11 @@ pub async fn fetch_similar_symbols_response(
         .results
         .unwrap_or_default()
         .into_iter()
-        .map(|r| {
-            init!(SimilarSymbol {
-                symbol: r.ticker.unwrap_or_default(),
+        .filter_map(|r| {
+            Some(init!(SimilarSymbol {
+                symbol: r.ticker?,
                 score: 0.0,
-            })
+            }))
         })
         .collect())
 }
@@ -217,7 +217,6 @@ pub async fn fetch_symbol_search_response(
     query: &str,
     limit: u32,
 ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
-    use finance_query_base::models::discovery::reference::SymbolMatch;
     let limit_str = limit.to_string();
     let paginated =
         all_tickers(&[("search", query), ("active", "true"), ("limit", &limit_str)]).await?;
@@ -225,23 +224,28 @@ pub async fn fetch_symbol_search_response(
         .results
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|t| {
-            Some(init!(SymbolMatch {
-                symbol: t.ticker?,
-                id: None,
-                name: t.name,
-                exchange: t.primary_exchange,
-                asset_type: t.asset_type,
-                currency: t.currency_name,
-                active: t.active,
-                market_cap_rank: None,
-                thumbnail: None,
-                image: None,
-                ipo_date: None,
-                delisted_date: None,
-            }))
-        })
+        .filter_map(ticker_to_match)
         .collect())
+}
+
+fn ticker_to_match(
+    t: TickerRefDTO,
+) -> Option<finance_query_base::models::discovery::reference::SymbolMatch> {
+    use finance_query_base::models::discovery::reference::SymbolMatch;
+    Some(init!(SymbolMatch {
+        symbol: t.ticker?,
+        id: None,
+        name: t.name,
+        exchange: t.primary_exchange,
+        asset_type: t.asset_type,
+        currency: t.currency_name.map(|c| c.to_uppercase()),
+        active: t.active,
+        market_cap_rank: None,
+        thumbnail: None,
+        image: None,
+        ipo_date: None,
+        delisted_date: None,
+    }))
 }
 
 /// Fetch detailed reference data for a ticker (canonical).
@@ -363,6 +367,23 @@ fn holiday_to_canonical(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_matches_carry_an_uppercase_currency() {
+        let ticker: TickerRefDTO = serde_json::from_value(serde_json::json!({
+            "ticker": "AAPL",
+            "name": "Apple Inc.",
+            "market": "stocks",
+            "locale": "us",
+            "primary_exchange": "XNAS",
+            "type": "CS",
+            "active": true,
+            "currency_name": "usd"
+        }))
+        .unwrap();
+        let found = ticker_to_match(ticker).unwrap();
+        assert_eq!(found.currency.as_deref(), Some("USD"));
+    }
 
     #[test]
     fn holiday_maps_to_calendar_entry() {
