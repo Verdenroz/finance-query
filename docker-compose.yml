@@ -138,6 +138,7 @@ services:
       - MCP_TRANSPORT=http
       - MCP_ADDR=0.0.0.0:3000
       - MCP_ALLOWED_HOSTS=${SERVER_NAME:-localhost}
+      - RATE_LIMIT_TRUST_FORWARDED_FOR=true
     networks:
       - backend
       - monitoring
