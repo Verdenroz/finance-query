@@ -237,7 +237,11 @@ pub struct SummaryDetail<F: Format = Both> {
     pub to_currency: Option<String>,
 
     /// Total assets (for funds)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::models::format::integral::<F, _>",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub total_assets: Option<F::Value<i64>>,
 
     /// Whether the security is tradeable

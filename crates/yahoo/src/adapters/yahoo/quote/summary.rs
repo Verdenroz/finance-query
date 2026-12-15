@@ -319,6 +319,27 @@ mod tests {
     }
 
     #[test]
+    fn float_total_assets_keeps_the_module() {
+        let total_assets = json!({"raw": 6.1282399E11, "fmt": "612.82B"});
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "defaultKeyStatistics": {"totalAssets": total_assets},
+                    "summaryDetail": {"totalAssets": total_assets}
+                }],
+                "error": null
+            }
+        });
+
+        let response = parse_summary(json, "SPY").unwrap();
+        let raw = |v: Option<finance_query_base::models::quote::FormattedValue<i64>>| v?.raw;
+        let stats = response.default_key_statistics.unwrap();
+        assert_eq!(raw(stats.total_assets), Some(612_823_990_000));
+        let detail = response.summary_detail.unwrap();
+        assert_eq!(raw(detail.total_assets), Some(612_823_990_000));
+    }
+
+    #[test]
     fn zero_prior_price_target_is_absent() {
         let json = json!({
             "quoteSummary": {

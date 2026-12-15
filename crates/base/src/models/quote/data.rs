@@ -676,7 +676,11 @@ pub struct Quote<F: Format = Both> {
     pub nav_price: Option<F::Value<f64>>,
 
     /// Total assets (for funds)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::models::format::integral::<F, _>",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub total_assets: Option<F::Value<i64>>,
 
     /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
@@ -1199,6 +1203,24 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(quote.live_price(), Some(101.0));
+    }
+
+    #[test]
+    fn total_assets_accepts_an_integral_float() {
+        let quote: Quote = serde_json::from_value(serde_json::json!({
+            "symbol": "SPY",
+            "totalAssets": 6.1282399E11
+        }))
+        .unwrap();
+        assert_eq!(
+            quote.total_assets.and_then(|v| v.raw),
+            Some(612_823_990_000)
+        );
+        let fractional = serde_json::from_value::<Quote>(serde_json::json!({
+            "symbol": "SPY",
+            "totalAssets": 1.5
+        }));
+        assert!(fractional.is_err());
     }
 
     #[test]

@@ -249,7 +249,11 @@ pub struct DefaultKeyStatistics<F: Format = Both> {
     pub three_year_average_return: Option<F::Value<f64>>,
 
     /// Total assets (for funds)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::models::format::integral::<F, _>",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub total_assets: Option<F::Value<i64>>,
 
     /// Trailing earnings per share
