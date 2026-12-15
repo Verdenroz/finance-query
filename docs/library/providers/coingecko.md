@@ -130,7 +130,15 @@ intervals:
 | Interval | Ranges | Bars |
 |---|---|---|
 | `ThirtyMinutes` | `OneDay`, or a window starting within the last day | CoinGecko's 30-minute bars |
-| `OneDay` | Up to `OneMonth`, `YearToDate` while January 1 is within the last 30 days, or a window starting within the last 30 days | 4-hour bars merged into UTC days; today's bar is partial |
+| `OneDay` | `OneDay`, `FiveDays`, `OneMonth`, `YearToDate` while January 1 is within the last 30 days, or a window starting within the last 30 days | 4-hour bars merged into UTC days, one per day of the range; today's bar is partial |
+
+Daily candles cover complete UTC days plus today's partial bar once its
+first 4-hour bar has closed. CoinGecko's 30-day window starts mid-day, so
+`OneMonth` returns 29 or 30 candles.
+
+`history(vs, range)` uses the range's default interval, so on a `CHART` route
+with only CoinGecko it serves `OneMonth` and an early-January `YearToDate`
+and nothing else. Route Binance or Kraken for the other ranges.
 
 Any other interval or a longer range returns `NotSupported`, so sequential
 routing falls through to the next `CHART` provider. Put Binance or Kraken

@@ -79,9 +79,12 @@ impl CryptoCoin {
     ///
     /// With the `coingecko` feature, `.route(Capability::CHART,
     /// [Provider::CoinGecko])` serves history keylessly by coin id, but only
-    /// `Interval::ThirtyMinutes` over `TimeRange::OneDay` and `Interval::OneDay`
-    /// over ranges up to 30 days; anything else is `NotSupported` there. Its
-    /// OHLC endpoint carries no volume, so those candles report `volume: 0`.
+    /// `Interval::ThirtyMinutes` over `TimeRange::OneDay`, and
+    /// `Interval::OneDay` over `OneDay`, `FiveDays`, `OneMonth`, and
+    /// `YearToDate` while January 1 is within the last 30 days. Any other
+    /// request is `NotSupported` there, so route Binance or Kraken after it.
+    /// Its OHLC endpoint carries no volume, so those candles report
+    /// `volume: 0`.
     pub async fn chart(
         &self,
         vs_currency: &str,
@@ -94,6 +97,11 @@ impl CryptoCoin {
 
     /// Fetch historical candles over `range` at a sensible default interval
     /// ([`TimeRange::default_interval`]).
+    ///
+    /// With `Capability::CHART` routed only to CoinGecko this serves
+    /// `TimeRange::OneMonth`, and `TimeRange::YearToDate` while January 1 is
+    /// within the last 30 days; every other range needs Binance or Kraken
+    /// routed. See [`chart`](Self::chart).
     pub async fn history(&self, vs_currency: &str, range: TimeRange) -> Result<Chart> {
         self.chart(vs_currency, range.default_interval(), range)
             .await
