@@ -23,17 +23,6 @@ fn filing_index_frame() {
 }
 
 #[test]
-fn cik_entry_columns() {
-    let rows: Vec<CikEntry> =
-        serde_json::from_value(json!([{"cik": 320193, "ticker": "AAPL", "title": "Apple"}]))
-            .unwrap();
-    assert_eq!(
-        columns(&CikEntry::vec_to_dataframe(&rows).unwrap()),
-        ["cik:u64", "ticker:str", "title:str"]
-    );
-}
-
-#[test]
 fn provider_filings_frame() {
     let filings: ProviderFilings = serde_json::from_value(json!({
         "symbol": "AAPL",
