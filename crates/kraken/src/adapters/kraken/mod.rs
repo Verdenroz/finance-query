@@ -156,12 +156,23 @@ mod tests {
         assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
         assert_eq!(quote.price, Some(63243.8));
         // Index 1 of each packed array is the rolling 24-hour figure, not today's.
-        assert_eq!(quote.volume_24h, Some(810.57235439));
+        assert_eq!(quote.volume_24h, Some(810.57235439 * 63240.68062));
         assert_eq!(quote.high_24h, Some(63712.1));
         assert_eq!(quote.low_24h, Some(62759.3));
         // Change is against today's open, the only reference Kraken publishes.
         assert_eq!(quote.change, Some(63243.8 - 63500.0));
         assert_eq!(quote.market_cap, None);
+    }
+
+    #[test]
+    fn volume_is_converted_to_the_quote_currency_with_the_24h_vwap() {
+        let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/kraken/ticker_xbtusd.json"))
+                .unwrap();
+        let raw = envelope.result.unwrap().into_values().next().unwrap();
+        let quote = to_quote("bitcoin", "BTC", &raw);
+        let volume = quote.volume_24h.unwrap();
+        assert!((volume - 5701.46442003 * 46387.86093).abs() < 1e-3, "{volume}");
     }
 
     #[test]

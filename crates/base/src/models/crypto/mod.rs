@@ -30,7 +30,7 @@ pub struct CryptoQuote {
     pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
-    /// 24-hour trading volume
+    /// 24-hour trading volume, in the requested quote currency
     pub volume_24h: Option<f64>,
     /// Absolute price change over the trailing 24 hours
     pub change: Option<f64>,
@@ -66,7 +66,7 @@ pub struct CoinQuote {
     pub market_cap: Option<f64>,
     /// 24-hour price change percentage
     pub change_percent_24h: Option<f64>,
-    /// 24-hour trading volume
+    /// 24-hour trading volume, in the requested quote currency
     pub volume_24h: Option<f64>,
     /// Circulating supply
     pub circulating_supply: Option<f64>,

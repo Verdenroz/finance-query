@@ -12,6 +12,9 @@ const ROLLING_24H: usize = 1;
 
 /// Map a Kraken ticker onto the canonical [`CryptoQuote`].
 ///
+/// Kraken reports volume in the base asset, so `volume_24h` is that volume
+/// times the 24-hour VWAP, which gives the quote-currency turnover.
+///
 /// `change` is measured against today's opening price (00:00 UTC), not
 /// a price from exactly 24 hours ago: Kraken publishes the former and not the
 /// latter. Early in the UTC day the figure is therefore a short-window change.
@@ -34,7 +37,9 @@ pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> Cr
         price: last,
         // An exchange knows what trades on it, not how much of an asset exists.
         market_cap: None,
-        volume_24h: KrakenTicker::at(&ticker.v, ROLLING_24H),
+        volume_24h: KrakenTicker::at(&ticker.v, ROLLING_24H)
+            .zip(KrakenTicker::at(&ticker.p, ROLLING_24H))
+            .map(|(volume, vwap)| volume * vwap),
         change,
         change_percent,
         high_24h: KrakenTicker::at(&ticker.h, ROLLING_24H),

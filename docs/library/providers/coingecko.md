@@ -85,7 +85,7 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = largest) |
 | `change_percent_24h` | `Option<f64>` | 24-hour price change (%) |
-| `volume_24h` | `Option<f64>` | 24-hour trading volume |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume, in the requested quote currency |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
