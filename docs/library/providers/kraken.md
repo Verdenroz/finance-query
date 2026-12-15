@@ -66,6 +66,8 @@ None of that reaches your call sites. Pass normal tickers, coin ids, or separate
 | chart symbol `BTC-USD` | `XBTUSD` |
 | chart symbol `SOLUSD` | `SOLUSD` |
 
+Coin ids resolve the same way as on [Binance](binance.md#symbols): about 25 majors by CoinGecko id, other letter-and-digit ids as tickers, and any other id (`usd-coin`) as `NotSupported`.
+
 Kraken also answers with a pair name that differs from the one requested (`XBTUSD` comes back keyed as `XXBTZUSD`), so the adapter reads the response positionally rather than looking up the name it sent.
 
 ## Response notes

@@ -3,6 +3,7 @@
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::crypto::CryptoQuote;
+use finance_query_base::providers::{Operation, Provider};
 
 use super::models::KrakenTicker;
 use super::symbols;
@@ -49,11 +50,17 @@ pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: &KrakenTicker) -> Cr
 }
 
 /// Fetch a Kraken spot quote for `id` priced in `vs_currency`.
+///
+/// An id that maps to no ticker reports `NotSupported`, so dispatch tries the
+/// next provider.
 pub(crate) async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
 ) -> Result<CryptoQuote> {
-    let pair = symbols::pair(id, vs_currency);
+    let (Some(base), Some(pair)) = (symbols::resolve_ticker(id), symbols::pair(id, vs_currency))
+    else {
+        return Err(Operation::CryptoQuote.not_supported(Provider::Kraken));
+    };
     let ticker = super::client()?.ticker(&pair).await?;
-    Ok(to_quote(id, &symbols::resolve_ticker(id), &ticker))
+    Ok(to_quote(id, &base, &ticker))
 }

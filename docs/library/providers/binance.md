@@ -56,7 +56,7 @@ Binance names a market as one concatenated string with no separator (`BTCUSDT`).
 | chart symbol `BTCUSDT` | `BTCUSDT` |
 | chart symbol `ETH/BTC` | `ETHBTC` |
 
-CoinGecko-style coin ids are recognised for about 25 majors so a route swap between CoinGecko and Binance does not change your call sites. Anything not in that list is treated as a ticker, which is usually right.
+CoinGecko-style coin ids are recognised for about 25 majors, hyphenated ones such as `avalanche-2` included, so a route swap between CoinGecko and Binance does not change your call sites. Anything else made only of letters and digits is treated as a ticker, which is usually right. Any other id (`usd-coin`) returns `NotSupported`, so sequential routing falls through to the next provider.
 
 !!! warning "USD means USDT"
     Binance spot lists no USD markets: dollar pairs are quoted in the USDT stablecoin, so `"usd"` is mapped to `USDT`. That is what callers mean in practice, but USDT is not the US dollar and can trade off its peg.

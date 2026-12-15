@@ -30,13 +30,11 @@ pub(crate) fn quote_asset(vs_currency: &str) -> String {
     }
 }
 
-/// Build a Binance market symbol from a coin id/ticker and a quote currency.
-pub(crate) fn pair(base_id: &str, vs_currency: &str) -> String {
-    format!(
-        "{}{}",
-        coins::resolve_ticker(base_id),
-        quote_asset(vs_currency)
-    )
+/// Build a Binance market symbol from a coin id/ticker and a quote currency,
+/// or `None` when the id maps to no ticker.
+pub(crate) fn pair(base_id: &str, vs_currency: &str) -> Option<String> {
+    let ticker = coins::resolve_ticker(base_id)?;
+    Some(format!("{ticker}{}", quote_asset(vs_currency)))
 }
 
 /// Split a Binance market symbol back into `(base, quote)`.
@@ -49,16 +47,17 @@ pub(crate) fn split_pair(symbol: &str) -> Option<(&str, &str)> {
 /// Normalise any of the symbol spellings the library uses into a Binance
 /// market symbol.
 ///
-/// Accepts a separated pair (`BTC-USD`, `BTC/USDT`, `BTC_USD`) or an already
-/// concatenated market (`BTCUSDT`). A bare asset with no quote (`BTC`) is
-/// ambiguous and returns `None`.
+/// Accepts a separated pair (`BTC-USD`, `BTC/USDT`, `BTC_USD`, `AVALANCHE-2-USD`)
+/// or an already concatenated market (`BTCUSDT`). The quote follows the last
+/// separator, since coin ids contain hyphens. A bare asset with no quote
+/// (`BTC`) is ambiguous and returns `None`, as does an id with no known ticker.
 pub(crate) fn parse_market(symbol: &str) -> Option<String> {
     let symbol = symbol.trim();
     if let Some((base, quote)) = symbol
-        .split_once(['-', '/', '_'])
+        .rsplit_once(['-', '/', '_'])
         .filter(|(b, q)| !b.is_empty() && !q.is_empty())
     {
-        return Some(pair(base, quote));
+        return pair(base, quote);
     }
     let upper = symbol.to_uppercase();
     split_pair(&upper).is_some().then_some(upper)
@@ -78,8 +77,11 @@ mod tests {
 
     #[test]
     fn pairs_are_built_from_id_and_quote() {
-        assert_eq!(pair("bitcoin", "usd"), "BTCUSDT");
-        assert_eq!(pair("ETH", "EUR"), "ETHEUR");
+        assert_eq!(pair("bitcoin", "usd").as_deref(), Some("BTCUSDT"));
+        assert_eq!(pair("ETH", "EUR").as_deref(), Some("ETHEUR"));
+        assert_eq!(pair("avalanche-2", "usd").as_deref(), Some("AVAXUSDT"));
+        assert_eq!(pair("shiba-inu", "usd").as_deref(), Some("SHIBUSDT"));
+        assert_eq!(pair("usd-coin", "usd"), None);
     }
 
     #[test]
@@ -99,6 +101,9 @@ mod tests {
         assert_eq!(parse_market("bitcoin_eur").as_deref(), Some("BTCEUR"));
         assert_eq!(parse_market("BTCUSDT").as_deref(), Some("BTCUSDT"));
         assert_eq!(parse_market("ethbtc").as_deref(), Some("ETHBTC"));
+        assert_eq!(parse_market("AVALANCHE-2-USD").as_deref(), Some("AVAXUSDT"));
+        assert_eq!(parse_market("SHIBA-INU-USD").as_deref(), Some("SHIBUSDT"));
+        assert_eq!(parse_market("USD-COIN-USD"), None);
         // A bare asset names no market.
         assert_eq!(parse_market("BTC"), None);
     }

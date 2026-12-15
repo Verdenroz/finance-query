@@ -175,6 +175,33 @@ mod tests {
         assert!((volume - 5701.46442003 * 46387.86093).abs() < 1e-3, "{volume}");
     }
 
+    #[tokio::test]
+    async fn a_hyphenated_coin_id_quotes_its_pair() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/Ticker")
+            .match_query(mockito::Matcher::UrlEncoded("pair".into(), "AVAXUSD".into()))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!("../../../tests/fixtures/kraken/ticker_avaxusd.json"))
+            .create_async()
+            .await;
+
+        let pair = symbols::pair("avalanche-2", "usd").unwrap();
+        let raw = test_client(&server.url()).ticker(&pair).await.unwrap();
+        let quote = to_quote("avalanche-2", "AVAX", &raw);
+        assert_eq!(quote.name.as_deref(), Some("Avalanche"));
+        assert_eq!(quote.price, Some(5.509));
+    }
+
+    #[tokio::test]
+    async fn an_unmappable_coin_id_is_not_supported() {
+        let err = fetch_crypto_quote_response("usd-coin", "usd")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
+
     #[test]
     fn an_unrecognised_coin_has_no_name() {
         let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =

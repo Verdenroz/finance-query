@@ -167,6 +167,40 @@ mod tests {
         assert_eq!(quote.circulating_supply, None);
     }
 
+    #[tokio::test]
+    async fn a_hyphenated_coin_id_quotes_its_market() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/ticker/24hr")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "symbol".into(),
+                "AVAXUSDT".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!("../../../tests/fixtures/binance/ticker_avaxusdt.json"))
+            .create_async()
+            .await;
+
+        let market = symbols::pair("avalanche-2", "usd").unwrap();
+        let raw = test_client(&server.url())
+            .ticker_24hr(&market)
+            .await
+            .unwrap();
+        let quote = to_quote("avalanche-2", raw);
+        assert_eq!(quote.symbol, "AVAX");
+        assert_eq!(quote.name.as_deref(), Some("Avalanche"));
+        assert_eq!(quote.price, Some(5.509));
+    }
+
+    #[tokio::test]
+    async fn an_unmappable_coin_id_is_not_supported() {
+        let err = fetch_crypto_quote_response("usd-coin", "usd")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
+
     #[test]
     fn an_unrecognised_coin_has_no_name() {
         let mut ticker: super::models::Ticker24hr =
