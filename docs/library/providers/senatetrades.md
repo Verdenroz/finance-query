@@ -65,6 +65,7 @@ The browser session is not pooled: each call to `congressional_trades()` launche
 | `symbol` | Ticker column of the report's transaction table |
 | `first_name` / `last_name` | From the search results table |
 | `office` | Always `"Senate"` for this adapter |
+| `chamber` | Always `Chamber::Senate` |
 | `district` | Always `None`; senators represent a whole state |
 | `trade_type` | `Purchase`, `Sale`, `SaleFull`, `SalePartial`, or `Exchange`, from the transaction table's type column |
 | `amount` / `asset_description` | Read directly from the report's transaction table |

@@ -1053,6 +1053,7 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |
 | `put_call` | `InstitutionalHolding` | `call`, `put` |
 | `trade_type` | `CongressionalTrade` | `purchase`, `sale`, `sale_full`, `sale_partial`, `exchange`, `unknown` |
+| `chamber` | `CongressionalTrade` | `house`, `senate`, `unknown` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `status` | `MarketCalendarEntry` | `closed`, `early_close`, `unknown` |

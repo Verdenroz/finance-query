@@ -66,6 +66,7 @@ Extracting the transaction lines from one encrypted filing PDF takes under 13 mi
 | `symbol` | Ticker parsed from the PDF's asset description line |
 | `first_name` / `last_name` | From the yearly filing index |
 | `office` | Always `"House"` for this adapter |
+| `chamber` | Always `Chamber::House` |
 | `district` | State plus district (e.g. `"AL-04"`), from the filing index |
 | `trade_type` | `Purchase`, `Sale`, `SalePartial`, or `Exchange`, decoded from the PTR's `P`/`S`/`S (partial)`/`E` code |
 | `amount` | Reported range as filed (e.g. `"$1,001 - $15,000"`), unparsed |

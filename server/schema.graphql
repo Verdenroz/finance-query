@@ -507,6 +507,7 @@ type GqlCongressionalTrade {
 	firstName: String
 	lastName: String
 	office: String
+	chamber: String
 	district: String
 	tradeType: String
 	amount: String

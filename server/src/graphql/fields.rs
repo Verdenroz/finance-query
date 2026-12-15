@@ -854,6 +854,7 @@ pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "firstName",
     "lastName",
     "office",
+    "chamber",
     "district",
     "tradeType",
     "amount",

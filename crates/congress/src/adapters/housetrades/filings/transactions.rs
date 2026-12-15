@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use finance_query_base::models::filings::{CongressionalTrade, TradeType};
+use finance_query_base::models::filings::{Chamber, CongressionalTrade, TradeType};
 
 use super::super::models::PtrIndexEntry;
 use super::index::parse_us_date;
@@ -156,6 +156,7 @@ pub(super) fn to_congressional_trade(
         first_name: Some(entry.first.clone()),
         last_name: Some(entry.last.clone()),
         office: Some("House".to_string()),
+        chamber: Some(Chamber::House),
         district: Some(format_district(&entry.state_dst)),
         trade_type: tx.trade_type,
         amount_low,
@@ -297,6 +298,7 @@ mod tests {
         assert_eq!(trade.first_name.as_deref(), Some("Ed"));
         assert_eq!(trade.last_name.as_deref(), Some("Case"));
         assert_eq!(trade.office.as_deref(), Some("House"));
+        assert_eq!(trade.chamber, Some(Chamber::House));
         assert_eq!(trade.district.as_deref(), Some("HI-01"));
         assert_eq!(trade.disclosure_date, NaiveDate::from_ymd_opt(2026, 8, 18));
         assert_eq!(

@@ -380,10 +380,10 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        AcquiredDisposed, CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions,
-        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm,
-        InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor, ShareType,
-        TradeType, TransactionCode,
+        AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSearchResults,
+        EdgarSubmissions, FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection,
+        FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
+        RiskFactor, ShareType, TradeType, TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,
