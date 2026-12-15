@@ -35,6 +35,16 @@ async fn a_batch_query_over_the_limit_is_rejected() {
 }
 
 #[tokio::test]
+async fn feeds_over_the_limit_are_rejected() {
+    let query = format!(
+        "{{ feeds(sources: [{}]) {{ edges {{ cursor }} }} }}",
+        symbols(MAX_BATCH + 1)
+    );
+    let response = schema().await.execute(query).await;
+    assert_names_the_limit(&response.errors);
+}
+
+#[tokio::test]
 async fn a_price_stream_over_the_limit_is_rejected() {
     let query = format!(
         "subscription {{ priceStream(symbols: [{}]) {{ symbol }} }}",

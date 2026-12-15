@@ -127,9 +127,10 @@ pub fn parse_sources(
         return Ok(default_sources());
     };
 
-    let mut parsed = Vec::new();
+    let mut parsed: Vec<FeedSource> = Vec::new();
     for slug in slugs.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         match parse_source_slug(slug, form_type) {
+            Some(source) if parsed.iter().any(|p| p.name() == source.name()) => {}
             Some(source) => parsed.push(source),
             None => {
                 return Err(format!(
@@ -147,13 +148,14 @@ pub fn parse_sources(
     }
 }
 
-pub async fn get_feeds(
-    cache: &Cache,
-    sources: &[FeedSource],
-    source_key: &str,
-    form_type_key: &str,
-) -> ServiceResult {
-    let cache_key = Cache::key("feeds", &[source_key, form_type_key]);
+fn feeds_key(sources: &[FeedSource]) -> String {
+    let mut names: Vec<String> = sources.iter().map(FeedSource::name).collect();
+    names.sort_unstable();
+    Cache::key("feeds", &[&names.join(",")])
+}
+
+pub async fn get_feeds(cache: &Cache, sources: &[FeedSource]) -> ServiceResult {
+    let cache_key = feeds_key(sources);
     let sources = sources.to_vec();
 
     cache
@@ -198,6 +200,19 @@ mod tests {
             assert!(err.contains("formType"), "{form}: {err}");
         }
         assert!(parse_sources(Some(&sec_filings), Some("S-1/A")).is_ok());
+    }
+
+    #[test]
+    fn repeated_slugs_parse_to_one_source() {
+        let parsed = parse_sources(Some(&slugs(&["cnbc", "CNBC", "hn", "hackernews"])), None);
+        assert_eq!(parsed.unwrap().len(), 2);
+    }
+
+    #[test]
+    fn feed_keys_ignore_slug_spelling_and_order() {
+        let key = |list: &[&str]| feeds_key(&parse_sources(Some(&slugs(list)), None).unwrap());
+        assert_eq!(key(&["cnbc", "hn"]), key(&["hackernews", "CNBC"]));
+        assert_ne!(key(&["cnbc"]), key(&["cnbc", "hn"]));
     }
 
     #[test]

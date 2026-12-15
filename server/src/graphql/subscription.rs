@@ -141,7 +141,7 @@ impl SubscriptionRoot {
     async fn feed_stream(
         &self,
         ctx: &Context<'_>,
-        sources: Option<Vec<String>>,
+        #[graphql(validator(custom = "MaxBatch"))] sources: Option<Vec<String>>,
         form_type: Option<String>,
     ) -> Result<impl Stream<Item = Result<GqlFeedEntry>>> {
         let state = ctx.data::<AppState>()?;
