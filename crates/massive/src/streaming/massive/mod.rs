@@ -22,6 +22,7 @@ use tracing::{debug, info, warn};
 
 use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
 
+use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, apply_command};
@@ -178,6 +179,29 @@ pub(crate) fn prune_symbols<V>(
     state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
 }
 
+/// The error a status frame reports once the session is authenticated, if any.
+/// A `not_authorized` key has already authenticated, so it lacks entitlement.
+fn status_error(status: &serde_json::Value) -> Option<FinanceError> {
+    let kind = status.get("status")?.as_str()?;
+    let message = status
+        .get("message")
+        .and_then(|message| message.as_str())
+        .unwrap_or(kind)
+        .to_string();
+    let error = match kind {
+        "auth_failed" => FinanceError::authentication_failed(message),
+        "not_authorized" => FinanceError::not_entitled(message),
+        "error" | "max_connections" => {
+            return Some(FinanceError::stream(
+                StreamErrorKind::Protocol,
+                format!("Massive {kind}: {message}"),
+            ));
+        }
+        _ => return None,
+    };
+    Some(error.with_provider(Provider::Massive))
+}
+
 /// Run one connected Massive session, decoding wire events via `handler`.
 pub(crate) async fn run_massive_session<T, H>(
     class: AssetClass,
@@ -233,7 +257,13 @@ where
                     )));
                 };
                 match msg {
-                    MassiveMessage::Status(status) => debug!(target: log_target!(), "massive status: {status}"),
+                    MassiveMessage::Status(status) => {
+                        if let Some(e) = status_error(&status) {
+                            ready.permanent();
+                            return Err(e);
+                        }
+                        debug!(target: log_target!(), "massive status: {status}");
+                    }
                     MassiveMessage::Unknown(raw) => warn!(target: log_target!(), "unparsed massive frame: {raw}"),
                     msg => {
                         for item in handler.on_event(msg) {
@@ -305,6 +335,42 @@ mod tests {
             HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
         prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[test]
+    fn failure_status_frames_become_errors() {
+        let status = |frame: &str| match crate::adapters::massive::websocket::parse_messages(frame)
+            .remove(0)
+        {
+            MassiveMessage::Status(status) => status_error(&status),
+            other => panic!("not a status frame: {other:?}"),
+        };
+        assert!(
+            status(r#"[{"ev":"status","status":"success","message":"subscribed to: T.AAPL"}]"#)
+                .is_none()
+        );
+        assert!(
+            status(r#"[{"ev":"status","status":"connected","message":"Connected Successfully"}]"#)
+                .is_none()
+        );
+        assert!(matches!(
+            status(
+                r#"[{"ev":"status","status":"not_authorized","message":"not authorized for T.*"}]"#
+            ),
+            Some(FinanceError::NotEntitled {
+                provider: Some(Provider::Massive),
+                ..
+            })
+        ));
+        assert!(matches!(
+            status(r#"[{"ev":"status","status":"auth_failed","message":"authentication failed"}]"#),
+            Some(FinanceError::AuthenticationFailed { .. })
+        ));
+        assert!(matches!(
+            status(r#"[{"ev":"status","status":"max_connections","message":"Maximum number of websocket connections exceeded."}]"#),
+            Some(FinanceError::Stream { kind: StreamErrorKind::Protocol, ref context, .. })
+                if context.contains("Maximum number")
+        ));
     }
 
     #[test]
