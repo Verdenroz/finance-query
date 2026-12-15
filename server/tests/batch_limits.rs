@@ -64,3 +64,28 @@ async fn price_alerts_over_the_limit_are_rejected() {
     let response = schema().await.execute_stream(query).next().await.unwrap();
     assert_names_the_limit(&response.errors);
 }
+
+#[tokio::test]
+async fn one_full_batch_fits_the_complexity_limit_but_aliased_batches_do_not() {
+    let batch = |alias: &str| {
+        format!(
+            "{alias}: quotes(symbols: [{}]) {{ errors {{ symbol message }} }}",
+            symbols(MAX_BATCH)
+        )
+    };
+    let once = schema()
+        .await
+        .execute(format!("{{ {} }}", batch("a")))
+        .await;
+    assert!(
+        once.errors
+            .iter()
+            .all(|e| e.message != "Query is too complex."),
+        "{:?}",
+        once.errors
+    );
+
+    let aliased = format!("{{ {} {} }}", batch("a"), batch("b"));
+    let response = schema().await.execute(aliased).await;
+    assert_eq!(response.errors[0].message, "Query is too complex.");
+}

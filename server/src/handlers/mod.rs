@@ -332,3 +332,53 @@ pub(crate) fn api_routes() -> Router {
         // A nested router without its own fallback bypasses its layers on a miss.
         .fallback(finance_query_server::rejections::not_found)
 }
+
+#[cfg(test)]
+mod complexity_tests {
+    use super::*;
+    use axum::{Extension, body::Body, http::Request};
+    use finance_query_server::{graphql, limits::MAX_BATCH};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn every_batch_route_fits_the_complexity_limit_at_the_batch_cap() {
+        let state = test_support::empty_state().await;
+        let app = api_routes()
+            .layer(Extension(graphql::build_schema(state.clone())))
+            .layer(Extension(state));
+        let symbols: Vec<String> = (0..MAX_BATCH).map(|i| format!("S{i}")).collect();
+        let symbols = symbols.join(",");
+        for route in [
+            "capital-gains",
+            "charts",
+            "dividends",
+            "financials?statement=income&",
+            "indicators",
+            "options",
+            "quotes",
+            "recommendations",
+            "spark",
+            "splits",
+            "calendar",
+        ] {
+            let uri = match route.split_once('?') {
+                Some((path, query)) => format!("/{path}?{query}symbols={symbols}"),
+                None => format!("/{route}?symbols={symbols}"),
+            };
+            let request = Request::get(&uri).body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            let status = response.status();
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body = String::from_utf8_lossy(&body);
+            assert_ne!(
+                status,
+                axum::http::StatusCode::BAD_REQUEST,
+                "{route}: {body}"
+            );
+            assert!(!body.contains("too complex"), "{route}: {body}");
+            assert!(!body.contains("nested too deep"), "{route}: {body}");
+        }
+    }
+}

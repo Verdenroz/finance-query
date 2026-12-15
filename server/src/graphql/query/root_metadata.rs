@@ -23,7 +23,7 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
-use crate::limits::MaxBatch;
+use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -268,6 +268,7 @@ impl RootMetadataQuery {
     /// Upcoming financial events (earnings, dividends, options expirations,
     /// and major economic releases) across multiple symbols, merged and
     /// sorted ascending by timestamp.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn calendar(
         &self,
         ctx: &Context<'_>,

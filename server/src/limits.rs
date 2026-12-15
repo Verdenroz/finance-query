@@ -16,6 +16,10 @@ pub fn limit_messages(ws: WebSocketUpgrade) -> WebSocketUpgrade {
 /// subscription, and alert rules on one connection.
 pub const MAX_BATCH: usize = 100;
 
+/// GraphQL complexity each symbol a field fetches adds to its query, so one
+/// request holds about one full batch however many aliases it uses.
+pub const SYMBOL_COMPLEXITY: usize = 10;
+
 /// The error a list over [`MAX_BATCH`] gets on every surface.
 pub fn batch_too_large() -> String {
     format!("a request may name at most {MAX_BATCH} entries")
