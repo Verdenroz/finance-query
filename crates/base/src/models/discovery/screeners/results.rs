@@ -80,8 +80,10 @@ pub struct CustomScreenerResults<F: ScreenerField> {
     pub total: Option<u64>,
     /// Index of the first row of this page.
     pub offset: u32,
-    /// Records on this page, including skipped ones.
-    pub size: u32,
+    /// Records the provider returned for this page: the decoded `rows` plus the `skipped` ones.
+    ///
+    /// The next page starts this many records after [`offset`](Self::offset).
+    pub records: u32,
     /// Records dropped because they carried no symbol or failed to decode.
     pub skipped: u32,
 }
@@ -96,9 +98,9 @@ impl<F: ScreenerField> CustomScreenerResults<F> {
     ///
     /// Without a `total`, every non-empty page is followed by another until one comes back empty.
     pub fn next_offset(&self) -> Option<u32> {
-        let next = self.offset.checked_add(self.size)?;
+        let next = self.offset.checked_add(self.records)?;
         let more = self.total.is_none_or(|total| u64::from(next) < total);
-        (self.size > 0 && more).then_some(next)
+        (self.records > 0 && more).then_some(next)
     }
 }
 
