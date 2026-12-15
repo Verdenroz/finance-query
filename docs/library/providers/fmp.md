@@ -93,7 +93,7 @@ page size, contains no credentials, and resumes after a restart. Continue until
 an empty page rather than treating a short page as the end. A repeated page or a
 page with no new records is an error, distinct from the empty terminal page.
 
-`Discovery::delisted_stocks_page_at(page, limit)` fetches one independent
+`Discovery::delisted_stocks_page_at(limit, page)` fetches one independent
 zero-based page, below page 10,000 with 1 to 100 rows, and preserves IPO and
 delisting dates. Use it for bounded concurrent scans. It has none of the cursor's
 progress checks, so callers must track every page, reject repeated records and

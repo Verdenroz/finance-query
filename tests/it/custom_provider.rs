@@ -91,6 +91,28 @@ async fn routing_to_an_unregistered_id_fails_at_build() {
 }
 
 #[tokio::test]
+async fn a_custom_id_may_not_shadow_a_built_in_alias() {
+    struct Alias;
+    impl ProviderCore for Alias {
+        fn id(&self) -> Provider {
+            Provider::custom("polygon")
+        }
+    }
+    impl ProviderAdapter for Alias {}
+
+    let err = Providers::builder()
+        .providers([])
+        .with_adapter(Arc::new(Alias))
+        .build()
+        .await
+        .expect_err("an alias of a built-in id is rejected");
+    assert!(
+        matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "adapter"),
+        "got {err:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_custom_id_may_not_shadow_a_built_in() {
     struct Impostor;
     impl ProviderCore for Impostor {

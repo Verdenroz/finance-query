@@ -404,7 +404,7 @@ mod tests {
                 Ok(match ctx.index {
                     0 => Signal::long(ctx.timestamp(), ctx.close()),
                     1 if ctx.has_position() => {
-                        Signal::scale_out(1.0, ctx.timestamp(), ctx.close()).unwrap()
+                        Signal::scale_out(ctx.timestamp(), ctx.close(), 1.0).unwrap()
                     }
                     _ => Signal::hold(),
                 })
@@ -473,7 +473,7 @@ mod tests {
             }
             fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
                 Ok(if ctx.index == 0 {
-                    Signal::scale_in(0.5, ctx.timestamp(), ctx.close()).unwrap()
+                    Signal::scale_in(ctx.timestamp(), ctx.close(), 0.5).unwrap()
                 } else {
                     Signal::hold()
                 })
@@ -510,7 +510,7 @@ mod tests {
             }
             fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
                 Ok(if ctx.index == 0 {
-                    Signal::scale_out(0.5, ctx.timestamp(), ctx.close()).unwrap()
+                    Signal::scale_out(ctx.timestamp(), ctx.close(), 0.5).unwrap()
                 } else {
                     Signal::hold()
                 })

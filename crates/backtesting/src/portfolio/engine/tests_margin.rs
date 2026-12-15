@@ -25,7 +25,7 @@ impl Strategy for ShortThenScaleIn {
         Ok(if ctx.index == 0 {
             Signal::short(ctx.timestamp(), ctx.close())
         } else if ctx.has_position() {
-            Signal::scale_in(1.0, ctx.timestamp(), ctx.close()).unwrap()
+            Signal::scale_in(ctx.timestamp(), ctx.close(), 1.0).unwrap()
         } else {
             Signal::hold()
         })
@@ -95,11 +95,11 @@ impl Strategy for FirstBarLongWithBracketStop {
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
-        Ok(if ctx.index == 0 && !ctx.has_position() {
+        if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).stop_loss(0.05)
         } else {
-            Signal::hold()
-        })
+            Ok(Signal::hold())
+        }
     }
 }
 
