@@ -126,7 +126,7 @@ fn doc_block_line_200() {
                 "{}: {:?} shares of {:?}",
                 row.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
                 row.quantity,
-                row.name
+                row.description
             );
         }
         Ok(())

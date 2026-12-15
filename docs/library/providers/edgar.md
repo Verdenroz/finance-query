@@ -400,8 +400,8 @@ Notes:
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
-- `value` on a holding is passed through unscaled: filings before 2023 report
-  thousands of dollars, later ones report whole dollars.
+- `value` on a holding is in dollars. Filings made before 2023-01-03 report
+  thousands of dollars and are scaled up.
 
 ## Complete example
 

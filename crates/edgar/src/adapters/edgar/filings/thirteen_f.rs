@@ -14,16 +14,24 @@ use finance_query_base::models::filings::InstitutionalHolding;
 /// Forms carrying an information table. `13F-NT` (notice) never does.
 const HOLDINGS_FORMS: [&str; 2] = ["13F-HR", "13F-HR/A"];
 
+/// SEC switched the information table `value` from thousands of dollars to
+/// dollars for filings made from this date.
+const DOLLARS_FROM: Option<NaiveDate> = NaiveDate::from_ymd_opt(2023, 1, 3);
+
 fn info_table_to_holding(
     row: &XmlNode,
     accession_number: &Option<String>,
     report_date: Option<NaiveDate>,
+    value_scale: Option<f64>,
 ) -> InstitutionalHolding {
     init!(InstitutionalHolding {
         issuer_name: row.text_at(&["nameOfIssuer"]),
         title_of_class: row.text_at(&["titleOfClass"]),
         cusip: row.text_at(&["cusip"]),
-        value: row.number_at(&["value"]),
+        value: row
+            .number_at(&["value"])
+            .zip(value_scale)
+            .map(|(value, scale)| value * scale),
         shares: row.number_at(&["shrsOrPrnAmt", "sshPrnamt"]),
         share_type: row
             .text_at(&["shrsOrPrnAmt", "sshPrnamtType"])
@@ -44,12 +52,21 @@ fn info_table_to_holding(
     })
 }
 
-/// Parse a 13F information table into its position rows.
+/// Parse a 13F information table into its position rows, with `value` in
+/// dollars for a filing made on `filed`.
 pub(crate) fn parse_information_table(
     bytes: &[u8],
     accession_number: Option<String>,
     report_date: Option<NaiveDate>,
+    filed: Option<NaiveDate>,
 ) -> Result<Vec<InstitutionalHolding>> {
+    let value_scale = filed.map(|filed| {
+        if Some(filed) < DOLLARS_FROM {
+            1000.0
+        } else {
+            1.0
+        }
+    });
     let doc = xml::parse(bytes)?;
     // `infoTable` sits directly under the root in practice, but scanning
     // descendants keeps the parse working if a wrapper element is added.
@@ -57,7 +74,7 @@ pub(crate) fn parse_information_table(
     doc.descendants("infoTable", &mut rows);
     Ok(rows
         .into_iter()
-        .map(|row| info_table_to_holding(row, &accession_number, report_date))
+        .map(|row| info_table_to_holding(row, &accession_number, report_date, value_scale))
         .collect())
 }
 
@@ -124,7 +141,12 @@ pub async fn fetch_institutional_holdings_response(
         accession.replace('-', "")
     );
     let bytes = client.get_document(&url).await?;
-    parse_information_table(&bytes, Some(accession), filing.report_date)
+    parse_information_table(
+        &bytes,
+        Some(accession),
+        filing.report_date,
+        filing.filing_date,
+    )
 }
 
 #[cfg(test)]
@@ -160,6 +182,7 @@ mod tests {
             TABLE,
             Some("0000950123-24-001".into()),
             NaiveDate::from_ymd_opt(2024, 3, 31),
+            NaiveDate::from_ymd_opt(2024, 5, 15),
         )
         .unwrap();
 
@@ -179,8 +202,22 @@ mod tests {
     }
 
     #[test]
+    fn values_filed_before_2023_are_scaled_from_thousands() {
+        let filed = |date| parse_information_table(TABLE, None, None, date).unwrap()[0].value;
+        assert_eq!(
+            filed(NaiveDate::from_ymd_opt(2022, 11, 14)),
+            Some(174_346_000_000.0)
+        );
+        assert_eq!(
+            filed(NaiveDate::from_ymd_opt(2023, 1, 3)),
+            Some(174_346_000.0)
+        );
+        assert_eq!(filed(None), None);
+    }
+
+    #[test]
     fn carries_option_and_shared_voting_details() {
-        let rows = parse_information_table(TABLE, None, None).unwrap();
+        let rows = parse_information_table(TABLE, None, None, None).unwrap();
         assert_eq!(rows[1].put_call, Some(OptionType::Call));
         assert_eq!(rows[1].voting_shared, Some(400_000_000.0));
         assert_eq!(rows[1].voting_sole, Some(0.0));
@@ -192,7 +229,7 @@ mod tests {
         let prefixed = br#"<ns1:informationTable xmlns:ns1="x">
           <ns1:infoTable><ns1:cusip>037833100</ns1:cusip><ns1:value>5</ns1:value></ns1:infoTable>
         </ns1:informationTable>"#;
-        let rows = parse_information_table(prefixed, None, None).unwrap();
+        let rows = parse_information_table(prefixed, None, None, None).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].cusip.as_deref(), Some("037833100"));
     }
@@ -236,7 +273,7 @@ mod tests {
     fn empty_table_yields_no_rows() {
         let empty = br#"<informationTable></informationTable>"#;
         assert!(
-            parse_information_table(empty, None, None)
+            parse_information_table(empty, None, None, None)
                 .unwrap()
                 .is_empty()
         );

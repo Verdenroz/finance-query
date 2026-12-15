@@ -212,7 +212,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{}: {:?} shares of {:?}",
             row.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             row.quantity,
-            row.name
+            row.description
         );
     }
     Ok(())
@@ -229,8 +229,8 @@ Keyless EDGAR (`secftd` feature) serves this, and the default `FILINGS` route al
 | `date` | `Option<NaiveDate>` | Settlement date |
 | `quantity` | `Option<f64>` | Number of shares that failed to deliver |
 | `price` | `Option<f64>` | Closing price on the settlement date |
-| `name` | `Option<String>` | Security name |
-| `description` | `Option<String>` | Additional description, when reported |
+| `name` | `Option<String>` | Security name, when the provider reports one apart from `description` (SEC data has none) |
+| `description` | `Option<String>` | Security description as reported (SEC data gives issuer and class, e.g. `APPLE INC;COM NPV`) |
 
 <!-- /soothfast:bind -->
 

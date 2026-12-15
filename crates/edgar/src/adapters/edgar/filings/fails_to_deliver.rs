@@ -73,14 +73,14 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
             let quantity = cols.next()?;
             let description = cols.next()?;
             let price = cols.next()?;
-            let name = description.trim();
+            let description = description.trim();
             Some(init!(FailToDeliver {
                 symbol: Some(sym.to_string()),
                 date: parse_settlement_date(date),
                 quantity: quantity.trim().parse().ok(),
                 price: price.trim().parse().ok(),
-                name: (!name.is_empty()).then(|| name.to_string()),
-                description: None,
+                name: None,
+                description: (!description.is_empty()).then(|| description.to_string()),
             }))
         })
         .collect()
@@ -182,7 +182,8 @@ mod tests {
         assert_eq!(rows[0].date, NaiveDate::from_ymd_opt(2025, 6, 2));
         assert_eq!(rows[0].quantity, Some(69.0));
         assert!((rows[0].price.unwrap() - 201.70).abs() < 1e-9);
-        assert_eq!(rows[0].name.as_deref(), Some("APPLE INC;COM NPV"));
+        assert_eq!(rows[0].name, None);
+        assert_eq!(rows[0].description.as_deref(), Some("APPLE INC;COM NPV"));
     }
 
     #[test]

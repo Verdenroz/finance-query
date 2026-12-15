@@ -81,8 +81,9 @@ pub struct InstitutionalHolding {
     pub title_of_class: Option<String>,
     /// CUSIP of the security.
     pub cusip: Option<String>,
-    /// Market value as filed. Filings before 2023 report thousands of dollars;
-    /// later ones report whole dollars. The value is passed through unscaled.
+    /// Market value in dollars. Filings made before 2023-01-03 report
+    /// thousands of dollars and are scaled up; `None` when the filing date is
+    /// unknown, since the unit then is too.
     pub value: Option<f64>,
     /// Share or principal amount held.
     pub shares: Option<f64>,
@@ -186,9 +187,11 @@ pub struct FailToDeliver {
     pub quantity: Option<f64>,
     /// Closing price on the settlement date.
     pub price: Option<f64>,
-    /// Security name.
+    /// Security name, when the provider reports one apart from `description`.
+    /// SEC data has none.
     pub name: Option<String>,
-    /// Additional description, when reported.
+    /// Security description as reported. SEC data gives the issuer and class
+    /// here (e.g. `"APPLE INC;COM NPV"`).
     pub description: Option<String>,
 }
 
