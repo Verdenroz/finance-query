@@ -357,6 +357,7 @@ async fn real_errors_outrank_not_supported_in_final_error() {
 struct FlakyChartProvider {
     id: Provider,
     fail_times: usize,
+    retry_after: std::time::Duration,
     calls: std::sync::atomic::AtomicUsize,
 }
 
@@ -365,7 +366,15 @@ impl FlakyChartProvider {
         Self {
             id,
             fail_times,
+            retry_after: std::time::Duration::from_secs(0),
             calls: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    fn retry_after(self, retry_after: std::time::Duration) -> Self {
+        Self {
+            retry_after,
+            ..self
         }
     }
 
@@ -390,9 +399,7 @@ impl ChartProvider for FlakyChartProvider {
     ) -> Result<crate::models::chart::Chart> {
         let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if n < self.fail_times {
-            return Err(FinanceError::rate_limited(Some(
-                std::time::Duration::from_secs(0),
-            )));
+            return Err(FinanceError::rate_limited(Some(self.retry_after)));
         }
         Ok(init!(crate::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -478,6 +485,48 @@ async fn retry_policy_exhausts_and_falls_through_to_next_provider() {
     // Exhausts all 3 attempts on the first candidate before falling through.
     assert_eq!(always_limited.call_count(), 3);
     assert_eq!(succeeds.call_count(), 1);
+}
+
+#[tokio::test]
+async fn a_hint_within_the_cap_is_retried() {
+    let provider = Arc::new(
+        FlakyChartProvider::new(Provider::Yahoo, 1)
+            .retry_after(std::time::Duration::from_millis(1)),
+    );
+    let set = ProviderSet::new(
+        vec![provider.clone() as Arc<dyn ProviderAdapter>],
+        Routes::new(Fetch::Sequential),
+    )
+    .with_retry_policy(Some(RetryPolicy::new(3)));
+
+    fetch_chart_via(&set).await.expect("retried after the hint");
+    assert_eq!(provider.call_count(), 2);
+}
+
+#[tokio::test]
+async fn a_hint_beyond_the_cap_falls_through_without_waiting() {
+    let exhausted = Arc::new(
+        FlakyChartProvider::new(Provider::Yahoo, usize::MAX)
+            .retry_after(std::time::Duration::from_secs(86_400)),
+    );
+    let succeeds = Arc::new(FlakyChartProvider::new(Provider::Edgar, 0));
+    let routes =
+        Routes::new(Fetch::Sequential).route(Capability::CHART, [Provider::Yahoo, Provider::Edgar]);
+    let set = ProviderSet::new(
+        vec![
+            exhausted.clone() as Arc<dyn ProviderAdapter>,
+            succeeds.clone() as Arc<dyn ProviderAdapter>,
+        ],
+        routes,
+    )
+    .with_retry_policy(Some(RetryPolicy::new(3)));
+
+    let chart = tokio::time::timeout(std::time::Duration::from_secs(5), fetch_chart_via(&set))
+        .await
+        .expect("returned without sleeping on the hint")
+        .expect("falls through to Edgar");
+    assert_eq!(chart.provider_id, Some(Provider::Edgar));
+    assert_eq!(exhausted.call_count(), 1);
 }
 
 #[tokio::test]

@@ -37,11 +37,11 @@ fn doc_block_line_36() {
     }
 }
 
-// line 138: compile-only (no_run)
+// line 140: compile-only (no_run)
 #[cfg(feature = "alphavantage")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_138() {
+fn doc_block_line_140() {
     use finance_query::alphavantage::{self, EarningsHorizon};
 
     #[tokio::main]

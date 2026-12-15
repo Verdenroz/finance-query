@@ -101,12 +101,12 @@ impl AlphaVantageClient {
                 return Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
                     .with_provider(Provider::AlphaVantage));
             }
+            // Alpha Vantage does not document when the daily allowance resets.
             if text.contains("per day") {
-                return Err(FinanceError::not_entitled(format!(
-                    "daily request quota exhausted: {}",
-                    redact_key(text, api_key)
-                ))
-                .with_provider(Provider::AlphaVantage));
+                return Err(
+                    FinanceError::rate_limited(Some(Duration::from_secs(86_400)))
+                        .with_provider(Provider::AlphaVantage),
+                );
             }
         }
         if let Some(info) = info {
@@ -295,15 +295,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_daily_quota_is_not_retried() {
+    async fn the_daily_quota_waits_a_day() {
         let err = error_for(
             r#"{"Information": "We have detected your API key as test-key and our standard API rate limit is 25 requests per day. Please subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly remove all daily rate limits."}"#,
         )
         .await;
-        assert!(matches!(err, FinanceError::NotEntitled { .. }), "{err}");
-        assert!(!err.is_retriable());
-        assert!(format!("{err}").contains("daily request quota"));
-        assert!(!format!("{err}").contains("test-key"));
+        assert!(matches!(err, FinanceError::RateLimited { .. }), "{err}");
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(86_400)));
     }
 
     #[tokio::test]

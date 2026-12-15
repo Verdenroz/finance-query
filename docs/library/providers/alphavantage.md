@@ -79,10 +79,12 @@ Other chart intervals return `NotSupported`, so dispatch moves on to the next ro
 
 | Response | Error |
 |----------|-------|
-| Daily request quota used up | `NotEntitled` (not retried) |
+| Daily request quota used up | `RateLimited` with a 24 hour retry hint |
 | Premium endpoint on a free key | `NotEntitled` |
 | Requests sent too quickly | `RateLimited` with a 60 second retry hint |
 | Unknown symbol (empty `Global Quote`) | `SymbolNotFound` |
+
+A `RetryPolicy` waits on a hint only up to its `max_retry_after` (5 minutes by default), so an exhausted quota falls through to the next routed provider at once.
 
 ## ETF profile and discovery
 
