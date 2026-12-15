@@ -287,52 +287,53 @@ pub(crate) async fn fetch_earnings_surprises_response(
 /// Fetch historical dividend events.
 pub async fn dividends(symbol: &str) -> Result<Vec<DividendEventDTO>> {
     let client = build_client()?;
-    let csv = client.get_csv("DIVIDENDS", &[("symbol", symbol)]).await?;
-    parse_dividend_csv(&csv)
+    let json = client.get("DIVIDENDS", &[("symbol", symbol)]).await?;
+    parse_dividends(&json)
 }
 
-fn parse_dividend_csv(csv: &str) -> Result<Vec<DividendEventDTO>> {
-    let mut events = Vec::new();
-    let mut lines = csv.lines();
-    let _header = lines.next(); // skip header
+fn event_rows(json: &serde_json::Value) -> Result<&Vec<serde_json::Value>> {
+    json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
+        FinanceError::response_structure("data", "Missing data array in corporate events response")
+    })
+}
 
-    for line in lines {
-        let cols: Vec<&str> = line.split(',').collect();
-        if cols.len() >= 2 {
-            events.push(DividendEventDTO {
-                ex_dividend_date: Some(cols[0].to_string()),
-                declaration_date: cols.get(1).map(|s| s.to_string()),
-                record_date: cols.get(2).map(|s| s.to_string()),
-                payment_date: cols.get(3).map(|s| s.to_string()),
-                amount: cols.get(4).and_then(|s| s.parse().ok()),
-            });
-        }
+fn event_str(row: &serde_json::Value, key: &str) -> Option<String> {
+    let s = row.get(key)?.as_str()?;
+    if s == "None" || s.is_empty() {
+        None
+    } else {
+        Some(s.to_string())
     }
-    Ok(events)
+}
+
+fn parse_dividends(json: &serde_json::Value) -> Result<Vec<DividendEventDTO>> {
+    Ok(event_rows(json)?
+        .iter()
+        .map(|row| DividendEventDTO {
+            ex_dividend_date: event_str(row, "ex_dividend_date"),
+            declaration_date: event_str(row, "declaration_date"),
+            record_date: event_str(row, "record_date"),
+            payment_date: event_str(row, "payment_date"),
+            amount: event_str(row, "amount").and_then(|s| s.parse().ok()),
+        })
+        .collect())
 }
 
 /// Fetch historical stock split events.
 pub async fn splits(symbol: &str) -> Result<Vec<SplitEventDTO>> {
     let client = build_client()?;
-    let csv = client.get_csv("SPLITS", &[("symbol", symbol)]).await?;
-    parse_split_csv(&csv)
+    let json = client.get("SPLITS", &[("symbol", symbol)]).await?;
+    parse_splits(&json)
 }
 
-fn parse_split_csv(csv: &str) -> Result<Vec<SplitEventDTO>> {
-    let mut events = Vec::new();
-    let mut lines = csv.lines();
-    let _header = lines.next();
-
-    for line in lines {
-        let cols: Vec<&str> = line.split(',').collect();
-        if cols.len() >= 2 {
-            events.push(SplitEventDTO {
-                effective_date: Some(cols[0].to_string()),
-                split_ratio: Some(cols[1].to_string()),
-            });
-        }
-    }
-    Ok(events)
+fn parse_splits(json: &serde_json::Value) -> Result<Vec<SplitEventDTO>> {
+    Ok(event_rows(json)?
+        .iter()
+        .map(|row| SplitEventDTO {
+            effective_date: event_str(row, "effective_date"),
+            split_factor: event_str(row, "split_factor").and_then(|s| s.parse().ok()),
+        })
+        .collect())
 }
 
 /// Fetch listing status (active or delisted).
@@ -484,35 +485,97 @@ fn pivot_av_reports(
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_parse_dividend_csv() {
-        let csv = "ex_dividend_date,declaration_date,record_date,payment_date,amount\n\
-                   2024-01-12,2024-01-02,2024-01-15,2024-02-01,0.24\n\
-                   2023-10-13,2023-10-02,2023-10-16,2023-11-01,0.24";
+    async fn mock_json(server: &mut mockito::Server, function: &str, body: &str) -> mockito::Mock {
+        server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("function".into(), function.into()),
+                mockito::Matcher::UrlEncoded("symbol".into(), "IBM".into()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await
+    }
 
-        let events = parse_dividend_csv(csv).unwrap();
+    #[tokio::test]
+    async fn dividends_parse_the_json_data_array() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = mock_json(
+            &mut server,
+            "DIVIDENDS",
+            r#"{
+                "symbol": "IBM",
+                "data": [
+                    {
+                        "ex_dividend_date": "2026-11-10",
+                        "declaration_date": "2026-10-21",
+                        "record_date": "2026-11-10",
+                        "payment_date": "2026-12-10",
+                        "amount": "1.69"
+                    },
+                    {
+                        "ex_dividend_date": "1999-02-08",
+                        "declaration_date": "None",
+                        "record_date": "None",
+                        "payment_date": "None",
+                        "amount": "0.22"
+                    }
+                ]
+            }"#,
+        )
+        .await;
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let json = client.get("DIVIDENDS", &[("symbol", "IBM")]).await.unwrap();
+        let events = parse_dividends(&json).unwrap();
+
         assert_eq!(events.len(), 2);
-        assert_eq!(events[0].ex_dividend_date.as_deref(), Some("2024-01-12"));
-        assert!((events[0].amount.unwrap() - 0.24).abs() < 0.001);
+        assert_eq!(events[0].ex_dividend_date.as_deref(), Some("2026-11-10"));
+        assert_eq!(events[0].payment_date.as_deref(), Some("2026-12-10"));
+        assert_eq!(events[0].amount, Some(1.69));
+        assert_eq!(events[1].declaration_date, None);
+        assert_eq!(events[1].amount, Some(0.22));
+    }
+
+    #[tokio::test]
+    async fn splits_parse_the_json_data_array() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = mock_json(
+            &mut server,
+            "SPLITS",
+            r#"{
+                "symbol": "IBM",
+                "data": [
+                    {"effective_date": "2021-11-04", "split_factor": "1.0460"},
+                    {"effective_date": "1999-05-27", "split_factor": "2.0000"}
+                ]
+            }"#,
+        )
+        .await;
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let json = client.get("SPLITS", &[("symbol", "IBM")]).await.unwrap();
+        let events = parse_splits(&json).unwrap();
+
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].effective_date.as_deref(), Some("2021-11-04"));
+        assert_eq!(events[0].split_factor, Some(1.046));
+        assert_eq!(events[1].split_factor, Some(2.0));
     }
 
     #[test]
-    fn test_parse_split_csv() {
-        let csv = "effective_date,split_ratio\n\
-                   2020-08-31,4:1\n\
-                   2014-06-09,7:1";
-
-        let events = parse_split_csv(csv).unwrap();
-        assert_eq!(events.len(), 2);
-        assert_eq!(events[0].effective_date.as_deref(), Some("2020-08-31"));
-        assert_eq!(events[0].split_ratio.as_deref(), Some("4:1"));
+    fn an_empty_data_array_is_no_events() {
+        let json = serde_json::json!({"symbol": "XYZ", "data": []});
+        assert!(parse_dividends(&json).unwrap().is_empty());
+        assert!(parse_splits(&json).unwrap().is_empty());
     }
 
     #[test]
-    fn test_parse_empty_csv() {
-        let csv = "header_only";
-        let events = parse_dividend_csv(csv).unwrap();
-        assert!(events.is_empty());
+    fn a_response_without_data_is_an_error() {
+        let err = parse_dividends(&serde_json::json!({})).unwrap_err();
+        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
     }
 
     #[tokio::test]
@@ -556,33 +619,6 @@ mod tests {
         let obj = json.as_object().unwrap();
         assert_eq!(obj.get("Symbol").unwrap().as_str().unwrap(), "AAPL");
         assert_eq!(obj.get("Name").unwrap().as_str().unwrap(), "Apple Inc");
-    }
-
-    #[tokio::test]
-    async fn test_csv_endpoint_mock() {
-        let mut server = mockito::Server::new_async().await;
-        let _mock = server
-            .mock("GET", "/")
-            .match_query(mockito::Matcher::AllOf(vec![mockito::Matcher::UrlEncoded(
-                "function".into(),
-                "DIVIDENDS".into(),
-            )]))
-            .with_status(200)
-            .with_body(
-                "ex_dividend_date,declaration_date,record_date,payment_date,amount\n\
-                 2024-01-12,2024-01-02,2024-01-15,2024-02-01,0.24",
-            )
-            .create_async()
-            .await;
-
-        let client = super::super::build_test_client(&server.url()).unwrap();
-        let csv = client
-            .get_csv("DIVIDENDS", &[("symbol", "AAPL")])
-            .await
-            .unwrap();
-        let events = parse_dividend_csv(&csv).unwrap();
-        assert_eq!(events.len(), 1);
-        assert!((events[0].amount.unwrap() - 0.24).abs() < 0.001);
     }
 
     #[test]

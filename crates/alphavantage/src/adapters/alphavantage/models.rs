@@ -593,8 +593,8 @@ pub struct DividendEventDTO {
 pub struct SplitEventDTO {
     /// Effective date
     pub effective_date: Option<String>,
-    /// Split ratio (e.g., `"4:1"`)
-    pub split_ratio: Option<String>,
+    /// New shares per old share (e.g., `2.0` for a 2-for-1 split)
+    pub split_factor: Option<f64>,
 }
 
 /// Earnings data for a single quarter.
