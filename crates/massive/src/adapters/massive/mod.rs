@@ -77,6 +77,7 @@ pub use indices::snapshots::*;
 pub use economic::*;
 pub use filings::*;
 
+// Paid plans are unmetered; a free-plan key sets `requests_per_minute(Massive, 5)`.
 const PG_RATE_PER_SEC: f64 = 5.0;
 
 provider_singleton_state!(

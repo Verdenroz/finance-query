@@ -8,7 +8,7 @@
     finance-query = { version = "...", features = ["massive"] }
     ```
 
-Massive (formerly Polygon.io) provides real-time and historical market data for stocks, options, forex, crypto, indices, and futures. Free tier: 5 requests per second.
+Massive (formerly Polygon.io) provides real-time and historical market data for stocks, options, forex, crypto, indices, and futures.
 
 ## Setup
 
@@ -62,6 +62,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Economic | ✓ |
 | Filings | ✓ |
 | Sentiment | ✓ |
+
+## Limits
+
+The client paces each API key at 5 requests per second. Paid Massive plans do not meter requests for the asset classes they cover. The free Basic plan allows 5 requests per minute per asset class, and requests past that fail with `FinanceError::RateLimited`. With a free key, set the budget on the builder with `.api_key(Provider::Massive, key)` and `.requests_per_minute(Provider::Massive, 5)`; see [Configuration](../configuration.md).
 
 ## Historical stock downloads
 
