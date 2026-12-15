@@ -12,9 +12,7 @@ use finance_query_server::{
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
 };
 use futures_util::{SinkExt, StreamExt};
-use tokio_tungstenite::tungstenite::{
-    Message, client::IntoClientRequest, protocol::frame::coding::CloseCode,
-};
+use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 
 type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
@@ -98,22 +96,26 @@ async fn a_message_over_the_size_limit_ends_the_connection() {
 }
 
 #[tokio::test]
-async fn each_subscribe_message_is_charged_to_the_rate_limit() {
+async fn an_operation_over_the_rate_limit_gets_an_error_and_the_socket_stays_open() {
     let mut socket = connect(serve(2).await).await;
     socket.send(subscribe("1")).await.unwrap();
     let first = next_text(&mut socket).await.unwrap();
     assert!(first.contains("__typename"), "{first}");
 
     socket.send(subscribe("2")).await.unwrap();
-    let rejected = loop {
-        let message = tokio::time::timeout(Duration::from_secs(5), socket.next())
-            .await
-            .expect("server closes the socket");
-        match message {
-            Some(Ok(Message::Close(frame))) => break frame,
-            Some(Ok(_)) => continue,
-            other => panic!("expected a close frame, got {other:?}"),
+    let refused = loop {
+        let text = next_text(&mut socket).await.expect("the socket stays open");
+        if text.contains(r#""id":"2""#) {
+            break text;
         }
     };
-    assert_eq!(rejected.unwrap().code, CloseCode::Library(4429));
+    assert!(refused.contains(r#""type":"error""#), "{refused}");
+    assert!(refused.contains("Rate limit exceeded"), "{refused}");
+
+    socket
+        .send(Message::text(r#"{"type":"ping"}"#))
+        .await
+        .unwrap();
+    let pong = next_text(&mut socket).await.unwrap();
+    assert!(pong.contains("pong"), "{pong}");
 }

@@ -12,27 +12,19 @@ pub mod pagination;
 pub mod query;
 pub mod subscription;
 pub mod types;
+mod ws;
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
-use async_graphql::http::ALL_WEBSOCKET_PROTOCOLS;
 use async_graphql::{EmptyMutation, Schema};
-use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
+use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
 use axum::{
     Extension, Router,
-    extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
-    response::{Html, IntoResponse, Response},
+    response::{Html, IntoResponse},
     routing::{get, post},
 };
-use futures_util::future::{self, BoxFuture};
-use futures_util::{SinkExt, StreamExt};
-use serde::Deserialize;
+use futures_util::future::BoxFuture;
 use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::AppState;
-use crate::limits;
-use crate::rate_limit::ClientQuota;
 use query::QueryRoot;
 use subscription::SubscriptionRoot;
 
@@ -91,71 +83,6 @@ async fn graphql_playground() -> impl IntoResponse {
     )
 }
 
-/// graphql-ws close code for a client that has spent its rate limit.
-const RATE_LIMITED_CLOSE: u16 = 4429;
-
-/// WebSocket handler: run subscriptions over the graphql-ws protocols.
-async fn graphql_ws(
-    schema: FinanceSchema,
-    quota: Option<Extension<ClientQuota>>,
-    protocol: GraphQLProtocol,
-    upgrade: WebSocketUpgrade,
-) -> Response {
-    limits::limit_messages(upgrade)
-        .protocols(ALL_WEBSOCKET_PROTOCOLS)
-        .on_upgrade(move |socket| {
-            serve_operations(socket, schema, protocol, quota.map(|Extension(q)| q))
-        })
-}
-
-/// Serve one socket, charging every operation it starts to the client's rate
-/// limit and closing it with [`RATE_LIMITED_CLOSE`] once the limit is spent.
-async fn serve_operations(
-    socket: WebSocket,
-    schema: FinanceSchema,
-    protocol: GraphQLProtocol,
-    quota: Option<ClientQuota>,
-) {
-    let (mut sink, stream) = socket.split();
-    let limited = Arc::new(AtomicBool::new(false));
-    let flag = Arc::clone(&limited);
-    let stream = stream.take_while(move |msg| {
-        let admitted = match (&quota, msg) {
-            (Some(quota), Ok(msg)) if starts_operation(msg) => quota.charge().is_ok(),
-            _ => true,
-        };
-        flag.store(!admitted, Ordering::Relaxed);
-        future::ready(admitted)
-    });
-    GraphQLWebSocket::new_with_pair(&mut sink, stream, schema, protocol)
-        .serve()
-        .await;
-    if limited.load(Ordering::Relaxed) {
-        let close = CloseFrame {
-            code: RATE_LIMITED_CLOSE,
-            reason: "Rate limit exceeded".into(),
-        };
-        let _ = sink.send(Message::Close(Some(close))).await;
-    }
-}
-
-/// Whether `msg` starts an operation: `subscribe` in graphql-transport-ws,
-/// `start` in the older subscriptions-transport-ws.
-fn starts_operation(msg: &Message) -> bool {
-    #[derive(Deserialize)]
-    struct Envelope {
-        #[serde(rename = "type")]
-        kind: String,
-    }
-    let bytes = match msg {
-        Message::Text(text) => text.as_bytes(),
-        Message::Binary(bytes) => bytes,
-        _ => return false,
-    };
-    serde_json::from_slice::<Envelope>(bytes)
-        .is_ok_and(|envelope| matches!(envelope.kind.as_str(), "subscribe" | "start"))
-}
-
 /// Largest request body `/graphql` reads, matching axum's default for the REST routes.
 const MAX_REQUEST_BODY: usize = 2 * 1024 * 1024;
 
@@ -171,6 +98,6 @@ pub fn graphql_routes(schema: FinanceSchema) -> Router {
         )
         .route(
             "/graphql/ws",
-            get(move |quota, protocol, upgrade| graphql_ws(schema, quota, protocol, upgrade)),
+            get(move |quota, protocol, upgrade| ws::graphql_ws(schema, quota, protocol, upgrade)),
         )
 }
