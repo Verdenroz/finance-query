@@ -27,6 +27,7 @@
 //! # }
 //! ```
 
+pub(crate) mod align;
 mod beta;
 mod cvar;
 mod drawdown;
@@ -45,7 +46,6 @@ pub use self::var::{historical_var, parametric_var};
 use crate::models::chart::Candle;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 /// Comprehensive risk summary for a symbol.
 ///
@@ -135,38 +135,12 @@ pub fn returns(candles: &[Candle]) -> Vec<f64> {
     close_returns(&closes)
 }
 
-fn is_valid_close(close: f64) -> bool {
+pub(crate) fn is_valid_close(close: f64) -> bool {
     close.is_finite() && close > 0.0
 }
 
-fn close_returns(closes: &[f64]) -> Vec<f64> {
+pub(crate) fn close_returns(closes: &[f64]) -> Vec<f64> {
     closes.windows(2).map(|w| (w[1] - w[0]) / w[0]).collect()
-}
-
-/// Returns of `candles` and `benchmark` over the bars both series share,
-/// joined on the bar timestamp, or on the UTC date for daily and coarser bars.
-fn aligned_returns(
-    candles: &[Candle],
-    benchmark: &[Candle],
-    interval: crate::Interval,
-) -> (Vec<f64>, Vec<f64>) {
-    let key = |timestamp: i64| {
-        if interval.duration_secs() >= crate::Interval::OneDay.duration_secs() {
-            timestamp.div_euclid(86_400)
-        } else {
-            timestamp
-        }
-    };
-    let benchmark_closes: HashMap<i64, f64> = benchmark
-        .iter()
-        .map(|c| (key(c.timestamp), c.close))
-        .collect();
-    let (asset, bench): (Vec<f64>, Vec<f64>) = candles
-        .iter()
-        .filter_map(|c| Some((c.close, *benchmark_closes.get(&key(c.timestamp))?)))
-        .filter(|&(a, b)| is_valid_close(a) && is_valid_close(b))
-        .unzip();
-    (close_returns(&asset), close_returns(&bench))
 }
 
 /// Trading calendar used to annualise risk ratios: different asset classes
@@ -220,19 +194,16 @@ impl RiskSummary {
     ///
     /// `benchmark` is a candle series for the same interval; `beta`,
     /// `information_ratio` and `tracking_error` are `None` without it. They
-    /// are computed over the bars both series share, matched by timestamp, or
-    /// by UTC date for daily and coarser intervals.
+    /// are computed over the bars both series share: intraday bars match on
+    /// their interval bucket, daily bars on the UTC date, weekly bars on the
+    /// ISO week and monthly or quarterly bars on the month. Where several bars
+    /// share a key, the last one is used.
     pub fn from_candles(
         candles: &[Candle],
         benchmark: Option<&[Candle]>,
         interval: crate::Interval,
     ) -> Self {
-        let aligned = benchmark.map(|b| aligned_returns(candles, b, interval));
-        compute_risk_summary_with_periods(
-            candles,
-            aligned.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())),
-            periods_per_year(interval, TradingCalendar::Exchange),
-        )
+        align::from_candles_with_offsets(candles, 0, benchmark.map(|b| (b, 0)), interval)
     }
 }
 
@@ -423,20 +394,16 @@ mod tests {
     }
 
     #[test]
-    fn from_candles_joins_intraday_bars_on_exact_timestamp() {
+    fn from_candles_pairs_hourly_bars_within_the_same_hour() {
+        let closes = [100.0, 101.0, 99.0, 102.0, 103.0];
         let asset: Vec<Candle> = (0..5)
-            .map(|i| daily(0, i * 3_600, 100.0 + i as f64))
+            .map(|i| daily(0, i * 3_600, closes[i as usize]))
             .collect();
-        let shifted: Vec<Candle> = (0..5)
-            .map(|i| daily(0, i * 3_600 + 60, 100.0 + i as f64))
+        let half_past: Vec<Candle> = (0..5)
+            .map(|i| daily(0, i * 3_600 + 1_800, closes[i as usize]))
             .collect();
-        let hourly = crate::Interval::OneHour;
-        assert_eq!(
-            RiskSummary::from_candles(&asset, Some(&shifted), hourly).beta,
-            None
-        );
-        let same = RiskSummary::from_candles(&asset, Some(&asset), hourly).beta;
-        assert!((same.unwrap() - 1.0).abs() < 1e-12);
+        let summary = RiskSummary::from_candles(&asset, Some(&half_past), crate::Interval::OneHour);
+        assert!((summary.beta.unwrap() - 1.0).abs() < 1e-12);
     }
 
     #[test]

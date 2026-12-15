@@ -1141,11 +1141,16 @@ impl Ticker {
         let (chart, bench_chart) = tokio::join!(self.chart(interval, range), bench_fut);
         let chart = chart?;
         let bench_chart = bench_chart?;
-        Ok(risk::RiskSummary::from_candles(
-            &chart.candles,
-            bench_chart.as_ref().map(|c| c.candles.as_slice()),
-            interval,
-        ))
+        Ok(
+            finance_query_base::support::risk::from_candles_with_offsets(
+                &chart.candles,
+                chart.meta.gmt_offset.unwrap_or(0),
+                bench_chart
+                    .as_ref()
+                    .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
+                interval,
+            ),
+        )
     }
 
     /// Aggregate upcoming financial events for this ticker into a single
