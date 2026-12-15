@@ -1,6 +1,6 @@
 //! Per-symbol simulation state and shared account arithmetic.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::engine::SizingSeries;
 use crate::error::{BacktestError, Result};
@@ -56,7 +56,7 @@ pub(super) struct SymbolState<S: Strategy> {
 /// sale proceeds sit in cash while its exposure consumes the same headroom.
 pub(super) fn compute_buying_power<S: Strategy>(
     cash: f64,
-    states: &HashMap<String, SymbolState<S>>,
+    states: &BTreeMap<String, SymbolState<S>>,
     timestamp: i64,
     max_leverage: f64,
 ) -> f64 {
@@ -79,7 +79,7 @@ pub(super) fn compute_buying_power<S: Strategy>(
 /// Compute total portfolio equity: cash + sum of all open position values.
 pub(super) fn compute_portfolio_equity<S: Strategy>(
     cash: f64,
-    states: &HashMap<String, SymbolState<S>>,
+    states: &BTreeMap<String, SymbolState<S>>,
     timestamp: i64,
 ) -> f64 {
     cash + states
@@ -114,7 +114,7 @@ pub(super) fn close_at_or_before<S: Strategy>(
 
 #[inline]
 pub(super) fn symbol_state_mut<'a, S: Strategy>(
-    states: &'a mut HashMap<String, SymbolState<S>>,
+    states: &'a mut BTreeMap<String, SymbolState<S>>,
     symbol: &str,
 ) -> Result<&'a mut SymbolState<S>> {
     states
@@ -124,7 +124,7 @@ pub(super) fn symbol_state_mut<'a, S: Strategy>(
 
 #[inline]
 pub(super) fn symbol_state<'a, S: Strategy>(
-    states: &'a HashMap<String, SymbolState<S>>,
+    states: &'a BTreeMap<String, SymbolState<S>>,
     symbol: &str,
 ) -> Result<&'a SymbolState<S>> {
     states

@@ -1,6 +1,6 @@
 //! Per-bar strategy evaluation and signal dispatch (Step 2).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use crate::error::{BacktestError, Result};
 use crate::result::SignalRecord;
@@ -15,7 +15,7 @@ use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, 
 /// for the priority-ordered open pass.
 pub(super) fn dispatch_bar_signals<S: Strategy>(
     config: &PortfolioConfig,
-    states: &mut HashMap<String, SymbolState<S>>,
+    states: &mut BTreeMap<String, SymbolState<S>>,
     active_symbols: &[&String],
     exited_this_bar: &HashSet<String>,
     timestamp: i64,

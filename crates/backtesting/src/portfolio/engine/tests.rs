@@ -703,3 +703,41 @@ fn a_limit_entry_in_a_portfolio_run_is_an_error() {
         "{err}"
     );
 }
+
+#[test]
+fn symbol_order_does_not_change_any_result_bit() {
+    let data: Vec<SymbolData> = (0..6)
+        .map(|k| {
+            let prices: Vec<f64> = (0..12)
+                .map(|i| 10.0 + k as f64 * 1.37 + (i as f64 * 0.7 + k as f64).sin() * 0.91)
+                .collect();
+            SymbolData::new(format!("S{k}"), make_candles(&prices))
+        })
+        .collect();
+    let mut reversed = data.clone();
+    reversed.reverse();
+    let config =
+        PortfolioConfig::new(BacktestConfig::default()).rebalance(RebalanceMode::EqualWeight);
+    let run = |data: &[SymbolData]| {
+        PortfolioEngine::new(config.clone())
+            .run(data, |_| TimedLongStrategy {
+                entry_idx: 1,
+                exit_idx: 8,
+            })
+            .unwrap()
+    };
+    let bits = |result: &PortfolioResult| {
+        let curve: Vec<u64> = result
+            .portfolio_equity_curve
+            .iter()
+            .map(|p| p.equity.to_bits())
+            .collect();
+        let metrics = serde_json::to_string(&result.portfolio_metrics).unwrap();
+        (result.final_equity.to_bits(), curve, metrics)
+    };
+
+    let forward = run(&data);
+    for _ in 0..8 {
+        assert_eq!(bits(&forward), bits(&run(&reversed)));
+    }
+}

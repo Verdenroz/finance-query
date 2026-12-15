@@ -1,7 +1,7 @@
 //! Multi-symbol portfolio backtesting engine.
 
 use indexmap::IndexMap;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::engine::{
     BacktestEngine, credit_dividends, precompute, update_position_extremes, update_trailing_hwm,
@@ -94,7 +94,7 @@ impl PortfolioEngine {
         // ── Build per-symbol state ─────────────────────────────────────────────
         let helper_engine = BacktestEngine::new(self.config.base.clone());
 
-        let mut states: HashMap<String, SymbolState<S>> = HashMap::with_capacity(n_symbols);
+        let mut states: BTreeMap<String, SymbolState<S>> = BTreeMap::new();
         for data in symbol_data {
             let mut strategy = factory(&data.symbol);
             let warmup = strategy
@@ -169,10 +169,7 @@ impl PortfolioEngine {
         let margin_enabled = self.config.base.max_leverage > 1.0 || self.config.base.allow_short;
         let per_bar = 1.0 / self.config.base.bars_per_year;
 
-        // HashMap iteration order is unspecified; sort so ScaleIn/ScaleOut
-        // cash contention resolves the same way on every run.
-        let mut symbols: Vec<String> = states.keys().cloned().collect();
-        symbols.sort();
+        let symbols: Vec<String> = states.keys().cloned().collect();
         let mut active_symbols: Vec<&String> = Vec::with_capacity(symbols.len());
 
         // ── Main simulation loop ───────────────────────────────────────────────
