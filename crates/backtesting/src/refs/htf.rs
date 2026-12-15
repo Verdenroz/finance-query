@@ -186,6 +186,10 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.inner.tracks_position_extremes()
     }
 
+    fn validate(&self) -> crate::error::Result<()> {
+        self.inner.validate()
+    }
+
     fn description(&self) -> String {
         format!("htf({}, {})", self.interval, self.inner.description())
     }
