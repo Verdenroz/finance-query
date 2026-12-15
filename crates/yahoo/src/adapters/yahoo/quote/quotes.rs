@@ -84,7 +84,7 @@ pub async fn fetch_with_fields(
 
     let response = client.request_with_params(api::QUOTES, &params).await?;
 
-    Ok(YahooClient::json(response).await?)
+    YahooClient::json(response).await
 }
 
 /// Fetch the batch endpoint and return the raw body, to deserialize straight into a typed struct.
@@ -99,7 +99,7 @@ async fn fetch_bytes(
     let params = [("symbols", symbols.join(","))];
     let response = client.request_with_params(api::QUOTES, &params).await?;
 
-    Ok(YahooClient::bytes(response).await?)
+    YahooClient::bytes(response).await
 }
 
 /// Generates a field deserializer that mirrors a `serde_json::Value` accessor:

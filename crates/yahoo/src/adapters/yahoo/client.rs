@@ -666,7 +666,7 @@ impl YahooClient {
     ) -> Result<serde_json::Value> {
         let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
         let response = self.request_post_with_crumb(&url, body).await?;
-        Ok(Self::json(response).await?)
+        Self::json(response).await
     }
 
     /// Fetch detailed sector data from Yahoo Finance
