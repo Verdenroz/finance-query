@@ -229,6 +229,13 @@ period-indexed series. FMP computes the trailing window server-side, so partial
 periods and restatements are handled there rather than by summing four quarters
 client-side.
 
+## Insider trades
+
+FMP's insider-trading feed is served through the FILINGS route. Route
+`Capability::FILINGS` to FMP and call `providers.filings(symbol).insider_trades(limit)`,
+which returns the same `InsiderTrade` records as EDGAR, including the insider's
+CIK. FMP has no form type or accession number, so those stay `None`.
+
 ## See also
 
 - [Multi-provider architecture](index.md): provider configuration and strategies
