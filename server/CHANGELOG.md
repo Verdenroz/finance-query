@@ -88,6 +88,18 @@ read the renamed fields must update; none are aliased.
   of `/v2/stream` messages when the feed does not send them, and are
   nullable on `GqlPriceUpdate`. A zero `openInterest` is still sent on
   option ticks (#951).
+- **Request limits.** A batch of symbols, a subscription set or an alert
+  set over 100 is rejected. A WebSocket message over 64 KiB closes the
+  socket, a client may hold 10 sockets with 10 operations each, and an
+  idle socket closes after 90 seconds. Each `/graphql/ws` operation and
+  stream command counts against `RATE_LIMIT_PER_MINUTE`. GraphQL
+  complexity is capped at 2,000, about 200 symbols, and a free-text
+  argument over 128 characters is rejected. An IPv6 /64 shares one rate
+  bucket (#1086).
+- A provider's authentication or entitlement failure answers 502 where
+  it answered 401 or 403; those codes now refer only to the caller's own
+  credentials. An unknown `region`, treasury `securityType` or feed
+  `formType` is rejected where it was ignored (#1086).
 - On `/v2/stream`, `strikePrice` is `strike`, `vol24hr` is `volume24h`
   and `volAllCurrencies` is `volumeAllCurrencies`. `marketHours`, `change`,
   `changePercent`, the day and bid and ask fields, `priceHint`, the volume,
@@ -176,8 +188,11 @@ read the renamed fields must update; none are aliased.
   `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
-  `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
-  summary (#1048). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  `serenityRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
+  `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
+  are nullable (#1083). `sqn` is nullable, and `tailRatio` is `null` for fewer
   than 2 trades (#1060).
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used

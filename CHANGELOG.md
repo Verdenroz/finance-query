@@ -74,7 +74,7 @@ check those by hand.
 | 3.4 | 4.0 |
 |---|---|
 | `finance_query::analyst_estimates`, `analyst_recommendations`, `insider_trading` | `finance_query::fmp::` the same names |
-| `finance_query::earnings_calendar`, `ipo_calendar` | `finance_query::alphavantage::` the same names |
+| `finance_query::earnings_calendar()`, `ipo_calendar()` | `finance_query::alphavantage::earnings_calendar(EarningsHorizon)`, `alphavantage::ipo_calendar()`; `EarningsHorizon::default()` is three months (#1087) |
 | `finance_query::symbol_sentiment(symbol)` | `ticker.symbol_sentiment()` |
 | `edgar::init_with_config(email, app, timeout)`, `edgar::init_with_rate(..)` | `edgar::init_with(EdgarOptions::new(email).app_name(app).timeout(timeout))` |
 | `init_with_timeout(key, timeout)` in `fmp`, `polygon`, `alphavantage` and `fred` | `init_with(key, InitOptions::new().timeout(timeout))` in `fmp`, `massive`, `alphavantage` and `fred` |
@@ -1078,10 +1078,18 @@ if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
   `MonteCarloResult.sharpe_ratio` is `PercentileStats<Option<f64>>`, and
   `BenchmarkMetrics.information_ratio` is `None` where it was `0.0` for a
   zero tracking error. In the risk module, `risk::omega_ratio`,
-  `risk::kelly_criterion`, `RiskSummary.omega` and `RiskSummary.kelly` are
-  `Option<f64>`. `None` means unbounded upward, such as a positive return
+  `risk::kelly_criterion`, `RiskSummary.omega_ratio` and
+  `RiskSummary.kelly_criterion` are `Option<f64>`. `None` means unbounded upward, such as a positive return
   with no volatility, so rankings and the optimizer place it first
   (#1048).
+- `RiskSummary` names its ratios like `PerformanceMetrics`: `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega` are `sharpe_ratio`,
+  `sortino_ratio`, `calmar_ratio`, `kelly_criterion` and `omega_ratio`, in
+  Rust, JSON (`sharpeRatio`), frames, GraphQL, REST and MCP, with no
+  aliases. `var_95`, `var_99`, `parametric_var_95`, `cvar_95`, `cvar_99`
+  and `parametric_cvar_95` are `Option<f64>`, `None` (`null`) where they
+  were `0.0` for too little data. The `risk` feature no longer enables
+  `indicators`; add it if you relied on that (#1083).
 - `BenchmarkMetrics.tracking_error` is `Option<f64>`, and `None` (`null`
   in JSON) where it was `0.0` because fewer than 2 bars aligned with the
   benchmark (#1051). `beta` and `jensens_alpha` are `Option<f64>` too:
@@ -1195,6 +1203,33 @@ change on your side. Each entry says what moved.
   `market_hours`. Alert price conditions (`PriceAbove`, `PriceBelow`,
   `CrossesAbove`, `CrossesBelow`) skip a tick whose price is zero;
   `PriceBelow` and `CrossesBelow` used to fire on such heartbeats (#1079).
+- Risk figures change where 3.4 approximated. The normal quantile is
+  computed (Wichura's AS241) where it was read from a step table, so a
+  confidence between the table's steps no longer uses the step below it:
+  parametric VaR at 0.97 used the 0.95 z-score of 1.645 and now uses
+  1.881, and 0.9999 used the 0.999 value. Historical VaR picks the same
+  tail rank at every confidence, where float error moved it by one
+  observation at some levels. `Ticker::risk` pairs benchmark returns by
+  date, where a benchmark with a missing bar gave no beta or one computed
+  on shifted days (#1083).
+- `ChartMeta.gmt_offset` is populated; it was always `None` (#1083).
+- Alpha Vantage returns what was asked for or an error. Dividends and
+  splits are parsed, where they came back empty. Intraday timestamps are
+  read as US Eastern, where they were read as UTC. A chart honours its
+  range and interval, an unknown symbol is an error where it was a
+  zero-filled quote, and options come from the historical chain, with
+  `NotSupported` when no expiration is given. A spent daily quota is
+  `RateLimited` with a 24 hour hint, and a premium-only `outputsize=full`
+  is `NotEntitled` (#1087).
+- For every provider, a `RateLimited` hint longer than
+  `RetryPolicy::max_retry_after` (300 seconds by default) returns the
+  error at once, so dispatch moves to the next provider. It used to sleep
+  (#1087).
+- URL path segments built from a symbol or id are percent-encoded, and a
+  Yahoo error no longer carries the request URL. The Senate trades
+  scraper starts Chromium with its sandbox; a non-root process that
+  cannot start the sandbox needs `FINANCE_QUERY_CHROMIUM_NO_SANDBOX=1`,
+  where it ran unsandboxed (#1082).
 - `ScreenerResults::last_updated` is epoch seconds where it was
   milliseconds: JSON `lastUpdated` reads `1747133602` where it read
   `1747133602605` (#1077).
@@ -1343,8 +1378,11 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
-  `serenityRatio` are nullable too, as are `omega` and `kelly` on the risk
-  summary (#1048). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  `serenityRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
+  `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
+  are nullable (#1083). `sqn` is nullable, and `tailRatio` is `null` for fewer
   than 2 trades (#1060).
 - A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
   market status entry reports the session in `marketState` where it used

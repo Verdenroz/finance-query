@@ -77,8 +77,15 @@ tools are new and no tool is renamed or removed.
   `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`.
   `profitFactor`, `calmarRatio`, `omegaRatio`, `tailRatio`, `sharpeRatio`,
   `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `serenityRatio`
-  are `null` when the ratio is unbounded, as are `omega` and `kelly` from
-  `get_risk` (#1042, #1048).
+  are `null` when the ratio is unbounded, as are `omegaRatio` and
+  `kellyCriterion` from `get_risk` (#1042, #1048). `get_risk` reads
+  `sharpeRatio`, `sortinoRatio`, `calmarRatio`, `kellyCriterion` and
+  `omegaRatio` where it read `sharpe`, `sortino`, `calmar`, `kelly` and
+  `omega`, and its VaR and CVaR fields can be `null` (#1083).
+- The HTTP transport is rate-limited per client address and answers 429
+  over the limit. A symbol list over 100 is rejected, and `run_backtest`
+  rejects an interval or range it cannot parse where it used a default
+  (#1086).
 - `run_backtest` reports `sqn` as `null` for fewer than 2 trades or
   identical trade returns, and `tailRatio` as `null` for fewer than 2
   trades (#1060).
