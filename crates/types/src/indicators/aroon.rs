@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Result of Aroon calculation
@@ -37,11 +37,7 @@ pub struct AroonResult {
 /// let result = aroon(&highs, &lows, 3).unwrap();
 /// ```
 pub fn aroon(highs: &[f64], lows: &[f64], period: usize) -> Result<AroonResult> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len {
         return Err(IndicatorError::LengthMismatch);

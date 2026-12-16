@@ -86,10 +86,10 @@ use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
     Currency, Dividend, EarningsTranscript, Exchange, FearAndGreed, Fetch, FinanceError,
     FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
-    MarketSummaryQuote, News, Operation, OptionType, Options, Provider, ProviderAdapter,
-    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
-    Routes, ScreenerResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
-    analyze_sentiment, init,
+    MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
+    Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
+    ScreenerResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote, analyze_sentiment,
+    init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -1988,33 +1988,33 @@ fn make_price_update() -> PriceUpdate {
         currency: Some("USD".to_string()),
         exchange: Some("NMS".to_string()),
         quote_type: finance_query::QuoteType::Equity,
-        market_hours: MarketHoursType::RegularMarket,
-        change_percent: 1.23,
-        day_volume: 52_345_678.0,
-        day_high: 176.2,
-        day_low: 174.1,
-        change: 2.15,
+        market_hours: Some(MarketHoursType::RegularMarket),
+        change_percent: Some(1.23),
+        day_volume: Some(52_345_678.0),
+        day_high: Some(176.2),
+        day_low: Some(174.1),
+        change: Some(2.15),
         short_name: Some("Apple Inc.".to_string()),
         expiration: None,
-        open_price: 173.8,
-        previous_close: 173.35,
-        strike_price: None,
+        open_price: Some(173.8),
+        previous_close: Some(173.35),
+        strike: None,
         underlying_symbol: None,
         open_interest: None,
-        option_type: OptionType::Call,
-        mini_option: false,
-        last_size: 100.0,
-        bid: 175.48,
-        bid_size: 200.0,
-        ask: 175.52,
-        ask_size: 300.0,
-        price_hint: 2,
-        vol_24hr: 0.0,
-        vol_all_currencies: 0.0,
+        option_type: None,
+        mini_option: None,
+        last_size: Some(100.0),
+        bid: Some(175.48),
+        bid_size: Some(200.0),
+        ask: Some(175.52),
+        ask_size: Some(300.0),
+        price_hint: Some(2),
+        volume_24h: None,
+        volume_all_currencies: None,
         from_currency: None,
         last_market: None,
-        circulating_supply: 0.0,
-        market_cap: 2_700_000_000_000.0,
+        circulating_supply: None,
+        market_cap: Some(2_700_000_000_000.0),
     })
 }
 
@@ -2057,7 +2057,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
                 update.symbol = "MSFT".to_string();
             }
             update.price = 172.0 + (i % 8) as f64;
-            update.change_percent = if i % 2 == 0 { 1.5 } else { 0.2 };
+            update.change_percent = Some(if i % 2 == 0 { 1.5 } else { 0.2 });
             update
         })
         .collect();
@@ -2951,7 +2951,7 @@ static HOURS_JSON: &str = include_str!("fixtures/hours.json");
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::SearchResults")]
 fn de_search() {
-    keep(__bench::parse_search(keep(SEARCH_JSON.as_bytes())).unwrap());
+    keep(__bench::parse_search(keep(SEARCH_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::News")]
@@ -3057,7 +3057,7 @@ fn de_screener() {
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::EdgarSubmissions")]
 fn de_edgar_submissions() {
-    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON.as_bytes())).unwrap());
+    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::CompanyFacts")]

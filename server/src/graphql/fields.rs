@@ -920,7 +920,7 @@ pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
     "supertrend",
     "ichimoku",
     "parabolicSar",
-    "elderRayIndex",
+    "elderRay",
     "bollingerBands",
     "atr14",
     "keltnerChannels",
@@ -958,7 +958,7 @@ pub const INDICATOR_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     ("bollingerBands", "{ upper middle lower }"),
     ("keltnerChannels", "{ upper middle lower }"),
     ("donchianChannels", "{ upper middle lower }"),
-    ("elderRayIndex", "{ bullPower bearPower }"),
+    ("elderRay", "{ bullPower bearPower }"),
     ("pivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
     ("fibonacciPivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
     (

@@ -5,8 +5,10 @@ use finance_query_base::init;
 use finance_query_base::models::filings::{
     EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSubmissions,
 };
-use finance_query_base::support::common::dates::parse_instant;
+use finance_query_base::support::common::dates;
 use serde::Deserialize;
+use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use std::fmt;
 
 /// Top-level `submissions/CIK{padded}.json` response.
 #[derive(Debug, Deserialize)]
@@ -73,7 +75,7 @@ impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
 #[derive(Debug, Deserialize)]
 struct EdgarFilingsDTO {
     #[serde(default)]
-    recent: Option<EdgarFilingColumnsDTO>,
+    recent: Option<RecentFilings>,
     #[serde(default)]
     files: Vec<EdgarFilingFile>,
 }
@@ -81,77 +83,156 @@ struct EdgarFilingsDTO {
 impl From<EdgarFilingsDTO> for EdgarFilings {
     fn from(d: EdgarFilingsDTO) -> Self {
         init!(EdgarFilings {
-            recent: d
-                .recent
-                .map(EdgarFilingColumnsDTO::into_rows)
-                .unwrap_or_default(),
+            recent: d.recent.map(|r| r.0).unwrap_or_default(),
             files: d.files,
         })
     }
 }
 
-/// Recent filings as SEC sends them: one array per column, index-aligned.
-#[derive(Debug, Deserialize)]
+/// Recent filings, read from SEC's index-aligned column arrays straight into rows.
+///
+/// Rows past the end of `accessionNumber` or `form` are dropped.
+#[derive(Debug)]
+struct RecentFilings(Vec<EdgarFiling>);
+
+#[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct EdgarFilingColumnsDTO {
-    #[serde(default)]
-    accession_number: Vec<String>,
-    #[serde(
-        default,
-        deserialize_with = "finance_query_base::support::common::dates::lenient_date_vec"
-    )]
-    filing_date: Vec<Option<NaiveDate>>,
-    #[serde(
-        default,
-        deserialize_with = "finance_query_base::support::common::dates::lenient_date_vec"
-    )]
-    report_date: Vec<Option<NaiveDate>>,
-    #[serde(default)]
-    acceptance_date_time: Vec<String>,
-    #[serde(default)]
-    form: Vec<String>,
-    #[serde(default)]
-    size: Vec<u64>,
-    #[serde(default, rename = "isXBRL")]
-    is_xbrl: Vec<u8>,
-    #[serde(default, rename = "isInlineXBRL")]
-    is_inline_xbrl: Vec<u8>,
-    #[serde(default)]
-    primary_document: Vec<String>,
-    #[serde(default)]
-    primary_doc_description: Vec<String>,
+enum Column {
+    AccessionNumber,
+    FilingDate,
+    ReportDate,
+    AcceptanceDateTime,
+    Form,
+    Size,
+    #[serde(rename = "isXBRL")]
+    IsXbrl,
+    #[serde(rename = "isInlineXBRL")]
+    IsInlineXbrl,
+    PrimaryDocument,
+    PrimaryDocDescription,
+    #[serde(other)]
+    Other,
 }
 
-impl EdgarFilingColumnsDTO {
-    /// One filing per index; rows past the end of `accessionNumber` or `form` are dropped.
-    fn into_rows(self) -> Vec<EdgarFiling> {
-        let mut filing_date = self.filing_date.into_iter();
-        let mut report_date = self.report_date.into_iter();
-        let mut accepted = self.acceptance_date_time.into_iter();
-        let mut size = self.size.into_iter();
-        let mut is_xbrl = self.is_xbrl.into_iter();
-        let mut is_inline_xbrl = self.is_inline_xbrl.into_iter();
-        let mut document = self.primary_document.into_iter();
-        let mut description = self.primary_doc_description.into_iter();
-        self.accession_number
-            .into_iter()
-            .zip(self.form)
-            .map(|(accession_number, form)| {
-                init!(EdgarFiling {
-                    accession_number,
-                    filing_date: filing_date.next().flatten(),
-                    report_date: report_date.next().flatten(),
-                    acceptance_date_time: accepted.next().as_deref().and_then(parse_instant),
-                    form,
-                    size: size.next(),
-                    is_xbrl: is_xbrl.next().is_some_and(|v| v != 0),
-                    is_inline_xbrl: is_inline_xbrl.next().is_some_and(|v| v != 0),
-                    primary_document: non_empty(document.next()),
-                    primary_doc_description: non_empty(description.next()),
-                })
-            })
-            .collect()
+#[derive(Deserialize)]
+struct LenientDate(#[serde(deserialize_with = "dates::lenient_date")] Option<NaiveDate>);
+
+#[derive(Deserialize)]
+struct LenientInstant(#[serde(deserialize_with = "dates::lenient_instant")] Option<i64>);
+
+impl<'de> Deserialize<'de> for RecentFilings {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(RecentVisitor)
     }
+}
+
+struct RecentVisitor;
+
+impl<'de> Visitor<'de> for RecentVisitor {
+    type Value = RecentFilings;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("SEC recent filings columns")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut rows = Vec::new();
+        let (mut accessions, mut forms) = (0, 0);
+        while let Some(column) = map.next_key::<Column>()? {
+            if let Column::Other = column {
+                map.next_value::<IgnoredAny>()?;
+                continue;
+            }
+            let filled = map.next_value_seed(ColumnSeed {
+                rows: &mut rows,
+                column,
+            })?;
+            match column {
+                Column::AccessionNumber => accessions = filled,
+                Column::Form => forms = filled,
+                _ => {}
+            }
+        }
+        rows.truncate(accessions.min(forms));
+        Ok(RecentFilings(rows))
+    }
+}
+
+struct ColumnSeed<'a> {
+    rows: &'a mut Vec<EdgarFiling>,
+    column: Column,
+}
+
+impl<'de> DeserializeSeed<'de> for ColumnSeed<'_> {
+    type Value = usize;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<usize, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de> Visitor<'de> for ColumnSeed<'_> {
+    type Value = usize;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a column array")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<usize, A::Error> {
+        let rows = self.rows;
+        match self.column {
+            Column::AccessionNumber => fill(&mut seq, rows, |r, v| r.accession_number = v),
+            Column::FilingDate => fill(&mut seq, rows, |r, LenientDate(v)| r.filing_date = v),
+            Column::ReportDate => fill(&mut seq, rows, |r, LenientDate(v)| r.report_date = v),
+            Column::AcceptanceDateTime => fill(&mut seq, rows, |r, LenientInstant(v)| {
+                r.acceptance_date_time = v;
+            }),
+            Column::Form => fill(&mut seq, rows, |r, v| r.form = v),
+            Column::Size => fill(&mut seq, rows, |r, v| r.size = Some(v)),
+            Column::IsXbrl => fill(&mut seq, rows, |r, v: u8| r.is_xbrl = v != 0),
+            Column::IsInlineXbrl => fill(&mut seq, rows, |r, v: u8| r.is_inline_xbrl = v != 0),
+            Column::PrimaryDocument => fill(&mut seq, rows, |r, v| {
+                r.primary_document = non_empty(Some(v));
+            }),
+            Column::PrimaryDocDescription => fill(&mut seq, rows, |r, v| {
+                r.primary_doc_description = non_empty(Some(v));
+            }),
+            Column::Other => Ok(0),
+        }
+    }
+}
+
+/// Write each element of `seq` into the row at its index, adding blank rows as needed.
+fn fill<'de, A, T, F>(seq: &mut A, rows: &mut Vec<EdgarFiling>, set: F) -> Result<usize, A::Error>
+where
+    A: SeqAccess<'de>,
+    T: Deserialize<'de>,
+    F: Fn(&mut EdgarFiling, T),
+{
+    let mut index = 0;
+    while let Some(value) = seq.next_element::<T>()? {
+        if index == rows.len() {
+            rows.push(blank_filing());
+        }
+        set(&mut rows[index], value);
+        index += 1;
+    }
+    Ok(index)
+}
+
+fn blank_filing() -> EdgarFiling {
+    init!(EdgarFiling {
+        accession_number: String::new(),
+        filing_date: None,
+        report_date: None,
+        acceptance_date_time: None,
+        form: String::new(),
+        size: None,
+        is_xbrl: false,
+        is_inline_xbrl: false,
+        primary_document: None,
+        primary_doc_description: None,
+    })
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -207,13 +288,12 @@ mod tests {
 
     #[test]
     fn missing_and_unparseable_columns_are_none() {
-        let dto: EdgarFilingColumnsDTO = serde_json::from_value(serde_json::json!({
-            "accessionNumber": ["1"],
-            "acceptanceDateTime": [""],
+        let RecentFilings(rows) = serde_json::from_value(serde_json::json!({
+            "accessionNumber": ["1", "2"],
+            "acceptanceDateTime": ["", "2024-01-01T00:00:00.000Z", "2024-01-02T00:00:00.000Z"],
             "form": ["4"]
         }))
         .unwrap();
-        let rows = dto.into_rows();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].acceptance_date_time, None);
         assert_eq!(rows[0].size, None);

@@ -1,6 +1,6 @@
 //! McGinley Dynamic indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate McGinley Dynamic.
 ///
@@ -24,11 +24,7 @@ use super::{IndicatorError, Result};
 /// let result = mcginley_dynamic(&prices, 3).unwrap();
 /// ```
 pub fn mcginley_dynamic(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
