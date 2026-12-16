@@ -153,6 +153,18 @@ impl AlertCondition {
         }
     }
 
+    fn reads_price(&self) -> bool {
+        match self {
+            Self::CrossesAbove(_)
+            | Self::CrossesBelow(_)
+            | Self::PriceAbove(_)
+            | Self::PriceBelow(_) => true,
+            Self::PercentChangeAbove(_) | Self::PercentChangeBelow(_) | Self::VolumeAbove(_) => {
+                false
+            }
+        }
+    }
+
     /// Whether the condition holds for this tick.
     ///
     /// `previous` is the last price seen for the symbol; crossing conditions
@@ -164,9 +176,9 @@ impl AlertCondition {
             Self::CrossesBelow(t) => previous.is_some_and(|p| p >= t) && price < t,
             Self::PriceAbove(t) => price > t,
             Self::PriceBelow(t) => price < t,
-            Self::PercentChangeAbove(t) => update.change_percent >= t,
-            Self::PercentChangeBelow(t) => update.change_percent <= t,
-            Self::VolumeAbove(t) => update.day_volume >= t,
+            Self::PercentChangeAbove(t) => update.change_percent.is_some_and(|c| c >= t),
+            Self::PercentChangeBelow(t) => update.change_percent.is_some_and(|c| c <= t),
+            Self::VolumeAbove(t) => update.day_volume.is_some_and(|v| v >= t),
         }
     }
 }
@@ -323,11 +335,16 @@ impl AlertEvaluator {
         if !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
-        let previous = self.last_price.get(&update.symbol).copied();
+        // Heartbeats and other priceless ticks would read as a price of zero.
+        let priceless = update.price == 0.0;
+        let last = self.last_price.get_mut(&update.symbol);
+        let previous = last.as_deref().copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.symbol {
+            if state.rule.symbol != update.symbol
+                || (priceless && state.rule.condition.reads_price())
+            {
                 continue;
             }
             let holds = state.rule.condition.holds(update, previous);
@@ -345,10 +362,8 @@ impl AlertEvaluator {
             }
         }
 
-        // Heartbeats and other priceless ticks must not poison the crossing
-        // history with a zero.
-        if update.price != 0.0 {
-            match self.last_price.get_mut(&update.symbol) {
+        if !priceless {
+            match last {
                 Some(last) => *last = update.price,
                 None => {
                     self.last_price.insert(update.symbol.clone(), update.price);
@@ -506,14 +521,41 @@ mod tests {
             AlertCondition::PercentChangeAbove(5.0),
         )]);
         let mut update = tick("AAPL", 11.0);
-        update.change_percent = 6.0;
+        update.change_percent = Some(6.0);
         assert_eq!(pct.evaluate(&update).len(), 1);
 
         let mut vol =
             AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000.0))]);
         let mut update = tick("AAPL", 11.0);
-        update.day_volume = 1_500.0;
+        update.day_volume = Some(1_500.0);
         assert_eq!(vol.evaluate(&update).len(), 1);
+    }
+
+    #[test]
+    fn priceless_ticks_fire_no_rule_and_keep_the_crossing_history() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::PriceBelow(10.0)),
+            AlertRule::new("AAPL", AlertCondition::CrossesBelow(150.0)),
+        ]);
+        assert!(evaluator.evaluate(&tick("AAPL", 151.0)).is_empty());
+        assert!(evaluator.evaluate(&tick("AAPL", 0.0)).is_empty());
+
+        let fired = evaluator.evaluate(&tick("AAPL", 149.0));
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].previous_price, Some(151.0));
+    }
+
+    #[test]
+    fn priceless_ticks_still_feed_volume_and_percent_rules() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000_000.0)),
+            AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(1.0)),
+        ]);
+        let mut update = tick("AAPL", 0.0);
+        update.day_volume = Some(2_000_000.0);
+        let fired = evaluator.evaluate(&update);
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].condition, AlertCondition::VolumeAbove(1_000_000.0));
     }
 
     #[test]

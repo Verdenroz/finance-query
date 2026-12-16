@@ -103,7 +103,7 @@ pub async fn get_chart(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_chart(
             schema,
@@ -302,7 +302,7 @@ pub async fn get_spark(
     let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
     let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
-    let syms: Vec<String> = symbols.split(',').map(|s| s.trim().to_string()).collect();
+    let syms = split_symbols(&symbols)?;
     let syms_literal = gql_string_list_literal(&syms);
 
     let field_list = parse_fields(fields);

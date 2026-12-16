@@ -171,20 +171,19 @@ fn doc_block_line_232() {
 
         while let Some(price) = stream.next().await {
             let price = price?;
-            println!("{}: ${:.2} ({:+.2}%)",
-                price.symbol,
-                price.price,
-                price.change_percent
-            );
+            match price.change_percent {
+                Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
+                None => println!("{}: ${:.2}", price.symbol, price.price),
+            }
         }
         Ok(())
     }
 }
 
-// line 257: compile-only (no_run)
+// line 256: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_257() {
+fn doc_block_line_256() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -207,11 +206,11 @@ fn doc_block_line_257() {
     }
 }
 
-// line 284: compile-only (no_run)
+// line 283: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_284() {
+fn doc_block_line_283() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
@@ -220,8 +219,12 @@ fn doc_block_line_284() {
         let ticker = Ticker::new("AAPL").await?;
         let summary = ticker.risk(Interval::OneDay, TimeRange::OneYear, Some("SPY")).await?;
 
-        println!("VaR 95%:      {:.2}%", summary.var_95 * 100.0);
-        println!("Sharpe:       {:.2}", summary.sharpe.unwrap_or(0.0));
+        if let Some(var_95) = summary.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
+        if let Some(sharpe) = summary.sharpe_ratio {
+            println!("Sharpe:       {:.2}", sharpe);
+        }
         println!("Max Drawdown: {:.2}%", summary.max_drawdown * 100.0);
         println!("Beta vs SPY:  {:.2}", summary.beta.unwrap_or(0.0));
         Ok(())

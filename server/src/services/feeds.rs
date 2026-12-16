@@ -86,6 +86,20 @@ fn parse_source_slug(slug: &str, form_type: Option<&str>) -> Option<FeedSource> 
     }
 }
 
+/// Longest SEC form type accepted.
+const MAX_FORM_TYPE: usize = 20;
+
+/// `form` upper-cased, when it has the shape of an SEC form type: letters,
+/// digits, spaces, `/` and `-`, as in `10-K`, `SC 13D/A` or `N-CSRS`.
+fn form_type(form: &str) -> Option<String> {
+    let form = form.trim().to_ascii_uppercase();
+    let valid = (1..=MAX_FORM_TYPE).contains(&form.len())
+        && form
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'/' | b'-'));
+    valid.then_some(form)
+}
+
 /// Parse feed-source slugs into `FeedSource`s, shared by the `feeds` GraphQL
 /// field (and thus REST and MCP, both of which bridge through it).
 ///
@@ -100,6 +114,15 @@ pub fn parse_sources(
     {
         return Err("formType only applies to the sec-filings source".to_string());
     }
+    let form_type = form_type
+        .map(|form| {
+            self::form_type(form).ok_or_else(|| {
+                format!(
+                    "formType must be 1 to {MAX_FORM_TYPE} letters, digits, spaces, '/' or '-' (e.g. 10-K)"
+                )
+            })
+        })
+        .transpose()?;
 
     let default_sources = || {
         vec![
@@ -114,9 +137,10 @@ pub fn parse_sources(
         return Ok(default_sources());
     };
 
-    let mut parsed = Vec::new();
+    let mut parsed: Vec<FeedSource> = Vec::new();
     for slug in slugs.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        match parse_source_slug(slug, form_type) {
+        match parse_source_slug(slug, form_type.as_deref()) {
+            Some(source) if parsed.iter().any(|p| p.name() == source.name()) => {}
             Some(source) => parsed.push(source),
             None => {
                 return Err(format!(
@@ -134,13 +158,14 @@ pub fn parse_sources(
     }
 }
 
-pub async fn get_feeds(
-    cache: &Cache,
-    sources: &[FeedSource],
-    source_key: &str,
-    form_type_key: &str,
-) -> ServiceResult {
-    let cache_key = Cache::key("feeds", &[source_key, form_type_key]);
+fn feeds_key(sources: &[FeedSource]) -> String {
+    let mut names: Vec<String> = sources.iter().map(FeedSource::name).collect();
+    names.sort_unstable();
+    Cache::key("feeds", &[&names.join(",")])
+}
+
+pub async fn get_feeds(cache: &Cache, sources: &[FeedSource]) -> ServiceResult {
+    let cache_key = feeds_key(sources);
     let sources = sources.to_vec();
 
     cache
@@ -175,6 +200,46 @@ mod tests {
         let err = parse_sources(Some(&slugs(&["sec"])), Some("8-K")).unwrap_err();
         assert!(err.contains("sec-filings"), "{err}");
         assert!(parse_sources(None, Some("8-K")).is_err());
+    }
+
+    #[test]
+    fn a_malformed_form_type_is_rejected() {
+        let sec_filings = slugs(&["sec-filings"]);
+        for form in ["", "  ", "8-K&type=4", "10-K#x", &"A".repeat(21)] {
+            let err = parse_sources(Some(&sec_filings), Some(form)).unwrap_err();
+            assert!(err.contains("formType"), "{form}: {err}");
+        }
+    }
+
+    #[test]
+    fn real_edgar_form_types_are_accepted_upper_cased() {
+        let sec_filings = slugs(&["sec-filings"]);
+        for (form, expected) in [
+            ("SC 13G", "SC 13G"),
+            ("sc 13d/a", "SC 13D/A"),
+            ("10-K405", "10-K405"),
+            ("424B2", "424B2"),
+            ("n-csrs", "N-CSRS"),
+        ] {
+            let parsed = parse_sources(Some(&sec_filings), Some(form)).unwrap();
+            assert_eq!(
+                parsed[0].name(),
+                FeedSource::SecFilings(expected.into()).name()
+            );
+        }
+    }
+
+    #[test]
+    fn repeated_slugs_parse_to_one_source() {
+        let parsed = parse_sources(Some(&slugs(&["cnbc", "CNBC", "hn", "hackernews"])), None);
+        assert_eq!(parsed.unwrap().len(), 2);
+    }
+
+    #[test]
+    fn feed_keys_ignore_slug_spelling_and_order() {
+        let key = |list: &[&str]| feeds_key(&parse_sources(Some(&slugs(list)), None).unwrap());
+        assert_eq!(key(&["cnbc", "hn"]), key(&["hackernews", "CNBC"]));
+        assert_ne!(key(&["cnbc"]), key(&["cnbc", "hn"]));
     }
 
     #[test]

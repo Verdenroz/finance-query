@@ -7,8 +7,7 @@ use std::time::Duration;
 ///
 /// When configured, a candidate provider that returns
 /// [`FinanceError::RateLimited`](crate::error::FinanceError::RateLimited) is
-/// retried in place, honoring the error's `retry_after` hint when present
-/// (capped by `max_retry_after`), or this policy's own
+/// retried in place, honoring the error's `retry_after` hint when present, or this policy's own
 /// exponential-backoff-plus-jitter delay otherwise, up to `max_attempts`
 /// times before dispatch falls through to the next routed provider (or
 /// fails, if it was the last).
@@ -37,9 +36,10 @@ pub struct RetryPolicy {
     pub jitter: f64,
     /// Upper bound on the computed backoff delay. Default: 30s.
     pub max_delay: Duration,
-    /// Upper bound on an explicit `retry_after` hint. Separate from
-    /// `max_delay` so a legitimate multi-minute hint is honored, while a
-    /// hostile or buggy upstream can't park the caller indefinitely.
+    /// Longest explicit `retry_after` hint that is waited on. Separate from
+    /// `max_delay` so a legitimate multi-minute hint is honored. A longer
+    /// hint, such as an exhausted daily quota, is not retried: the error is
+    /// returned and dispatch moves on to the next routed provider.
     /// Default: 5 minutes.
     pub max_retry_after: Duration,
 }
