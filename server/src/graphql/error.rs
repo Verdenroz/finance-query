@@ -2,8 +2,8 @@
 
 use async_graphql::{Error, ErrorExtensions};
 use chrono::NaiveDate;
-use finance_query::FinanceError;
 use finance_query::backtesting::BacktestError;
+use finance_query::{FinanceError, Region, TreasurySecurityType};
 
 use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
@@ -40,6 +40,35 @@ pub fn optional_date(arg_name: &str, value: Option<&str>) -> Result<Option<Naive
         .filter(|value| !value.is_empty())
         .map(|value| parse_date(arg_name, value))
         .transpose()
+}
+
+/// Parse an optional region code such as `US`, rejecting unknown codes.
+pub fn optional_region(value: Option<&str>) -> Result<Option<Region>, Error> {
+    value
+        .map(|code| {
+            code.parse()
+                .map_err(|_| bad_request(format!("Invalid region: '{code}'")))
+        })
+        .transpose()
+}
+
+/// Parse comma-separated Treasury security classes, rejecting unknown ones.
+pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
+    let mut types = Vec::new();
+    for name in csv.split(',').map(str::trim) {
+        let security_type = match name.parse() {
+            Ok(TreasurySecurityType::Unknown) | Err(_) => {
+                return Err(bad_request(format!(
+                    "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB"
+                )));
+            }
+            Ok(security_type) => security_type,
+        };
+        if !types.contains(&security_type) {
+            types.push(security_type);
+        }
+    }
+    Ok(types)
 }
 
 /// Read an epoch-seconds argument as the UTC calendar day it falls on.
@@ -100,9 +129,11 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
             ("TIMEOUT", 504)
         }
-        FinanceError::Http(_) | FinanceError::Network { .. } => ("BAD_GATEWAY", 502),
-        FinanceError::AuthenticationFailed { .. } => ("UNAUTHORIZED", 401),
-        FinanceError::NotEntitled { .. } => ("FORBIDDEN", 403),
+        // Auth failures concern the server's own provider keys, not the caller.
+        FinanceError::Http(_)
+        | FinanceError::Network { .. }
+        | FinanceError::AuthenticationFailed { .. }
+        | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
         FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
@@ -143,9 +174,19 @@ fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
 const LIBRARY_ROUTING_HINT: &str = "; route it ";
 
 /// Error text safe to show API clients: transport failures name only the
-/// upstream host (a `reqwest::Error` renders the full request URL), and the
-/// library-only `Providers::builder()` routing advice is dropped.
+/// upstream host (a `reqwest::Error` renders the full request URL), a
+/// rejected server credential names only the provider, and the library-only
+/// `Providers::builder()` routing advice is dropped.
 pub fn client_message(err: &FinanceError) -> String {
+    if let FinanceError::AuthenticationFailed { provider, .. }
+    | FinanceError::NotEntitled { provider, .. } = err
+    {
+        tracing::error!("Upstream credential refused: {err}");
+        return match provider {
+            Some(provider) => format!("{provider} refused the server's credentials"),
+            None => "An upstream provider refused the server's credentials".to_string(),
+        };
+    }
     if matches!(err, FinanceError::Http(_)) {
         let e = transport_error(err);
         let host = e
@@ -205,6 +246,51 @@ mod tests {
         assert_eq!(
             epoch_date("date", 1_735_689_600).unwrap().to_string(),
             "2025-01-01"
+        );
+    }
+
+    #[test]
+    fn upstream_key_failures_name_only_the_provider() {
+        let err =
+            FinanceError::authentication_failed("key sk-123 rejected").with_provider(Provider::Fmp);
+        assert_eq!(client_message(&err), "fmp refused the server's credentials");
+        let err = FinanceError::not_entitled("plan lacks endpoint /v3/secret");
+        assert!(!client_message(&err).contains("secret"));
+    }
+
+    #[test]
+    fn upstream_key_failures_are_bad_gateways() {
+        for err in [
+            FinanceError::authentication_failed("bad key"),
+            FinanceError::not_entitled("plan too small"),
+        ] {
+            assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
+        }
+    }
+
+    #[test]
+    fn unknown_regions_and_security_types_are_a_400() {
+        assert_eq!(optional_region(Some("jp")).unwrap(), Some(Region::Japan));
+        assert_eq!(optional_region(None).unwrap(), None);
+        let err = optional_region(Some("XX")).unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+
+        assert_eq!(
+            security_types("Bill, CMB").unwrap(),
+            [
+                TreasurySecurityType::Bill,
+                TreasurySecurityType::CashManagementBill
+            ]
+        );
+        let err = security_types("Bill,Bnd").unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[test]
+    fn repeated_security_types_are_kept_once() {
+        assert_eq!(
+            security_types("Bill,bill, Bill").unwrap(),
+            [TreasurySecurityType::Bill]
         );
     }
 

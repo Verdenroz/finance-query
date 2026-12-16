@@ -43,35 +43,18 @@ pub(crate) async fn get_chart(
             .into_response();
     }
 
-    let query = if let Some(start) = params.start {
-        let end = params.end.unwrap_or_else(|| {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs() as i64
-        });
-        let events_arg = if params.events { ", events: true" } else { "" };
-        let patterns_arg = if params.patterns {
-            ", patterns: true"
-        } else {
-            ""
-        };
-        format!(
-            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}{events_arg}{patterns_arg}) {selection} }} }}"
-        )
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
+    let window = chart_window(gql_interval, gql_range, params.start, params.end);
+    let events_arg = if params.events { ", events: true" } else { "" };
+    let patterns_arg = if params.patterns {
+        ", patterns: true"
     } else {
-        let gql_interval = gql_literal!(interval, params.interval);
-        let gql_range = gql_literal!(time_range, params.range);
-        let events_arg = if params.events { ", events: true" } else { "" };
-        let patterns_arg = if params.patterns {
-            ", patterns: true"
-        } else {
-            ""
-        };
-        format!(
-            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, range: {gql_range}{events_arg}{patterns_arg}) {selection} }} }}"
-        )
+        ""
     };
+    let query = format!(
+        "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart({window}{events_arg}{patterns_arg}) {selection} }} }}"
+    );
 
     info!(
         "Fetching chart data for {} (events={}, patterns={}, fields={:?})",
@@ -88,6 +71,23 @@ pub(crate) async fn get_chart(
     let paginated = params.limit.is_some() || params.cursor.is_some();
     let result = unwrap_nested_connection(unwrap_ticker_field(data, "chart"), "candles", paginated);
     (StatusCode::OK, Json(result)).into_response()
+}
+
+/// The `chart` arguments choosing candles: `interval` with either an explicit
+/// `start`/`end` window (`end` defaulting to now) or a `range`.
+fn chart_window(interval: &str, range: &str, start: Option<i64>, end: Option<i64>) -> String {
+    match start {
+        Some(start) => {
+            let end = end.unwrap_or_else(|| {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs() as i64
+            });
+            format!("interval: {interval}, start: {start}, end: {end}")
+        }
+        None => format!("interval: {interval}, range: {range}"),
+    }
 }
 
 /// GET /v2/charts?symbols=<csv>&interval=<str>&range=<str>&patterns=<bool>
@@ -281,4 +281,31 @@ pub(crate) fn build_rest_chart_selection(
     }
     sel.push('}');
     sel
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_explicit_window_keeps_the_interval() {
+        let window = chart_window(
+            "ONE_HOUR",
+            "ONE_MONTH",
+            Some(1_700_000_000),
+            Some(1_700_086_400),
+        );
+        assert_eq!(
+            window,
+            "interval: ONE_HOUR, start: 1700000000, end: 1700086400"
+        );
+    }
+
+    #[test]
+    fn a_range_window_keeps_the_interval() {
+        assert_eq!(
+            chart_window("ONE_HOUR", "ONE_MONTH", None, None),
+            "interval: ONE_HOUR, range: ONE_MONTH"
+        );
+    }
 }

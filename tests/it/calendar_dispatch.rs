@@ -436,19 +436,21 @@ async fn alphavantage_serves_the_earnings_calendar() {
     let mut server = Server::new_async().await;
     let mock = server
         .mock("GET", "/query")
-        .match_query(Matcher::UrlEncoded(
-            "function".into(),
-            "EARNINGS_CALENDAR".into(),
-        ))
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("function".into(), "EARNINGS_CALENDAR".into()),
+            Matcher::UrlEncoded("horizon".into(), "3month".into()),
+        ]))
         .with_body(
-            "symbol,name,reportDate,fiscalDateEnding,estimate,currency\nIBM,IBM Corp,2026-01-28,2025-12-31,3.5,USD\n",
+            "symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay\nIBM,IBM Corp,2026-01-28,2025-12-31,3.5,USD,\n",
         )
         .expect(1)
         .create_async()
         .await;
     let providers = alphavantage_providers(&server).await;
     let entries = providers
-        .scope(finance_query::alphavantage::earnings_calendar())
+        .scope(finance_query::alphavantage::earnings_calendar(
+            finance_query::alphavantage::EarningsHorizon::ThreeMonths,
+        ))
         .await
         .unwrap();
     assert_eq!(entries[0].symbol, "IBM");
@@ -465,7 +467,7 @@ async fn alphavantage_serves_the_ipo_calendar() {
             "function".into(),
             "IPO_CALENDAR".into(),
         ))
-        .with_body("symbol,name,ipoDate,priceRangeLow,exchange\nNEW,New Co,2026-02-01,15,NASDAQ\n")
+        .with_body("symbol,name,ipoDate,priceRangeLow,priceRangeHigh,currency,exchange\nNEW,New Co,2026-02-01,15,17,USD,NASDAQ\n")
         .expect(1)
         .create_async()
         .await;
@@ -475,5 +477,6 @@ async fn alphavantage_serves_the_ipo_calendar() {
         .await
         .unwrap();
     assert_eq!(entries[0].symbol.as_deref(), Some("NEW"));
+    assert_eq!(entries[0].exchange.as_deref(), Some("NASDAQ"));
     mock.assert_async().await;
 }

@@ -102,11 +102,13 @@ provider_build_client!(
 
 /// Initialize the global FMP client with an API key.
 ///
-/// Must be called once before using any query functions. Subsequent calls return an error.
+/// Must be called before using any query functions. A repeat call with the
+/// same key and timeout succeeds; a different key or timeout is an error.
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
     init_with(api_key, InitOptions::default())
 }
@@ -115,7 +117,8 @@ pub fn init(api_key: impl Into<String>) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
 pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
     set_singleton(api_key, options.request_timeout())
 }

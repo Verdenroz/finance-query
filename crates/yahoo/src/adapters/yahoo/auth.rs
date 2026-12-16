@@ -32,7 +32,7 @@ pub struct YahooAuth {
 impl std::fmt::Debug for YahooAuth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("YahooAuth")
-            .field("crumb", &&*self.crumb())
+            .field("crumb", &"<redacted>")
             .finish()
     }
 }
@@ -101,7 +101,7 @@ impl YahooAuth {
 
         // Apply proxy if configured
         if let Some(proxy_url) = &config.proxy {
-            debug!(target: log_target!(), "Configuring proxy: {}", proxy_url);
+            debug!(target: log_target!(), "Configuring proxy");
             let proxy = Proxy::all(proxy_url).map_err(|e| {
                 FinanceError::invalid_parameter("proxy", format!("Invalid proxy URL: {}", e))
             })?;
@@ -168,16 +168,44 @@ async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> 
         ));
     }
 
-    debug!(target: log_target!(),
-        "Successfully fetched crumb: {}",
-        &crumb[..10.min(crumb.len())]
-    );
+    debug!(target: log_target!(), "Successfully fetched crumb");
     Ok(crumb)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn debug_omits_the_crumb() {
+        let auth = YahooAuth {
+            crumb: RwLock::new("crumb-secret".into()),
+            refresh_guard: tokio::sync::Mutex::new(()),
+            http_client: reqwest::Client::new(),
+            origin: None,
+        };
+        assert!(!format!("{auth:?}").contains("crumb-secret"));
+    }
+
+    #[tokio::test]
+    async fn a_non_ascii_crumb_is_accepted_with_debug_logging_on() {
+        let _guard = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::DEBUG)
+                .with_writer(std::io::sink)
+                .finish(),
+        );
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/crumb")
+            .with_body("aéééééé")
+            .create_async()
+            .await;
+        let crumb = get_crumb(&reqwest::Client::new(), &format!("{}/crumb", server.url()))
+            .await
+            .unwrap();
+        assert_eq!(crumb, "aéééééé");
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

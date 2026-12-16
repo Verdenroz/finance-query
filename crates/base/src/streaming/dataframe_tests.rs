@@ -51,7 +51,7 @@ fn display_matches_serde_names() {
 fn price_update_columns() {
     let update = PriceUpdate {
         quote_type: QuoteType::Equity,
-        market_hours: MarketHoursType::RegularMarket,
+        market_hours: Some(MarketHoursType::RegularMarket),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -100,12 +100,12 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
     let df = PriceUpdate::default().to_dataframe().unwrap();
     for name in [
         "option_type",
-        "strike_price",
+        "strike",
         "underlying_symbol",
         "open_interest",
         "expiration",
-        "vol_24hr",
-        "vol_all_currencies",
+        "volume_24h",
+        "volume_all_currencies",
         "from_currency",
         "last_market",
         "circulating_supply",
@@ -120,23 +120,23 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
 fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     let update = PriceUpdate {
         quote_type: QuoteType::Option,
-        strike_price: Some(150.0),
+        strike: Some(150.0),
         underlying_symbol: Some("AAPL".into()),
         open_interest: Some(12.0),
         expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
-        day_volume: 5.0,
-        bid_size: 3.0,
+        day_volume: Some(5.0),
+        bid_size: Some(3.0),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
-    assert_eq!(df.column("strike_price").unwrap().null_count(), 0);
+    assert_eq!(df.column("strike").unwrap().null_count(), 0);
     assert_eq!(df.column("underlying_symbol").unwrap().null_count(), 0);
     assert_eq!(df.column("expiration").unwrap().null_count(), 0);
     let float = |name| df.column(name).unwrap().f64().unwrap().get(0);
     assert_eq!(float("open_interest"), Some(12.0));
     assert_eq!(float("day_volume"), Some(5.0));
     assert_eq!(float("bid_size"), Some(3.0));
-    assert_eq!(df.column("vol_24hr").unwrap().null_count(), 1);
+    assert_eq!(df.column("volume_24h").unwrap().null_count(), 1);
 }
 
 #[test]
@@ -159,17 +159,17 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
-        vol_24hr: 0.0,
-        market_cap: 5.0,
+        volume_24h: Some(0.0),
+        market_cap: Some(5.0),
         ..Default::default()
     };
     let df = crypto.to_dataframe().unwrap();
     assert_eq!(
-        df.column("vol_24hr").unwrap().f64().unwrap().get(0),
+        df.column("volume_24h").unwrap().f64().unwrap().get(0),
         Some(0.0)
     );
     assert_eq!(df.column("market_cap").unwrap().null_count(), 0);
-    assert_eq!(df.column("strike_price").unwrap().null_count(), 1);
+    assert_eq!(df.column("strike").unwrap().null_count(), 1);
 }
 
 #[cfg(feature = "massive")]
