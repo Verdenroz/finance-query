@@ -5,14 +5,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, RequestBuilder, StatusCode};
 use tracing::debug;
 
 use super::models::{CoinQuoteDTO, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::crypto::CoinQuote;
 use finance_query_base::providers::Provider;
-use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::common::{encode_path_segment, keyless_http_client};
 use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const COINGECKO_ORIGIN: &str = "https://api.coingecko.com";
@@ -47,14 +47,11 @@ impl CoinGeckoClient {
     pub async fn coins(&self, vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
         self.limiter.acquire().await;
 
-        let per_page = count.min(250);
-        let base = &self.base_url;
-        let url = format!(
-            "{base}/coins/markets?vs_currency={vs_currency}&order=market_cap_desc&per_page={per_page}&page=1&sparkline=false"
-        );
-
         debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
-        let resp = self.http.get(&url).send().await?;
+        let resp = self
+            .markets_request(vs_currency, None, count.min(250))
+            .send()
+            .await?;
         CoinGeckoClient::check_status(&resp)?;
         let list: Vec<CoinQuoteDTO> = resp.json().await?;
         Ok(list.into_iter().map(CoinQuote::from).collect())
@@ -64,13 +61,11 @@ impl CoinGeckoClient {
     pub async fn coin(&self, id: &str, vs_currency: &str) -> Result<CoinQuote> {
         self.limiter.acquire().await;
 
-        let base = &self.base_url;
-        let url = format!(
-            "{base}/coins/markets?vs_currency={vs_currency}&ids={id}&order=market_cap_desc&per_page=1&page=1&sparkline=false"
-        );
-
         debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
-        let resp = self.http.get(&url).send().await?;
+        let resp = self
+            .markets_request(vs_currency, Some(id), 1)
+            .send()
+            .await?;
         CoinGeckoClient::check_status(&resp)?;
         let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
@@ -92,12 +87,42 @@ impl CoinGeckoClient {
     ) -> Result<Vec<super::chart::OhlcRowDTO>> {
         self.limiter.acquire().await;
 
-        let base = &self.base_url;
-        let url = format!("{base}/coins/{id}/ohlc?vs_currency={vs_currency}&days={days}");
         debug!(target: log_target!(), "CoinGecko request: ohlc(id={id}, vs={vs_currency}, days={days})");
-        let resp = self.http.get(&url).send().await?;
+        let resp = self.ohlc_request(id, vs_currency, days).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
+    }
+
+    fn markets_request(
+        &self,
+        vs_currency: &str,
+        ids: Option<&str>,
+        per_page: usize,
+    ) -> RequestBuilder {
+        let request = self
+            .http
+            .get(format!("{}/coins/markets", self.base_url))
+            .query(&[
+                ("vs_currency", vs_currency),
+                ("order", "market_cap_desc"),
+                ("per_page", &per_page.to_string()),
+                ("page", "1"),
+                ("sparkline", "false"),
+            ]);
+        match ids {
+            Some(ids) => request.query(&[("ids", ids)]),
+            None => request,
+        }
+    }
+
+    fn ohlc_request(&self, id: &str, vs_currency: &str, days: &str) -> RequestBuilder {
+        self.http
+            .get(format!(
+                "{}/coins/{}/ohlc",
+                self.base_url,
+                encode_path_segment(id)
+            ))
+            .query(&[("vs_currency", vs_currency), ("days", days)])
     }
 
     /// Search CoinGecko's coin/exchange/category catalog by free-text query.
@@ -150,5 +175,47 @@ impl CoinGeckoClient {
             }
             s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::CoinGecko)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client() -> CoinGeckoClient {
+        CoinGeckoClient::new("https://x.test", Arc::new(RateLimiter::new(1.0))).unwrap()
+    }
+
+    #[test]
+    fn markets_request_encodes_caller_values() {
+        let request = client()
+            .markets_request("usd&per_page=250", Some("bitcoin,ethereum&x=1"), 1)
+            .build()
+            .unwrap();
+        let pairs: Vec<(String, String)> = request.url().query_pairs().into_owned().collect();
+        assert!(pairs.contains(&("vs_currency".into(), "usd&per_page=250".into())));
+        assert!(pairs.contains(&("ids".into(), "bitcoin,ethereum&x=1".into())));
+        assert!(pairs.contains(&("per_page".into(), "1".into())));
+        assert_eq!(pairs.len(), 6);
+    }
+
+    #[test]
+    fn ohlc_request_keeps_the_id_in_one_segment() {
+        let request = client()
+            .ohlc_request("../../global?x", "usd", "30")
+            .build()
+            .unwrap();
+        assert_eq!(
+            request.url().path(),
+            "/api/v3/coins/..%2F..%2Fglobal%3Fx/ohlc"
+        );
+        let pairs: Vec<(String, String)> = request.url().query_pairs().into_owned().collect();
+        assert_eq!(
+            pairs,
+            [
+                ("vs_currency".to_string(), "usd".to_string()),
+                ("days".to_string(), "30".to_string())
+            ]
+        );
     }
 }

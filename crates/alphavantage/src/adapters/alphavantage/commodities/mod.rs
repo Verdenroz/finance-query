@@ -11,8 +11,8 @@ fn parse_commodity_series(json: &serde_json::Value) -> Result<CommoditySeriesDTO
     let name = json
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or("unknown")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     let interval = json
         .get("interval")
         .and_then(|v| v.as_str())
@@ -21,8 +21,8 @@ fn parse_commodity_series(json: &serde_json::Value) -> Result<CommoditySeriesDTO
     let unit = json
         .get("unit")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
 
     let data = json
         .get("data")
@@ -103,8 +103,8 @@ fn series_to_quote(
     };
     init!(finance_query_base::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
-        name: Some(series.name),
-        unit: Some(series.unit),
+        name: series.name,
+        unit: series.unit,
         price,
         change,
         change_percent,
@@ -131,11 +131,11 @@ mod tests {
 
         let series = parse_commodity_series(&json).unwrap();
         assert_eq!(
-            series.name,
-            "Crude Oil Prices - West Texas Intermediate (WTI)"
+            series.name.as_deref(),
+            Some("Crude Oil Prices - West Texas Intermediate (WTI)")
         );
         assert_eq!(series.interval, "monthly");
-        assert_eq!(series.unit, "dollars per barrel");
+        assert_eq!(series.unit.as_deref(), Some("dollars per barrel"));
         assert_eq!(series.data.len(), 3);
         assert!((series.data[0].value.unwrap() - 72.68).abs() < 0.01);
         assert!(series.data[2].value.is_none()); // "." → None

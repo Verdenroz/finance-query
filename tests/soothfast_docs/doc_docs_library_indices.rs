@@ -177,7 +177,9 @@ fn doc_block_line_204() {
             .await?;
 
         let risk = spx.risk(Interval::OneDay, TimeRange::OneYear).await?;
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
         Ok(())
     }

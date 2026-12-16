@@ -1539,22 +1539,22 @@ export interface GqlRiskFactor {
 /** Risk/performance summary for a symbol. */
 export interface GqlRiskSummary {
   beta?: number;
-  calmar?: number;
-  cvar95: number;
-  cvar99: number;
+  calmarRatio?: number;
+  cvar95?: number;
+  cvar99?: number;
   informationRatio?: number;
-  kelly?: number;
+  kellyCriterion?: number;
   maxDrawdown: number;
   maxDrawdownRecoveryPeriods?: number;
-  omega?: number;
-  parametricCvar95: number;
-  parametricVar95: number;
-  sharpe?: number;
-  sortino?: number;
+  omegaRatio?: number;
+  parametricCvar95?: number;
+  parametricVar95?: number;
+  sharpeRatio?: number;
+  sortinoRatio?: number;
   trackingError?: number;
   ulcerIndex: number;
-  var95: number;
-  var99: number;
+  var95?: number;
+  var99?: number;
 }
 
 /** A field a custom screener accepts. */

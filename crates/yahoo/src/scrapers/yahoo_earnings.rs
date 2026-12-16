@@ -3,7 +3,7 @@
 //! Scrapes the quote page to get a list of available earnings call transcripts,
 //! extracting event IDs needed to fetch full transcripts.
 
-use crate::adapters::yahoo::endpoints::resolve;
+use crate::adapters::yahoo::endpoints::{encode_symbol, resolve};
 use finance_query_base::error::{FinanceError, Result};
 use regex::Regex;
 use std::collections::HashSet;
@@ -72,16 +72,18 @@ impl EarningsCall {
 /// to fetch full transcripts via the `earnings_transcript` endpoint.
 pub(crate) async fn scrape_earnings_calls(
     origin: Option<&str>,
+    timeout: std::time::Duration,
     symbol: &str,
 ) -> Result<Vec<EarningsCall>> {
     let symbol_upper = symbol.to_uppercase();
-    let live_url = format!("https://finance.yahoo.com/quote/{}", symbol_upper);
+    let live_url = quote_page_url(&symbol_upper);
     let url = resolve(origin, &live_url)?;
 
     info!(target: log_target!(), "Fetching earnings calls from quote page for {}", symbol);
 
     let mut builder = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(timeout)
         .http1_only();
     if origin.is_some() {
         builder = builder.redirect(reqwest::redirect::Policy::none());
@@ -106,6 +108,10 @@ pub(crate) async fn scrape_earnings_calls(
 
     let html = response.text().await?;
     parse_earnings_calls(&html, &symbol_upper)
+}
+
+fn quote_page_url(symbol: &str) -> String {
+    format!("https://finance.yahoo.com/quote/{}", encode_symbol(symbol))
 }
 
 /// Parse earnings calls from HTML content.
@@ -170,6 +176,31 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn scrape_gives_up_on_a_stalled_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            scrape_earnings_calls(Some(&origin), std::time::Duration::from_millis(200), "AAPL"),
+        )
+        .await
+        .expect("request outlived the client timeout");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn quote_page_url_encodes_the_symbol() {
+        assert_eq!(
+            quote_page_url("^GSPC"),
+            "https://finance.yahoo.com/quote/%5EGSPC"
+        );
+        assert_eq!(
+            quote_page_url("A/../B"),
+            "https://finance.yahoo.com/quote/A%2F..%2FB"
+        );
+    }
 
     #[test]
     fn test_parse_earnings_calls_from_json_like_content() {
@@ -316,7 +347,8 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_scrape_earnings_calls() {
-        let calls = scrape_earnings_calls(None, "AAPL").await;
+        let calls =
+            scrape_earnings_calls(None, finance_query_base::config::DEFAULT_TIMEOUT, "AAPL").await;
         assert!(calls.is_ok(), "Failed: {:?}", calls.err());
         let list = calls.unwrap();
         assert!(!list.is_empty());

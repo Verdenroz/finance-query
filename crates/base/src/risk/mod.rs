@@ -1,6 +1,6 @@
 //! Standalone risk analytics.
 //!
-//! Requires the `risk` feature flag (which implies `indicators`).
+//! Requires the `risk` feature flag.
 //!
 //! Provides Value at Risk, Conditional VaR (Expected Shortfall),
 //! Sharpe/Sortino/Calmar ratios, Omega Ratio, Kelly Criterion, beta, max
@@ -16,15 +16,18 @@
 //! let ticker = Ticker::new("AAPL").await?;
 //! let summary = ticker.risk(Interval::OneDay, TimeRange::OneYear, None).await?;
 //!
-//! println!("VaR (95%):      {:.2}%", summary.var_95 * 100.0);
+//! if let Some(var_95) = summary.var_95 {
+//!     println!("VaR (95%):      {:.2}%", var_95 * 100.0);
+//! }
 //! println!("Max drawdown:   {:.2}%", summary.max_drawdown * 100.0);
-//! if let Some(sharpe) = summary.sharpe {
+//! if let Some(sharpe) = summary.sharpe_ratio {
 //!     println!("Sharpe ratio:   {sharpe:.2}");
 //! }
 //! # Ok(())
 //! # }
 //! ```
 
+pub(crate) mod align;
 mod beta;
 mod cvar;
 mod drawdown;
@@ -41,51 +44,65 @@ pub use self::ratios::{
 pub use self::var::{historical_var, parametric_var};
 
 use crate::models::chart::Candle;
+use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Comprehensive risk summary for a symbol.
 ///
-/// Obtain via `Ticker::risk`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Obtain via `Ticker::risk`. VaR and CVaR cover a horizon of one bar of the
+/// chart interval: one day for daily candles, one hour for hourly. Ratios are
+/// annualised by the number of bars in a year for that interval and the
+/// asset's trading calendar (252 trading days of 6.5 hours for exchange-traded
+/// assets, 260 days of 24 hours for forex, 365 days of 24 hours for crypto).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct RiskSummary {
-    /// 1-day historical Value at Risk at 95% confidence (expressed as positive loss fraction)
-    pub var_95: f64,
-    /// 1-day historical Value at Risk at 99% confidence
-    pub var_99: f64,
-    /// 1-day parametric VaR at 95% confidence (assumes normally distributed returns)
-    pub parametric_var_95: f64,
-    /// 1-day historical Conditional VaR (Expected Shortfall) at 95% confidence,
-    /// the average loss in the worst 5% of historical periods.
-    pub cvar_95: f64,
-    /// 1-day historical Conditional VaR at 99% confidence.
-    pub cvar_99: f64,
-    /// 1-day parametric Conditional VaR at 95% confidence (assumes normally
-    /// distributed returns).
-    pub parametric_cvar_95: f64,
+    /// Historical one-bar Value at Risk at 95% confidence, as a positive loss
+    /// fraction. `None` when there are no returns.
+    pub var_95: Option<f64>,
+    /// Historical one-bar Value at Risk at 99% confidence. `None` when there
+    /// are no returns.
+    pub var_99: Option<f64>,
+    /// Parametric one-bar VaR at 95% confidence (assumes normally distributed
+    /// returns). `None` when fewer than 2 returns.
+    pub parametric_var_95: Option<f64>,
+    /// Historical one-bar Conditional VaR (Expected Shortfall) at 95%
+    /// confidence, the average loss in the worst 5% of bars. `None` when there
+    /// are no returns.
+    pub cvar_95: Option<f64>,
+    /// Historical one-bar Conditional VaR at 99% confidence. `None` when there
+    /// are no returns.
+    pub cvar_99: Option<f64>,
+    /// Parametric one-bar Conditional VaR at 95% confidence (assumes normally
+    /// distributed returns). `None` when fewer than 2 returns.
+    pub parametric_cvar_95: Option<f64>,
     /// Omega Ratio at a 0.0 threshold: probability-weighted ratio of gains to
-    /// losses over the full return distribution. `None` when unbounded: no
-    /// negative-return periods and at least one positive.
-    pub omega: Option<f64>,
+    /// losses over the full return distribution. `None` when there are no
+    /// returns, or when unbounded: no negative-return periods and at least one
+    /// positive.
+    pub omega_ratio: Option<f64>,
     /// Kelly Criterion: optimal fraction of capital to risk, treating each
     /// positive-return period as a "win" and each negative-return period as a
-    /// "loss". `None` when unbounded: no losing periods and positive wins.
-    pub kelly: Option<f64>,
-    /// Annualised Sharpe Ratio (risk-free rate = 0, 252 trading days/year).
-    /// `None` when fewer than 2 periods or zero volatility.
-    pub sharpe: Option<f64>,
-    /// Annualised Sortino Ratio (penalises only downside volatility).
-    /// `None` when fewer than 2 periods or zero downside deviation.
-    pub sortino: Option<f64>,
-    /// Calmar Ratio (annualised return / max drawdown).
-    /// `None` when max drawdown is zero.
-    pub calmar: Option<f64>,
+    /// "loss". `None` when there are no returns, or when unbounded: no losing
+    /// periods and positive wins.
+    pub kelly_criterion: Option<f64>,
+    /// Annualised Sharpe Ratio with a risk-free rate of 0. `None` when fewer
+    /// than 2 periods or zero volatility.
+    pub sharpe_ratio: Option<f64>,
+    /// Annualised Sortino Ratio with a 0 target, penalising only downside
+    /// volatility; see [`sortino_ratio`]. `None` when fewer than 2 periods or
+    /// zero downside deviation.
+    pub sortino_ratio: Option<f64>,
+    /// Calmar Ratio (annualised return / max drawdown). `None` when max
+    /// drawdown is zero.
+    pub calmar_ratio: Option<f64>,
     /// Beta vs benchmark. `None` when no benchmark is provided or data is insufficient.
     pub beta: Option<f64>,
-    /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30%)
+    /// Maximum drawdown as a positive fraction (e.g., 0.30 = 30%), 0.0 when
+    /// there is no drawdown.
     pub max_drawdown: f64,
     /// Number of trading periods to recover from the maximum drawdown.
     /// `None` when no recovery occurred within the data window.
@@ -98,20 +115,32 @@ pub struct RiskSummary {
     /// tracking error. `None` when no benchmark is provided or data is insufficient.
     pub information_ratio: Option<f64>,
     /// Tracking error vs benchmark: annualised standard deviation of
-    /// (asset − benchmark) periodic returns. `None` when no benchmark is
+    /// (asset - benchmark) periodic returns. `None` when no benchmark is
     /// provided or data is insufficient.
     pub tracking_error: Option<f64>,
 }
 
-/// Simple close-to-close returns of a candle series, one fewer than `candles`.
+/// Simple close-to-close returns of a candle series.
 ///
-/// These are the returns every function in this module is computed from.
-/// `close` is not dividend-adjusted, so returns exclude dividends.
+/// Candles whose close is not finite and positive are skipped, so the result
+/// has one fewer element than the valid closes. These are the returns every
+/// function in this module is computed from. `close` is not dividend-adjusted,
+/// so returns exclude dividends.
 pub fn returns(candles: &[Candle]) -> Vec<f64> {
-    candles
-        .windows(2)
-        .map(|w| (w[1].close - w[0].close) / w[0].close)
-        .collect()
+    let closes: Vec<f64> = candles
+        .iter()
+        .map(|c| c.close)
+        .filter(|&c| is_valid_close(c))
+        .collect();
+    close_returns(&closes)
+}
+
+pub(crate) fn is_valid_close(close: f64) -> bool {
+    close.is_finite() && close > 0.0
+}
+
+pub(crate) fn close_returns(closes: &[f64]) -> Vec<f64> {
+    closes.windows(2).map(|w| (w[1] - w[0]) / w[0]).collect()
 }
 
 /// Trading calendar used to annualise risk ratios: different asset classes
@@ -164,37 +193,37 @@ impl RiskSummary {
     /// exchange-traded calendar (252 trading days, 6.5h sessions).
     ///
     /// `benchmark` is a candle series for the same interval; `beta`,
-    /// `information_ratio` and `tracking_error` are `None` without it.
+    /// `information_ratio` and `tracking_error` are `None` without it. They
+    /// are computed over the bars both series share: intraday bars match on
+    /// their interval bucket, daily bars on the UTC date, weekly bars on the
+    /// ISO week and monthly or quarterly bars on the month. Where several bars
+    /// share a key, the last one is used.
     pub fn from_candles(
         candles: &[Candle],
         benchmark: Option<&[Candle]>,
         interval: crate::Interval,
     ) -> Self {
-        let benchmark_returns = benchmark.map(returns);
-        compute_risk_summary_with_periods(
-            candles,
-            benchmark_returns.as_deref(),
-            periods_per_year(interval, TradingCalendar::Exchange),
-        )
+        align::from_candles_with_offsets(candles, 0, benchmark.map(|b| (b, 0)), interval)
     }
 }
 
-/// Build a [`RiskSummary`] from candle data and an optional benchmark return
-/// series, using the default daily exchange calendar (252 periods/year).
+/// Build a [`RiskSummary`] from candle data and optional aligned asset and
+/// benchmark returns, using the default daily exchange calendar (252 periods/year).
 #[cfg(test)]
 pub(crate) fn compute_risk_summary(
     candles: &[Candle],
-    benchmark_returns: Option<&[f64]>,
+    aligned: Option<(&[f64], &[f64])>,
 ) -> RiskSummary {
-    compute_risk_summary_with_periods(candles, benchmark_returns, 252.0)
+    compute_risk_summary_with_periods(candles, aligned, 252.0)
 }
 
 /// Build a [`RiskSummary`] with an explicit annualisation factor
 /// (`periods_per_year`), so non-daily intervals and non-equity asset classes
-/// annualise correctly. See [`periods_per_year`].
+/// annualise correctly. See [`periods_per_year`]. `aligned` holds the asset
+/// and benchmark returns over their shared bars.
 pub(crate) fn compute_risk_summary_with_periods(
     candles: &[Candle],
-    benchmark_returns: Option<&[f64]>,
+    aligned: Option<(&[f64], &[f64])>,
     periods_per_year: f64,
 ) -> RiskSummary {
     let returns = returns(candles);
@@ -203,55 +232,32 @@ pub(crate) fn compute_risk_summary_with_periods(
     sorted.sort_by(|a, b| a.total_cmp(b));
     let stats = ratios::mean_and_std(&returns);
 
-    let var_95 = var::historical_var_sorted(&sorted, 0.95).unwrap_or(0.0);
-    let var_99 = var::historical_var_sorted(&sorted, 0.99).unwrap_or(0.0);
-    let parametric_var_95 = stats
-        .map(|(m, s)| var::parametric_var_with_stats(m, s, 0.95))
-        .unwrap_or(0.0);
-
-    let cvar_95 = cvar::historical_cvar_sorted(&sorted, 0.95).unwrap_or(0.0);
-    let cvar_99 = cvar::historical_cvar_sorted(&sorted, 0.99).unwrap_or(0.0);
-    let parametric_cvar_95 = stats
-        .map(|(m, s)| cvar::parametric_cvar_with_stats(m, s, 0.95))
-        .unwrap_or(0.0);
-
-    let omega = omega_ratio(&returns);
+    let has_returns = !returns.is_empty();
     let wl = win_loss_stats(&returns);
-    let kelly = kelly_criterion(wl.win_rate, wl.avg_win_percent, wl.avg_loss_percent);
-
-    let sharpe = stats.and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year));
-    let sortino = sortino_ratio(&returns, 0.0, periods_per_year);
-
     let dd = max_drawdown(&returns);
     let total_return = returns.iter().fold(1.0_f64, |acc, r| acc * (1.0 + r)) - 1.0;
     let years = returns.len() as f64 / periods_per_year;
-    let calmar = calmar_ratio(total_return, years, dd.max_drawdown);
-    let ulcer_index_val = ulcer_index(&returns);
-
-    let beta_val = benchmark_returns.and_then(|br| beta(&returns, br));
-    let information_ratio_val =
-        benchmark_returns.and_then(|br| information_ratio(&returns, br, periods_per_year));
-    let tracking_error_val =
-        benchmark_returns.and_then(|br| tracking_error(&returns, br, periods_per_year));
 
     RiskSummary {
-        var_95,
-        var_99,
-        parametric_var_95,
-        cvar_95,
-        cvar_99,
-        parametric_cvar_95,
-        omega,
-        kelly,
-        sharpe,
-        sortino,
-        calmar,
-        beta: beta_val,
+        var_95: var::historical_var_sorted(&sorted, 0.95),
+        var_99: var::historical_var_sorted(&sorted, 0.99),
+        parametric_var_95: stats.map(|(m, s)| var::parametric_var_with_stats(m, s, 0.95)),
+        cvar_95: cvar::historical_cvar_sorted(&sorted, 0.95),
+        cvar_99: cvar::historical_cvar_sorted(&sorted, 0.99),
+        parametric_cvar_95: stats.map(|(m, s)| cvar::parametric_cvar_with_stats(m, s, 0.95)),
+        omega_ratio: omega_ratio(&returns).filter(|_| has_returns),
+        kelly_criterion: kelly_criterion(wl.win_rate, wl.avg_win_percent, wl.avg_loss_percent)
+            .filter(|_| has_returns),
+        sharpe_ratio: stats
+            .and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year)),
+        sortino_ratio: sortino_ratio(&returns, 0.0, periods_per_year),
+        calmar_ratio: calmar_ratio(total_return, years, dd.max_drawdown),
+        beta: aligned.and_then(|(a, b)| beta(a, b)),
         max_drawdown: dd.max_drawdown,
         max_drawdown_recovery_periods: dd.recovery_periods,
-        ulcer_index: ulcer_index_val,
-        information_ratio: information_ratio_val,
-        tracking_error: tracking_error_val,
+        ulcer_index: ulcer_index(&returns),
+        information_ratio: aligned.and_then(|(a, b)| information_ratio(a, b, periods_per_year)),
+        tracking_error: aligned.and_then(|(a, b)| tracking_error(a, b, periods_per_year)),
     }
 }
 
@@ -268,15 +274,14 @@ mod tests {
         // Constant prices → zero returns → zero VaR, no ratios
         let candles: Vec<Candle> = (0..=252).map(|_| make_candle(100.0)).collect();
         let summary = compute_risk_summary(&candles, None);
-        assert_eq!(summary.var_95, 0.0);
+        assert_eq!(summary.var_95, Some(0.0));
         assert_eq!(summary.max_drawdown, 0.0);
-        assert!(summary.sharpe.is_none());
-        // New metrics: degenerate for a flat (zero-return) series.
-        assert_eq!(summary.cvar_95, 0.0);
-        assert_eq!(summary.cvar_99, 0.0);
-        assert_eq!(summary.parametric_cvar_95, 0.0);
-        assert_eq!(summary.omega, Some(0.0));
-        assert_eq!(summary.kelly, Some(0.0));
+        assert!(summary.sharpe_ratio.is_none());
+        assert_eq!(summary.cvar_95, Some(0.0));
+        assert_eq!(summary.cvar_99, Some(0.0));
+        assert_eq!(summary.parametric_cvar_95, Some(0.0));
+        assert_eq!(summary.omega_ratio, Some(0.0));
+        assert_eq!(summary.kelly_criterion, Some(0.0));
         assert_eq!(summary.ulcer_index, 0.0);
         assert!(summary.information_ratio.is_none());
         assert!(summary.tracking_error.is_none());
@@ -293,7 +298,7 @@ mod tests {
         let summary = compute_risk_summary(&candles, None);
         assert!(
             summary.cvar_95 >= summary.var_95,
-            "cvar_95 ({}) should be >= var_95 ({})",
+            "cvar_95 ({:?}) should be >= var_95 ({:?})",
             summary.cvar_95,
             summary.var_95
         );
@@ -319,7 +324,7 @@ mod tests {
         let bench_candles: Vec<Candle> = bench_closes.into_iter().map(make_candle).collect();
         let bench_returns = returns(&bench_candles);
 
-        let summary = compute_risk_summary(&candles, Some(&bench_returns));
+        let summary = compute_risk_summary(&candles, Some((&returns(&candles), &bench_returns)));
         assert!(summary.information_ratio.is_some());
         assert!(summary.tracking_error.is_some());
         assert!(summary.tracking_error.unwrap() > 0.0);
@@ -333,27 +338,72 @@ mod tests {
         let candles: Vec<Candle> = (0..50).map(|i| make_candle(100.0 + i as f64)).collect();
         let weekly = RiskSummary::from_candles(&candles, None, Interval::OneWeek);
         let expected = compute_risk_summary_with_periods(&candles, None, 52.0);
-        assert_eq!(weekly.sharpe, expected.sharpe);
+        assert_eq!(weekly.sharpe_ratio, expected.sharpe_ratio);
         let daily = RiskSummary::from_candles(&candles, None, Interval::OneDay);
-        assert!(daily.sharpe.unwrap() > weekly.sharpe.unwrap());
+        assert!(daily.sharpe_ratio.unwrap() > weekly.sharpe_ratio.unwrap());
+    }
+
+    fn daily(day: i64, seconds: i64, close: f64) -> Candle {
+        Candle::__new(
+            day * 86_400 + seconds,
+            close,
+            close,
+            close,
+            close,
+            1.0,
+            None,
+            None,
+        )
+    }
+
+    fn closes_from_returns(returns: &[f64]) -> Vec<f64> {
+        let path = returns.iter().scan(100.0, |close, r| {
+            *close *= 1.0 + r;
+            Some(*close)
+        });
+        std::iter::once(100.0).chain(path).collect()
     }
 
     #[test]
-    fn from_candles_matches_compute_with_benchmark_returns() {
-        let candles: Vec<Candle> = (0..30).map(|i| make_candle(100.0 + i as f64)).collect();
-        let bench: Vec<Candle> = (0..30)
-            .map(|i| make_candle(50.0 + i as f64 * 0.5))
+    fn from_candles_joins_the_benchmark_on_utc_date() {
+        let bench_returns = [0.01, -0.02, 0.03, -0.01, 0.02];
+        let asset_returns: Vec<f64> = bench_returns.iter().map(|r| 2.0 * r).collect();
+        let shared_days = [0, 1, 2, 4, 5, 6];
+        let asset_closes = closes_from_returns(&asset_returns);
+        let bench_closes = closes_from_returns(&bench_returns);
+
+        let mut asset: Vec<Candle> = shared_days
+            .iter()
+            .zip(&asset_closes)
+            .map(|(&d, &c)| daily(d, 52_200, c))
             .collect();
-        let from_candles =
-            RiskSummary::from_candles(&candles, Some(&bench), crate::Interval::OneDay);
-        let direct = compute_risk_summary(&candles, Some(&returns(&bench)));
-        assert_eq!(from_candles.beta, direct.beta);
-        assert_eq!(from_candles.sharpe, direct.sharpe);
-        assert!(
-            RiskSummary::from_candles(&candles, None, crate::Interval::OneDay)
-                .beta
-                .is_none()
-        );
+        asset.insert(3, daily(3, 52_200, 500.0));
+        let mut bench: Vec<Candle> = shared_days
+            .iter()
+            .zip(&bench_closes)
+            .map(|(&d, &c)| daily(d, 75_600, c))
+            .collect();
+        bench.push(daily(7, 75_600, 1.0));
+
+        let summary = RiskSummary::from_candles(&asset, Some(&bench), crate::Interval::OneDay);
+        assert!((summary.beta.unwrap() - 2.0).abs() < 1e-12);
+        let expected_te = tracking_error(&asset_returns, &bench_returns, 252.0);
+        assert!((summary.tracking_error.unwrap() - expected_te.unwrap()).abs() < 1e-12);
+        let unbenchmarked = RiskSummary::from_candles(&asset, None, crate::Interval::OneDay);
+        assert_eq!(unbenchmarked.beta, None);
+    }
+
+    #[test]
+    fn from_candles_pairs_hourly_bars_within_the_same_hour() {
+        let closes = [100.0, 101.0, 99.0, 102.0, 103.0];
+        let asset: Vec<Candle> = (0..5)
+            .map(|i| daily(0, i * 3_600, closes[i as usize]))
+            .collect();
+        let half_past: Vec<Candle> = (0..5)
+            .map(|i| daily(0, i * 3_600 + 1_800, closes[i as usize]))
+            .collect();
+        let summary = RiskSummary::from_candles(&asset, Some(&half_past), crate::Interval::OneHour);
+        assert!((summary.beta.unwrap() - 1.0).abs() < 1e-12);
     }
 
     #[test]
@@ -366,21 +416,40 @@ mod tests {
     }
 
     #[test]
+    fn returns_skip_non_finite_and_non_positive_closes() {
+        let candles: Vec<Candle> = [100.0, f64::NAN, 110.0, 0.0, -5.0, f64::INFINITY, 99.0]
+            .into_iter()
+            .map(make_candle)
+            .collect();
+        let returns = returns(&candles);
+        assert_eq!(returns.len(), 2);
+        assert!((returns[0] - 0.10).abs() < 1e-12);
+        assert!((returns[1] + 0.10).abs() < 1e-12);
+        let summary = compute_risk_summary(&candles, None);
+        assert!(summary.sharpe_ratio.is_some_and(f64::is_finite));
+    }
+
+    #[test]
     fn test_candles_to_returns_empty_and_single() {
         assert!(returns(&[]).is_empty());
         assert!(returns(&[make_candle(100.0)]).is_empty());
 
-        let empty_summary = compute_risk_summary(&[], None);
-        assert_eq!(empty_summary.var_95, 0.0);
-        assert_eq!(empty_summary.var_99, 0.0);
-        assert_eq!(empty_summary.parametric_var_95, 0.0);
-        assert!(empty_summary.sharpe.is_none());
+        for candles in [vec![], vec![make_candle(100.0)]] {
+            let summary = compute_risk_summary(&candles, None);
+            assert_eq!(summary.var_95, None);
+            assert_eq!(summary.var_99, None);
+            assert_eq!(summary.parametric_var_95, None);
+            assert_eq!(summary.cvar_95, None);
+            assert_eq!(summary.cvar_99, None);
+            assert_eq!(summary.parametric_cvar_95, None);
+            assert_eq!(summary.omega_ratio, None);
+            assert_eq!(summary.kelly_criterion, None);
+            assert_eq!(summary.sharpe_ratio, None);
+        }
 
-        let single_summary = compute_risk_summary(&[make_candle(100.0)], None);
-        assert_eq!(single_summary.var_95, 0.0);
-        assert_eq!(single_summary.var_99, 0.0);
-        assert_eq!(single_summary.parametric_var_95, 0.0);
-        assert!(single_summary.sharpe.is_none());
+        let two = compute_risk_summary(&[make_candle(100.0), make_candle(90.0)], None);
+        assert_eq!(two.var_95, Some(0.1));
+        assert_eq!(two.parametric_var_95, None);
     }
 
     #[test]
@@ -416,8 +485,8 @@ mod tests {
         let candles: Vec<Candle> = (0..50).map(|i| make_candle(100.0 + i as f64)).collect();
         let daily = compute_risk_summary_with_periods(&candles, None, 252.0);
         let crypto = compute_risk_summary_with_periods(&candles, None, 365.0);
-        assert!(daily.sharpe.is_some() && crypto.sharpe.is_some());
-        assert!(crypto.sharpe.unwrap() > daily.sharpe.unwrap());
+        assert!(daily.sharpe_ratio.is_some() && crypto.sharpe_ratio.is_some());
+        assert!(crypto.sharpe_ratio.unwrap() > daily.sharpe_ratio.unwrap());
     }
 
     #[test]
