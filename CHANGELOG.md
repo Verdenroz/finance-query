@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- alphavantage: Correct wrong data, error mapping and calendar range (#1087)
+- risk: Option risk fields, exact quantiles, aligned benchmark (#1083)
+- streaming: Option for absent PriceUpdate fields (#1079)
 - Validate indicator parameters, align indicator and screener names (#1077)
 - Explicit translation, calendar end date (#1078)
 - Private stock requests, page metadata, provider id rules (#1081)
@@ -114,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Server and MCP request limits, cache keys, input checks (#1086)
 - server: Escape quote symbols and coin currency (#1074)
 - Dead reference links, REST transcript spec, probe body (#1072)
 - Reconnect after a Yahoo close frame (#1049)
@@ -607,6 +611,7 @@ ADDED    finance_query::TvlPoint::to_dataframe
 ADDED    finance_query::UpcomingAuction::to_dataframe
 ADDED    finance_query::alphavantage::EarningsCalendarEntry
 ADDED    finance_query::alphavantage::EarningsCalendarEntry::to_dataframe
+ADDED    finance_query::alphavantage::EarningsHorizon
 ADDED    finance_query::alphavantage::InitOptions
 ADDED    finance_query::alphavantage::IpoCalendarEntry
 ADDED    finance_query::alphavantage::IpoCalendarEntry::to_dataframe
@@ -952,8 +957,10 @@ ADDED    finance_query::quote::fund_performance
 ADDED    finance_query::quote::fund_performance::PerformanceOverview
 ADDED    finance_query::risk::DrawdownResult
 ADDED    finance_query::risk::DrawdownSpan
+ADDED    finance_query::risk::RiskSummary::from_candles
 ADDED    finance_query::risk::RiskSummary::to_dataframe
 ADDED    finance_query::risk::WinLossStats
+ADDED    finance_query::risk::align::from_candles_with_offsets
 ADDED    finance_query::risk::drawdown::DrawdownSpan
 ADDED    finance_query::risk::drawdown::max_drawdown_span
 ADDED    finance_query::risk::max_drawdown_span
@@ -973,6 +980,7 @@ ADDED    finance_query::streaming::options::OptionContractUpdate::to_dataframe
 ADDED    finance_query::streaming::price_source::PriceSource
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder
 ADDED    finance_query::streaming::price_source::PriceStreamBuilder::max_reconnect_attempts
+ADDED    finance_query::streaming::price_source::PriceStreamBuilder::source
 ADDED    finance_query::streaming::trades::TradeTick::to_dataframe
 ADDED    finance_query::streaming::update::MarketHoursType
 ADDED    finance_query::streaming::update::OptionType
@@ -1677,6 +1685,7 @@ CHANGED  finance_query::QuoteSummaryResponse (signature)
 CHANGED  finance_query::QuoteType (signature)
 CHANGED  finance_query::Recommendation (signature)
 CHANGED  finance_query::ResearchReport (body)
+CHANGED  finance_query::RetryPolicy (body)
 CHANGED  finance_query::RiskFactor (signature)
 CHANGED  finance_query::ScreenerField (signature)
 CHANGED  finance_query::ScreenerFundCategory (signature)
@@ -2187,13 +2196,31 @@ CHANGED  finance_query::quote::SummaryDetail (signature)
 CHANGED  finance_query::quote::SummaryProfile (signature)
 CHANGED  finance_query::quote::TopHoldings (signature)
 CHANGED  finance_query::risk::RiskSummary (signature)
+CHANGED  finance_query::risk::calmar_ratio (body)
+CHANGED  finance_query::risk::cvar::historical_cvar (body)
+CHANGED  finance_query::risk::cvar::parametric_cvar (body)
 CHANGED  finance_query::risk::drawdown::max_drawdown (body)
+CHANGED  finance_query::risk::historical_cvar (body)
+CHANGED  finance_query::risk::historical_var (body)
+CHANGED  finance_query::risk::information_ratio (body)
 CHANGED  finance_query::risk::kelly_criterion (signature)
 CHANGED  finance_query::risk::max_drawdown (body)
 CHANGED  finance_query::risk::omega_ratio (signature)
+CHANGED  finance_query::risk::parametric_cvar (body)
+CHANGED  finance_query::risk::parametric_var (body)
+CHANGED  finance_query::risk::ratios::calmar_ratio (body)
+CHANGED  finance_query::risk::ratios::information_ratio (body)
 CHANGED  finance_query::risk::ratios::kelly_criterion (signature)
 CHANGED  finance_query::risk::ratios::omega_ratio (signature)
+CHANGED  finance_query::risk::ratios::sharpe_ratio (body)
+CHANGED  finance_query::risk::ratios::sortino_ratio (body)
+CHANGED  finance_query::risk::ratios::tracking_error (body)
 CHANGED  finance_query::risk::ratios::win_loss_stats (signature)
+CHANGED  finance_query::risk::sharpe_ratio (body)
+CHANGED  finance_query::risk::sortino_ratio (body)
+CHANGED  finance_query::risk::tracking_error (body)
+CHANGED  finance_query::risk::var::historical_var (body)
+CHANGED  finance_query::risk::var::parametric_var (body)
 CHANGED  finance_query::risk::win_loss_stats (signature)
 CHANGED  finance_query::streaming::AlertCondition (signature)
 CHANGED  finance_query::streaming::AlertEvaluator (body)

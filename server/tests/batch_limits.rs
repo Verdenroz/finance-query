@@ -1,0 +1,91 @@
+use std::sync::Arc;
+
+use finance_query::Providers;
+use finance_query_server::{
+    AppState, FeedHub, StreamHub, cache::Cache, graphql, limits::MAX_BATCH,
+};
+use futures_util::StreamExt;
+
+async fn schema() -> graphql::FinanceSchema {
+    graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
+    })
+}
+
+fn symbols(n: usize) -> String {
+    vec!["\"A\""; n].join(",")
+}
+
+fn assert_names_the_limit(errors: &[async_graphql::ServerError]) {
+    let message = &errors.first().expect("the request is rejected").message;
+    assert!(message.contains(&MAX_BATCH.to_string()), "{message}");
+}
+
+#[tokio::test]
+async fn a_batch_query_over_the_limit_is_rejected() {
+    let query = format!(
+        "{{ quotes(symbols: [{}]) {{ errors {{ symbol }} }} }}",
+        symbols(MAX_BATCH + 1)
+    );
+    let response = schema().await.execute(query).await;
+    assert_names_the_limit(&response.errors);
+}
+
+#[tokio::test]
+async fn feeds_over_the_limit_are_rejected() {
+    let query = format!(
+        "{{ feeds(sources: [{}]) {{ edges {{ cursor }} }} }}",
+        symbols(MAX_BATCH + 1)
+    );
+    let response = schema().await.execute(query).await;
+    assert_names_the_limit(&response.errors);
+}
+
+#[tokio::test]
+async fn a_price_stream_over_the_limit_is_rejected() {
+    let query = format!(
+        "subscription {{ priceStream(symbols: [{}]) {{ symbol }} }}",
+        symbols(MAX_BATCH + 1)
+    );
+    let response = schema().await.execute_stream(query).next().await.unwrap();
+    assert_names_the_limit(&response.errors);
+}
+
+#[tokio::test]
+async fn price_alerts_over_the_limit_are_rejected() {
+    let rule = r#"{symbol: "A", condition: PRICE_ABOVE, value: 1}"#;
+    let query = format!(
+        "subscription {{ priceAlerts(rules: [{}]) {{ threshold }} }}",
+        vec![rule; MAX_BATCH + 1].join(",")
+    );
+    let response = schema().await.execute_stream(query).next().await.unwrap();
+    assert_names_the_limit(&response.errors);
+}
+
+#[tokio::test]
+async fn one_full_batch_fits_the_complexity_limit_but_aliased_batches_do_not() {
+    let batch = |alias: &str| {
+        format!(
+            "{alias}: quotes(symbols: [{}]) {{ errors {{ symbol message }} }}",
+            symbols(MAX_BATCH)
+        )
+    };
+    let once = schema()
+        .await
+        .execute(format!("{{ {} }}", batch("a")))
+        .await;
+    assert!(
+        once.errors
+            .iter()
+            .all(|e| e.message != "Query is too complex."),
+        "{:?}",
+        once.errors
+    );
+
+    let aliased = format!("{{ {} {} }}", batch("a"), batch("b"));
+    let response = schema().await.execute(aliased).await;
+    assert_eq!(response.errors[0].message, "Query is too complex.");
+}

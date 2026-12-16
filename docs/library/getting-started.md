@@ -46,7 +46,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `dataframe` | Polars DataFrame integration for data analysis |
 | `backtesting` | Strategy backtesting engine (includes `indicators`) |
 | `indicators` | 44 technical indicators (auto-enabled with `backtesting`) |
-| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown (includes `indicators`) |
+| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown |
 | `sentiment` | Offline VADER sentiment scoring for news titles and transcripts (keyless) |
 | `translation` | Translate human-readable response fields (built-in dictionary + pluggable backend) |
 | `translation-offline` | Local opus-mt machine-translation backend (needs `cmake` + a C++ toolchain) |
@@ -290,8 +290,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let summary = ticker.risk(Interval::OneDay, TimeRange::OneYear, Some("SPY")).await?;
 
-    println!("VaR 95%:      {:.2}%", summary.var_95 * 100.0);
-    println!("Sharpe:       {:.2}", summary.sharpe.unwrap_or(0.0));
+    if let Some(var_95) = summary.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
+    if let Some(sharpe) = summary.sharpe_ratio {
+        println!("Sharpe:       {:.2}", sharpe);
+    }
     println!("Max Drawdown: {:.2}%", summary.max_drawdown * 100.0);
     println!("Beta vs SPY:  {:.2}", summary.beta.unwrap_or(0.0));
     Ok(())
