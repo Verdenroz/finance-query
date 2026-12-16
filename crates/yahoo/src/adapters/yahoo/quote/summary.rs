@@ -41,7 +41,7 @@ pub(crate) async fn fetch_summary(
         .request_with_crumb(&url)
         .await
         .map_err(|e| e.with_symbol(symbol))?;
-    let json: serde_json::Value = resp.json().await?;
+    let json: serde_json::Value = YahooClient::json(resp).await?;
     parse_summary(json, symbol)
 }
 
