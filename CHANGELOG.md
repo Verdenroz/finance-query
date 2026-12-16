@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Encode caller input in URLs, bound House PDF parsing (#1082)
 - Server and MCP request limits, cache keys, input checks (#1086)
 - server: Escape quote symbols and coin currency (#1074)
 - Dead reference links, REST transcript spec, probe body (#1072)
@@ -2050,6 +2051,7 @@ CHANGED  finance_query::error::ErrorCategory (signature)
 CHANGED  finance_query::error::FinanceError (signature)
 CHANGED  finance_query::feeds::FeedEntry (signature)
 CHANGED  finance_query::feeds::FeedSource (body)
+CHANGED  finance_query::feeds::FeedSource::url (body)
 CHANGED  finance_query::feeds::fetch_all (body)
 CHANGED  finance_query::finance::currencies (body)
 CHANGED  finance_query::finance::custom_screener (signature)
