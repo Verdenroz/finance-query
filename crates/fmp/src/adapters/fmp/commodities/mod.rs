@@ -9,13 +9,13 @@ use crate::adapters::fmp::models::FmpQuoteDTO;
 /// Convert FMP quote DTOs into a canonical CommodityQuote.
 fn commodity_quote_to_canonical(
     symbol: &str,
-    quotes: &[FmpQuoteDTO],
+    quotes: Vec<FmpQuoteDTO>,
 ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
     let q = crate::adapters::fmp::first_quote(quotes, symbol)?;
     Ok(init!(
         finance_query_base::models::commodities::CommodityQuote {
             symbol: symbol.to_string(),
-            name: q.name.clone(),
+            name: q.name,
             unit: None,
             price: q.price,
             change: q.change,
@@ -30,7 +30,7 @@ pub async fn fetch_canonical_commodity_quote(
     symbol: &str,
 ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
     let quotes = commodity_quote(symbol).await?;
-    commodity_quote_to_canonical(symbol, &quotes)
+    commodity_quote_to_canonical(symbol, quotes)
 }
 
 /// Fetch a real-time commodity quote.
@@ -73,7 +73,7 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = commodity_quote_to_canonical("GCUSD", &quotes).unwrap();
+        let quote = commodity_quote_to_canonical("GCUSD", quotes).unwrap();
         assert_eq!(quote.symbol, "GCUSD");
         assert_eq!(quote.name.as_deref(), Some("Gold Futures"));
         assert_eq!(quote.price, Some(2053.6));
@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn an_empty_commodity_quote_reply_is_symbol_not_found() {
         assert!(matches!(
-            commodity_quote_to_canonical("XXUSD", &[]),
+            commodity_quote_to_canonical("XXUSD", Vec::new()),
             Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
         ));
     }
