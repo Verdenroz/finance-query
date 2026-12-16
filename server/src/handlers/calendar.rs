@@ -55,3 +55,32 @@ pub(crate) async fn get_calendar(
     };
     (StatusCode::OK, Json(unwrap_field(data, "calendar"))).into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_support;
+    use axum::{Router, body::Body, http::Request, routing::get};
+    use finance_query_server::limits::MAX_BATCH;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn more_symbols_than_the_batch_limit_is_a_400() {
+        let schema = graphql::build_schema(test_support::empty_state().await);
+        let app = Router::new()
+            .route("/v2/calendar", get(get_calendar))
+            .layer(Extension(schema));
+        let symbols = vec!["A"; MAX_BATCH + 1].join(",");
+        let request = Request::get(format!("/v2/calendar?symbols={symbols}"))
+            .body(Body::empty())
+            .unwrap();
+
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.contains(&MAX_BATCH.to_string()), "{body}");
+    }
+}

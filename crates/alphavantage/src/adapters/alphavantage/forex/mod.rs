@@ -57,8 +57,7 @@ fn parse_exchange_rate(
             .to_string(),
         exchange_rate: rate
             .get("5. Exchange Rate")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+            .and_then(|v| v.as_str()?.parse().ok()),
         last_refreshed: rate
             .get("6. Last Refreshed")
             .and_then(|v| v.as_str())
@@ -66,12 +65,10 @@ fn parse_exchange_rate(
             .to_string(),
         bid_price: rate
             .get("8. Bid Price")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+            .and_then(|v| v.as_str()?.parse().ok()),
         ask_price: rate
             .get("9. Ask Price")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+            .and_then(|v| v.as_str()?.parse().ok()),
     })
 }
 
@@ -89,7 +86,7 @@ pub async fn fetch_forex_quote_response(
 }
 
 /// Map an exchange-rate DTO to the canonical [`ForexQuote`](finance_query_base::models::forex::ForexQuote);
-/// `price` uses the bid.
+/// `price` uses the bid, or the exchange rate when no bid is quoted.
 fn rate_to_canonical(rate: ExchangeRateDTO) -> finance_query_base::models::forex::ForexQuote {
     let timestamp = parse_av_datetime(&rate.last_refreshed);
     let symbol = format!(
@@ -101,9 +98,9 @@ fn rate_to_canonical(rate: ExchangeRateDTO) -> finance_query_base::models::forex
         symbol,
         base_currency: Some(rate.from_currency_code),
         quote_currency: Some(rate.to_currency_code),
-        bid: Some(rate.bid_price),
-        ask: Some(rate.ask_price),
-        price: Some(rate.bid_price),
+        bid: rate.bid_price,
+        ask: rate.ask_price,
+        price: rate.bid_price.or(rate.exchange_rate),
         change: None,
         change_percent: None,
         timestamp,
@@ -176,6 +173,25 @@ mod tests {
     }
 
     #[test]
+    fn missing_bid_and_ask_stay_none() {
+        let json = serde_json::json!({
+            "Realtime Currency Exchange Rate": {
+                "1. From_Currency Code": "USD",
+                "2. From_Currency Name": "United States Dollar",
+                "3. To_Currency Code": "JPY",
+                "4. To_Currency Name": "Japanese Yen",
+                "5. Exchange Rate": "161.80913959",
+                "6. Last Refreshed": "2026-12-15 01:52:37",
+                "7. Time Zone": "UTC"
+            }
+        });
+        let quote = rate_to_canonical(parse_exchange_rate(&json, "USD", "JPY").unwrap());
+        assert_eq!(quote.bid, None);
+        assert_eq!(quote.ask, None);
+        assert_eq!(quote.price, Some(161.80913959));
+    }
+
+    #[test]
     fn parse_exchange_rate_missing_block_errors() {
         let err = parse_exchange_rate(&serde_json::json!({}), "EUR", "USD").unwrap_err();
         assert!(matches!(
@@ -228,7 +244,7 @@ mod tests {
 
         let rate = parse_exchange_rate(&json, "EUR", "USD").unwrap();
         assert_eq!(rate.from_currency_code, "EUR");
-        assert!((rate.exchange_rate - 1.1051).abs() < 1e-9);
+        assert_eq!(rate.exchange_rate, Some(1.1051));
 
         let quote = rate_to_canonical(rate);
         assert_eq!(quote.symbol, "EURUSD");

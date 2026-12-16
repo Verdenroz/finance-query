@@ -3006,17 +3006,17 @@ Risk/performance summary for a symbol.
 Mirrors `finance_query::risk::RiskSummary`.
 """
 type GqlRiskSummary {
-	var95: Float!
-	var99: Float!
-	parametricVar95: Float!
-	cvar95: Float!
-	cvar99: Float!
-	parametricCvar95: Float!
-	omega: Float
-	kelly: Float
-	sharpe: Float
-	sortino: Float
-	calmar: Float
+	var95: Float
+	var99: Float
+	parametricVar95: Float
+	cvar95: Float
+	cvar99: Float
+	parametricCvar95: Float
+	omegaRatio: Float
+	kellyCriterion: Float
+	sharpeRatio: Float
+	sortinoRatio: Float
+	calmarRatio: Float
 	beta: Float
 	maxDrawdown: Float!
 	maxDrawdownRecoveryPeriods: Float

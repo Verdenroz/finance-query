@@ -1,5 +1,7 @@
 //! Shared internal helpers for adapter modules.
 
+use std::borrow::Cow;
+
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::StatusCode;
 
@@ -37,9 +39,8 @@ pub mod ws_tls;
 ///
 /// We use a conservative set: the unreserved characters per RFC 3986
 /// (`ALPHA / DIGIT / "-" / "." / "_" / "~"`) are left as-is, everything
-/// else (including sub-delims, gen-delims, and `/`) is encoded. Notably
-/// this does NOT apply dot-segment resolution, so `".."` survives as
-/// literal `..` rather than collapsing the URL path.
+/// else (including sub-delims, gen-delims, and `/`) is encoded. Dot-only
+/// segments are handled separately in [`encode_path_segment`].
 const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
@@ -74,14 +75,21 @@ const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
 /// Percent-encode a string for safe inclusion as a URL path segment.
 ///
 /// Encodes characters that would otherwise alter URL structure: `?`, `#`,
-/// `/`, whitespace, etc. Unlike `url::Url::path_segments_mut().push`, this
-/// does NOT apply RFC 3986 dot-segment removal, so a malicious input of
-/// `".."` is preserved literally and cannot collapse a path component.
+/// `/`, whitespace, etc.
+///
+/// A segment of only `"."` or `".."` is encoded with its `%` escaped too
+/// (`"%252E%252E"`). The URL parser treats `%2E` as a dot, so a single
+/// encoding would still be removed as a dot segment and collapse the path;
+/// the double encoding keeps it a literal segment the server rejects.
 ///
 /// Use whenever a user-supplied symbol/ticker/CIK is interpolated into a
 /// URL path via `format!`.
-pub fn encode_path_segment(segment: &str) -> String {
-    utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).to_string()
+pub fn encode_path_segment(segment: &str) -> Cow<'_, str> {
+    match segment {
+        "." => Cow::Borrowed("%252E"),
+        ".." => Cow::Borrowed("%252E%252E"),
+        _ => utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).into(),
+    }
 }
 
 /// The `User-Agent` every adapter identifies itself with. Several keyless
@@ -164,10 +172,15 @@ mod tests {
     }
 
     #[test]
-    fn dot_dot_is_preserved_literally() {
-        // Critical: must NOT collapse to empty (no dot-segment removal).
-        // The literal ".." characters are unreserved, so they pass through.
-        assert_eq!(encode_path_segment(".."), "..");
+    fn dot_only_segments_do_not_collapse_the_path() {
+        for segment in [".", ".."] {
+            let url = reqwest::Url::parse(&format!(
+                "https://example.com/v1/{}/detail",
+                encode_path_segment(segment)
+            ))
+            .unwrap();
+            assert_eq!(url.path_segments().unwrap().count(), 3, "{url}");
+        }
     }
 
     #[test]
@@ -203,8 +216,6 @@ mod tests {
 
     #[test]
     fn dot_dot_slash_is_encoded() {
-        // The slash must be encoded so a malicious "../foo" cannot
-        // navigate a path component upward in the resulting URL.
         assert_eq!(encode_path_segment("../foo"), "..%2Ffoo");
     }
 }

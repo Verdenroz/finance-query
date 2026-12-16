@@ -8,6 +8,9 @@
 use std::collections::HashMap;
 
 use super::object::Lexer;
+use super::{Budget, PdfError, Result};
+
+pub(super) const MAX_CMAP_CODES: u64 = 1 << 17;
 
 #[derive(Debug, Default)]
 pub(super) struct CMap {
@@ -26,6 +29,14 @@ impl CMap {
 
     pub(super) fn lookup(&self, code: u32) -> Option<&str> {
         self.map.get(&code).map(String::as_str)
+    }
+
+    fn insert(&mut self, code: u32, text: String) -> Result<()> {
+        self.map.insert(code, text);
+        if self.map.len() as u64 > MAX_CMAP_CODES {
+            return Err(PdfError::TooLarge("ToUnicode CMap"));
+        }
+        Ok(())
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -59,7 +70,7 @@ fn code_of(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0u32, |acc, b| (acc << 8) | u32::from(*b))
 }
 
-pub(super) fn parse(data: &[u8]) -> CMap {
+pub(super) fn parse(data: &[u8], budget: &Budget) -> Result<CMap> {
     let mut cmap = CMap::default();
     if let Some(pos) = super::object::find(data, b"begincodespacerange") {
         let mut lex = Lexer::new(data, pos + b"begincodespacerange".len());
@@ -79,7 +90,7 @@ pub(super) fn parse(data: &[u8]) -> CMap {
         while let Some(src) = lex.object() {
             let Some(dst) = lex.object() else { break };
             if let (Some(s), Some(d)) = (src.as_str_bytes(), dst.as_str_bytes()) {
-                cmap.map.insert(code_of(s), utf16be(d));
+                cmap.insert(code_of(s), utf16be(d))?;
             }
         }
         from = end;
@@ -100,15 +111,18 @@ pub(super) fn parse(data: &[u8]) -> CMap {
             let (lo, hi) = (code_of(lo), code_of(hi));
             match &dst {
                 d if d.as_str_bytes().is_some() => {
+                    budget.spend_codes(u64::from(hi.saturating_sub(lo)) + 1)?;
                     let base = d.as_str_bytes().unwrap_or_default();
                     for code in lo..=hi {
-                        cmap.map.insert(code, shift_utf16(base, (code - lo) as u16));
+                        cmap.insert(code, shift_utf16(base, (code - lo) as u16))?;
                     }
                 }
                 d if d.as_array().is_some() => {
-                    for (offset, item) in d.as_array().unwrap_or_default().iter().enumerate() {
+                    let items = d.as_array().unwrap_or_default();
+                    budget.spend_codes(items.len() as u64)?;
+                    for (offset, item) in items.iter().enumerate() {
                         if let Some(text) = item.as_str_bytes() {
-                            cmap.map.insert(lo + offset as u32, utf16be(text));
+                            cmap.insert(lo.saturating_add(offset as u32), utf16be(text))?;
                         }
                     }
                 }
@@ -117,7 +131,7 @@ pub(super) fn parse(data: &[u8]) -> CMap {
         }
         from = end;
     }
-    cmap
+    Ok(cmap)
 }
 
 fn shift_utf16(base: &[u8], delta: u16) -> String {
@@ -137,10 +151,36 @@ fn shift_utf16(base: &[u8], delta: u16) -> String {
 mod tests {
     use super::*;
 
+    fn parse(data: &[u8]) -> Result<CMap> {
+        super::parse(data, &Budget::default())
+    }
+
+    #[test]
+    fn rejects_ranges_past_the_code_limit() {
+        assert!(matches!(
+            parse(b"1 beginbfrange\n<00000000> <FFFFFFFF> <0041>\nendbfrange\n"),
+            Err(PdfError::TooLarge(_))
+        ));
+        assert_eq!(
+            parse(b"1 beginbfrange\n<000000> <020000> <0041>\nendbfrange\n").unwrap_err(),
+            PdfError::TooLarge("ToUnicode CMap")
+        );
+    }
+
+    #[test]
+    fn overlapping_full_width_ranges_count_their_entries_once() {
+        let cmap = parse(
+            b"3 beginbfrange\n<0000> <FFFF> <0000>\n<0000> <FFFF> <0041>\n<0000> <FFFF> [<0058>]\nendbfrange\n",
+        )
+        .unwrap();
+        assert_eq!(cmap.lookup(0), Some("X"));
+        assert_eq!(cmap.lookup(1), Some("B"));
+    }
+
     #[test]
     fn parses_bfchar_pairs() {
         let src = b"begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n2 beginbfchar\n<0003> <0041>\n<0004> <0042>\nendbfchar\n";
-        let cmap = parse(src);
+        let cmap = parse(src).unwrap();
         assert_eq!(cmap.code_bytes(), 2);
         assert_eq!(cmap.lookup(3), Some("A"));
         assert_eq!(cmap.lookup(4), Some("B"));
@@ -148,7 +188,7 @@ mod tests {
 
     #[test]
     fn parses_bfrange_with_incrementing_base() {
-        let cmap = parse(b"1 beginbfrange\n<0010> <0012> <0061>\nendbfrange\n");
+        let cmap = parse(b"1 beginbfrange\n<0010> <0012> <0061>\nendbfrange\n").unwrap();
         assert_eq!(cmap.lookup(0x10), Some("a"));
         assert_eq!(cmap.lookup(0x11), Some("b"));
         assert_eq!(cmap.lookup(0x12), Some("c"));
@@ -156,7 +196,8 @@ mod tests {
 
     #[test]
     fn parses_bfrange_with_explicit_array() {
-        let cmap = parse(b"1 beginbfrange\n<0020> <0022> [<0058> <0059> <005A>]\nendbfrange\n");
+        let cmap =
+            parse(b"1 beginbfrange\n<0020> <0022> [<0058> <0059> <005A>]\nendbfrange\n").unwrap();
         assert_eq!(cmap.lookup(0x20), Some("X"));
         assert_eq!(cmap.lookup(0x21), Some("Y"));
         assert_eq!(cmap.lookup(0x22), Some("Z"));
@@ -164,21 +205,21 @@ mod tests {
 
     #[test]
     fn decodes_two_byte_codes() {
-        let cmap = parse(b"1 beginbfrange\n<0001> <0003> <0048>\nendbfrange\n");
+        let cmap = parse(b"1 beginbfrange\n<0001> <0003> <0048>\nendbfrange\n").unwrap();
         assert_eq!(cmap.decode(&[0x00, 0x01, 0x00, 0x02, 0x00, 0x03]), "HIJ");
     }
 
     #[test]
     fn single_byte_codespace_is_honoured() {
         let src = b"begincodespacerange\n<00> <FF>\nendcodespacerange\n1 beginbfchar\n<41> <0041>\nendbfchar\n";
-        let cmap = parse(src);
+        let cmap = parse(src).unwrap();
         assert_eq!(cmap.code_bytes(), 1);
         assert_eq!(cmap.decode(&[0x41, 0x41]), "AA");
     }
 
     #[test]
     fn unmapped_codes_contribute_nothing() {
-        let cmap = parse(b"1 beginbfchar\n<0001> <0041>\nendbfchar\n");
+        let cmap = parse(b"1 beginbfchar\n<0001> <0041>\nendbfchar\n").unwrap();
         assert_eq!(cmap.decode(&[0x00, 0x01, 0x00, 0x99]), "A");
     }
 }

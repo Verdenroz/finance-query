@@ -64,7 +64,8 @@ provider_singleton_state!(
 /// Initialize the global FRED client with an API key.
 ///
 /// Optional if `FRED_API_KEY` is set: [`series`] falls back to that env var
-/// on first use, and a later `init` call still errors as already initialized.
+/// on first use. A later `init` call with the same key and timeout succeeds;
+/// a different key or timeout is an error.
 ///
 /// # Arguments
 ///
@@ -72,7 +73,8 @@ provider_singleton_state!(
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
     init_with(api_key, InitOptions::default())
 }
@@ -81,7 +83,8 @@ pub fn init(api_key: impl Into<String>) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
 pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
     set_singleton(api_key, options.request_timeout())
 }

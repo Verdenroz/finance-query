@@ -139,17 +139,19 @@ fn doc_block_line_209() {
             .await?;
 
         let risk = pair.risk(Interval::OneDay, TimeRange::OneYear).await?;
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
         Ok(())
     }
 }
 
-// line 249: compile-only (no_run)
+// line 251: compile-only (no_run)
 #[cfg(feature = "alphavantage")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_249() {
+fn doc_block_line_251() {
     use finance_query::{Capability, Provider, Providers};
     use std::time::Duration;
 

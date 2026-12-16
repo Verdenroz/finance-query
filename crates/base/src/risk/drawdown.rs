@@ -19,7 +19,8 @@ pub struct DrawdownResult {
 ///
 /// * `returns` - Per-period returns as fractions (e.g., daily returns)
 ///
-/// Returns `DrawdownResult` with `max_drawdown = 0.0` when `returns` is empty.
+/// When `returns` is empty or the equity curve never falls below a prior
+/// peak, the result has `max_drawdown = 0.0` and `recovery_periods = None`.
 pub fn max_drawdown(returns: &[f64]) -> DrawdownResult {
     if returns.is_empty() {
         return DrawdownResult {
@@ -28,13 +29,7 @@ pub fn max_drawdown(returns: &[f64]) -> DrawdownResult {
         };
     }
 
-    // Build cumulative equity curve (starting at 1.0)
-    let mut equity = Vec::with_capacity(returns.len() + 1);
-    equity.push(1.0_f64);
-    for r in returns {
-        let last = *equity.last().unwrap();
-        equity.push(last * (1.0 + r));
-    }
+    let equity = equity_curve(returns);
 
     let mut peak = equity[0];
     let mut peak_idx = 0_usize;
@@ -92,9 +87,11 @@ pub struct DrawdownSpan {
 
 /// Locate the maximum drawdown of a candle series by close price.
 ///
-/// Returns `None` when the closes never fall below a prior peak. `close` is
-/// not dividend-adjusted. The depth matches [`max_drawdown`] over
-/// [`returns`](crate::risk::returns) of the same candles.
+/// Returns `None` when the closes never fall below a prior peak, where
+/// [`max_drawdown`] reports a zero drawdown instead. Candles whose close is
+/// not finite and positive are skipped. `close` is not dividend-adjusted.
+/// The depth matches [`max_drawdown`] over [`returns`](crate::risk::returns)
+/// of the same candles.
 pub fn max_drawdown_span(candles: &[Candle]) -> Option<DrawdownSpan> {
     let mut peak_idx = 0_usize;
     let mut best: Option<(f64, usize, usize)> = None;
@@ -134,12 +131,7 @@ pub(crate) fn drawdown_series(returns: &[f64]) -> Vec<f64> {
     if returns.is_empty() {
         return Vec::new();
     }
-    let mut equity = Vec::with_capacity(returns.len() + 1);
-    equity.push(1.0_f64);
-    for r in returns {
-        let last = *equity.last().unwrap();
-        equity.push(last * (1.0 + r));
-    }
+    let equity = equity_curve(returns);
 
     let mut peak = equity[0];
     let mut out = Vec::with_capacity(equity.len());
@@ -150,6 +142,17 @@ pub(crate) fn drawdown_series(returns: &[f64]) -> Vec<f64> {
         out.push((peak - val) / peak);
     }
     out
+}
+
+/// Cumulative equity starting at 1.0, one longer than `returns`.
+fn equity_curve(returns: &[f64]) -> Vec<f64> {
+    let mut curve = Vec::with_capacity(returns.len() + 1);
+    curve.push(1.0_f64);
+    curve.extend(returns.iter().scan(1.0_f64, |equity, r| {
+        *equity *= 1.0 + r;
+        Some(*equity)
+    }));
+    curve
 }
 
 #[cfg(test)]
