@@ -51,6 +51,8 @@ With only `senatetrades` compiled in, `Provider::CongressTrades` serves Senate r
 
 The browser session is not pooled: each call to `congressional_trades()` launches its own Chromium instance and closes it at the end of that call.
 
+Chromium runs with its sandbox on, except when the process runs as root, where the sandbox cannot start. A container with no user namespaces and no-new-privileges cannot start it either; there, set `FINANCE_QUERY_CHROMIUM_NO_SANDBOX=1` to launch without it. This lowers the isolation between the browser and the host, so leave it unset wherever the sandbox works.
+
 !!! warning "Bounded recency window, not a full historical search"
     Only the most recent 100 Senator PTR filings are scanned per request, which bounds the cost of a lookup. A symbol traded only in an older filing won't appear.
 
