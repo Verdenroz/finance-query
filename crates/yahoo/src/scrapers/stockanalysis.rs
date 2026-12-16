@@ -2,8 +2,10 @@
 //!
 //! Scrapes news from stockanalysis.com
 
+use finance_query_base::InitOptions;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::corporate::news::News;
+use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -71,9 +73,10 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
 });
 
 /// Build a reqwest client with the StockAnalysis user agent.
-fn build_client() -> Result<reqwest::Client> {
+fn build_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(timeout)
         .build()?)
 }
 
@@ -92,6 +95,7 @@ fn parse_symbol_exchange(yahoo_symbol: &str) -> (&str, Option<&'static str>) {
 /// Build URLs for a symbol
 fn build_symbol_urls(symbol: &str) -> Vec<String> {
     let (base_symbol, exchange) = parse_symbol_exchange(symbol);
+    let base_symbol = encode_path_segment(base_symbol);
 
     if let Some(exchange) = exchange {
         // International symbol with known exchange
@@ -158,7 +162,7 @@ fn parse_news(document: &str) -> Result<Vec<News>> {
 pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
     let urls = build_symbol_urls(symbol);
 
-    let client = build_client()?;
+    let client = build_client(InitOptions::default().request_timeout())?;
 
     for url in urls {
         info!(target: log_target!(), "Trying URL: {}", url);
@@ -189,7 +193,7 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
 
     info!(target: log_target!(), "Fetching general news");
 
-    let client = build_client()?;
+    let client = build_client(InitOptions::default().request_timeout())?;
 
     let response = client.get(url).send().await?;
 
@@ -236,6 +240,30 @@ mod tests {
         let urls = build_symbol_urls("VOD.L");
         assert_eq!(urls.len(), 1);
         assert!(urls[0].contains("quote/lon/VOD"));
+    }
+
+    #[tokio::test]
+    async fn client_gives_up_on_a_stalled_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let client = build_client(std::time::Duration::from_millis(200)).unwrap();
+        let err = tokio::time::timeout(std::time::Duration::from_secs(5), client.get(url).send())
+            .await
+            .expect("request outlived the client timeout")
+            .unwrap_err();
+        assert!(err.is_timeout());
+    }
+
+    #[test]
+    fn symbol_urls_encode_the_symbol() {
+        assert_eq!(
+            build_symbol_urls("A/B?x"),
+            [
+                "https://stockanalysis.com/stocks/A%2FB%3Fx",
+                "https://stockanalysis.com/etf/A%2FB%3Fx",
+                "https://stockanalysis.com/quote/otc/A%2FB%3Fx",
+            ]
+        );
     }
 
     #[test]

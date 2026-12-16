@@ -160,7 +160,8 @@ impl FeedSource {
             }
             Self::SecPressReleases => "https://www.sec.gov/news/pressreleases.rss".to_string(),
             Self::SecFilings(form_type) => format!(
-                "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type={form_type}&output=atom"
+                "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type={}&output=atom",
+                crate::kit::common::encode_path_segment(form_type)
             ),
             Self::MarketWatch => {
                 "https://feeds.content.dowjones.io/public/rss/mw_topstories".to_string()
@@ -329,6 +330,10 @@ mod tests {
             FeedSource::SecFilings("10-K".to_string())
                 .url()
                 .contains("10-K")
+        );
+        assert_eq!(
+            FeedSource::SecFilings("10-K&output=json".to_string()).url(),
+            "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=10-K%26output%3Djson&output=atom"
         );
         assert_eq!(
             FeedSource::Custom("https://example.com/feed.rss".to_string()).url(),

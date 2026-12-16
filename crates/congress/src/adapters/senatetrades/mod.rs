@@ -13,6 +13,11 @@
 //! launch flags and the IP-reputation/rate-limit constraints that come with
 //! them.
 //!
+//! Chromium keeps its sandbox unless the process runs as root or
+//! `FINANCE_QUERY_CHROMIUM_NO_SANDBOX=1` is set. That variable lowers the
+//! isolation between the browser and the host; set it only where the sandbox
+//! cannot start.
+//!
 //! Like the House adapter, there is no per-symbol query endpoint. Search is
 //! by filer type/date only, so this scans a bounded window of the most
 //! recent Senator PTR filings rather than the full archive. Filings typed

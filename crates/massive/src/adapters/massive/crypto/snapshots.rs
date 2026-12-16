@@ -4,8 +4,8 @@ use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::crypto::CryptoQuote;
 
-use super::super::build_client;
 use super::super::models::*;
+use super::super::{build_client, encode_ticker};
 
 /// Fetch snapshot for a single crypto ticker.
 ///
@@ -14,7 +14,7 @@ pub async fn crypto_snapshot(ticker: &str) -> Result<SingleSnapshotResponseDTO> 
     let client = build_client()?;
     let path = format!(
         "/v2/snapshot/locale/global/markets/crypto/tickers/{}",
-        ticker
+        encode_ticker(ticker)
     );
     client
         .get_as(&path, &[], "crypto_snapshot", "crypto snapshot response")

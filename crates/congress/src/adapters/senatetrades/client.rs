@@ -51,6 +51,35 @@ async fn akamai_block_reason(page: &Page) -> Option<&'static str> {
         .then_some("blocked by Akamai (IP reputation or rate limit)")
 }
 
+/// Set to `1` to launch Chromium without its sandbox, for hosts where the
+/// sandbox cannot start (a container with no user namespaces and
+/// no-new-privileges). This lowers the isolation between the browser and the
+/// host, so leave it unset wherever the sandbox works.
+const NO_SANDBOX_ENV: &str = "FINANCE_QUERY_CHROMIUM_NO_SANDBOX";
+
+fn no_sandbox_requested(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// Chromium cannot start its sandbox as root, so root launches without it.
+fn runs_as_root() -> bool {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| effective_uid(&status))
+        == Some(0)
+}
+
+/// The effective uid: the second field of the `Uid:` line in `/proc/<pid>/status`.
+fn effective_uid(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))?
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
 fn browser_error(e: impl std::fmt::Display) -> FinanceError {
     FinanceError::provider_error(Provider::CongressTrades, format!("Senate eFD: {e}"))
 }
@@ -65,8 +94,15 @@ impl SenateTradesClient {
     /// each call to `fetch_congressional_trades_response` gets its own
     /// browser/session, closed at the end of that call.
     pub(super) async fn launch() -> Result<Self> {
-        let config = BrowserConfig::builder()
-            .no_sandbox()
+        let builder = BrowserConfig::builder();
+        let builder = if runs_as_root()
+            || no_sandbox_requested(std::env::var(NO_SANDBOX_ENV).ok().as_deref())
+        {
+            builder.no_sandbox()
+        } else {
+            builder
+        };
+        let config = builder
             .arg("--disable-blink-features=AutomationControlled")
             .arg("--headless=new")
             .arg(format!("--user-agent={USER_AGENT}"))
@@ -145,4 +181,37 @@ pub(super) async fn wait_for_elements(page: &Page, selector: &str) -> Result<Vec
         tokio::time::sleep(ELEMENT_POLL_INTERVAL).await;
     }
     Err(browser_error(format!("timed out waiting for {selector}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_1_requests_no_sandbox() {
+        assert!(no_sandbox_requested(Some("1")));
+        assert!(!no_sandbox_requested(Some("0")));
+        assert!(!no_sandbox_requested(Some("true")));
+        assert!(!no_sandbox_requested(None));
+    }
+
+    #[test]
+    fn effective_uid_is_the_second_uid_field() {
+        let status =
+            "Name:\tchrome\nUmask:\t0022\nUid:\t1000\t0\t0\t0\nGid:\t1000\t1000\t1000\t1000\n";
+        assert_eq!(effective_uid(status), Some(0));
+        assert_eq!(effective_uid("Uid:\t1000\t1000\t1000\t1000\n"), Some(1000));
+        assert_eq!(effective_uid("Name:\tchrome\n"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn root_detection_matches_the_owner_of_a_new_file() {
+        use std::os::unix::fs::MetadataExt;
+        let path = std::env::temp_dir().join(format!("fq-root-check-{}", std::process::id()));
+        std::fs::write(&path, b"").unwrap();
+        let owner = std::fs::metadata(&path).unwrap().uid();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(runs_as_root(), owner == 0);
+    }
 }

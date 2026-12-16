@@ -10,8 +10,8 @@ use finance_query_base::providers::Operation;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::{Interval, TimeRange};
 
-use super::build_client;
 use super::models::*;
+use super::{build_client, encode_ticker};
 
 pub(crate) mod bars;
 pub(crate) use bars::fetch_stock_bars_page;
@@ -37,11 +37,11 @@ pub async fn stock_aggregates(
     let client = build_client()?;
     let path = format!(
         "/v2/aggs/ticker/{}/range/{}/{}/{}/{}",
-        ticker,
+        encode_ticker(ticker),
         multiplier,
         timespan.as_str(),
-        from,
-        to
+        encode_path_segment(from),
+        encode_path_segment(to)
     );
 
     let mut query_params: Vec<(&str, String)> = Vec::new();
