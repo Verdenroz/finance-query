@@ -9955,7 +9955,7 @@ components:
         beta:
           type: number
           format: double
-        calmar:
+        calmarRatio:
           type: number
           format: double
         cvar95:
@@ -9967,7 +9967,7 @@ components:
         informationRatio:
           type: number
           format: double
-        kelly:
+        kellyCriterion:
           type: number
           format: double
         maxDrawdown:
@@ -9976,7 +9976,7 @@ components:
         maxDrawdownRecoveryPeriods:
           type: number
           format: double
-        omega:
+        omegaRatio:
           type: number
           format: double
         parametricCvar95:
@@ -9985,10 +9985,10 @@ components:
         parametricVar95:
           type: number
           format: double
-        sharpe:
+        sharpeRatio:
           type: number
           format: double
-        sortino:
+        sortinoRatio:
           type: number
           format: double
         trackingError:
@@ -10004,12 +10004,6 @@ components:
           type: number
           format: double
       required:
-        - var95
-        - var99
-        - parametricVar95
-        - cvar95
-        - cvar99
-        - parametricCvar95
         - maxDrawdown
         - ulcerIndex
     GqlScreenerField:
