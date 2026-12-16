@@ -43,6 +43,7 @@ pub struct FinancialStatement {
 
     /// Financial data: canonical metric name -> (date -> value)
     /// Example: { "total_revenue": { "2024-09-30": 391035000000 } }
+    #[serde(deserialize_with = "crate::kit::common::dates::named_iso_date_keyed")]
     pub statement: BTreeMap<String, BTreeMap<NaiveDate, f64>>,
 
     /// Which provider supplied this data (None = Yahoo Finance default)

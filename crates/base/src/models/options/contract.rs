@@ -85,7 +85,7 @@ pub struct OptionContract {
     pub ask: Option<f64>,
 
     /// Expiration date
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::iso_date_opt")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub expiration: Option<NaiveDate>,
 

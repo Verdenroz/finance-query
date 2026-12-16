@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 pub struct OptionChain {
     /// Expiration date; `None` groups contracts from providers that do not supply an
     /// expiration
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::iso_date_opt")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     pub expiration_date: Option<NaiveDate>,
 

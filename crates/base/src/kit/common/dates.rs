@@ -1,9 +1,12 @@
 //! Calendar-date parsing and serde helpers for provider payloads.
 
+use std::collections::BTreeMap;
 use std::fmt;
+use std::marker::PhantomData;
 
 use chrono::NaiveDate;
-use serde::de::{self, Deserializer, Visitor};
+use serde::Deserialize;
+use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 
 /// The leading `YYYY-MM-DD` of `value`, ignoring any time suffix.
 pub fn parse_date(value: &str) -> Option<NaiveDate> {
@@ -61,6 +64,97 @@ pub mod iso_date {
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveDate, D::Error> {
         deserializer.deserialize_str(super::IsoDate)
     }
+}
+
+struct IsoDay(NaiveDate);
+
+impl<'de> Deserialize<'de> for IsoDay {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_str(IsoDate).map(IsoDay)
+    }
+}
+
+/// Deserializes an optional `YYYY-MM-DD` date; malformed values are an error.
+pub fn iso_date_opt<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<NaiveDate>, D::Error> {
+    Ok(Option::<IsoDay>::deserialize(deserializer)?.map(|IsoDay(date)| date))
+}
+
+struct IsoDates;
+
+impl<'de> Visitor<'de> for IsoDates {
+    type Value = Vec<NaiveDate>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a list of YYYY-MM-DD dates")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut dates = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        while let Some(IsoDay(date)) = seq.next_element()? {
+            dates.push(date);
+        }
+        Ok(dates)
+    }
+}
+
+/// Deserializes a list of `YYYY-MM-DD` dates.
+pub fn iso_date_vec<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<NaiveDate>, D::Error> {
+    deserializer.deserialize_seq(IsoDates)
+}
+
+struct IsoDateKeyed<V>(PhantomData<V>);
+
+impl<'de, V: Deserialize<'de>> Visitor<'de> for IsoDateKeyed<V> {
+    type Value = BTreeMap<NaiveDate, V>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a map keyed by YYYY-MM-DD dates")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut out = BTreeMap::new();
+        while let Some(IsoDay(date)) = map.next_key()? {
+            out.insert(date, map.next_value()?);
+        }
+        Ok(out)
+    }
+}
+
+impl<'de, V: Deserialize<'de>> DeserializeSeed<'de> for IsoDateKeyed<V> {
+    type Value = BTreeMap<NaiveDate, V>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+struct NamedIsoDateKeyed<V>(PhantomData<V>);
+
+impl<'de, V: Deserialize<'de>> Visitor<'de> for NamedIsoDateKeyed<V> {
+    type Value = BTreeMap<String, BTreeMap<NaiveDate, V>>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a map of maps keyed by YYYY-MM-DD dates")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut out = BTreeMap::new();
+        while let Some(name) = map.next_key()? {
+            out.insert(name, map.next_value_seed(IsoDateKeyed(PhantomData))?);
+        }
+        Ok(out)
+    }
+}
+
+/// Deserializes named rows of values keyed by `YYYY-MM-DD` dates.
+pub fn named_iso_date_keyed<'de, D: Deserializer<'de>, V: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, BTreeMap<NaiveDate, V>>, D::Error> {
+    deserializer.deserialize_map(NamedIsoDateKeyed(PhantomData))
 }
 
 struct LenientDate;

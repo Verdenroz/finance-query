@@ -23,6 +23,7 @@ pub struct Options {
     pub underlying_symbol: Option<String>,
 
     /// Every listed expiration, including ones with no chain loaded
+    #[serde(deserialize_with = "crate::kit::common::dates::iso_date_vec")]
     pub expiration_dates: Vec<NaiveDate>,
 
     /// Listed strike prices
