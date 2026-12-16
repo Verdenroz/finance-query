@@ -65,8 +65,7 @@ fn parse_crypto_series(
                 .and_then(|v| v.as_str()?.parse().ok())?;
             let volume = values
                 .get("5. volume")
-                .and_then(|v| v.as_str()?.parse().ok())
-                .unwrap_or(0.0);
+                .and_then(|v| v.as_str()?.parse().ok());
 
             Some(CryptoEntryDTO {
                 timestamp: timestamp.clone(),
@@ -122,18 +121,14 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
             let latest = &series.entries[0];
             let prev = &series.entries[1];
             let chg = latest.close - prev.close;
-            let pct = if prev.close != 0.0 {
-                (chg / prev.close) * 100.0
-            } else {
-                0.0
-            };
+            let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
             (
                 Some(latest.close),
                 Some(chg),
-                Some(pct),
+                pct,
                 Some(latest.high),
                 Some(latest.low),
-                Some(latest.volume),
+                latest.volume,
             )
         } else if series.entries.len() == 1 {
             let latest = &series.entries[0];
@@ -143,7 +138,7 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
                 None,
                 Some(latest.high),
                 Some(latest.low),
-                Some(latest.volume),
+                latest.volume,
             )
         } else {
             (None, None, None, None, None, None)
@@ -197,13 +192,13 @@ mod tests {
     }
 
     #[test]
-    fn series_to_quote_zero_prev_close_yields_zero_percent() {
+    fn series_to_quote_zero_prev_close_yields_no_percent() {
         let quote = series_to_quote(series(serde_json::json!([
             {"timestamp": "2024-01-15", "open": 1.0, "high": 1.0, "low": 1.0, "close": 5.0, "volume": 1.0},
             {"timestamp": "2024-01-14", "open": 0.0, "high": 0.0, "low": 0.0, "close": 0.0, "volume": 1.0}
         ])));
         assert_eq!(quote.change, Some(5.0));
-        assert_eq!(quote.change_percent, Some(0.0));
+        assert_eq!(quote.change_percent, None);
     }
 
     #[test]

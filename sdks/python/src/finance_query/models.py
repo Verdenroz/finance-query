@@ -2532,30 +2532,35 @@ class GqlRiskFactor:
 class GqlRiskSummary:
     """Risk/performance summary for a symbol."""
 
-    cvar95: float
-    cvar99: float
     max_drawdown: float
-    parametric_cvar95: float
-    parametric_var95: float
     ulcer_index: float
-    var95: float
-    var99: float
     beta: float | None = None
-    calmar: float | None = None
+    calmar_ratio: float | None = None
+    cvar95: float | None = None
+    cvar99: float | None = None
     information_ratio: float | None = None
-    kelly: float | None = None
+    kelly_criterion: float | None = None
     max_drawdown_recovery_periods: float | None = None
-    omega: float | None = None
-    sharpe: float | None = None
-    sortino: float | None = None
+    omega_ratio: float | None = None
+    parametric_cvar95: float | None = None
+    parametric_var95: float | None = None
+    sharpe_ratio: float | None = None
+    sortino_ratio: float | None = None
     tracking_error: float | None = None
+    var95: float | None = None
+    var99: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "calmar_ratio": "calmarRatio",
         "information_ratio": "informationRatio",
+        "kelly_criterion": "kellyCriterion",
         "max_drawdown": "maxDrawdown",
         "max_drawdown_recovery_periods": "maxDrawdownRecoveryPeriods",
+        "omega_ratio": "omegaRatio",
         "parametric_cvar95": "parametricCvar95",
         "parametric_var95": "parametricVar95",
+        "sharpe_ratio": "sharpeRatio",
+        "sortino_ratio": "sortinoRatio",
         "tracking_error": "trackingError",
         "ulcer_index": "ulcerIndex",
     }

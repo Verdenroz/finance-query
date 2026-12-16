@@ -125,6 +125,8 @@ pub struct TimeSeriesDTO {
     pub symbol: String,
     /// Last refreshed timestamp
     pub last_refreshed: String,
+    /// IANA zone of the entry timestamps (e.g. `"US/Eastern"`)
+    pub time_zone: Option<String>,
     /// Time series data points
     pub entries: Vec<TimeSeriesEntryDTO>,
 }
@@ -137,6 +139,8 @@ pub struct AdjustedTimeSeriesDTO {
     pub symbol: String,
     /// Last refreshed timestamp
     pub last_refreshed: String,
+    /// IANA zone of the entry timestamps (e.g. `"US/Eastern"`)
+    pub time_zone: Option<String>,
     /// Adjusted time series data points
     pub entries: Vec<AdjustedTimeSeriesEntryDTO>,
 }
@@ -152,23 +156,23 @@ pub struct GlobalQuoteDTO {
     /// Ticker symbol
     pub symbol: String,
     /// Open price
-    pub open: f64,
+    pub open: Option<f64>,
     /// High price
-    pub high: f64,
+    pub high: Option<f64>,
     /// Low price
-    pub low: f64,
+    pub low: Option<f64>,
     /// Current/last price
-    pub price: f64,
+    pub price: Option<f64>,
     /// Trading volume
-    pub volume: f64,
+    pub volume: Option<f64>,
     /// Latest trading day
-    pub latest_trading_day: String,
+    pub latest_trading_day: Option<String>,
     /// Previous close
-    pub previous_close: f64,
+    pub previous_close: Option<f64>,
     /// Price change
-    pub change: f64,
+    pub change: Option<f64>,
     /// Percent change (as string, e.g. `"1.23%"`)
-    pub change_percent: String,
+    pub change_percent: Option<String>,
 }
 
 /// A single quote within a bulk quotes response.
@@ -399,13 +403,13 @@ pub struct TopMoverTickerDTO {
     /// Ticker symbol
     pub ticker: String,
     /// Current price
-    pub price: String,
+    pub price: Option<String>,
     /// Absolute change
-    pub change_amount: String,
+    pub change_amount: Option<String>,
     /// Percentage change
-    pub change_percentage: String,
+    pub change_percentage: Option<String>,
     /// Trading volume
-    pub volume: String,
+    pub volume: Option<String>,
 }
 
 /// Top gainers, losers, and most actively traded tickers.
@@ -593,8 +597,8 @@ pub struct DividendEventDTO {
 pub struct SplitEventDTO {
     /// Effective date
     pub effective_date: Option<String>,
-    /// Split ratio (e.g., `"4:1"`)
-    pub split_ratio: Option<String>,
+    /// New shares per old share (e.g., `2.0` for a 2-for-1 split)
+    pub split_factor: Option<f64>,
 }
 
 /// Earnings data for a single quarter.
@@ -725,13 +729,13 @@ pub struct ExchangeRateDTO {
     /// Target currency name
     pub to_currency_name: String,
     /// Exchange rate
-    pub exchange_rate: f64,
+    pub exchange_rate: Option<f64>,
     /// Last refreshed timestamp
     pub last_refreshed: String,
     /// Bid price
-    pub bid_price: f64,
+    pub bid_price: Option<f64>,
     /// Ask price
-    pub ask_price: f64,
+    pub ask_price: Option<f64>,
 }
 
 // ============================================================================
@@ -753,7 +757,7 @@ pub struct CryptoEntryDTO {
     /// Closing price
     pub close: f64,
     /// Trading volume
-    pub volume: f64,
+    pub volume: Option<f64>,
 }
 
 /// Cryptocurrency time series response.
@@ -789,11 +793,11 @@ pub struct CommodityDataPointDTO {
 #[non_exhaustive]
 pub struct CommoditySeriesDTO {
     /// Commodity name/identifier
-    pub name: String,
+    pub name: Option<String>,
     /// Interval
     pub interval: String,
     /// Unit
-    pub unit: String,
+    pub unit: Option<String>,
     /// Data points
     pub data: Vec<CommodityDataPointDTO>,
 }
@@ -817,11 +821,11 @@ pub struct EconomicDataPointDTO {
 #[non_exhaustive]
 pub struct EconomicSeriesDTO {
     /// Indicator name
-    pub name: String,
+    pub name: Option<String>,
     /// Interval
     pub interval: String,
     /// Unit
-    pub unit: String,
+    pub unit: Option<String>,
     /// Data points
     pub data: Vec<EconomicDataPointDTO>,
 }
