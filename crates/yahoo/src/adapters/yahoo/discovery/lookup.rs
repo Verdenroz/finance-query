@@ -101,11 +101,14 @@ pub(crate) async fn fetch_results(
     let response = client.request_with_params(api::LOOKUP, &params).await?;
 
     if options.get_include_logo() {
-        let json: serde_json::Value = response.json().await?;
+        let json: serde_json::Value = YahooClient::json(response).await?;
         let json = enrich_with_logos(client, json).await?;
         Ok(serde_json::from_value::<LookupResponseDTO>(json)?.into())
     } else {
-        Ok(serde_json::from_slice::<LookupResponseDTO>(&response.bytes().await?)?.into())
+        Ok(
+            serde_json::from_slice::<LookupResponseDTO>(&YahooClient::bytes(response).await?)?
+                .into(),
+        )
     }
 }
 

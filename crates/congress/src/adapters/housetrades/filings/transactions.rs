@@ -133,11 +133,13 @@ fn map_trade_type(code: &str, qualifier: Option<&str>) -> Option<TradeType> {
 
 /// `"AL04"` to `"AL-04"`; passed through unsplit if it isn't 2 letters + digits.
 fn format_district(state_dst: &str) -> String {
-    let (state, district) = state_dst.split_at(state_dst.len().min(2));
-    if district.chars().all(|c| c.is_ascii_digit()) && !district.is_empty() {
-        format!("{state}-{district}")
-    } else {
-        state_dst.to_string()
+    match state_dst.split_at_checked(2) {
+        Some((state, district))
+            if !district.is_empty() && district.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            format!("{state}-{district}")
+        }
+        _ => state_dst.to_string(),
     }
 }
 
@@ -276,6 +278,13 @@ mod tests {
     fn district_splits_state_and_number() {
         assert_eq!(format_district("AL04"), "AL-04");
         assert_eq!(format_district("HI01"), "HI-01");
+    }
+
+    #[test]
+    fn district_passes_through_non_ascii_and_short_codes() {
+        assert_eq!(format_district("Aé01"), "Aé01");
+        assert_eq!(format_district("A"), "A");
+        assert_eq!(format_district("ALAL"), "ALAL");
     }
 
     #[test]

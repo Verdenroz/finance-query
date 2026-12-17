@@ -3,6 +3,7 @@
 //! Scrapes the Yahoo Finance help page to get a list of supported exchanges
 //! with their suffixes and data providers.
 
+use finance_query_base::InitOptions;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::market::exchanges::Exchange;
@@ -17,10 +18,7 @@ const EXCHANGES_URL: &str = "https://help.yahoo.com/kb/finance-for-web/SLN2310.h
 pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     info!(target: log_target!(), "Fetching exchanges from Yahoo Finance help page");
 
-    let client = reqwest::Client::builder()
-        .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36")
-        .build()?;
-
+    let client = build_client(InitOptions::default().request_timeout())?;
     let response = client.get(EXCHANGES_URL).send().await?;
 
     if !response.status().is_success() {
@@ -34,6 +32,13 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     let html = response.text().await?;
 
     parse_exchanges_html(&html)
+}
+
+fn build_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36")
+        .timeout(timeout)
+        .build()?)
 }
 
 /// Parse the exchanges HTML table.
@@ -83,6 +88,18 @@ fn parse_exchanges_html(document: &str) -> Result<Vec<Exchange>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn client_gives_up_on_a_stalled_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let client = build_client(std::time::Duration::from_millis(200)).unwrap();
+        let err = tokio::time::timeout(std::time::Duration::from_secs(5), client.get(url).send())
+            .await
+            .expect("request outlived the client timeout")
+            .unwrap_err();
+        assert!(err.is_timeout());
+    }
 
     #[test]
     fn parses_exchanges_table_offline() {

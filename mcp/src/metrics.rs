@@ -103,7 +103,11 @@ impl ToolCallTimer {
         TOOL_CALLS_TOTAL
             .with_label_values(&[self.tool.as_str(), status])
             .inc();
+    }
+}
 
+impl Drop for ToolCallTimer {
+    fn drop(&mut self) {
         TOOL_CALLS_IN_FLIGHT.dec();
     }
 }
@@ -157,6 +161,9 @@ mod tests {
         timer.observe(true);
 
         // Verify in-flight gauge returned to baseline
+        assert_eq!(TOOL_CALLS_IN_FLIGHT.get() as i64, 0);
+
+        drop(ToolCallTimer::new("get_quote"));
         assert_eq!(TOOL_CALLS_IN_FLIGHT.get() as i64, 0);
     }
 }

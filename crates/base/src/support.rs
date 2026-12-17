@@ -21,6 +21,12 @@ pub mod cache {
     };
 }
 
+/// Risk summaries over series stamped in exchange-local time.
+#[cfg(feature = "risk")]
+pub mod risk {
+    pub use crate::risk::align::from_candles_with_offsets;
+}
+
 /// Economic-release calendar events.
 pub mod calendar {
     pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};

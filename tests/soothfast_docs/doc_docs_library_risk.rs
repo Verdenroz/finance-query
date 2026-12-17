@@ -35,9 +35,13 @@ fn doc_block_line_66() {
         let risk = ticker.risk(Interval::OneDay, TimeRange::TwoYears, Some("^GSPC")).await?;
 
         println!("=== Risk Report: NVDA (2Y daily) ===");
-        println!("VaR 95%:       {:.2}%", risk.var_95 * 100.0);
-        println!("VaR 99%:       {:.2}%", risk.var_99 * 100.0);
-        println!("Param VaR 95%: {:.2}%", risk.parametric_var_95 * 100.0);
+        if let (Some(var_95), Some(var_99)) = (risk.var_95, risk.var_99) {
+            println!("VaR 95%:       {:.2}%", var_95 * 100.0);
+            println!("VaR 99%:       {:.2}%", var_99 * 100.0);
+        }
+        if let Some(var_95) = risk.parametric_var_95 {
+            println!("Param VaR 95%: {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown:  {:.2}%", risk.max_drawdown * 100.0);
 
         if let Some(periods) = risk.max_drawdown_recovery_periods {
@@ -46,13 +50,13 @@ fn doc_block_line_66() {
             println!("Recovery:      no full recovery in window");
         }
 
-        if let Some(sharpe) = risk.sharpe {
+        if let Some(sharpe) = risk.sharpe_ratio {
             println!("Sharpe:        {:.2}", sharpe);
         }
-        if let Some(sortino) = risk.sortino {
+        if let Some(sortino) = risk.sortino_ratio {
             println!("Sortino:       {:.2}", sortino);
         }
-        if let Some(calmar) = risk.calmar {
+        if let Some(calmar) = risk.calmar_ratio {
             println!("Calmar:        {:.2}", calmar);
         }
         if let Some(beta) = risk.beta {

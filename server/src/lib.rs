@@ -4,6 +4,7 @@
 pub mod cache;
 pub mod graphql;
 pub mod lang;
+pub mod limits;
 pub mod metrics;
 pub mod params;
 pub mod rate_limit;
@@ -565,6 +566,12 @@ impl Stream for TickStream {
     }
 }
 
+/// The form a symbol is ref-counted under on the price stream: trimmed, and
+/// `None` when blank.
+pub fn stream_symbol(raw: &str) -> Option<&str> {
+    Some(raw.trim()).filter(|s| !s.is_empty())
+}
+
 /// Process-wide hub that maintains a single upstream Yahoo Finance stream.
 ///
 /// Multiple downstream WebSocket clients can subscribe/unsubscribe to symbols.
@@ -667,9 +674,8 @@ impl StreamHub {
     {
         let unique: Vec<String> = symbols
             .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
+            .filter_map(|s| stream_symbol(s))
+            .map(str::to_string)
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
@@ -759,9 +765,8 @@ impl StreamHub {
     pub async fn unsubscribe_symbols(&self, symbols: &[String]) {
         let unique: HashSet<String> = symbols
             .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
+            .filter_map(|s| stream_symbol(s))
+            .map(str::to_string)
             .collect();
 
         if unique.is_empty() {

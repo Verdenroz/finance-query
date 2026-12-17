@@ -74,8 +74,9 @@ macro_rules! provider_singleton_state {
 
         static $static_name: ::std::sync::OnceLock<$struct_name> = ::std::sync::OnceLock::new();
 
-        /// Store the API key/timeout/rate-limiter exactly once; a second call
-        /// returns the standard "already initialized" error.
+        /// Store the API key/timeout/rate-limiter exactly once. A repeat call
+        /// with the same key and timeout succeeds; different settings return
+        /// the standard "already initialized" error.
         fn set_singleton(
             api_key: impl Into<::std::string::String>,
             timeout: ::std::time::Duration,
@@ -95,11 +96,19 @@ macro_rules! provider_singleton_state {
                         $crate::support::rate_limiter::RateLimiter::new($rate_const),
                     ),
                 })
-                .map_err(|_| {
-                    $crate::error::FinanceError::invalid_parameter(
+                .or_else(|rejected| {
+                    let held = $static_name.get();
+                    let difference = if held.is_some_and(|h| h.api_key != rejected.api_key) {
+                        "a different API key"
+                    } else if held.is_some_and(|h| h.timeout != rejected.timeout) {
+                        "a different timeout"
+                    } else {
+                        return Ok(());
+                    };
+                    Err($crate::error::FinanceError::invalid_parameter(
                         $provider_key.to_string(),
-                        $already_init_reason.to_string(),
-                    )
+                        format!("{} with {difference}", $already_init_reason),
+                    ))
                 })
         }
 

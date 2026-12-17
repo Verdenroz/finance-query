@@ -15,7 +15,7 @@ use futures::stream::{StreamExt, TryStreamExt};
 use super::models::{FiscalError, FiscalMeta, FiscalResponse, FiscalRow};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
-use finance_query_base::support::common::{keyless_http_client, status_error};
+use finance_query_base::support::common::{encode_path_segment, keyless_http_client, status_error};
 use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const FISCALDATA_ORIGIN: &str = "https://api.fiscaldata.treasury.gov";
@@ -154,7 +154,7 @@ impl FiscalDataClient {
     async fn page(&self, query: &RowQuery<'_>, page: u32) -> Result<FiscalResponse> {
         self.limiter.acquire().await;
 
-        let url = format!("{}/{}", self.base_url, query.dataset);
+        let url = dataset_url(&self.base_url, query.dataset);
         let page_str = page.to_string();
         let size_str = query.page_size.to_string();
         let mut params: Vec<(&str, &str)> = vec![
@@ -205,5 +205,32 @@ impl FiscalDataClient {
             return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");
         }
         status_error(Provider::FiscalData, status)
+    }
+}
+
+fn dataset_url(base_url: &str, dataset: &str) -> String {
+    let path: Vec<_> = dataset.split('/').map(encode_path_segment).collect();
+    format!("{base_url}/{}", path.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dataset_url_keeps_the_dataset_path() {
+        assert_eq!(
+            dataset_url("https://x.test/api", "v2/accounting/od/debt_to_penny"),
+            "https://x.test/api/v2/accounting/od/debt_to_penny"
+        );
+    }
+
+    #[test]
+    fn dataset_url_cannot_leave_the_api_path_or_add_a_query() {
+        let url = dataset_url("https://x.test/api", "../../v1/x?y=z#f");
+        let parsed = reqwest::Url::parse(&url).unwrap();
+        assert!(parsed.path().starts_with("/api/"), "{url}");
+        assert_eq!(parsed.query(), None);
+        assert_eq!(parsed.fragment(), None);
     }
 }

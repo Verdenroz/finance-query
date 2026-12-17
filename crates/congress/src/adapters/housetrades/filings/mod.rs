@@ -22,6 +22,28 @@ const MAX_FILINGS_SCANNED: usize = 120;
 
 const CONCURRENT_FETCHES: usize = 8;
 
+const MAX_INDEX_BYTES: u64 = 64 * 1024 * 1024;
+
+fn read_index(reader: impl Read, limit: u64) -> Result<String> {
+    let mut text = String::new();
+    reader
+        .take(limit + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| {
+            FinanceError::response_structure(
+                "housetrades.zip",
+                format!("non-UTF8 House disclosure index: {e}"),
+            )
+        })?;
+    if text.len() as u64 > limit {
+        return Err(FinanceError::response_structure(
+            "housetrades.zip",
+            format!("House disclosure index exceeds {limit} bytes"),
+        ));
+    }
+    Ok(text)
+}
+
 async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
     let bytes = super::client()?.fetch_year_archive(year).await?;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| {
@@ -30,22 +52,13 @@ async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
             format!("failed to open House disclosure archive: {e}"),
         )
     })?;
-    let mut text = String::new();
-    archive
-        .by_name(&format!("{year}FD.txt"))
-        .map_err(|e| {
-            FinanceError::response_structure(
-                "housetrades.zip",
-                format!("archive has no {year}FD.txt: {e}"),
-            )
-        })?
-        .read_to_string(&mut text)
-        .map_err(|e| {
-            FinanceError::response_structure(
-                "housetrades.zip",
-                format!("non-UTF8 House disclosure index: {e}"),
-            )
-        })?;
+    let entry = archive.by_name(&format!("{year}FD.txt")).map_err(|e| {
+        FinanceError::response_structure(
+            "housetrades.zip",
+            format!("archive has no {year}FD.txt: {e}"),
+        )
+    })?;
+    let text = read_index(entry, MAX_INDEX_BYTES)?;
     Ok(parse_index(&text, year))
 }
 
@@ -147,6 +160,12 @@ mod tests {
     use super::*;
     use chrono::NaiveDate;
     use finance_query_base::models::filings::TradeType;
+
+    #[test]
+    fn read_index_rejects_an_index_past_the_limit() {
+        assert_eq!(read_index(&b"abcd"[..], 4).unwrap(), "abcd");
+        assert!(read_index(&b"abcde"[..], 4).is_err());
+    }
 
     /// Values in these assertions were read off the filings themselves, not
     /// captured from this extractor.

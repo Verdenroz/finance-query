@@ -2,11 +2,24 @@
 // source: docs/library/providers/alphavantage.md
 #![allow(unused)]
 
-// line 25: compile-only (no_run)
+// line 23: compile-only (no_run)
 #[cfg(feature = "alphavantage")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_25() {
+fn doc_block_line_23() {
+    use finance_query::alphavantage;
+
+    fn main() -> Result<(), Box<dyn std::error::Error>> {
+        alphavantage::init("your-alphavantage-key")?;
+        Ok(())
+    }
+}
+
+// line 36: compile-only (no_run)
+#[cfg(feature = "alphavantage")]
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_36() {
     use finance_query::format::Raw;
     use finance_query::{Capability, Fetch, Provider, Providers};
 
@@ -20,6 +33,22 @@ fn doc_block_line_25() {
         let ticker = providers.ticker("AAPL").build().await?;
         let quote = ticker.quote::<Raw>().await?;
         println!("{} quote received", quote.symbol);
+        Ok(())
+    }
+}
+
+// line 140: compile-only (no_run)
+#[cfg(feature = "alphavantage")]
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_140() {
+    use finance_query::alphavantage::{self, EarningsHorizon};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let earnings = alphavantage::earnings_calendar(EarningsHorizon::SixMonths).await?;
+        let ipos = alphavantage::ipo_calendar().await?;
+        println!("{} earnings reports, {} IPOs", earnings.len(), ipos.len());
         Ok(())
     }
 }
