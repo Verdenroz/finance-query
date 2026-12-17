@@ -67,7 +67,7 @@ pub(crate) async fn fetch_bytes(
 
     let response = client.request_with_params(api::SEARCH, &params).await?;
 
-    Ok(response.bytes().await?)
+    YahooClient::bytes(response).await
 }
 
 #[cfg(test)]

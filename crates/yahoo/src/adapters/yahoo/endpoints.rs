@@ -33,6 +33,22 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
         })
 }
 
+/// Percent-encode a symbol for a Yahoo URL path. `=` stays literal: forex and
+/// futures symbols (`EURUSD=X`, `ES=F`) carry it, and it cannot end a segment.
+pub(crate) fn encode_symbol(symbol: &str) -> Cow<'_, str> {
+    use finance_query_base::support::common::encode_path_segment;
+    if !symbol.contains('=') {
+        return encode_path_segment(symbol);
+    }
+    Cow::Owned(
+        symbol
+            .split('=')
+            .map(encode_path_segment)
+            .collect::<Vec<_>>()
+            .join("="),
+    )
+}
+
 /// Yahoo Finance API base URLs
 pub mod base {
     /// Base URL for Yahoo Finance API (query1)
@@ -48,6 +64,7 @@ pub mod base {
 /// Yahoo Finance API endpoint paths
 pub mod api {
     use super::base::*;
+    use super::encode_symbol;
 
     /// Get crumb token (query1)
     pub const CRUMB_QUERY1: &str =
@@ -57,7 +74,8 @@ pub mod api {
     pub fn quote_summary(symbol: &str) -> String {
         format!(
             "{}/v10/finance/quoteSummary/{}",
-            YAHOO_FINANCE_QUERY2, symbol
+            YAHOO_FINANCE_QUERY2,
+            encode_symbol(symbol)
         )
     }
 
@@ -66,7 +84,11 @@ pub mod api {
 
     /// Historical chart data endpoint
     pub fn chart(symbol: &str) -> String {
-        format!("{}/v8/finance/chart/{}", YAHOO_FINANCE_QUERY1, symbol)
+        format!(
+            "{}/v8/finance/chart/{}",
+            YAHOO_FINANCE_QUERY1,
+            encode_symbol(symbol)
+        )
     }
 
     /// Search endpoint
@@ -79,7 +101,8 @@ pub mod api {
     pub fn financials(symbol: &str) -> String {
         format!(
             "{}/ws/fundamentals-timeseries/v1/finance/timeseries/{}",
-            YAHOO_FINANCE_QUERY2, symbol
+            YAHOO_FINANCE_QUERY2,
+            encode_symbol(symbol)
         )
     }
 
@@ -87,18 +110,27 @@ pub mod api {
     pub fn recommendations(symbol: &str) -> String {
         format!(
             "{}/v6/finance/recommendationsbysymbol/{}",
-            YAHOO_FINANCE_QUERY2, symbol
+            YAHOO_FINANCE_QUERY2,
+            encode_symbol(symbol)
         )
     }
 
     /// Quote type endpoint (get quartr ID)
     pub fn quote_type(symbol: &str) -> String {
-        format!("{}/v1/finance/quoteType/{}", YAHOO_FINANCE_QUERY1, symbol)
+        format!(
+            "{}/v1/finance/quoteType/{}",
+            YAHOO_FINANCE_QUERY1,
+            encode_symbol(symbol)
+        )
     }
 
     /// Options endpoint
     pub fn options(symbol: &str) -> String {
-        format!("{}/v7/finance/options/{}", YAHOO_FINANCE_QUERY2, symbol)
+        format!(
+            "{}/v7/finance/options/{}",
+            YAHOO_FINANCE_QUERY2,
+            encode_symbol(symbol)
+        )
     }
 
     /// Market hours/time endpoint
@@ -115,7 +147,11 @@ pub mod api {
 
     /// Trending tickers endpoint (requires region suffix)
     pub fn trending(region: &str) -> String {
-        format!("{}/v1/finance/trending/{}", YAHOO_FINANCE_QUERY2, region)
+        format!(
+            "{}/v1/finance/trending/{}",
+            YAHOO_FINANCE_QUERY2,
+            encode_symbol(region)
+        )
     }
 
     /// Batch sparkline data endpoint
@@ -127,6 +163,7 @@ pub mod builders {
     use super::Screener;
     use super::base::*;
     use finance_query_base::models::discovery::screeners::ScreenerOptions;
+    use finance_query_base::support::common::encode_path_segment;
 
     /// Screener endpoint for predefined screeners
     pub fn screener(screener: Screener, options: &ScreenerOptions) -> String {
@@ -151,7 +188,8 @@ pub mod builders {
     pub fn sector(sector_key: &str) -> String {
         format!(
             "{}/v1/finance/sectors/{}?formatted=true&withReturns=false&lang=en-US&region=US",
-            YAHOO_FINANCE_QUERY1, sector_key
+            YAHOO_FINANCE_QUERY1,
+            encode_path_segment(sector_key)
         )
     }
 
@@ -159,7 +197,8 @@ pub mod builders {
     pub fn industry(industry_key: &str) -> String {
         format!(
             "{}/v1/finance/industries/{}?formatted=true&withReturns=false&lang=en-US&region=US",
-            YAHOO_FINANCE_QUERY1, industry_key
+            YAHOO_FINANCE_QUERY1,
+            encode_path_segment(industry_key)
         )
     }
 }
@@ -220,6 +259,53 @@ mod tests {
             resolve(Some(ORIGIN), &builders::sector("energy")).unwrap(),
             "http://127.0.0.1:9/v1/finance/sectors/energy?formatted=true&withReturns=false&lang=en-US&region=US"
         );
+    }
+
+    #[test]
+    fn symbols_in_every_market_build_the_url_yahoo_accepts() {
+        let cases = [
+            ("AAPL", "AAPL"),
+            ("^GSPC", "%5EGSPC"),
+            ("EURUSD=X", "EURUSD=X"),
+            ("ES=F", "ES=F"),
+            ("BRK-B", "BRK-B"),
+            ("7203.T", "7203.T"),
+            ("BTC-USD", "BTC-USD"),
+        ];
+        for (symbol, segment) in cases {
+            assert_eq!(
+                api::chart(symbol),
+                format!("https://query1.finance.yahoo.com/v8/finance/chart/{segment}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_symbol_cannot_change_the_path_or_query() {
+        let builders: [fn(&str) -> String; 9] = [
+            api::chart,
+            api::quote_summary,
+            api::financials,
+            api::recommendations,
+            api::quote_type,
+            api::options,
+            api::trending,
+            builders::sector,
+            builders::industry,
+        ];
+        let shape = |url: String| {
+            let url = reqwest::Url::parse(&url).unwrap();
+            (
+                url.path_segments().unwrap().count(),
+                url.query().map(str::to_string),
+                url.fragment().is_some(),
+            )
+        };
+        for build in builders {
+            for input in ["..", ".", "../../v7/finance/quote", "A?b=c", "A#b", "A/B"] {
+                assert_eq!(shape(build(input)), shape(build("AAPL")), "{input}");
+            }
+        }
     }
 
     #[test]
