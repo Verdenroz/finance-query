@@ -149,7 +149,7 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any trade, aggregate or two-sided quote for the symbol. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any nonzero trade, aggregate or two-sided quote for the symbol. A zero Massive price keeps the previous price. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
 
 ## Filtering updates
 
