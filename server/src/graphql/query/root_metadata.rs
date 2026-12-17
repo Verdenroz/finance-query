@@ -24,9 +24,7 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
-use crate::limits::{
-    AtMost, MAX_CRYPTO_RESULTS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
-};
+use crate::limits::{AtMost, MAX_CRYPTO_RESULTS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
