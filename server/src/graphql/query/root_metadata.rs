@@ -4,7 +4,9 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, optional_date, to_gql_error};
+use crate::graphql::error::{
+    exec_gql, from_gql_json, optional_date, optional_region, security_types, to_gql_error,
+};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -21,6 +23,9 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
+use crate::limits::{
+    AtMost, MAX_CRYPTO_RESULTS, MAX_TREASURY_AUCTIONS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
+};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -31,7 +36,8 @@ impl RootMetadataQuery {
     async fn crypto_coins(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
         #[graphql(default = 50, desc = "Coins to fetch by market cap, 1 to 250")] count: u32,
         #[graphql(
             desc = "Max coins per page; omitted = every fetched coin (up to `count`) in one page"
@@ -52,8 +58,9 @@ impl RootMetadataQuery {
     async fn crypto_coin(
         &self,
         ctx: &Context<'_>,
-        id: String,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
     ) -> Result<GqlCoinQuote> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::crypto::get_coin(
@@ -142,8 +149,8 @@ impl RootMetadataQuery {
     async fn crypto_search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default = 25)] limit: u32,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
+        #[graphql(default = 25, validator(custom = "AtMost(MAX_CRYPTO_RESULTS)"))] limit: u32,
         #[graphql(desc = "Max matches per page; omitted = every match in one page")] first: Option<
             i32,
         >,
@@ -173,7 +180,12 @@ impl RootMetadataQuery {
     async fn crypto_news(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 20, desc = "Overall cap on articles fetched")] limit: u32,
+        #[graphql(
+            default = 20,
+            desc = "Overall cap on articles fetched",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        limit: u32,
         #[graphql(
             desc = "Max entries per page; omitted = every fetched article (up to `limit`) in one page"
         )]
@@ -232,9 +244,7 @@ impl RootMetadataQuery {
         #[graphql(desc = "Region code (e.g. \"US\", \"JP\", \"GB\")")] region: Option<String>,
     ) -> Result<GqlMarketHours> {
         let state = ctx.data::<AppState>()?;
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::metadata::get_hours(&state.cache, region)).await
     }
 
@@ -267,10 +277,11 @@ impl RootMetadataQuery {
     /// Upcoming financial events (earnings, dividends, options expirations,
     /// and major economic releases) across multiple symbols, merged and
     /// sorted ascending by timestamp.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn calendar(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<Vec<GqlCalendarEvent>> {
         let state = ctx.data::<AppState>()?;
@@ -346,13 +357,29 @@ impl RootMetadataQuery {
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Comma-separated security classes (Bill, Note, Bond, CMB)")]
-        security_type: Option<String>,
-        #[graphql(desc = "Security term filter, e.g. 13-Week")] security_term: Option<String>,
-        #[graphql(desc = "Earliest auction date to include (YYYY-MM-DD)")] from: Option<String>,
-        #[graphql(desc = "Latest auction date to include (YYYY-MM-DD)")] to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them"
+            desc = "Comma-separated security classes (Bill, Note, Bond, CMB)",
+            validator(custom = "MaxLength")
+        )]
+        security_type: Option<String>,
+        #[graphql(
+            desc = "Security term filter, e.g. 13-Week",
+            validator(custom = "MaxLength")
+        )]
+        security_term: Option<String>,
+        #[graphql(
+            desc = "Earliest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        from: Option<String>,
+        #[graphql(
+            desc = "Latest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        to: Option<String>,
+        #[graphql(
+            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them",
+            validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,
         #[graphql(desc = "Max auctions per page; omitted = every fetched auction in one page")]
@@ -364,11 +391,7 @@ impl RootMetadataQuery {
         let mut query =
             finance_query::TreasuryAuctionQuery::new().dates(from.as_deref(), to.as_deref());
         if let Some(security_type) = security_type {
-            query = query.security_types(
-                security_type
-                    .split(',')
-                    .map(|t| t.trim().parse().unwrap_or_default()),
-            );
+            query = query.security_types(security_types(&security_type)?);
         }
         if let Some(security_term) = security_term {
             query = query.security_term(security_term);

@@ -173,8 +173,9 @@ impl ProviderSet {
     }
 
     /// Call `f(p)`, retrying in place on `FinanceError::RateLimited` per
-    /// `self.retry_policy`. With no policy configured this is
-    /// exactly `f(p).await`, zero behavior change for existing callers.
+    /// `self.retry_policy`. A `retry_after` hint beyond the policy's
+    /// `max_retry_after` is returned at once instead of waited on. With no
+    /// policy configured this is exactly `f(p).await`.
     async fn call_with_retry<T, F, Fut>(&self, p: &Arc<dyn ProviderAdapter>, f: &F) -> Result<T>
     where
         F: Fn(&Arc<dyn ProviderAdapter>) -> Fut,
@@ -190,7 +191,8 @@ impl ProviderSet {
             match f(p).await.map_err(|e| e.with_provider(id)) {
                 Ok(v) => return Ok(v),
                 Err(FinanceError::RateLimited { retry_after, .. })
-                    if attempt + 1 < policy.max_attempts =>
+                    if attempt + 1 < policy.max_attempts
+                        && retry_after.is_none_or(|hint| hint <= policy.max_retry_after) =>
                 {
                     let delay = policy.delay_for(attempt, retry_after, &mut seed);
                     tokio::time::sleep(delay).await;

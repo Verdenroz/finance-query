@@ -58,7 +58,7 @@ pub async fn fetch(
     ];
     let response = client.request_with_params(url, &params).await?;
 
-    Ok(response.json().await?)
+    YahooClient::json(response).await
 }
 
 #[cfg(test)]

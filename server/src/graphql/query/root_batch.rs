@@ -21,6 +21,7 @@ use crate::graphql::types::{
     quote::{GqlQuote, GqlQuotesBatch},
     recommendation::{GqlRecommendation, GqlRecommendationsBatch},
 };
+use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootBatchQuery;
@@ -28,15 +29,17 @@ pub(super) struct RootBatchQuery;
 #[Object]
 impl RootBatchQuery {
     /// Fetch data for a single ticker symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn ticker(&self, symbol: String) -> GqlTicker {
         GqlTicker::new(symbol)
     }
 
     /// Batch quotes: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn quotes(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default)] logo: bool,
         #[graphql(default)] format: GqlValueFormat,
         #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
@@ -69,10 +72,11 @@ impl RootBatchQuery {
     }
 
     /// Batch charts: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn charts(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
         #[graphql(default)] patterns: bool,
@@ -106,10 +110,11 @@ impl RootBatchQuery {
 
     /// Batch sparkline data: one upstream call for multiple symbols, close
     /// prices only, optimized for lightweight sparkline rendering.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn spark(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<GqlSparkBatch> {
@@ -136,10 +141,11 @@ impl RootBatchQuery {
     }
 
     /// Batch options chains: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn options_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(
             desc = "Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration."
         )]
@@ -171,10 +177,11 @@ impl RootBatchQuery {
     }
 
     /// Batch stock splits: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn splits_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlSplitsBatch> {
         let state = ctx.data::<AppState>()?;
@@ -207,10 +214,11 @@ impl RootBatchQuery {
     }
 
     /// Batch capital gains: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn capital_gains_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlCapitalGainsBatch> {
         let state = ctx.data::<AppState>()?;
@@ -246,10 +254,11 @@ impl RootBatchQuery {
     }
 
     /// Batch dividends: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn dividends_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlDividendsBatch> {
         let state = ctx.data::<AppState>()?;
@@ -282,10 +291,11 @@ impl RootBatchQuery {
     }
 
     /// Batch indicators: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn indicators_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         interval: GqlInterval,
         range: GqlTimeRange,
     ) -> Result<GqlIndicatorsBatch> {
@@ -321,10 +331,11 @@ impl RootBatchQuery {
     }
 
     /// Batch similar-stock recommendations: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn recommendations_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default = 5)] limit: u32,
     ) -> Result<GqlRecommendationsBatch> {
         let state = ctx.data::<AppState>()?;
@@ -352,10 +363,11 @@ impl RootBatchQuery {
     }
 
     /// Batch financial statements: one upstream call for multiple symbols.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn financials_batch(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         statement: GqlStatementType,
         #[graphql(default_with = "GqlFrequency::Annual")] frequency: GqlFrequency,
         #[graphql(

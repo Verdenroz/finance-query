@@ -145,9 +145,11 @@ fn doc_block_line_841() {
             .risk(Interval::OneDay, TimeRange::OneYear, None)
             .await?;
 
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
-        if let Some(sharpe) = risk.sharpe {
+        if let Some(sharpe) = risk.sharpe_ratio {
             println!("Sharpe:       {:.2}", sharpe);
         }
         if let Some(beta) = risk.beta {
@@ -157,10 +159,10 @@ fn doc_block_line_841() {
     }
 }
 
-// line 1885: compile-only (no_run)
+// line 1887: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1885() {
+fn doc_block_line_1887() {
         #[tokio::main]
         async fn main() -> Result<(), Box<dyn std::error::Error>> {
             use finance_query::{Ticker, Interval, TimeRange};

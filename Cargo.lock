@@ -1711,6 +1711,7 @@ version = "3.4.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "chrono-tz",
  "const_format",
  "finance-query-base",
  "mockito",
@@ -2060,6 +2061,7 @@ dependencies = [
  "serde_json",
  "soothfast",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2107,6 +2109,7 @@ dependencies = [
  "chrono-tz",
  "dotenvy",
  "finance-query",
+ "futures-channel",
  "futures-util",
  "lazy_static",
  "mockito",
@@ -2119,6 +2122,7 @@ dependencies = [
  "soothfast",
  "tokio",
  "tokio-stream",
+ "tokio-tungstenite 0.28.0",
  "tower",
  "tower-http",
  "tracing",
@@ -2188,6 +2192,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.28.0",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

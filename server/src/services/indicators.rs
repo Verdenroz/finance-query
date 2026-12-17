@@ -43,8 +43,7 @@ pub async fn get_batch_indicators(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("indicators", &[&symbols_key, interval_str, range_str]);
+    let cache_key = Cache::batch_key("indicators", &symbols, &[interval_str, range_str]);
 
     cache
         .get_or_fetch(
