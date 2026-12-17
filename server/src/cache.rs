@@ -361,7 +361,7 @@ mod tests {
         }
         assert_eq!(
             Cache::batch_key("indicators", &["msft", "AAPL"], &["1d", "1y"]),
-            "v2:f8:batch-indicators:AAPL,MSFT:1d:1y"
+            "v2:f9:batch-indicators:AAPL,MSFT:1d:1y"
         );
     }
 
