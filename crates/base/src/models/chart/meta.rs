@@ -68,7 +68,8 @@ pub struct ChartMeta {
     pub regular_market_time: Option<i64>,
     /// Has pre/post market data
     pub has_pre_post_market_data: Option<bool>,
-    /// GMT offset
+    /// Exchange UTC offset in seconds
+    #[serde(alias = "gmtoffset")]
     pub gmt_offset: Option<i64>,
     /// Timezone
     pub timezone: Option<String>,
@@ -102,4 +103,17 @@ pub struct ChartMeta {
     /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ChartMeta;
+
+    #[test]
+    fn reads_yahoo_gmtoffset() {
+        let meta: ChartMeta =
+            serde_json::from_str(r#"{"symbol": "SAP.DE", "gmtoffset": 3600}"#).unwrap();
+        assert_eq!(meta.gmt_offset, Some(3600));
+        assert_eq!(serde_json::to_value(&meta).unwrap()["gmtOffset"], 3600);
+    }
 }

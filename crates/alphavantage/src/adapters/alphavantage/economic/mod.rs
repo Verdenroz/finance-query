@@ -12,8 +12,8 @@ fn parse_economic_series(json: &serde_json::Value) -> Result<EconomicSeriesDTO> 
     let name = json
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or("unknown")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     let interval = json
         .get("interval")
         .and_then(|v| v.as_str())
@@ -22,8 +22,8 @@ fn parse_economic_series(json: &serde_json::Value) -> Result<EconomicSeriesDTO> 
     let unit = json
         .get("unit")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
 
     let data = json
         .get("data")
@@ -195,12 +195,8 @@ fn dto_to_series(
     Ok(init!(
         finance_query_base::models::economic::EconomicSeries {
             series_id: func_name.to_string(),
-            title: Some(dto.name),
-            units: if dto.unit.is_empty() {
-                None
-            } else {
-                Some(dto.unit)
-            },
+            title: dto.name,
+            units: dto.unit,
             frequency: (!dto.interval.is_empty()).then(|| dto.interval.parse().unwrap_or_default()),
             observations,
         }
@@ -237,15 +233,15 @@ mod tests {
     }
 
     #[test]
-    fn dto_to_series_empty_unit_and_interval_become_none() {
-        let dto: EconomicSeriesDTO = serde_json::from_value(serde_json::json!({
-            "name": "unknown",
+    fn missing_name_and_empty_unit_and_interval_become_none() {
+        let dto = parse_economic_series(&serde_json::json!({
             "interval": "",
             "unit": "",
             "data": []
         }))
         .unwrap();
         let series = dto_to_series("CPI", dto).unwrap();
+        assert!(series.title.is_none());
         assert!(series.units.is_none());
         assert!(series.frequency.is_none());
         assert!(series.observations.is_empty());

@@ -31,11 +31,10 @@ pub async fn get_batch_options(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
     let date_str = date
         .map(|d| d.to_string())
         .unwrap_or_else(|| "latest".to_string());
-    let cache_key = Cache::key("options", &[&symbols_key, &date_str]);
+    let cache_key = Cache::batch_key("options", &symbols, &[&date_str]);
 
     cache
         .get_or_fetch(

@@ -96,7 +96,7 @@ pub mod alphavantage {
     //! come from application configuration instead of the process environment.
     pub use crate::models::calendar::{EarningsCalendarEntry, IpoCalendarEntry};
     pub use finance_query_alphavantage::adapters::alphavantage::api::{
-        earnings_calendar, ipo_calendar,
+        EarningsHorizon, earnings_calendar, ipo_calendar,
     };
     pub use finance_query_alphavantage::adapters::alphavantage::{init, init_with};
     pub use finance_query_base::support::singleton::InitOptions;

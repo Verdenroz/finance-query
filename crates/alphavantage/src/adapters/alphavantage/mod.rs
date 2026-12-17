@@ -83,7 +83,9 @@ provider_build_client!(
 
 /// Initialize the global Alpha Vantage client with an API key.
 ///
-/// Must be called once before using any query functions. Subsequent calls return an error.
+/// Optional when `ALPHAVANTAGE_API_KEY` is set. Calling it again, or after a
+/// provider has read the key from the environment, succeeds when the key and
+/// timeout match the ones already in use.
 ///
 /// # Arguments
 ///
@@ -91,7 +93,8 @@ provider_build_client!(
 ///
 /// # Errors
 ///
-/// Returns [`finance_query_base::FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`finance_query_base::FinanceError::InvalidParameter`] if the key is
+/// empty, or if the client is already initialized with a different key or timeout.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
     init_with(api_key, InitOptions::default())
 }
@@ -100,9 +103,25 @@ pub fn init(api_key: impl Into<String>) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns [`finance_query_base::FinanceError::InvalidParameter`] if already initialized.
+/// Returns [`finance_query_base::FinanceError::InvalidParameter`] if the key is
+/// empty, or if the client is already initialized with a different key or timeout.
 pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
     set_singleton(api_key, options.request_timeout())
+}
+
+/// Run `f` with the Alpha Vantage key scoped to a mock server at `url`.
+#[cfg(test)]
+pub(crate) async fn with_mock_server<F: std::future::Future>(url: &str, f: F) -> F::Output {
+    use finance_query_base::support::keys::{ScopedKey, scope};
+
+    let mut key = ScopedKey::new("test-key".into(), std::time::Duration::from_secs(5));
+    key.base_url = Some(url.into());
+    key.rpm = Some(600_000);
+    scope(
+        std::sync::Arc::new([("alphavantage", key)].into_iter().collect()),
+        f,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -111,9 +130,25 @@ mod tests {
     use finance_query_base::error::FinanceError;
 
     #[test]
-    fn test_init_errors_on_double_init() {
+    fn init_accepts_the_held_key_and_rejects_a_different_one() {
         let _ = init("test-key-1");
-        let result = init("test-key-2");
-        assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
+        assert!(init("test-key-1").is_ok());
+
+        let other_key = init("test-key-2").unwrap_err();
+        assert!(matches!(other_key, FinanceError::InvalidParameter { .. }));
+        assert!(
+            format!("{other_key}").contains("different API key"),
+            "{other_key}"
+        );
+
+        let other_timeout = init_with(
+            "test-key-1",
+            InitOptions::new().timeout(std::time::Duration::from_secs(5)),
+        )
+        .unwrap_err();
+        assert!(
+            format!("{other_timeout}").contains("different timeout"),
+            "{other_timeout}"
+        );
     }
 }

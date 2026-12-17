@@ -1,7 +1,4 @@
 //! Canonical conversion for Alpha Vantage's `ETF_PROFILE`.
-//!
-//! The only wired source of ETF holdings. No other integrated provider serves
-//! fund composition.
 
 use crate::adapters::alphavantage::models::{EtfHoldingDTO, EtfProfileDTO};
 use finance_query_base::error::Result;

@@ -158,7 +158,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     let risk = gold.risk(Interval::OneDay, TimeRange::OneYear).await?;
-    println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+    if let Some(var_95) = risk.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
     println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
     Ok(())
 }

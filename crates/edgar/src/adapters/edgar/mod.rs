@@ -124,12 +124,23 @@ pub fn init(email: impl Into<String>) -> Result<()> {
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct EdgarOptions {
     email: String,
     app_name: String,
     timeout: Duration,
     requests_per_minute: u32,
+}
+
+impl std::fmt::Debug for EdgarOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EdgarOptions")
+            .field("email", &"<redacted>")
+            .field("app_name", &self.app_name)
+            .field("timeout", &self.timeout)
+            .field("requests_per_minute", &self.requests_per_minute)
+            .finish()
+    }
 }
 
 impl EdgarOptions {
@@ -516,6 +527,13 @@ pub async fn fetch_filings_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn options_debug_omits_the_email() {
+        let debug = format!("{:?}", EdgarOptions::new("person@example.com"));
+        assert!(!debug.contains("person@example.com"), "{debug}");
+        assert!(debug.contains("finance-query"), "{debug}");
+    }
 
     #[test]
     fn accession_parts_accepts_dashed_and_undashed() {

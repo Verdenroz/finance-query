@@ -1157,7 +1157,12 @@ impl Ticker {
             let Some(sym) = benchmark else {
                 return Result::Ok(None);
             };
-            let bt = Ticker::new(sym).await?;
+            let bt = TickerBuilder {
+                cache_mode: self.cache_mode,
+                ..Ticker::builder(sym).with_provider_set(Arc::clone(&self.providers))
+            }
+            .build()
+            .await?;
             Result::Ok(Some(bt.chart(interval, range).await?))
         };
         // `join!`, not `try_join!`: resolving in a fixed order keeps the primary
@@ -1166,11 +1171,16 @@ impl Ticker {
         let (chart, bench_chart) = tokio::join!(self.chart(interval, range), bench_fut);
         let chart = chart?;
         let bench_chart = bench_chart?;
-        Ok(risk::RiskSummary::from_candles(
-            &chart.candles,
-            bench_chart.as_ref().map(|c| c.candles.as_slice()),
-            interval,
-        ))
+        Ok(
+            finance_query_base::support::risk::from_candles_with_offsets(
+                &chart.candles,
+                chart.meta.gmt_offset.unwrap_or(0),
+                bench_chart
+                    .as_ref()
+                    .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
+                interval,
+            ),
+        )
     }
 
     /// Aggregate upcoming financial events for this ticker into a single
