@@ -144,7 +144,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
                 position: ctx.position,
                 equity: ctx.equity,
                 indicators: &mini_indicators,
-                slots: &[],
+                slots: Default::default(),
                 extremes: ctx.extremes,
                 indicator_index: Some(1),
             };
@@ -289,7 +289,7 @@ impl<C: Condition> HtfCondition<C> {
             position: ctx.position,
             equity: ctx.equity,
             indicators: &mini_indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: ctx.extremes,
             indicator_index: Some(1),
         };
@@ -490,7 +490,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -519,7 +519,7 @@ mod tests {
             position: Some(&pos),
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -539,7 +539,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -563,7 +563,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

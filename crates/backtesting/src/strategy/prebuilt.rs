@@ -865,6 +865,7 @@ impl Strategy for DonchianBreakout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::strategy::{SlotSink, SlotTable};
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
     use finance_query_types::indicators::{IndicatorError, SeriesMap};
@@ -975,7 +976,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -985,10 +986,26 @@ mod tests {
         assert_eq!(signal.direction, SignalDirection::Long);
     }
 
+    fn ctx_at<'a>(
+        candles: &'a [Candle],
+        indicators: &'a SeriesMap,
+        slots: &'a SlotTable<'a>,
+    ) -> StrategyContext<'a> {
+        StrategyContext {
+            candles,
+            index: candles.len() - 1,
+            position: None,
+            equity: 10_000.0,
+            indicators,
+            slots,
+            extremes: None,
+            indicator_index: None,
+        }
+    }
+
     #[test]
     fn setup_resolves_each_key_to_its_own_series() {
         use crate::signal::SignalDirection;
-        use std::cell::RefCell;
 
         let mut strategy = SmaCrossover::new(5, 10);
         let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
@@ -996,31 +1013,116 @@ mod tests {
         indicators.insert("rsi_14".to_string(), vec![Some(50.0), Some(50.0)]);
         indicators.insert("sma_10".to_string(), vec![Some(10.0), Some(10.0)]);
         indicators.insert("sma_5".to_string(), vec![Some(9.0), Some(11.0)]);
-        let slots = RefCell::new(Vec::new());
+        let sink = SlotSink::new();
         strategy
-            .setup(IndicatorSeries::new(&indicators, &slots))
+            .setup(IndicatorSeries::new(&indicators, &sink))
             .unwrap();
-        let slots = slots.take();
-        assert_eq!(strategy.fast_series.index, Some(0));
-        assert_eq!(strategy.slow_series.index, Some(1));
+        let table = sink.take();
+        assert_eq!(
+            table.series,
+            [&[Some(9.0), Some(11.0)][..], &[Some(10.0), Some(10.0)][..]]
+        );
 
         let empty = SeriesMap::default();
-        let ctx = StrategyContext {
-            candles: &candles,
-            index: 1,
-            position: None,
-            equity: 10_000.0,
-            indicators: &empty,
-            slots: &slots,
-            extremes: None,
-            indicator_index: None,
-        };
+        let ctx = ctx_at(&candles, &empty, &table);
         assert_eq!(
             ctx.series(&strategy.fast_series),
             Some(&[Some(9.0), Some(11.0)][..])
         );
         let signal = strategy.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
+    }
+
+    #[test]
+    fn a_strategy_set_up_twice_reads_the_series_of_its_latest_setup() {
+        let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
+        let mut first = SeriesMap::default();
+        first.insert("sma_5".to_string(), vec![Some(1.0), Some(1.0)]);
+        first.insert("sma_10".to_string(), vec![Some(2.0), Some(2.0)]);
+        let mut second = SeriesMap::default();
+        second.insert("rsi_14".to_string(), vec![Some(50.0), Some(50.0)]);
+        second.insert("sma_5".to_string(), vec![Some(3.0), Some(3.0)]);
+        second.insert("sma_10".to_string(), vec![Some(4.0), Some(4.0)]);
+
+        let mut strategy = SmaCrossover::new(5, 10);
+        let first_sink = SlotSink::new();
+        strategy
+            .setup(IndicatorSeries::new(&first, &first_sink))
+            .unwrap();
+        let first_table = first_sink.take();
+
+        let second_sink = SlotSink::new();
+        RsiReversal::new(14)
+            .setup(IndicatorSeries::new(&second, &second_sink))
+            .unwrap();
+        strategy
+            .setup(IndicatorSeries::new(&second, &second_sink))
+            .unwrap();
+        let second_table = second_sink.take();
+
+        let second_ctx = ctx_at(&candles, &second, &second_table);
+        assert_eq!(
+            second_ctx.series(&strategy.fast_series),
+            Some(&[Some(3.0), Some(3.0)][..])
+        );
+        assert_eq!(
+            second_ctx.series(&strategy.slow_series),
+            Some(&[Some(4.0), Some(4.0)][..])
+        );
+        let first_ctx = ctx_at(&candles, &first, &first_table);
+        assert_eq!(
+            first_ctx.series(&strategy.fast_series),
+            Some(&[Some(1.0), Some(1.0)][..])
+        );
+    }
+
+    #[derive(Clone)]
+    struct WithoutSetup<S>(S);
+
+    impl<S: Strategy> Strategy for WithoutSetup<S> {
+        fn name(&self) -> &str {
+            self.0.name()
+        }
+
+        fn required_indicators(&self) -> Vec<Indicator> {
+            self.0.required_indicators()
+        }
+
+        fn warmup_period(&self) -> usize {
+            self.0.warmup_period()
+        }
+
+        fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+            self.0.on_candle(ctx)
+        }
+    }
+
+    #[test]
+    fn a_slot_resolved_in_an_earlier_run_reads_by_key() {
+        let mut reused = SmaCrossover::new(3, 6);
+        let mut earlier = SeriesMap::default();
+        earlier.insert("sma_3".to_string(), vec![Some(1.0)]);
+        earlier.insert("sma_6".to_string(), vec![Some(1.0)]);
+        let sink = SlotSink::new();
+        reused.setup(IndicatorSeries::new(&earlier, &sink)).unwrap();
+        let _ = sink.take();
+
+        let ensemble = |crossover: SmaCrossover| {
+            crate::EnsembleStrategy::new("pair")
+                .add(RsiReversal::new(14), 1.0)
+                .unwrap()
+                .add(WithoutSetup(crossover), 1.0)
+                .unwrap()
+        };
+        let with_reused = run(ensemble(reused)).unwrap();
+        let with_fresh = run(ensemble(SmaCrossover::new(3, 6))).unwrap();
+
+        assert!(!with_fresh.trades.is_empty());
+        assert_eq!(with_reused.trades.len(), with_fresh.trades.len());
+        assert_eq!(
+            with_reused.final_equity.to_bits(),
+            with_fresh.final_equity.to_bits()
+        );
     }
 
     #[test]
@@ -1057,7 +1159,7 @@ mod tests {
             position: Some(&position),
             equity: 10_000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -1080,7 +1182,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &deep_indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -1095,7 +1197,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &shallow_indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

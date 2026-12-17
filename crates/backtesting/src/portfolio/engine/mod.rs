@@ -1,7 +1,6 @@
 //! Multi-symbol portfolio backtesting engine.
 
 use indexmap::IndexMap;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::engine::{
@@ -11,7 +10,7 @@ use crate::engine::{
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
-use crate::strategy::{IndicatorSeries, Strategy};
+use crate::strategy::{IndicatorSeries, SlotSink, Strategy};
 use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
@@ -115,7 +114,7 @@ impl PortfolioEngine {
             .into_iter()
             .unzip();
 
-        let slots = RefCell::new(Vec::new());
+        let sink = SlotSink::new();
         let mut states: BTreeMap<String, SymbolState<'_, S>> = BTreeMap::new();
         for ((data, mut strategy), indicators) in symbol_data.iter().zip(strategies).zip(&maps) {
             let warmup = strategy
@@ -123,7 +122,7 @@ impl PortfolioEngine {
                 .max(self.config.base.sizing_warmup());
             let track_extremes = strategy.tracks_position_extremes();
             let strategy_name = strategy.name().to_string();
-            strategy.setup(IndicatorSeries::new(indicators, &slots))?;
+            strategy.setup(IndicatorSeries::new(indicators, &sink))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles
@@ -150,7 +149,7 @@ impl PortfolioEngine {
                     dividends: data.dividends.clone(),
                     ts_index,
                     indicators,
-                    slots: slots.take(),
+                    slots: sink.take(),
                     sizing_series,
                     strategy,
                     warmup,

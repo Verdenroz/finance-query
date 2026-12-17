@@ -23,7 +23,8 @@ mod builder;
 mod ensemble;
 pub mod prebuilt;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::condition::HtfIndicatorSpec;
 use crate::error::Result;
@@ -103,12 +104,12 @@ impl PositionExtremes {
 #[derive(Clone, Copy)]
 pub struct IndicatorSeries<'a> {
     map: &'a SeriesMap,
-    slots: &'a RefCell<Vec<&'a [Option<f64>]>>,
+    sink: &'a SlotSink<'a>,
 }
 
 impl<'a> IndicatorSeries<'a> {
-    pub(crate) fn new(map: &'a SeriesMap, slots: &'a RefCell<Vec<&'a [Option<f64>]>>) -> Self {
-        Self { map, slots }
+    pub(crate) fn new(map: &'a SeriesMap, sink: &'a SlotSink<'a>) -> Self {
+        Self { map, sink }
     }
 
     /// Series stored under `key`, as produced by `Indicator::keys()` or a
@@ -118,27 +119,87 @@ impl<'a> IndicatorSeries<'a> {
     }
 }
 
-/// A series key and its position in the engine's slot table.
+static NEXT_RUN: AtomicU64 = AtomicU64::new(1);
+
+/// Collects the series `SeriesSlot`s resolve to during setup, under an id no
+/// other table shares, so a slot resolved for another table reads by key.
+pub(crate) struct SlotSink<'a> {
+    run: Cell<u64>,
+    series: RefCell<Vec<&'a [Option<f64>]>>,
+}
+
+impl<'a> SlotSink<'a> {
+    pub(crate) fn new() -> Self {
+        Self {
+            run: Cell::new(NEXT_RUN.fetch_add(1, Ordering::Relaxed)),
+            series: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The table filled since the last call. The sink takes a fresh id for
+    /// the next table.
+    pub(crate) fn take(&self) -> SlotTable<'a> {
+        SlotTable {
+            run: self.run.replace(NEXT_RUN.fetch_add(1, Ordering::Relaxed)),
+            series: self.series.take(),
+        }
+    }
+}
+
+/// The series one run's `SeriesSlot`s resolved to, under that run's id.
+pub(crate) struct SlotTable<'a> {
+    run: u64,
+    series: Vec<&'a [Option<f64>]>,
+}
+
+static NO_SLOTS: SlotTable<'static> = SlotTable {
+    run: 0,
+    series: Vec::new(),
+};
+
+impl Default for &SlotTable<'_> {
+    fn default() -> Self {
+        &NO_SLOTS
+    }
+}
+
+/// A series key and its position in one run's slot table.
 ///
 /// Resolved once in [`Strategy::setup`], so a per-bar read indexes the table
-/// instead of hashing the key.
-#[derive(Debug, Clone)]
+/// instead of hashing the key. A clone starts unresolved.
+#[derive(Debug)]
 pub(crate) struct SeriesSlot {
     key: String,
-    index: Option<usize>,
+    // Id of the run whose table `index` points into; 0 when unresolved.
+    run: u64,
+    index: usize,
+}
+
+impl Clone for SeriesSlot {
+    fn clone(&self) -> Self {
+        Self::new(self.key.clone())
+    }
 }
 
 impl SeriesSlot {
     pub(crate) fn new(key: String) -> Self {
-        Self { key, index: None }
+        Self {
+            key,
+            run: 0,
+            index: 0,
+        }
     }
 
     pub(crate) fn resolve(&mut self, indicators: IndicatorSeries<'_>) {
-        self.index = indicators.get(&self.key).map(|series| {
-            let mut slots = indicators.slots.borrow_mut();
-            slots.push(series);
-            slots.len() - 1
-        });
+        match indicators.get(&self.key) {
+            Some(series) => {
+                let mut table = indicators.sink.series.borrow_mut();
+                self.run = indicators.sink.run.get();
+                self.index = table.len();
+                table.push(series);
+            }
+            None => self.run = 0,
+        }
     }
 }
 
@@ -163,7 +224,7 @@ pub struct StrategyContext<'a> {
 
     // Series resolved by `SeriesSlot` during setup; empty outside the engine's
     // bar loop, where slots fall back to their key.
-    pub(crate) slots: &'a [&'a [Option<f64>]],
+    pub(crate) slots: &'a SlotTable<'a>,
 
     /// Price extremes since the open position was entered.
     ///
@@ -201,7 +262,12 @@ impl<'a> StrategyContext<'a> {
     /// Series behind `slot`: by its resolved position, or by key when the
     /// strategy's `setup` has not run.
     pub(crate) fn series(&self, slot: &SeriesSlot) -> Option<&'a [Option<f64>]> {
-        match slot.index.and_then(|i| self.slots.get(i)) {
+        let resolved = if slot.run == self.slots.run {
+            self.slots.series.get(slot.index)
+        } else {
+            None
+        };
+        match resolved {
             Some(&series) => Some(series),
             None => self.indicators.get(&slot.key).map(Vec::as_slice),
         }
@@ -570,7 +636,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -596,7 +662,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -623,7 +689,7 @@ mod tests {
             position: None,
             equity: 10000.0,
             indicators: &indicators,
-            slots: &[],
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
