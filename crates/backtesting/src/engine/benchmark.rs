@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::error::{BacktestError, Result};
 use crate::result::{BenchmarkMetrics, EquityPoint};
 use finance_query_types::Candle;
 
@@ -41,9 +42,10 @@ impl BacktestEngine {
 
 /// Compute benchmark comparison metrics for a completed backtest.
 ///
-/// `symbol_candles` are the candles for the backtested symbol (used to derive
-/// its buy-and-hold return). `benchmark_candles` are the benchmark's candles.
-/// `equity_curve` is used to derive strategy periodic returns for beta/IR.
+/// Only the time span both `symbol_candles` and `benchmark_candles` cover is
+/// compared: buy-and-hold returns run over the candles inside it, and the
+/// strategy's `equity_curve` returns are paired with benchmark returns by
+/// timestamp within it. Errors when the two series share no time span.
 pub(super) fn compute_benchmark_metrics(
     benchmark_symbol: &str,
     symbol_candles: &[Candle],
@@ -51,13 +53,33 @@ pub(super) fn compute_benchmark_metrics(
     equity_curve: &[EquityPoint],
     risk_free_rate: f64,
     bars_per_year: f64,
-) -> BenchmarkMetrics {
-    // Buy-and-hold returns from first to last close
+) -> Result<BenchmarkMetrics> {
+    let span = symbol_candles
+        .first()
+        .zip(symbol_candles.last())
+        .zip(benchmark_candles.first().zip(benchmark_candles.last()))
+        .map(|((s_first, s_last), (b_first, b_last))| {
+            (
+                s_first.timestamp.max(b_first.timestamp),
+                s_last.timestamp.min(b_last.timestamp),
+            )
+        })
+        .filter(|(start, end)| start <= end);
+    let Some((start, end)) = span else {
+        return Err(BacktestError::invalid_param(
+            "benchmark_candles",
+            "share no time span with the backtested candles",
+        ));
+    };
+    let symbol_candles = within(symbol_candles, start, end, |c| c.timestamp);
+    let benchmark_candles = within(benchmark_candles, start, end, |c| c.timestamp);
+    let equity_curve = within(equity_curve, start, end, |p| p.timestamp);
+
     let benchmark_return = buy_and_hold_return(benchmark_candles);
     let buy_and_hold_return = buy_and_hold_return(symbol_candles);
 
     if equity_curve.len() < 2 || benchmark_candles.len() < 2 {
-        return BenchmarkMetrics {
+        return Ok(BenchmarkMetrics {
             symbol: benchmark_symbol.to_string(),
             benchmark_return,
             buy_and_hold_return,
@@ -65,7 +87,7 @@ pub(super) fn compute_benchmark_metrics(
             beta: None,
             information_ratio: None,
             tracking_error: None,
-        };
+        });
     }
 
     let strategy_returns_by_ts: Vec<(i64, f64)> = equity_curve
@@ -104,7 +126,7 @@ pub(super) fn compute_benchmark_metrics(
     }
 
     if aligned_strategy.len() < 2 {
-        return BenchmarkMetrics {
+        return Ok(BenchmarkMetrics {
             symbol: benchmark_symbol.to_string(),
             benchmark_return,
             buy_and_hold_return,
@@ -112,7 +134,7 @@ pub(super) fn compute_benchmark_metrics(
             beta: None,
             information_ratio: None,
             tracking_error: None,
-        };
+        });
     }
 
     let beta = compute_beta(&aligned_strategy, &aligned_benchmark);
@@ -139,7 +161,7 @@ pub(super) fn compute_benchmark_metrics(
         bars_per_year,
     );
 
-    BenchmarkMetrics {
+    Ok(BenchmarkMetrics {
         symbol: benchmark_symbol.to_string(),
         benchmark_return,
         buy_and_hold_return,
@@ -147,7 +169,14 @@ pub(super) fn compute_benchmark_metrics(
         beta,
         information_ratio: ir,
         tracking_error: te,
-    }
+    })
+}
+
+/// The run of an ascending `series` whose timestamps fall in `start..=end`.
+fn within<T>(series: &[T], start: i64, end: i64, timestamp: impl Fn(&T) -> i64) -> &[T] {
+    let lo = series.partition_point(|item| timestamp(item) < start);
+    let hi = series.partition_point(|item| timestamp(item) <= end);
+    &series[lo..hi]
 }
 
 /// Buy-and-hold return from first to last candle close, as a fraction.
@@ -326,7 +355,31 @@ mod tests {
     }
 
     #[test]
-    fn test_benchmark_beta_and_ir_require_timestamp_overlap() {
+    fn benchmark_returns_cover_only_the_shared_span() {
+        let symbol_candles =
+            make_candles_with_timestamps(&[100.0, 110.0, 120.0, 130.0], &[100, 200, 300, 400]);
+        let benchmark_candles =
+            make_candles_with_timestamps(&[50.0, 55.0, 60.0, 66.0], &[200, 300, 400, 500]);
+
+        let result = BacktestEngine::new(BacktestConfig::zero_cost())
+            .run_with_benchmark(
+                "TEST",
+                &symbol_candles,
+                EnterLongHold,
+                &[],
+                "BENCH",
+                &benchmark_candles,
+            )
+            .unwrap();
+
+        let benchmark = result.benchmark.unwrap();
+        // Shared span 200..=400: benchmark 50 -> 60, symbol 110 -> 130.
+        assert!((benchmark.benchmark_return - 0.2).abs() < 1e-12);
+        assert!((benchmark.buy_and_hold_return - (130.0 / 110.0 - 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_benchmark_with_no_shared_span_is_an_error() {
         let symbol_candles = make_candles_with_timestamps(&[100.0, 110.0, 120.0], &[100, 200, 300]);
         let benchmark_candles =
             make_candles_with_timestamps(&[50.0, 55.0, 60.0, 65.0], &[1000, 1100, 1200, 1300]);
@@ -340,7 +393,7 @@ mod tests {
             .unwrap();
 
         let engine = BacktestEngine::new(config);
-        let result = engine
+        let err = engine
             .run_with_benchmark(
                 "TEST",
                 &symbol_candles,
@@ -349,13 +402,12 @@ mod tests {
                 "BENCH",
                 &benchmark_candles,
             )
-            .unwrap();
+            .unwrap_err();
 
-        let benchmark = result.benchmark.unwrap();
-        assert_eq!(benchmark.beta, None);
-        assert_eq!(benchmark.information_ratio, None);
-        assert_eq!(benchmark.tracking_error, None);
-        assert_eq!(benchmark.jensens_alpha, None);
+        assert!(matches!(
+            err,
+            BacktestError::InvalidParameter { ref param, .. } if param == "benchmark_candles"
+        ));
     }
 
     #[test]
