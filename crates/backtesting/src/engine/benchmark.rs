@@ -300,8 +300,8 @@ fn jensens_alpha(
 ///
 /// Beta = Cov(strategy, benchmark) / Var(benchmark).
 /// Uses sample covariance and variance (divides by n-1) to match the `risk`
-/// module and standard financial convention. Returns 0.0 when benchmark
-/// variance is zero or there are fewer than 2 observations.
+/// module and standard financial convention. `None` when benchmark variance
+/// is zero or there are fewer than 2 observations.
 fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> Option<f64> {
     let n = strategy_returns.len();
     if n < 2 {

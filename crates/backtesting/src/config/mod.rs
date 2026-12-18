@@ -98,10 +98,14 @@ pub struct BacktestConfig {
     /// Close any open position at end of backtest
     pub close_at_end: bool,
 
-    /// Annual risk-free rate for Sharpe/Sortino/Calmar ratio calculations (0.0 - 1.0).
+    /// Annual risk-free rate (0.0 - 1.0) subtracted in the Sharpe, Sortino and
+    /// Martin ratios and in Jensen's alpha. Calmar uses the raw annualised
+    /// return.
     ///
     /// Defaults to `0.0`. Use the current T-bill rate for accurate ratios
     /// (e.g. `0.05` for 5% annual). Converted to a per-period rate internally.
+    /// Idle cash and short-sale proceeds earn nothing, so a positive rate
+    /// lowers these ratios for a strategy that spends time out of the market.
     pub risk_free_rate: f64,
 
     /// Trailing stop distance as a fraction (0.01 = 1%), greater than 0 and at most 1.

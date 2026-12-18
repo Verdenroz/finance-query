@@ -105,6 +105,10 @@ impl BacktestEngine {
     /// ex-date open gets nothing and an exit filled there keeps it.
     /// When [`BacktestConfig::reinvest_dividends`] is `true`, the income is also
     /// used to notionally purchase additional shares at the ex-date bar's open.
+    ///
+    /// `candles` must not be dividend-adjusted, and `dividends` must be in the
+    /// same split basis as the candles: an adjusted close already contains the
+    /// dividends, so crediting them again counts them twice.
     pub fn run_with_dividends<S: Strategy>(
         &self,
         symbol: &str,
