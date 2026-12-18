@@ -243,7 +243,7 @@ pub struct PerformanceMetrics {
     /// indicates a smoother equity curve.
     pub ulcer_index: f64,
 
-    /// Serenity Ratio (Martin Ratio / Ulcer Performance Index): excess
+    /// Martin Ratio (Ulcer Performance Index, Martin and McCann 1989): excess
     /// annualised return per unit of Ulcer Index risk.
     ///
     /// `(annualized_return - risk_free_rate) * 100 / ulcer_index`, so numerator
@@ -251,7 +251,7 @@ pub struct PerformanceMetrics {
     /// the Sharpe Ratio but uses the Ulcer Index as the risk measure,
     /// penalising prolonged drawdowns more heavily than short-term volatility.
     /// `None` when the Ulcer Index is zero or `annualized_return` is `None`.
-    pub serenity_ratio: Option<f64>,
+    pub martin_ratio: Option<f64>,
 }
 
 impl PerformanceMetrics {
@@ -307,7 +307,7 @@ impl PerformanceMetrics {
             tail_ratio: None,
             recovery_factor: None,
             ulcer_index: 0.0,
-            serenity_ratio: None,
+            martin_ratio: None,
         }
     }
 
@@ -393,7 +393,7 @@ impl PerformanceMetrics {
             .then(|| (final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
-        let serenity_ratio = annualized_return
+        let martin_ratio = annualized_return
             .filter(|_| ulcer_index > 0.0)
             .map(|r| (r - risk_free_rate) * 100.0 / ulcer_index);
 
@@ -437,7 +437,7 @@ impl PerformanceMetrics {
                 tail_ratio: None,
                 recovery_factor,
                 ulcer_index,
-                serenity_ratio,
+                martin_ratio,
             };
         }
 
@@ -532,7 +532,7 @@ impl PerformanceMetrics {
             tail_ratio,
             recovery_factor,
             ulcer_index,
-            serenity_ratio,
+            martin_ratio,
         }
     }
 }
@@ -640,7 +640,7 @@ mod tests {
             m.kelly_criterion,
             m.omega_ratio,
             m.recovery_factor,
-            m.serenity_ratio,
+            m.martin_ratio,
         ] {
             assert_eq!(ratio, None);
         }
@@ -743,7 +743,10 @@ mod tests {
         assert!((m.recovery_factor.unwrap() - 2.0).abs() < 1e-9);
         let ulcer = (25.0f64 / 3.0).sqrt();
         assert!((m.ulcer_index - ulcer).abs() < 1e-9);
-        assert!((m.serenity_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
+        assert!((m.martin_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
+        let json = serde_json::to_value(&m).unwrap();
+        assert_eq!(json["martinRatio"].as_f64(), m.martin_ratio);
+        assert!(json.get("serenityRatio").is_none());
     }
 
     #[test]
@@ -903,7 +906,7 @@ mod tests {
         assert_eq!(metrics.sortino_ratio, None);
         assert_eq!(metrics.kelly_criterion, None);
         assert_eq!(metrics.recovery_factor, None);
-        assert_eq!(metrics.serenity_ratio, None);
+        assert_eq!(metrics.martin_ratio, None);
     }
 
     #[test]

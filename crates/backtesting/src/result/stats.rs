@@ -419,7 +419,7 @@ const MIN_ANNUALISED_SLICE_YEARS: f64 = 0.5;
 /// [`MIN_ANNUALISED_SLICE_YEARS`].
 ///
 /// Annualising a short slice raises `growth` to a power above 2, so
-/// `annualized_return`, `calmar_ratio`, and `serenity_ratio` are `None` for
+/// `annualized_return`, `calmar_ratio`, and `martin_ratio` are `None` for
 /// partial first and last years and for monthly buckets.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
@@ -428,7 +428,7 @@ pub(super) fn partial_period_adjust(
     if years_spanned(slice) < MIN_ANNUALISED_SLICE_YEARS {
         metrics.annualized_return = None;
         metrics.calmar_ratio = None;
-        metrics.serenity_ratio = None;
+        metrics.martin_ratio = None;
     }
     metrics
 }
@@ -665,7 +665,7 @@ mod tests {
         let adjusted = partial_period_adjust(metrics, &slice);
         assert_eq!(adjusted.annualized_return, None);
         assert_eq!(adjusted.calmar_ratio, None);
-        assert_eq!(adjusted.serenity_ratio, None);
+        assert_eq!(adjusted.martin_ratio, None);
     }
 
     #[test]

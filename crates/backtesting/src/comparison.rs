@@ -302,7 +302,7 @@ mod tests {
             tail_ratio: Some(1.0),
             recovery_factor: Some(1.0),
             ulcer_index: 0.0,
-            serenity_ratio: Some(0.0),
+            martin_ratio: Some(0.0),
         }
     }
 

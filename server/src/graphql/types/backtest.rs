@@ -135,7 +135,7 @@ pub struct GqlBacktestMetrics {
     pub tail_ratio: Option<f64>,
     pub recovery_factor: Option<f64>,
     pub ulcer_index: f64,
-    pub serenity_ratio: Option<f64>,
+    pub martin_ratio: Option<f64>,
 }
 
 /// A completed backtest.

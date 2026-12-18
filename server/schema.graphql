@@ -150,7 +150,7 @@ type GqlBacktestMetrics {
 	tailRatio: Float
 	recoveryFactor: Float
 	ulcerIndex: Float!
-	serenityRatio: Float
+	martinRatio: Float
 }
 
 """
