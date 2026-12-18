@@ -118,7 +118,7 @@ pub struct BacktestConfig {
 
     /// When `true`, dividend income received during a holding period is
     /// notionally reinvested: the income is included in the trade's P&L as
-    /// if additional shares were purchased at the dividend ex-date close price.
+    /// if additional shares were purchased at the ex-date bar's open.
     ///
     /// When `false` (default), dividend income is simply added to P&L at close.
     /// In both cases the dividend amount is recorded on the `Trade` for reporting.

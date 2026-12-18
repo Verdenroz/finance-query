@@ -3,7 +3,7 @@ use crate::error::{BacktestError, Result};
 use crate::position::{Position, Trade};
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics, SignalRecord};
 use crate::signal::{OrderType, PendingOrder, Signal, SignalDirection};
-use crate::strategy::{IndicatorSeries, PositionExtremes, Strategy, StrategyContext};
+use crate::strategy::{IndicatorSeries, PositionExtremes, SlotSink, Strategy, StrategyContext};
 use finance_query_types::{Candle, Dividend};
 
 use super::exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
@@ -36,9 +36,9 @@ impl BacktestEngine {
         // Pre-compute all required indicators (base timeframe + HTF stretched arrays)
         let indicators = precompute(candles, &strategy)?;
 
-        // Let the strategy cache direct pointers into the indicator map, eliminating
-        // per-bar HashMap lookups in on_candle.
-        strategy.setup(IndicatorSeries::new(&indicators))?;
+        let sink = SlotSink::new();
+        strategy.setup(IndicatorSeries::new(&indicators, &sink))?;
+        let slots = sink.take();
 
         let sizing_series = self.compute_sizing_series(candles);
 
@@ -82,11 +82,6 @@ impl BacktestEngine {
             if financing_enabled {
                 self.accrue_financing(&mut position, &mut cash, candle);
             }
-
-            // Credited before the equity snapshot so the ex-date bar's curve
-            // point and ctx.equity match the post-dividend value the margin
-            // check below measures.
-            self.credit_dividends(&mut position, candle, dividends, &mut div_idx);
 
             let peak_before_bar = peak_equity;
             equity = Self::update_equity_and_curve(
@@ -154,6 +149,15 @@ impl BacktestEngine {
                     );
                     hwm = None; // Reset HWM when position is closed
                     extremes = None;
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
                     continue; // Skip strategy signal this bar
                 }
             }
@@ -192,6 +196,15 @@ impl BacktestEngine {
                     );
                     hwm = None;
                     extremes = None;
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
                     continue;
                 }
             }
@@ -266,6 +279,7 @@ impl BacktestEngine {
                         candle,
                         &order.signal,
                         fill_price,
+                        order.order_type.limit_price(),
                         &sizing,
                     );
                     if executed {
@@ -307,6 +321,18 @@ impl BacktestEngine {
                 }
             }
 
+            // The position is now the one held through this bar's close, before
+            // any signal below queues a fill at the next open.
+            if let Some(ex_bar) = candles.get(i + 1) {
+                credit_dividends(
+                    &mut position,
+                    ex_bar,
+                    dividends,
+                    &mut div_idx,
+                    self.config.reinvest_dividends,
+                );
+            }
+
             // Skip strategy signals during warmup period
             if i < warmup.saturating_sub(1) {
                 continue;
@@ -319,6 +345,7 @@ impl BacktestEngine {
                 position: position.as_ref(),
                 equity,
                 indicators: &indicators,
+                slots: &slots,
                 extremes: position.as_ref().and(extremes.as_ref()),
                 indicator_index: None,
             };
@@ -330,6 +357,7 @@ impl BacktestEngine {
                 continue;
             }
             let signal = outcome?;
+            signal.check_order_side()?;
 
             // Check signal strength threshold
             if signal.strength.value() < self.config.min_signal_strength {
@@ -389,10 +417,12 @@ impl BacktestEngine {
                     position: None,
                     equity,
                     indicators: &indicators,
+                    slots: &slots,
                     extremes: None,
                     indicator_index: None,
                 };
                 let follow = strategy.on_candle(&ctx2)?;
+                follow.check_order_side()?;
                 if !follow.is_hold() && follow.strength.value() >= self.config.min_signal_strength {
                     let follow_executed = self.dispatch_entry_signal(
                         &follow,
@@ -624,30 +654,6 @@ impl BacktestEngine {
         }
     }
 
-    /// Credit any dividends whose ex-date falls on or before the current candle.
-    ///
-    /// Advances `div_idx` forward so each dividend is credited exactly once.
-    fn credit_dividends(
-        &self,
-        position: &mut Option<Position>,
-        candle: &Candle,
-        dividends: &[Dividend],
-        div_idx: &mut usize,
-    ) {
-        while *div_idx < dividends.len() && dividends[*div_idx].timestamp <= candle.timestamp {
-            if let Some(pos) = position.as_mut() {
-                let per_share = dividends[*div_idx].amount;
-                let income = if pos.is_long() {
-                    per_share * pos.quantity
-                } else {
-                    -(per_share * pos.quantity)
-                };
-                pos.credit_dividend(income, candle.close, self.config.reinvest_dividends);
-            }
-            *div_idx += 1;
-        }
-    }
-
     /// Dispatch a signal's order type: `Market` (and non-Long/Short directions)
     /// execute against the next bar's open; a Long/Short signal carrying a
     /// limit/stop order type is queued as a [`PendingOrder`] instead.
@@ -710,6 +716,36 @@ impl BacktestEngine {
                 }
             }
         }
+    }
+}
+
+/// Credit the dividends going ex on `ex_bar` to `position`, the position held
+/// through the close of the bar before it.
+///
+/// A position opened at `ex_bar`'s open or later is not entitled, and one
+/// closed at that open still is. Reinvested income buys at `ex_bar`'s open.
+#[inline]
+pub(crate) fn credit_dividends(
+    position: &mut Option<Position>,
+    ex_bar: &Candle,
+    dividends: &[Dividend],
+    div_idx: &mut usize,
+    reinvest: bool,
+) {
+    while let Some(dividend) = dividends
+        .get(*div_idx)
+        .filter(|d| d.timestamp <= ex_bar.timestamp)
+    {
+        if let Some(pos) = position.as_mut() {
+            let per_share = dividend.amount;
+            let income = if pos.is_long() {
+                per_share * pos.quantity
+            } else {
+                -(per_share * pos.quantity)
+            };
+            pos.credit_dividend(income, ex_bar.open, reinvest);
+        }
+        *div_idx += 1;
     }
 }
 
