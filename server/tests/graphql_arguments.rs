@@ -54,6 +54,7 @@ async fn cache_keyed_arguments_are_bounded() {
         format!(r#"{{ treasuryAuctions(securityTerm: "{long}") {{ __typename }} }}"#),
         r#"{ search(query: "apple", quotes: 101) { __typename } }"#.to_string(),
         r#"{ lookup(query: "apple", count: 101) { __typename } }"#.to_string(),
+        r#"{ cryptoCoins(count: 251) { __typename } }"#.to_string(),
         r#"{ cryptoNews(limit: 251) { __typename } }"#.to_string(),
         r#"{ treasuryAuctions(count: 1001) { __typename } }"#.to_string(),
     ] {

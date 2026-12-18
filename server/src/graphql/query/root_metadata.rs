@@ -38,7 +38,12 @@ impl RootMetadataQuery {
         ctx: &Context<'_>,
         #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
         vs_currency: String,
-        #[graphql(default = 50, desc = "Coins to fetch by market cap, 1 to 250")] count: u32,
+        #[graphql(
+            default = 50,
+            desc = "Coins to fetch by market cap, 1 to 250",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        count: u32,
         #[graphql(
             desc = "Max coins per page; omitted = every fetched coin (up to `count`) in one page"
         )]

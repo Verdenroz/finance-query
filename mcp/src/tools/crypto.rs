@@ -103,12 +103,15 @@ mod tests {
             feed_hub: FeedHub::new(),
             providers: Arc::new(providers),
         });
-        for count in [0, 251] {
+        for (count, message) in [
+            (0, "must be between 1 and 250"),
+            (251, "must be at most 250"),
+        ] {
             let err = get_crypto_coins(&schema, Some(count), None, None, None, None)
                 .await
                 .unwrap_err();
             assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS, "{count}");
-            assert!(err.message.contains("must be between 1 and 250"), "{err:?}");
+            assert!(err.message.contains(message), "{count}: {err:?}");
         }
     }
 

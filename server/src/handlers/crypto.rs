@@ -228,7 +228,11 @@ mod tests {
     #[tokio::test]
     async fn a_coin_count_outside_1_to_250_is_a_400() {
         let schema = schema().await;
-        for count in [0, 251, 500] {
+        for (count, message) in [
+            (0, "must be between 1 and 250"),
+            (251, "must be at most 250"),
+            (500, "must be at most 250"),
+        ] {
             let params: CryptoCoinsQuery =
                 serde_json::from_value(serde_json::json!({ "count": count })).unwrap();
             let response = get_crypto_coins(Extension(schema.clone()), Query(params))
@@ -241,10 +245,8 @@ mod tests {
             let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
             assert_eq!(json["status"], 400);
             assert!(
-                json["error"]
-                    .as_str()
-                    .is_some_and(|m| m.contains("must be between 1 and 250")),
-                "{json}"
+                json["error"].as_str().is_some_and(|m| m.contains(message)),
+                "{count}: {json}"
             );
         }
     }
@@ -266,5 +268,15 @@ mod tests {
             Some(&async_graphql::Value::from("BAD_REQUEST"))
         );
         assert_eq!(ext.get("status"), Some(&async_graphql::Value::from(400)));
+    }
+
+    #[tokio::test]
+    async fn graphql_rejects_a_coin_count_above_250_before_the_resolver() {
+        let response = schema()
+            .await
+            .execute("{ cryptoCoins(count: 251) { nodes { id } } }")
+            .await;
+        let error = &response.errors[0];
+        assert!(error.message.contains("must be at most 250"), "{error:?}");
     }
 }
