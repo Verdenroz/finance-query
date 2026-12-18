@@ -107,18 +107,6 @@ impl BacktestEngine {
                 &mut equity_curve,
             );
 
-            if equity <= 0.0 {
-                self.liquidate_ruined(&mut position, &mut cash, &mut trades, &mut signals, candle);
-                Self::resync_equity_point(
-                    &mut equity_curve,
-                    &mut peak_equity,
-                    peak_before_bar,
-                    cash,
-                );
-                ruined_at = Some(candle.timestamp);
-                break;
-            }
-
             if track_extremes {
                 // Pending orders fill after this has run for their bar, so the
                 // bar a limit/stop entry opened on would never be folded in.
@@ -144,6 +132,7 @@ impl BacktestEngine {
             // Check stop-loss / take-profit / trailing-stop on existing position.
             // The signal carries the intrabar fill price (stop/TP level with gap guard),
             // so we execute on the current bar at that price with no next-bar deferral needed.
+            let mut exited = false;
             if let Some(ref pos) = position
                 && let Some(exit_signal) = check_sl_tp(pos, candle, hwm, &self.config)
             {
@@ -168,31 +157,13 @@ impl BacktestEngine {
                     tags: exit_signal.tags.clone(),
                 });
 
-                if executed {
-                    Self::resync_equity_point(
-                        &mut equity_curve,
-                        &mut peak_equity,
-                        peak_before_bar,
-                        cash,
-                    );
-                    hwm = None; // Reset HWM when position is closed
-                    extremes = None;
-                    if let Some(ex_bar) = candles.get(i + 1) {
-                        credit_dividends(
-                            &mut position,
-                            ex_bar,
-                            dividends,
-                            &mut div_idx,
-                            self.config.reinvest_dividends,
-                        );
-                    }
-                    continue; // Skip strategy signal this bar
-                }
+                exited = executed;
             }
 
             // After the stops: a stop fills intrabar and the maintenance check
             // reads the close, so a bar that trips both filled the stop first.
             if margin_enabled
+                && !exited
                 && let Some(margin_signal) = self.check_margin_call(position.as_ref(), cash, candle)
             {
                 let fill_price = margin_signal.price;
@@ -216,26 +187,44 @@ impl BacktestEngine {
                     tags: margin_signal.tags.clone(),
                 });
 
-                if executed {
-                    Self::resync_equity_point(
-                        &mut equity_curve,
-                        &mut peak_equity,
-                        peak_before_bar,
-                        cash,
+                exited = executed;
+            }
+
+            if exited {
+                Self::resync_equity_point(
+                    &mut equity_curve,
+                    &mut peak_equity,
+                    peak_before_bar,
+                    cash,
+                );
+                equity = cash;
+                hwm = None;
+                extremes = None;
+            }
+
+            if equity <= 0.0 {
+                self.liquidate_ruined(&mut position, &mut cash, &mut trades, &mut signals, candle);
+                Self::resync_equity_point(
+                    &mut equity_curve,
+                    &mut peak_equity,
+                    peak_before_bar,
+                    cash,
+                );
+                ruined_at = Some(candle.timestamp);
+                break;
+            }
+
+            if exited {
+                if let Some(ex_bar) = candles.get(i + 1) {
+                    credit_dividends(
+                        &mut position,
+                        ex_bar,
+                        dividends,
+                        &mut div_idx,
+                        self.config.reinvest_dividends,
                     );
-                    hwm = None;
-                    extremes = None;
-                    if let Some(ex_bar) = candles.get(i + 1) {
-                        credit_dividends(
-                            &mut position,
-                            ex_bar,
-                            dividends,
-                            &mut div_idx,
-                            self.config.reinvest_dividends,
-                        );
-                    }
-                    continue;
                 }
+                continue; // Skip strategy signal this bar
             }
 
             // Runs after check_sl_tp so the trail level it just used excludes

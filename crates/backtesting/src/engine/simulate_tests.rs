@@ -843,3 +843,33 @@ fn a_run_stops_when_equity_reaches_zero() {
             .any(|d| d.contains("Equity reached zero"))
     );
 }
+
+#[test]
+fn a_gapped_stop_fills_before_the_ruin_check() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(2, 100.0, 260.0, 100.0, 250.0),
+        make_candle_ohlc(3, 250.0, 250.0, 250.0, 250.0),
+    ];
+    let config = BacktestConfig {
+        allow_short: true,
+        stop_loss_rate: Some(0.10),
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Short 100 shares at 100; the stop at 110 fills before the 250 close.
+    assert!((result.trades[0].exit_price - 110.0).abs() < 1e-9);
+    assert_eq!(result.trades[0].exit_timestamp, 2);
+    assert!((result.final_equity - 9_000.0).abs() < 1e-9);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .all(|d| !d.contains("Equity reached zero"))
+    );
+}
