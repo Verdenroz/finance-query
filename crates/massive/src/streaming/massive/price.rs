@@ -129,11 +129,17 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
+                // Only the stocks cluster documents an omitted side as no bid or offer.
+                let omitted_is_empty = self.class == AssetClass::Stocks;
                 let snapshot = self.entry(quote.symbol()?)?;
+                let side = |price: Option<f64>, size, last| match price {
+                    None if omitted_is_empty => (None, None),
+                    price => quote_side(price, size, last),
+                };
                 (snapshot.bid, snapshot.bid_size) =
-                    quote_side(quote.bp, quote.bs, (snapshot.bid, snapshot.bid_size));
+                    side(quote.bp, quote.bs, (snapshot.bid, snapshot.bid_size));
                 (snapshot.ask, snapshot.ask_size) =
-                    quote_side(quote.ap, quote.ask_size, (snapshot.ask, snapshot.ask_size));
+                    side(quote.ap, quote.ask_size, (snapshot.ask, snapshot.ask_size));
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -444,6 +450,36 @@ mod tests {
         assert_eq!(snapshot.open_price, None);
         assert_eq!(snapshot.change, None);
         assert_eq!(snapshot.change_percent, None);
+    }
+
+    #[test]
+    fn an_omitted_stock_quote_side_is_cleared() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"Q","sym":"MSFT","bx":4,"bp":114.125,"bs":100,"ax":7,"ap":114.128,"as":160,"t":1},
+                        {"ev":"Q","sym":"MSFT","bx":4,"bp":114.12,"bs":90,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, Some(114.12));
+        assert_eq!(snapshot.ask, None);
+        assert_eq!(snapshot.ask_size, None);
+    }
+
+    #[test]
+    fn an_omitted_crypto_quote_side_keeps_its_value() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XQ","pair":"BTC-USD","bp":65000.0,"bs":1.5,"ap":65001.0,"as":2.0,"t":1},
+                        {"ev":"XQ","pair":"BTC-USD","bp":64999.0,"bs":1.0,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, Some(64999.0));
+        assert_eq!(snapshot.ask, Some(65001.0));
+        assert_eq!(snapshot.ask_size, Some(2.0));
     }
 
     #[test]
