@@ -41,40 +41,6 @@ pub struct MarketSummaryQuote {
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub regular_market_time: Option<FormattedValue<i64>>,
-    /// Spark chart data (if available)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub spark: Option<SparkData>,
-}
-
-/// Spark chart mini-data for market summary
-#[derive(Debug, Clone, Serialize, Deserialize, Init)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "dataframe",
-    derive(crate::ToDataFrame),
-    dataframe(crate = "crate", columnar)
-)]
-#[non_exhaustive]
-pub struct SparkData {
-    /// Close prices
-    #[serde(default)]
-    pub close: Option<Vec<Option<f64>>>,
-    /// Timestamps
-    #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
-    pub timestamp: Option<Vec<i64>>,
-    /// Symbol
-    #[serde(default)]
-    pub symbol: Option<String>,
-    /// Previous close
-    #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(skip))]
-    pub previous_close: Option<f64>,
-    /// Chart previous close
-    #[serde(default)]
-    #[cfg_attr(feature = "dataframe", dataframe(skip))]
-    pub chart_previous_close: Option<f64>,
 }
 
 /// Raw response from market summary endpoint

@@ -284,7 +284,6 @@ pub use models::{
         FactsByTaxonomy,
     },
     market::hours::MarketTime,
-    market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract, OptionsQuote},
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},

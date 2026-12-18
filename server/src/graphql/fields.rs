@@ -493,7 +493,6 @@ pub const GQL_MARKET_SUMMARY_VALID_FIELDS: &[&str] = &[
     "regularMarketChangePercent",
     "regularMarketPreviousClose",
     "regularMarketTime",
-    "spark",
 ];
 
 /// Valid fields for `GqlFearAndGreed`.

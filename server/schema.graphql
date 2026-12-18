@@ -2284,7 +2284,6 @@ type GqlMarketSummaryQuote {
 	regularMarketChangePercent: JSON
 	regularMarketPreviousClose: JSON
 	regularMarketTime: JSON
-	spark: JSON
 }
 
 """
