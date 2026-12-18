@@ -228,6 +228,11 @@ async fn a_benchmark_chart_comes_from_the_same_provider_set() {
         .expect("runs");
 
     assert!(result.benchmark.is_some());
+    assert!(
+        result.diagnostics.iter().all(|d| !d.contains("dividend")),
+        "{:?}",
+        result.diagnostics
+    );
 }
 
 #[tokio::test]

@@ -316,9 +316,16 @@ impl std::error::Error for BenchmarkChartError {
 }
 
 #[cfg(feature = "backtesting")]
+/// Dividends to credit and the fetch error to report. No provider serving
+/// dividends means the symbol has none to credit, which is not a failure.
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
         Ok(dividends) => (dividends, None),
+        Err(
+            FinanceError::NotSupported { .. }
+            | FinanceError::NoProviderSupports { .. }
+            | FinanceError::NoProviderAvailable { .. },
+        ) => (Vec::new(), None),
         Err(error) => (Vec::new(), Some(error)),
     }
 }
