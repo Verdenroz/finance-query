@@ -272,16 +272,27 @@ impl ContractMerger {
             trade,
         } = self.entry(&update.symbol)?;
         if quote.yields_to(quote_ms) {
+            let last = snapshot.last_quote.as_ref();
             *quote = Origin::Snapshot;
-            contract.bid = update.bid.or(contract.bid);
-            contract.bid_size = update.bid_size.or(contract.bid_size);
-            contract.ask = update.ask.or(contract.ask);
-            contract.ask_size = update.ask_size.or(contract.ask_size);
+            (contract.bid, contract.bid_size) = quote_side(
+                last.and_then(|q| q.bid),
+                last.and_then(|q| q.bid_size),
+                (contract.bid, contract.bid_size),
+            );
+            (contract.ask, contract.ask_size) = quote_side(
+                last.and_then(|q| q.ask),
+                last.and_then(|q| q.ask_size),
+                (contract.ask, contract.ask_size),
+            );
         }
         if trade.yields_to(trade_ms) {
+            let last = snapshot.last_trade.as_ref();
             *trade = Origin::Snapshot;
-            contract.last_price = update.last_price.or(contract.last_price);
-            contract.last_size = update.last_size.or(contract.last_size);
+            (contract.last_price, contract.last_size) = quote_side(
+                last.and_then(|t| t.price),
+                last.and_then(|t| t.size),
+                (contract.last_price, contract.last_size),
+            );
         }
         contract.strike = update.strike.or(contract.strike);
         contract.volume = update.volume.or(contract.volume);
@@ -399,6 +410,21 @@ pub(crate) fn snapshot_to_update(
 
     let quote = snapshot.last_quote.as_ref();
     let trade = snapshot.last_trade.as_ref();
+    let (bid, bid_size) = quote_side(
+        quote.and_then(|q| q.bid),
+        quote.and_then(|q| q.bid_size),
+        (None, None),
+    );
+    let (ask, ask_size) = quote_side(
+        quote.and_then(|q| q.ask),
+        quote.and_then(|q| q.ask_size),
+        (None, None),
+    );
+    let (last_price, last_size) = quote_side(
+        trade.and_then(|t| t.price),
+        trade.and_then(|t| t.size),
+        (None, None),
+    );
     let greeks = snapshot.greeks.as_ref().map(|g| {
         init!(Greeks {
             delta: g.delta,
@@ -414,12 +440,12 @@ pub(crate) fn snapshot_to_update(
         expiration: Some(parts.expiration),
         strike: details.strike_price.or(Some(parts.strike)),
         option_type: Some(parts.option_type),
-        bid: quote.and_then(|q| q.bid),
-        bid_size: quote.and_then(|q| q.bid_size),
-        ask: quote.and_then(|q| q.ask),
-        ask_size: quote.and_then(|q| q.ask_size),
-        last_price: trade.and_then(|t| t.price),
-        last_size: trade.and_then(|t| t.size),
+        bid,
+        bid_size,
+        ask,
+        ask_size,
+        last_price,
+        last_size,
         volume: snapshot.day.as_ref().and_then(|d| d.volume),
         open_interest: snapshot.open_interest.map(|oi| oi as f64),
         implied_volatility: snapshot.implied_volatility,
@@ -599,6 +625,43 @@ mod tests {
         }))
         .expect("fixture should deserialize");
         assert!(snapshot_to_update(&dto).unwrap().greeks.is_none());
+    }
+
+    fn no_bid(nanos: i64) -> Vec<OptionsSnapshotDTO> {
+        serde_json::from_value(serde_json::json!([{
+            "details": {"ticker": "O:AAPL250117C00150000"},
+            "last_quote": {"bid": 0, "bid_size": 0, "ask": 3.4, "ask_size": 12, "last_updated": nanos},
+            "last_trade": {"price": 0, "size": 0, "sip_timestamp": nanos}
+        }]))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_zero_snapshot_price_has_no_value() {
+        let update = snapshot_to_update(&no_bid(1_000_000_000)[0]).expect("snapshot dropped");
+        assert_eq!(update.bid, None);
+        assert_eq!(update.bid_size, None);
+        assert_eq!(update.ask, Some(3.4));
+        assert_eq!(update.last_price, None);
+        assert_eq!(update.last_size, None);
+    }
+
+    #[test]
+    fn a_newer_zero_snapshot_price_clears_the_live_side() {
+        let merger = SharedMerger::default();
+        let mut handler = Arc::clone(&merger);
+        handler.on_event(event(
+            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"bs":10,"ap":3.4,"as":12,"t":1000}]"#,
+        ));
+        handler.on_event(event(
+            r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":3.3,"s":5,"t":1000}]"#,
+        ));
+        let subscribed = ["O:AAPL250117C00150000".to_string()];
+        let update = refresh_updates(&merger, &subscribed, &no_bid(2_000_000_000)).remove(0);
+        assert_eq!(update.bid, None);
+        assert_eq!(update.bid_size, None);
+        assert_eq!(update.last_price, None);
+        assert_eq!(update.last_size, None);
     }
 
     #[test]

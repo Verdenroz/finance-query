@@ -202,8 +202,9 @@ pub(crate) fn wire_price(price: Option<f64>) -> Option<f64> {
     price.filter(|p| *p != 0.0 && p.is_finite())
 }
 
-/// Merge one quote side into the last `(price, size)`: a price that carries no
-/// value clears the side, and an omitted one keeps it.
+/// Merge a wire `(price, size)` pair, a quote side or a snapshot's last trade,
+/// into the last one: a price that carries no value clears both, and an omitted
+/// one keeps them.
 pub(crate) fn quote_side(
     price: Option<f64>,
     size: Option<f64>,
