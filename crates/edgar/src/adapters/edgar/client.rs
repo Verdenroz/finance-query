@@ -38,6 +38,34 @@ pub(super) struct CompanyTickerEntry {
     pub title: String,
 }
 
+/// A row of the ticker file, kept only when it has every field.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TickerRow {
+    Entry(CompanyTickerEntry),
+    Unreadable(serde::de::IgnoredAny),
+}
+
+/// Read SEC's ticker file, dropping rows with a missing or null field.
+fn read_ticker_rows(body: &[u8]) -> Result<Vec<CompanyTickerEntry>> {
+    let rows: HashMap<String, TickerRow> = serde_json::from_slice(body)?;
+    let total = rows.len();
+    let entries: Vec<CompanyTickerEntry> = rows
+        .into_values()
+        .filter_map(|row| match row {
+            TickerRow::Entry(entry) => Some(entry),
+            TickerRow::Unreadable(_) => None,
+        })
+        .collect();
+    if entries.is_empty() && total > 0 {
+        return Err(FinanceError::response_structure(
+            "company_tickers",
+            "no row has a CIK, ticker and title",
+        ));
+    }
+    Ok(entries)
+}
+
 /// SEC's ticker-exchange file: `{"fields": [...], "data": [[cik, name, ticker, exchange], ...]}`.
 #[derive(Debug, Deserialize)]
 struct CompanyTickersExchangeResponse {
@@ -258,10 +286,11 @@ impl EdgarClient {
     }
 
     async fn fetch_cik_map(&self) -> Result<CikMap> {
-        let entries: HashMap<String, CompanyTickerEntry> =
-            self.get(urls::COMPANY_TICKERS).await?.json().await?;
+        let body = self.get(urls::COMPANY_TICKERS).await?.bytes().await?;
         let map = CikMap::new(
-            entries.into_values().map(|e| (e.ticker, e.cik)),
+            read_ticker_rows(&body)?
+                .into_iter()
+                .map(|e| (e.ticker, e.cik)),
             SystemTime::now(),
         );
         info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
@@ -278,9 +307,8 @@ impl EdgarClient {
     /// fetched fresh here since this is a rare bulk-listing call rather than
     /// the per-symbol hot path.
     pub async fn company_tickers(&self) -> Result<Vec<CompanyTickerEntry>> {
-        let response = self.get(urls::COMPANY_TICKERS).await?;
-        let json: HashMap<String, CompanyTickerEntry> = response.json().await?;
-        Ok(json.into_values().collect())
+        let body = self.get(urls::COMPANY_TICKERS).await?.bytes().await?;
+        read_ticker_rows(&body)
     }
 
     /// Fetch SEC's ticker-to-listing-exchange reference list.
@@ -465,6 +493,25 @@ mod tests {
         // (reqwest doesn't expose the User-Agent after construction,
         // so we verify indirectly via successful build)
         drop(client);
+    }
+
+    #[test]
+    fn a_ticker_row_with_a_null_field_is_dropped() {
+        let rows = read_ticker_rows(
+            br#"{"0":{"cik_str":320193,"ticker":"AAPL","title":"Apple Inc."},
+                 "1":{"cik_str":1,"ticker":null,"title":"Nameless"},
+                 "2":{"cik_str":2,"ticker":"T"}}"#,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].ticker, "AAPL");
+    }
+
+    #[test]
+    fn a_ticker_file_with_no_readable_row_is_an_error() {
+        for body in [&br#"{"0":{"ticker":null}}"#[..], b"[]", b"<html>"] {
+            assert!(read_ticker_rows(body).is_err());
+        }
     }
 
     #[test]
