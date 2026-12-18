@@ -19,5 +19,7 @@ pub use core::{
 pub use symbol_error::SymbolError;
 pub use symbol_map::SymbolMap;
 
+#[cfg(feature = "backtesting")]
+pub use core::BatchBacktestResponse;
 #[cfg(feature = "indicators")]
 pub use core::BatchIndicatorsResponse;

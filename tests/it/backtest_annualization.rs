@@ -126,15 +126,16 @@ async fn an_hourly_portfolio_backtest_without_config_annualizes_on_hourly_bars()
         .await
         .expect("builds");
 
-    let result = tickers
+    let response = tickers
         .backtest(Interval::OneHour, TimeRange::OneMonth, None, |_| {
             SmaCrossover::new(3, 8)
         })
         .await
         .expect("runs");
 
-    assert!(!result.symbols.is_empty());
-    for symbol in result.symbols.values() {
+    assert!(response.errors.is_empty());
+    assert!(!response.result.symbols.is_empty());
+    for symbol in response.result.symbols.values() {
         assert_eq!(
             symbol.config.bars_per_year,
             Interval::OneHour.bars_per_year()

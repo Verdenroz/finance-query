@@ -91,41 +91,49 @@ impl SearchOptions {
     }
 
     /// Returns the configured `quotes_count`.
+    #[doc(hidden)]
     pub fn get_quotes_count(&self) -> u32 {
         self.quotes_count
     }
 
     /// Returns the configured `news_count`.
+    #[doc(hidden)]
     pub fn get_news_count(&self) -> u32 {
         self.news_count
     }
 
     /// Returns the configured `enable_fuzzy_query`.
+    #[doc(hidden)]
     pub fn get_enable_fuzzy_query(&self) -> bool {
         self.enable_fuzzy_query
     }
 
     /// Returns the configured `enable_logo_url`.
+    #[doc(hidden)]
     pub fn get_enable_logo_url(&self) -> bool {
         self.enable_logo_url
     }
 
     /// Returns the configured `enable_research_reports`.
+    #[doc(hidden)]
     pub fn get_enable_research_reports(&self) -> bool {
         self.enable_research_reports
     }
 
     /// Returns the configured `enable_cultural_assets`.
+    #[doc(hidden)]
     pub fn get_enable_cultural_assets(&self) -> bool {
         self.enable_cultural_assets
     }
 
     /// Returns the configured `recommend_count`.
+    #[doc(hidden)]
     pub fn get_recommend_count(&self) -> u32 {
         self.recommend_count
     }
 
     /// Returns the configured `region`.
+    #[doc(hidden)]
     pub fn get_region(&self) -> Option<Region> {
         self.region
     }

@@ -237,6 +237,10 @@ pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
 
 /// Get earnings transcript for a symbol
 ///
+/// Yahoo only: this call is not routed through a provider set, so it ignores
+/// configured routes and fallbacks. For a routed fetch use
+/// [`Ticker::earnings_transcript`](crate::Ticker::earnings_transcript).
+///
 /// Fetches the earnings call transcript, handling all the complexity internally:
 /// 1. Gets the company ID (quartrId) from the quote_type endpoint
 /// 2. Scrapes available earnings calls
@@ -280,6 +284,9 @@ pub async fn yahoo_transcript(
 }
 
 /// Get all earnings transcripts for a symbol
+///
+/// Yahoo only: this call is not routed through a provider set, so it ignores
+/// configured routes and fallbacks.
 ///
 /// Fetches transcripts for all available earnings calls.
 ///

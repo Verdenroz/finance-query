@@ -4,7 +4,7 @@ use super::{
     ChartProvider, CorporateProvider, Fetch, OptionsProvider, Provider, ProviderAdapter,
     ProviderCore, ProviderSet, QuoteProvider, Routes,
 };
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::chart::events::ChartEvents;
 use crate::models::chart::{Chart, ChartMeta};
@@ -24,6 +24,8 @@ pub struct CountingProvider {
     failing_quote: Option<&'static str>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
+    failing_chart: Option<&'static str>,
+    failing_batch: Option<fn() -> FinanceError>,
 }
 
 impl CountingProvider {
@@ -65,6 +67,27 @@ impl CountingProvider {
         })
     }
 
+    /// A provider whose chart fetch fails for `symbol` alone.
+    pub fn failing_chart(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_chart: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose batch quote call is outside the plan while single quotes work.
+    pub fn batch_not_entitled() -> Arc<Self> {
+        Self::failing_batch(|| FinanceError::not_entitled("batch quotes need a paid plan"))
+    }
+
+    /// A provider whose batch quote call fails with `error()` while single quotes work.
+    pub fn failing_batch(error: fn() -> FinanceError) -> Arc<Self> {
+        Arc::new(Self {
+            failing_batch: Some(error),
+            ..Self::bare()
+        })
+    }
+
     fn build(failing_events: Option<&'static str>) -> Arc<Self> {
         Arc::new(Self {
             failing_events,
@@ -83,6 +106,8 @@ impl CountingProvider {
             failing_quote: None,
             option_expiration: None,
             slow_chart: None,
+            failing_chart: None,
+            failing_batch: None,
         }
     }
 
@@ -125,6 +150,13 @@ impl QuoteProvider for CountingProvider {
         }
         Ok(QuoteSummaryResponse::default())
     }
+
+    async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        if let Some(error) = self.failing_batch {
+            return Err(error());
+        }
+        Err(self.not_supported(super::Operation::QuotesBatch))
+    }
 }
 
 #[async_trait::async_trait]
@@ -140,10 +172,30 @@ impl ChartProvider for CountingProvider {
         if self.slow_chart == Some(symbol) {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
+        if self.failing_chart == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "chart upstream failed",
+            ));
+        }
         Ok(init!(Chart {
             symbol: symbol.to_string(),
             meta: ChartMeta::default(),
-            candles: Vec::new(),
+            candles: (0..5)
+                .map(|day| {
+                    let close = 100.0 + day as f64;
+                    crate::models::chart::Candle::__new(
+                        1_700_000_000 + day * 86_400,
+                        close,
+                        close,
+                        close,
+                        close,
+                        1_000.0,
+                        None,
+                        Some(Provider::Yahoo),
+                    )
+                })
+                .collect(),
             interval: None,
             range: None,
             provider_id: Some(Provider::Yahoo),
@@ -202,6 +254,46 @@ impl ProviderAdapter for CountingProvider {
     fn as_options(&self) -> Option<&dyn OptionsProvider> {
         Some(self)
     }
+}
+
+/// An Alpha Vantage stand-in whose quote calls are all rate-limited.
+#[cfg(feature = "alphavantage")]
+pub struct RateLimitedQuotes;
+
+#[cfg(feature = "alphavantage")]
+impl ProviderCore for RateLimitedQuotes {
+    fn id(&self) -> Provider {
+        Provider::AlphaVantage
+    }
+}
+
+#[cfg(feature = "alphavantage")]
+#[async_trait::async_trait]
+impl QuoteProvider for RateLimitedQuotes {
+    async fn fetch_quote(&self, _: &str) -> Result<QuoteSummaryResponse> {
+        Err(FinanceError::rate_limited(None))
+    }
+
+    async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        Err(FinanceError::rate_limited(None))
+    }
+}
+
+#[cfg(feature = "alphavantage")]
+#[async_trait::async_trait]
+impl ProviderAdapter for RateLimitedQuotes {
+    fn as_quote(&self) -> Option<&dyn QuoteProvider> {
+        Some(self)
+    }
+}
+
+/// `providers` in order on the `QUOTE` route.
+pub fn quote_route(providers: Vec<Arc<dyn ProviderAdapter>>) -> Arc<ProviderSet> {
+    let ids: Vec<Provider> = providers.iter().map(|p| p.id()).collect();
+    Arc::new(ProviderSet::new(
+        providers,
+        Routes::new(Fetch::Sequential).route(super::Capability::QUOTE, ids),
+    ))
 }
 
 pub fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
