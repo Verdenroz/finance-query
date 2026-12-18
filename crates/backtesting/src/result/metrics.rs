@@ -174,7 +174,8 @@ pub struct PerformanceMetrics {
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
 
-    /// Longest idle period between trades in seconds (0 if fewer than 2 trades)
+    /// Longest period with no trade open, in seconds (0 if fewer than 2
+    /// trades). Overlapping trades, across symbols in a portfolio, count as held.
     pub max_idle_secs: i64,
 
     /// Total dividend income received across all trades

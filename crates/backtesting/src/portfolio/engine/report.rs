@@ -220,4 +220,19 @@ mod tests {
         assert_eq!((m.max_consecutive_wins, m.max_consecutive_losses), (2, 1));
         assert_eq!(m.max_idle_secs, 5);
     }
+
+    #[test]
+    fn a_position_open_in_another_symbol_is_not_idle() {
+        let a = result_with("A", vec![make_trade_timed(10.0, 0.01, 0, 10)]);
+        let b = result_with("B", vec![make_trade_timed(10.0, 0.01, 50, 60)]);
+        let c = result_with("C", vec![make_trade_timed(10.0, 0.01, 5, 100)]);
+        let trades = chronological_trades(&[&a, &b, &c]);
+        let equity = [
+            equity_point(0, 10_000.0, 0.0),
+            equity_point(100, 10_030.0, 0.0),
+        ];
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 3, 3, 0.0, 252.0);
+
+        assert_eq!(m.max_idle_secs, 0);
+    }
 }

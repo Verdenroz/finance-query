@@ -400,21 +400,35 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
     (total_duration_secs as f64 / backtest_secs as f64).min(1.0)
 }
 
-/// Calculate the longest idle period (seconds) between consecutive trades.
+/// Longest stretch (seconds) with no trade open: each entry, in entry order,
+/// against the latest exit of every trade entered before it, so overlapping
+/// positions count as held.
 ///
 /// Returns 0 if there are fewer than 2 trades.
 pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
     if trades.len() < 2 {
         return 0;
     }
+    if !trades.is_sorted_by_key(|t| t.entry_timestamp) {
+        let mut spans: Vec<(i64, i64)> = trades
+            .iter()
+            .map(|t| (t.entry_timestamp, t.exit_timestamp))
+            .collect();
+        spans.sort_unstable();
+        return max_gap(spans.into_iter());
+    }
+    max_gap(trades.iter().map(|t| (t.entry_timestamp, t.exit_timestamp)))
+}
 
-    // Trades are appended in chronological order; compute gaps between
-    // exit of trade N and entry of trade N+1.
-    trades
-        .windows(2)
-        .map(|w| (w[1].entry_timestamp - w[0].exit_timestamp).max(0))
-        .max()
-        .unwrap_or(0)
+fn max_gap(mut spans: impl Iterator<Item = (i64, i64)>) -> i64 {
+    let Some((_, first_exit)) = spans.next() else {
+        return 0;
+    };
+    spans
+        .fold((0, first_exit), |(idle, held_to), (entry, exit)| {
+            (idle.max(entry - held_to), held_to.max(exit))
+        })
+        .0
 }
 
 /// Infer the effective bars-per-year from the calendar span of an equity slice.
