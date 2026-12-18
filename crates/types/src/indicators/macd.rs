@@ -23,6 +23,9 @@ pub struct MacdResult {
 /// MACD shows the relationship between two moving averages and helps identify trend changes.
 /// Standard parameters are (12, 26, 9).
 ///
+/// Needs `slow + signal` bars. The line starts at index `slow - 1`, and the
+/// signal and histogram at index `slow + signal - 2`.
+///
 /// # Arguments
 ///
 /// * `data` - Price data (typically close prices)

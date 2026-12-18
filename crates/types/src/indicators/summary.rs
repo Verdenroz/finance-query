@@ -442,7 +442,8 @@ pub struct IndicatorsSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub heikin_ashi: Option<Candle>,
-    /// Most recent confirmed ZigZag swing point (5% reversal threshold)
+    /// Most recent ZigZag point (5% reversal threshold): the unconfirmed extreme
+    /// of the swing in progress
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub zigzag_last_pivot: Option<ZigZagPoint>,
@@ -570,7 +571,8 @@ pub struct IchimokuData {
     /// Leading Span B (Senkou Span B)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub leading_span_b: Option<f64>,
-    /// Lagging Span (Chikou Span)
+    /// Lagging Span (Chikou Span): the latest close, which the chart plots
+    /// `lagging` bars back
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lagging_span: Option<f64>,
 }
