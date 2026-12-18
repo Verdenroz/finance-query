@@ -331,6 +331,34 @@ mod tests {
     }
 
     #[test]
+    fn a_short_gain_whose_annual_rate_overflows_ranks_first_by_calmar() {
+        let mut fast = make_result("fast", 0.2, 1.0, 0.05);
+        fast.metrics.annualized_return = None;
+        fast.metrics.calmar_ratio = None;
+        fast.equity_curve = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 7_200,
+                equity: 12_000.0,
+                drawdown: 0.0,
+            },
+        ];
+        let mut losing = make_result("losing", -0.1, 0.5, 0.2);
+        losing.metrics.calmar_ratio = Some(-0.5);
+
+        let report = BacktestComparison::new()
+            .add("losing", losing)
+            .add("fast", fast)
+            .ranked_by(OptimizeMetric::CalmarRatio);
+
+        assert_eq!(report.winner(), Some("fast"));
+    }
+
+    #[test]
     fn empty_comparison() {
         let report = BacktestComparison::new().ranked_by(OptimizeMetric::SharpeRatio);
         assert!(report.is_empty());

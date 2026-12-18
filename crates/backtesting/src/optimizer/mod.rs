@@ -227,7 +227,9 @@ impl ParamRange {
 /// ranks above every finite score when it is unbounded in its favour (a
 /// profit factor with wins and no losses, a Sharpe or Sortino with a positive
 /// mean excess return and no deviation, a Calmar with a positive return and no
-/// drawdown, an Omega with gains and no losing bar) and below every finite
+/// drawdown, or with a positive return whose annualised rate overflows `f64`
+/// over a very short span, an Omega with gains and no losing bar) and below
+/// every finite
 /// score otherwise (no trades, a flat equity curve).
 ///
 /// [`MinDrawdown`]: OptimizeMetric::MinDrawdown
@@ -302,9 +304,10 @@ impl OptimizeMetric {
             OptimizeMetric::SharpeRatio | OptimizeMetric::SortinoRatio => {
                 result.mean_excess_return().is_some_and(|r| r > 0.0)
             }
-            OptimizeMetric::CalmarRatio => {
-                m.max_drawdown == 0.0 && m.annualized_return.is_some_and(|r| r > 0.0)
-            }
+            OptimizeMetric::CalmarRatio => match m.annualized_return {
+                Some(r) => m.max_drawdown == 0.0 && r > 0.0,
+                None => m.total_return > 0.0 && result.years_spanned() > 0.0,
+            },
             OptimizeMetric::ProfitFactor => m.winning_trades > 0,
             OptimizeMetric::OmegaRatio => m.total_return > 0.0,
             _ => false,

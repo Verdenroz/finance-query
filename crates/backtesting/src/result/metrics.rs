@@ -27,7 +27,9 @@ pub struct PerformanceMetrics {
     /// Compounds `total_return` over the calendar time between the first and
     /// last equity points, in 365.25-day years, so it does not depend on
     /// `bars_per_year`. `None` when the curve spans no time or the
-    /// compounded rate overflows `f64`.
+    /// compounded rate overflows `f64`, which a large gain over a very short
+    /// span does (20% over two hours compounds past `f64::MAX`). A loss never
+    /// overflows: it tends to `-1.0`.
     pub annualized_return: Option<f64>,
 
     /// Sharpe ratio (uses the configured `risk_free_rate`).
@@ -113,6 +115,8 @@ pub struct PerformanceMetrics {
     /// Calmar ratio: `annualized_return / max_drawdown`.
     ///
     /// `None` when max drawdown is zero or `annualized_return` is `None`.
+    /// Ranking by Calmar puts a `None` from an overflowing positive
+    /// `annualized_return` above every finite value.
     pub calmar_ratio: Option<f64>,
 
     /// Total commission paid
