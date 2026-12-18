@@ -218,10 +218,11 @@ quotes carry no bid or ask. A stock, index, forex, commodity or crypto quote
 that FMP answers with no rows is `SymbolNotFound`. Raw SEC filings and institutional holdings come
 from EDGAR.
 
-## FMP-only `Ticker` methods
+## FMP analyst and TTM `Ticker` methods
 
-These route through `Capability::FUNDAMENTALS`, so FMP must be first in that
-route for them to resolve; no other wired provider serves them.
+These route through `Capability::FUNDAMENTALS`. FMP is the only provider that
+serves `price_target_summary()`. Yahoo also serves the other four, so put FMP
+first in that route to get FMP's figures.
 
 ```rust,ignore
 let providers = Providers::builder()
@@ -252,7 +253,7 @@ Per-share TTM metrics are served by `ratios_ttm()`, not `key_metrics_ttm()`:
 FMP's stable tier moved them between the two endpoints.
 
 `executive_compensation()` and `employee_count()` route through
-`Capability::CORPORATE` instead. FMP also serves `share_float()`, which the
+`Capability::CORPORATE` instead, which EDGAR also serves. FMP also serves `share_float()`, which the
 default Yahoo route already covers; routing `FUNDAMENTALS` to FMP only changes
 which source answers it.
 
