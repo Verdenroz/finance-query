@@ -371,7 +371,7 @@ mod tests {
             for sym in subs {
                 let update = PriceUpdate {
                     symbol: sym,
-                    price: 42.0,
+                    price: Some(42.0),
                     ..Default::default()
                 };
                 let _ = broadcast_tx.send(update);
@@ -402,7 +402,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(update.symbol, "AAPL");
-        assert_eq!(update.price, 42.0);
+        assert_eq!(update.price, Some(42.0));
         stream.close().await;
     }
 

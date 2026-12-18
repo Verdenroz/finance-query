@@ -12,7 +12,7 @@ use crate::graphql::types::scalars::EpochMillis;
 #[serde(rename_all = "camelCase")]
 pub struct GqlPriceUpdate {
     pub symbol: String,
-    pub price: f64,
+    pub price: Option<f64>,
     pub timestamp_ms: Option<EpochMillis>,
     pub currency: Option<String>,
     pub exchange: Option<String>,

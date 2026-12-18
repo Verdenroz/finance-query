@@ -344,7 +344,7 @@ impl From<PricingData> for PriceUpdate {
         let kept_on = |value: i64, kept: bool| (value != 0 || kept).then_some(value as f64);
         init!(PriceUpdate {
             symbol: data.id,
-            price,
+            price: non_zero(price),
             timestamp_ms: (data.time != 0).then_some(data.time),
             currency: non_empty(data.currency),
             exchange: non_empty(data.exchange),
@@ -431,7 +431,7 @@ mod tests {
             ask: f32::INFINITY,
             ..Default::default()
         });
-        assert_eq!(update.price, 189.98_f64);
+        assert_eq!(update.price, Some(189.98_f64));
         assert!(update.bid.is_some_and(f64::is_nan));
         assert_eq!(update.ask, Some(f64::INFINITY));
     }
@@ -503,7 +503,7 @@ mod tests {
     fn price_update_maps_enums_and_fields() {
         let update = PriceUpdate::from(sample());
         assert_eq!(update.symbol, "AAPL");
-        assert_eq!(update.price, 189.5);
+        assert_eq!(update.price, Some(189.5));
         assert_eq!(update.quote_type, QuoteType::Equity);
         assert_eq!(update.market_hours, Some(MarketHoursType::PostMarket));
         assert_eq!(update.option_type, None);
@@ -523,6 +523,7 @@ mod tests {
         assert_eq!(update.from_currency, None);
         assert_eq!(update.last_market, None);
         for value in [
+            update.price,
             update.day_volume,
             update.day_high,
             update.day_low,
