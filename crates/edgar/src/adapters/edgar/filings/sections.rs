@@ -7,9 +7,12 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::{accession_parts, build_client};
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::models::filings::{FilingSection, FilingSectionForm, RiskFactor};
+use finance_query_base::models::filings::{
+    EdgarFilingIndex, FilingSection, FilingSectionForm, RiskFactor,
+};
 
 /// Block-level tags become line breaks; inline tags are stripped without breaks
 /// to keep words split across them adjacent.
@@ -151,8 +154,27 @@ fn primary_document_name(
         .map(|i| i.name.clone())
 }
 
-/// Fetch one filing's sections, read from `symbol`'s folder when given and
-/// from the accession's filer folder otherwise or when `symbol`'s has no such filing.
+/// The filing's index under `symbol`'s folder, or `None` when the symbol is
+/// unknown to EDGAR or its folder has no such filing.
+async fn index_under_symbol(
+    client: &EdgarClient,
+    symbol: &str,
+    accession_number: &str,
+) -> Result<Option<(String, EdgarFilingIndex)>> {
+    let cik = match client.resolve_cik(symbol).await {
+        Ok(cik) => cik,
+        Err(FinanceError::SymbolNotFound { .. }) => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    match client.filing_index_under(cik, accession_number).await {
+        Ok(index) => Ok(Some((cik.to_string(), index))),
+        Err(FinanceError::SymbolNotFound { .. }) => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// Fetch one filing's sections from the accession's filer folder, or from
+/// `symbol`'s folder when the filer folder has no such filing.
 pub async fn fetch_filing_sections_response(
     symbol: Option<&str>,
     accession_number: &str,
@@ -160,18 +182,16 @@ pub async fn fetch_filing_sections_response(
 ) -> Result<Vec<FilingSection>> {
     let client = build_client()?;
     let (filer, accession_no_dashes) = accession_parts(accession_number)?;
-    let (cik, index) = match symbol {
-        Some(symbol) => {
-            let cik = client.resolve_cik(symbol).await?;
-            match client.filing_index_under(cik, accession_number).await {
-                Ok(index) => (cik.to_string(), index),
-                Err(FinanceError::SymbolNotFound { .. }) => {
-                    (filer, client.filing_index(accession_number).await?)
-                }
-                Err(err) => return Err(err),
-            }
+    let (cik, index) = match client.filing_index(accession_number).await {
+        Ok(index) => (filer, index),
+        Err(missing @ FinanceError::SymbolNotFound { .. }) => {
+            let under_symbol = match symbol {
+                Some(symbol) => index_under_symbol(&client, symbol, accession_number).await?,
+                None => None,
+            };
+            under_symbol.ok_or(missing)?
         }
-        None => (filer, client.filing_index(accession_number).await?),
+        Err(err) => return Err(err),
     };
 
     let (form_str, heading) = match form {

@@ -540,3 +540,65 @@ async fn edgar_filing_index_under_reads_the_named_cik() {
         "{agent:?}"
     );
 }
+
+#[tokio::test]
+async fn edgar_filing_sections_need_no_ticker_lookup_for_a_self_filed_accession() {
+    let mut server = Server::new_async().await;
+    let tickers = server
+        .mock("GET", "/files/company_tickers.json")
+        .expect(0)
+        .create_async()
+        .await;
+    let folder = "/Archives/edgar/data/789019/000078901924000001";
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"msft-10k.htm","size":"10"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/msft-10k.htm").as_str())
+        .with_body("<p>Item 1A. Risk Factors</p><p>Competition is intense.</p>")
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let sections = providers
+        .filings("DELISTED")
+        .sections("0000789019-24-000001", FilingSectionForm::TenK)
+        .await
+        .unwrap();
+
+    assert!(!sections.is_empty());
+    tickers.assert_async().await;
+}
+
+#[tokio::test]
+async fn edgar_filing_sections_report_the_accession_folder_when_both_are_missing() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "10-K", &["0001193125-24-000001"]).await;
+    for cik in ["1193125", "320193"] {
+        server
+            .mock(
+                "GET",
+                format!("/Archives/edgar/data/{cik}/000119312524000001/index.json").as_str(),
+            )
+            .with_status(404)
+            .create_async()
+            .await;
+    }
+    let providers = providers(&server).await;
+
+    let result = providers
+        .filings("AAPL")
+        .sections("0001193125-24-000001", FilingSectionForm::TenK)
+        .await;
+
+    assert!(
+        matches!(
+            &result,
+            Err(FinanceError::SymbolNotFound { context, .. })
+                if context.contains("/data/1193125/")
+        ),
+        "{result:?}"
+    );
+}
