@@ -17,9 +17,9 @@ fn doc_block_line_18() {
             .await?;
 
         let gold = providers.futures("GC=F");
-        let cot = gold.commitments_of_traders().await?;
+        let cot = gold.commitments_of_traders(None).await?;
 
-        println!("{} ({})", cot.market_and_exchange_name, cot.cftc_contract_market_code);
+        println!("{:?} ({:?})", cot.market_and_exchange_name, cot.cftc_contract_market_code);
         for week in cot.observations.iter().rev().take(4) {
             println!(
                 "{}: open interest {:?}, managed money long/short {:?}/{:?}",

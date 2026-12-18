@@ -63,26 +63,27 @@ async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
 }
 
 /// Open one filing's PDF and return every transaction matching `symbol`.
-/// Fetch, text-extraction, or table-parsing failures all resolve to an empty
-/// list. A scanned filing carries no text layer and is an expected gap; any
-/// other extraction failure is logged before it is swallowed.
-async fn matching_transactions(entry: PtrIndexEntry, symbol: &str) -> Vec<CongressionalTrade> {
-    let Ok(client) = super::client() else {
-        return Vec::new();
-    };
-    let Ok(bytes) = client.fetch_filing_pdf(entry.year, &entry.doc_id).await else {
-        return Vec::new();
-    };
+/// A failed download is an error. Text-extraction or table-parsing failures
+/// resolve to an empty list: a scanned filing carries no text layer and is an
+/// expected gap, and any other extraction failure is logged before it is
+/// swallowed.
+async fn matching_transactions(
+    entry: PtrIndexEntry,
+    symbol: &str,
+) -> Result<Vec<CongressionalTrade>> {
+    let bytes = super::client()?
+        .fetch_filing_pdf(entry.year, &entry.doc_id)
+        .await?;
     let lines = match super::pdf::extract_lines(bytes) {
         Ok(lines) => lines,
-        Err(super::pdf::PdfError::NoTextLayer) => return Vec::new(),
+        Err(super::pdf::PdfError::NoTextLayer) => return Ok(Vec::new()),
         Err(e) => {
             tracing::debug!(target: log_target!(), "House PTR {} is unreadable: {e}", entry.doc_id);
-            return Vec::new();
+            return Ok(Vec::new());
         }
     };
     let year = entry.year;
-    parse_transactions(&lines)
+    Ok(parse_transactions(&lines)
         .into_iter()
         .filter(|tx| {
             tx.symbol
@@ -90,7 +91,7 @@ async fn matching_transactions(entry: PtrIndexEntry, symbol: &str) -> Vec<Congre
                 .is_some_and(|s| s.eq_ignore_ascii_case(symbol))
         })
         .map(|tx| to_congressional_trade(&entry, year, tx))
-        .collect()
+        .collect())
 }
 
 /// Fetch congressional (House) stock-trade disclosures for a symbol.
@@ -120,15 +121,38 @@ pub(crate) async fn fetch_congressional_trades_response(
     entries.truncate(MAX_FILINGS_SCANNED);
 
     let symbol_ref = symbol.as_str();
-    let trades = stream::iter(entries)
+    let results = stream::iter(entries)
         .map(|entry| async move { matching_transactions(entry, symbol_ref).await })
         .buffer_unordered(CONCURRENT_FETCHES)
         .collect::<Vec<_>>()
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
-    Ok(trades)
+        .await;
+    keep_successes(results)
+}
+
+/// Flatten per-filing results, skipping filings that failed to download.
+/// Fails with the first error only when every filing failed.
+fn keep_successes(
+    results: Vec<Result<Vec<CongressionalTrade>>>,
+) -> Result<Vec<CongressionalTrade>> {
+    let mut first_error = None;
+    let mut succeeded = results.is_empty();
+    let mut trades = Vec::new();
+    for result in results {
+        match result {
+            Ok(rows) => {
+                succeeded = true;
+                trades.extend(rows);
+            }
+            Err(e) => {
+                tracing::warn!(target: log_target!(), "House PTR download failed: {e}");
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match first_error {
+        Some(e) if !succeeded => Err(e),
+        _ => Ok(trades),
+    }
 }
 
 #[cfg(test)]
@@ -164,6 +188,25 @@ mod tests {
         let bytes = std::fs::read(path).expect("fixture");
         let lines = super::super::pdf::extract_lines(bytes).expect("text layer");
         parse_transactions(&lines)
+    }
+
+    fn download_failed() -> Result<Vec<CongressionalTrade>> {
+        Err(FinanceError::rate_limited(None))
+    }
+
+    #[test]
+    fn every_filing_failing_to_download_is_an_error() {
+        assert!(keep_successes(vec![download_failed(), download_failed()]).is_err());
+    }
+
+    #[test]
+    fn filings_that_downloaded_are_kept_beside_failed_ones() {
+        let trades = keep_successes(vec![
+            download_failed(),
+            Ok(vec![CongressionalTrade::default()]),
+        ])
+        .unwrap();
+        assert_eq!(trades.len(), 1);
     }
 
     #[test]
@@ -202,7 +245,7 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].asset_description, "MAI Managed");
         assert_eq!(rows[0].symbol, None);
-        assert_eq!(rows[0].trade_type, Some(TradeType::Sale));
+        assert_eq!(rows[0].trade_type, Some(TradeType::SalePartial));
         assert_eq!(
             rows[0].transaction_date,
             NaiveDate::from_ymd_opt(2025, 1, 10)

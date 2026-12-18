@@ -14,9 +14,9 @@ pub struct Exchange {
     pub country: String,
     /// Name of the market or index.
     pub market: String,
-    /// Symbol suffix used for this exchange (e.g., ".L" for London).
-    /// "N/A" if no suffix is needed.
-    pub suffix: String,
+    /// Symbol suffix used for this exchange (e.g., ".L" for London), or
+    /// `None` when its symbols take no suffix.
+    pub suffix: Option<String>,
     /// Data delay (e.g., "Real-time", "15 min", "20 min").
     pub delay: String,
     /// Data provider (e.g., "ICE Data Services").

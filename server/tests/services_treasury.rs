@@ -37,14 +37,14 @@ async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
         .with_body(
             json!({
                 "data": [
-                    {"record_date": "2026-09-05", "security_type": "Note",
+                    {"record_date": "2099-09-05", "security_type": "Note",
                      "security_term": "10-Year", "reopening": "Yes", "cusip": "91282CNN7",
-                     "offering_amt": "39000000000", "announcemt_date": "2026-09-08",
-                     "auction_date": "2026-09-10", "issue_date": "2026-09-15"},
-                    {"record_date": "2026-09-05", "security_type": "Bill",
+                     "offering_amt": "39000000000", "announcemt_date": "2099-09-08",
+                     "auction_date": "2099-09-10", "issue_date": "2099-09-15"},
+                    {"record_date": "2099-09-05", "security_type": "Bill",
                      "security_term": "4-Week", "reopening": "No", "cusip": "912797UL9",
-                     "offering_amt": "80000000000", "announcemt_date": "2026-09-02",
-                     "auction_date": "2026-09-04", "issue_date": "2026-09-09"}
+                     "offering_amt": "80000000000", "announcemt_date": "2099-09-02",
+                     "auction_date": "2099-09-04", "issue_date": "2099-09-09"}
                 ],
                 "meta": {"total-pages": 1}
             })

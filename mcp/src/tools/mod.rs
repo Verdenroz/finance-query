@@ -810,7 +810,7 @@ pub struct TreasuryYieldsParams {
 pub struct TreasuryAuctionsParams {
     /// Return the not-yet-held auction schedule instead of auction records
     pub upcoming: Option<bool>,
-    /// Security class filter ("Bill", "Note", "Bond"); ignored when `upcoming` is true
+    /// Security class filter ("Bill", "Note", "Bond", "CMB", "TIPS", "FRN"); ignored when `upcoming` is true
     pub security_type: Option<String>,
     /// Security term filter as Treasury spells it (e.g. "13-Week"); ignored when `upcoming` is true
     pub security_term: Option<String>,
