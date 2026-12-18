@@ -18,7 +18,7 @@ fn to_employee_count(
 ) -> EmployeeCount {
     init!(EmployeeCount {
         symbol: Some(symbol.to_string()),
-        cik: cik.map(|c| c.to_string()),
+        cik,
         company_name: company_name.clone(),
         employee_count: unit.val.map(|v| v as i64),
         period_of_report: unit.end,
@@ -99,7 +99,7 @@ mod tests {
             NaiveDate::from_ymd_opt(2023, 9, 30)
         );
         assert_eq!(out[0].form_type.as_deref(), Some("10-K"));
-        assert_eq!(out[0].cik.as_deref(), Some("320193"));
+        assert_eq!(out[0].cik, Some(320193));
         assert_eq!(
             out[0].source.as_deref(),
             Some("https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/")

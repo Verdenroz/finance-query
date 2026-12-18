@@ -33,6 +33,7 @@
 
 #[cfg(feature = "bench-internals")]
 pub mod bench;
+mod cik_map;
 mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
@@ -44,10 +45,9 @@ use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
+    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
 use finance_query_base::support::rate_limiter::RateLimiter;
-use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::sync::RwLock;
@@ -70,7 +70,7 @@ struct EdgarSingleton {
     app_name: String,
     timeout: Duration,
     rate_limiter: Arc<RateLimiter>,
-    cik_cache: Arc<RwLock<Option<HashMap<String, u64>>>>,
+    cik_cache: cik_map::CikCache,
 }
 
 static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
@@ -267,8 +267,10 @@ fn is_dashed_accession(s: &str) -> bool {
 
 /// Resolve a ticker symbol to its SEC CIK number.
 ///
-/// The ticker-to-CIK mapping is fetched once and cached process-wide.
-/// Lookups are case-insensitive.
+/// The ticker-to-CIK mapping is cached process-wide. A symbol that misses a
+/// copy older than a day refetches it once before returning `SymbolNotFound`.
+/// Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and
+/// `BRKB` all resolve.
 ///
 /// # Example
 ///
@@ -419,8 +421,9 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 
 /// Search SEC EDGAR filings by text content.
 ///
-/// `filters` carries the form types, date range, `cik`, page `limit`
-/// (default and maximum 100) and `offset`.
+/// `filters` carries the form types, date range, `cik`, `limit` (default
+/// 100, at most 10,000) and `offset` (below 10,000). EDGAR serves fixed
+/// pages of 100 hits, so a larger `limit` costs one request per page.
 ///
 /// # Example
 ///
@@ -433,13 +436,11 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 ///     "artificial intelligence",
 ///     &FilingSearchFilters::default().forms(["10-K"]).from(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).limit(100),
 /// ).await?;
-/// if let Some(hits_container) = &results.hits {
-///     println!("Found {} results", hits_container.total.as_ref().and_then(|t| t.value).unwrap_or(0));
-/// }
+/// println!("Found {:?} results", results.total);
 /// # Ok(())
 /// # }
 /// ```
-pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<EdgarSearchResults> {
+pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<FilingSearchResults> {
     build_client()?.search(query, filters).await
 }
 
@@ -452,17 +453,7 @@ pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<EdgarS
 /// Collapses the two HTTP connection pools (and TLS handshakes) that calling
 /// [`resolve_cik`] then [`submissions`] would otherwise pay for into one.
 pub async fn submissions_for_symbol(symbol: &str) -> Result<EdgarSubmissions> {
-    submissions_for_symbol_with(&build_client()?, symbol).await
-}
-
-/// [`submissions_for_symbol`] against a caller-supplied client.
-///
-/// Callers that make further EDGAR requests off the same submissions list keep
-/// one connection pool for the whole sequence instead of one per request.
-async fn submissions_for_symbol_with(
-    client: &client::EdgarClient,
-    symbol: &str,
-) -> Result<EdgarSubmissions> {
+    let client = build_client()?;
     let cik = client.resolve_cik(symbol).await?;
     client.submissions(cik).await
 }
@@ -486,7 +477,7 @@ pub async fn fetch_filings_response(
 
     let subs = submissions_for_symbol(symbol).await?;
 
-    let cik = subs.cik.clone().unwrap_or_default();
+    let cik = subs.cik;
     let company_name = subs.name.clone();
     let filings = subs
         .filings
@@ -495,16 +486,12 @@ pub async fn fetch_filings_response(
         .into_iter()
         .map(|f| {
             let accession_no_dashes = f.accession_number.replace('-', "");
-            let url = f
-                .primary_document
-                .as_deref()
-                .filter(|_| !cik.is_empty() && !accession_no_dashes.is_empty())
-                .map(|document| {
+            let url = cik
+                .zip(f.primary_document.as_deref())
+                .filter(|_| !accession_no_dashes.is_empty())
+                .map(|(cik, document)| {
                     format!(
-                        "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-                        cik.trim_start_matches('0'),
-                        accession_no_dashes,
-                        document
+                        "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}"
                     )
                 });
             init!(ProviderFiling {
@@ -513,7 +500,7 @@ pub async fn fetch_filings_response(
                 filing_type: Some(f.form),
                 filing_url: url,
                 company_name: company_name.clone(),
-                cik: Some(cik.clone()),
+                cik,
             })
         })
         .collect();
@@ -654,7 +641,7 @@ mod tests {
         assert_eq!(cik, 42);
         tickers.assert_async().await;
         let shared = EDGAR_SINGLETON.get().unwrap().cik_cache.read().await;
-        assert!(shared.as_ref().is_none_or(|map| !map.contains_key("MOCK")));
+        assert!(shared.as_ref().is_none_or(|map| map.get("MOCK").is_none()));
     }
 
     #[tokio::test]

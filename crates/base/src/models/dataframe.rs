@@ -218,11 +218,7 @@ impl_metric_rows!(
     crate::models::corporate::fund_performance::PastQuarterlyReturns => returns, "year", "year", None,
 );
 
-delegate_rows_to_inherent!(
-    crate::CalendarEvent,
-    crate::MarketCalendarEntry,
-    crate::EdgarSearchHit,
-);
+delegate_rows_to_inherent!(crate::CalendarEvent, crate::MarketCalendarEntry,);
 
 delegate_to_inherent!(
     crate::Chart,
@@ -243,8 +239,7 @@ delegate_to_inherent!(
 );
 
 delegate_wrapped_rows!(
-    crate::EdgarSearchHitsContainer => crate::EdgarSearchHit,
-    crate::EdgarSearchResults => crate::EdgarSearchHit,
+    crate::FilingSearchResults => crate::FilingSearchHit,
     crate::ResearchReports => crate::ResearchReport,
     crate::SearchQuotes => crate::SearchQuote,
 );
