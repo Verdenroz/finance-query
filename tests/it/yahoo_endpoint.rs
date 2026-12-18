@@ -511,3 +511,31 @@ async fn sector_performance_history_rejects_a_zero_limit() {
         "{err}"
     );
 }
+
+#[tokio::test]
+async fn a_rate_limited_batch_quote_does_not_fan_out_per_symbol() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let batch = server
+        .mock("GET", "/v7/finance/quote")
+        .match_query(Matcher::Any)
+        .with_status(429)
+        .expect(1)
+        .create_async()
+        .await;
+    let per_symbol = server
+        .mock("GET", Matcher::Regex("^/v10/finance/quoteSummary/".into()))
+        .match_query(Matcher::Any)
+        .with_body(SUMMARY)
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(["AAPL", "MSFT"]).build().await.unwrap();
+
+    let err = tickers.quotes().await.unwrap_err();
+
+    assert!(matches!(err, FinanceError::RateLimited { .. }), "{err}");
+    batch.assert_async().await;
+    per_symbol.assert_async().await;
+}

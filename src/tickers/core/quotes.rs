@@ -1,5 +1,5 @@
 use super::Tickers;
-use crate::error::{FinanceError, Result};
+use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
@@ -94,6 +94,14 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
+/// Per-symbol requests repeat a throttled or unauthorized batch's failure once per symbol.
+fn falls_back_per_symbol(error: &FinanceError) -> bool {
+    !matches!(
+        error.category(),
+        ErrorCategory::RateLimit | ErrorCategory::Auth
+    )
+}
+
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -111,7 +119,9 @@ impl Tickers {
     /// Batch fetch quotes for all symbols.
     ///
     /// Dispatches through the configured provider set. When logos are enabled,
-    /// fetches logo URLs in parallel via the Yahoo client.
+    /// fetches logo URLs in parallel via the Yahoo client. When the batch call
+    /// fails, each symbol is fetched on its own, except after a rate-limit or
+    /// authentication error, which is returned as is.
     ///
     /// Use [`TickersBuilder::logo()`](super::TickersBuilder::logo) to enable logo fetching
     /// for this tickers instance.
@@ -197,6 +207,7 @@ impl Tickers {
             let (batch_result, logo_result) = tokio::join!(quote_future, logo_future);
             let quote_data = match batch_result {
                 Ok(data) => data,
+                Err(e) if !falls_back_per_symbol(&e) => return Err(e),
                 Err(_) => {
                     self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
                         .await
@@ -223,6 +234,7 @@ impl Tickers {
                 .await;
             let data = match batch_result {
                 Ok(data) => data,
+                Err(e) if !falls_back_per_symbol(&e) => return Err(e),
                 Err(_) => {
                     self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
                         .await
