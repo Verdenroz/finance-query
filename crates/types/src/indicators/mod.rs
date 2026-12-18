@@ -863,8 +863,8 @@ impl Indicator {
         }
     }
 
-    /// Minimum number of data bars required before this indicator produces
-    /// meaningful output.
+    /// Number of bars up to and including the first bar where every output of
+    /// this indicator is defined: the index of that bar plus one.
     ///
     /// Used by the backtesting engine to compute the warmup period of a
     /// strategy from the indicators it requests.
@@ -875,23 +875,23 @@ impl Indicator {
     /// use finance_query::indicators::Indicator;
     ///
     /// assert_eq!(Indicator::sma(20).warmup_bars(), 20);
-    /// assert_eq!(Indicator::macd(12, 26, 9).warmup_bars(), 35);
+    /// assert_eq!(Indicator::macd(12, 26, 9).warmup_bars(), 34);
     /// assert_eq!(Indicator::bollinger_bands(20, 2.0).warmup_bars(), 20);
     /// ```
     pub fn warmup_bars(&self) -> usize {
         match *self {
             Self::Sma { period } => period,
             Self::Ema { period } => period,
-            Self::Rsi { period } => period,
-            Self::Macd { fast, slow, signal } => slow.max(fast) + signal,
+            Self::Rsi { period } => period + 1,
+            Self::Macd { fast, slow, signal } => (slow.max(fast) + signal).saturating_sub(1),
             Self::BollingerBands { period, .. } => period,
             Self::Atr { period } => period,
             Self::Obv { .. } => 1,
             Self::Vwap { .. } => 1,
             Self::Wma { period } => period,
-            Self::Dema { period } => period,
-            Self::Tema { period } => period,
-            Self::Hma { period } => period,
+            Self::Dema { period } => (2 * period).saturating_sub(1),
+            Self::Tema { period } => (3 * period).saturating_sub(2),
+            Self::Hma { period } => (period + (period as f64).sqrt() as usize).saturating_sub(1),
             Self::Vwma { period } => period,
             Self::Alma { period, .. } => period,
             Self::McginleyDynamic { period } => period,
@@ -899,26 +899,26 @@ impl Indicator {
                 k_period,
                 k_slow,
                 d_period,
-            } => k_period + k_slow + d_period,
+            } => (k_period + k_slow + d_period).saturating_sub(2),
             Self::StochasticRsi {
                 rsi_period,
                 stoch_period,
                 k_period,
                 d_period,
-            } => rsi_period + stoch_period + k_period.max(d_period),
+            } => (rsi_period + stoch_period + k_period + d_period).saturating_sub(2),
             Self::Cci { period } => period,
             Self::WilliamsR { period } => period,
-            Self::Roc { period } => period,
-            Self::Momentum { period } => period,
-            Self::Cmo { period } => period,
+            Self::Roc { period } => period + 1,
+            Self::Momentum { period } => period + 1,
+            Self::Cmo { period } => period + 1,
             Self::AwesomeOscillator { slow, .. } => slow,
             Self::CoppockCurve {
                 long_roc,
                 wma_period,
                 ..
             } => long_roc + wma_period,
-            Self::Adx { period } => period,
-            Self::Aroon { period } => period,
+            Self::Adx { period } => 2 * period,
+            Self::Aroon { period } => period + 1,
             Self::Supertrend { period, .. } => period,
             Self::Ichimoku {
                 conversion,
@@ -927,17 +927,17 @@ impl Indicator {
                 lagging,
                 displacement,
             } => (conversion.max(base).max(span_b) + displacement).max(lagging),
-            Self::ParabolicSar { .. } => 2,
+            Self::ParabolicSar { .. } => 3,
             Self::ElderRay { period } => period,
             Self::KeltnerChannels {
                 period, atr_period, ..
             } => period.max(atr_period),
             Self::DonchianChannels { period } => period,
             Self::TrueRange { .. } => 1,
-            Self::ChoppinessIndex { period } => period,
-            Self::Mfi { period } => period,
+            Self::ChoppinessIndex { period } => period + 1,
+            Self::Mfi { period } => period + 1,
             Self::Cmf { period } => period,
-            Self::ChaikinOscillator { .. } => 1,
+            Self::ChaikinOscillator { .. } => 10,
             Self::AccumulationDistribution { .. } => 1,
             Self::BalanceOfPower { period } => period.unwrap_or(1),
             Self::PivotPoints { .. } => 2,
