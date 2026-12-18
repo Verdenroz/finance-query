@@ -11,7 +11,7 @@ The [BLS Public Data API](https://www.bls.gov/developers/) is the primary source
 
 BLS is the only provider in the library that works both with and without a key, and it decides per call:
 
-| | No key | `BLS_API_KEY` set |
+| | No key | Key set |
 |---|--------|-------------------|
 | API version | v1 | v2 |
 | Daily quota | 25 queries per IP | 500 queries |
@@ -24,7 +24,7 @@ Nothing else differs: the series ids and the `EconomicSeries` response are the s
 export BLS_API_KEY="your-bls-key"
 ```
 
-The tier is resolved on every request, so exporting a key mid-process takes effect immediately.
+A key passed to `Providers::builder().api_key(Provider::Bls, key)` takes precedence over `BLS_API_KEY`. The tier is resolved on every request, so exporting a key mid-process takes effect immediately.
 
 ## Setup
 

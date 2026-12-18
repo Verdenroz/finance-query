@@ -50,6 +50,7 @@ pub struct GqlCongressionalTrade {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub office: Option<String>,
+    pub chamber: Option<String>,
     pub district: Option<String>,
     pub trade_type: Option<String>,
     pub amount: Option<String>,

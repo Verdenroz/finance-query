@@ -148,7 +148,7 @@ fn doc_block_line_177() {
                 "{}: +{} -{}",
                 change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
                 change.added_security.as_deref().unwrap_or("-"),
-                change.removed_ticker.as_deref().unwrap_or("-")
+                change.removed_symbol.as_deref().unwrap_or("-")
             );
         }
         Ok(())

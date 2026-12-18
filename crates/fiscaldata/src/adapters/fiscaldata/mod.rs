@@ -72,9 +72,9 @@ mod tests {
     fn debt_payload() -> String {
         serde_json::json!({
             "data": [
-                { "record_date": "2026-07-29", "tot_pub_debt_out_amt": "39799618642771.12" },
+                { "record_date": "2026-07-31", "tot_pub_debt_out_amt": "null" },
                 { "record_date": "2026-07-30", "tot_pub_debt_out_amt": "39841114561022.68" },
-                { "record_date": "2026-07-31", "tot_pub_debt_out_amt": "null" }
+                { "record_date": "2026-07-29", "tot_pub_debt_out_amt": "39799618642771.12" }
             ],
             "meta": {
                 "count": 3,
@@ -179,6 +179,51 @@ mod tests {
         assert_eq!(series.observations[0].date.to_string(), "2026-07-29");
         assert_eq!(series.observations[0].value, Some(39799618642771.12));
         assert_eq!(series.observations[2].value, None);
+    }
+
+    #[tokio::test]
+    async fn truncated_series_keeps_the_newest_pages() {
+        let mut server = mockito::Server::new_async().await;
+        let page = |dates: [&str; 2]| {
+            serde_json::json!({
+                "data": dates.map(|d| serde_json::json!({
+                    "record_date": d, "tot_pub_debt_out_amt": "1"
+                })),
+                "meta": { "total-pages": 9 }
+            })
+            .to_string()
+        };
+        let mut mocks = Vec::new();
+        for (number, dates) in [
+            ("1", ["2026-07-10", "2026-07-09"]),
+            ("2", ["2026-07-08", "2026-07-07"]),
+            ("3", ["2026-07-06", "2026-07-05"]),
+            ("4", ["2026-07-04", "2026-07-03"]),
+            ("5", ["2026-07-02", "2026-07-01"]),
+        ] {
+            mocks.push(
+                server
+                    .mock("GET", "/v2/accounting/od/debt_to_penny")
+                    .match_query(mockito::Matcher::AllOf(vec![
+                        mockito::Matcher::UrlEncoded("sort".into(), "-record_date".into()),
+                        mockito::Matcher::UrlEncoded("page[number]".into(), number.into()),
+                    ]))
+                    .with_status(200)
+                    .with_header("content-type", "application/json")
+                    .with_body(page(dates))
+                    .create_async()
+                    .await,
+            );
+        }
+
+        let (rows, _) = test_client(&server.url())
+            .series(&resolve("DEBT_TO_PENNY").unwrap().query())
+            .await
+            .unwrap();
+        let dates: Vec<&str> = rows.iter().map(|r| r["record_date"].as_str()).collect();
+        assert_eq!(dates.len(), 10);
+        assert_eq!(dates.first(), Some(&"2026-07-01"));
+        assert_eq!(dates.last(), Some(&"2026-07-10"));
     }
 
     #[tokio::test]

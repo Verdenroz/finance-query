@@ -5,7 +5,8 @@ use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
 use crate::graphql::error::{
-    exec_gql, from_gql_json, optional_date, optional_region, security_types, to_gql_error,
+    bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
+    to_gql_error,
 };
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
@@ -124,11 +125,27 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         symbol: String,
+        #[graphql(desc = "First report date to include (YYYY-MM-DD); requires `to`")] from: Option<
+            String,
+        >,
+        #[graphql(
+            desc = "Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports"
+        )]
+        to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
         let state = ctx.data::<AppState>()?;
+        let range = match (
+            optional_date("from", from.as_deref())?,
+            optional_date("to", to.as_deref())?,
+        ) {
+            (Some(from), Some(to)) => Some((from, to)),
+            (None, None) => None,
+            _ => return Err(bad_request("`from` and `to` must be given together")),
+        };
         exec_gql(crate::services::keyless::get_commitments_of_traders(
             &state.cache,
             &symbol,
+            range,
         ))
         .await
     }
@@ -363,7 +380,7 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Comma-separated security classes (Bill, Note, Bond, CMB)",
+            desc = "Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)",
             validator(custom = "MaxLength")
         )]
         security_type: Option<String>,
@@ -383,7 +400,7 @@ impl RootMetadataQuery {
         )]
         to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them",
+            desc = "Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them",
             validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,

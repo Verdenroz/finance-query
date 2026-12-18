@@ -10,7 +10,7 @@ use chromiumoxide::element::Element;
 use chrono::NaiveDate;
 use finance_query_base::init;
 
-use finance_query_base::models::filings::CongressionalTrade;
+use finance_query_base::models::filings::{Chamber, CongressionalTrade};
 
 use super::super::client::{SENATE_BASE, SenateTradesClient, wait_for_elements};
 use super::super::models::SenateFilingEntry;
@@ -107,6 +107,7 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
         first_name: Some(entry.first_name.clone()),
         last_name: Some(entry.last_name.clone()),
         office: Some("Senate".to_string()),
+        chamber: Some(Chamber::Senate),
         district: None,
         trade_type: tx.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
@@ -207,6 +208,7 @@ mod tests {
         let trade = to_congressional_trade(&entry(), tx);
         assert_eq!(trade.symbol.as_deref(), Some("AAPL"));
         assert_eq!(trade.office.as_deref(), Some("Senate"));
+        assert_eq!(trade.chamber, Some(Chamber::Senate));
         assert_eq!(trade.district, None);
         assert_eq!(trade.disclosure_date, NaiveDate::from_ymd_opt(2025, 3, 14));
         assert_eq!(

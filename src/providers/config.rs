@@ -595,6 +595,12 @@ impl ProvidersBuilder {
         }
         let budgets: Vec<&'static str> = self.request_limits.keys().copied().collect();
         let endpoints: Vec<&'static str> = self.endpoints.keys().copied().collect();
+        if self.retry.is_some_and(|policy| policy.max_attempts == 0) {
+            return Err(crate::FinanceError::invalid_parameter(
+                "retry",
+                "max_attempts must be at least 1",
+            ));
+        }
         if self.request_limits.values().any(|limit| *limit == 0) {
             return Err(crate::FinanceError::invalid_parameter(
                 "requests_per_minute",
