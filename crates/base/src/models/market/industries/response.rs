@@ -184,7 +184,7 @@ pub struct IndustryOverview {
     /// Total market cap
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<f64>,
-    /// Industry weight within the sector (0-1)
+    /// Industry weight within the sector, as a fraction (`0.32` is 32%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<f64>,
     /// Total employee count
@@ -261,13 +261,13 @@ pub struct IndustryCompany {
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<f64>,
-    /// Weight within the industry (0-1)
+    /// Weight within the industry, as a fraction (`0.35` is 35%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<f64>,
     /// Daily change in percent (`1.23` is 1.23%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
     /// Analyst rating
@@ -293,7 +293,7 @@ pub struct PerformingCompany {
     /// Last traded price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
     /// Analyst target price
@@ -316,10 +316,10 @@ pub struct GrowthCompany {
     /// Last traded price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
-    /// Growth estimate (as decimal, e.g., 3.0 = 300%)
+    /// Growth estimate, as a fraction (`3.0` is 300%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub growth_estimate: Option<f64>,
 }
