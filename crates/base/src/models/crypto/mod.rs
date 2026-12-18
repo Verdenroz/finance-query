@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Providers::crypto` then
 /// `.quote()`. Supported providers:
-/// Alpha Vantage, CoinGecko, FMP, Massive.
+/// Alpha Vantage, Binance, CoinGecko, FMP, Kraken, Massive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -23,13 +23,15 @@ pub struct CryptoQuote {
     pub id: String,
     /// Ticker symbol in uppercase (e.g., `"BTC"`, `"ETH"`)
     pub symbol: String,
-    /// Full coin name (e.g., `"Bitcoin"`)
-    pub name: String,
+    /// Full coin name (e.g., `"Bitcoin"`), or `None` when the provider
+    /// publishes no name for the coin
+    pub name: Option<String>,
     /// Current price in the requested currency
     pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
-    /// 24-hour trading volume
+    /// 24-hour traded volume in the quote currency. `None` when the provider
+    /// reports only base-asset volume.
     pub volume_24h: Option<f64>,
     /// Absolute price change over the trailing 24 hours
     pub change: Option<f64>,
@@ -65,7 +67,7 @@ pub struct CoinQuote {
     pub market_cap: Option<f64>,
     /// 24-hour price change percentage
     pub change_percent_24h: Option<f64>,
-    /// 24-hour trading volume
+    /// 24-hour trading volume, in the requested quote currency
     pub volume_24h: Option<f64>,
     /// Circulating supply
     pub circulating_supply: Option<f64>,

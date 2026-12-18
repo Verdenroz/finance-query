@@ -5,7 +5,7 @@ use finance_query::Providers;
 
 use super::{ServiceError, ServiceResult};
 
-pub async fn get_coins(cache: &Cache, vs_currency: &str, count: usize) -> ServiceResult {
+pub async fn get_coins(cache: &Cache, vs_currency: &str, count: u32) -> ServiceResult {
     let cache_key = Cache::key("crypto_coins", &[vs_currency, &count.to_string()]);
     let vs = vs_currency.to_string();
 

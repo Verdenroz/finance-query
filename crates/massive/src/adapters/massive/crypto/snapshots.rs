@@ -45,10 +45,7 @@ fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQ
             .as_ref()
             .and_then(|s| s.ticker.clone())
             .unwrap_or_else(|| ticker.clone()),
-        name: snap
-            .as_ref()
-            .and_then(|s| s.ticker.clone())
-            .unwrap_or(ticker),
+        name: None,
         price: day.and_then(|d| d.close).or_else(|| {
             snap.as_ref()
                 .and_then(|s| s.last_trade.as_ref())
