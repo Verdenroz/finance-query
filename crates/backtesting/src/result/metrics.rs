@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::EquityPoint;
 use super::stats::{
-    analyze_trades, calculate_annualized_volatility, calculate_consecutive, calculate_kelly,
+    RiskRatios, analyze_trades, calculate_consecutive, calculate_kelly,
     calculate_max_drawdown_bars, calculate_max_idle_secs, calculate_omega_ratio,
     calculate_periodic_returns, calculate_risk_ratios, calculate_sqn, calculate_tail_ratio,
     calculate_time_in_market, calculate_ulcer_index, calculate_win_loss_durations,
@@ -397,9 +397,11 @@ impl PerformanceMetrics {
 
         // Sharpe and Sortino ratios (computed in one pass over shared excess returns)
         let returns: Vec<f64> = calculate_periodic_returns(equity_curve);
-        let (sharpe_ratio, sortino_ratio) =
-            calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
-        let annualized_volatility = calculate_annualized_volatility(&returns, bars_per_year);
+        let RiskRatios {
+            volatility: annualized_volatility,
+            sharpe: sharpe_ratio,
+            sortino: sortino_ratio,
+        } = calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
 
         let calmar_ratio = annualized_return
             .filter(|_| max_drawdown > 0.0)

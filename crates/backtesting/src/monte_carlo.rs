@@ -574,20 +574,18 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 /// Each trade's P&L as a fraction of the equity realised before it opened:
 /// `initial_capital` plus the P&L of every trade that exited by its entry.
 fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
-    let mut exits: Vec<(i64, f64)> = trades.iter().map(|t| (t.exit_timestamp, t.pnl)).collect();
-    exits.sort_by_key(|&(timestamp, _)| timestamp);
-    let realised: Vec<f64> = exits
-        .iter()
-        .scan(0.0, |sum, &(_, pnl)| {
-            *sum += pnl;
-            Some(*sum)
-        })
-        .collect();
+    let mut realised: Vec<(i64, f64)> = trades.iter().map(|t| (t.exit_timestamp, t.pnl)).collect();
+    realised.sort_unstable_by_key(|&(timestamp, _)| timestamp);
+    let mut sum = 0.0;
+    for (_, pnl) in &mut realised {
+        sum += *pnl;
+        *pnl = sum;
+    }
     trades
         .iter()
         .map(|t| {
-            let closed = exits.partition_point(|&(timestamp, _)| timestamp <= t.entry_timestamp);
-            let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| realised[i]);
+            let closed = realised.partition_point(|&(timestamp, _)| timestamp <= t.entry_timestamp);
+            let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| realised[i].1);
             t.pnl / equity
         })
         .collect()

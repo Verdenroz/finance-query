@@ -283,14 +283,15 @@ pub(super) fn mean_excess_return(
 /// deviation is `sqrt(sum(min(excess, 0)^2) / n)`. Both annualise by
 /// `sqrt(bars_per_year)`.
 /// Each ratio is `None` when it has no finite value: fewer than two returns or
-/// a zero deviation.
+/// a zero deviation. Volatility is the same deviation annualised, `None` with
+/// fewer than two returns.
 pub(super) fn calculate_risk_ratios(
     returns: &[f64],
     annual_risk_free_rate: f64,
     bars_per_year: f64,
-) -> (Option<f64>, Option<f64>) {
+) -> RiskRatios {
     if returns.len() < 2 {
-        return (None, None);
+        return RiskRatios::default();
     }
 
     let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
@@ -314,19 +315,19 @@ pub(super) fn calculate_risk_ratios(
     let downside_dev = (downside_sq_sum / n).sqrt();
     let sortino = (downside_dev > 0.0).then(|| (mean / downside_dev) * bars_per_year.sqrt());
 
-    (sharpe, sortino)
+    RiskRatios {
+        volatility: Some(std_dev * bars_per_year.sqrt()),
+        sharpe,
+        sortino,
+    }
 }
 
-/// Sample standard deviation of `returns` times `sqrt(bars_per_year)`, `None`
-/// with fewer than two returns.
-pub(super) fn calculate_annualized_volatility(returns: &[f64], bars_per_year: f64) -> Option<f64> {
-    if returns.len() < 2 {
-        return None;
-    }
-    let n = returns.len() as f64;
-    let mean = returns.iter().sum::<f64>() / n;
-    let var = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1.0);
-    Some((var * bars_per_year).sqrt())
+/// Annualised volatility, Sharpe and Sortino over one set of bar returns.
+#[derive(Default)]
+pub(super) struct RiskRatios {
+    pub(super) volatility: Option<f64>,
+    pub(super) sharpe: Option<f64>,
+    pub(super) sortino: Option<f64>,
 }
 
 /// Calculate average duration (in seconds) for winning and losing trades separately.
@@ -526,7 +527,7 @@ mod tests {
         //   std_dev = sqrt(0.001/3) ≈ 0.018257
         //   Sharpe = (0.0 / 0.018257) * sqrt(252) = 0.0
         let returns = vec![0.01, -0.01, 0.02, -0.02];
-        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).0.unwrap();
+        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).sharpe.unwrap();
         // Mean is exactly 0 so Sharpe must be 0 regardless of std_dev
         assert!(
             (sharpe).abs() < 1e-10,
@@ -538,7 +539,7 @@ mod tests {
     #[test]
     fn sortino_downside_deviation_divides_by_every_period() {
         let sortino = calculate_risk_ratios(&[0.02, -0.01, 0.03, -0.02], 0.0, 252.0)
-            .1
+            .sortino
             .unwrap();
         let expected = 0.005 / (0.0005_f64 / 4.0).sqrt() * 252.0_f64.sqrt();
         assert!((sortino - expected).abs() < 1e-9, "got {sortino}");

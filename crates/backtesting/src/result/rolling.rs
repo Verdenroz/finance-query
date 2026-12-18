@@ -35,10 +35,7 @@ impl BacktestResult {
         let bpy = self.config.bars_per_year;
         returns
             .windows(window)
-            .map(|w| {
-                let (sharpe, _) = calculate_risk_ratios(w, rf, bpy);
-                sharpe
-            })
+            .map(|w| calculate_risk_ratios(w, rf, bpy).sharpe)
             .collect()
     }
 
