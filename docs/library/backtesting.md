@@ -545,7 +545,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - Position sizes are fractional shares.
 - A single-symbol run stops when equity reaches zero: the open position closes at that bar's close, equity is floored at zero and `diagnostics` records when.
 - With `close_at_end` (the default), every walk-forward out-of-sample window closes its open position on its last bar, so a trade that would span two windows is two trades, each paying exit costs.
-- Benchmark alpha, tracking error and information ratio annualise by `bars_per_year` over the aligned bars, so pair a benchmark of the same interval. A return across a bar that only one series has, such as an exchange holiday, has no partner and is left out of beta, alpha, tracking error and information ratio.
+- Benchmark alpha, tracking error and information ratio annualise by `benchmark_bars_per_year`, else `bars_per_year`, over the aligned bars, so pair a benchmark of the same interval. `Ticker::backtest_with_benchmark` without a config sets `benchmark_bars_per_year` to the sparser of the symbol's and the benchmark's calendars, since the pairs exist only on bars both trade: 252 for daily crypto against an equity index. A return across a bar that only one series has, such as an exchange holiday, has no partner and is left out of beta, alpha, tracking error and information ratio.
 - Dividends passed to `run_with_dividends` or `run_with_benchmark` are cash amounts in the candles' split basis, timestamped at the ex-date, and the candles' `close` must not be dividend-adjusted. An adjusted close already includes the dividends, so crediting them again counts them twice.
 
 ## Advanced result analysis

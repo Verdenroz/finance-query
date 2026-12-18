@@ -161,7 +161,9 @@ impl BacktestEngine {
             (benchmark_candles, benchmark_dividends),
             &result.equity_curve,
             self.config.risk_free_rate,
-            self.config.bars_per_year,
+            self.config
+                .benchmark_bars_per_year
+                .unwrap_or(self.config.bars_per_year),
         )?);
         Ok(result)
     }

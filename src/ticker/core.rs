@@ -1202,8 +1202,9 @@ impl Ticker {
     /// `diagnostics` says so.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval` on the symbol's calendar, as in [`backtest`](Self::backtest).
-    /// An explicit config's `bars_per_year` is used as given.
+    /// `interval` on the symbol's calendar, as in [`backtest`](Self::backtest),
+    /// and its `benchmark_bars_per_year` on the sparser of the symbol's and the
+    /// benchmark's calendars. An explicit config is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1238,7 +1239,18 @@ impl Ticker {
                 source,
             })
         })?;
-        let config = config_for(config, interval, &chart.meta)?;
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::BacktestConfig::builder()
+                .bars_per_year(chart.meta.bars_per_year(interval))
+                .benchmark_bars_per_year(
+                    chart
+                        .meta
+                        .bars_per_year(interval)
+                        .min(bench_chart.meta.bars_per_year(interval)),
+                )
+                .build()?,
+        };
         let (dividends, dividend_error) = split_dividends(dividends);
         let (bench_dividends, bench_dividend_error) = split_dividends(bench_dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
@@ -1262,7 +1274,8 @@ impl Ticker {
     #[cfg(feature = "risk")]
     /// Compute a risk summary for this symbol, annualised on the calendar it
     /// trades: 365 days for crypto, 260 for currency pairs, else 252 days of
-    /// 6.5 hours.
+    /// 6.5 hours. Metrics paired with `benchmark` annualise on the sparser of
+    /// the symbol's and the benchmark's calendars.
     pub async fn risk(
         &self,
         interval: Interval,
@@ -1285,9 +1298,13 @@ impl Ticker {
             finance_query_base::support::risk::from_candles_with_offsets(
                 &chart.candles,
                 chart.meta.gmt_offset.unwrap_or(0),
-                bench_chart
-                    .as_ref()
-                    .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
+                bench_chart.as_ref().map(|c| {
+                    (
+                        c.candles.as_slice(),
+                        c.meta.gmt_offset.unwrap_or(0),
+                        c.meta.bars_per_year(interval),
+                    )
+                }),
                 interval,
                 chart.meta.bars_per_year(interval),
             ),

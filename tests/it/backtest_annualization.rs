@@ -27,9 +27,13 @@ impl finance_query::ChartProvider for Bars {
         if symbol == "MISSING" {
             return Err(finance_query::FinanceError::server(502, "no bars"));
         }
+        let phase = match symbol {
+            "SOL-USD" | "ALT" => 1.0,
+            _ => 0.0,
+        };
         let candles: Vec<Candle> = (0..60)
             .map(|i| {
-                let p = 100.0 + (i as f64 * 0.7).sin() * 5.0;
+                let p = 100.0 + (i as f64 * 0.7 + phase).sin() * 5.0;
                 serde_json::from_value(serde_json::json!({
                     "timestamp": i * 3600,
                     "open": p,
@@ -43,7 +47,7 @@ impl finance_query::ChartProvider for Bars {
             .collect();
         let mut chart = Chart::default();
         chart.meta.instrument_type = match symbol {
-            "BTC-USD" | "ETH-USD" => Some(QuoteType::Cryptocurrency),
+            "BTC-USD" | "ETH-USD" | "SOL-USD" => Some(QuoteType::Cryptocurrency),
             "EURUSD=X" => Some(QuoteType::Currency),
             _ => Some(QuoteType::Equity),
         };
@@ -297,4 +301,71 @@ async fn a_failed_benchmark_fetch_names_the_benchmark() {
         .unwrap_err();
 
     assert!(err.to_string().contains("MISSING"), "{err}");
+}
+
+async fn tracking_error(symbol: &str, benchmark: &str, config: Option<BacktestConfig>) -> f64 {
+    let ticker = providers()
+        .await
+        .ticker(symbol)
+        .build()
+        .await
+        .expect("builds");
+    let result = ticker
+        .backtest_with_benchmark(
+            SmaCrossover::new(3, 8),
+            Interval::OneDay,
+            TimeRange::OneYear,
+            config,
+            benchmark,
+        )
+        .await
+        .expect("runs");
+    result
+        .benchmark
+        .and_then(|b| b.tracking_error)
+        .expect("paired")
+}
+
+fn on(bars_per_year: f64) -> Option<BacktestConfig> {
+    Some(
+        BacktestConfig::builder()
+            .bars_per_year(bars_per_year)
+            .build()
+            .unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn paired_metrics_annualize_on_the_sparser_calendar() {
+    for (symbol, benchmark, paired) in [
+        ("SOL-USD", "ACME", 252.0),
+        ("ALT", "ACME", 252.0),
+        ("SOL-USD", "ETH-USD", 365.0),
+    ] {
+        let default = tracking_error(symbol, benchmark, None).await;
+        let expected = tracking_error(symbol, benchmark, on(paired)).await;
+        assert_eq!(default, expected, "{symbol} against {benchmark}");
+    }
+}
+
+#[cfg(feature = "risk")]
+#[tokio::test]
+async fn paired_risk_annualizes_on_the_sparser_calendar() {
+    let providers = providers().await;
+    let tracking_error = |symbol: &'static str, benchmark: &'static str| {
+        let providers = &providers;
+        async move {
+            let ticker = providers.ticker(symbol).build().await.expect("builds");
+            let summary = ticker
+                .risk(Interval::OneDay, TimeRange::OneYear, Some(benchmark))
+                .await
+                .expect("computes");
+            summary.tracking_error.expect("paired")
+        }
+    };
+
+    let crypto_on_equity = tracking_error("SOL-USD", "ACME").await;
+    assert_eq!(crypto_on_equity, tracking_error("ALT", "ACME").await);
+    let ratio = tracking_error("SOL-USD", "ETH-USD").await / crypto_on_equity;
+    assert!((ratio - (365.0_f64 / 252.0).sqrt()).abs() < 1e-9);
 }

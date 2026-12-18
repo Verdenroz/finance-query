@@ -29,9 +29,10 @@ pub struct BenchmarkMetrics {
     /// `(mean(s - rf) - beta * mean(b - rf)) * bars_per_year`, with `rf` the
     /// per-bar rate `(1 + risk_free_rate)^(1 / bars_per_year) - 1`. A strategy
     /// that holds the benchmark at 2x leverage has an alpha of 0 when
-    /// `risk_free_rate` is 0. Annualising by `bars_per_year` assumes the paired
-    /// returns are one bar of the run apart, so pair a benchmark of the same
-    /// interval.
+    /// `risk_free_rate` is 0. `bars_per_year` here is the config's
+    /// `benchmark_bars_per_year`, else its `bars_per_year`, and assumes the
+    /// paired returns are one bar of the run apart, so pair a benchmark of the
+    /// same interval.
     ///
     /// `None` when `beta` is `None`.
     pub jensens_alpha: Option<f64>,
@@ -44,12 +45,18 @@ pub struct BenchmarkMetrics {
 
     /// Information ratio: excess return per unit of tracking error (annualised).
     ///
+    /// Annualised like `tracking_error`.
+    ///
     /// `None` when fewer than 2 bars align with the benchmark or tracking error
     /// is zero.
     pub information_ratio: Option<f64>,
 
     /// Tracking error: annualised standard deviation of (strategy − benchmark)
     /// periodic returns, as a fraction. The denominator of `information_ratio`.
+    ///
+    /// Annualised by the config's `benchmark_bars_per_year`, else its
+    /// `bars_per_year`: the paired returns exist only on bars both series
+    /// trade, so their calendar is the sparser of the two.
     ///
     /// `None` when fewer than 2 bars align with the benchmark.
     pub tracking_error: Option<f64>,

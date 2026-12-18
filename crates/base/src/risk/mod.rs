@@ -114,11 +114,13 @@ pub struct RiskSummary {
     /// drawdowns, unlike `max_drawdown` which only reports the worst single one.
     pub ulcer_index_percent: f64,
     /// Information Ratio vs benchmark: annualised mean excess return divided by
-    /// tracking error. `None` when no benchmark is provided or data is insufficient.
+    /// tracking error, annualised like it. `None` when no benchmark is
+    /// provided or data is insufficient.
     pub information_ratio: Option<f64>,
     /// Tracking error vs benchmark: annualised standard deviation of
-    /// (asset - benchmark) periodic returns. `None` when no benchmark is
-    /// provided or data is insufficient.
+    /// (asset - benchmark) periodic returns, on the sparser of the two
+    /// calendars since the pairs exist only on bars both trade. `None` when no
+    /// benchmark is provided or data is insufficient.
     pub tracking_error: Option<f64>,
 }
 
@@ -163,7 +165,7 @@ impl RiskSummary {
         align::from_candles_with_offsets(
             candles,
             0,
-            benchmark.map(|b| (b, 0)),
+            benchmark.map(|b| (b, 0, periods_per_year(interval, TradingCalendar::Exchange))),
             interval,
             periods_per_year(interval, TradingCalendar::Exchange),
         )
@@ -177,16 +179,17 @@ pub(crate) fn compute_risk_summary(
     candles: &[Candle],
     aligned: Option<(&[f64], &[f64])>,
 ) -> RiskSummary {
-    compute_risk_summary_with_periods(candles, aligned, 252.0)
+    compute_risk_summary_with_periods(candles, aligned.map(|(a, b)| (a, b, 252.0)), 252.0)
 }
 
 /// Build a [`RiskSummary`] with an explicit annualisation factor
 /// (`periods_per_year`), so non-daily intervals and non-equity asset classes
 /// annualise correctly. See [`periods_per_year`]. `aligned` holds the asset
-/// and benchmark returns over their shared bars.
+/// and benchmark returns over their shared bars and the periods per year that
+/// annualise them.
 pub(crate) fn compute_risk_summary_with_periods(
     candles: &[Candle],
-    aligned: Option<(&[f64], &[f64])>,
+    aligned: Option<(&[f64], &[f64], f64)>,
     periods_per_year: f64,
 ) -> RiskSummary {
     let returns = returns(candles);
@@ -215,12 +218,12 @@ pub(crate) fn compute_risk_summary_with_periods(
             .and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year)),
         sortino_ratio: sortino_ratio(&returns, 0.0, periods_per_year),
         calmar_ratio: calmar_ratio(total_return, years, dd.max_drawdown),
-        beta: aligned.and_then(|(a, b)| beta(a, b)),
+        beta: aligned.and_then(|(a, b, _)| beta(a, b)),
         max_drawdown: dd.max_drawdown,
         max_drawdown_recovery_periods: dd.recovery_periods,
         ulcer_index_percent: ulcer_index(&returns),
-        information_ratio: aligned.and_then(|(a, b)| information_ratio(a, b, periods_per_year)),
-        tracking_error: aligned.and_then(|(a, b)| tracking_error(a, b, periods_per_year)),
+        information_ratio: aligned.and_then(|(a, b, paired)| information_ratio(a, b, paired)),
+        tracking_error: aligned.and_then(|(a, b, paired)| tracking_error(a, b, paired)),
     }
 }
 
