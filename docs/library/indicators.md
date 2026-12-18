@@ -102,7 +102,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`Chart` has a method for `sma`, `ema`, `rsi`, `macd`, `bollinger_bands` and `atr`, plus `patterns`, the pivot, Heikin-Ashi, ZigZag and Fibonacci helpers, and `custom` for your own `CustomIndicator`. `sma` and `ema` return an error for a zero period. Any other indicator goes through `Ticker::indicator`.
+`Chart` has a method for `sma`, `ema`, `rsi`, `macd`, `bollinger_bands` and `atr`, plus `patterns`, the pivot, Heikin-Ashi, ZigZag and Fibonacci helpers, and `custom` for your own `CustomIndicator`. Every indicator returns `IndicatorError::InsufficientData` when the series is too short for its first value, and `sma` and `ema` return an error for a zero period. Any other indicator goes through `Ticker::indicator`.
 
 `Chart::custom` runs a `CustomIndicator` over the chart's candles. A single series comes back as `output.primary()`, and a multi-output indicator built with `IndicatorOutput::multi` exposes each series through `output.output("name")`:
 
@@ -359,8 +359,21 @@ Support levels, swing points and transformed candles.
 - `pivot_points`: Classic pivot, resistance and support levels
 - `fibonacci_pivot_points`: Pivot points on Fibonacci ratios
 - `heikin_ashi`: The latest Heikin-Ashi candle
-- `zigzag_last_pivot`: The latest confirmed ZigZag swing point (5% reversal)
+- `zigzag_last_pivot`: The latest ZigZag point (5% reversal), the unconfirmed extreme of the swing in progress
 - `fibonacci_retracement_50`: Fibonacci retracement levels over a 50-bar window
+
+### Conventions
+
+- `Indicator::warmup_bars` is the index of the first bar where every output of the indicator is defined, plus one. MACD needs `slow + signal` bars although its signal line starts at index `slow + signal - 2`.
+- `sma` and `vwma` return `None` for a window that holds a NaN or infinite input, and compute later windows normally.
+- RSI and MFI read 100 for a window with no losses or no negative money flow, a flat window included. Stochastic %K reads 50 and Williams %R reads -50 when the window's highest high equals its lowest low.
+- ATR seeds with the mean true range of the first `period` bars, taking high minus low for the first bar, so its first value is at index `period - 1`. TA-Lib starts one bar later.
+- CMO sums gains and losses over the window without smoothing, as Chande defined it. TA-Lib applies Wilder smoothing.
+- Aroon looks back over the current bar and the `period` bars before it, so each line ranges from 0 to 100.
+- Parabolic SAR follows Wilder's rules as TA-Lib implements them. The trend starts long when the second close is above the first, the SAR never enters the two prior bars' range, and the trend reverses when a bar's low (long) or high (short) reaches the SAR.
+- VWAP accumulates from the first bar of the series with no session reset. Pass one session's bars for a session VWAP.
+- ZigZag's threshold is a fraction: 0.05 means 5%. Every point but the last is confirmed by a reversal of at least that size. The last point is the extreme of the swing still in progress and moves while that swing extends.
+- Ichimoku stores a leading span value computed at bar `i` at index `i + displacement`; TradingView plots it one bar earlier. The lagging span at index `j` holds `close[j + lagging]`, so its last `lagging` slots are `None` and the summary's `lagging_span` is the latest close.
 
 ## Candlestick patterns
 
@@ -463,6 +476,8 @@ Design notes:
 - A three-bar pattern wins over a two-bar pattern, which wins over a one-bar pattern. Each candle slot holds at most one pattern.
 - `Hammer` / `HangingMan` and `InvertedHammer` / `ShootingStar` are the same physical shape. The prior 3-bar trend determines which label is assigned.
 - A Harami Cross, a Doji inside a large body, is classified as `BullishHarami` / `BearishHarami`. It is the stronger variant by Nison's definition, so it has no separate variant.
+- A `Doji` has a body of at most 5% of its range, or no range at all. Wick placement is not checked.
+- `PiercingLine` opens below the prior close and closes above the prior body's midpoint but below the prior open. `DarkCloudCover` mirrors it. The classic definitions open beyond the prior low or high instead of the prior close.
 - The output is always a `Vec<Option<CandlePattern>>` of the same length as the input candle slice.
 
 ### Using PatternSentiment
