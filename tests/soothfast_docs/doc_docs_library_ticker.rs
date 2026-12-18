@@ -61,11 +61,11 @@ fn doc_block_line_93() {
     }
 }
 
-// line 667: compile-only (no_run)
+// line 669: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_667() {
+fn doc_block_line_669() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Interval, Ticker, TimeRange};
@@ -94,11 +94,11 @@ fn doc_block_line_667() {
     }
 }
 
-// line 703: compile-only (no_run)
+// line 705: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_703() {
+fn doc_block_line_705() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::indicators::{rsi, sma};
@@ -121,11 +121,11 @@ fn doc_block_line_703() {
     }
 }
 
-// line 844: compile-only (no_run)
+// line 846: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_844() {
+fn doc_block_line_846() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Interval, Ticker, TimeRange};
@@ -159,10 +159,10 @@ fn doc_block_line_844() {
     }
 }
 
-// line 1892: compile-only (no_run)
+// line 1894: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1892() {
+fn doc_block_line_1894() {
         #[tokio::main]
         async fn main() -> Result<(), Box<dyn std::error::Error>> {
             use finance_query::{Ticker, Interval, TimeRange};

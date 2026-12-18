@@ -127,9 +127,19 @@ fn halts_batch(error: &crate::FinanceError) -> bool {
 const DEFAULT_MAX_CONCURRENCY: usize = 10;
 
 /// Builder for Tickers
+///
+/// The connection setters [`region`](Self::region), [`lang`](Self::lang),
+/// [`region_code`](Self::region_code), [`timeout`](Self::timeout) and
+/// [`proxy`](Self::proxy) configure the session this builder creates. A
+/// builder from `Providers::tickers` or one given a session through
+/// [`client`](Self::client) creates none, so `build` returns
+/// [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
+/// naming the setter when one is combined with them. Configure such handles
+/// on `ProvidersBuilder` or on the handle the session came from.
 pub struct TickersBuilder {
     symbols: Vec<Arc<str>>,
     config: ClientConfig,
+    config_setter: Option<&'static str>,
     shared_client: Option<ClientHandle>,
     injected_providers: Option<Arc<ProviderSet>>,
     max_concurrency: usize,
@@ -155,6 +165,7 @@ impl TickersBuilder {
                     .collect()
             },
             config: finance_query_yahoo::adapters::yahoo::client::ambient_config(),
+            config_setter: None,
             shared_client: None,
             injected_providers: None,
             max_concurrency: DEFAULT_MAX_CONCURRENCY,
@@ -169,6 +180,7 @@ impl TickersBuilder {
     pub fn region(mut self, region: Region) -> Self {
         self.config.lang = region.lang().to_string();
         self.config.region = region.region().to_string();
+        self.config_setter = Some("region");
         self
     }
 
@@ -178,24 +190,28 @@ impl TickersBuilder {
     /// `translate_to` (requires the `translation` feature) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
+        self.config_setter = Some("lang");
         self
     }
 
     /// Set the region code (e.g., "US", "JP", "DE")
     pub fn region_code(mut self, region: impl Into<String>) -> Self {
         self.config.region = region.into();
+        self.config_setter = Some("region_code");
         self
     }
 
     /// Set the HTTP request timeout
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.config.timeout = timeout;
+        self.config_setter = Some("timeout");
         self
     }
 
     /// Set the proxy URL
     pub fn proxy(mut self, proxy: impl Into<String>) -> Self {
         self.config.proxy = Some(proxy.into());
+        self.config_setter = Some("proxy");
         self
     }
 
@@ -288,6 +304,9 @@ impl TickersBuilder {
     /// Avoids redundant auth handshakes when combining `Tickers` with other
     /// `Ticker` instances. Obtain a handle from any existing `Ticker` or
     /// `Tickers` via `.client_handle()`.
+    ///
+    /// The shared session keeps its own configuration, so `build` rejects this
+    /// combined with `region`, `lang`, `region_code`, `timeout` or `proxy`.
     pub fn client(mut self, handle: ClientHandle) -> Self {
         self.shared_client = Some(handle);
         self
@@ -298,7 +317,9 @@ impl TickersBuilder {
     /// # Errors
     ///
     /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
-    /// when `max_concurrency` is zero.
+    /// when `max_concurrency` is zero, when a connection setter is combined
+    /// with a provider set from `Providers::tickers` or a shared
+    /// [`client`](Self::client), or when both of those are given.
     pub async fn build(self) -> Result<Tickers> {
         if self.max_concurrency == 0 {
             return Err(crate::FinanceError::invalid_parameter(
@@ -306,6 +327,11 @@ impl TickersBuilder {
                 "must be at least 1",
             ));
         }
+        crate::ticker::check_connection_setters(
+            self.config_setter,
+            self.injected_providers.is_some(),
+            self.shared_client.is_some(),
+        )?;
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -753,23 +779,93 @@ mod tests {
 
     #[tokio::test]
     async fn lang_is_not_validated_at_build() {
+        let tickers = Tickers::builder(["AAPL"]).lang("!").build().await;
+        assert!(tickers.is_ok());
+    }
+
+    async fn rejected_setter(builder: TickersBuilder) -> String {
+        match builder.build().await {
+            Err(crate::FinanceError::InvalidParameter { param, .. }) => param,
+            Err(e) => panic!("expected InvalidParameter, got {e}"),
+            Ok(_) => panic!("expected InvalidParameter, got tickers"),
+        }
+    }
+
+    #[tokio::test]
+    async fn connection_setters_with_a_provider_set_fail_to_build() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let injected =
+            || Tickers::builder(["AAPL"]).with_provider_set(provider_set(CountingProvider::new()));
+        assert_eq!(
+            rejected_setter(injected().region(Region::Japan)).await,
+            "region"
+        );
+        assert_eq!(rejected_setter(injected().lang("ja-JP")).await, "lang");
+        assert_eq!(
+            rejected_setter(injected().region_code("JP")).await,
+            "region_code"
+        );
+        assert_eq!(
+            rejected_setter(injected().timeout(Duration::from_secs(1))).await,
+            "timeout"
+        );
+        assert_eq!(
+            rejected_setter(injected().proxy("http://127.0.0.1:9")).await,
+            "proxy"
+        );
+    }
+
+    #[tokio::test]
+    async fn connection_setters_with_a_shared_client_fail_to_build() {
+        let source = Tickers::new(["AAPL"]).await.unwrap();
+        let builder = Tickers::builder(["MSFT"])
+            .timeout(Duration::from_secs(1))
+            .client(source.client_handle().unwrap());
+        assert_eq!(rejected_setter(builder).await, "timeout");
+    }
+
+    #[tokio::test]
+    async fn a_shared_client_with_a_provider_set_fails_to_build() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let handle = Tickers::new(["AAPL"])
+            .await
+            .unwrap()
+            .client_handle()
+            .unwrap();
+        let builder = Tickers::builder(["MSFT"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .client(handle);
+        assert_eq!(rejected_setter(builder).await, "client");
+    }
+
+    #[tokio::test]
+    async fn handle_options_with_a_provider_set_build() {
         use finance_query_base::support::mock::{CountingProvider, provider_set};
 
         let tickers = Tickers::builder(["AAPL"])
             .with_provider_set(provider_set(CountingProvider::new()))
-            .lang("!")
+            .max_concurrency(2)
+            .no_cache()
+            .logo()
             .build()
             .await;
         assert!(tickers.is_ok());
     }
 
+    #[tokio::test]
+    async fn providers_tickers_builds() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let providers = crate::Providers::from_set(provider_set(CountingProvider::new()));
+        assert!(providers.tickers(["AAPL"]).build().await.is_ok());
+    }
+
     #[cfg(feature = "translation")]
     #[tokio::test]
     async fn lang_alone_does_not_translate() {
-        use finance_query_base::support::mock::{CountingProvider, provider_set};
-
         let tickers = Tickers::builder(["7203.T"])
-            .with_provider_set(provider_set(CountingProvider::new()))
             .lang("ja-JP")
             .build()
             .await

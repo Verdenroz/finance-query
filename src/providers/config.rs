@@ -32,15 +32,11 @@ use std::time::Duration;
 /// ```
 pub struct Providers {
     pub(crate) set: Arc<ProviderSet>,
-    lang: String,
 }
 
 impl std::fmt::Debug for Providers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Providers")
-            .field("set", &self.set)
-            .field("lang", &self.lang)
-            .finish()
+        f.debug_struct("Providers").field("set", &self.set).finish()
     }
 }
 
@@ -60,19 +56,7 @@ impl Providers {
     /// Not part of the stable API, no semver guarantees.
     #[doc(hidden)]
     pub fn from_set(set: Arc<ProviderSet>) -> Self {
-        Self::from_set_with_lang(set, ClientConfig::default().lang)
-    }
-
-    /// [`from_set`](Self::from_set) with an explicit language for the handles
-    /// this set creates.
-    ///
-    /// Not part of the stable API, no semver guarantees.
-    #[doc(hidden)]
-    pub fn from_set_with_lang(set: Arc<ProviderSet>, lang: impl Into<String>) -> Self {
-        Self {
-            set,
-            lang: lang.into(),
-        }
+        Self { set }
     }
 
     /// The underlying set, for `TickerBuilder::with_provider_set` and friends.
@@ -124,22 +108,20 @@ impl Providers {
 
     /// Create a [`TickersBuilder`](crate::TickersBuilder) pre-wired to this provider set.
     ///
-    /// The returned builder accepts the same optional configuration as
+    /// The returned builder accepts the handle options of
     /// [`Tickers::builder`](crate::Tickers::builder) (`.cache()`,
-    /// `.max_concurrency()`, `.logo()`, `.format()`) before calling `.build()`.
-    ///
-    /// The language configured via [`ProvidersBuilder::lang`] or
-    /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). It is a provider request hint only; translation
-    /// is requested per handle with `.translate_to()`.
+    /// `.no_cache()`, `.max_concurrency()`, `.logo()`, `.translate_to()`)
+    /// before calling `.build()`. The connection setters (`.region()`,
+    /// `.lang()`, `.region_code()`, `.timeout()`, `.proxy()`, `.client()`)
+    /// make `.build()` return `InvalidParameter`: the handle uses this set's
+    /// configuration, including the language set with
+    /// [`ProvidersBuilder::lang`] or [`ProvidersBuilder::region`].
     pub fn tickers<S, I>(&self, symbols: I) -> crate::TickersBuilder
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
     {
-        crate::Tickers::builder(symbols)
-            .lang(self.lang.clone())
-            .with_provider_set(Arc::clone(&self.set))
+        crate::Tickers::builder(symbols).with_provider_set(Arc::clone(&self.set))
     }
 
     /// Create a [`CryptoCoin`](crate::CryptoCoin) handle backed by this provider set.
@@ -649,7 +631,6 @@ impl ProvidersBuilder {
             .endpoints
             .get("yahoo")
             .map(|endpoint| Arc::from(endpoint.trim_end_matches('/')));
-        let lang = self.config.lang.clone();
         let mut keys = finance_query_base::support::keys::KeyMap::new();
         for (provider_key, api_key) in self.api_keys {
             if api_key.trim().is_empty() {
@@ -688,9 +669,6 @@ impl ProvidersBuilder {
             p.accepts_request_budget()
         })?;
         check_scoped_options(&set, "endpoint", &endpoints, |p| p.accepts_endpoint())?;
-        Ok(Providers {
-            set: Arc::new(set),
-            lang,
-        })
+        Ok(Providers { set: Arc::new(set) })
     }
 }

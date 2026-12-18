@@ -136,6 +136,18 @@ mod tests {
         .unwrap()
     }
 
+    #[tokio::test]
+    async fn a_failed_request_names_defillama() {
+        let error = test_client("http://127.0.0.1:1")
+            .chains()
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.provider(),
+            Some(finance_query_base::Provider::DefiLlama)
+        );
+    }
+
     /// Shape from api.llama.fi/protocol/{slug}, trimmed to a few snapshots.
     fn protocol_payload() -> String {
         serde_json::json!({

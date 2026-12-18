@@ -154,36 +154,41 @@ impl AlphaVantageClient {
     /// All AV endpoints use the same base URL with `function=` and `apikey=` query params.
     /// Additional params are passed as `&[(&str, &str)]`.
     pub async fn get(&self, function: &str, params: &[(&str, &str)]) -> Result<Value> {
-        self.limiter.acquire().await;
+        async {
+            self.limiter.acquire().await;
 
-        let mut query: Vec<(&str, &str)> = vec![("function", function), ("apikey", &self.api_key)];
-        query.extend_from_slice(params);
+            let mut query: Vec<(&str, &str)> =
+                vec![("function", function), ("apikey", &self.api_key)];
+            query.extend_from_slice(params);
 
-        debug!(target: log_target!(), "AlphaVantage request: function={function}");
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&query)
-            .send()
-            .await
-            .map_err(|error| self.map_transport_error(&error))?;
-        let status = resp.status();
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|error| self.map_transport_error(&error))?;
+            debug!(target: log_target!(), "AlphaVantage request: function={function}");
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&query)
+                .send()
+                .await
+                .map_err(|error| self.map_transport_error(&error))?;
+            let status = resp.status();
+            let bytes = resp
+                .bytes()
+                .await
+                .map_err(|error| self.map_transport_error(&error))?;
 
-        Self::check_status(status)?;
+            Self::check_status(status)?;
 
-        let payload = serde_json::from_slice::<Value>(&bytes).ok();
-        if let Some(payload) = &payload {
-            Self::check_error_payload(payload, &self.api_key)?;
+            let payload = serde_json::from_slice::<Value>(&bytes).ok();
+            if let Some(payload) = &payload {
+                Self::check_error_payload(payload, &self.api_key)?;
+            }
+
+            let json = payload.ok_or_else(|| {
+                FinanceError::response_structure("response", "Alpha Vantage returned invalid JSON")
+            })?;
+            Ok(json)
         }
-
-        let json = payload.ok_or_else(|| {
-            FinanceError::response_structure("response", "Alpha Vantage returned invalid JSON")
-        })?;
-        Ok(json)
+        .await
+        .map_err(|error: FinanceError| error.with_provider(Provider::AlphaVantage))
     }
 
     /// Execute a GET request that returns CSV data whose header starts with `header`.
@@ -193,28 +198,33 @@ impl AlphaVantageClient {
         params: &[(&str, &str)],
         header: &str,
     ) -> Result<String> {
-        self.limiter.acquire().await;
+        async {
+            self.limiter.acquire().await;
 
-        let mut query: Vec<(&str, &str)> = vec![("function", function), ("apikey", &self.api_key)];
-        query.extend_from_slice(params);
+            let mut query: Vec<(&str, &str)> =
+                vec![("function", function), ("apikey", &self.api_key)];
+            query.extend_from_slice(params);
 
-        debug!(target: log_target!(), "AlphaVantage CSV request: function={function}");
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&query)
-            .send()
-            .await
-            .map_err(|error| self.map_transport_error(&error))?;
-        let status = resp.status();
-        let body = resp
-            .text()
-            .await
-            .map_err(|error| self.map_transport_error(&error))?;
+            debug!(target: log_target!(), "AlphaVantage CSV request: function={function}");
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&query)
+                .send()
+                .await
+                .map_err(|error| self.map_transport_error(&error))?;
+            let status = resp.status();
+            let body = resp
+                .text()
+                .await
+                .map_err(|error| self.map_transport_error(&error))?;
 
-        Self::check_status(status)?;
-        Self::check_csv(&body, header, &self.api_key)?;
-        Ok(body)
+            Self::check_status(status)?;
+            Self::check_csv(&body, header, &self.api_key)?;
+            Ok(body)
+        }
+        .await
+        .map_err(|error: FinanceError| error.with_provider(Provider::AlphaVantage))
     }
 
     fn check_csv(body: &str, header: &str, api_key: &str) -> Result<()> {
@@ -301,6 +311,12 @@ mod tests {
 
     const EARNINGS_HEADER: &str =
         "symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay";
+
+    #[tokio::test]
+    async fn a_malformed_csv_names_alpha_vantage() {
+        let error = csv_result("not,a,calendar").await.unwrap_err();
+        assert_eq!(error.provider(), Some(Provider::AlphaVantage));
+    }
 
     async fn csv_result(body: &str) -> Result<String> {
         let mut server = mockito::Server::new_async().await;

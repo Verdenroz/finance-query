@@ -41,13 +41,16 @@ fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {
 /// [`SymbolMatch`]es. `limit` truncates the result. CoinGecko's `/search`
 /// takes no page size and returns every match in one response.
 pub async fn fetch_symbol_search_response(query: &str, limit: u32) -> Result<Vec<SymbolMatch>> {
-    let resp = super::client()?.search(query).await?;
-    Ok(resp
-        .coins
-        .into_iter()
-        .take(limit as usize)
-        .map(to_symbol_match)
-        .collect())
+    super::attributed(async {
+        let resp = super::client()?.search(query).await?;
+        Ok(resp
+            .coins
+            .into_iter()
+            .take(limit as usize)
+            .map(to_symbol_match)
+            .collect())
+    })
+    .await
 }
 
 #[cfg(test)]
