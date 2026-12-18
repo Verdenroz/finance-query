@@ -52,7 +52,7 @@ pub struct AnalystEstimateDTO {
     pub estimated_eps_low: Option<f64>,
     /// Number of analysts for revenue.
     #[serde(rename = "numAnalystsRevenue")]
-    pub number_analyst_estimated_revenue: Option<i32>,
+    pub number_analysts_estimated_revenue: Option<i32>,
     /// Number of analysts for EPS.
     #[serde(rename = "numAnalystsEps")]
     pub number_analysts_estimated_eps: Option<i32>,
@@ -72,7 +72,7 @@ impl From<AnalystEstimateDTO> for finance_query_base::models::fundamentals::Anal
             estimated_eps_avg,
             estimated_eps_high,
             estimated_eps_low,
-            number_analyst_estimated_revenue,
+            number_analysts_estimated_revenue,
             number_analysts_estimated_eps,
         } = d;
         init!(Self {
@@ -87,7 +87,7 @@ impl From<AnalystEstimateDTO> for finance_query_base::models::fundamentals::Anal
             estimated_eps_avg,
             estimated_eps_high,
             estimated_eps_low,
-            number_analyst_estimated_revenue,
+            number_analysts_estimated_revenue,
             number_analysts_estimated_eps,
         })
     }

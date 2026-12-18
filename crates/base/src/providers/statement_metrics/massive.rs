@@ -16,7 +16,7 @@ pub(super) fn derive_net_income(metrics: &Metrics) -> Metrics {
                 .and_then(|n| n.get(period))
                 .copied()
                 .unwrap_or(0.0);
-            (period.clone(), total - minority)
+            (*period, total - minority)
         })
         .collect();
     Metrics::from([("net_income".to_string(), net_income)])

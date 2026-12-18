@@ -2187,13 +2187,16 @@ const FMP_CASHFLOW_KEYS: [&str; 43] = [
 ];
 
 #[fixture]
-fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
+fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<chrono::NaiveDate, f64>> {
     FMP_CASHFLOW_KEYS
         .iter()
         .enumerate()
         .map(|(i, key)| {
             let by_period = (0..periods)
-                .map(|p| (format!("{}-09-30", 2024 - p), (i * 1000 + p) as f64))
+                .filter_map(|p| {
+                    let date = chrono::NaiveDate::from_ymd_opt(2024 - p as i32, 9, 30)?;
+                    Some((date, (i * 1000 + p) as f64))
+                })
                 .collect();
             (key.to_string(), by_period)
         })
@@ -2208,7 +2211,7 @@ fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
     alloc = 27000,
     covers = "finance_query::__bench::canonicalize_fmp_cashflow"
 )]
-fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<String, f64>>) {
+fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<chrono::NaiveDate, f64>>) {
     keep(__bench::canonicalize_fmp_cashflow(keep(metrics)));
 }
 

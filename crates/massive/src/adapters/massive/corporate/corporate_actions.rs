@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
 use finance_query_base::init;
-use finance_query_base::models::chart::events::{ChartEvents, DividendEvent, SplitEvent};
+use finance_query_base::models::chart::events::{self, ChartEvents};
 
 use super::super::build_client;
 use super::super::models::PaginatedResponseDTO;
@@ -81,38 +81,29 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
 
 /// Dividends are keyed by ex-dividend date, the date the price adjusts on.
 fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
-    let mut chart_events = ChartEvents::default();
-    chart_events.dividends = dividends
+    let dividends = dividends
         .into_iter()
         .filter_map(|d| {
             let date = parse_date(&d.ex_dividend_date)?;
-            Some((
-                date.to_string(),
-                init!(DividendEvent {
-                    amount: d.cash_amount?,
-                    date,
-                }),
-            ))
+            Some(events::Dividend::__new(date, d.cash_amount?, None))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .into_iter()
         .filter_map(|s| {
             let date = parse_date(&s.execution_date)?;
             let numerator = s.split_to?;
             let denominator = s.split_from?;
-            Some((
-                date.to_string(),
-                init!(SplitEvent {
-                    date,
-                    numerator,
-                    denominator,
-                    split_ratio: format!("{}:{}", numerator, denominator),
-                }),
-            ))
+            Some(init!(events::Split {
+                timestamp: date,
+                numerator,
+                denominator,
+                ratio: format!("{}:{}", numerator, denominator),
+                provider_id: None,
+            }))
         })
         .collect();
-    chart_events
+    ChartEvents::from_parts(dividends, splits, Vec::new())
 }
 
 #[cfg(test)]
@@ -143,10 +134,10 @@ mod tests {
             { "ticker": "AAPL", "cash_amount": 0.24, "pay_date": "2024-08-15" }
         ]))
         .unwrap();
-        let events = chart_events(dividends, Vec::new());
+        let dividends = chart_events(dividends, Vec::new()).to_dividends();
         let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
-        assert_eq!(events.dividends.len(), 1);
-        assert_eq!(events.dividends[&ex_date.to_string()].date, ex_date);
+        assert_eq!(dividends.len(), 1);
+        assert_eq!(dividends[0].timestamp, ex_date);
     }
 
     #[test]
@@ -161,8 +152,9 @@ mod tests {
         ]))
         .unwrap();
         let events = chart_events(dividends, splits);
-        assert!(events.dividends.is_empty());
-        assert_eq!(events.splits.len(), 1);
-        assert!(events.splits.values().all(|s| s.split_ratio == "4:1"));
+        assert!(events.to_dividends().is_empty());
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!(splits[0].ratio, "4:1");
     }
 }

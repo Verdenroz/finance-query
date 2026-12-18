@@ -128,7 +128,7 @@ Library side:
     #[derive(Debug, Clone, Deserialize)]
     pub struct OptionsChain {
         pub symbol: String,
-        pub expiration_dates: Vec<i64>,
+        pub expiration_dates: Vec<NaiveDate>,
         // ...
     }
     ```

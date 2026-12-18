@@ -481,10 +481,10 @@ mod tests {
         const AUG_21: i64 = 1_787_270_400; // 2026-08-21 Fri
         let opts: Options = serde_json::from_value(json!({
             "underlyingSymbol": "AAPL",
-            "expirationDates": [JUL_17, JUL_24, AUG_21],
+            "expirationDates": ([JUL_17, JUL_24, AUG_21].map(epoch_day_of)),
             "strikes": [100.0, 105.0, 110.0],
             "chains": [{
-                "expirationDate": JUL_17,
+                "expirationDate": epoch_day_of(JUL_17),
                 "calls": [{"contractSymbol":"A","strike":100.0},{"contractSymbol":"B","strike":105.0}],
                 "puts": [{"contractSymbol":"C","strike":100.0}]
             }]
@@ -519,9 +519,9 @@ mod tests {
                 .collect();
             serde_json::from_value(json!({
                 "underlyingSymbol": "AAPL",
-                "expirationDates": [JUL_17, AUG_21],
+                "expirationDates": ([JUL_17, AUG_21].map(epoch_day_of)),
                 "strikes": [100.0],
-                "chains": [{"expirationDate": ts, "calls": calls, "puts": []}]
+                "chains": [{"expirationDate": epoch_day_of(ts), "calls": calls, "puts": []}]
             }))
             .unwrap()
         };

@@ -22,9 +22,8 @@ pub struct Options {
     /// Underlying symbol
     pub underlying_symbol: Option<String>,
 
-    /// Every listed expiration (serialized as UTC-midnight Unix seconds), including ones with
-    /// no chain loaded
-    #[serde(with = "crate::kit::common::dates::epoch_day_vec")]
+    /// Every listed expiration, including ones with no chain loaded
+    #[serde(deserialize_with = "crate::kit::common::dates::iso_date_vec")]
     pub expiration_dates: Vec<NaiveDate>,
 
     /// Listed strike prices
@@ -265,10 +264,10 @@ mod tests {
     fn options() -> Options {
         serde_json::from_value(serde_json::json!({
             "underlyingSymbol": null,
-            "expirationDates": [1_735_689_600, 1_735_776_000],
+            "expirationDates": ["2025-01-01", "2025-01-02"],
             "strikes": [],
             "chains": [{
-                "expirationDate": 1_735_689_600,
+                "expirationDate": "2025-01-01",
                 "calls": [{ "contractSymbol": "C1", "strike": 10.0 }],
                 "puts": [
                     { "contractSymbol": "P1", "strike": 9.0 },
@@ -316,7 +315,7 @@ mod tests {
                 serde_json::from_value(serde_json::json!({
                     "contractSymbol": symbol,
                     "strike": 1.0,
-                    "expiration": expiration,
+                    "expiration": expiration.map(day),
                 }))
                 .unwrap()
             };
@@ -351,7 +350,7 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "contractSymbol": symbol,
             "strike": strike,
-            "expiration": expiration,
+            "expiration": expiration.map(day),
         }))
         .unwrap()
     }
@@ -431,7 +430,9 @@ mod tests {
         let json = serde_json::to_value(&options).unwrap();
         assert!(json.get("optionChain").is_none());
         assert_eq!(json["underlyingSymbol"], "AAPL");
-        assert_eq!(json["chains"][0]["expirationDate"], 1_735_689_600);
+        assert_eq!(json["expirationDates"], serde_json::json!(["2025-01-01"]));
+        assert_eq!(json["chains"][0]["expirationDate"], "2025-01-01");
+        assert_eq!(json["chains"][0]["calls"][0]["expiration"], "2025-01-01");
         let back: Options = serde_json::from_value(json).unwrap();
         assert_eq!(back.chains.len(), 1);
         assert_eq!(back.calls().len(), 1);
