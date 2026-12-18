@@ -67,11 +67,13 @@ index_path() {
     esac
 }
 
+# Not grep -q: it exits on the first match, and under pipefail curl's broken pipe
+# then reads as "not published".
 is_published() {
     local name=$1 version=$2
     curl --fail --silent --show-error --location \
         "https://index.crates.io/$(index_path "$name")" 2>/dev/null \
-        | grep -q "\"vers\":\"$version\""
+        | grep -F "\"vers\":\"$version\"" >/dev/null
 }
 
 selected() {
@@ -100,16 +102,30 @@ wait_for_rate_limit() {
     sleep "$wait"
 }
 
+# cargo stops waiting for the index after a minute, and the next crate pins this
+# version with `=`, so its verify build fails until the version is visible.
+wait_until_indexed() {
+    local name=$1 version=$2 tries=60
+    until is_published "$name" "$version"; do
+        tries=$((tries - 1))
+        if [ "$tries" -eq 0 ]; then
+            echo "$name $version is not on the index after 10 minutes" >&2
+            return 1
+        fi
+        sleep 10
+    done
+}
+
 publish_one() {
-    local name=$1 log status
+    local name=$1 version=$2 log status
     log=$(mktemp)
     while true; do
         status=0
         cargo publish -p "$name" 2>&1 | tee "$log" || status=$?
-        if [ "$status" -eq 0 ]; then
+        if [ "$status" -eq 0 ] || grep -qE 'already (exists|uploaded)' "$log"; then
             break
         fi
-        if grep -qiE '429|too many|try again after' "$log"; then
+        if grep -qiE 'status 429|try again after' "$log"; then
             wait_for_rate_limit "$log"
             continue
         fi
@@ -117,6 +133,7 @@ publish_one() {
         return "$status"
     done
     rm -f "$log"
+    wait_until_indexed "$name" "$version"
 }
 
 pending=()
@@ -126,7 +143,7 @@ while read -r name version; do
         echo "skip     $name $version (already on crates.io)"
     else
         echo "publish  $name $version"
-        pending+=("$name")
+        pending+=("$name $version")
     fi
 done < <(ordered_crates)
 
@@ -137,13 +154,13 @@ fi
 
 if $dry_run; then
     args=()
-    for name in "${pending[@]}"; do
-        args+=(-p "$name")
+    for crate in "${pending[@]}"; do
+        args+=(-p "${crate% *}")
     done
     cargo publish --dry-run --no-verify "${args[@]}"
     exit 0
 fi
 
-for name in "${pending[@]}"; do
-    publish_one "$name"
+for crate in "${pending[@]}"; do
+    publish_one "${crate% *}" "${crate#* }"
 done
