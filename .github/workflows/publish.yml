@@ -123,10 +123,14 @@ jobs:
           TAG: ${{ github.ref_name }}
           USE_AUTO: ${{ steps.changelog.outputs.use_auto }}
         run: |
+          flags=()
+          if [[ "$TAG" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
           if [ "$USE_AUTO" = "true" ]; then
-            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes "${flags[@]}"
           else
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file /tmp/release_notes.md
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file /tmp/release_notes.md "${flags[@]}"
           fi
 
   mcp-registry:
