@@ -20,24 +20,18 @@ pub struct BenchmarkMetrics {
     /// run was given reinvested the same way.
     pub buy_and_hold_return: f64,
 
-    /// Jensen's Alpha: annualised strategy excess return over the benchmark (CAPM),
-    /// as a fraction (`0.02` means +2% a year).
+    /// Jensen's Alpha: the strategy's annualised excess return beyond what its
+    /// beta to the benchmark explains (CAPM), as a fraction (`0.02` means +2%
+    /// a year).
     ///
-    /// Computed as `strategy_ann - rf - β × (benchmark_ann - rf)` on the
-    /// timestamp-aligned subset of strategy and benchmark returns.
-    ///
-    /// # Accuracy Caveat
-    ///
-    /// Annualisation uses `aligned_bars / bars_per_year` to estimate elapsed
-    /// years.  If the strategy and benchmark candles have different sampling
-    /// frequencies (e.g., daily strategy vs. weekly benchmark), the aligned
-    /// subset contains far fewer bars than the full backtest period and the
-    /// per-year estimate will be wrong: both `strategy_ann` and `benchmark_ann`
-    /// are inflated by the same factor, but the risk-free rate is always the
-    /// true annual rate, making alpha unreliable.
-    ///
-    /// For accurate alpha, supply benchmark candles with the same interval
-    /// as the strategy candles.
+    /// The intercept of the regression of per-bar strategy excess returns on
+    /// benchmark excess returns, over the same paired returns as `beta`:
+    /// `(mean(s - rf) - beta * mean(b - rf)) * bars_per_year`, with `rf` the
+    /// per-bar rate `(1 + risk_free_rate)^(1 / bars_per_year) - 1`. A strategy
+    /// that holds the benchmark at 2x leverage has an alpha of 0 when
+    /// `risk_free_rate` is 0. Annualising by `bars_per_year` assumes the paired
+    /// returns are one bar of the run apart, so pair a benchmark of the same
+    /// interval.
     ///
     /// `None` when `beta` is `None`.
     pub jensens_alpha: Option<f64>,

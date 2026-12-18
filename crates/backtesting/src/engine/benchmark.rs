@@ -135,13 +135,15 @@ pub(super) fn compute_benchmark_metrics(
 
     let beta = compute_beta(&aligned_strategy, &aligned_benchmark);
 
-    // CAPM alpha on the same aligned sample used for beta/IR.
-    let strategy_ann = annualized_return_from_periodic(&aligned_strategy, bars_per_year);
-    let bench_ann = annualized_return_from_periodic(&aligned_benchmark, bars_per_year);
-    // Jensen's Alpha: excess strategy return over what CAPM predicts given beta.
-    // α = R_s - R_f - β(R_b - R_f), all as annual fractions.
-    let alpha =
-        beta.map(|beta| strategy_ann - risk_free_rate - beta * (bench_ann - risk_free_rate));
+    let alpha = beta.map(|beta| {
+        jensens_alpha(
+            &aligned_strategy,
+            &aligned_benchmark,
+            beta,
+            risk_free_rate,
+            bars_per_year,
+        )
+    });
 
     // Information ratio / tracking error: shared with the standalone `risk`
     // module via `finance_query_types::perf_metrics` (see that module's doc comment for why
@@ -276,21 +278,22 @@ fn span_return(closes: &[(i64, f64)]) -> f64 {
     }
 }
 
-/// Annualised return from periodic returns, as a fraction (0.01 for 1%).
-fn annualized_return_from_periodic(periodic_returns: &[f64], bars_per_year: f64) -> f64 {
-    let years = periodic_returns.len() as f64 / bars_per_year;
-    if years > 0.0 {
-        let growth = periodic_returns
-            .iter()
-            .fold(1.0_f64, |acc, r| acc * (1.0 + *r));
-        if growth <= 0.0 {
-            -1.0
-        } else {
-            growth.powf(1.0 / years) - 1.0
-        }
-    } else {
-        0.0
-    }
+/// Jensen's alpha: the intercept of the regression of per-bar strategy
+/// excess returns on benchmark excess returns, times `bars_per_year`.
+///
+/// `mean(s - rf) - beta * mean(b - rf)` with `rf` the per-bar rate
+/// `(1 + risk_free_rate)^(1 / bars_per_year) - 1`.
+fn jensens_alpha(
+    strategy_returns: &[f64],
+    benchmark_returns: &[f64],
+    beta: f64,
+    risk_free_rate: f64,
+    bars_per_year: f64,
+) -> f64 {
+    let rf = (1.0 + risk_free_rate).powf(1.0 / bars_per_year) - 1.0;
+    let mean_excess =
+        |returns: &[f64]| returns.iter().map(|r| r - rf).sum::<f64>() / returns.len() as f64;
+    (mean_excess(strategy_returns) - beta * mean_excess(benchmark_returns)) * bars_per_year
 }
 
 /// Compute beta of `strategy_returns` relative to `benchmark_returns`.
@@ -715,8 +718,26 @@ mod tests {
     #[test]
     fn test_buy_and_hold_and_annualized_returns_are_fractions() {
         assert!((span_return(&[(1, 100.0), (2, 110.0)]) - 0.1).abs() < 1e-12);
-        assert!((annualized_return_from_periodic(&[0.1], 1.0) - 0.1).abs() < 1e-12);
-        assert_eq!(annualized_return_from_periodic(&[-1.0], 1.0), -1.0);
+    }
+
+    #[test]
+    fn a_levered_benchmark_has_no_alpha() {
+        let path = |leverage: f64| {
+            let returns = (0..250).map(|i| if i % 2 == 0 { 0.01 } else { -0.01 });
+            std::iter::once(100.0)
+                .chain(returns.scan(100.0, move |close, r| {
+                    *close *= 1.0 + leverage * r;
+                    Some(*close)
+                }))
+                .collect::<Vec<f64>>()
+        };
+        let days = weekdays(251);
+        let symbol: Vec<(i64, f64)> = days.iter().copied().zip(path(2.0)).collect();
+        let benchmark: Vec<(i64, f64)> = days.iter().copied().zip(path(1.0)).collect();
+
+        let metrics = compare(&symbol, &benchmark);
+        assert!((metrics.beta.unwrap() - 2.0).abs() < 1e-9);
+        assert!(metrics.jensens_alpha.unwrap().abs() < 1e-12);
     }
 
     #[test]
