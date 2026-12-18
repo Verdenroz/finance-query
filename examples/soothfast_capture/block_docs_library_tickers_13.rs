@@ -7,7 +7,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch recommendations with limit
-    let response = tickers.recommendations(5).await?;
+    let response = tickers.similar_symbols(5).await?;
 
     // Process recommendations
     for (symbol, rec) in &response.recommendations {

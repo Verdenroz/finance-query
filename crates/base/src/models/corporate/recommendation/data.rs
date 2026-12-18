@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 /// convenient structure. This is the recommended type for serialization
 /// and API responses.
 ///
-/// Obtain via `Ticker::recommendations()`, or build one with `init!`.
+/// Obtain via `Ticker::similar_symbols()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
