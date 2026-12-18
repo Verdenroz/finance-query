@@ -227,8 +227,8 @@ impl Tickers {
     /// Batch fetch spark data for all symbols, one request per 20 symbols.
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
-    /// Unlike `charts()`, this fetches all symbols in ONE API call, making it
-    /// much more efficient for displaying price trends on dashboards or watchlists.
+    /// Unlike `charts()`, this batches symbols instead of sending one request
+    /// each, so it suits price trends on dashboards or watchlists.
     ///
     /// # Arguments
     ///
