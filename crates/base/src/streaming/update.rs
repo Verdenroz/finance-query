@@ -75,7 +75,8 @@ finance_query_types::impl_frame_enum!(MarketHoursType {
 pub struct PriceUpdate {
     /// Ticker symbol (e.g., "AAPL", "NVDA").
     pub symbol: String,
-    /// Last traded price, absent when the tick carries none.
+    /// Last traded price, absent when the tick carries none. On a Massive stream a symbol that has
+    /// not traded yet takes the midpoint of each two-sided quote instead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price: Option<f64>,
     /// Milliseconds since the Unix epoch, absent when not provided.

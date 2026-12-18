@@ -67,6 +67,8 @@ pub(crate) struct PriceMerger {
     class: AssetClass,
     quote_type: QuoteType,
     snapshots: HashMap<String, PriceUpdate>,
+    /// Symbols that have printed a trade; until then quotes set the price.
+    traded: HashSet<String>,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
@@ -76,6 +78,8 @@ impl SessionHandler<PriceUpdate> for PriceMerger {
 
     fn on_unsubscribe(&mut self, removed: &[String]) {
         prune_symbols(&mut self.snapshots, self.class, removed);
+        let snapshots = &self.snapshots;
+        self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
 }
 
@@ -93,6 +97,7 @@ impl PriceMerger {
                 _ => QuoteType::Unknown,
             },
             snapshots: HashMap::new(),
+            traded: HashSet::new(),
         }
     }
 
@@ -118,7 +123,11 @@ impl PriceMerger {
         match msg {
             MassiveMessage::Trade(trade) => {
                 let price = wire_price(trade.p)?;
-                let snapshot = self.entry(trade.symbol()?)?;
+                let symbol = trade.symbol()?;
+                if !self.traded.contains(symbol) {
+                    self.traded.insert(symbol.to_string());
+                }
+                let snapshot = self.entry(symbol)?;
                 snapshot.price = Some(price);
                 snapshot.last_size = trade.s.or(snapshot.last_size);
                 if let Some(x) = trade.x {
@@ -132,7 +141,9 @@ impl PriceMerger {
             MassiveMessage::Quote(quote) => {
                 // Only the stocks cluster documents an omitted side as no bid or offer.
                 let omitted_is_empty = self.class == AssetClass::Stocks;
-                let snapshot = self.entry(quote.symbol()?)?;
+                let symbol = quote.symbol()?;
+                let traded = self.traded.contains(symbol);
+                let snapshot = self.entry(symbol)?;
                 let side = |price: Option<f64>, size, last| match price {
                     None if omitted_is_empty => (None, None),
                     price => quote_side(price, size, last),
@@ -144,9 +155,8 @@ impl PriceMerger {
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                // Quote-only symbols would otherwise never report a price.
-                if snapshot.price.is_none() {
-                    snapshot.price = midpoint(snapshot);
+                if !traded {
+                    snapshot.price = midpoint(snapshot).or(snapshot.price);
                 }
                 Some(snapshot.clone())
             }
@@ -484,6 +494,31 @@ mod tests {
     }
 
     #[test]
+    fn quotes_own_the_price_until_the_first_trade() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"Q","sym":"MSFT","bp":100.0,"bs":1,"ap":101.0,"as":1,"t":1},
+                        {"ev":"Q","sym":"MSFT","bp":101.0,"bs":1,"ap":102.0,"as":1,"t":2},
+                        {"ev":"Q","sym":"MSFT","bp":101.5,"bs":1,"t":3},
+                        {"ev":"T","sym":"MSFT","p":101.2,"s":10,"t":4},
+                        {"ev":"Q","sym":"MSFT","bp":101.5,"bs":1,"ap":102.5,"as":1,"t":5}]"#;
+        let prices: Vec<Option<f64>> = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .map(|snapshot| snapshot.price)
+            .collect();
+        assert_eq!(
+            prices,
+            [
+                Some(100.5),
+                Some(101.5),
+                Some(101.5),
+                Some(101.2),
+                Some(101.2)
+            ]
+        );
+    }
+
+    #[test]
     fn aggregate_without_close_keeps_the_trade_price() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"t":1},
@@ -557,6 +592,7 @@ mod tests {
 
         merger.on_unsubscribe(&["aapl".to_string()]);
         assert_eq!(merger.snapshots.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+        assert_eq!(merger.traded.iter().collect::<Vec<_>>(), vec!["NVDA"]);
     }
 
     #[test]

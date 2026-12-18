@@ -155,7 +155,7 @@ On Massive streams a price of exactly 0, or a non-finite one, carries no value, 
 
 | Asset class | Fields |
 |-------------|--------|
-| Stocks, options, futures, crypto | `price` (last trade, or the quote midpoint before the first trade), `last_size`, `exchange`, `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
+| Stocks, options, futures, crypto | `price` (the midpoint of each two-sided quote until the symbol's first trade, then the last trade), `last_size`, `exchange`, `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
 | Forex | `price` (quote midpoint, or the per-minute aggregate close), `bid`, `ask`, `day_high` and `day_low` (the range of the aggregates received since subscribing), `currency`, `timestamp_ms` |
 | Indices | `price`, `currency`, `timestamp_ms` |
 
