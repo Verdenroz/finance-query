@@ -36,6 +36,8 @@ mod fundamentals;
 mod membership;
 mod quotes;
 
+#[cfg(feature = "backtesting")]
+pub use analysis::BatchBacktestResponse;
 pub use corporate::BatchCalendarResponse;
 pub use quotes::{BatchQuotesAs, BatchQuotesResponse};
 

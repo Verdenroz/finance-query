@@ -24,6 +24,7 @@ pub struct CountingProvider {
     failing_quote: Option<&'static str>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
+    failing_chart: Option<&'static str>,
 }
 
 impl CountingProvider {
@@ -65,6 +66,14 @@ impl CountingProvider {
         })
     }
 
+    /// A provider whose chart fetch fails for `symbol` alone.
+    pub fn failing_chart(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_chart: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
     fn build(failing_events: Option<&'static str>) -> Arc<Self> {
         Arc::new(Self {
             failing_events,
@@ -83,6 +92,7 @@ impl CountingProvider {
             failing_quote: None,
             option_expiration: None,
             slow_chart: None,
+            failing_chart: None,
         }
     }
 
@@ -140,10 +150,30 @@ impl ChartProvider for CountingProvider {
         if self.slow_chart == Some(symbol) {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
+        if self.failing_chart == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "chart upstream failed",
+            ));
+        }
         Ok(init!(Chart {
             symbol: symbol.to_string(),
             meta: ChartMeta::default(),
-            candles: Vec::new(),
+            candles: (0..5)
+                .map(|day| {
+                    let close = 100.0 + day as f64;
+                    crate::models::chart::Candle::__new(
+                        1_700_000_000 + day * 86_400,
+                        close,
+                        close,
+                        close,
+                        close,
+                        1_000.0,
+                        None,
+                        Some(Provider::Yahoo),
+                    )
+                })
+                .collect(),
             interval: None,
             range: None,
             provider_id: Some(Provider::Yahoo),

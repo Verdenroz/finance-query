@@ -318,6 +318,8 @@ pub use tickers::{
     SymbolError, SymbolMap, Tickers, TickersBuilder,
 };
 
+#[cfg(feature = "backtesting")]
+pub use tickers::BatchBacktestResponse;
 #[cfg(feature = "indicators")]
 pub use tickers::BatchIndicatorsResponse;
 
