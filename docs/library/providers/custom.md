@@ -140,7 +140,7 @@ Within a major version:
 - The capability traits, `ProviderAdapter`, `ProviderCore` and every method documented on them keep their names and signatures.
 - A minor release may add a method to a trait. It always has a default body, so existing providers keep compiling.
 - A minor release may add a field to a response model. Providers that build models with `init!` and a base keep compiling.
-- A minor release may add a field to a `FinanceError` variant. Providers that build errors with the constructors, such as `FinanceError::symbol_not_found(symbol, context)`, keep compiling.
+- A minor release may add a field to a `FinanceError` variant. Providers that build errors with the constructors, such as `FinanceError::symbol_not_found(symbol, context)`, keep compiling. A transport or parse failure from the provider's own HTTP client or parser is `FinanceError::http(source)` or `FinanceError::json(source)`; chain `with_provider(self.id())` to name the provider.
 
 Methods hidden from the documentation exist for specific built-in providers and can change in any release. So can everything in the `finance-query-*` crates the library is built from: depend on `finance-query` only.
 

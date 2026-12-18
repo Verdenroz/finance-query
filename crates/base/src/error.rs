@@ -340,19 +340,13 @@ pub type Result<T> = std::result::Result<T, FinanceError>;
 
 impl From<reqwest::Error> for FinanceError {
     fn from(error: reqwest::Error) -> Self {
-        Self::Http {
-            provider: None,
-            source: Box::new(error),
-        }
+        Self::http(error)
     }
 }
 
 impl From<serde_json::Error> for FinanceError {
     fn from(error: serde_json::Error) -> Self {
-        Self::Json {
-            provider: None,
-            source: Box::new(error),
-        }
+        Self::json(error)
     }
 }
 
@@ -416,6 +410,32 @@ impl FinanceError {
     /// [`FinanceError::Network`] for a failed request to `provider`.
     pub fn network(provider: Provider) -> Self {
         Self::Network { provider }
+    }
+
+    /// [`FinanceError::Http`] wrapping a transport error from any HTTP
+    /// client, with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    ///
+    /// `?` on a `reqwest` call builds this variant through
+    /// `From<reqwest::Error>`; use this for any other client.
+    pub fn http(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Http {
+            provider: None,
+            source: source.into(),
+        }
+    }
+
+    /// [`FinanceError::Json`] wrapping a response parse error from any
+    /// parser, with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    ///
+    /// `?` on a `serde_json` call builds this variant through
+    /// `From<serde_json::Error>`; use this for any other parser.
+    pub fn json(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Json {
+            provider: None,
+            source: source.into(),
+        }
     }
 
     /// [`FinanceError::ResponseStructure`] for a missing or malformed
