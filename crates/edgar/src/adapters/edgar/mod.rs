@@ -518,7 +518,10 @@ mod tests {
     fn an_unconfigured_edgar_names_the_variable_that_configures_it() {
         let error = not_configured();
         assert_eq!(error.provider(), Some(finance_query_base::Provider::Edgar));
-        assert_eq!(error.to_string(), "edgar is not configured; set EDGAR_EMAIL");
+        assert_eq!(
+            error.to_string(),
+            "edgar is not configured; set EDGAR_EMAIL"
+        );
     }
 
     #[test]
