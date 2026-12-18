@@ -107,8 +107,8 @@ read the renamed fields must update; none are aliased.
   when the feed does not send them, where they were `0`, `false` or
   `CALL`, and are nullable on `GqlPriceUpdate`. Price alerts no longer
   fire on a tick with no price (#1079).
-- **GraphQL `timestampMs` and `reportDate` are `EpochMillis`**, a 64-bit
-  scalar serialized as a JSON number, where they were `Int` (#951).
+- **GraphQL `timestampMs` is `EpochMillis`**, a 64-bit scalar serialized
+  as a JSON number, where it was `Int` (#951).
 - **`fiveYearAvgDividendYield` is a fraction** like `dividendYield`: `0.46`
   becomes `0.0046` (#949).
 - **Error messages name providers by id** (`fred`, not `FRED`). Status
@@ -218,15 +218,62 @@ read the renamed fields must update; none are aliased.
   and `url` (#1062).
 - A date argument that is not a valid date is a 400: `asOf` on
   `fredSeries` and `/v2/fred/series/{id}`, `startDate` and `endDate` on
-  the EDGAR search, and an options `date` outside the range of valid
-  timestamps. A blank value still means the argument was not given. The
-  options `date` stays epoch seconds and is read as the UTC day it falls
-  on (#1061).
+  the EDGAR search, and an options `date` that is neither a date nor a
+  valid timestamp. A blank value still means the argument was not given
+  (#1061).
 - EDGAR `filingDate` and `reportDate` are nullable in GraphQL and are
   `null` in REST output where they were `""`. EDGAR leaves the report
   date blank for many form types (#1063).
 - `from` and `to` on the market calendar that are not dates are a 400. A
   blank value keeps its default (#1064).
+- Option expirations are `YYYY-MM-DD` strings: `expirationDates`,
+  `expirationDate` and a contract's `expiration` read `"2026-07-20"` where
+  they read `1784505600`. The `date` argument on `/v2/options`, GraphQL
+  `options` and `optionsBatch` takes the same string and still accepts
+  epoch seconds sent as a string, so a GraphQL `Int` literal must be
+  quoted. `contractSize` is removed, and so are the six always-null
+  statement-history fields on GraphQL quotes (#1084).
+- An EDGAR filing's `size`, `primaryDocument` and `primaryDocDescription`
+  are nullable. A CIK is a
+  JSON number where it was a string, and GraphQL
+  `GqlEdgarSubmissions.cik` and `GqlExecutiveCompensation.cik` are `Int`
+  where they were `String`. GraphQL `edgarSearch` rejects a `size`
+  outside 1 to 100, and the 10-K sections are keyed `risk_factors` and
+  `mdna` where they were `item_1a` and `item_7` (#1080, #1094).
+- Fields that held a date-time string are epoch seconds: a press
+  release's `publishedAt` replaces `date`, a market time's `open`, `close`
+  and `time` are numbers, sector and industry research `reportDate` is a
+  number, and GraphQL `GqlResearchReport.reportDate` is an `Int` of
+  seconds where it was `EpochMillis`. A market calendar entry gains `time`
+  (#1080).
+- News items' `source` and `image` are nullable, and `time` is gone; read
+  `publishedAt` (#1080).
+- `marketSummary` `regularMarketTime` is a number of epoch seconds where it
+  was a `{raw, fmt}` object, and `spark` is removed. Search quotes drop
+  `isYahooFinance`, `dispSecIndFlag`, `score`, `index` and
+  `nameChangeDate`. A listing's or symbol detail's `delistedUtc` string is
+  `delistedAt`, a number of epoch seconds (#1102).
+- Backtest metrics `annualizedReturn`, `winRate`, `avgTradeReturn`,
+  `avgWinReturn`, `avgLossReturn`, the three duration averages,
+  `largestWin`, `largestLoss` and `expectancy` are nullable, and the
+  ratios are `null` where they were `0.0` for a run with no defined
+  value. A backtest whose dividend fetch fails runs without dividends and
+  records it in `diagnostics` (#1101).
+- Treasury auctions read `highDiscountRate`, `competitiveAccepted`,
+  `noncompetitiveAccepted` and `federalReserveAccepted`, index changes
+  `addedSymbol` and `removedSymbol`, and an exchange's `suffix` is `null`
+  where it was `"N/A"`. `GET /v2/cftc/cot/{symbol}` and GraphQL
+  `commitmentsOfTraders` take `from` and `to`, and
+  `marketAndExchangeName` and `cftcContractMarketCode` are nullable. A
+  treasury auction `count` of 0 is a 400 (#1095).
+- Crypto coin `symbol` values are uppercase, and a `count` of 0 is a 400
+  (#1093).
+- `GqlPriceUpdate.price` is `Float`, `null` on a tick with no price, and a
+  stream tick leaves `price` out. A trade tick's `size` is `null` for a
+  print without one (#1099, #1108).
+- An indicator error answers 400 `BAD_REQUEST` where it answered 500
+  `INTERNAL_ERROR`, and a provider with no API key configured answers 501
+  `NOT_SUPPORTED` where it answered 400 `BAD_REQUEST` (#1110).
 
 ### Fixed
 

@@ -122,12 +122,45 @@ tools are new and no tool is renamed or removed.
   `url` (#1062).
 - `get_fred_series` with an `as_of` that is not a `YYYY-MM-DD` date, and
   `get_edgar_search` with such a `start_date` or `end_date`, return an
-  invalid-params error where the value used to go to the provider. The
-  `get_options` `expiration` is read as the UTC day it falls on (#1061).
+  invalid-params error where the value used to go to the provider (#1061).
 - `get_edgar_submissions` returns `null` for a filing's `filingDate` or
   `reportDate` where it returned `""` (#1063).
 - `get_market_calendar` with a `from` or `to` that is not a date returns
   an invalid-params error (#1064).
+- `get_options` takes `expiration` as a `YYYY-MM-DD` string where it took
+  epoch seconds, and returns expirations in the same form: `"2026-07-20"`
+  where it returned `1784505600`. `contractSize` is removed from
+  contracts (#1084).
+- `get_edgar_submissions` filings can have a `null` `size`,
+  `primaryDocument` or `primaryDocDescription`. A CIK is a number where it
+  was a string, and `get_filing_sections` keys the 10-K sections
+  `risk_factors` and `mdna` where they were `item_1a` and `item_7`
+  (#1080, #1094).
+- `get_press_releases` items read `publishedAt`, epoch seconds, where they
+  read `date`. `get_market_hours` reports `open`, `close` and `time` as
+  epoch seconds where they were ISO 8601 strings, and `get_sector` and
+  `get_industry` research `reportDate` is epoch seconds (#1080).
+- `get_news`, `get_crypto_news` and `get_forex_news` items can have a
+  `null` `source` or `image`, and `time` is gone; read `publishedAt`
+  (#1080).
+- `get_market_summary` reports `regularMarketTime` as epoch seconds and
+  has no `spark`. `search` quotes drop `isYahooFinance`, `dispSecIndFlag`
+  and `score`, and `get_symbol_details` reads `delistedAt`, epoch seconds,
+  where it read `delistedUtc` (#1102).
+- `run_backtest` reports `annualizedReturn`, `winRate`, the trade return
+  and duration averages, `largestWin`, `largestLoss` and `expectancy` as
+  `null` when the run has no value for them, and its ratios as `null`
+  where they were `0.0` (#1101).
+- `get_treasury_auctions` reads `highDiscountRate`, `competitiveAccepted`,
+  `noncompetitiveAccepted` and `federalReserveAccepted`, and
+  `get_index_constituent_changes` reads `addedSymbol` and `removedSymbol`
+  (#1095).
+- `get_crypto_coins` returns uppercase `symbol` values, and a `count` of 0
+  is an invalid-params error (#1093).
+- An indicator error from `get_indicators` is an invalid-params error
+  where it was an internal error, and a provider with no API key
+  configured is an internal error where it was an invalid-params error
+  (#1110).
 
 ### Fixed
 
