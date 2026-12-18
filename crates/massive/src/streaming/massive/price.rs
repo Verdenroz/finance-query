@@ -120,9 +120,10 @@ impl PriceMerger {
 
     /// Merge one event, returning the updated snapshot when it carried a price.
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<PriceUpdate> {
+        let class = self.class;
         match msg {
             MassiveMessage::Trade(trade) => {
-                let price = wire_price(trade.p)?;
+                let price = wire_price(class, trade.p)?;
                 let symbol = trade.symbol()?;
                 if !self.traded.contains(symbol) {
                     self.traded.insert(symbol.to_string());
@@ -140,13 +141,13 @@ impl PriceMerger {
             }
             MassiveMessage::Quote(quote) => {
                 // Only the stocks cluster documents an omitted side as no bid or offer.
-                let omitted_is_empty = self.class == AssetClass::Stocks;
+                let omitted_is_empty = class == AssetClass::Stocks;
                 let symbol = quote.symbol()?;
                 let traded = self.traded.contains(symbol);
                 let snapshot = self.entry(symbol)?;
                 let side = |price: Option<f64>, size, last| match price {
                     None if omitted_is_empty => (None, None),
-                    price => quote_side(price, size, last),
+                    price => quote_side(class, price, size, last),
                 };
                 (snapshot.bid, snapshot.bid_size) =
                     side(quote.bp, quote.bs, (snapshot.bid, snapshot.bid_size));
@@ -155,15 +156,18 @@ impl PriceMerger {
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                if !traded && wire_price(quote.bp).is_some() && wire_price(quote.ap).is_some() {
+                if !traded
+                    && wire_price(class, quote.bp).is_some()
+                    && wire_price(class, quote.ap).is_some()
+                {
                     snapshot.price = midpoint(snapshot);
                 }
                 Some(snapshot.clone())
             }
             MassiveMessage::ForexQuote(quote) => {
                 let snapshot = self.entry(quote.p.as_deref()?)?;
-                snapshot.bid = wire_price(quote.b);
-                snapshot.ask = wire_price(quote.a);
+                snapshot.bid = wire_price(class, quote.b);
+                snapshot.ask = wire_price(class, quote.a);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -172,10 +176,10 @@ impl PriceMerger {
             }
             MassiveMessage::Aggregate(agg) => {
                 let snapshot = self.entry(agg.symbol()?)?;
-                snapshot.price = wire_price(agg.c).or(snapshot.price);
+                snapshot.price = wire_price(class, agg.c).or(snapshot.price);
                 snapshot.open_price = agg
                     .op
-                    .map_or(snapshot.open_price, |op| wire_price(Some(op)));
+                    .map_or(snapshot.open_price, |op| wire_price(class, Some(op)));
                 snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
                 snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
                 snapshot.day_volume = agg.av.or(snapshot.day_volume);
@@ -187,7 +191,7 @@ impl PriceMerger {
             }
             MassiveMessage::IndexValue(index) => {
                 let snapshot = self.entry(index.ticker.as_deref()?)?;
-                snapshot.price = wire_price(index.val).or(snapshot.price);
+                snapshot.price = wire_price(class, index.val).or(snapshot.price);
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -530,6 +534,42 @@ mod tests {
             .expect("quote dropped");
         assert_eq!(snapshot.bid, Some(64000.0));
         assert_eq!(snapshot.price, Some(65000.5));
+    }
+
+    #[test]
+    fn a_futures_spread_trading_through_zero_keeps_every_price() {
+        let mut merger = PriceMerger::new(AssetClass::Futures);
+        let frame = r#"[{"ev":"T","sym":"CLK0-CLM0","p":-0.25,"s":1,"t":1},
+                        {"ev":"T","sym":"CLK0-CLM0","p":0.0,"s":1,"t":2},
+                        {"ev":"T","sym":"CLK0-CLM0","p":0.25,"s":1,"t":3}]"#;
+        let prices: Vec<Option<f64>> = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .map(|snapshot| snapshot.price)
+            .collect();
+        assert_eq!(prices, [Some(-0.25), Some(0.0), Some(0.25)]);
+    }
+
+    #[test]
+    fn a_zero_futures_quote_side_is_a_price() {
+        let mut merger = PriceMerger::new(AssetClass::Futures);
+        let frame = r#"[{"ev":"Q","sym":"CLK0-CLM0","bp":0.0,"bs":3,"ap":0.05,"as":2,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, Some(0.0));
+        assert_eq!(snapshot.bid_size, Some(3.0));
+        assert_eq!(snapshot.price, Some(0.025));
+    }
+
+    #[test]
+    fn a_zero_index_value_is_a_price() {
+        let mut merger = PriceMerger::new(AssetClass::Indices);
+        let frame = r#"[{"ev":"V","val":0.0,"T":"I:VIXSPREAD","t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("index value dropped");
+        assert_eq!(snapshot.price, Some(0.0));
     }
 
     #[test]

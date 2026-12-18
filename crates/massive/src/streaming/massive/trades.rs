@@ -59,21 +59,21 @@ impl StreamSource<TradeTick> for MassiveTradeSource {
                 broadcast_tx,
                 command_rx,
                 ready,
-                Decode(|msg| to_tick(msg).into_iter().collect()),
+                Decode(|msg| to_tick(self.class, msg).into_iter().collect()),
             ))
             .await
     }
 }
 
 /// Map a wire trade event onto the public tick shape.
-pub(crate) fn to_tick(msg: MassiveMessage) -> Option<TradeTick> {
+pub(crate) fn to_tick(class: AssetClass, msg: MassiveMessage) -> Option<TradeTick> {
     let MassiveMessage::Trade(trade) = msg else {
         return None;
     };
     let symbol = trade.symbol()?.to_string();
     Some(init!(TradeTick {
         symbol,
-        price: wire_price(trade.p)?,
+        price: wire_price(class, trade.p)?,
         size: trade.s,
         exchange: trade.x,
         conditions: trade.c.unwrap_or_default(),
@@ -94,7 +94,7 @@ mod tests {
                         {"ev":"T","sym":"AAPL","p":186.21,"s":25,"x":11,"t":3}]"#;
         let ticks: Vec<TradeTick> = parse_messages(frame)
             .into_iter()
-            .filter_map(to_tick)
+            .filter_map(|msg| to_tick(AssetClass::Stocks, msg))
             .collect();
 
         assert_eq!(ticks.len(), 3, "no print may be coalesced away");
@@ -113,7 +113,7 @@ mod tests {
         let frame = r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"i":"t-1","t":9}]"#;
         let tick = parse_messages(frame)
             .into_iter()
-            .find_map(to_tick)
+            .find_map(|msg| to_tick(AssetClass::Stocks, msg))
             .expect("crypto print dropped");
         assert_eq!(tick.symbol, "BTC-USD");
         assert_eq!(tick.trade_id.as_deref(), Some("t-1"));
@@ -124,7 +124,7 @@ mod tests {
         let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"x":4,"t":1}]"#;
         let tick = parse_messages(frame)
             .into_iter()
-            .find_map(to_tick)
+            .find_map(|msg| to_tick(AssetClass::Stocks, msg))
             .expect("print dropped");
         assert_eq!(tick.size, None);
         assert_eq!(tick.notional(), None);
@@ -140,7 +140,7 @@ mod tests {
         assert!(
             parse_messages(frame)
                 .into_iter()
-                .find_map(to_tick)
+                .find_map(|msg| to_tick(AssetClass::Stocks, msg))
                 .is_none()
         );
     }
@@ -150,9 +150,22 @@ mod tests {
         let frame = r#"[{"ev":"T","sym":"CLK0","p":-37.63,"s":1,"t":1}]"#;
         let tick = parse_messages(frame)
             .into_iter()
-            .find_map(to_tick)
+            .find_map(|msg| to_tick(AssetClass::Stocks, msg))
             .expect("negative print dropped");
         assert_eq!(tick.price, -37.63);
+    }
+
+    #[test]
+    fn a_futures_spread_trading_through_zero_yields_every_print() {
+        let frame = r#"[{"ev":"T","sym":"CLK0-CLM0","p":-0.25,"s":1,"t":1},
+                        {"ev":"T","sym":"CLK0-CLM0","p":0.0,"s":1,"t":2},
+                        {"ev":"T","sym":"CLK0-CLM0","p":0.25,"s":1,"t":3}]"#;
+        let prices: Vec<f64> = parse_messages(frame)
+            .into_iter()
+            .filter_map(|msg| to_tick(AssetClass::Futures, msg))
+            .map(|tick| tick.price)
+            .collect();
+        assert_eq!(prices, [-0.25, 0.0, 0.25]);
     }
 
     #[test]
@@ -161,7 +174,7 @@ mod tests {
         assert!(
             parse_messages(frame)
                 .into_iter()
-                .find_map(to_tick)
+                .find_map(|msg| to_tick(AssetClass::Stocks, msg))
                 .is_none()
         );
     }

@@ -196,22 +196,25 @@ pub(crate) fn prune_symbols<V>(
     state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
 }
 
-/// A wire price of exactly 0, or a non-finite one, carries no value. Negative
-/// prices are real: futures and spreads trade below zero.
-pub(crate) fn wire_price(price: Option<f64>) -> Option<f64> {
-    price.filter(|p| *p != 0.0 && p.is_finite())
+/// A wire price as the asset class reads it. A non-finite price carries no value,
+/// and neither does an exact 0 except on futures and indices, where spreads and
+/// index values pass through zero. Negative prices are real.
+pub(crate) fn wire_price(class: AssetClass, price: Option<f64>) -> Option<f64> {
+    let zero_is_price = matches!(class, AssetClass::Futures | AssetClass::Indices);
+    price.filter(|p| p.is_finite() && (zero_is_price || *p != 0.0))
 }
 
 /// Merge a wire `(price, size)` pair, a quote side or a snapshot's last trade,
 /// into the last one: a price that carries no value clears both, and an omitted
 /// one keeps them.
 pub(crate) fn quote_side(
+    class: AssetClass,
     price: Option<f64>,
     size: Option<f64>,
     last: (Option<f64>, Option<f64>),
 ) -> (Option<f64>, Option<f64>) {
     match price {
-        Some(_) if wire_price(price).is_none() => (None, None),
+        Some(_) if wire_price(class, price).is_none() => (None, None),
         price => (price.or(last.0), size.or(last.1)),
     }
 }

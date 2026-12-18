@@ -151,7 +151,7 @@ Each update yielded by the stream contains:
 
 A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero. `option_type` and `mini_option` are set only on option ticks. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
 
-On Massive streams a price of exactly 0, or a non-finite one, carries no value, and a negative price is a real price. A trade without a price is skipped, with no update to any field, and a quote side priced at 0 sets that side's price and size to `None`. On stocks a quote that omits a side does the same, since that cluster omits a side with no bid or offer; other classes keep an omitted side's last value. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
+On Massive streams a non-finite price carries no value, and neither does a price of exactly 0 on stocks, options, crypto and forex. On futures and indices 0 is a real price, since spreads and index values pass through zero, and a negative price is real on every class. A trade without a price is skipped, with no update to any field, and a quote side whose price carries no value sets that side's price and size to `None`. On stocks a quote that omits a side does the same, since that cluster omits a side with no bid or offer; other classes keep an omitted side's last value. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
 
 | Asset class | Fields |
 |-------------|--------|
@@ -390,7 +390,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts. A print with a missing, zero or non-finite price is skipped; a negative price is kept.
+`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts. A print with a missing or non-finite price is skipped, and so is a zero price except on futures; a negative price is kept.
 
 <!-- soothfast:bind finance_query::streaming::TradeTick -->
 

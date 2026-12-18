@@ -223,7 +223,7 @@ impl ContractMerger {
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<OptionContractUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
-                let price = wire_price(trade.p)?;
+                let price = wire_price(AssetClass::Options, trade.p)?;
                 let Contract {
                     update: contract,
                     trade: origin,
@@ -244,10 +244,18 @@ impl ContractMerger {
                     ..
                 } = self.entry(quote.symbol()?)?;
                 *origin = Origin::Live(quote.t);
-                (contract.bid, contract.bid_size) =
-                    quote_side(quote.bp, quote.bs, (contract.bid, contract.bid_size));
-                (contract.ask, contract.ask_size) =
-                    quote_side(quote.ap, quote.ask_size, (contract.ask, contract.ask_size));
+                (contract.bid, contract.bid_size) = quote_side(
+                    AssetClass::Options,
+                    quote.bp,
+                    quote.bs,
+                    (contract.bid, contract.bid_size),
+                );
+                (contract.ask, contract.ask_size) = quote_side(
+                    AssetClass::Options,
+                    quote.ap,
+                    quote.ask_size,
+                    (contract.ask, contract.ask_size),
+                );
                 if let Some(t) = quote.t {
                     contract.timestamp_ms = Some(t);
                 }
@@ -275,11 +283,13 @@ impl ContractMerger {
             let last = snapshot.last_quote.as_ref();
             *quote = Origin::Snapshot;
             (contract.bid, contract.bid_size) = quote_side(
+                AssetClass::Options,
                 last.and_then(|q| q.bid),
                 last.and_then(|q| q.bid_size),
                 (contract.bid, contract.bid_size),
             );
             (contract.ask, contract.ask_size) = quote_side(
+                AssetClass::Options,
                 last.and_then(|q| q.ask),
                 last.and_then(|q| q.ask_size),
                 (contract.ask, contract.ask_size),
@@ -289,6 +299,7 @@ impl ContractMerger {
             let last = snapshot.last_trade.as_ref();
             *trade = Origin::Snapshot;
             (contract.last_price, contract.last_size) = quote_side(
+                AssetClass::Options,
                 last.and_then(|t| t.price),
                 last.and_then(|t| t.size),
                 (contract.last_price, contract.last_size),
@@ -411,16 +422,19 @@ pub(crate) fn snapshot_to_update(
     let quote = snapshot.last_quote.as_ref();
     let trade = snapshot.last_trade.as_ref();
     let (bid, bid_size) = quote_side(
+        AssetClass::Options,
         quote.and_then(|q| q.bid),
         quote.and_then(|q| q.bid_size),
         (None, None),
     );
     let (ask, ask_size) = quote_side(
+        AssetClass::Options,
         quote.and_then(|q| q.ask),
         quote.and_then(|q| q.ask_size),
         (None, None),
     );
     let (last_price, last_size) = quote_side(
+        AssetClass::Options,
         trade.and_then(|t| t.price),
         trade.and_then(|t| t.size),
         (None, None),
