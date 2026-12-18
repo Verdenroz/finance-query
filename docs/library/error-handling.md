@@ -76,7 +76,7 @@ use finance_query::FinanceError;
 
 fn is_connect_failure(error: &FinanceError) -> bool {
     match error {
-        FinanceError::Http(source) => source
+        FinanceError::Http { source, .. } => source
             .downcast_ref::<reqwest::Error>()
             .is_some_and(|e| e.is_connect()),
         _ => false,

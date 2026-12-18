@@ -167,7 +167,7 @@ async fn read_filing(
         Err(FinanceError::SymbolNotFound { context, .. }) => {
             Ok(Err(FinanceError::provider_error(Provider::Edgar, context)))
         }
-        Err(err @ (FinanceError::Json(_) | FinanceError::ResponseStructure { .. })) => Ok(Err(err)),
+        Err(err @ (FinanceError::Json { .. } | FinanceError::ResponseStructure { .. })) => Ok(Err(err)),
         Err(err) => Err(err),
     }
 }

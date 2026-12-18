@@ -80,8 +80,14 @@ pub enum FinanceError {
     ///
     /// The source is the underlying transport error, boxed. `From<reqwest::Error>`
     /// is implemented, so `?` on a `reqwest` call produces this variant.
-    #[error("HTTP request failed: {0}")]
-    Http(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("HTTP request failed: {source}")]
+    #[non_exhaustive]
+    Http {
+        /// Provider whose request failed, when known
+        provider: Option<Provider>,
+        /// The transport error
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 
     /// Transport-level failure whose source is withheld.
     ///
@@ -96,8 +102,17 @@ pub enum FinanceError {
     },
 
     /// Failed to parse JSON response
-    #[error("JSON parse error: {0}")]
-    Json(#[source] Box<dyn std::error::Error + Send + Sync>),
+    ///
+    /// The source is the parser's error, boxed. `From<serde_json::Error>` is
+    /// implemented, so `?` on a `serde_json` call produces this variant.
+    #[error("JSON parse error: {source}")]
+    #[non_exhaustive]
+    Json {
+        /// Provider whose response failed to parse, when known
+        provider: Option<Provider>,
+        /// The parser error
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 
     /// Response structure error - missing or malformed fields
     #[error("Response structure error in '{field}': {context}")]
@@ -325,13 +340,19 @@ pub type Result<T> = std::result::Result<T, FinanceError>;
 
 impl From<reqwest::Error> for FinanceError {
     fn from(error: reqwest::Error) -> Self {
-        Self::Http(Box::new(error))
+        Self::Http {
+            provider: None,
+            source: Box::new(error),
+        }
     }
 }
 
 impl From<serde_json::Error> for FinanceError {
     fn from(error: serde_json::Error) -> Self {
-        Self::Json(Box::new(error))
+        Self::Json {
+            provider: None,
+            source: Box::new(error),
+        }
     }
 }
 
@@ -520,7 +541,7 @@ impl FinanceError {
             self,
             FinanceError::Timeout { .. }
                 | FinanceError::RateLimited { .. }
-                | FinanceError::Http(_)
+                | FinanceError::Http { .. }
                 | FinanceError::Network { .. }
                 | FinanceError::AuthenticationFailed { .. }
                 | FinanceError::Server { .. }
@@ -560,10 +581,10 @@ impl FinanceError {
             Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
-            Self::Json(_) | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
+            Self::Json { .. } | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
                 ErrorCategory::Parsing
             }
-            Self::Http(_) | Self::Network { .. } | Self::Stream { .. } | Self::Io(_) => {
+            Self::Http { .. } | Self::Network { .. } | Self::Stream { .. } | Self::Io(_) => {
                 ErrorCategory::Network
             }
             Self::Provider { .. } => ErrorCategory::Provider,
@@ -585,6 +606,8 @@ impl FinanceError {
             | Self::Server { provider, .. }
             | Self::SymbolNotFound { provider, .. }
             | Self::ResponseStructure { provider, .. }
+            | Self::Http { provider, .. }
+            | Self::Json { provider, .. }
             | Self::ExternalApi { provider, .. } => *provider,
             Self::Network { provider }
             | Self::Provider { provider, .. }
@@ -604,6 +627,8 @@ impl FinanceError {
         | Self::Server { provider: p, .. }
         | Self::SymbolNotFound { provider: p, .. }
         | Self::ResponseStructure { provider: p, .. }
+        | Self::Http { provider: p, .. }
+        | Self::Json { provider: p, .. }
         | Self::ExternalApi {
             provider: p,
             service: None,
@@ -712,6 +737,16 @@ mod tests {
         let structure =
             FinanceError::response_structure("data", "missing").with_provider(Provider::Fred);
         assert_eq!(structure.provider(), Some(Provider::Fred));
+    }
+
+    #[test]
+    fn with_provider_attributes_transport_and_json_errors() {
+        let json = serde_json::from_str::<u32>("nope").unwrap_err();
+        let error = FinanceError::from(json).with_provider(Provider::Fred);
+        assert_eq!(error.provider(), Some(Provider::Fred));
+        let http = reqwest::Client::new().get("not a url").build().unwrap_err();
+        let error = FinanceError::from(http).with_provider(Provider::Fmp);
+        assert_eq!(error.provider(), Some(Provider::Fmp));
     }
 
     #[test]

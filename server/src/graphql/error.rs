@@ -131,11 +131,11 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::Timeout { .. } => ("TIMEOUT", 504),
         // Keyless adapters keep the raw transport error, so their timeouts
         // arrive here rather than as `Timeout`.
-        FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
+        FinanceError::Http { .. } if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
             ("TIMEOUT", 504)
         }
         // Auth failures concern the server's own provider keys, not the caller.
-        FinanceError::Http(_)
+        FinanceError::Http { .. }
         | FinanceError::Network { .. }
         | FinanceError::AuthenticationFailed { .. }
         | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
@@ -171,7 +171,7 @@ fn backtest_error_to_gql(err: &BacktestError) -> Error {
 
 fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
     match err {
-        FinanceError::Http(source) => source.downcast_ref(),
+        FinanceError::Http { source, .. } => source.downcast_ref(),
         _ => None,
     }
 }
@@ -192,7 +192,7 @@ pub fn client_message(err: &FinanceError) -> String {
             None => "An upstream provider refused the server's credentials".to_string(),
         };
     }
-    if matches!(err, FinanceError::Http(_)) {
+    if matches!(err, FinanceError::Http { .. }) {
         let e = transport_error(err);
         let host = e
             .and_then(|e| e.url())
