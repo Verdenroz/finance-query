@@ -34,7 +34,7 @@ async fn keyless_quote_by_coin_id() {
     assert_eq!(quote.id, "bitcoin");
     // Kraken calls it XBT internally; callers see BTC.
     assert_eq!(quote.symbol, "BTC");
-    assert_eq!(quote.name, "Bitcoin");
+    assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
     assert!(quote.price.is_some_and(|p| p > 0.0));
     assert!(quote.high_24h.is_some());
     assert_eq!(quote.market_cap, None);

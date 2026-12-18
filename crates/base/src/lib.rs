@@ -278,13 +278,10 @@ pub use models::{
         SearchQuotes, ThumbnailResolution,
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
-    filings::{
-        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilings, FactConcept, FactUnit,
-        FactsByTaxonomy,
-    },
+    filings::{EdgarFiling, EdgarFilingFile, EdgarFilings, FactConcept, FactUnit, FactsByTaxonomy},
     market::hours::MarketTime,
     market::market_summary::SparkData,
-    options::{Contracts, OptionChain, OptionContract, OptionsQuote},
+    options::{Contracts, OptionChain, OptionContract},
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},
 };

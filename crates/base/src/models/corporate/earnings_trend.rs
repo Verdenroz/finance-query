@@ -31,10 +31,18 @@ pub struct EarningsTrend {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EarningsTrendPeriod {
+    /// Period relative to the current fiscal period (e.g., "0q", "+1q", "0y", "+1y")
+    #[serde(default)]
+    pub period: Option<String>,
+
     /// End date for this period
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     pub end_date: Option<NaiveDate>,
+
+    /// Expected earnings growth over the period, as a fraction (0.05 = 5%)
+    #[serde(default)]
+    pub growth: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// Earnings estimates
     #[serde(default)]

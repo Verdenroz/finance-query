@@ -61,6 +61,17 @@ impl ChartProvider for CoinGeckoProvider {
     ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::coingecko::chart::fetch_chart_response(symbol, interval, range).await
     }
+
+    async fn fetch_chart_range(
+        &self,
+        symbol: &str,
+        interval: finance_query_base::Interval,
+        start: i64,
+        end: i64,
+    ) -> Result<finance_query_base::models::chart::Chart> {
+        crate::adapters::coingecko::chart::fetch_chart_range_response(symbol, interval, start, end)
+            .await
+    }
 }
 
 #[async_trait::async_trait]

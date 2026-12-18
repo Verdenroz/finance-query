@@ -19,16 +19,13 @@ use std::sync::OnceLock;
 pub struct ChartEvents {
     /// Dividend events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub dividends: HashMap<String, DividendEvent>,
+    pub(crate) dividends: HashMap<String, DividendEvent>,
     /// Stock split events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub splits: HashMap<String, SplitEvent>,
+    pub(crate) splits: HashMap<String, SplitEvent>,
     /// Capital gain events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub capital_gains: HashMap<String, CapitalGainEvent>,
+    pub(crate) capital_gains: HashMap<String, CapitalGainEvent>,
 
     /// Cached sorted dividend vector (computed once on first access)
     #[serde(skip)]

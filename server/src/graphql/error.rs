@@ -71,11 +71,16 @@ pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
     Ok(types)
 }
 
-/// Read an epoch-seconds argument as the UTC calendar day it falls on.
-pub fn epoch_date(arg_name: &str, seconds: i64) -> Result<NaiveDate, Error> {
-    chrono::DateTime::from_timestamp(seconds, 0)
+/// Parse a `YYYY-MM-DD` argument, also accepting epoch seconds read as the UTC
+/// calendar day they fall on.
+pub fn date_or_epoch(arg_name: &str, value: &str) -> Result<NaiveDate, Error> {
+    let value = value.trim();
+    value
+        .parse::<i64>()
+        .ok()
+        .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
         .map(|instant| instant.date_naive())
-        .ok_or_else(|| bad_request(format!("`{arg_name}` is not a valid epoch timestamp")))
+        .map_or_else(|| parse_date(arg_name, value), Ok)
 }
 
 /// A failure inside the server rather than in the request.
@@ -243,10 +248,16 @@ mod tests {
             optional_date("endDate", Some("2024-01-15")).unwrap(),
             NaiveDate::from_ymd_opt(2024, 1, 15)
         );
-        assert_eq!(
-            epoch_date("date", 1_735_689_600).unwrap().to_string(),
-            "2025-01-01"
-        );
+        for value in ["2025-01-01", "1735689600", "1735775999"] {
+            assert_eq!(
+                date_or_epoch("date", value).unwrap().to_string(),
+                "2025-01-01"
+            );
+        }
+        for value in ["2025-02-30", "99999999999999999999", ""] {
+            let err = date_or_epoch("date", value).unwrap_err();
+            assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+        }
     }
 
     #[test]

@@ -46,15 +46,19 @@ const COIN_IDS: &[(&str, &str, &str)] = &[
 
 /// Resolve a coin id or ticker to its common ticker (uppercase).
 ///
-/// Unknown ids are uppercased and passed through rather than rejected, so a
-/// coin missing from the table still reaches the exchange.
-pub fn resolve_ticker(id: &str) -> String {
+/// An id missing from the table passes through uppercased when it could be a
+/// ticker (ASCII letters and digits), so the exchange still sees it. Any other
+/// id, such as an unlisted hyphenated CoinGecko id, returns `None`.
+pub fn resolve_ticker(id: &str) -> Option<String> {
     let id = id.trim();
     COIN_IDS
         .iter()
         .find(|(coin_id, _, _)| coin_id.eq_ignore_ascii_case(id))
         .map(|(_, ticker, _)| (*ticker).to_string())
-        .unwrap_or_else(|| id.to_uppercase())
+        .or_else(|| {
+            (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
+                .then(|| id.to_uppercase())
+        })
 }
 
 /// The display name for a ticker, when it is one of the majors.
@@ -84,15 +88,23 @@ mod tests {
 
     #[test]
     fn ids_resolve_to_tickers_case_insensitively() {
-        assert_eq!(resolve_ticker("bitcoin"), "BTC");
-        assert_eq!(resolve_ticker("Ethereum"), "ETH");
-        assert_eq!(resolve_ticker(" solana "), "SOL");
+        assert_eq!(resolve_ticker("bitcoin").as_deref(), Some("BTC"));
+        assert_eq!(resolve_ticker("Ethereum").as_deref(), Some("ETH"));
+        assert_eq!(resolve_ticker(" solana ").as_deref(), Some("SOL"));
+        assert_eq!(resolve_ticker("AVALANCHE-2").as_deref(), Some("AVAX"));
+        assert_eq!(resolve_ticker("shiba-inu").as_deref(), Some("SHIB"));
     }
 
     #[test]
     fn unknown_ids_fall_through_as_tickers() {
-        assert_eq!(resolve_ticker("wif"), "WIF");
-        assert_eq!(resolve_ticker("btc"), "BTC");
+        assert_eq!(resolve_ticker("wif").as_deref(), Some("WIF"));
+        assert_eq!(resolve_ticker("btc").as_deref(), Some("BTC"));
+    }
+
+    #[test]
+    fn unknown_ids_that_cannot_be_tickers_do_not_resolve() {
+        assert_eq!(resolve_ticker("usd-coin"), None);
+        assert_eq!(resolve_ticker(""), None);
     }
 
     #[test]

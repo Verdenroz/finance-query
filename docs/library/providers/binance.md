@@ -16,8 +16,8 @@ Binance gives keyless, exchange-grade crypto data, where CoinGecko is aggregated
 
 | Capability | What Binance serves |
 |------------|--------------------|
-| `CRYPTO` | Rolling 24-hour quote per spot market |
-| `CHART` | Arbitrary-interval OHLCV klines |
+| `CRYPTO` | Rolling 24-hour quote per spot market (`CryptoCoin::quote`) |
+| `CHART` | OHLCV klines by range or by start and end time, at the [intervals below](#intervals) |
 
 ```rust no_run feature=binance
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
@@ -56,7 +56,7 @@ Binance names a market as one concatenated string with no separator (`BTCUSDT`).
 | chart symbol `BTCUSDT` | `BTCUSDT` |
 | chart symbol `ETH/BTC` | `ETHBTC` |
 
-CoinGecko-style coin ids are recognised for about 25 majors so a route swap between CoinGecko and Binance does not change your call sites. Anything not in that list is treated as a ticker, which is usually right.
+CoinGecko-style coin ids are recognised for about 25 majors, hyphenated ones such as `avalanche-2` included, so a route swap between CoinGecko and Binance does not change your call sites. Anything else made only of letters and digits is treated as a ticker, which is usually right. Any other id (`usd-coin`) returns `NotSupported`, so sequential routing falls through to the next provider.
 
 !!! warning "USD means USDT"
     Binance spot lists no USD markets: dollar pairs are quoted in the USDT stablecoin, so `"usd"` is mapped to `USDT`. That is what callers mean in practice, but USDT is not the US dollar and can trade off its peg.
@@ -66,9 +66,9 @@ CoinGecko-style coin ids are recognised for about 25 majors so a route swap betw
 <!-- soothfast:bind finance_query::CryptoQuote -->
 `CryptoQuote`:
 
-- `volume_24h` is the quote-asset volume (dollars for a `*USDT` market), which is comparable to other providers' figures. Binance also returns the base-asset volume, which is not used here.
+- `volume_24h` is the quote-asset volume (dollars for a `*USDT` market), the unit the field is defined in. Binance also returns the base-asset volume, which is not used here.
 - `market_cap` and `circulating_supply` are always `None`. An exchange sees its own trades and has no figure for how much of an asset exists; route `CRYPTO` to CoinGecko for supply-side figures.
-- `name` is the full coin name for the recognised majors, and the ticker otherwise.
+- `name` is the full coin name for the recognised majors, and `None` otherwise.
 <!-- /soothfast:bind -->
 
 `Chart`:
@@ -79,9 +79,9 @@ CoinGecko-style coin ids are recognised for about 25 majors so a route swap betw
 
 ## Intervals
 
-Every library interval maps to a Binance kline code except `ThreeMonths`, which Binance does not offer. That interval returns `NotSupported`, so sequential routing falls through to the next provider.
+Binance serves 1, 5, 15 and 30 minute, 1 hour, 1 day, 1 week and calendar-month klines. `TwoMinutes`, `NinetyMinutes`, `FiveDays` and `ThreeMonths` have no Binance kline code and return `NotSupported`, so sequential routing falls through to the next provider.
 
-Binance caps a single kline response at 1000 candles. Longer windows are walked forward automatically, up to 10 requests (10,000 candles) per chart, which is enough for five years of daily or a year of hourly data.
+Binance caps a single kline response at 1000 candles. Longer windows are walked forward automatically, up to 10 requests (10,000 candles) per chart, which is enough for five years of daily or a year of hourly data. A window that needs more keeps the newest 10,000 candles, oldest first, and a `TimeRange` chart then reports `range: None`, since it covers less than the range asked for.
 
 ## Rate limits
 

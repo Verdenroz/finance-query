@@ -54,3 +54,44 @@ pub fn crypto_chart(
         provider_id: Some(exchange.provider),
     })
 }
+
+/// The unix-second start of `range` ending at `now`: January 1 of `now`'s UTC
+/// year for [`TimeRange::YearToDate`], and
+/// [`TimeRange::approx_duration_secs`] before `now` otherwise.
+pub fn range_start(range: TimeRange, now: i64) -> i64 {
+    use chrono::{Datelike, TimeZone, Utc};
+    match range {
+        TimeRange::YearToDate => Utc
+            .timestamp_opt(now, 0)
+            .single()
+            .and_then(|t| Utc.with_ymd_and_hms(t.year(), 1, 1, 0, 0, 0).single())
+            .map_or(now, |jan_1| jan_1.timestamp()),
+        _ => now - range.approx_duration_secs(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn year_to_date_starts_on_january_first_utc() {
+        // 2026-12-15T02:48:20Z and 2026-01-01T00:00:00Z.
+        assert_eq!(
+            range_start(TimeRange::YearToDate, 1_797_302_900),
+            1_767_225_600
+        );
+        assert_eq!(
+            range_start(TimeRange::YearToDate, 1_767_225_600),
+            1_767_225_600
+        );
+    }
+
+    #[test]
+    fn other_ranges_count_back_their_approximate_span() {
+        assert_eq!(
+            range_start(TimeRange::OneMonth, 1_797_302_900),
+            1_797_302_900 - 30 * 86_400
+        );
+    }
+}

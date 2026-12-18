@@ -150,7 +150,7 @@ fn route_analysis_get_company_profile() {}
 )]
 fn route_filings_get_congressional_trades() {}
 
-/// Top coins by market cap
+/// Top coins by market cap; `count` takes 1 to 250
 ///
 /// Implements `handlers::crypto::get_crypto_coins`.
 #[soothfast::route(

@@ -146,7 +146,6 @@ fn chain_to_canonical(
             open_interest: contract.open_interest,
             bid: contract.bid,
             ask: contract.ask,
-            contract_size: None,
             expiration,
             last_trade_date: None,
             implied_volatility: contract.implied_volatility,

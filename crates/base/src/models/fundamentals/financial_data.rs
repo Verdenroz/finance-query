@@ -25,7 +25,7 @@ pub struct FinancialData<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_ratio: Option<F::Value<f64>>,
 
-    /// Debt to equity ratio
+    /// Debt to equity, in percent points (84.3 means debt is 84.3% of equity)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debt_to_equity: Option<F::Value<f64>>,
 
@@ -73,7 +73,7 @@ pub struct FinancialData<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operating_margins: Option<F::Value<f64>>,
 
-    /// Profit margins
+    /// Profit margin, as a fraction (0.25 = 25%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profit_margins: Option<F::Value<f64>>,
 

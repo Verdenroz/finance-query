@@ -1154,11 +1154,11 @@ Puts:
 ```json
 {
   "underlyingSymbol": "AAPL",
-  "expirationDates": [1784505600, 1784678400],
+  "expirationDates": ["2026-07-20", "2026-07-22"],
   "strikes": [215.0, 220.0],
   "chains": [
     {
-      "expirationDate": 1784505600,
+      "expirationDate": "2026-07-20",
       "calls": [{ "contractSymbol": "AAPL260721C00215000", "strike": 215.0 }],
       "puts": []
     }

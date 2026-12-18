@@ -1,4 +1,4 @@
-use crate::__dataframe::{EpochUnit, epoch_date, stack_rows, str_date};
+use crate::__dataframe::{EpochUnit, epoch_date, naive_date, stack_rows};
 use crate::ToDataFrame;
 use crate::constants::StatementType;
 use crate::providers::statement_metrics::canonicalize;
@@ -112,7 +112,7 @@ fn statement_rows(
     use polars::prelude::{NamedFrom, Series};
     use std::collections::BTreeMap;
 
-    let mut metrics: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    let mut metrics: BTreeMap<String, BTreeMap<chrono::NaiveDate, f64>> = BTreeMap::new();
     for (period, metric, value) in entry_values(entries, "endDate") {
         let Some(date) = period.and_then(|secs| DateTime::from_timestamp(secs, 0)) else {
             continue;
@@ -120,22 +120,22 @@ fn statement_rows(
         metrics
             .entry(metric.to_string())
             .or_default()
-            .insert(date.date_naive().to_string(), value);
+            .insert(date.date_naive(), value);
     }
     let metrics = canonicalize(Provider::Yahoo, statement_type, metrics);
 
-    let rows: Vec<(&str, &str, f64)> = metrics
+    let rows: Vec<(&chrono::NaiveDate, &str, f64)> = metrics
         .iter()
         .flat_map(|(metric, by_date)| {
             by_date
                 .iter()
-                .map(move |(date, value)| (date.as_str(), metric.as_str(), *value))
+                .map(move |(date, value)| (date, metric.as_str(), *value))
         })
         .collect();
     DataFrame::new(
         rows.len(),
         vec![
-            str_date("date".to_string(), rows.iter().map(|row| Some(row.0))),
+            naive_date("date".to_string(), rows.iter().map(|row| Some(row.0))),
             Series::new(
                 "metric".into(),
                 rows.iter().map(|row| row.1).collect::<Vec<_>>(),
