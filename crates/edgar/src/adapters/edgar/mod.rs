@@ -421,8 +421,9 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 
 /// Search SEC EDGAR filings by text content.
 ///
-/// `filters` carries the form types, date range, `cik`, page `limit`
-/// (default and maximum 100) and `offset`.
+/// `filters` carries the form types, date range, `cik`, `limit` (default
+/// 100, at most 10,000) and `offset` (below 10,000). EDGAR serves fixed
+/// pages of 100 hits, so a larger `limit` costs one request per page.
 ///
 /// # Example
 ///

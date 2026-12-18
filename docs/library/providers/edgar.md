@@ -261,7 +261,7 @@ Cash flow:
 
 ## Full-text search
 
-Search SEC EDGAR filings by text content. `FilingSearchFilters` narrows the search by form type (`forms`), filing date range (`from` and `to`) and filer (`cik`), and pages it with `offset` and `limit`. EDGAR serves fixed pages of 100 hits: `limit` defaults to 100, a larger `limit` fetches one page per 100 hits, and a `limit` of 0 is an `InvalidParameter` error. `total` counts every match but stops at 10,000.
+Search SEC EDGAR filings by text content. `FilingSearchFilters` narrows the search by form type (`forms`), filing date range (`from` and `to`) and filer (`cik`), and pages it with `offset` and `limit`. EDGAR serves fixed pages of 100 hits: `limit` defaults to 100, a larger `limit` fetches one page per 100 hits, and a `limit` of 0 or above 10,000 is an `InvalidParameter` error. EDGAR serves only the first 10,000 hits, so an `offset` of 10,000 or more is also an `InvalidParameter` error, and `total` counts every match but stops at 10,000. A page that fails fails the whole search.
 
 ```rust no_run
 use finance_query::{FilingSearchFilters, edgar};

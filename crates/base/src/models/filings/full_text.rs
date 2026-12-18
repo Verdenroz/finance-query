@@ -19,9 +19,9 @@ pub struct FilingSearchFilters {
     pub end_date: Option<NaiveDate>,
     /// Restrict to a single filer's CIK.
     pub cik: Option<u64>,
-    /// Maximum hits to return, at least 1. EDGAR returns 100 when unset.
+    /// Maximum hits to return, from 1 to 10,000. EDGAR returns 100 when unset.
     pub limit: Option<u32>,
-    /// Hits to skip, for paging.
+    /// Hits to skip, for paging. EDGAR serves only the first 10,000 hits.
     pub offset: Option<u32>,
 }
 
