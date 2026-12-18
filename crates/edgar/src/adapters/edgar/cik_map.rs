@@ -12,9 +12,11 @@ pub(super) type CikCache = Arc<RwLock<Option<CikMap>>>;
 const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// SEC spells share classes with a dash (`BRK-B`); callers also write `BRK.B`,
-/// `BRK/B` or `BRKB`.
+/// `BRK/B` or `BRKB`. Only dashed tickers get the separator-free spelling, so
+/// `NG.L` never lands on an unrelated `NGL`.
 pub(super) struct CikMap {
-    ciks: HashMap<String, u64>,
+    exact: HashMap<String, u64>,
+    compact: HashMap<String, u64>,
     pub(super) loaded_at: SystemTime,
 }
 
@@ -27,30 +29,33 @@ impl CikMap {
             .into_iter()
             .map(|(ticker, cik)| (ticker.to_uppercase(), cik))
             .collect();
-        let mut compact: HashMap<String, Option<u64>> = HashMap::new();
-        for (ticker, &cik) in &exact {
-            let slot = compact.entry(compact_ticker(ticker)).or_insert(Some(cik));
+        let mut candidates: HashMap<String, Option<u64>> = HashMap::new();
+        for (ticker, &cik) in exact.iter().filter(|(ticker, _)| ticker.contains('-')) {
+            let slot = candidates
+                .entry(compact_ticker(ticker))
+                .or_insert(Some(cik));
             if *slot != Some(cik) {
                 *slot = None;
             }
         }
-        let unambiguous: Vec<(String, u64)> = compact
+        let compact = candidates
             .into_iter()
-            .filter(|(key, _)| !exact.contains_key(key))
             .filter_map(|(key, cik)| cik.map(|cik| (key, cik)))
             .collect();
-        let mut ciks = exact;
-        ciks.extend(unambiguous);
-        Self { ciks, loaded_at }
+        Self {
+            exact,
+            compact,
+            loaded_at,
+        }
     }
 
     pub(super) fn get(&self, symbol: &str) -> Option<u64> {
         let upper = symbol.trim().to_uppercase();
         let dashed = upper.replace(['.', '/'], "-");
-        self.ciks
+        self.exact
             .get(&upper)
-            .or_else(|| self.ciks.get(&dashed))
-            .or_else(|| self.ciks.get(&compact_ticker(&upper)))
+            .or_else(|| self.exact.get(&dashed))
+            .or_else(|| self.compact.get(&compact_ticker(&upper)))
             .copied()
     }
 
@@ -59,7 +64,7 @@ impl CikMap {
     }
 
     pub(super) fn len(&self) -> usize {
-        self.ciks.len()
+        self.exact.len()
     }
 }
 
@@ -103,6 +108,16 @@ mod tests {
         let ciks = map(&[("AB-C", 1), ("A-BC", 2)]);
         assert_eq!(ciks.get("ABC"), None);
         assert_eq!(ciks.get("A.BC"), Some(2));
+    }
+
+    #[test]
+    fn a_separator_is_not_stripped_to_reach_an_undashed_ticker() {
+        let ciks = map(&[("NGL", 1504461), ("BRK-B", 1067983)]);
+        assert_eq!(ciks.get("NG.L"), None);
+        assert_eq!(ciks.get("NG-L"), None);
+        for symbol in ["BRK.B", "BRK-B", "BRKB"] {
+            assert_eq!(ciks.get(symbol), Some(1067983), "{symbol}");
+        }
     }
 
     #[test]
