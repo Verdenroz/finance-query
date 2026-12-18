@@ -1268,7 +1268,7 @@ for w in &report.windows {
 
 ## Monte Carlo simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). `IidShuffle` reorders the same trades, so every simulation has the observed total return, Sharpe and profit factor and only max drawdown varies; use `Bootstrap` or a block bootstrap for a distribution of returns:
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). Each trade enters a simulation as its P&L over the equity realised before it opened, so leverage, scale-outs and every sizing mode move a simulated path as far as they moved the backtest. Simulated equity is compounded from trade to trade, so max drawdown leaves out the swings while a position is open, and profit factor sums each simulated trade's P&L in currency. `IidShuffle` reorders the same trades, so every simulation has the observed total return and Sharpe and only max drawdown and profit factor vary; use `Bootstrap` or a block bootstrap for a distribution of returns. `p5` is the adverse tail of return, Sharpe and profit factor, and `p95` the adverse tail of drawdown:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1312,7 +1312,7 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 | Method | Description |
 |--------|-------------|
-| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown varies |
+| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown and profit factor vary |
 | `Bootstrap` | Draw trade returns with replacement (i.i.d. assumption) |
 | `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
 | `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |

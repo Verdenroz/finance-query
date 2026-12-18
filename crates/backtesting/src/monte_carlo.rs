@@ -1,9 +1,13 @@
 //! Monte Carlo simulation for backtesting results.
 //!
 //! Re-samples trade return sequences to estimate the distribution of outcomes.
+//! Each trade's return is its P&L over the equity realised before it opened,
+//! so leverage, scale-outs and every sizing mode move a simulated path as far
+//! as they moved the backtest. Drawdown is measured from trade to trade, so it
+//! leaves out the swings while a position is open.
 //! [`MonteCarloMethod::IidShuffle`] only reorders the observed trades, so it
-//! varies drawdown alone; the bootstrap and parametric methods also vary the
-//! return, Sharpe and profit factor.
+//! varies the path-dependent drawdown and currency profit factor alone; the
+//! bootstrap and parametric methods also vary the return and Sharpe.
 //! Uses an embedded xorshift64 PRNG to avoid adding an external dependency.
 //!
 //! # Example
@@ -16,12 +20,13 @@
 //!     .method(MonteCarloMethod::block_bootstrap(10))
 //!     .run(&result);
 //! println!("Median return: {:.2}%", mc.total_return_dist.p50 * 100.0);
-//! println!("5th pct drawdown: {:.2}%", mc.max_drawdown.p5 * 100.0);
+//! println!("95th pct drawdown: {:.2}%", mc.max_drawdown.p95 * 100.0);
 //! ```
 
 use serde::{Deserialize, Serialize};
 
 use super::result::BacktestResult;
+use crate::position::Trade;
 
 // ── Resampling method ─────────────────────────────────────────────────────────
 
@@ -40,8 +45,8 @@ pub enum MonteCarloMethod {
     /// Random reordering of the observed trade returns (Fisher-Yates). Default.
     ///
     /// Every simulation holds the same trades in a different order, so total
-    /// return, Sharpe and profit factor are identical in each one and only the
-    /// path-dependent max drawdown varies. Use it to ask how deep the drawdown
+    /// return and Sharpe are identical in each one and only the path-dependent
+    /// max drawdown and currency profit factor vary. Use it to ask how deep the drawdown
     /// could have been with the same trades; use [`Bootstrap`](Self::Bootstrap)
     /// or a block bootstrap for a distribution of returns. Destroys
     /// autocorrelation, which may underestimate sustained drawdowns for
@@ -163,9 +168,12 @@ impl MonteCarloConfig {
 
     /// Run the Monte Carlo simulation against a completed backtest result.
     ///
-    /// Extracts trade returns, generates `num_simulations` synthetic sequences
-    /// using the configured [`MonteCarloMethod`], rebuilds a synthetic equity
-    /// curve for each, and reports percentile statistics over all outcomes.
+    /// Takes each trade's P&L over the equity realised before it opened (the
+    /// initial capital plus the P&L of every trade closed by its entry),
+    /// generates `num_simulations` synthetic sequences of those returns using
+    /// the configured [`MonteCarloMethod`], compounds each into an equity path
+    /// from the initial capital, and reports percentile statistics over all
+    /// outcomes.
     ///
     /// If the result has fewer than 2 trades, or `num_simulations` is `0`,
     /// every percentile is derived from the single observed result.
@@ -174,7 +182,7 @@ impl MonteCarloConfig {
     /// a precise probability statement about future performance.
     pub fn run(&self, result: &BacktestResult) -> MonteCarloResult {
         let initial_capital = result.initial_capital;
-        let trade_returns: Vec<f64> = result.trades.iter().map(|t| t.net_return).collect();
+        let trade_returns = returns_on_equity(&result.trades, initial_capital);
 
         if trade_returns.len() < 2 || self.num_simulations == 0 {
             // Not enough trades to reshuffle: return degenerate result
@@ -197,7 +205,6 @@ impl MonteCarloConfig {
         let seed = self.seed.unwrap_or(12345);
         let mut rng = Xorshift64::new(seed);
 
-        let position_size = result.config.position_size_fraction;
         let years = result.years_spanned();
         let periods_per_year = if years > 0.0 {
             trade_returns.len() as f64 / years
@@ -240,7 +247,7 @@ impl MonteCarloConfig {
 
             // Single-pass: equity curve, drawdown, Sharpe (Welford), profit factor, no allocation.
             let (total_return, max_dd, sharpe, pf) =
-                run_simulation(&sim_buf, initial_capital, position_size, periods_per_year);
+                run_simulation(&sim_buf, initial_capital, periods_per_year);
 
             sim_returns.push(total_return);
             sim_drawdowns.push(max_dd);
@@ -271,7 +278,8 @@ impl MonteCarloConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PercentileStats<T = f64> {
-    /// 5th percentile (worst-case tail)
+    /// 5th percentile: the adverse tail of a return, Sharpe or profit factor,
+    /// and the mildest drawdowns
     pub p5: T,
     /// 25th percentile (lower quartile)
     pub p25: T,
@@ -279,7 +287,8 @@ pub struct PercentileStats<T = f64> {
     pub p50: T,
     /// 75th percentile (upper quartile)
     pub p75: T,
-    /// 95th percentile (best-case tail)
+    /// 95th percentile: the favourable tail of a return, Sharpe or profit
+    /// factor, and the deepest drawdowns
     pub p95: T,
     /// Mean across all simulations
     pub mean: T,
@@ -361,7 +370,8 @@ pub struct MonteCarloResult {
     /// simulations. Constant under [`MonteCarloMethod::IidShuffle`].
     pub total_return_dist: PercentileStats,
 
-    /// Distribution of maximum drawdown (0.0 to 1.0) across simulations
+    /// Distribution of maximum drawdown (0.0 to 1.0) across simulations,
+    /// measured on equity after each trade. `p95` is the adverse tail.
     pub max_drawdown: PercentileStats,
 
     /// Distribution of Sharpe ratio across simulations.
@@ -382,8 +392,9 @@ pub struct MonteCarloResult {
     /// [`PerformanceMetrics::sharpe_ratio`]: super::result::PerformanceMetrics::sharpe_ratio
     pub sharpe_ratio: PercentileStats<Option<f64>>,
 
-    /// Distribution of profit factor across simulations. A simulation with no
-    /// losing trade has an unbounded profit factor, which sorts above every
+    /// Distribution of profit factor across simulations: gross profit over
+    /// gross loss in currency, each trade's P&L being its return times the
+    /// simulated equity before it. A simulation with no losing trade has an unbounded profit factor, which sorts above every
     /// finite one. A simulation with neither a gain nor a loss leaves it
     /// undefined: that path is left out and counted in
     /// `undefined_profit_factor_paths`.
@@ -560,10 +571,28 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 
 // ── Equity-curve helpers ──────────────────────────────────────────────────────
 
-/// Build a per-trade equity curve from a sequence of trade returns.
-///
-/// Returns `(equity_points, final_equity)`. Each point represents the
-/// portfolio value after applying one trade's return to the previous equity.
+/// Each trade's P&L as a fraction of the equity realised before it opened:
+/// `initial_capital` plus the P&L of every trade that exited by its entry.
+fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
+    let mut exits: Vec<(i64, f64)> = trades.iter().map(|t| (t.exit_timestamp, t.pnl)).collect();
+    exits.sort_by_key(|&(timestamp, _)| timestamp);
+    let realised: Vec<f64> = exits
+        .iter()
+        .scan(0.0, |sum, &(_, pnl)| {
+            *sum += pnl;
+            Some(*sum)
+        })
+        .collect();
+    trades
+        .iter()
+        .map(|t| {
+            let closed = exits.partition_point(|&(timestamp, _)| timestamp <= t.entry_timestamp);
+            let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| realised[i]);
+            t.pnl / equity
+        })
+        .collect()
+}
+
 /// Single-pass simulation: computes total return, max drawdown, Sharpe ratio, and profit factor
 /// from a shuffled trade-return sequence without any heap allocations.
 ///
@@ -573,10 +602,8 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 fn run_simulation(
     trade_returns: &[f64],
     initial_capital: f64,
-    position_size_fraction: f64,
     periods_per_year: f64,
 ) -> (f64, f64, Option<f64>, Option<f64>) {
-    let exposure = position_size_fraction.max(0.0);
     let mut equity = initial_capital;
     let mut peak = initial_capital;
     let mut max_dd = 0.0f64;
@@ -590,7 +617,8 @@ fn run_simulation(
 
     let mut prev_equity = initial_capital;
     for &ret in trade_returns {
-        equity *= 1.0 + ret * exposure;
+        let pnl = equity * ret;
+        equity += pnl;
 
         // Drawdown
         if equity > peak {
@@ -615,11 +643,10 @@ fn run_simulation(
         w_mean += delta / w_count as f64;
         w_m2 += delta * (bar_ret - w_mean);
 
-        // Profit factor
-        if ret > 0.0 {
-            gross_profit += ret;
-        } else if ret < 0.0 {
-            gross_loss += -ret;
+        if pnl > 0.0 {
+            gross_profit += pnl;
+        } else if pnl < 0.0 {
+            gross_loss -= pnl;
         }
     }
 
@@ -823,8 +850,8 @@ mod tests {
     #[test]
     fn shuffle_keeps_the_total_return_and_bootstrap_varies_it() {
         let result = minimal_result(mixed_trades());
-        // Exposure 1.0: 1.10 * 0.90 * 1.15 * 0.95 - 1 in any order.
-        let observed = 1.10 * 0.90 * 1.15 * 0.95 - 1.0;
+        // Each trade moves 1,000 of notional on 10,000 of equity.
+        let observed = 1.01 * 0.99 * 1.015 * 0.995 - 1.0;
 
         let shuffled = MonteCarloConfig::default().seed(7).run(&result);
         assert!((shuffled.total_return_dist.p5 - observed).abs() < 1e-12);
@@ -1016,13 +1043,13 @@ mod tests {
 
     #[test]
     fn test_profit_factor_all_wins_is_f64_max() {
-        let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 1.0, 252.0);
+        let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 252.0);
         assert_eq!(pf, Some(f64::INFINITY));
     }
 
     #[test]
     fn constant_positive_returns_have_unbounded_sharpe() {
-        let (_, _, sharpe, _) = run_simulation(&[1.0, 1.0, 1.0], 10_000.0, 1.0, 252.0);
+        let (_, _, sharpe, _) = run_simulation(&[1.0, 1.0, 1.0], 10_000.0, 252.0);
         assert_eq!(sharpe, Some(f64::INFINITY));
         let sharpe = sharpe.unwrap();
         assert_eq!(
@@ -1041,8 +1068,8 @@ mod tests {
         ];
         let mc = MonteCarloConfig::default().num_simulations(5).run(&result);
 
-        // Returns 0.10, -0.10, 0.15, -0.05: mean 0.025, sample variance 0.0425 / 3.
-        let expected = 0.025 / (0.0425_f64 / 3.0).sqrt() * 2.0_f64.sqrt();
+        // Returns 0.010, -0.010, 0.015, -0.005: mean 0.0025, sample variance 0.000425 / 3.
+        let expected = 0.0025 / (0.000425_f64 / 3.0).sqrt() * 2.0_f64.sqrt();
         assert!((mc.sharpe_ratio.p50.unwrap() - expected).abs() < 1e-9);
     }
 
@@ -1058,6 +1085,33 @@ mod tests {
         assert_eq!(mc.undefined_profit_factor_paths, 20);
         assert_eq!(mc.sharpe_ratio.p50, None);
         assert_eq!(mc.profit_factor.mean, None);
+    }
+
+    #[test]
+    fn trades_move_equity_by_their_pnl_over_equity_at_entry() {
+        let levered_win = Trade {
+            entry_timestamp: 0,
+            exit_timestamp: 10,
+            ..make_trade(100.0, 105.0, 200.0)
+        };
+        let levered_loss = Trade {
+            entry_timestamp: 20,
+            exit_timestamp: 30,
+            ..make_trade(100.0, 97.5, 220.0)
+        };
+        let result = minimal_result(vec![levered_win, levered_loss]);
+
+        let mc = MonteCarloConfig::default().seed(3).run(&result);
+
+        // +1,000 on 10,000, then -550 on 11,000: +10% and -5% in either order.
+        assert!((mc.total_return_dist.p50 - 0.045).abs() < 1e-12);
+        assert!((mc.max_drawdown.p50 - 0.05).abs() < 1e-12);
+    }
+
+    #[test]
+    fn profit_factor_sums_simulated_currency_pnl() {
+        let (_, _, _, pf) = run_simulation(&[0.10, -0.05], 10_000.0, 252.0);
+        assert!((pf.unwrap() - 1_000.0 / 550.0).abs() < 1e-12);
     }
 
     #[test]
