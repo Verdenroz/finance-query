@@ -592,7 +592,7 @@ impl YahooClient {
         )
     }
 
-    /// Trailing-twelve-month series for `fields`, one point per reported quarter end.
+    /// Trailing-twelve-month series for `fields`.
     pub(crate) async fn get_trailing(
         &self,
         symbol: &str,

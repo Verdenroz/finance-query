@@ -62,12 +62,7 @@ fn served_ranges(interval: Interval) -> Option<&'static [TimeRange]> {
     }
 }
 
-/// Reject an interval and range pair Yahoo does not serve.
-///
-/// # Errors
-///
-/// Returns [`FinanceError::InvalidParameter`] naming `range` when `interval`
-/// bars are not kept for that long.
+/// `InvalidParameter` naming `range` for a pair Yahoo does not serve.
 pub(crate) fn check_served(interval: Interval, range: TimeRange) -> Result<()> {
     match served_ranges(interval) {
         Some(ranges) if !ranges.contains(&range) => Err(FinanceError::invalid_parameter(
