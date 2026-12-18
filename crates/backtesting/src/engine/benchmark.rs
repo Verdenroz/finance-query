@@ -170,22 +170,32 @@ pub(super) fn compute_benchmark_metrics(
     })
 }
 
-/// `(timestamp, value)` per candle of an index that starts at the first close
-/// and grows each bar by `(close + dividends going ex on it) / previous close`.
+/// `(timestamp, value)` per candle of an index that starts at the first valid
+/// close and grows each bar by `(close + dividends going ex since the last
+/// valid close) / last valid close`. A bar whose close is not finite and
+/// positive holds the index where it was.
 fn total_return_index(candles: &[Candle], dividends: &[Dividend]) -> Vec<(i64, f64)> {
+    let valid = |close: f64| close.is_finite() && close > 0.0;
     let mut dividends = dividends.iter().peekable();
     let mut index = Vec::with_capacity(candles.len());
-    let mut value = candles.first().map_or(0.0, |c| c.close);
-    let mut prev_close = value;
+    let mut value = candles
+        .iter()
+        .map(|c| c.close)
+        .find(|&close| valid(close))
+        .unwrap_or(0.0);
+    let mut prev_close = None;
+    let mut income = 0.0;
     for candle in candles {
-        let income: f64 =
-            std::iter::from_fn(|| dividends.next_if(|d| d.timestamp <= candle.timestamp))
-                .map(|d| d.amount)
-                .sum();
-        if !index.is_empty() && prev_close > 0.0 {
-            value *= (candle.close + income) / prev_close;
+        income += std::iter::from_fn(|| dividends.next_if(|d| d.timestamp <= candle.timestamp))
+            .map(|d| d.amount)
+            .sum::<f64>();
+        if valid(candle.close) {
+            if let Some(prev_close) = prev_close {
+                value *= (candle.close + income) / prev_close;
+            }
+            prev_close = Some(candle.close);
+            income = 0.0;
         }
-        prev_close = candle.close;
         index.push((candle.timestamp, value));
     }
     index
@@ -609,6 +619,29 @@ mod tests {
             252.0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_bar_without_a_valid_close_leaves_the_benchmark_index_running() {
+        let days = weekdays(500);
+        let price = |i: usize| 100.0 + 10.0 * (i as f64 * 0.3).sin() + i as f64 * 0.05;
+        let bars = |close: &dyn Fn(usize) -> f64| -> Vec<(i64, f64)> {
+            days.iter()
+                .enumerate()
+                .map(|(i, &t)| (t, close(i)))
+                .collect()
+        };
+        let symbol = bars(&|i| 2.0 * price(i) - 100.0);
+        let clean = compare(&symbol, &bars(&price));
+        let gapped = compare(&symbol, &bars(&|i| if i == 10 { 0.0 } else { price(i) }));
+
+        assert!((gapped.benchmark_return - (price(499) / price(0) - 1.0)).abs() < 1e-12);
+        assert!((gapped.benchmark_return - clean.benchmark_return).abs() < 1e-12);
+        let (clean_beta, gapped_beta) = (clean.beta.unwrap(), gapped.beta.unwrap());
+        assert!(
+            (gapped_beta - clean_beta).abs() < 0.05,
+            "{gapped_beta} vs {clean_beta}"
+        );
     }
 
     /// Weekdays from Monday 2024-01-01 at 21:00 UTC.
