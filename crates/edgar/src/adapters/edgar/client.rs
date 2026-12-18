@@ -179,9 +179,10 @@ impl EdgarClient {
     }
 
     /// SEC answers both an undeclared User-Agent and a request-rate block with
-    /// 403 and the same page title, so only the body tells them apart.
+    /// 403 and the same page title, so only the rate block's heading tells
+    /// them apart.
     fn map_forbidden(body: &str, url: &str) -> FinanceError {
-        if body.contains("requests per second") {
+        if body.contains("Your request rate has exceeded") {
             return FinanceError::rate_limited(Some(RATE_BLOCK)).with_provider(Provider::Edgar);
         }
         FinanceError::authentication_failed(format!(
@@ -471,6 +472,19 @@ mod tests {
         let page = include_str!("../../../../../tests/fixtures/edgar/forbidden_user_agent.html");
         assert!(matches!(
             EdgarClient::map_forbidden(page, "test"),
+            FinanceError::AuthenticationFailed { .. }
+        ));
+    }
+
+    #[test]
+    fn a_user_agent_page_quoting_the_rate_guideline_is_still_an_authentication_failure() {
+        let page = include_str!("../../../../../tests/fixtures/edgar/forbidden_user_agent.html")
+            .replace(
+                "</h1>",
+                "</h1><p>Current guidelines limit each user to no more than 10 requests per second.</p>",
+            );
+        assert!(matches!(
+            EdgarClient::map_forbidden(&page, "test"),
             FinanceError::AuthenticationFailed { .. }
         ));
     }
