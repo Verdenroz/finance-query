@@ -114,6 +114,7 @@ Performance summary over the whole run.
 type GqlBacktestMetrics {
 	totalReturn: Float!
 	annualizedReturn: Float
+	annualizedVolatility: Float
 	sharpeRatio: Float
 	sortinoRatio: Float
 	maxDrawdown: Float!
@@ -123,6 +124,7 @@ type GqlBacktestMetrics {
 	avgTradeReturn: Float
 	avgWinReturn: Float
 	avgLossReturn: Float
+	payoffRatio: Float
 	avgTradeDurationSecs: Float
 	totalTrades: Int!
 	winningTrades: Int!

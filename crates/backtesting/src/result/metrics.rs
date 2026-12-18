@@ -2,10 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use super::EquityPoint;
 use super::stats::{
-    analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_bars,
-    calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
-    calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
-    calculate_ulcer_index, calculate_win_loss_durations, max_drawdown_amount, years_spanned,
+    analyze_trades, calculate_annualized_volatility, calculate_consecutive, calculate_kelly,
+    calculate_max_drawdown_bars, calculate_max_idle_secs, calculate_omega_ratio,
+    calculate_periodic_returns, calculate_risk_ratios, calculate_sqn, calculate_tail_ratio,
+    calculate_time_in_market, calculate_ulcer_index, calculate_win_loss_durations,
+    max_drawdown_amount, years_spanned,
 };
 use crate::position::Trade;
 
@@ -37,6 +38,12 @@ pub struct PerformanceMetrics {
     /// hours compounds past `f64::MAX`). A loss never overflows: it tends to
     /// `-1.0`.
     pub annualized_return: Option<f64>,
+
+    /// Annualised volatility as a fraction: the sample standard deviation of
+    /// bar returns times `sqrt(bars_per_year)`.
+    ///
+    /// `None` with fewer than two bar returns.
+    pub annualized_volatility: Option<f64>,
 
     /// Sharpe ratio (uses the configured `risk_free_rate`).
     ///
@@ -89,6 +96,11 @@ pub struct PerformanceMetrics {
     /// Average losing trade return as a fraction (negative), `None` without a
     /// losing trade.
     pub avg_loss_return: Option<f64>,
+
+    /// Payoff ratio: `avg_win_return / abs(avg_loss_return)`.
+    ///
+    /// `None` without a winning and a losing trade.
+    pub payoff_ratio: Option<f64>,
 
     /// Average trade duration in seconds, `None` without trades.
     pub avg_trade_duration_secs: Option<f64>,
@@ -276,6 +288,7 @@ impl PerformanceMetrics {
         Self {
             total_return,
             annualized_return: (years_spanned(equity_curve) > 0.0).then_some(0.0),
+            annualized_volatility: (equity_curve.len() > 2).then_some(0.0),
             sharpe_ratio: None,
             sortino_ratio: None,
             max_drawdown: 0.0,
@@ -285,6 +298,7 @@ impl PerformanceMetrics {
             avg_trade_return: None,
             avg_win_return: None,
             avg_loss_return: None,
+            payoff_ratio: None,
             avg_trade_duration_secs: None,
             total_trades: 0,
             winning_trades: 0,
@@ -385,6 +399,7 @@ impl PerformanceMetrics {
         let returns: Vec<f64> = calculate_periodic_returns(equity_curve);
         let (sharpe_ratio, sortino_ratio) =
             calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
+        let annualized_volatility = calculate_annualized_volatility(&returns, bars_per_year);
 
         let calmar_ratio = annualized_return
             .filter(|_| max_drawdown > 0.0)
@@ -406,6 +421,7 @@ impl PerformanceMetrics {
             return Self {
                 total_return,
                 annualized_return,
+                annualized_volatility,
                 sharpe_ratio,
                 sortino_ratio,
                 max_drawdown,
@@ -415,6 +431,7 @@ impl PerformanceMetrics {
                 avg_trade_return: None,
                 avg_win_return: None,
                 avg_loss_return: None,
+                payoff_ratio: None,
                 avg_trade_duration_secs: None,
                 total_trades: 0,
                 winning_trades: 0,
@@ -459,6 +476,10 @@ impl PerformanceMetrics {
         let avg_loss_return = (!stats.losing_returns.is_empty())
             .then(|| stats.losing_returns.iter().sum::<f64>() / stats.losing_returns.len() as f64);
 
+        let payoff_ratio = avg_win_return
+            .zip(avg_loss_return)
+            .map(|(win, loss)| win / loss.abs());
+
         let avg_trade_duration_secs = stats.total_duration as f64 / total_trades as f64;
 
         // Consecutive wins/losses
@@ -501,6 +522,7 @@ impl PerformanceMetrics {
         Self {
             total_return,
             annualized_return,
+            annualized_volatility,
             sharpe_ratio,
             sortino_ratio,
             max_drawdown,
@@ -510,6 +532,7 @@ impl PerformanceMetrics {
             avg_trade_return: Some(avg_trade_return),
             avg_win_return,
             avg_loss_return,
+            payoff_ratio,
             avg_trade_duration_secs: Some(avg_trade_duration_secs),
             total_trades,
             winning_trades: stats.winning_trades,
@@ -572,6 +595,31 @@ mod tests {
     }
 
     #[test]
+    fn volatility_and_payoff_ratio_from_bar_returns_and_trades() {
+        let trades = vec![
+            make_trade(300.0, 0.06, true),
+            make_trade(-100.0, -0.02, true),
+            make_trade(-200.0, -0.04, true),
+        ];
+        let equity: Vec<EquityPoint> = [10_000.0, 10_200.0, 10_098.0, 10_400.94]
+            .into_iter()
+            .enumerate()
+            .map(|(i, equity)| EquityPoint {
+                timestamp: i as i64 * 86_400,
+                equity,
+                drawdown: 0.0,
+            })
+            .collect();
+
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 3, 3, 0.0, 252.0);
+
+        // Bar returns 0.02, -0.01, 0.03: sample variance 0.00043333.
+        let vol = (0.013 / 30.0_f64 * 252.0).sqrt();
+        assert!((m.annualized_volatility.unwrap() - vol).abs() < 1e-9);
+        assert!((m.payoff_ratio.unwrap() - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn averages_without_a_losing_trade_leave_the_loss_side_none() {
         let trades = vec![make_trade(100.0, 0.10, true), make_trade(50.0, 0.04, true)];
         let equity = vec![
@@ -592,6 +640,7 @@ mod tests {
         assert!((metrics.avg_trade_return.unwrap() - 0.07).abs() < 1e-12);
         assert!((metrics.avg_win_return.unwrap() - 0.07).abs() < 1e-12);
         assert_eq!(metrics.avg_loss_return, None);
+        assert_eq!(metrics.payoff_ratio, None);
         assert_eq!(metrics.avg_trade_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_win_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_loss_duration_secs, None);

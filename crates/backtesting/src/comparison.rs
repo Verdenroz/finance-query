@@ -266,6 +266,7 @@ mod tests {
         PerformanceMetrics {
             total_return,
             annualized_return: Some(total_return),
+            annualized_volatility: None,
             sharpe_ratio: Some(sharpe_ratio),
             sortino_ratio: Some(0.0),
             calmar_ratio: Some(0.0),
@@ -276,6 +277,7 @@ mod tests {
             avg_trade_return: None,
             avg_win_return: None,
             avg_loss_return: None,
+            payoff_ratio: None,
             avg_trade_duration_secs: None,
             total_trades: 1,
             winning_trades: 1,

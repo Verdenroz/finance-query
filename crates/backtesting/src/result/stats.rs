@@ -317,6 +317,18 @@ pub(super) fn calculate_risk_ratios(
     (sharpe, sortino)
 }
 
+/// Sample standard deviation of `returns` times `sqrt(bars_per_year)`, `None`
+/// with fewer than two returns.
+pub(super) fn calculate_annualized_volatility(returns: &[f64], bars_per_year: f64) -> Option<f64> {
+    if returns.len() < 2 {
+        return None;
+    }
+    let n = returns.len() as f64;
+    let mean = returns.iter().sum::<f64>() / n;
+    let var = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    Some((var * bars_per_year).sqrt())
+}
+
 /// Calculate average duration (in seconds) for winning and losing trades separately.
 pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (Option<f64>, Option<f64>) {
     let (win_sum, win_count, loss_sum, loss_count) =

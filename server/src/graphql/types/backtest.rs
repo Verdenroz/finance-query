@@ -99,6 +99,7 @@ pub struct GqlTrade {
 pub struct GqlBacktestMetrics {
     pub total_return: f64,
     pub annualized_return: Option<f64>,
+    pub annualized_volatility: Option<f64>,
     pub sharpe_ratio: Option<f64>,
     pub sortino_ratio: Option<f64>,
     pub max_drawdown: f64,
@@ -108,6 +109,7 @@ pub struct GqlBacktestMetrics {
     pub avg_trade_return: Option<f64>,
     pub avg_win_return: Option<f64>,
     pub avg_loss_return: Option<f64>,
+    pub payoff_ratio: Option<f64>,
     pub avg_trade_duration_secs: Option<f64>,
     pub total_trades: u32,
     pub winning_trades: u32,
