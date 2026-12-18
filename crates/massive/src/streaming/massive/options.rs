@@ -243,8 +243,8 @@ impl ContractMerger {
                     ..
                 } = self.entry(quote.symbol()?)?;
                 *origin = Origin::Live(quote.t);
-                contract.bid = quote.bp.or(contract.bid);
-                contract.ask = quote.ap.or(contract.ask);
+                contract.bid = quote.bp.filter(|p| *p > 0.0).or(contract.bid);
+                contract.ask = quote.ap.filter(|p| *p > 0.0).or(contract.ask);
                 contract.bid_size = quote.bs.or(contract.bid_size);
                 contract.ask_size = quote.ask_size.or(contract.ask_size);
                 if let Some(t) = quote.t {
@@ -531,6 +531,21 @@ mod tests {
             ))
             .expect("trade dropped");
         assert_eq!(update.last_price, None);
+    }
+
+    #[test]
+    fn a_zero_quote_price_keeps_the_previous_side() {
+        let mut merger = ContractMerger::default();
+        merger.apply(event(
+            r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"bs":10,"ap":3.4,"as":12,"t":1}]"#,
+        ));
+        let update = merger
+            .apply(event(
+                r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":0,"bs":0,"ap":3.5,"as":4,"t":2}]"#,
+            ))
+            .expect("quote dropped");
+        assert_eq!(update.bid, Some(3.2));
+        assert_eq!(update.ask, Some(3.5));
     }
 
     #[test]

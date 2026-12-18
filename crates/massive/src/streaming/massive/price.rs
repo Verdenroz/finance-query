@@ -129,8 +129,8 @@ impl PriceMerger {
             }
             MassiveMessage::Quote(quote) => {
                 let snapshot = self.entry(quote.symbol()?)?;
-                snapshot.bid = quote.bp.or(snapshot.bid);
-                snapshot.ask = quote.ap.or(snapshot.ask);
+                snapshot.bid = quote.bp.filter(|p| *p > 0.0).or(snapshot.bid);
+                snapshot.ask = quote.ap.filter(|p| *p > 0.0).or(snapshot.ask);
                 snapshot.bid_size = quote.bs.or(snapshot.bid_size);
                 snapshot.ask_size = quote.ask_size.or(snapshot.ask_size);
                 if let Some(t) = quote.t {
@@ -144,8 +144,8 @@ impl PriceMerger {
             }
             MassiveMessage::ForexQuote(quote) => {
                 let snapshot = self.entry(quote.p.as_deref()?)?;
-                snapshot.bid = quote.b.or(snapshot.bid);
-                snapshot.ask = quote.a.or(snapshot.ask);
+                snapshot.bid = quote.b.filter(|p| *p > 0.0).or(snapshot.bid);
+                snapshot.ask = quote.a.filter(|p| *p > 0.0).or(snapshot.ask);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -355,6 +355,43 @@ mod tests {
         assert_eq!(snapshot.price, None);
         let json = serde_json::to_value(&snapshot).unwrap();
         assert!(json.get("price").is_none());
+    }
+
+    #[test]
+    fn zero_quote_prices_keep_the_previous_side() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"Q","sym":"MSFT","bx":4,"bp":114.125,"bs":100,"ax":7,"ap":114.128,"as":160,"t":1},
+                        {"ev":"Q","sym":"MSFT","bp":0,"bs":0,"ap":0,"as":0,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, Some(114.125));
+        assert_eq!(snapshot.ask, Some(114.128));
+    }
+
+    #[test]
+    fn zero_first_quote_prices_stay_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XQ","pair":"BTC-USD","bp":0,"bs":0,"ap":0,"as":0,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, None);
+        assert_eq!(snapshot.ask, None);
+        assert_eq!(snapshot.price, None);
+    }
+
+    #[test]
+    fn zero_forex_quote_prices_stay_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Forex);
+        let frame = r#"[{"ev":"C","p":"EUR/USD","a":0,"b":1.0898,"x":48,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("forex quote dropped");
+        assert_eq!(snapshot.ask, None);
+        assert_eq!(snapshot.bid, Some(1.0898));
     }
 
     #[test]
