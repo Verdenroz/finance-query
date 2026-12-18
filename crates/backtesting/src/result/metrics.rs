@@ -347,13 +347,6 @@ impl PerformanceMetrics {
         risk_free_rate: f64,
         bars_per_year: f64,
     ) -> Self {
-        // Drawdown metrics
-        let Drawdowns {
-            fraction: max_drawdown,
-            amount: max_drawdown_amount,
-            bars: max_drawdown_bars,
-        } = calculate_drawdowns(equity_curve, initial_capital);
-
         // Total return
         let final_equity = equity_curve
             .last()
@@ -365,11 +358,11 @@ impl PerformanceMetrics {
         // trades leaves every ratio undefined, so skip the risk block.
         if trades.is_empty()
             && risk_free_rate >= 0.0
-            && max_drawdown == 0.0
             && final_equity == initial_capital
             && equity_curve
                 .first()
                 .is_none_or(|f| f.equity == initial_capital)
+            && equity_curve.iter().all(|e| e.drawdown == 0.0)
         {
             return Self::empty(
                 initial_capital,
@@ -381,6 +374,11 @@ impl PerformanceMetrics {
 
         let total_trades = trades.len();
         let stats = analyze_trades(trades);
+        let Drawdowns {
+            fraction: max_drawdown,
+            amount: max_drawdown_amount,
+            bars: max_drawdown_bars,
+        } = calculate_drawdowns(equity_curve, initial_capital);
 
         let total_return = (final_equity / initial_capital) - 1.0;
 
