@@ -7,6 +7,9 @@ use crate::config::BacktestConfig;
 use crate::error::{BacktestError, Result};
 
 /// Controls how capital is divided among symbols when opening new positions.
+///
+/// Every mode sizes a position once, at entry. An open position is never
+/// traded back toward its target as prices move or other positions close.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(tag = "type", content = "weights", rename_all = "snake_case")]

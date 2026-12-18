@@ -1379,6 +1379,8 @@ for (sym, sym_result) in &result.symbols {
 | `EqualWeight` | Split initial capital equally among position slots (`max_total_positions` if set, otherwise the number of symbols) |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
+Every mode sizes a position once, at entry. An open position is never traded back toward its target weight as prices move or other positions close.
+
 `Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
 
 ```rust no_run feature=backtesting
