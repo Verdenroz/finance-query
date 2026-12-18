@@ -242,3 +242,40 @@ async fn edgar_risk_factors_fail_without_a_10k() {
         "{result:?}"
     );
 }
+
+#[tokio::test]
+async fn edgar_institutional_holdings_read_the_index_under_the_manager() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "13F-HR", &["0000950123-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/950123/000095012324000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    let folder = "/Archives/edgar/data/320193/000095012324000001";
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"infotable.xml"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/infotable.xml").as_str())
+        .with_body(
+            "<informationTable><infoTable><nameOfIssuer>APPLE INC</nameOfIssuer>\
+             </infoTable></informationTable>",
+        )
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let holdings = providers
+        .filings("AAPL")
+        .institutional_holdings()
+        .await
+        .unwrap();
+
+    assert_eq!(holdings.len(), 1);
+}
