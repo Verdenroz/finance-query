@@ -19,6 +19,24 @@ pub struct UpgradeDowngradeHistory {
     pub max_age: Option<i64>,
 }
 
+impl UpgradeDowngradeHistory {
+    /// Clears the `0.0` prior price target Yahoo sends when a firm had no earlier target.
+    #[doc(hidden)]
+    pub fn without_zero_prior_targets(self) -> Self {
+        Self {
+            history: self
+                .history
+                .into_iter()
+                .map(|g| GradeChange {
+                    prior_price_target: g.prior_price_target.filter(|&target| target != 0.0),
+                    ..g
+                })
+                .collect(),
+            ..self
+        }
+    }
+}
+
 /// Individual analyst rating change
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

@@ -25,14 +25,19 @@ wire_enum! {
 wire_enum! {
     /// The class of a US Treasury security.
     TreasurySecurityType, unknown = "Unknown" {
-        /// A bill.
+        /// A bill, other than a cash management bill.
         Bill => "Bill" / "bill",
-        /// A note.
+        /// A fixed-rate note, other than a TIPS or FRN.
         Note => "Note" / "note",
-        /// A bond, the longest-dated coupon security.
+        /// A fixed-rate bond, the longest-dated coupon security, other than a
+        /// TIPS.
         Bond => "Bond" / "bond",
         /// A cash management bill.
         CashManagementBill => "CMB" / "cash_management_bill",
+        /// A Treasury Inflation-Protected Security, note or bond.
+        Tips => "TIPS" / "tips",
+        /// A floating rate note.
+        Frn => "FRN" / "frn",
     }
 }
 

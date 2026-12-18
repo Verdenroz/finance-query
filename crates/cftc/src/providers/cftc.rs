@@ -29,8 +29,9 @@ impl FuturesProvider for CftcProvider {
     async fn fetch_commitments_of_traders(
         &self,
         symbol: &str,
+        range: Option<(finance_query_base::NaiveDate, finance_query_base::NaiveDate)>,
     ) -> Result<finance_query_base::models::futures::cot::CommitmentsOfTraders> {
-        crate::adapters::cftc::fetch_commitments_of_traders_response(symbol).await
+        crate::adapters::cftc::fetch_commitments_of_traders_response(symbol, range).await
     }
 }
 

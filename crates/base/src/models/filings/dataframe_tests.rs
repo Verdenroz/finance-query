@@ -23,17 +23,6 @@ fn filing_index_frame() {
 }
 
 #[test]
-fn cik_entry_columns() {
-    let rows: Vec<CikEntry> =
-        serde_json::from_value(json!([{"cik": 320193, "ticker": "AAPL", "title": "Apple"}]))
-            .unwrap();
-    assert_eq!(
-        columns(&CikEntry::vec_to_dataframe(&rows).unwrap()),
-        ["cik:u64", "ticker:str", "title:str"]
-    );
-}
-
-#[test]
 fn provider_filings_frame() {
     let filings: ProviderFilings = serde_json::from_value(json!({
         "symbol": "AAPL",
@@ -105,7 +94,7 @@ fn holding_trade_and_ftd_columns() {
     let trades: Vec<CongressionalTrade> =
         serde_json::from_value(json!([{"symbol": "AAPL", "office": "House"}])).unwrap();
     let cols = columns(&CongressionalTrade::vec_to_dataframe(&trades).unwrap());
-    assert_eq!(cols.len(), 13);
+    assert_eq!(cols.len(), 14);
     assert_eq!(cols[0], "symbol:str");
     assert!(cols.contains(&"transaction_date:date".to_string()));
     assert!(cols.contains(&"disclosure_date:date".to_string()));

@@ -205,7 +205,7 @@ The FMP provider serves these capabilities. Anything it does not serve returns
 | `INDICES` | Index quotes; constituents of the S&P 500, Nasdaq 100 and Dow Jones; constituent changes for the S&P 500 |
 | `COMMODITIES` | Commodity quotes |
 | `FOREX` | Forex quotes and news |
-| `CRYPTO` | Crypto quotes and news |
+| `CRYPTO` | Crypto quotes and news; a quote's `volume_24h` is FMP's `volume`, which is already in the quote currency |
 | `OPTIONS`, `ECONOMIC`, `FUTURES` | Not served |
 
 Weekly, monthly and quarterly charts are not served; FMP has no native bars at

@@ -32,12 +32,15 @@ pub(super) enum Tier {
 }
 
 impl Tier {
-    /// Pick the tier from the environment: a key upgrades to v2.
-    pub(super) fn from_env() -> Self {
-        match std::env::var("BLS_API_KEY") {
-            Ok(key) if !key.trim().is_empty() => Self::V2(key),
-            _ => Self::V1,
-        }
+    /// Pick the tier from the key set on the `Providers` builder, falling
+    /// back to `BLS_API_KEY`: a key upgrades to v2.
+    pub(super) fn from_scope_or_env() -> Self {
+        finance_query_base::support::keys::scoped_key("bls")
+            .map(|scoped| scoped.api_key)
+            .filter(|key| !key.trim().is_empty())
+            .or_else(|| std::env::var("BLS_API_KEY").ok())
+            .filter(|key| !key.trim().is_empty())
+            .map_or(Self::V1, Self::V2)
     }
 
     pub(super) fn version(&self) -> &'static str {

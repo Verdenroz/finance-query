@@ -34,7 +34,7 @@ pub struct AnalystEstimate {
     /// Estimated EPS low.
     pub estimated_eps_low: Option<f64>,
     /// Number of analysts covering revenue.
-    pub number_analyst_estimated_revenue: Option<i32>,
+    pub number_analysts_estimated_revenue: Option<i32>,
     /// Number of analysts covering EPS.
     pub number_analysts_estimated_eps: Option<i32>,
 }

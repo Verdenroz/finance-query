@@ -41,7 +41,7 @@ fn client() -> Result<BlsClient> {
         DEFAULT_TIMEOUT,
         shared_limiter(),
         client::BLS_BASE,
-        Tier::from_env(),
+        Tier::from_scope_or_env(),
     )
 }
 
@@ -95,9 +95,25 @@ mod tests {
         .to_string()
     }
 
+    #[tokio::test]
+    async fn a_key_set_on_the_builder_selects_v2() {
+        let keys = finance_query_base::support::keys::KeyMap::from([(
+            "bls",
+            finance_query_base::support::keys::ScopedKey::new(
+                "builder-key".into(),
+                Duration::from_secs(5),
+            ),
+        )]);
+        let tier = finance_query_base::support::keys::scope(Arc::new(keys), async {
+            Tier::from_scope_or_env()
+        })
+        .await;
+        assert_eq!(tier, Tier::V2("builder-key".into()));
+    }
+
     #[test]
     fn tier_is_keyless_without_a_key() {
-        // `Tier::from_env` reads the process environment, which tests share;
+        // The tier falls back to the process environment, which tests share;
         // the mapping itself is what matters and is asserted directly.
         assert_eq!(Tier::V1.version(), "v1");
         assert_eq!(Tier::V2("k".into()).version(), "v2");

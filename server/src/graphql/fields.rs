@@ -238,12 +238,6 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "majorHoldersBreakdown",
     "netSharePurchaseActivity",
     "secFilings",
-    "balanceSheetHistory",
-    "balanceSheetHistoryQuarterly",
-    "cashflowStatementHistory",
-    "cashflowStatementHistoryQuarterly",
-    "incomeStatementHistory",
-    "incomeStatementHistoryQuarterly",
     "equityPerformance",
     "indexTrend",
     "industryTrend",
@@ -373,11 +367,11 @@ pub const GQL_OPTIONS_VALID_FIELDS: &[&str] = &["expirationDates", "strikes", "c
 pub const OPTIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "calls",
-        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
     (
         "puts",
-        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
 ];
 
@@ -567,15 +561,15 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
     "totalAccepted",
     "bidToCoverRatio",
     "highYield",
-    "highDiscntRate",
+    "highDiscountRate",
     "highInvestmentRate",
     "highPrice",
     "primaryDealerAccepted",
     "directBidderAccepted",
     "indirectBidderAccepted",
-    "compAccepted",
-    "noncompAccepted",
-    "somaAccepted",
+    "competitiveAccepted",
+    "noncompetitiveAccepted",
+    "federalReserveAccepted",
 ];
 
 pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
@@ -764,7 +758,7 @@ pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ gradeDate firm fromGrade toGr
 /// `[GqlEarningsTrendPeriod]` (composite, itself containing further nested
 /// composites: earningsEstimate/revenueEstimate/epsTrend/epsRevisions).
 pub const GQL_EARNINGS_ESTIMATE_VALID_FIELDS: &[&str] = &["defaultMethodology", "maxAge", "trend"];
-pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ endDate earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
+pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ period endDate growth earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
 
 /// `earningsHistory` (`GqlEarningsHistory`): `history` is
 /// `[GqlEarningsHistoryEntry]` (composite).
@@ -860,6 +854,7 @@ pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "firstName",
     "lastName",
     "office",
+    "chamber",
     "district",
     "tradeType",
     "amount",
@@ -1364,9 +1359,9 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
 /// Valid GraphQL field names for `GqlIndexConstituentChange`.
 pub const GQL_INDEX_CONSTITUENT_CHANGE_VALID_FIELDS: &[&str] = &[
     "date",
-    "symbol",
+    "addedSymbol",
     "addedSecurity",
-    "removedTicker",
+    "removedSymbol",
     "removedSecurity",
     "reason",
 ];

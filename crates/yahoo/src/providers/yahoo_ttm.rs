@@ -1,5 +1,6 @@
 //! Locally computed TTM metrics reusing cached financials + quote data.
 
+use chrono::NaiveDate;
 use finance_query_base::init;
 use std::collections::BTreeMap;
 
@@ -9,6 +10,8 @@ use finance_query_base::models::fundamentals::{FinancialRatiosTtm, KeyMetricsTtm
 use finance_query_base::models::quote::price::Price;
 use finance_query_types::constants::fundamental_types::*;
 use finance_query_types::constants::{Frequency, StatementType};
+
+type Statement = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
 
 #[derive(Default)]
 struct Facts {
@@ -73,8 +76,8 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
     let price_data: Option<&Price> = quote.price.as_deref();
 
     let balance_dates = sorted_dates(&balance.statement, TOTAL_ASSETS);
-    let current_balance_date = balance_dates.first().map(String::as_str);
-    let prior_balance_date = balance_dates.get(1).map(String::as_str);
+    let current_balance_date = balance_dates.first().copied();
+    let prior_balance_date = balance_dates.get(1).copied();
 
     Ok(Facts {
         price: price_data.and_then(Price::current_price),
@@ -217,34 +220,28 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
     })
 }
 
-fn sorted_dates(stmt: &BTreeMap<String, BTreeMap<String, f64>>, metric: &str) -> Vec<String> {
-    let mut dates: Vec<String> = stmt
+fn sorted_dates(stmt: &Statement, metric: &str) -> Vec<NaiveDate> {
+    let mut dates: Vec<NaiveDate> = stmt
         .get(metric)
-        .map(|m| m.keys().cloned().collect())
+        .map(|m| m.keys().copied().collect())
         .unwrap_or_default();
     dates.sort_by(|a, b| b.cmp(a));
     dates
 }
 
-fn value_at(
-    stmt: &BTreeMap<String, BTreeMap<String, f64>>,
-    metric: &str,
-    date: &str,
-) -> Option<f64> {
-    stmt.get(metric).and_then(|m| m.get(date)).copied()
+fn value_at(stmt: &Statement, metric: &str, date: NaiveDate) -> Option<f64> {
+    stmt.get(metric).and_then(|m| m.get(&date)).copied()
 }
 
-fn latest(stmt: &BTreeMap<String, BTreeMap<String, f64>>, metric: &str) -> Option<f64> {
-    let dates = sorted_dates(stmt, metric);
-    let date = dates.first()?;
+fn latest(stmt: &Statement, metric: &str) -> Option<f64> {
+    let date = *sorted_dates(stmt, metric).first()?;
     value_at(stmt, metric, date)
 }
 
 /// Reported EBITDA, or EBIT plus depreciation for the latest EBIT date when Yahoo omits it.
-fn ebitda(stmt: &BTreeMap<String, BTreeMap<String, f64>>) -> Option<f64> {
+fn ebitda(stmt: &Statement) -> Option<f64> {
     latest(stmt, EBITDA).or_else(|| {
-        let dates = sorted_dates(stmt, EBIT);
-        let date = dates.first()?;
+        let date = *sorted_dates(stmt, EBIT).first()?;
         add(
             value_at(stmt, EBIT, date),
             value_at(stmt, RECONCILED_DEPRECIATION, date),
@@ -372,11 +369,14 @@ mod tests {
         assert_eq!(ratios.price_earnings_ratio, None);
     }
 
-    fn statement(series: &[(&str, &[(&str, f64)])]) -> BTreeMap<String, BTreeMap<String, f64>> {
+    fn statement(series: &[(&str, &[(&str, f64)])]) -> Statement {
         series
             .iter()
             .map(|(metric, points)| {
-                let points = points.iter().map(|(d, v)| (d.to_string(), *v)).collect();
+                let points = points
+                    .iter()
+                    .map(|(d, v)| (d.parse().unwrap(), *v))
+                    .collect();
                 (metric.to_string(), points)
             })
             .collect()

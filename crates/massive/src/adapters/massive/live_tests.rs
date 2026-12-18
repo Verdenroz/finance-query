@@ -340,7 +340,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         "fetch_events_response",
         corporate::fetch_events_response("AAPL"),
         |events| {
-            if events.dividends.is_empty() && events.splits.is_empty() {
+            if events.to_dividends().is_empty() && events.to_splits().is_empty() {
                 return Err("no dividends and no splits".to_string());
             }
             Ok(())

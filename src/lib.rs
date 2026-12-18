@@ -377,10 +377,10 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        AcquiredDisposed, CompanyFacts, CongressionalTrade, EdgarSearchResults, EdgarSubmissions,
-        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection, FilingSectionForm,
-        InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings, RiskFactor, ShareType,
-        TradeType, TransactionCode,
+        AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSearchResults,
+        EdgarSubmissions, FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection,
+        FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
+        RiskFactor, ShareType, TradeType, TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,
@@ -440,13 +440,12 @@ pub use models::{
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
-        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit,
-        EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
-        FactsByTaxonomy,
+        EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit, EdgarSearchHitsContainer,
+        EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit, FactsByTaxonomy,
     },
     market::hours::MarketTime,
     market::market_summary::SparkData,
-    options::{Contracts, OptionChain, OptionContract, OptionsQuote},
+    options::{Contracts, OptionChain, OptionContract},
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},
 };

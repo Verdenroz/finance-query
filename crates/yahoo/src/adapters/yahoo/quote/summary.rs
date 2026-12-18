@@ -12,7 +12,7 @@ use finance_query_base::models::quote::price::Price;
 use finance_query_base::models::quote::{
     DefaultKeyStatistics, EarningsHistory, EquityPerformance, FundOwnership, FundPerformance,
     InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
-    TopHoldings,
+    TopHoldings, UpgradeDowngradeHistory,
 };
 use finance_query_base::providers::Provider;
 use serde_json::Value;
@@ -154,7 +154,9 @@ pub(crate) fn parse_summary(json: Value, symbol: &str) -> Result<QuoteSummaryRes
         quote_type: deserialize_module!("quoteType"),
         summary_profile: deserialize_module!("summaryProfile"),
         sec_filings: deserialize_module!("secFilings"),
-        upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory"),
+        upgrade_downgrade_history: deserialize_module!("upgradeDowngradeHistory")
+            .map(UpgradeDowngradeHistory::without_zero_prior_targets)
+            .map(Box::new),
         fund_performance: deserialize_module!("fundPerformance")
             .map(FundPerformance::with_percent_units)
             .map(Box::new),
@@ -279,6 +281,88 @@ mod tests {
         assert!((raw(&detail.five_year_avg_dividend_yield) - 0.0046).abs() < 1e-9);
         let five_year = detail.five_year_avg_dividend_yield.unwrap();
         assert_eq!(five_year.fmt.as_deref(), Some("0.46%"));
+    }
+
+    #[test]
+    fn full_fixture_parses_every_module_it_carries() {
+        let json: Value = serde_json::from_str(include_str!(
+            "../../../../../../tests/fixtures/yahoo/quote_summary_full.json"
+        ))
+        .unwrap();
+        let r = parse_summary(json, "AAPL").unwrap();
+
+        assert!(r.price.is_some());
+        assert!(r.summary_detail.is_some());
+        assert!(r.financial_data.is_some());
+        assert!(r.default_key_statistics.is_some());
+        assert!(r.calendar_events.is_some());
+        assert!(r.earnings.is_some());
+        assert!(r.earnings_trend.is_some());
+        assert!(r.earnings_history.is_some());
+        assert!(r.recommendation_trend.is_some());
+        assert!(r.insider_holders.is_some());
+        assert!(r.insider_transactions.is_some());
+        assert!(r.institution_ownership.is_some());
+        assert!(r.fund_ownership.is_some());
+        assert!(r.major_holders_breakdown.is_some());
+        assert!(r.net_share_purchase_activity.is_some());
+        assert!(r.quote_type.is_some());
+        assert!(r.summary_profile.is_some());
+        assert!(r.sec_filings.is_some());
+        assert!(r.upgrade_downgrade_history.is_some());
+        assert!(r.index_trend.is_some());
+        assert!(r.industry_trend.is_some());
+        assert!(r.sector_trend.is_some());
+        assert!(r.equity_performance.is_some());
+        let profile = r.asset_profile.unwrap();
+        assert!(profile.shareholder_rights_risk.is_some());
+    }
+
+    #[test]
+    fn float_total_assets_keeps_the_module() {
+        let total_assets = json!({"raw": 6.1282399E11, "fmt": "612.82B"});
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "defaultKeyStatistics": {"totalAssets": total_assets},
+                    "summaryDetail": {"totalAssets": total_assets}
+                }],
+                "error": null
+            }
+        });
+
+        let response = parse_summary(json, "SPY").unwrap();
+        let raw = |v: Option<finance_query_base::models::quote::FormattedValue<i64>>| v?.raw;
+        let stats = response.default_key_statistics.unwrap();
+        assert_eq!(raw(stats.total_assets), Some(612_823_990_000));
+        let detail = response.summary_detail.unwrap();
+        assert_eq!(raw(detail.total_assets), Some(612_823_990_000));
+    }
+
+    #[test]
+    fn zero_prior_price_target_is_absent() {
+        let json = json!({
+            "quoteSummary": {
+                "result": [{
+                    "upgradeDowngradeHistory": {
+                        "history": [
+                            {"action": "init", "currentPriceTarget": 310.0, "priorPriceTarget": 0.0},
+                            {"action": "main", "currentPriceTarget": 300.0, "priorPriceTarget": 280.0}
+                        ]
+                    }
+                }],
+                "error": null
+            }
+        });
+
+        let history = parse_summary(json, "AAPL")
+            .unwrap()
+            .upgrade_downgrade_history
+            .unwrap()
+            .history;
+        assert_eq!(history[0].prior_price_target, None);
+        assert_eq!(history[0].current_price_target, Some(310.0));
+        assert_eq!(history[1].prior_price_target, Some(280.0));
     }
 
     #[test]

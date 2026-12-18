@@ -292,8 +292,8 @@ pub trait EconomicProvider: ProviderCore {
         Err(self.not_supported(Operation::TreasuryAuctions))
     }
 
-    /// Fetch the US Treasury auctions scheduled but not yet held, soonest
-    /// first.
+    /// Fetch the US Treasury auctions scheduled for today or later (US
+    /// Eastern time), soonest first.
     ///
     /// Among the built-in providers, only FiscalData serves this.
     async fn fetch_upcoming_auctions(
@@ -355,10 +355,13 @@ pub trait FuturesProvider: ProviderCore {
     ) -> Result<crate::models::futures::FuturesQuote>;
 
     /// Fetch weekly CFTC Commitments of Traders positioning for a futures
-    /// symbol, broken down by trader category.
+    /// symbol, broken down by trader category: every report dated within
+    /// `range` (inclusive start and end), or the provider's default recent
+    /// window when `range` is `None`.
     async fn fetch_commitments_of_traders(
         &self,
         _symbol: &str,
+        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<crate::models::futures::cot::CommitmentsOfTraders> {
         Err(self.not_supported(Operation::CommitmentsOfTraders))
     }
