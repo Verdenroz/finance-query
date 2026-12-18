@@ -171,19 +171,20 @@ fn doc_block_line_232() {
 
         while let Some(price) = stream.next().await {
             let price = price?;
+            let Some(last) = price.price else { continue };
             match price.change_percent {
-                Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
-                None => println!("{}: ${:.2}", price.symbol, price.price),
+                Some(change) => println!("{}: ${last:.2} ({change:+.2}%)", price.symbol),
+                None => println!("{}: ${last:.2}", price.symbol),
             }
         }
         Ok(())
     }
 }
 
-// line 256: compile-only (no_run)
+// line 257: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_256() {
+fn doc_block_line_257() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -206,11 +207,11 @@ fn doc_block_line_256() {
     }
 }
 
-// line 283: compile-only (no_run)
+// line 284: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_283() {
+fn doc_block_line_284() {
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]

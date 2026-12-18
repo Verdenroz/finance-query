@@ -75,8 +75,9 @@ finance_query_types::impl_frame_enum!(MarketHoursType {
 pub struct PriceUpdate {
     /// Ticker symbol (e.g., "AAPL", "NVDA").
     pub symbol: String,
-    /// Current price.
-    pub price: f64,
+    /// Last traded price, absent when the tick carries none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price: Option<f64>,
     /// Milliseconds since the Unix epoch, absent when not provided.
     #[cfg_attr(
         feature = "dataframe",
