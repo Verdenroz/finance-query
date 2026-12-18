@@ -73,6 +73,10 @@ const BALANCE_FIELDS: &[&str] = &[
     ACCOUNTS_PAYABLE,
 ];
 
+/// Days a period end may trail the newest trailing point: about one quarter.
+/// Yahoo keeps a stale fiscal-year-end point beside the latest one.
+const MAX_PERIOD_LAG_DAYS: i64 = 100;
+
 /// Days back a balance can sit and still be the year-ago one; the slack covers
 /// 52/53-week fiscal years, whose year-ago quarter is 364 or 371 days back.
 const YEAR_AGO_DAYS: std::ops::RangeInclusive<i64> = 350..=380;
@@ -237,8 +241,14 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
 }
 
 /// The latest date with both revenue and net income, or else the latest date
-/// the most trailing series share.
+/// the most trailing series share; `None` when that date trails the newest
+/// trailing point by more than [`MAX_PERIOD_LAG_DAYS`].
 fn period_end(trailing: &Statement) -> Option<NaiveDate> {
+    let newest = *trailing.values().filter_map(|m| m.keys().max()).max()?;
+    shared_period_end(trailing).filter(|end| (newest - *end).num_days() <= MAX_PERIOD_LAG_DAYS)
+}
+
+fn shared_period_end(trailing: &Statement) -> Option<NaiveDate> {
     let dates = |metric| {
         trailing
             .get(metric)
@@ -439,6 +449,22 @@ mod tests {
         assert_eq!(f.revenue, Some(100.0));
         assert_eq!(f.ebit, Some(30.0));
         assert_eq!(f.total_assets, Some(4.0));
+    }
+
+    #[test]
+    fn a_stale_shared_date_is_not_the_period() {
+        let trailing = statement(&[
+            (
+                TOTAL_REVENUE,
+                &[("2025-06-30", 90.0), ("2026-12-31", 100.0)],
+            ),
+            (NET_INCOME, &[("2025-06-30", 18.0), ("2026-09-30", 20.0)]),
+        ]);
+        let balance = statement(&[(TOTAL_ASSETS, &[("2025-06-30", 3.0)])]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.revenue, None);
+        assert_eq!(f.net_income, None);
+        assert_eq!(f.total_assets, None);
     }
 
     #[test]
