@@ -113,22 +113,22 @@ Performance summary over the whole run.
 """
 type GqlBacktestMetrics {
 	totalReturn: Float!
-	annualizedReturn: Float!
+	annualizedReturn: Float
 	sharpeRatio: Float
 	sortinoRatio: Float
 	maxDrawdown: Float!
 	maxDrawdownBars: Int!
-	winRate: Float!
+	winRate: Float
 	profitFactor: Float
-	avgTradeReturn: Float!
-	avgWinReturn: Float!
-	avgLossReturn: Float!
-	avgTradeDurationSecs: Float!
+	avgTradeReturn: Float
+	avgWinReturn: Float
+	avgLossReturn: Float
+	avgTradeDurationSecs: Float
 	totalTrades: Int!
 	winningTrades: Int!
 	losingTrades: Int!
-	largestWin: Float!
-	largestLoss: Float!
+	largestWin: Float
+	largestLoss: Float
 	maxConsecutiveWins: Int!
 	maxConsecutiveLosses: Int!
 	calmarRatio: Float
@@ -138,14 +138,14 @@ type GqlBacktestMetrics {
 	shortTrades: Int!
 	totalSignals: Int!
 	executedSignals: Int!
-	avgWinDurationSecs: Float!
-	avgLossDurationSecs: Float!
+	avgWinDurationSecs: Float
+	avgLossDurationSecs: Float
 	timeInMarket: Float!
 	maxIdleSecs: Int!
 	totalDividendIncome: Float!
 	kellyCriterion: Float
 	sqn: Float
-	expectancy: Float!
+	expectancy: Float
 	omegaRatio: Float
 	tailRatio: Float
 	recoveryFactor: Float
@@ -932,7 +932,7 @@ type GqlEdgarSearchResults {
 }
 
 type GqlEdgarSubmissions {
-	cik: String
+	cik: Int
 	name: String
 	tickers: [String!]!
 	exchanges: [String!]!
@@ -1092,7 +1092,7 @@ One executive's disclosed compensation for a year.
 """
 type GqlExecutiveCompensation {
 	symbol: String
-	cik: String
+	cik: Int
 	companyName: String
 	nameAndPosition: String
 	year: Int
@@ -2584,7 +2584,7 @@ A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 """
 type GqlPriceUpdate {
 	symbol: String!
-	price: Float!
+	price: Float
 	timestampMs: EpochMillis
 	currency: String
 	exchange: String

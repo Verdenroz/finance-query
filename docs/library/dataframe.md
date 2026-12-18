@@ -749,7 +749,7 @@ CsvWriter::new(&mut file)
     .finish(&mut df)?;
 ```
 
-CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `EdgarSearchSource`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
+CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
 
 ### Parquet export
 
@@ -1017,10 +1017,10 @@ Nested and list columns cannot be written to CSV. Write the flat parent frame or
 A `Vec<String>` field marked as a list becomes a `List(String)` column. EDGAR submissions and full-text search hits use this for `tickers`, `exchanges`, `ciks` and similar fields.
 
 ```rust feature=dataframe
-use finance_query::EdgarSearchSource;
+use finance_query::FilingSearchHit;
 
-let hit: EdgarSearchSource = serde_json::from_str(
-    r#"{"form": "10-K", "ciks": ["0000320193"], "displayNames": ["Apple Inc. (AAPL)"]}"#,
+let hit: FilingSearchHit = serde_json::from_str(
+    r#"{"form": "10-K", "ciks": ["0000320193"], "companyNames": ["Apple Inc. (AAPL)"]}"#,
 )
 .unwrap();
 
@@ -1094,7 +1094,7 @@ Sparks are long format, one row per point. `Spark::meta_dataframe()` returns the
 
 Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeTick`, `OptionContractUpdate` and `AlertEvent` all have `vec_to_dataframe`, so collect a batch of events and convert it once. An `AlertEvent` frame leads with `symbol` and `previous_price`, carries the other columns of the triggering tick as `update_*`, and ends with a `condition_kind` column.
 
-Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` column is null exactly where the tick's field is `None`: a field the provider did not send, `option_type` and `mini_option` on any tick that is not an option, and a zero `open_interest` outside option ticks or a zero `volume_24h` or `volume_all_currencies` outside crypto ticks. `expiration` is a Date column from the tick's `expiration` field.
+Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` column is null exactly where the tick's field is `None`: a field the provider did not send, `price` on a tick without one, `option_type` and `mini_option` on any tick that is not an option, and a zero `open_interest` outside option ticks or a zero `volume_24h` or `volume_all_currencies` outside crypto ticks. `expiration` is a Date column from the tick's `expiration` field.
 
 ```rust feature=dataframe
 use finance_query::{init, streaming::PriceUpdate};

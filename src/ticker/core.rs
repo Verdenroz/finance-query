@@ -1101,6 +1101,9 @@ impl Ticker {
     #[cfg(feature = "backtesting")]
     /// Run a backtest and compare performance against a benchmark symbol.
     ///
+    /// The comparison covers only the time span both charts share, and a
+    /// benchmark whose chart shares none is an `InvalidParameter` error.
+    ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
     /// `interval`. An explicit config's `bars_per_year` is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(

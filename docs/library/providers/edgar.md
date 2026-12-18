@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Rate limiting
 
-The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself.
+The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself. If SEC blocks the client for exceeding that rate anyway, calls return `RateLimited` with a ten-minute `retry_after`; any other 403 from SEC returns `AuthenticationFailed`, which usually means the contact email is missing from the User-Agent.
 
 ```rust no_run
 use finance_query::edgar;
@@ -67,7 +67,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Ticker to CIK resolution
 
-Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the lifetime of the client.
+Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the process; a symbol that misses a copy older than 24 hours refetches it once before returning `SymbolNotFound`. Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and `BRKB` all resolve. A separator is dropped only to reach a dashed SEC ticker, so `NG.L` does not resolve to `NGL`.
 
 ```rust no_run
 use finance_query::edgar;
@@ -261,7 +261,7 @@ Cash flow:
 
 ## Full-text search
 
-Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit; pass `None` for the defaults).
+Search SEC EDGAR filings by text content. `FilingSearchFilters` narrows the search by form type (`forms`), filing date range (`from` and `to`) and filer (`cik`), and pages it with `offset` and `limit`. EDGAR serves fixed pages of 100 hits: `limit` defaults to 100, a larger `limit` fetches one page per 100 hits, and a `limit` of 0 or above 10,000 is an `InvalidParameter` error. EDGAR serves only the first 10,000 hits, so an `offset` of 10,000 or more is also an `InvalidParameter` error, and `total` counts every match but stops at 10,000. A page that fails fails the whole search.
 
 ```rust no_run
 use finance_query::{FilingSearchFilters, edgar};
@@ -277,22 +277,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ).await?;
 
     // Display results
-    if let Some(hits) = &results.hits {
-        if let Some(value) = hits.total.as_ref().and_then(|t| t.value) {
-            println!("Total hits: {}", value);
-        }
+    if let Some(total) = results.total {
+        println!("Total hits: {}", total);
+    }
 
-        for hit in &hits.hits {
-            if let Some(source) = &hit._source {
-                let form = source.form.as_deref().unwrap_or("Unknown");
-                let file_date = source.file_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+    for hit in &results.hits {
+        let form = hit.form.as_deref().unwrap_or("Unknown");
+        let filed = hit.filed_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+        println!("{} filed on {}", form, filed);
 
-                println!("{} filed on {}", form, file_date);
-
-                if !source.display_names.is_empty() {
-                    println!("  Companies: {:?}", source.display_names);
-                }
-            }
+        if !hit.company_names.is_empty() {
+            println!("  Companies: {:?}", hit.company_names);
         }
     }
     Ok(())
@@ -343,8 +338,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Routed search (`Filings` handle)
 
 The same EFTS index is reachable through the `FILINGS` capability, which returns
-the flattened `FilingSearchHit` model instead of EDGAR's raw Elasticsearch
-envelope and derives a direct archive URL per hit where possible.
+the same `FilingSearchHit` rows without the total. Each hit carries a direct
+archive URL where one can be derived.
 
 ```rust,ignore
 use finance_query::{FilingSearchFilters, Providers};
@@ -369,7 +364,7 @@ for hit in hits {
 }
 ```
 
-EFTS caps a page at 100 hits, so `limit` above that is clamped.
+`limit` and `offset` work the same way on the routed search.
 
 ## Ownership (forms 3/4/5 and 13F-HR)
 
@@ -401,13 +396,17 @@ Notes:
   transactions come back, since one Form 4 can report several lines. Each filing
   costs an index lookup plus a document fetch, so keep it modest.
 - A Form 3 states initial holdings rather than transactions, so it contributes
-  no rows. A filing whose XML cannot be parsed is skipped rather than failing
-  the whole call, because ownership schemas vary across two decades of filings.
+  no rows. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
-- `value` on a holding is passed through unscaled: filings before 2023 report
-  thousands of dollars, later ones report whole dollars.
+- `value` on a holding is in dollars. Filings made before 2023-01-03 report
+  thousands of dollars and are scaled up.
+
+## Limits
+
+- Filing sections and risk factors come from `Item N` headings in the filing's HTML, so a filing with unusual headings can yield missing or merged sections.
+- Executive compensation is read from the proxy statement's Summary Compensation Table HTML, so columns a filer names unusually are left empty and a table the parser does not recognise is an error.
 
 ## Complete example
 
@@ -483,8 +482,7 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
         &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
     ).await?;
 
-    if let Some(hits) = &search_results.hits {
-        let count = hits.total.as_ref().and_then(|t| t.value).unwrap_or(0);
+    if let Some(count) = search_results.total {
         println!("Found {} mentions", count);
     }
 

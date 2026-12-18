@@ -93,19 +93,19 @@ export interface GqlBacktestConfig {
 
 /** Performance summary over the whole run. */
 export interface GqlBacktestMetrics {
-  annualizedReturn: number;
-  avgLossDurationSecs: number;
-  avgLossReturn: number;
-  avgTradeDurationSecs: number;
-  avgTradeReturn: number;
-  avgWinDurationSecs: number;
-  avgWinReturn: number;
+  annualizedReturn?: number;
+  avgLossDurationSecs?: number;
+  avgLossReturn?: number;
+  avgTradeDurationSecs?: number;
+  avgTradeReturn?: number;
+  avgWinDurationSecs?: number;
+  avgWinReturn?: number;
   calmarRatio?: number;
   executedSignals: number;
-  expectancy: number;
+  expectancy?: number;
   kellyCriterion?: number;
-  largestLoss: number;
-  largestWin: number;
+  largestLoss?: number;
+  largestWin?: number;
   longTrades: number;
   losingTrades: number;
   maxConsecutiveLosses: number;
@@ -130,7 +130,7 @@ export interface GqlBacktestMetrics {
   totalSignals: number;
   totalTrades: number;
   ulcerIndex: number;
-  winRate: number;
+  winRate?: number;
   winningTrades: number;
 }
 
@@ -271,9 +271,9 @@ export interface GqlCoinQuote {
 /** Mirrors `finance_query::CommitmentsOfTraders`. */
 export interface GqlCommitmentsOfTraders {
   /** CFTC contract market code identifying this market. */
-  cftcContractMarketCode: string;
+  cftcContractMarketCode?: string;
   /** CFTC's own market and exchange name. */
-  marketAndExchangeName: string;
+  marketAndExchangeName?: string;
   /** Weekly report rows, oldest first. */
   observations: Page_GqlCotObservation;
   /** The symbol the series was requested with (`"GC=F"`, or a raw CFTC code). */
@@ -320,6 +320,7 @@ export interface GqlCongressionalTrade {
   amountHigh?: number;
   amountLow?: number;
   assetDescription?: string;
+  chamber?: string;
   disclosureDate?: string;
   district?: string;
   firstName?: string;
@@ -452,10 +453,10 @@ export interface GqlEdgarFiling {
   accessionNumber: string;
   filingDate?: string;
   form: string;
-  primaryDocDescription: string;
-  primaryDocument: string;
+  primaryDocDescription?: string;
+  primaryDocument?: string;
   reportDate?: string;
-  size: number;
+  size?: number;
 }
 
 export interface GqlEdgarSearchHit {
@@ -474,15 +475,15 @@ export interface GqlEdgarSearchResults {
 
 export interface GqlEdgarSubmissions {
   category?: string;
-  cik?: string;
+  cik?: number;
   ein?: string;
   entityType?: string;
   exchanges: string[];
   /** Filing history. Can be large (hundreds+ of filings for established companies). Paginated. */
   filings: Page_GqlEdgarFiling;
   fiscalYearEnd?: string;
-  insiderTransactionForIssuerExists?: number;
-  insiderTransactionForOwnerExists?: number;
+  insiderTransactionForIssuerExists?: boolean;
+  insiderTransactionForOwnerExists?: boolean;
   name?: string;
   sic?: string;
   sicDescription?: string;
@@ -548,13 +549,13 @@ export interface GqlExchange {
   dataProvider: string;
   delay: string;
   market: string;
-  suffix: string;
+  suffix?: string;
 }
 
 /** One executive's disclosed compensation for a year. */
 export interface GqlExecutiveCompensation {
   bonus?: number;
-  cik?: string;
+  cik?: number;
   companyName?: string;
   filingDate?: string;
   incentivePlanCompensation?: number;
@@ -823,11 +824,11 @@ export interface GqlIndexConstituent {
 /** One addition or removal from an index's constituent list. */
 export interface GqlIndexConstituentChange {
   addedSecurity?: string;
+  addedSymbol?: string;
   date?: string;
   reason?: string;
   removedSecurity?: string;
-  removedTicker?: string;
-  symbol?: string;
+  removedSymbol?: string;
 }
 
 /** Result of the batch `indicatorsBatch` root field: successfully computed indicators plus any per-symbol fetch errors. */
@@ -944,7 +945,7 @@ export interface GqlIndustryResearchReport {
   id?: string;
   investmentRating?: string;
   provider?: string;
-  reportDate?: string;
+  reportDate?: number;
   reportType?: string;
   targetPrice?: number;
   targetPriceStatus?: string;
@@ -1054,6 +1055,7 @@ export interface GqlMarketCalendarEntry {
   date?: string;
   detail: GqlMarketCalendarDetail;
   symbol?: string;
+  time?: number;
 }
 
 export interface GqlMarketDividendDetail {
@@ -1152,15 +1154,15 @@ export interface GqlMarketSummaryQuote {
 
 /** Market open/close status for a single market. */
 export interface GqlMarketTime {
-  close?: string;
+  close?: number;
   dst?: boolean;
   gmtOffset?: number;
   id: string;
   message?: string;
   name: string;
-  open?: string;
+  open?: number;
   status: string;
-  time?: string;
+  time?: number;
   timezone?: string;
   timezoneShort?: string;
 }
@@ -1172,12 +1174,13 @@ export interface GqlMarketUnknownDetail {
 
 /** A scraped news article. */
 export interface GqlNews {
-  image: string;
+  image?: string;
   link: string;
+  /** Publication time in epoch seconds (UTC). */
+  publishedAt?: number;
   /** Sentiment score for this article's title (VADER lexicon-based); `null` if the `sentiment` feature isn't compiled in. */
   sentiment?: GqlSentiment;
-  source: string;
-  time: string;
+  source?: string;
   title: string;
 }
 
@@ -1187,10 +1190,9 @@ export interface GqlOptionContract {
   bid?: number;
   change?: number;
   changePercent?: number;
-  contractSize?: string;
   contractSymbol: string;
   currency?: string;
-  expiration?: number;
+  expiration?: string;
   impliedVolatility?: number;
   inTheMoney?: boolean;
   lastPrice?: number;
@@ -1204,8 +1206,8 @@ export interface GqlOptionContract {
 export interface GqlOptions {
   /** All call contracts across expirations. */
   calls: Page_GqlOptionContract;
-  /** Available expiration dates (Unix timestamps). */
-  expirationDates: number[];
+  /** Available expiration dates (YYYY-MM-DD). */
+  expirationDates: string[];
   /** All put contracts across expirations. */
   puts: Page_GqlOptionContract;
   /** Available strike prices. */
@@ -1252,7 +1254,7 @@ export interface GqlPivotPointsData {
 
 /** Mirrors `finance_query::PressRelease`. */
 export interface GqlPressRelease {
-  date?: string;
+  publishedAt?: number;
   symbol?: string;
   text?: string;
   title?: string;
@@ -1302,16 +1304,12 @@ export interface GqlQuote {
   askSize?: GqlFormattedValue;
   auditRisk?: number;
   averageVolume?: GqlFormattedValue;
-  balanceSheetHistory?: unknown;
-  balanceSheetHistoryQuarterly?: unknown;
   beta?: GqlFormattedValue;
   bid?: GqlFormattedValue;
   bidSize?: GqlFormattedValue;
   boardRisk?: number;
   bookValue?: GqlFormattedValue;
   calendarEvents?: unknown;
-  cashflowStatementHistory?: unknown;
-  cashflowStatementHistoryQuarterly?: unknown;
   category?: string;
   city?: string;
   companyLogoUrl?: string;
@@ -1365,8 +1363,6 @@ export interface GqlQuote {
   heldPercentInsiders?: GqlFormattedValue;
   heldPercentInstitutions?: GqlFormattedValue;
   impliedSharesOutstanding?: GqlFormattedValue;
-  incomeStatementHistory?: unknown;
-  incomeStatementHistoryQuarterly?: unknown;
   indexTrend?: unknown;
   industry?: string;
   industryDisplay?: string;
@@ -1524,7 +1520,7 @@ export interface GqlResearchReport {
   author?: string;
   id?: string;
   provider?: string;
-  reportDate?: EpochMillis;
+  reportDate?: number;
   reportHeadline?: string;
 }
 
@@ -1784,7 +1780,7 @@ export interface GqlSectorResearchReport {
   id: string;
   investmentRating?: string;
   provider?: string;
-  reportDate?: string;
+  reportDate?: number;
   reportTitle?: string;
   reportType?: string;
   targetPrice?: number;
@@ -1978,15 +1974,16 @@ export interface GqlTradeSignal {
   timestamp: number;
 }
 
-/** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscntRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
+/** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscountRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
 export interface GqlTreasuryAuction {
   auctionDate: string;
   auctionFormat?: string;
   bidToCoverRatio?: number;
-  compAccepted?: number;
+  competitiveAccepted?: number;
   cusip: string;
   directBidderAccepted?: number;
-  highDiscntRate?: number;
+  federalReserveAccepted?: number;
+  highDiscountRate?: number;
   highInvestmentRate?: number;
   highPrice?: number;
   highYield?: number;
@@ -1994,14 +1991,13 @@ export interface GqlTreasuryAuction {
   interestRate?: number;
   issueDate: string;
   maturityDate: string;
-  noncompAccepted?: number;
+  noncompetitiveAccepted?: number;
   offeringAmount?: number;
   primaryDealerAccepted?: number;
   recordDate: string;
   reopening?: boolean;
   securityTerm: string;
   securityType: string;
-  somaAccepted?: number;
   totalAccepted?: number;
   totalTendered?: number;
 }
@@ -2190,8 +2186,6 @@ export interface PingResponse {
 export type AnalysisResponse = unknown;
 
 export type AnalysisType = "recommendations" | "upgrades-downgrades" | "earnings-estimate" | "earnings-history";
-
-export type EpochMillis = number;
 
 export type FilingSectionFormParam = "ten-k" | "eight-k";
 

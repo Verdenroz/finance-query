@@ -157,32 +157,27 @@ fn doc_block_line_266() {
         ).await?;
 
         // Display results
-        if let Some(hits) = &results.hits {
-            if let Some(value) = hits.total.as_ref().and_then(|t| t.value) {
-                println!("Total hits: {}", value);
-            }
+        if let Some(total) = results.total {
+            println!("Total hits: {}", total);
+        }
 
-            for hit in &hits.hits {
-                if let Some(source) = &hit._source {
-                    let form = source.form.as_deref().unwrap_or("Unknown");
-                    let file_date = source.file_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+        for hit in &results.hits {
+            let form = hit.form.as_deref().unwrap_or("Unknown");
+            let filed = hit.filed_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+            println!("{} filed on {}", form, filed);
 
-                    println!("{} filed on {}", form, file_date);
-
-                    if !source.display_names.is_empty() {
-                        println!("  Companies: {:?}", source.display_names);
-                    }
-                }
+            if !hit.company_names.is_empty() {
+                println!("  Companies: {:?}", hit.company_names);
             }
         }
         Ok(())
     }
 }
 
-// line 304: compile-only (no_run)
+// line 299: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_304() {
+fn doc_block_line_299() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -199,10 +194,10 @@ fn doc_block_line_304() {
     }
 }
 
-// line 323: compile-only (no_run)
+// line 318: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_323() {
+fn doc_block_line_318() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -222,10 +217,10 @@ fn doc_block_line_323() {
     }
 }
 
-// line 416: compile-only (no_run)
+// line 415: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_416() {
+fn doc_block_line_415() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -295,8 +290,7 @@ fn doc_block_line_416() {
             &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
         ).await?;
 
-        if let Some(hits) = &search_results.hits {
-            let count = hits.total.as_ref().and_then(|t| t.value).unwrap_or(0);
+        if let Some(count) = search_results.total {
             println!("Found {} mentions", count);
         }
 

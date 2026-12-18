@@ -124,14 +124,19 @@ pub struct BacktestConfig {
     /// In both cases the dividend amount is recorded on the `Trade` for reporting.
     pub reinvest_dividends: bool,
 
-    /// Number of bars per calendar year, used for annualising returns and ratios.
+    /// Number of bars per calendar year.
+    ///
+    /// Annualises the per-bar Sharpe, Sortino, Monte Carlo Sharpe and
+    /// benchmark metrics, and converts the annual risk-free, short borrow and
+    /// margin interest rates to per-bar rates. `annualized_return` does not use
+    /// it: it compounds over the equity curve's calendar span.
     ///
     /// Defaults to `252.0` (US equity daily bars). Set to `52.0` for weekly
     /// bars, `12.0` for monthly, or `252.0 * 6.5` (≈ 1638) for hourly bars.
-    /// `Ticker::backtest` and `Tickers::backtest` called without a config set
-    /// it from the interval.
-    /// This affects annualised return, Sharpe, Sortino, Calmar, and all
-    /// benchmark metrics.
+    /// For an asset that trades around the clock, such as crypto, use `365.0`
+    /// for daily bars and `8760.0` for hourly. `Ticker::backtest` and
+    /// `Tickers::backtest` called without a config set it from the interval's
+    /// US equity session.
     pub bars_per_year: f64,
 
     // ── Broker simulation ────────────────────────────────────────────────────

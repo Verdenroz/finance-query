@@ -69,10 +69,10 @@ fn doc_block_line_993() {
 #[rustfmt::skip]
 #[test]
 fn doc_block_line_1019() {
-    use finance_query::EdgarSearchSource;
+    use finance_query::FilingSearchHit;
 
-    let hit: EdgarSearchSource = serde_json::from_str(
-        r#"{"form": "10-K", "ciks": ["0000320193"], "displayNames": ["Apple Inc. (AAPL)"]}"#,
+    let hit: FilingSearchHit = serde_json::from_str(
+        r#"{"form": "10-K", "ciks": ["0000320193"], "companyNames": ["Apple Inc. (AAPL)"]}"#,
     )
     .unwrap();
 
