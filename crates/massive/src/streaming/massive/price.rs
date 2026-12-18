@@ -145,8 +145,8 @@ impl PriceMerger {
             }
             MassiveMessage::ForexQuote(quote) => {
                 let snapshot = self.entry(quote.p.as_deref()?)?;
-                snapshot.bid = wire_price(quote.b).or(snapshot.bid);
-                snapshot.ask = wire_price(quote.a).or(snapshot.ask);
+                snapshot.bid = wire_price(quote.b);
+                snapshot.ask = wire_price(quote.a);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -409,6 +409,23 @@ mod tests {
         assert_eq!(snapshot.bid, Some(-38.0));
         assert_eq!(snapshot.ask, Some(-37.5));
         assert_eq!(snapshot.price, Some(-37.63));
+    }
+
+    #[test]
+    fn a_one_sided_forex_quote_keeps_the_price_and_clears_the_other_side() {
+        let mut merger = PriceMerger::new(AssetClass::Forex);
+        let frame = r#"[{"ev":"C","p":"EUR/USD","a":1.0902,"b":1.0898,"x":48,"t":1},
+                        {"ev":"C","p":"EUR/USD","a":0,"b":1.0950,"x":48,"t":2},
+                        {"ev":"C","p":"EUR/USD","b":1.0960,"x":48,"t":3}]"#;
+        let snapshots: Vec<PriceUpdate> = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .collect();
+        for snapshot in &snapshots[1..] {
+            assert!(snapshot.price.is_some_and(|p| (p - 1.09).abs() < 1e-9));
+            assert_eq!(snapshot.ask, None);
+        }
+        assert_eq!(snapshots[2].bid, Some(1.0960));
     }
 
     #[test]
