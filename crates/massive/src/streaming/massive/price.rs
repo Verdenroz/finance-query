@@ -16,8 +16,8 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{
-    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, run_massive_session,
-    wire_price,
+    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, quote_side,
+    run_massive_session, wire_price,
 };
 
 /// Real-time price source backed by one Massive cluster.
@@ -130,10 +130,10 @@ impl PriceMerger {
             }
             MassiveMessage::Quote(quote) => {
                 let snapshot = self.entry(quote.symbol()?)?;
-                snapshot.bid = wire_price(quote.bp).or(snapshot.bid);
-                snapshot.ask = wire_price(quote.ap).or(snapshot.ask);
-                snapshot.bid_size = quote.bs.or(snapshot.bid_size);
-                snapshot.ask_size = quote.ask_size.or(snapshot.ask_size);
+                (snapshot.bid, snapshot.bid_size) =
+                    quote_side(quote.bp, quote.bs, (snapshot.bid, snapshot.bid_size));
+                (snapshot.ask, snapshot.ask_size) =
+                    quote_side(quote.ap, quote.ask_size, (snapshot.ask, snapshot.ask_size));
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -358,17 +358,19 @@ mod tests {
     }
 
     #[test]
-    fn zero_quote_prices_keep_the_previous_side() {
+    fn a_zero_quote_price_clears_that_side() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"Q","sym":"MSFT","bx":4,"bp":114.125,"bs":100,"ax":7,"ap":114.128,"as":160,"t":1},
-                        {"ev":"Q","sym":"MSFT","bp":0,"bs":0,"ap":0,"as":0,"t":2}]"#;
+                        {"ev":"Q","sym":"MSFT","bp":0,"bs":0,"ap":114.13,"as":120,"t":2}]"#;
         let snapshot = events(frame)
             .into_iter()
             .filter_map(|msg| merger.apply(msg))
             .last()
             .expect("quote dropped");
-        assert_eq!(snapshot.bid, Some(114.125));
-        assert_eq!(snapshot.ask, Some(114.128));
+        assert_eq!(snapshot.bid, None);
+        assert_eq!(snapshot.bid_size, None);
+        assert_eq!(snapshot.ask, Some(114.13));
+        assert_eq!(snapshot.ask_size, Some(120.0));
     }
 
     #[test]

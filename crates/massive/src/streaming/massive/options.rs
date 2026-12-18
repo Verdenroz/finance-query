@@ -21,7 +21,7 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 use finance_query_base::support::streaming::update::OptionType;
 
 use super::{
-    AssetClass, AssetClassExt, BuilderKey, SessionHandler, covers, prune_symbols,
+    AssetClass, AssetClassExt, BuilderKey, SessionHandler, covers, prune_symbols, quote_side,
     run_massive_session, wire_price,
 };
 
@@ -243,10 +243,10 @@ impl ContractMerger {
                     ..
                 } = self.entry(quote.symbol()?)?;
                 *origin = Origin::Live(quote.t);
-                contract.bid = wire_price(quote.bp).or(contract.bid);
-                contract.ask = wire_price(quote.ap).or(contract.ask);
-                contract.bid_size = quote.bs.or(contract.bid_size);
-                contract.ask_size = quote.ask_size.or(contract.ask_size);
+                (contract.bid, contract.bid_size) =
+                    quote_side(quote.bp, quote.bs, (contract.bid, contract.bid_size));
+                (contract.ask, contract.ask_size) =
+                    quote_side(quote.ap, quote.ask_size, (contract.ask, contract.ask_size));
                 if let Some(t) = quote.t {
                     contract.timestamp_ms = Some(t);
                 }
@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_quote_price_keeps_the_previous_side() {
+    fn a_zero_quote_price_clears_that_side() {
         let mut merger = ContractMerger::default();
         merger.apply(event(
             r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"bs":10,"ap":3.4,"as":12,"t":1}]"#,
@@ -544,8 +544,10 @@ mod tests {
                 r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":0,"bs":0,"ap":3.5,"as":4,"t":2}]"#,
             ))
             .expect("quote dropped");
-        assert_eq!(update.bid, Some(3.2));
+        assert_eq!(update.bid, None);
+        assert_eq!(update.bid_size, None);
         assert_eq!(update.ask, Some(3.5));
+        assert_eq!(update.ask_size, Some(4.0));
     }
 
     #[test]

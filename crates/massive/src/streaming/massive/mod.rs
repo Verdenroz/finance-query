@@ -202,6 +202,19 @@ pub(crate) fn wire_price(price: Option<f64>) -> Option<f64> {
     price.filter(|p| *p != 0.0 && p.is_finite())
 }
 
+/// Merge one quote side into the last `(price, size)`: a price that carries no
+/// value clears the side, and an omitted one keeps it.
+pub(crate) fn quote_side(
+    price: Option<f64>,
+    size: Option<f64>,
+    last: (Option<f64>, Option<f64>),
+) -> (Option<f64>, Option<f64>) {
+    match price {
+        Some(_) if wire_price(price).is_none() => (None, None),
+        price => (price.or(last.0), size.or(last.1)),
+    }
+}
+
 /// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
 /// in the subscription set.
 fn subscription_key(symbol: &str) -> String {
