@@ -66,7 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Indices | ✗ | |
 | Commodities | ✓ | |
 | Forex | ✓ | |
-| Crypto | ✓ | |
+| Crypto | ✓ | `DIGITAL_CURRENCY_DAILY`; `volume_24h` is `None` because the series reports volume only in the base asset |
 | Futures | ✗ | |
 | Economic | ✓ | |
 | Filings | ✓ | Insider transactions only; filings fall through to EDGAR |
