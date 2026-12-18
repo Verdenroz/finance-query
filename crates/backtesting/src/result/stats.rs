@@ -394,18 +394,20 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
     ((equity_slice.len() - 1) as f64 / years).max(1.0)
 }
 
-/// Drop time-scaled ratios when a period slice spans less than half a year.
+/// Shortest period slice whose annualised fields are reported.
+const MIN_ANNUALISED_SLICE_YEARS: f64 = 0.5;
+
+/// Drop time-scaled ratios when a period slice spans less than
+/// [`MIN_ANNUALISED_SLICE_YEARS`].
 ///
-/// Geometric annualisation of a sub-half-year return magnifies the result
-/// by raising `growth` to a power > 2, making `annualized_return`,
-/// `calmar_ratio`, and `serenity_ratio` misleadingly large for short slices
-/// (e.g. partial first/last years, individual monthly buckets), so they are
-/// `None` for such a slice.
+/// Annualising a short slice raises `growth` to a power above 2, so
+/// `annualized_return`, `calmar_ratio`, and `serenity_ratio` are `None` for
+/// partial first and last years and for monthly buckets.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
     slice: &[EquityPoint],
 ) -> PerformanceMetrics {
-    if years_spanned(slice) < 0.5 {
+    if years_spanned(slice) < MIN_ANNUALISED_SLICE_YEARS {
         metrics.annualized_return = None;
         metrics.calmar_ratio = None;
         metrics.serenity_ratio = None;

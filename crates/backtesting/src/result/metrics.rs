@@ -25,11 +25,17 @@ pub struct PerformanceMetrics {
     /// Annualized return as a fraction (`0.1652` means +16.52%).
     ///
     /// Compounds `total_return` over the calendar time between the first and
-    /// last equity points, in 365.25-day years, so it does not depend on
-    /// `bars_per_year`. `None` when the curve spans no time or the
-    /// compounded rate overflows `f64`, which a large gain over a very short
-    /// span does (20% over two hours compounds past `f64::MAX`). A loss never
-    /// overflows: it tends to `-1.0`.
+    /// last equity points, `(1 + total_return)^(1 / years) - 1` with `years`
+    /// in 365.25-day years, so it does not depend on `bars_per_year`. A span
+    /// shorter than a year is extrapolated by the same formula: +5% over one
+    /// month reports about `0.796`. Period breakdowns such as
+    /// [`BacktestResult::by_year`](super::BacktestResult::by_year) report
+    /// `None` for a slice shorter than half a year.
+    ///
+    /// `None` when the curve spans no time or the compounded rate overflows
+    /// `f64`, which a large gain over a very short span does (20% over two
+    /// hours compounds past `f64::MAX`). A loss never overflows: it tends to
+    /// `-1.0`.
     pub annualized_return: Option<f64>,
 
     /// Sharpe ratio (uses the configured `risk_free_rate`).
@@ -755,6 +761,24 @@ mod tests {
         ];
         let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
         assert!((m.annualized_return.unwrap() - 0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn annualized_return_extrapolates_a_span_under_a_year() {
+        let equity = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 31_557_600 / 12,
+                equity: 10_500.0,
+                drawdown: 0.0,
+            },
+        ];
+        let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
+        assert!((m.annualized_return.unwrap() - (1.05_f64.powi(12) - 1.0)).abs() < 1e-12);
     }
 
     #[test]
