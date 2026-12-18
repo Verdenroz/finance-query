@@ -100,11 +100,11 @@ pub struct PerformanceMetrics {
     /// nor `losing_trades`. See [`winning_trades`](Self::winning_trades).
     pub losing_trades: usize,
 
-    /// Largest winning trade P&L
-    pub largest_win: f64,
+    /// Largest winning trade P&L, `None` without a winning trade.
+    pub largest_win: Option<f64>,
 
-    /// Largest losing trade P&L
-    pub largest_loss: f64,
+    /// Largest losing trade P&L (negative), `None` without a losing trade.
+    pub largest_loss: Option<f64>,
 
     /// Maximum consecutive wins
     pub max_consecutive_wins: usize,
@@ -193,8 +193,8 @@ pub struct PerformanceMetrics {
     /// fraction), this gives the expected monetary gain or loss per trade
     /// in the same currency as `initial_capital`. A positive value means the
     /// strategy has a statistical edge; e.g. `+$25` means you expect to make
-    /// $25 on average per trade taken.
-    pub expectancy: f64,
+    /// $25 on average per trade taken. `None` without trades.
+    pub expectancy: Option<f64>,
 
     /// Omega Ratio: probability-weighted ratio of gains to losses.
     ///
@@ -277,8 +277,8 @@ impl PerformanceMetrics {
             total_trades: 0,
             winning_trades: 0,
             losing_trades: 0,
-            largest_win: 0.0,
-            largest_loss: 0.0,
+            largest_win: None,
+            largest_loss: None,
             max_consecutive_wins: 0,
             max_consecutive_losses: 0,
             calmar_ratio: None,
@@ -295,7 +295,7 @@ impl PerformanceMetrics {
             total_dividend_income: 0.0,
             kelly_criterion: None,
             sqn: None,
-            expectancy: 0.0,
+            expectancy: None,
             omega_ratio: None,
             tail_ratio: None,
             recovery_factor: None,
@@ -405,8 +405,8 @@ impl PerformanceMetrics {
                 total_trades: 0,
                 winning_trades: 0,
                 losing_trades: 0,
-                largest_win: 0.0,
-                largest_loss: 0.0,
+                largest_win: None,
+                largest_loss: None,
                 max_consecutive_wins: 0,
                 max_consecutive_losses: 0,
                 calmar_ratio,
@@ -423,7 +423,7 @@ impl PerformanceMetrics {
                 total_dividend_income: 0.0,
                 kelly_criterion: None,
                 sqn: None,
-                expectancy: 0.0,
+                expectancy: None,
                 omega_ratio,
                 tail_ratio: None,
                 recovery_factor,
@@ -500,8 +500,8 @@ impl PerformanceMetrics {
             total_trades,
             winning_trades: stats.winning_trades,
             losing_trades: stats.losing_trades,
-            largest_win: stats.largest_win,
-            largest_loss: stats.largest_loss,
+            largest_win: (stats.winning_trades > 0).then_some(stats.largest_win),
+            largest_loss: (stats.losing_trades > 0).then_some(stats.largest_loss),
             max_consecutive_wins,
             max_consecutive_losses,
             calmar_ratio,
@@ -518,7 +518,7 @@ impl PerformanceMetrics {
             total_dividend_income: stats.total_dividend_income,
             kelly_criterion,
             sqn,
-            expectancy,
+            expectancy: Some(expectancy),
             omega_ratio,
             tail_ratio,
             recovery_factor,
@@ -581,6 +581,33 @@ mod tests {
         assert_eq!(metrics.avg_trade_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_win_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_loss_duration_secs, None);
+    }
+
+    #[test]
+    fn extremes_and_expectancy_without_a_side_are_none() {
+        let trades = vec![make_trade(100.0, 0.10, true), make_trade(50.0, 0.04, true)];
+        let equity = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 100,
+                equity: 10_150.0,
+                drawdown: 0.0,
+            },
+        ];
+
+        let wins = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 2, 2, 0.0, 252.0);
+        assert_eq!(wins.largest_win, Some(100.0));
+        assert_eq!(wins.largest_loss, None);
+        assert_eq!(wins.expectancy, Some(75.0));
+
+        let none = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
+        assert_eq!(none.largest_win, None);
+        assert_eq!(none.largest_loss, None);
+        assert_eq!(none.expectancy, None);
     }
 
     #[test]
@@ -775,7 +802,7 @@ mod tests {
         // Dollar expectancy: win_rate=2/3, avg_win=$100+$200)/2=$150, avg_loss=-$50
         // = (2/3)*150 + (1/3)*(-50) = 100 - 16.67 ≈ 83.33
         assert!(
-            m.expectancy > 0.0,
+            m.expectancy.unwrap() > 0.0,
             "Expectancy should be positive in dollar terms"
         );
 

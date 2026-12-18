@@ -283,7 +283,7 @@ impl OptimizeMetric {
             OptimizeMetric::WinRate => m.win_rate,
             OptimizeMetric::MinDrawdown => Some(-m.max_drawdown),
             OptimizeMetric::OmegaRatio => m.omega_ratio,
-            OptimizeMetric::Expectancy => Some(m.expectancy),
+            OptimizeMetric::Expectancy => m.expectancy,
         }
     }
 

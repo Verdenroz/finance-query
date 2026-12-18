@@ -127,8 +127,8 @@ type GqlBacktestMetrics {
 	totalTrades: Int!
 	winningTrades: Int!
 	losingTrades: Int!
-	largestWin: Float!
-	largestLoss: Float!
+	largestWin: Float
+	largestLoss: Float
 	maxConsecutiveWins: Int!
 	maxConsecutiveLosses: Int!
 	calmarRatio: Float
@@ -145,7 +145,7 @@ type GqlBacktestMetrics {
 	totalDividendIncome: Float!
 	kellyCriterion: Float
 	sqn: Float
-	expectancy: Float!
+	expectancy: Float
 	omegaRatio: Float
 	tailRatio: Float
 	recoveryFactor: Float

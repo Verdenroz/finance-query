@@ -94,8 +94,8 @@ pub struct ComparisonRow {
     /// System Quality Number, `None` when it has no finite value.
     pub sqn: Option<f64>,
 
-    /// Expectancy in dollar terms per trade.
-    pub expectancy: f64,
+    /// Expectancy in dollar terms per trade, `None` without trades.
+    pub expectancy: Option<f64>,
 
     /// Omega Ratio, `None` when no bar has a negative return.
     pub omega_ratio: Option<f64>,
@@ -280,8 +280,8 @@ mod tests {
             total_trades: 1,
             winning_trades: 1,
             losing_trades: 0,
-            largest_win: 0.0,
-            largest_loss: 0.0,
+            largest_win: None,
+            largest_loss: None,
             max_consecutive_wins: 0,
             max_consecutive_losses: 0,
             total_commission: 0.0,
@@ -297,7 +297,7 @@ mod tests {
             total_dividend_income: 0.0,
             kelly_criterion: Some(0.0),
             sqn: None,
-            expectancy: 0.0,
+            expectancy: None,
             omega_ratio: Some(1.0),
             tail_ratio: Some(1.0),
             recovery_factor: Some(1.0),

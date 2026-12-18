@@ -371,8 +371,8 @@ fn doc_block_line_476() {
         println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
         println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
         println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
-        println!("Largest Win:     ${:.2}", result.metrics.largest_win);
-        println!("Largest Loss:    ${:.2}", result.metrics.largest_loss);
+        println!("Largest Win:     {:.2?}", result.metrics.largest_win);
+        println!("Largest Loss:    {:.2?}", result.metrics.largest_loss);
         println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
         println!("Max Consec. Losses: {}", result.metrics.max_consecutive_losses);
 
@@ -391,7 +391,7 @@ fn doc_block_line_476() {
         // Advanced statistics
         println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
         println!("SQN:             {:.2?}", result.metrics.sqn);
-        println!("Expectancy:      {:.2}", result.metrics.expectancy);
+        println!("Expectancy:      {:.2?}", result.metrics.expectancy);
         println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
         println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
         println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
