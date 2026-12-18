@@ -279,3 +279,33 @@ async fn edgar_institutional_holdings_read_the_index_under_the_manager() {
 
     assert_eq!(holdings.len(), 1);
 }
+
+#[tokio::test]
+async fn edgar_risk_factors_read_the_10k_under_the_registrant() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "10-K", &["0001193125-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/1193125/000119312524000001/doc.xml",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000119312524000001/doc.xml",
+        )
+        .with_body(
+            "<p>Item 1A. Risk Factors</p><p>Competition is intense.</p>\
+             <p>Item 1B. Unresolved Staff Comments</p>",
+        )
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let factors = providers.filings("AAPL").risk_factors().await.unwrap();
+
+    assert!(!factors.is_empty());
+}

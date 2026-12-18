@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::adapters::edgar::{accession_parts, build_client, submissions_for_symbol};
+use crate::adapters::edgar::{accession_parts, build_client};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{FilingSection, FilingSectionForm, RiskFactor};
 
@@ -229,7 +229,9 @@ fn split_risk_factors(content: &str, filing_date: Option<NaiveDate>) -> Vec<Risk
 
 /// Fetch risk factors from a symbol's most recent 10-K.
 pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>> {
-    let subs = submissions_for_symbol(symbol).await?;
+    let client = build_client()?;
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let filing = subs
         .filings
         .map(|f| f.recent)
@@ -245,10 +247,9 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
         ));
     };
 
-    let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;
+    let accession_no_dashes = filing.accession_number.replace('-', "");
     let url =
         format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}");
-    let client = build_client()?;
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
 
