@@ -279,7 +279,9 @@ pub(super) fn mean_excess_return(
 /// Calculate Sharpe and Sortino ratios in a single pass over excess returns.
 ///
 /// Computes the shared `excess` vec and `mean` once, then derives both ratios.
-/// Uses sample standard deviation (n-1) and annualises by `sqrt(bars_per_year)`.
+/// Sharpe uses the sample standard deviation (n-1); Sortino's downside
+/// deviation is `sqrt(sum(min(excess, 0)^2) / n)`. Both annualise by
+/// `sqrt(bars_per_year)`.
 /// Each ratio is `None` when it has no finite value: fewer than two returns or
 /// a zero deviation.
 pub(super) fn calculate_risk_ratios(
@@ -308,9 +310,8 @@ pub(super) fn calculate_risk_ratios(
     let std_dev = (var_sum / (n - 1.0)).sqrt();
     let sharpe = (std_dev > 0.0).then(|| (mean / std_dev) * bars_per_year.sqrt());
 
-    // Sortino: downside deviation (only negative excess; denominator is n-1,
-    // per Sortino's original definition and the `risk` module convention)
-    let downside_dev = (downside_sq_sum / (n - 1.0)).sqrt();
+    // Sortino and Price divide the downside sum by every period, not n-1.
+    let downside_dev = (downside_sq_sum / n).sqrt();
     let sortino = (downside_dev > 0.0).then(|| (mean / downside_dev) * bars_per_year.sqrt());
 
     (sharpe, sortino)
@@ -520,6 +521,15 @@ mod tests {
             "Sharpe of zero-mean returns should be 0, got {}",
             sharpe
         );
+    }
+
+    #[test]
+    fn sortino_downside_deviation_divides_by_every_period() {
+        let sortino = calculate_risk_ratios(&[0.02, -0.01, 0.03, -0.02], 0.0, 252.0)
+            .1
+            .unwrap();
+        let expected = 0.005 / (0.0005_f64 / 4.0).sqrt() * 252.0_f64.sqrt();
+        assert!((sortino - expected).abs() < 1e-9, "got {sortino}");
     }
 
     #[test]

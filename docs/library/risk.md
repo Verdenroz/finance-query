@@ -176,7 +176,7 @@ Value at Risk (VaR) is the loss exceeded with probability `1 - confidence` over 
 The Sharpe ratio is `(mean_return - rf) / std_dev * sqrt(periods_per_year)`. Higher is better, and it penalises all volatility equally.
 <!-- /soothfast:bind -->
 
-The Sortino ratio is like Sharpe but penalises only downside returns, which suits skewed return distributions better. Its downside deviation is the square root of the sum of `min(r - rf, 0)^2` over all `n` returns, divided by `n - 1`.
+The Sortino ratio is like Sharpe but penalises only downside returns, which suits skewed return distributions better. Its downside deviation is the square root of the sum of `min(r - rf, 0)^2` over all `n` returns, divided by `n`, as Sortino and Price define it.
 
 Sharpe, Sortino, Calmar, information ratio and tracking error are annualised by the number of bars in a year for the chart interval and the asset's trading calendar: 252 trading days of 6.5 hours for equities, indices, futures and commodities, 260 days of 24 hours for forex, and 365 days of 24 hours for crypto. Five-day bars use a fifth of the calendar's trading days (50.4 a year for equities), and weekly, monthly and quarterly bars use 52, 12 and 4 periods a year. `Ticker::risk` reads the calendar from the chart's instrument type: crypto and currency pairs get their own, everything else the exchange calendar.
 

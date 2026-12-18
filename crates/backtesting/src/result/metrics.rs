@@ -44,7 +44,9 @@ pub struct PerformanceMetrics {
     /// zero volatility.
     pub sharpe_ratio: Option<f64>,
 
-    /// Sortino ratio (downside deviation).
+    /// Sortino ratio: mean excess return over the downside deviation
+    /// `sqrt(sum(min(r - rf, 0)^2) / n)` across all `n` bar returns, annualised
+    /// by `sqrt(bars_per_year)`.
     ///
     /// `None` when it has no finite value: fewer than two periodic returns, or
     /// no return below the risk-free rate.

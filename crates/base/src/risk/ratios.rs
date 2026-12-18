@@ -55,7 +55,7 @@ pub(crate) fn sharpe_with_stats(
 ///
 /// `Sortino = (mean_return - risk_free_rate) / downside_std * sqrt(periods_per_year)`.
 /// `downside_std` is the square root of the sum of `min(r - risk_free_rate, 0)^2`
-/// over all `n` returns, divided by `n - 1`.
+/// over all `n` returns, divided by `n` (Sortino and Price 1994).
 ///
 /// Returns `None` when fewer than 2 observations, downside deviation is zero,
 /// or `periods_per_year` is not positive.
@@ -73,7 +73,7 @@ pub fn sortino_ratio(returns: &[f64], risk_free_rate: f64, periods_per_year: f64
             if diff < 0.0 { diff.powi(2) } else { 0.0 }
         })
         .sum::<f64>()
-        / (returns.len() - 1) as f64;
+        / returns.len() as f64;
 
     let downside_std = downside_variance.sqrt();
 
@@ -228,6 +228,13 @@ mod tests {
         let returns = vec![0.001_f64; 252];
         let s = sharpe_ratio(&returns, 0.0, 252.0).unwrap();
         assert!(s > 0.0, "Expected positive Sharpe, got {s}");
+    }
+
+    #[test]
+    fn sortino_downside_deviation_divides_by_every_period() {
+        let sortino = sortino_ratio(&[0.02, -0.01, 0.03, -0.02], 0.0, 252.0).unwrap();
+        let expected = 0.005 / (0.0005_f64 / 4.0).sqrt() * 252.0_f64.sqrt();
+        assert!((sortino - expected).abs() < 1e-9, "got {sortino}");
     }
 
     #[test]
