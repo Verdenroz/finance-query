@@ -310,22 +310,22 @@ impl Tickers {
         }
         let mut chunks = chunks.into_iter();
         let mut fetched = Vec::new();
+        let mut unsent = None;
         if let Some(first) = chunks.next() {
             let first = first.await;
-            let halted = first.1.as_ref().err().is_some_and(super::halts_batch);
-            fetched.push(first);
-            if !halted {
-                fetched.extend(
+            match first.1.as_ref().err().filter(|e| super::halts_batch(e)) {
+                Some(e) => unsent = Some((&self.symbols[first.0.len()..], SymbolError::from(e))),
+                None => fetched.extend(
                     stream::iter(chunks)
                         .buffer_unordered(self.max_concurrency)
                         .collect::<Vec<_>>()
                         .await,
-                );
+                ),
             }
+            fetched.push(first);
         }
 
         let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
-        let mut halt_error = None;
         for (chunk, result) in fetched {
             match result {
                 Ok(parsed_sparks) => {
@@ -339,28 +339,26 @@ impl Tickers {
                     for (symbol, spark) in parsed_sparks {
                         response.sparks.insert(symbol, spark);
                     }
+                    for symbol in chunk {
+                        if !response.sparks.contains_key(symbol) {
+                            response.errors.insert(
+                                symbol.to_string(),
+                                SymbolError::not_found("Symbol not found in response"),
+                            );
+                        }
+                    }
                 }
                 Err(e) => {
                     let error = SymbolError::from(&e);
                     for symbol in chunk {
                         response.errors.insert(symbol.to_string(), error.clone());
                     }
-                    if super::halts_batch(&e) {
-                        halt_error = Some(error);
-                    }
                 }
             }
         }
-
-        for symbol in &self.symbols {
-            let symbol_str = &**symbol;
-            if !response.sparks.contains_key(symbol_str)
-                && !response.errors.contains_key(symbol_str)
-            {
-                let error = halt_error
-                    .clone()
-                    .unwrap_or_else(|| SymbolError::not_found("Symbol not found in response"));
-                response.errors.insert(symbol.to_string(), error);
+        if let Some((symbols, error)) = unsent {
+            for symbol in symbols {
+                response.errors.insert(symbol.to_string(), error.clone());
             }
         }
 

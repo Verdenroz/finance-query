@@ -709,3 +709,38 @@ async fn a_rate_limited_first_spark_chunk_stops_the_rest() {
     first.assert_async().await;
     rest.assert_async().await;
 }
+
+#[tokio::test]
+async fn a_later_rate_limited_spark_chunk_does_not_relabel_missing_symbols() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let symbols: Vec<String> = (0..41).map(|i| format!("S{i}")).collect();
+    for (index, chunk) in symbols.chunks(20).enumerate() {
+        let mock = server
+            .mock("GET", "/v7/finance/spark")
+            .match_query(Matcher::UrlEncoded("symbols".into(), chunk.join(",")));
+        let mock = match index {
+            0 => mock.with_body(spark_body(&chunk[1..])),
+            1 => mock.with_body(spark_body(chunk)),
+            _ => mock.with_status(429),
+        };
+        mock.create_async().await;
+    }
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(symbols.clone()).build().await.unwrap();
+
+    let sparks = tickers
+        .sparks(Interval::OneDay, TimeRange::FiveDays)
+        .await
+        .unwrap();
+
+    assert_eq!(sparks.success_count(), 39);
+    assert_eq!(
+        sparks.errors["S0"].category,
+        finance_query::ErrorCategory::NotFound
+    );
+    assert_eq!(
+        sparks.errors["S40"].category,
+        finance_query::ErrorCategory::RateLimit
+    );
+}
