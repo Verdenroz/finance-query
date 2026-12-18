@@ -561,9 +561,9 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
         let z0 = mag * angle.cos();
         let z1 = mag * angle.sin();
 
-        out[i] = mean + std_dev * z0;
+        out[i] = (mean + std_dev * z0).max(-1.0);
         if i + 1 < n {
-            out[i + 1] = mean + std_dev * z1;
+            out[i + 1] = (mean + std_dev * z1).max(-1.0);
         }
         i += 2;
     }
@@ -575,7 +575,8 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 /// `initial_capital` plus the P&L of every earlier trade in exit order that
 /// exited by its entry. A trade never counts its own P&L, so one opened and
 /// closed on the same bar divides by the equity it started with. A trade
-/// opened with no equity left has no return and is left out.
+/// cannot lose more than that equity, and one opened with no equity left has
+/// no return and is left out.
 fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
     if !trades.is_sorted_by_key(|t| t.exit_timestamp) {
         let mut in_exit_order = trades.to_vec();
@@ -596,7 +597,7 @@ fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
         let closed = trades[..j].partition_point(|k| k.exit_timestamp <= t.entry_timestamp);
         let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| out[i]);
         out[j] = if equity > 0.0 {
-            t.pnl / equity
+            (t.pnl / equity).max(-1.0)
         } else {
             f64::NAN
         };
@@ -610,9 +611,8 @@ fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
 ///
 /// Replaces the four separate passes (build_equity_curve → compute_max_drawdown →
 /// compute_sharpe → compute_profit_factor) with one loop using Welford's online
-/// mean/variance algorithm for the Sharpe computation. A trade cannot lose
-/// more than the equity it starts with, and the path ends when equity reaches
-/// zero.
+/// mean/variance algorithm for the Sharpe computation. Returns are at least
+/// `-1`, so a path that reaches zero equity stays there.
 fn run_simulation(
     trade_returns: &[f64],
     initial_capital: f64,
@@ -631,8 +631,7 @@ fn run_simulation(
 
     let mut prev_equity = initial_capital;
     for &ret in trade_returns {
-        let ruined = ret <= -1.0;
-        let pnl = if ruined { -equity } else { equity * ret };
+        let pnl = equity * ret;
         equity += pnl;
 
         // Drawdown
@@ -662,9 +661,6 @@ fn run_simulation(
             gross_profit += pnl;
         } else if pnl < 0.0 {
             gross_loss -= pnl;
-        }
-        if ruined {
-            break;
         }
     }
 
@@ -1148,7 +1144,11 @@ mod tests {
 
     #[test]
     fn a_path_ends_when_simulated_equity_is_gone() {
-        let (total_return, max_dd, _, _) = run_simulation(&[-1.5, 0.5], 10_000.0, 252.0);
+        let wipeout = make_trade(100.0, 0.0, 150.0);
+        let returns = returns_on_equity(std::slice::from_ref(&wipeout), 10_000.0);
+        assert_eq!(returns, vec![-1.0]);
+
+        let (total_return, max_dd, _, _) = run_simulation(&[-1.0, 0.5], 10_000.0, 252.0);
         assert_eq!(total_return, -1.0);
         assert_eq!(max_dd, 1.0);
     }
