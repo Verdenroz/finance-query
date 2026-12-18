@@ -46,7 +46,7 @@ fn listing_frames() {
             "composite_figi:str",
             "share_class_figi:str",
             "list_date:date",
-            "delisted_utc:str",
+            "delisted_at:datetime[μs, UTC]",
         ]
     );
 

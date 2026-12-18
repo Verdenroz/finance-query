@@ -132,6 +132,10 @@ struct RawResearchReport {
 // ============================================================================
 
 /// Complete sector data with all available information
+///
+/// Numeric values keep Yahoo's raw and formatted pair as [`FormattedValue`],
+/// unlike [`IndustryData`](crate::models::market::industries::IndustryData),
+/// which holds plain values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -216,7 +220,7 @@ pub struct SectorOverview {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industries_count: Option<i64>,
 
-    /// Market weight (percentage of total market)
+    /// Share of total market capitalization, as a fraction (`0.32` is 32%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -271,7 +275,7 @@ pub struct SectorCompany {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<f64>>,
 
-    /// Weight in sector (percentage)
+    /// Weight in the sector, as a fraction (`0.17` is 17%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -287,7 +291,7 @@ pub struct SectorCompany {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 
@@ -314,7 +318,7 @@ pub struct SectorEtf {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_assets: Option<FormattedValue<f64>>,
 
-    /// Expense ratio
+    /// Expense ratio, as a fraction (`0.0018` is 0.18%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expense_ratio: Option<FormattedValue<f64>>,
 
@@ -322,7 +326,7 @@ pub struct SectorEtf {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }
@@ -345,7 +349,7 @@ pub struct SectorMutualFund {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_assets: Option<FormattedValue<f64>>,
 
-    /// Expense ratio
+    /// Expense ratio, as a fraction (`0.0018` is 0.18%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expense_ratio: Option<FormattedValue<f64>>,
 
@@ -353,7 +357,7 @@ pub struct SectorMutualFund {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }
@@ -376,7 +380,7 @@ pub struct SectorIndustry {
     /// Industry name
     pub name: String,
 
-    /// Weight in sector (percentage)
+    /// Weight in the sector, as a fraction (`0.17` is 17%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -384,7 +388,7 @@ pub struct SectorIndustry {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }

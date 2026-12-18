@@ -1,7 +1,7 @@
 //! Reference data endpoints: tickers, exchanges, conditions, market holidays, market status.
 
 use finance_query_base::init;
-use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::dates::{midnight_epoch, parse_date, parse_instant};
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -262,6 +262,11 @@ pub async fn fetch_symbol_details_response(
     details_to_canonical(symbol, resp)
 }
 
+/// Massive reports a delisting as an RFC 3339 instant or a bare date; a date reads as its UTC midnight.
+pub(super) fn delisting_seconds(value: &str) -> Option<i64> {
+    parse_instant(value).or_else(|| parse_date(value).map(midnight_epoch))
+}
+
 pub(super) fn details_to_canonical(
     symbol: &str,
     resp: TickerDetailsResponseDTO,
@@ -293,7 +298,7 @@ pub(super) fn details_to_canonical(
         composite_figi: d.composite_figi,
         share_class_figi: d.share_class_figi,
         active: d.active,
-        delisted_utc: d.delisted_utc,
+        delisted_at: d.delisted_utc.as_deref().and_then(delisting_seconds),
         provider_id: Some(finance_query_base::Provider::Massive),
     }))
 }
@@ -373,6 +378,16 @@ fn holiday_to_canonical(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delistings_read_as_epoch_seconds() {
+        assert_eq!(
+            delisting_seconds("2022-11-08T00:00:00Z"),
+            Some(1_667_865_600)
+        );
+        assert_eq!(delisting_seconds("2022-11-08"), Some(1_667_865_600));
+        assert_eq!(delisting_seconds("soon"), None);
+    }
 
     #[test]
     fn search_matches_carry_an_uppercase_currency() {

@@ -1,4 +1,4 @@
-use super::{BatchQuotesResponse, Tickers};
+use super::Tickers;
 use crate::error::{FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
@@ -9,6 +9,7 @@ use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Quotes for multiple symbols in format `F`, from
 /// [`Tickers::quotes_as`].
@@ -22,7 +23,47 @@ pub struct BatchQuotesAs<F: Format = Raw> {
     pub errors: crate::tickers::SymbolMap<crate::tickers::SymbolError>,
 }
 
+/// Quotes for multiple symbols in the default [`Both`] format, from
+/// [`Tickers::quotes`].
+pub type BatchQuotesResponse = BatchQuotesAs<Both>;
+
+impl<F: Format> Default for BatchQuotesAs<F> {
+    fn default() -> Self {
+        Self {
+            quotes: Default::default(),
+            errors: Default::default(),
+        }
+    }
+}
+
 impl<F: Format> BatchQuotesAs<F> {
+    pub(crate) fn with_capacity(capacity: usize) -> Self {
+        Self {
+            quotes: crate::tickers::SymbolMap::with_capacity(capacity),
+            errors: crate::tickers::SymbolMap::new(),
+        }
+    }
+
+    pub(crate) fn in_symbol_order(mut self, symbols: &[Arc<str>]) -> Self {
+        self.quotes.sort_by_symbols(symbols);
+        self.errors.sort_by_symbols(symbols);
+        self
+    }
+
+    fn into_format<G: Format>(self) -> BatchQuotesAs<G>
+    where
+        Quote<F>: Into<Quote<G>>,
+    {
+        BatchQuotesAs {
+            quotes: self
+                .quotes
+                .into_iter()
+                .map(|(symbol, quote)| (symbol, quote.into()))
+                .collect(),
+            errors: self.errors,
+        }
+    }
+
     /// Number of successfully fetched quotes
     pub fn success_count(&self) -> usize {
         self.quotes.len()
@@ -54,21 +95,25 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
-impl<F: Format> From<BatchQuotesResponse> for BatchQuotesAs<F>
-where
-    Quote<Both>: Into<Quote<F>>,
-{
-    fn from(response: BatchQuotesResponse) -> Self {
-        Self {
-            quotes: response
-                .quotes
-                .into_iter()
-                .map(|(symbol, quote)| (symbol, quote.into()))
-                .collect(),
-            errors: response.errors,
+/// A symbol hashed and compared without regard to ASCII case.
+struct AsciiCaseless<'a>(&'a str);
+
+impl std::hash::Hash for AsciiCaseless<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        for byte in self.0.bytes() {
+            state.write_u8(byte.to_ascii_uppercase());
         }
+        state.write_u8(0xff);
     }
 }
+
+impl PartialEq for AsciiCaseless<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(other.0)
+    }
+}
+
+impl Eq for AsciiCaseless<'_> {}
 
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
@@ -81,13 +126,15 @@ impl Tickers {
         F: Format,
         Quote<Both>: Into<Quote<F>>,
     {
-        Ok(self.quotes().await?.into())
+        Ok(self.quotes().await?.into_format())
     }
 
     /// Batch fetch quotes for all symbols.
     ///
     /// Dispatches through the configured provider set. When logos are enabled,
-    /// fetches logo URLs in parallel via the Yahoo client.
+    /// fetches logo URLs in parallel via the Yahoo client. When the batch call
+    /// fails, each symbol is fetched on its own, except after a rate-limit or
+    /// authentication error, which is returned as is.
     ///
     /// Use [`TickersBuilder::logo()`](super::TickersBuilder::logo) to enable logo fetching
     /// for this tickers instance.
@@ -150,61 +197,17 @@ impl Tickers {
                 }
             };
 
-            let providers_quote = Arc::clone(&self.providers);
-            let syms_quote = symbol_strings.clone();
-            let quote_future = async move {
-                providers_quote
-                    .fetch(Capability::QUOTE, |p| {
-                        let syms = syms_quote.clone();
-                        let p = p.clone();
-                        async move {
-                            let syms_ref: Vec<&str> = syms.iter().map(String::as_str).collect();
-                            p.as_quote()
-                                .ok_or_else(|| {
-                                    p.not_supported(crate::providers::Operation::QuotesBatch)
-                                })?
-                                .fetch_quotes_batch(&syms_ref)
-                                .await
-                        }
-                    })
-                    .await
-            };
-
-            let (batch_result, logo_result) = tokio::join!(quote_future, logo_future);
-            let quote_data = match batch_result {
-                Ok(data) => data,
-                Err(_) => {
-                    self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
-                        .await
-                }
-            };
-            (quote_data, logo_result)
+            let (quote_data, logos) = tokio::join!(
+                self.fetch_quotes_batch(&symbol_strings, &mut response),
+                logo_future
+            );
+            (quote_data?, logos)
         } else {
-            let providers = Arc::clone(&self.providers);
-            let syms = symbol_strings.clone();
-            let batch_result = providers
-                .fetch(Capability::QUOTE, |p| {
-                    let syms = syms.clone();
-                    let p = p.clone();
-                    async move {
-                        let syms_ref: Vec<&str> = syms.iter().map(String::as_str).collect();
-                        p.as_quote()
-                            .ok_or_else(|| {
-                                p.not_supported(crate::providers::Operation::QuotesBatch)
-                            })?
-                            .fetch_quotes_batch(&syms_ref)
-                            .await
-                    }
-                })
-                .await;
-            let data = match batch_result {
-                Ok(data) => data,
-                Err(_) => {
-                    self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
-                        .await
-                }
-            };
-            (data, None)
+            (
+                self.fetch_quotes_batch(&symbol_strings, &mut response)
+                    .await?,
+                None,
+            )
         };
 
         let logo_map: HashMap<String, (Option<String>, Option<String>)> = logos
@@ -225,17 +228,21 @@ impl Tickers {
             })
             .unwrap_or_default();
 
-        let mut parsed_quotes: Vec<(String, Quote)> = Vec::new();
+        let requested: HashMap<AsciiCaseless<'_>, &str> = self
+            .symbols
+            .iter()
+            .map(|symbol| (AsciiCaseless(symbol), &**symbol))
+            .collect();
 
         for (symbol, summary) in quote_data {
             let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
             let company_logo_url = logo_map.get(&symbol).and_then(|(_, c)| c.clone());
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            parsed_quotes.push((symbol, quote));
-        }
-
-        for (symbol, quote) in parsed_quotes {
-            response.quotes.push(symbol, quote);
+            let key = match requested.get(&AsciiCaseless(&symbol)) {
+                Some(&requested) if requested != symbol => requested.to_string(),
+                _ => symbol,
+            };
+            response.quotes.push(key, quote);
         }
 
         // Translate before caching so cached quotes are already localized
@@ -270,6 +277,40 @@ impl Tickers {
         }
 
         Ok(response.in_symbol_order(&self.symbols))
+    }
+
+    /// One routed batch quote call, falling back to per-symbol fetches unless every
+    /// provider tried was rate-limited or refused the credentials.
+    async fn fetch_quotes_batch(
+        &self,
+        symbols: &[String],
+        response: &mut BatchQuotesResponse,
+    ) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        let recoverable = AtomicBool::new(false);
+        let batch = self
+            .providers
+            .fetch(Capability::QUOTE, |p| {
+                let p = p.clone();
+                let recoverable = &recoverable;
+                async move {
+                    let syms_ref: Vec<&str> = symbols.iter().map(String::as_str).collect();
+                    let result = p
+                        .as_quote()
+                        .ok_or_else(|| p.not_supported(crate::providers::Operation::QuotesBatch))?
+                        .fetch_quotes_batch(&syms_ref)
+                        .await;
+                    if result.as_ref().is_err_and(|e| !super::halts_batch(e)) {
+                        recoverable.store(true, Ordering::Relaxed);
+                    }
+                    result
+                }
+            })
+            .await;
+        match batch {
+            Ok(data) => Ok(data),
+            Err(e) if super::halts_batch(&e) && !recoverable.load(Ordering::Relaxed) => Err(e),
+            Err(_) => Ok(self.fetch_quotes_per_symbol(symbols, response).await),
+        }
     }
 
     /// Fallback for when no provider supports `fetch_quotes_batch`.
@@ -321,12 +362,14 @@ impl Tickers {
         successes
     }
 
-    /// Get a specific quote by symbol (from cache or fetch all)
+    /// Get a specific quote by symbol (from cache or fetch all); `symbol` matches
+    /// the handle's symbols case-insensitively.
     pub async fn quote<F>(&self, symbol: &str) -> Result<Quote<F>>
     where
         F: Format,
         Quote<Both>: Into<Quote<F>>,
     {
+        let symbol = self.resolve_symbol(symbol);
         {
             let cache = self.quote_cache.read().await;
             if let Some(entry) = cache.get(symbol)
@@ -373,11 +416,55 @@ mod tests {
             .errors
             .insert("BAD".into(), SymbolError::not_found("not found"));
 
-        let raw: BatchQuotesAs<Raw> = response.into();
+        let raw: BatchQuotesAs<Raw> = response.into_format();
         assert_eq!(raw.success_count(), 1);
         assert_eq!(raw.error_count(), 1);
         assert!(!raw.all_successful());
         assert_eq!(raw.quotes["AAPL"].symbol, "AAPL");
+    }
+
+    #[tokio::test]
+    async fn a_plan_gated_batch_falls_back_to_single_quotes() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::batch_not_entitled();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(response.success_count(), 2);
+        assert_eq!(provider.quotes(), 2);
+    }
+
+    #[cfg(feature = "alphavantage")]
+    #[tokio::test]
+    async fn a_rate_limit_from_a_later_provider_still_falls_back() {
+        use finance_query_base::support::mock::{CountingProvider, RateLimitedQuotes, quote_route};
+
+        let yahoo = CountingProvider::failing_batch(|| FinanceError::server(500, "batch failed"));
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(quote_route(vec![
+                Arc::clone(&yahoo) as _,
+                Arc::new(RateLimitedQuotes),
+            ]))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(response.success_count(), 2);
+        assert_eq!(yahoo.quotes(), 2);
+    }
+
+    #[test]
+    fn default_batch_quotes_are_empty_in_any_format() {
+        assert!(BatchQuotesResponse::default().all_successful());
+        assert_eq!(BatchQuotesAs::<Raw>::default().success_count(), 0);
     }
 
     #[tokio::test]

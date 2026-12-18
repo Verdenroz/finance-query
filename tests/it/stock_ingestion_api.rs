@@ -126,10 +126,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
     assert_eq!(page.items.len(), 2);
     assert_eq!(page.items[1].active, Some(false));
     assert_eq!(page.items[1].stock_type.as_deref(), Some("ADRC"));
-    assert_eq!(
-        page.items[1].delisted_utc.as_deref(),
-        Some("2022-11-08T00:00:00Z")
-    );
+    assert_eq!(page.items[1].delisted_at, Some(1_667_865_600));
     fixture.assert_async().await;
 }
 
