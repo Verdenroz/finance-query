@@ -188,39 +188,50 @@ pub(super) fn calculate_consecutive(trades: &[Trade]) -> (usize, usize) {
     (max_wins, max_losses)
 }
 
-/// Largest fall from a running peak to a later equity, in currency, with
-/// `initial_capital` as the first peak.
-pub(super) fn max_drawdown_amount(equity_curve: &[EquityPoint], initial_capital: f64) -> f64 {
-    equity_curve
-        .iter()
-        .fold((initial_capital, 0.0_f64), |(peak, worst), point| {
-            let peak = peak.max(point.equity);
-            (peak, worst.max(peak - point.equity))
-        })
-        .1
+/// Worst drawdowns of an equity curve.
+pub(super) struct Drawdowns {
+    /// Largest recorded drawdown fraction.
+    pub(super) fraction: f64,
+    /// Largest fall from a running peak to a later equity, in currency, with
+    /// `initial_capital` as the first peak.
+    pub(super) amount: f64,
+    /// Longest run of bars below the running peak, measured from the first
+    /// point's equity.
+    pub(super) bars: usize,
 }
 
-/// Calculate maximum drawdown duration in bars
-pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize {
-    if equity_curve.is_empty() {
-        return 0;
-    }
-
-    let mut max_duration = 0;
-    let mut current_duration = 0;
-    let mut peak = equity_curve[0].equity;
-
+/// [`Drawdowns`] in one pass over `equity_curve`.
+pub(super) fn calculate_drawdowns(equity_curve: &[EquityPoint], initial_capital: f64) -> Drawdowns {
+    let mut drawdowns = Drawdowns {
+        fraction: 0.0,
+        amount: 0.0,
+        bars: 0,
+    };
+    let Some(first) = equity_curve.first() else {
+        return drawdowns;
+    };
+    let mut currency_peak = initial_capital;
+    let mut peak = first.equity;
+    let mut run = 0;
     for point in equity_curve {
+        if point.drawdown > drawdowns.fraction {
+            drawdowns.fraction = point.drawdown;
+        }
+        if point.equity > currency_peak {
+            currency_peak = point.equity;
+        } else if currency_peak - point.equity > drawdowns.amount {
+            drawdowns.amount = currency_peak - point.equity;
+        }
         if point.equity >= peak {
             peak = point.equity;
-            max_duration = max_duration.max(current_duration);
-            current_duration = 0;
+            drawdowns.bars = drawdowns.bars.max(run);
+            run = 0;
         } else {
-            current_duration += 1;
+            run += 1;
         }
     }
-
-    max_duration.max(current_duration)
+    drawdowns.bars = drawdowns.bars.max(run);
+    drawdowns
 }
 
 const SECONDS_PER_YEAR: f64 = 365.25 * 24.0 * 3600.0;
@@ -514,7 +525,7 @@ mod tests {
             },
         ];
 
-        let duration = calculate_max_drawdown_bars(&equity);
+        let duration = calculate_drawdowns(&equity, 100.0).bars;
         assert_eq!(duration, 3); // 3 bars in drawdown (indices 1, 2, 3) before recovery at index 4
     }
 

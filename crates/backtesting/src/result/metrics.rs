@@ -2,11 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use super::EquityPoint;
 use super::stats::{
-    RiskRatios, analyze_trades, calculate_consecutive, calculate_kelly,
-    calculate_max_drawdown_bars, calculate_max_idle_secs, calculate_omega_ratio,
-    calculate_periodic_returns, calculate_risk_ratios, calculate_sqn, calculate_tail_ratio,
-    calculate_time_in_market, calculate_ulcer_index, calculate_win_loss_durations,
-    max_drawdown_amount, years_spanned,
+    Drawdowns, RiskRatios, analyze_trades, calculate_consecutive, calculate_drawdowns,
+    calculate_kelly, calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
+    calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
+    calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
 };
 use crate::position::Trade;
 
@@ -349,7 +348,11 @@ impl PerformanceMetrics {
         bars_per_year: f64,
     ) -> Self {
         // Drawdown metrics
-        let max_drawdown = equity_curve.iter().map(|e| e.drawdown).fold(0.0, f64::max);
+        let Drawdowns {
+            fraction: max_drawdown,
+            amount: max_drawdown_amount,
+            bars: max_drawdown_bars,
+        } = calculate_drawdowns(equity_curve, initial_capital);
 
         // Total return
         let final_equity = equity_curve
@@ -378,8 +381,6 @@ impl PerformanceMetrics {
 
         let total_trades = trades.len();
         let stats = analyze_trades(trades);
-
-        let max_drawdown_bars = calculate_max_drawdown_bars(equity_curve);
 
         let total_return = (final_equity / initial_capital) - 1.0;
 
@@ -410,7 +411,6 @@ impl PerformanceMetrics {
         // Omega uses the same bar-by-bar returns as Sharpe/Sortino; per-trade
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
-        let max_drawdown_amount = max_drawdown_amount(equity_curve, initial_capital);
         let recovery_factor = (max_drawdown_amount > 0.0)
             .then(|| (final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
