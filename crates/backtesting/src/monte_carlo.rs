@@ -574,7 +574,8 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 /// Each trade's P&L as a fraction of the equity realised before it opened:
 /// `initial_capital` plus the P&L of every earlier trade in exit order that
 /// exited by its entry. A trade never counts its own P&L, so one opened and
-/// closed on the same bar divides by the equity it started with.
+/// closed on the same bar divides by the equity it started with. A trade
+/// opened with no equity left has no return and is left out.
 fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
     if !trades.is_sorted_by_key(|t| t.exit_timestamp) {
         let mut in_exit_order = trades.to_vec();
@@ -593,8 +594,13 @@ fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
     for (j, t) in trades.iter().enumerate().rev() {
         let closed = trades[..j].partition_point(|k| k.exit_timestamp <= t.entry_timestamp);
         let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| out[i]);
-        out[j] = t.pnl / equity;
+        out[j] = if equity > 0.0 {
+            t.pnl / equity
+        } else {
+            f64::NAN
+        };
     }
+    out.retain(|r| !r.is_nan());
     out
 }
 
@@ -603,7 +609,9 @@ fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
 ///
 /// Replaces the four separate passes (build_equity_curve → compute_max_drawdown →
 /// compute_sharpe → compute_profit_factor) with one loop using Welford's online
-/// mean/variance algorithm for the Sharpe computation.
+/// mean/variance algorithm for the Sharpe computation. A trade cannot lose
+/// more than the equity it starts with, and the path ends when equity reaches
+/// zero.
 fn run_simulation(
     trade_returns: &[f64],
     initial_capital: f64,
@@ -622,7 +630,7 @@ fn run_simulation(
 
     let mut prev_equity = initial_capital;
     for &ret in trade_returns {
-        let pnl = equity * ret;
+        let pnl = (equity * ret).max(-equity);
         equity += pnl;
 
         // Drawdown
@@ -652,6 +660,9 @@ fn run_simulation(
             gross_profit += pnl;
         } else if pnl < 0.0 {
             gross_loss -= pnl;
+        }
+        if equity <= 0.0 {
+            break;
         }
     }
 
@@ -1131,6 +1142,28 @@ mod tests {
         // +1,000 on 10,000, -1,000 on 11,000, +500 on 10,000.
         assert!((mc.total_return_dist.p5 - 0.05).abs() < 1e-12);
         assert!((mc.total_return_dist.p95 - 0.05).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_path_ends_when_simulated_equity_is_gone() {
+        let (total_return, max_dd, _, _) = run_simulation(&[-1.5, 0.5], 10_000.0, 252.0);
+        assert_eq!(total_return, -1.0);
+        assert_eq!(max_dd, 1.0);
+    }
+
+    #[test]
+    fn a_trade_after_equity_is_gone_has_no_return() {
+        let at = |entry_timestamp, exit_timestamp, trade: Trade| Trade {
+            entry_timestamp,
+            exit_timestamp,
+            ..trade
+        };
+        let trades = [
+            at(0, 10, make_trade(100.0, 0.0, 100.0)),
+            at(20, 30, make_trade(100.0, 101.0, 100.0)),
+        ];
+
+        assert_eq!(returns_on_equity(&trades, 10_000.0), vec![-1.0]);
     }
 
     #[test]
