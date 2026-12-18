@@ -116,7 +116,9 @@ pub struct WalkForwardConfig {
     pub out_of_sample_bars: usize,
     /// Number of bars to advance the window each step.
     ///
-    /// Defaults to `out_of_sample_bars` (non-overlapping OOS windows).
+    /// Defaults to `out_of_sample_bars`. A step shorter than
+    /// `out_of_sample_bars` would overlap OOS windows and count their shared
+    /// bars twice in the aggregate, so [`run`](Self::run) rejects it.
     pub step_bars: Option<usize>,
 }
 
@@ -148,7 +150,10 @@ impl WalkForwardConfig {
 
     /// Set the step size (bars to advance between windows).
     ///
-    /// Defaults to `out_of_sample_bars` for non-overlapping OOS windows.
+    /// Defaults to `out_of_sample_bars`. Must be at least `out_of_sample_bars`:
+    /// a shorter step overlaps OOS windows and [`run`](Self::run) returns
+    /// [`BacktestError::InvalidParameter`]. A longer step leaves bars between
+    /// OOS windows untested.
     pub fn step_bars(mut self, bars: usize) -> Self {
         self.step_bars = Some(bars);
         self
@@ -311,6 +316,15 @@ impl WalkForwardConfig {
             return Err(BacktestError::invalid_param(
                 "step_bars",
                 "must be greater than zero",
+            ));
+        }
+        if self
+            .step_bars
+            .is_some_and(|step| step < self.out_of_sample_bars)
+        {
+            return Err(BacktestError::invalid_param(
+                "step_bars",
+                "must be at least out_of_sample_bars; a shorter step overlaps out-of-sample windows",
             ));
         }
         let total_bars = self.in_sample_bars + self.out_of_sample_bars;

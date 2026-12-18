@@ -235,6 +235,30 @@ fn test_step_bars_zero_errors() {
 }
 
 #[test]
+fn a_step_shorter_than_the_oos_window_is_rejected() {
+    let candles = make_candles(&trending_prices(400));
+    let grid = GridSearch::new()
+        .param("fast", ParamRange::int_range(3, 6, 3))
+        .param("slow", ParamRange::int_range(10, 10, 1));
+
+    let result = WalkForwardConfig::new(grid, BacktestConfig::default())
+        .in_sample_bars(200)
+        .out_of_sample_bars(100)
+        .step_bars(50)
+        .run("TEST", &candles, |params| {
+            SmaCrossover::new(
+                params["fast"].as_int() as usize,
+                params["slow"].as_int() as usize,
+            )
+        });
+
+    assert!(matches!(
+        result,
+        Err(BacktestError::InvalidParameter { ref param, .. }) if param == "step_bars"
+    ));
+}
+
+#[test]
 fn test_walk_forward_rejects_an_invalid_config() {
     let candles = make_candles(&trending_prices(300));
     let config = BacktestConfig {
