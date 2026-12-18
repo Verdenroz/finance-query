@@ -566,6 +566,7 @@ impl FinanceError {
         match self {
             Self::RateLimited { retry_after, .. } => *retry_after,
             Self::Timeout { .. } => Some(Duration::from_secs(2)),
+            Self::Http { .. } if self.is_transport_timeout() => Some(Duration::from_secs(2)),
             Self::Server { status, .. } if *status >= 500 => Some(Duration::from_secs(5)),
             Self::AuthenticationFailed { .. } => Some(Duration::from_secs(1)),
             _ => None,
@@ -578,9 +579,12 @@ impl FinanceError {
             Self::AuthenticationFailed { .. } | Self::NotEntitled { .. } => ErrorCategory::Auth,
             Self::RateLimited { .. } => ErrorCategory::RateLimit,
             Self::Timeout { .. } => ErrorCategory::Timeout,
+            Self::Http { .. } if self.is_transport_timeout() => ErrorCategory::Timeout,
             Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
+            #[cfg(feature = "indicators")]
+            Self::Indicator(_) => ErrorCategory::Validation,
             Self::Json { .. } | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
                 ErrorCategory::Parsing
             }
@@ -590,9 +594,20 @@ impl FinanceError {
             Self::Provider { .. } => ErrorCategory::Provider,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
-            | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
+            | Self::NoProviderAvailable { .. }
+            | Self::ProviderNotConfigured { .. }
+            | Self::ProviderNotRegistered { .. } => ErrorCategory::Validation,
             Self::ExternalApi { .. } => ErrorCategory::Server,
             _ => ErrorCategory::Other,
+        }
+    }
+
+    fn is_transport_timeout(&self) -> bool {
+        match self {
+            Self::Http { source, .. } => source
+                .downcast_ref::<reqwest::Error>()
+                .is_some_and(reqwest::Error::is_timeout),
+            _ => false,
         }
     }
 
@@ -863,6 +878,43 @@ mod tests {
             FinanceError::provider_error(Provider::Yahoo, "test").category(),
             ErrorCategory::Provider
         );
+    }
+
+    #[test]
+    fn configuration_errors_are_validation() {
+        let not_configured = FinanceError::provider_not_configured(Provider::Fred, "FRED_API_KEY");
+        assert_eq!(not_configured.category(), ErrorCategory::Validation);
+        let not_registered = FinanceError::provider_not_registered(Provider::Yahoo);
+        assert_eq!(not_registered.category(), ErrorCategory::Validation);
+    }
+
+    #[cfg(feature = "indicators")]
+    #[test]
+    fn indicator_errors_are_validation() {
+        let error = FinanceError::from(crate::indicators::IndicatorError::LengthMismatch);
+        assert_eq!(error.category(), ErrorCategory::Validation);
+    }
+
+    #[tokio::test]
+    async fn a_transport_timeout_is_a_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _held = listener.accept().await;
+            std::future::pending::<()>().await;
+        });
+        let timed_out = reqwest::Client::builder()
+            .timeout(Duration::from_millis(50))
+            .build()
+            .unwrap()
+            .get(format!("http://{addr}/"))
+            .send()
+            .await
+            .unwrap_err();
+        let error = FinanceError::from(timed_out);
+        assert_eq!(error.category(), ErrorCategory::Timeout);
+        assert!(error.is_retriable());
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(2)));
     }
 
     #[test]

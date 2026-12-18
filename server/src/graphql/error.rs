@@ -3,7 +3,7 @@
 use async_graphql::{Error, ErrorExtensions};
 use chrono::NaiveDate;
 use finance_query::backtesting::BacktestError;
-use finance_query::{FinanceError, Region, TreasurySecurityType};
+use finance_query::{ErrorCategory, FinanceError, Region, TreasurySecurityType};
 
 use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
@@ -126,14 +126,9 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
 fn finance_error_to_gql(err: &FinanceError) -> Error {
     let (code, status) = match err {
         FinanceError::SymbolNotFound { .. } => ("NOT_FOUND", 404),
-        FinanceError::InvalidParameter { .. } => ("BAD_REQUEST", 400),
+        FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
-        FinanceError::Timeout { .. } => ("TIMEOUT", 504),
-        // Keyless adapters keep the raw transport error, so their timeouts
-        // arrive here rather than as `Timeout`.
-        FinanceError::Http { .. } if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
-            ("TIMEOUT", 504)
-        }
+        _ if err.category() == ErrorCategory::Timeout => ("TIMEOUT", 504),
         // Auth failures concern the server's own provider keys, not the caller.
         FinanceError::Http { .. }
         | FinanceError::Network { .. }
@@ -398,6 +393,12 @@ mod tests {
     async fn a_transport_failure_that_is_not_a_timeout_is_a_bad_gateway() {
         let err = FinanceError::from(refused().await);
         assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
+    }
+
+    #[test]
+    fn indicator_errors_are_bad_requests() {
+        let err = FinanceError::from(finance_query::indicators::IndicatorError::LengthMismatch);
+        assert_eq!(status_of(&err), Some(async_graphql::Value::from(400)));
     }
 
     #[test]
