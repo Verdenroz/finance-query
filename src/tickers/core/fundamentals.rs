@@ -111,10 +111,10 @@ impl Tickers {
         )
     }
 
-    /// Batch fetch recommendations for all symbols
+    /// Batch fetch similar symbols for all symbols
     ///
-    /// Fetches similar symbols for all symbols concurrently.
-    /// Recommendations are cached per (symbol, limit) tuple: different limits
+    /// Fetches similar symbols for all symbols concurrently, matching
+    /// `Ticker::similar_symbols`. Results are cached per (symbol, limit) tuple: different limits
     /// produce different API responses and are cached independently.
     ///
     /// # Arguments
@@ -128,9 +128,9 @@ impl Tickers {
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let tickers = Tickers::new(["AAPL", "MSFT"]).await?;
-    /// let recommendations = tickers.recommendations(10).await?;
+    /// let similar = tickers.similar_symbols(10).await?;
     ///
-    /// for (symbol, rec) in &recommendations.recommendations {
+    /// for (symbol, rec) in &similar.recommendations {
     ///     println!("{}: {} recommendations", symbol, rec.count());
     ///     for similar in &rec.recommendations {
     ///         println!("  - {}: score {}", similar.symbol, similar.score);
@@ -139,7 +139,7 @@ impl Tickers {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn recommendations(&self, limit: u32) -> Result<BatchRecommendationsResponse> {
+    pub async fn similar_symbols(&self, limit: u32) -> Result<BatchRecommendationsResponse> {
         batch_fetch_cached!(self;
             cache: recommendations_cache,
             guard: map(recommendations_fetch, limit),
@@ -266,10 +266,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn similar_symbols_fetches_peers_for_every_symbol() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let result = tickers.similar_symbols(5).await.unwrap();
+
+        assert_eq!(result.success_count(), 2);
+        assert_eq!(result.recommendations["MSFT"].symbol, "MSFT");
+        assert_eq!(
+            result.recommendations["AAPL"].recommendations[0].symbol,
+            "PEER"
+        );
+    }
+
+    #[tokio::test]
     #[ignore = "requires network access"]
-    async fn test_tickers_recommendations() {
+    async fn test_tickers_similar_symbols() {
         let tickers = Tickers::new(["AAPL", "MSFT"]).await.unwrap();
-        let result = tickers.recommendations(5).await.unwrap();
+        let result = tickers.similar_symbols(5).await.unwrap();
 
         assert!(result.success_count() > 0);
 

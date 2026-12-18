@@ -72,6 +72,15 @@ pub async fn build_providers(
     {
         providers.push(factory(config, &mut extensions)?);
     }
+    // Unrouted calendars try it only after Yahoo, so a set without Yahoo has no use for it.
+    if providers.iter().any(|p| p.id() == Provider::Yahoo)
+        && !providers
+            .iter()
+            .any(|p| p.id() == Provider::LocalMarketCalendar)
+        && let Some(factory) = find_factory(registry, Provider::LocalMarketCalendar)
+    {
+        providers.push(factory(config, &mut extensions)?);
+    }
     // Uninitialized and unrouted: `calendar()` reaches it for release dates
     // whenever the ECONOMIC route cannot serve them, and a missing key only
     // skips those events.
@@ -122,5 +131,29 @@ mod tests {
         let set = build(&[Provider::Yahoo], YAHOO_ONLY).await.unwrap();
         assert!(set.adapter(Provider::Edgar).is_none());
         assert!(set.adapter(Provider::Fred).is_none());
+    }
+
+    const YAHOO_AND_LOCAL_CALENDAR: &[(Provider, Factory)] = &[
+        (Provider::Yahoo, |_, _| Ok(CountingProvider::new())),
+        (Provider::LocalMarketCalendar, |_, _| {
+            Ok(Arc::new(
+                crate::providers::market_calendar::LocalMarketCalendarProvider,
+            ))
+        }),
+    ];
+
+    #[tokio::test]
+    async fn local_calendar_is_injected_only_beside_yahoo() {
+        let with_yahoo = build(&[Provider::Yahoo], YAHOO_AND_LOCAL_CALENDAR)
+            .await
+            .unwrap();
+        let without_yahoo = build(&[], YAHOO_AND_LOCAL_CALENDAR).await.unwrap();
+
+        assert!(with_yahoo.adapter(Provider::LocalMarketCalendar).is_some());
+        assert!(
+            without_yahoo
+                .adapter(Provider::LocalMarketCalendar)
+                .is_none()
+        );
     }
 }
