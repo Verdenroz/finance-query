@@ -158,10 +158,11 @@ pub fn build_config(
 /// blocking pool, at most `BACKTEST_MAX_CONCURRENT` simulations at a time.
 ///
 /// A slot is taken before the fetch so a burst does not buffer every chart,
-/// and a wait past [`PERMIT_WAIT`] fails with [`BacktestBusy`]. Chart and
-/// dividend fetch failures keep their [`FinanceError`] (an unknown symbol stays
-/// a 404), and a series longer than [`MAX_BACKTEST_BARS`] is rejected as a bad
-/// request.
+/// and a wait past [`PERMIT_WAIT`] fails with [`BacktestBusy`]. A chart fetch
+/// failure keeps its [`FinanceError`] (an unknown symbol stays a 404), and a
+/// series longer than [`MAX_BACKTEST_BARS`] is rejected as a bad request. A
+/// symbol whose provider serves no dividends runs without them; any other
+/// dividend fetch failure runs without them and says so in `diagnostics`.
 pub async fn simulate<S: Strategy + 'static>(
     symbol: &str,
     strategy: S,
@@ -173,11 +174,10 @@ pub async fn simulate<S: Strategy + 'static>(
     let permit = acquire_slot(backtest_permits(), PERMIT_WAIT).await?;
     let ticker = Ticker::new(symbol).await?;
     let (chart, dividends) = tokio::join!(ticker.chart(interval, range), ticker.dividends(range));
-    let (candles, dividends) = candles_and_dividends(chart.map(|c| c.candles), dividends)?;
-    simulate_bars(
+    simulate_fetched(
         permit,
         ticker.symbol(),
-        candles,
+        chart.map(|c| c.candles),
         dividends,
         strategy,
         config,
@@ -185,13 +185,27 @@ pub async fn simulate<S: Strategy + 'static>(
     .await
 }
 
-/// A run without its dividends would understate a long position's return, so
-/// either fetch failing fails the run.
-fn candles_and_dividends(
+async fn simulate_fetched<S: Strategy + 'static>(
+    permit: OwnedSemaphorePermit,
+    symbol: &str,
     candles: Result<Vec<Candle>, FinanceError>,
     dividends: Result<Vec<Dividend>, FinanceError>,
-) -> Result<(Vec<Candle>, Vec<Dividend>), ServiceError> {
-    Ok((candles?, dividends?))
+    strategy: S,
+    config: BacktestConfig,
+) -> Result<BacktestResult, ServiceError> {
+    let candles = candles?;
+    let (dividends, failure) = match dividends {
+        Ok(dividends) => (dividends, None),
+        Err(FinanceError::NotSupported { .. }) => (Vec::new(), None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let mut result = simulate_bars(permit, symbol, candles, dividends, strategy, config).await?;
+    if let Some(error) = failure {
+        result.diagnostics.push(format!(
+            "dividend fetch failed, dividend income omitted: {error}"
+        ));
+    }
+    Ok(result)
 }
 
 /// The slot moves into the blocking closure so it frees when the simulation
@@ -441,14 +455,44 @@ mod tests {
         assert_eq!(status_of(err), Some(async_graphql::Value::from(400)));
     }
 
-    #[test]
-    fn a_failed_dividend_fetch_fails_the_run() {
-        let err = candles_and_dividends(
+    async fn run_fetched(
+        dividends: Result<Vec<Dividend>, FinanceError>,
+    ) -> Result<BacktestResult, ServiceError> {
+        let permit = Arc::new(Semaphore::new(1)).acquire_owned().await?;
+        simulate_fetched(
+            permit,
+            "TEST",
             Ok(candles(60)),
-            Err(FinanceError::invalid_parameter("range", "no dividends")),
+            dividends,
+            SmaCrossover::new(5, 10),
+            BacktestConfig::default(),
         )
-        .unwrap_err();
-        assert_eq!(status_of(err), Some(async_graphql::Value::from(400)));
+        .await
+    }
+
+    fn mentions_dividends(result: &BacktestResult) -> bool {
+        result.diagnostics.iter().any(|d| d.contains("dividend"))
+    }
+
+    #[tokio::test]
+    async fn a_provider_without_dividends_runs_without_them() {
+        let unsupported = FinanceError::not_supported(
+            finance_query::Provider::CoinGecko,
+            finance_query::Operation::Chart,
+            Vec::new(),
+        );
+        let result = run_fetched(Err(unsupported)).await.unwrap();
+        assert!(!mentions_dividends(&result));
+        assert!(!mentions_dividends(
+            &run_fetched(Ok(Vec::new())).await.unwrap()
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_failed_dividend_fetch_runs_with_a_diagnostic() {
+        let failure = FinanceError::invalid_parameter("range", "no dividends");
+        let result = run_fetched(Err(failure)).await.unwrap();
+        assert!(mentions_dividends(&result));
     }
 
     #[tokio::test]
