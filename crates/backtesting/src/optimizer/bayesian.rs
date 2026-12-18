@@ -250,8 +250,7 @@ impl BayesianSearch {
         let seed = self.seed.unwrap_or(DEFAULT_SEED);
 
         let mut rng = Xorshift64::new(seed);
-        // (unit-hypercube coords, metric score) for all successful evaluations.
-        let mut observations: Vec<(Vec<f64>, f64)> = Vec::with_capacity(max_eval);
+        let mut observations = Observations::with_capacity(max_eval);
         let mut all_results: Vec<OptimizationResult> = Vec::with_capacity(max_eval);
         // Running best score after each successful evaluation (non-decreasing).
         let mut convergence_curve: Vec<f64> = Vec::with_capacity(max_eval);
@@ -274,8 +273,8 @@ impl BayesianSearch {
                 let score = metric.score(&opt_result.result);
                 if score.is_finite() {
                     update_best(&mut best_score, score);
-                    observations.push((norm_point, score));
                 }
+                observations.record(norm_point, score);
                 if let Some(b) = best_score {
                     convergence_curve.push(b);
                 }
@@ -286,11 +285,11 @@ impl BayesianSearch {
         // ── Sequential surrogate-guided search ─────────────────────────────────
 
         for _ in 0..max_eval.saturating_sub(n_init) {
-            let norm_point = if observations.len() < 2 {
+            let norm_point = if observations.points.len() < 2 {
                 // Too few observations for a reliable surrogate: fall back to random.
                 (0..d).map(|_| rng.next_f64_positive()).collect()
             } else {
-                let surrogate = Surrogate::fit(&observations, beta);
+                let surrogate = Surrogate::fit(&observations.points, beta);
                 // Draw every candidate serially into one flat buffer so the RNG
                 // consumption order, and hence seeded reproducibility, is
                 // identical to a per-candidate sequential scan.
@@ -317,8 +316,8 @@ impl BayesianSearch {
                 let score = metric.score(&opt_result.result);
                 if score.is_finite() {
                     update_best(&mut best_score, score);
-                    observations.push((norm_point, score));
                 }
+                observations.record(norm_point, score);
                 if let Some(b) = best_score {
                     convergence_curve.push(b);
                 }
@@ -340,6 +339,42 @@ impl BayesianSearch {
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/// `(unit-hypercube coords, surrogate score)` for every successful evaluation.
+///
+/// A run scoring `-∞` (no value, not unbounded in its favour) is observed at
+/// the worst finite score so far, so the surrogate learns to avoid its region.
+/// Until a finite score exists it sits at `0.0`. A `+∞` run is not observed.
+struct Observations {
+    points: Vec<(Vec<f64>, f64)>,
+    penalised: Vec<usize>,
+    worst: Option<f64>,
+}
+
+impl Observations {
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            points: Vec::with_capacity(capacity),
+            penalised: Vec::new(),
+            worst: None,
+        }
+    }
+
+    fn record(&mut self, point: Vec<f64>, score: f64) {
+        if score.is_finite() {
+            if self.worst.is_none_or(|w| score < w) {
+                self.worst = Some(score);
+                for &i in &self.penalised {
+                    self.points[i].1 = score;
+                }
+            }
+            self.points.push((point, score));
+        } else if score == f64::NEG_INFINITY {
+            self.penalised.push(self.points.len());
+            self.points.push((point, self.worst.unwrap_or(0.0)));
+        }
+    }
+}
 
 #[inline]
 fn update_best(best: &mut Option<f64>, score: f64) {
@@ -679,6 +714,18 @@ mod tests {
     }
 
     // ── BayesianSearch integration ────────────────────────────────────────────
+
+    #[test]
+    fn a_run_without_a_score_is_observed_at_the_worst_finite_score() {
+        let mut observations = Observations::with_capacity(4);
+        observations.record(vec![0.1], f64::NEG_INFINITY);
+        observations.record(vec![0.2], 0.5);
+        observations.record(vec![0.3], 0.2);
+        observations.record(vec![0.4], f64::INFINITY);
+
+        let scores: Vec<f64> = observations.points.iter().map(|(_, s)| *s).collect();
+        assert_eq!(scores, [0.2, 0.5, 0.2]);
+    }
 
     #[test]
     fn test_bayesian_search_runs() {
