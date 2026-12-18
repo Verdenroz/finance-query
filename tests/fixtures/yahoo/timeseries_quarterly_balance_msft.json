@@ -1,0 +1,628 @@
+{
+ "timeseries": {
+  "result": [
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyStockholdersEquity"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyStockholdersEquity": [
+     {
+      "dataId": 23215,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 363076000000.0,
+       "fmt": "363.08B"
+      }
+     },
+     {
+      "dataId": 23215,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 390875000000.0,
+       "fmt": "390.88B"
+      }
+     },
+     {
+      "dataId": 23215,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 414367000000.0,
+       "fmt": "414.37B"
+      }
+     },
+     {
+      "dataId": 23215,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 442387000000.0,
+       "fmt": "442.39B"
+      }
+     },
+     {
+      "dataId": 23215,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 470509000000.0,
+       "fmt": "470.51B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyCurrentAssets"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyCurrentAssets": [
+     {
+      "dataId": 23044,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 189066000000.0,
+       "fmt": "189.07B"
+      }
+     },
+     {
+      "dataId": 23044,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 180190000000.0,
+       "fmt": "180.19B"
+      }
+     },
+     {
+      "dataId": 23044,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 175329000000.0,
+       "fmt": "175.33B"
+      }
+     },
+     {
+      "dataId": 23044,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 207710000000.0,
+       "fmt": "207.71B"
+      }
+     },
+     {
+      "dataId": 23044,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 186137000000.0,
+       "fmt": "186.14B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyAccountsPayable"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyAccountsPayable": [
+     {
+      "dataId": 23000,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 32580000000.0,
+       "fmt": "32.58B"
+      }
+     },
+     {
+      "dataId": 23000,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 37328000000.0,
+       "fmt": "37.33B"
+      }
+     },
+     {
+      "dataId": 23000,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 37513000000.0,
+       "fmt": "37.51B"
+      }
+     },
+     {
+      "dataId": 23000,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 42416000000.0,
+       "fmt": "42.42B"
+      }
+     },
+     {
+      "dataId": 23000,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 42625000000.0,
+       "fmt": "42.62B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyInventory"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyInventory": [
+     {
+      "dataId": 23108,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 1130000000.0,
+       "fmt": "1.13B"
+      }
+     },
+     {
+      "dataId": 23108,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 1059000000.0,
+       "fmt": "1.06B"
+      }
+     },
+     {
+      "dataId": 23108,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 1219000000.0,
+       "fmt": "1.22B"
+      }
+     },
+     {
+      "dataId": 23108,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 1397000000.0,
+       "fmt": "1.40B"
+      }
+     },
+     {
+      "dataId": 23108,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 1835000000.0,
+       "fmt": "1.83B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyCashAndCashEquivalents"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyCashAndCashEquivalents": [
+     {
+      "dataId": 23030,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 28849000000.0,
+       "fmt": "28.85B"
+      }
+     },
+     {
+      "dataId": 23030,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 24296000000.0,
+       "fmt": "24.30B"
+      }
+     },
+     {
+      "dataId": 23030,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 32105000000.0,
+       "fmt": "32.10B"
+      }
+     },
+     {
+      "dataId": 23030,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 20935000000.0,
+       "fmt": "20.93B"
+      }
+     },
+     {
+      "dataId": 23030,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 20281000000.0,
+       "fmt": "20.28B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyCurrentLiabilities"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyCurrentLiabilities": [
+     {
+      "dataId": 23047,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 134996000000.0,
+       "fmt": "135.00B"
+      }
+     },
+     {
+      "dataId": 23047,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 130005000000.0,
+       "fmt": "130.00B"
+      }
+     },
+     {
+      "dataId": 23047,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 136661000000.0,
+       "fmt": "136.66B"
+      }
+     },
+     {
+      "dataId": 23047,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 168825000000.0,
+       "fmt": "168.82B"
+      }
+     },
+     {
+      "dataId": 23047,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 151968000000.0,
+       "fmt": "151.97B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyAccountsReceivable"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyAccountsReceivable": [
+     {
+      "dataId": 23001,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 52894000000.0,
+       "fmt": "52.89B"
+      }
+     },
+     {
+      "dataId": 23001,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 56535000000.0,
+       "fmt": "56.53B"
+      }
+     },
+     {
+      "dataId": 23001,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 60041000000.0,
+       "fmt": "60.04B"
+      }
+     },
+     {
+      "dataId": 23001,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 80876000000.0,
+       "fmt": "80.88B"
+      }
+     },
+     {
+      "dataId": 23001,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 62084000000.0,
+       "fmt": "62.08B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyTotalDebt"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyTotalDebt": [
+     {
+      "dataId": 23386,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 60556000000.0,
+       "fmt": "60.56B"
+      }
+     },
+     {
+      "dataId": 23386,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 57607000000.0,
+       "fmt": "57.61B"
+      }
+     },
+     {
+      "dataId": 23386,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 56965000000.0,
+       "fmt": "56.97B"
+      }
+     },
+     {
+      "dataId": 23386,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 56826000000.0,
+       "fmt": "56.83B"
+      }
+     },
+     {
+      "dataId": 23386,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 57200000000.0,
+       "fmt": "57.20B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "quarterlyTotalAssets"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1767139200,
+     1774915200,
+     1782777600,
+     1790726400
+    ],
+    "quarterlyTotalAssets": [
+     {
+      "dataId": 23220,
+      "asOfDate": "2025-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 636351000000.0,
+       "fmt": "636.35B"
+      }
+     },
+     {
+      "dataId": 23220,
+      "asOfDate": "2025-12-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 665302000000.0,
+       "fmt": "665.30B"
+      }
+     },
+     {
+      "dataId": 23220,
+      "asOfDate": "2026-03-31",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 694228000000.0,
+       "fmt": "694.23B"
+      }
+     },
+     {
+      "dataId": 23220,
+      "asOfDate": "2026-06-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 758376000000.0,
+       "fmt": "758.38B"
+      }
+     },
+     {
+      "dataId": 23220,
+      "asOfDate": "2026-09-30",
+      "periodType": "3M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 779403000000.0,
+       "fmt": "779.40B"
+      }
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}
