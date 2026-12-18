@@ -1,9 +1,9 @@
 //! Monte Carlo simulation for backtesting results.
 //!
 //! Re-samples trade return sequences to estimate the distribution of outcomes.
-//! Each trade's return is its P&L over the equity realised before it opened,
-//! so leverage, scale-outs and every sizing mode move a simulated path as far
-//! as they moved the backtest. Drawdown is measured from trade to trade, so it
+//! Each trade's return is its P&L over the equity realised just before it
+//! exited, so leverage, scale-outs, overlapping positions and every sizing
+//! mode move a simulated path as far as they moved the backtest. Drawdown is measured from trade to trade, so it
 //! leaves out the swings while a position is open.
 //! [`MonteCarloMethod::IidShuffle`] only reorders the observed trades, so it
 //! varies the path-dependent drawdown and currency profit factor alone; the
@@ -168,8 +168,8 @@ impl MonteCarloConfig {
 
     /// Run the Monte Carlo simulation against a completed backtest result.
     ///
-    /// Takes each trade's P&L over the equity realised before it opened (the
-    /// initial capital plus the P&L of every trade closed by its entry),
+    /// Takes each trade's P&L over the equity realised just before it exited
+    /// (the initial capital plus the P&L of every trade that exited earlier),
     /// generates `num_simulations` synthetic sequences of those returns using
     /// the configured [`MonteCarloMethod`], compounds each into an equity path
     /// from the initial capital, and reports percentile statistics over all
@@ -571,38 +571,26 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 
 // ── Equity-curve helpers ──────────────────────────────────────────────────────
 
-/// Each trade's P&L as a fraction of the equity realised before it opened:
-/// `initial_capital` plus the P&L of every earlier trade in exit order that
-/// exited by its entry. A trade never counts its own P&L, so one opened and
-/// closed on the same bar divides by the equity it started with. A trade
-/// cannot lose more than that equity, and one opened with no equity left has
-/// no return and is left out.
+/// Each trade's P&L as a fraction of the equity realised just before it
+/// exited: `initial_capital` plus the P&L of every trade that exited earlier,
+/// ties by list position. Compounding these returns in exit order lands on the
+/// final realised equity however the trades overlapped. A trade cannot lose
+/// more than that equity, and one closed with no equity left has no return and
+/// is left out.
 fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
     if !trades.is_sorted_by_key(|t| t.exit_timestamp) {
         let mut in_exit_order = trades.to_vec();
         in_exit_order.sort_by_key(|t| t.exit_timestamp);
         return returns_on_equity(&in_exit_order, initial_capital);
     }
-    let mut realised = 0.0;
-    let mut out: Vec<f64> = trades
-        .iter()
-        .map(|t| {
-            realised += t.pnl;
-            realised
-        })
-        .collect();
-    // Backwards, so the realised sums a trade reads sit below it and are
-    // still unwritten.
-    for (j, t) in trades.iter().enumerate().rev() {
-        let closed = trades[..j].partition_point(|k| k.exit_timestamp <= t.entry_timestamp);
-        let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| out[i]);
-        out[j] = if equity > 0.0 {
-            (t.pnl / equity).max(-1.0)
-        } else {
-            f64::NAN
-        };
+    let mut out = Vec::with_capacity(trades.len());
+    let mut equity = initial_capital;
+    for t in trades {
+        if equity > 0.0 {
+            out.push((t.pnl / equity).max(-1.0));
+        }
+        equity += t.pnl;
     }
-    out.retain(|r| !r.is_nan());
     out
 }
 
@@ -794,6 +782,13 @@ mod tests {
         }
     }
 
+    /// `n` wins of 1% each on 10,000 compounded, so every trade return is equal.
+    fn compounding_wins(n: i32) -> Vec<Trade> {
+        (0..n)
+            .map(|i| make_trade(100.0, 110.0, 10.0 * 1.01_f64.powi(i)))
+            .collect()
+    }
+
     fn mixed_trades() -> Vec<Trade> {
         vec![
             make_trade(100.0, 110.0, 10.0),
@@ -864,8 +859,8 @@ mod tests {
     #[test]
     fn shuffle_keeps_the_total_return_and_bootstrap_varies_it() {
         let result = minimal_result(mixed_trades());
-        // Each trade moves 1,000 of notional on 10,000 of equity.
-        let observed = 1.01 * 0.99 * 1.015 * 0.995 - 1.0;
+        // +100, -100, +150, -50 realised on 10,000.
+        let observed = 0.01;
 
         let shuffled = MonteCarloConfig::default().seed(7).run(&result);
         assert!((shuffled.total_return_dist.p5 - observed).abs() < 1e-12);
@@ -930,8 +925,7 @@ mod tests {
         // block_size=1 is equivalent to IID shuffle in terms of return distribution
         // (same set of individual values, different orderings). Both should give
         // the same set of possible total returns.
-        let trades: Vec<Trade> = (0..10).map(|_| make_trade(100.0, 110.0, 10.0)).collect();
-        let result = minimal_result(trades);
+        let result = minimal_result(compounding_wins(10));
 
         let iid = MonteCarloConfig::default().seed(1).run(&result);
         let bb = MonteCarloConfig::default()
@@ -1020,8 +1014,7 @@ mod tests {
     #[test]
     fn test_parametric_identical_trades_tight_distribution() {
         // σ = 0 → all samples are the mean → tight distribution
-        let trades: Vec<Trade> = (0..10).map(|_| make_trade(100.0, 110.0, 10.0)).collect();
-        let result = minimal_result(trades);
+        let result = minimal_result(compounding_wins(10));
         let mc = MonteCarloConfig::default()
             .method(MonteCarloMethod::Parametric)
             .seed(1)
@@ -1082,8 +1075,15 @@ mod tests {
         ];
         let mc = MonteCarloConfig::default().num_simulations(5).run(&result);
 
-        // Returns 0.010, -0.010, 0.015, -0.005: mean 0.0025, sample variance 0.000425 / 3.
-        let expected = 0.0025 / (0.000425_f64 / 3.0).sqrt() * 2.0_f64.sqrt();
+        let returns = [
+            100.0 / 10_000.0,
+            -100.0 / 10_100.0,
+            150.0 / 10_000.0,
+            -50.0 / 10_150.0,
+        ];
+        let mean = returns.iter().sum::<f64>() / 4.0;
+        let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / 3.0;
+        let expected = mean / variance.sqrt() * 2.0_f64.sqrt();
         assert!((mc.sharpe_ratio.p50.unwrap() - expected).abs() < 1e-9);
     }
 
@@ -1140,6 +1140,20 @@ mod tests {
         // +1,000 on 10,000, -1,000 on 11,000, +500 on 10,000.
         assert!((mc.total_return_dist.p5 - 0.05).abs() < 1e-12);
         assert!((mc.total_return_dist.p95 - 0.05).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shuffle_reproduces_the_observed_return_of_overlapping_trades() {
+        let result = minimal_result(vec![
+            make_trade(100.0, 105.0, 100.0),
+            make_trade(100.0, 105.0, 100.0),
+        ]);
+
+        let mc = MonteCarloConfig::default().seed(5).run(&result);
+
+        // +500 on 10,000, then +500 on 10,500: 10,000 to 11,000.
+        assert!((mc.total_return_dist.p5 - 0.10).abs() < 1e-12);
+        assert!((mc.total_return_dist.p95 - 0.10).abs() < 1e-12);
     }
 
     #[test]
