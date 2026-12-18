@@ -267,8 +267,8 @@ export interface GetBatchIndicatorsIterOptions extends GetBatchIndicatorsOptions
 
 /** Query parameters for {@link Client.getBatchOptions}. */
 export interface GetBatchOptionsOptions {
-  /** Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on */
-  date?: number;
+  /** Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day */
+  date?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
   /** Comma-separated symbols (required) */
@@ -353,8 +353,12 @@ export interface GetCommitmentsOfTradersOptions {
   cursor?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
+  /** First report date to include (YYYY-MM-DD); requires `to`. Omitted with `to` = the latest 104 weekly reports */
+  from?: string;
   /** Max weekly observations per page; omitted (with cursor also omitted) = every observation as a bare array */
   limit?: number;
+  /** Last report date to include (YYYY-MM-DD); requires `from` */
+  to?: string;
 }
 
 /** Query parameters for {@link Client.getCommodity}. */
@@ -389,7 +393,7 @@ export interface GetCryptoCoinOptions {
 
 /** Query parameters for {@link Client.getCryptoCoins}. */
 export interface GetCryptoCoinsOptions {
-  /** Number of coins to return (default: 50) */
+  /** Number of coins to return, 1 to 250 (default: 50) */
   count?: number;
   /** Comma-separated list of fields to include in response */
   fields?: string;
@@ -807,8 +811,8 @@ export interface GetNewsIterOptions extends GetNewsOptions {
 
 /** Query parameters for {@link Client.getOptions}. */
 export interface GetOptionsOptions {
-  /** Optional expiration (Unix timestamp), read as the UTC calendar day it falls on */
-  date?: number;
+  /** Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day */
+  date?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
 }
@@ -1049,7 +1053,7 @@ export interface GetTreasuryAuctionsOptions {
   limit?: number;
   /** Security term filter, spelled as Treasury spells it (e.g. `13-Week`) */
   securityTerm?: string;
-  /** Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`) */
+  /** Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`) */
   securityType?: string;
   /** Latest auction date to include (`YYYY-MM-DD`) */
   to?: string;
@@ -1326,7 +1330,7 @@ export class Client {
     });
   }
 
-  /** Top coins by market cap */
+  /** Top coins by market cap; `count` takes 1 to 250 */
   getCryptoCoins(options: GetCryptoCoinsOptions = {}): Promise<models.GqlCoinQuote[]> {
     return this.transport.request<models.GqlCoinQuote[]>("GET", "/v2/crypto/coins", {
       query: queryOf(options),
@@ -1334,7 +1338,7 @@ export class Client {
   }
 
   /**
-   * Top coins by market cap
+   * Top coins by market cap; `count` takes 1 to 250
    *
    * Auto-paginates; iterate items, or call `.pages()` for whole pages.
    */
