@@ -151,7 +151,7 @@ Each update yielded by the stream contains:
 
 A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero. `option_type` and `mini_option` are set only on option ticks. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
 
-On Massive streams a price of exactly 0, or a non-finite one, carries no value, and a negative price is a real price. A trade without a price leaves `price` as it was, and a quote side priced at 0 sets that side's price and size to `None`. On stocks a quote that omits a side does the same, since that cluster omits a side with no bid or offer; other classes keep an omitted side's last value. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
+On Massive streams a price of exactly 0, or a non-finite one, carries no value, and a negative price is a real price. A trade without a price is skipped, with no update to any field, and a quote side priced at 0 sets that side's price and size to `None`. On stocks a quote that omits a side does the same, since that cluster omits a side with no bid or offer; other classes keep an omitted side's last value. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
 
 | Asset class | Fields |
 |-------------|--------|

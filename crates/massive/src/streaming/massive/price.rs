@@ -117,8 +117,9 @@ impl PriceMerger {
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<PriceUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
+                let price = wire_price(trade.p)?;
                 let snapshot = self.entry(trade.symbol()?)?;
-                snapshot.price = wire_price(trade.p).or(snapshot.price);
+                snapshot.price = Some(price);
                 snapshot.last_size = trade.s.or(snapshot.last_size);
                 if let Some(x) = trade.x {
                     snapshot.exchange = Some(x.to_string());
@@ -497,28 +498,28 @@ mod tests {
     }
 
     #[test]
-    fn zero_trade_price_keeps_the_previous_price() {
+    fn a_zero_price_trade_is_ignored() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":186.0,"e":1},
-                        {"ev":"T","sym":"AAPL","p":0,"s":100,"t":2}]"#;
-        let snapshot = events(frame)
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":186.0,"s":50,"x":4,"t":1},
+                        {"ev":"T","sym":"AAPL","p":0,"s":100,"x":11,"t":2}]"#;
+        let emitted: Vec<PriceUpdate> = events(frame)
             .into_iter()
             .filter_map(|msg| merger.apply(msg))
-            .last()
-            .expect("trade dropped");
+            .collect();
+        assert_eq!(emitted.len(), 1);
+        let snapshot = &merger.snapshots["AAPL"];
         assert_eq!(snapshot.price, Some(186.0));
-        assert_eq!(snapshot.change, Some(6.0));
+        assert_eq!(snapshot.last_size, Some(50.0));
+        assert_eq!(snapshot.exchange.as_deref(), Some("4"));
+        assert_eq!(snapshot.timestamp_ms, Some(1));
     }
 
     #[test]
-    fn zero_first_trade_leaves_price_absent() {
+    fn a_zero_price_first_trade_creates_no_snapshot() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"T","sym":"AAPL","p":0,"s":100,"t":1}]"#;
-        let snapshot = merger
-            .apply(events(frame).remove(0))
-            .expect("trade dropped");
-        assert_eq!(snapshot.price, None);
-        assert_eq!(snapshot.change, None);
+        assert!(merger.apply(events(frame).remove(0)).is_none());
+        assert!(merger.snapshots.is_empty());
     }
 
     #[test]
