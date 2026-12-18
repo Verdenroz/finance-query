@@ -420,7 +420,7 @@ export interface GqlEarningsEvent {
   epsEstimateAvg?: number;
   epsEstimateHigh?: number;
   epsEstimateLow?: number;
-  isEstimate: boolean;
+  isEstimate?: boolean;
   revenueEstimateAvg?: number;
 }
 
@@ -440,7 +440,7 @@ export interface GqlEarningsSurpriseHistory {
 /** Economic data release (requires the `fred` feature). */
 export interface GqlEconomicReleaseEvent {
   name: string;
-  seriesId: string;
+  releaseId: number;
 }
 
 /** Result of resolving a ticker symbol to its SEC CIK number. */
