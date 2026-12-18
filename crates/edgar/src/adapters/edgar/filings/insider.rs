@@ -6,13 +6,14 @@
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
-use futures::stream::{self, StreamExt};
+use futures::stream::{self, StreamExt, TryStreamExt};
 
 use super::xml::{self, XmlNode};
+use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
-use crate::adapters::edgar::{build_client, submissions_for_symbol_with};
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::InsiderTrade;
+use finance_query_base::providers::Provider;
 
 /// Forms that report insider ownership changes, amendments included.
 const OWNERSHIP_FORMS: [&str; 6] = ["3", "4", "5", "3/A", "4/A", "5/A"];
@@ -46,9 +47,7 @@ fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool
                 "value",
             ])
             .and_then(|a| a.parse().ok()),
-        shares: tx
-            .number_at(&["transactionAmounts", "transactionShares", "value"])
-            .or_else(|| tx.number_at(&["transactionAmounts", "transactionTotalValue", "value"])),
+        shares: tx.number_at(&["transactionAmounts", "transactionShares", "value"]),
         price_per_share: tx.number_at(&["transactionAmounts", "transactionPricePerShare", "value"]),
         shares_owned_after: tx.number_at(&[
             "postTransactionAmounts",
@@ -76,7 +75,9 @@ pub(crate) fn parse_ownership_document(
         symbol: doc.text_at(&["issuer", "issuerTradingSymbol"]),
         issuer_name: doc.text_at(&["issuer", "issuerName"]),
         insider_name: owner.and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerName"])),
-        insider_cik: owner.and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"])),
+        insider_cik: owner
+            .and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"]))
+            .and_then(|cik| cik.parse().ok()),
         is_director: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isDirector"])),
         is_officer: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isOfficer"])),
         is_ten_percent_owner: owner
@@ -126,8 +127,8 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
     // a fresh client per request discards the pool before it is ever reused.
     let client = build_client()?;
     let client = &client;
-    let subs = submissions_for_symbol_with(client, symbol).await?;
-    let cik = subs.cik.clone().unwrap_or_default();
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let filings = subs.filings.map(|f| f.recent).unwrap_or_default();
 
     let wanted: Vec<_> = filings
@@ -136,31 +137,43 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
-    let trades: Vec<Vec<InsiderTrade>> = stream::iter(wanted)
-        .map(|filing| {
-            let cik = cik.clone();
-            async move {
-                let accession = filing.accession_number.clone();
-                match fetch_one(client, &cik, &accession).await {
-                    Ok(t) => t,
-                    // One unparseable filing must not sink the whole history:
-                    // ownership XML schemas vary across two decades of filings.
-                    Err(e) => {
-                        tracing::debug!(target: log_target!(), "EDGAR insider filing {accession} skipped: {e}");
-                        Vec::new()
-                    }
-                }
-            }
-        })
+    let filings: Vec<Result<Vec<InsiderTrade>>> = stream::iter(wanted)
+        .map(|filing| async move { read_filing(client, cik, &filing.accession_number).await })
         .buffered(CONCURRENCY)
-        .collect()
-        .await;
+        .try_collect()
+        .await?;
 
-    Ok(trades.into_iter().flatten().collect())
+    let read = filings.iter().any(Result::is_ok);
+    let mut trades = Vec::new();
+    for filing in filings {
+        match filing {
+            Ok(rows) => trades.extend(rows),
+            Err(err) if !read => return Err(err),
+            Err(_) => {}
+        }
+    }
+    Ok(trades)
 }
 
-async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<Vec<InsiderTrade>> {
-    let index = client.filing_index(accession).await?;
+/// Fetch one filing. The outer error ends the whole call; the inner one is a
+/// filing that is missing or unreadable, which the caller can skip.
+async fn read_filing(
+    client: &EdgarClient,
+    cik: u64,
+    accession: &str,
+) -> Result<Result<Vec<InsiderTrade>>> {
+    match fetch_one(client, cik, accession).await {
+        Ok(rows) => Ok(Ok(rows)),
+        Err(FinanceError::SymbolNotFound { context, .. }) => {
+            Ok(Err(FinanceError::provider_error(Provider::Edgar, context)))
+        }
+        Err(err @ (FinanceError::Json(_) | FinanceError::ResponseStructure { .. })) => Ok(Err(err)),
+        Err(err) => Err(err),
+    }
+}
+
+async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Vec<InsiderTrade>> {
+    let index = client.filing_index_under(cik, accession).await?;
     let names: Vec<String> = index
         .directory
         .item
@@ -172,10 +185,8 @@ async fn fetch_one(client: &EdgarClient, cik: &str, accession: &str) -> Result<V
     };
 
     let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-        cik.trim_start_matches('0'),
-        accession.replace('-', ""),
-        doc_name
+        "https://www.sec.gov/Archives/edgar/data/{cik}/{}/{doc_name}",
+        accession.replace('-', "")
     );
     let bytes = client.get_document(&url).await?;
     parse_ownership_document(&bytes, Some(accession.to_string()), Some(url))
@@ -290,6 +301,20 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_dollar_total_without_shares_leaves_shares_empty() {
+        let doc = br#"<ownershipDocument><documentType>4</documentType>
+            <derivativeTable><derivativeTransaction>
+              <transactionAmounts>
+                <transactionTotalValue><value>250000</value></transactionTotalValue>
+              </transactionAmounts>
+            </derivativeTransaction></derivativeTable>
+        </ownershipDocument>"#;
+        let trades = parse_ownership_document(doc, None, None).unwrap();
+        assert_eq!(trades.len(), 1);
+        assert_eq!(trades[0].shares, None);
     }
 
     #[test]

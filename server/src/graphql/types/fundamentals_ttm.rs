@@ -48,7 +48,7 @@ pub struct GqlPriceTargetSummary {
 #[serde(rename_all = "camelCase")]
 pub struct GqlExecutiveCompensation {
     pub symbol: Option<String>,
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     pub company_name: Option<String>,
     pub name_and_position: Option<String>,
     pub year: Option<i32>,
