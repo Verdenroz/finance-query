@@ -170,7 +170,7 @@ impl TickersBuilder {
     /// Set the language code sent to the provider (e.g., "en-US", "ja-JP", "de-DE").
     ///
     /// This is a request hint only: it never translates response text. See
-    /// [`translate_to`](Self::translate_to) for translation.
+    /// `translate_to` (requires the `translation` feature) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
