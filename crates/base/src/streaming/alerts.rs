@@ -153,32 +153,21 @@ impl AlertCondition {
         }
     }
 
-    fn reads_price(&self) -> bool {
-        match self {
-            Self::CrossesAbove(_)
-            | Self::CrossesBelow(_)
-            | Self::PriceAbove(_)
-            | Self::PriceBelow(_) => true,
-            Self::PercentChangeAbove(_) | Self::PercentChangeBelow(_) | Self::VolumeAbove(_) => {
-                false
-            }
-        }
-    }
-
-    /// Whether the condition holds for this tick.
+    /// Whether the condition holds for this tick, `None` when a price
+    /// condition meets a tick without a price.
     ///
     /// `previous` is the last price seen for the symbol; crossing conditions
     /// need it and never fire on the first tick of a symbol.
-    fn holds(&self, update: &PriceUpdate, previous: Option<f64>) -> bool {
+    fn holds(&self, update: &PriceUpdate, previous: Option<f64>) -> Option<bool> {
         let price = update.price;
         match *self {
-            Self::CrossesAbove(t) => previous.is_some_and(|p| p <= t) && price > t,
-            Self::CrossesBelow(t) => previous.is_some_and(|p| p >= t) && price < t,
-            Self::PriceAbove(t) => price > t,
-            Self::PriceBelow(t) => price < t,
-            Self::PercentChangeAbove(t) => update.change_percent.is_some_and(|c| c >= t),
-            Self::PercentChangeBelow(t) => update.change_percent.is_some_and(|c| c <= t),
-            Self::VolumeAbove(t) => update.day_volume.is_some_and(|v| v >= t),
+            Self::CrossesAbove(t) => price.map(|p| previous.is_some_and(|q| q <= t) && p > t),
+            Self::CrossesBelow(t) => price.map(|p| previous.is_some_and(|q| q >= t) && p < t),
+            Self::PriceAbove(t) => price.map(|p| p > t),
+            Self::PriceBelow(t) => price.map(|p| p < t),
+            Self::PercentChangeAbove(t) => Some(update.change_percent.is_some_and(|c| c >= t)),
+            Self::PercentChangeBelow(t) => Some(update.change_percent.is_some_and(|c| c <= t)),
+            Self::VolumeAbove(t) => Some(update.day_volume.is_some_and(|v| v >= t)),
         }
     }
 }
@@ -335,19 +324,17 @@ impl AlertEvaluator {
         if !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
-        // Heartbeats and other priceless ticks would read as a price of zero.
-        let priceless = update.price == 0.0;
         let last = self.last_price.get_mut(&update.symbol);
         let previous = last.as_deref().copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.symbol
-                || (priceless && state.rule.condition.reads_price())
-            {
+            if state.rule.symbol != update.symbol {
                 continue;
             }
-            let holds = state.rule.condition.holds(update, previous);
+            let Some(holds) = state.rule.condition.holds(update, previous) else {
+                continue;
+            };
             if holds && state.armed {
                 state.armed = false;
                 // A tick almost always fires one rule; skip the 4-slot first allocation.
@@ -362,11 +349,11 @@ impl AlertEvaluator {
             }
         }
 
-        if !priceless {
+        if let Some(price) = update.price {
             match last {
-                Some(last) => *last = update.price,
+                Some(last) => *last = price,
                 None => {
-                    self.last_price.insert(update.symbol.clone(), update.price);
+                    self.last_price.insert(update.symbol.clone(), price);
                 }
             }
         }
@@ -433,7 +420,7 @@ where
 ///
 /// while let Some(alert) = alerts.next().await {
 ///     let alert = alert?;
-///     println!("{} crossed at {}", alert.update.symbol, alert.update.price);
+///     println!("{} crossed at {:?}", alert.update.symbol, alert.update.price);
 /// }
 /// # Ok(())
 /// # }
@@ -455,7 +442,14 @@ mod tests {
     fn tick(symbol: &str, price: f64) -> PriceUpdate {
         PriceUpdate {
             symbol: symbol.to_string(),
-            price,
+            price: Some(price),
+            ..Default::default()
+        }
+    }
+
+    fn priceless(symbol: &str) -> PriceUpdate {
+        PriceUpdate {
+            symbol: symbol.to_string(),
             ..Default::default()
         }
     }
@@ -538,7 +532,7 @@ mod tests {
             AlertRule::new("AAPL", AlertCondition::CrossesBelow(150.0)),
         ]);
         assert!(evaluator.evaluate(&tick("AAPL", 151.0)).is_empty());
-        assert!(evaluator.evaluate(&tick("AAPL", 0.0)).is_empty());
+        assert!(evaluator.evaluate(&priceless("AAPL")).is_empty());
 
         let fired = evaluator.evaluate(&tick("AAPL", 149.0));
         assert_eq!(fired.len(), 1);
@@ -551,7 +545,7 @@ mod tests {
             AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000_000.0)),
             AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(1.0)),
         ]);
-        let mut update = tick("AAPL", 0.0);
+        let mut update = priceless("AAPL");
         update.day_volume = Some(2_000_000.0);
         let fired = evaluator.evaluate(&update);
         assert_eq!(fired.len(), 1);
@@ -592,7 +586,7 @@ mod tests {
             AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::CrossesAbove(150.0))]);
         evaluator.evaluate(&tick("AAPL", 149.0));
         // A heartbeat-style tick with no price must not reset the baseline.
-        evaluator.evaluate(&tick("AAPL", 0.0));
+        evaluator.evaluate(&priceless("AAPL"));
         assert_eq!(evaluator.evaluate(&tick("AAPL", 151.0)).len(), 1);
     }
 
@@ -656,7 +650,7 @@ mod tests {
             .await;
 
         assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].update.price, 151.0);
+        assert_eq!(alerts[0].update.price, Some(151.0));
         assert_eq!(alerts[0].update.symbol, "AAPL");
     }
 

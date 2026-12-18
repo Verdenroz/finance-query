@@ -23,9 +23,10 @@
 //! // Process updates as they arrive
 //! while let Some(price) = stream.next().await {
 //!     let price = price?;
+//!     let Some(last) = price.price else { continue };
 //!     match price.change_percent {
-//!         Some(change) => println!("{}: ${:.2} ({change:+.2}%)", price.symbol, price.price),
-//!         None => println!("{}: ${:.2}", price.symbol, price.price),
+//!         Some(change) => println!("{}: ${last:.2} ({change:+.2}%)", price.symbol),
+//!         None => println!("{}: ${last:.2}", price.symbol),
 //!     }
 //! }
 //! # Ok(())

@@ -1983,7 +1983,7 @@ fn risk_tracking_error(series: &(Vec<f64>, Vec<f64>)) {
 fn make_price_update() -> PriceUpdate {
     init!(PriceUpdate {
         symbol: "AAPL".to_string(),
-        price: 175.5,
+        price: Some(175.5),
         timestamp_ms: Some(1_774_040_720_000),
         currency: Some("USD".to_string()),
         exchange: Some("NMS".to_string()),
@@ -2056,7 +2056,7 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
             if i % 4 == 3 {
                 update.symbol = "MSFT".to_string();
             }
-            update.price = 172.0 + (i % 8) as f64;
+            update.price = Some(172.0 + (i % 8) as f64);
             update.change_percent = Some(if i % 2 == 0 { 1.5 } else { 0.2 });
             update
         })

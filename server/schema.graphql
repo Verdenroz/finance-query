@@ -2583,7 +2583,7 @@ A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 """
 type GqlPriceUpdate {
 	symbol: String!
-	price: Float!
+	price: Float
 	timestampMs: EpochMillis
 	currency: String
 	exchange: String
