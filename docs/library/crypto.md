@@ -78,7 +78,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = highest) |
 | `change_percent_24h` | `Option<f64>` | 24-hour price change percentage |
-| `volume_24h` | `Option<f64>` | 24-hour trading volume |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume, in the requested quote currency |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
@@ -158,7 +158,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `chart`/`history` route through `Capability::CHART`, not `CRYPTO`. On the default
     Yahoo route the handle id must be the coin's ticker (e.g. `"BTC"`, which Yahoo
     resolves as `"BTC-USD"`), not the CoinGecko id. To use the CoinGecko id for charts
-    too, route `Capability::CHART` to a crypto-aware provider (Massive, FMP, or Alpha Vantage).
+    too, route `Capability::CHART` to a crypto-aware provider (Binance, Kraken, CoinGecko,
+    Massive, FMP, or Alpha Vantage).
 
 ```rust no_run feature=coingecko
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
@@ -190,7 +191,7 @@ use finance_query::{CryptoQuote, init};
 let quote = init!(CryptoQuote {
     id: "BTC".to_string(),
     symbol: "BTC".to_string(),
-    name: "Bitcoin".to_string(),
+    name: Some("Bitcoin".to_string()),
     price: Some(67234.50),
     market_cap: Some(1_325_000_000_000.0),
     volume_24h: Some(28_400_000_000.0),
