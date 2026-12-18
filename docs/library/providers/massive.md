@@ -8,7 +8,7 @@
     finance-query = { version = "...", features = ["massive"] }
     ```
 
-Massive (formerly Polygon.io) provides real-time and historical market data for stocks, options, forex, crypto, indices, and futures. Free tier: 5 requests per second.
+Massive (formerly Polygon.io) provides real-time and historical market data for stocks, options, forex, crypto, indices, and futures.
 
 ## Setup
 
@@ -21,6 +21,8 @@ export MASSIVE_API_KEY="your-massive-api-key"
 `POLYGON_API_KEY`, the name from before the rename, is read when `MASSIVE_API_KEY` is unset. The `polygon` feature and the `"polygon"` provider id are accepted as aliases of `massive`.
 
 No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
+
+A stream reads the key set with `.api_key(Provider::Massive, key)` when it is built inside `providers.scope(...)`, for example `providers.scope(TradeStream::subscribe(["AAPL"]))`; otherwise it uses the process-wide key.
 
 ## Usage
 
@@ -51,17 +53,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Fundamentals | ✓ |
 | Corporate | ✓ |
 | Options | ✓ |
-| Market | ✓ |
+| Market | ✗ |
 | Discovery | ✓ |
 | Indices | ✓ |
 | Commodities | ✗ |
 | Forex | ✓ |
 | Crypto | ✓ |
 | Futures | ✓ |
-| Technicals | ✓ |
+| Technicals | ✗ |
 | Economic | ✓ |
 | Filings | ✓ |
-| Sentiment | ✓ |
+| Calendar | Market holidays only |
+| Sentiment | Symbol sentiment from news insights |
+
+## Limits
+
+The client paces each API key at 5 requests per second. Paid Massive plans do not meter requests for the asset classes they cover. The free Basic plan allows 5 requests per minute per asset class, and requests past that fail with `FinanceError::RateLimited`. With a free key, set the budget on the builder with `.api_key(Provider::Massive, key)` and `.requests_per_minute(Provider::Massive, 5)`; see [Configuration](../configuration.md).
+
+Charts, options chains and corporate events read one page per request and do not follow Massive's continuation links:
+
+| Data | Rows per request |
+|------|------------------|
+| Chart (`chart`, `chart_range`) | 50,000 base aggregates, so 50,000 minute bars for a minute interval |
+| Options chain | 250 contracts |
+| Dividends | 1,000 |
+| Splits | 1,000 |
+
+A chart window holding more bars than the limit returns its earliest bars and reports no `range`. For complete minute or daily history, use `stock_bars_page` below, which pages.
 
 ## Historical stock downloads
 
