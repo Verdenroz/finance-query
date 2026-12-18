@@ -32,7 +32,7 @@ pub fn coppock_curve(
     ensure_period("short_roc", short_roc)?;
     ensure_period("wma_period", wma_period)?;
     let roc_period = long_roc.max(short_roc);
-    let min_len = roc_period + wma_period - 1;
+    let min_len = roc_period + wma_period;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -95,6 +95,15 @@ mod tests {
         // Valid from index max(5,3) + 4 - 1 = 8
         assert!(result[7].is_none());
         assert!(result[8].is_some());
+    }
+
+    #[test]
+    fn one_bar_short_of_the_first_value_is_insufficient_data() {
+        let prices = vec![10.0; 23];
+        assert!(matches!(
+            coppock_curve(&prices, 14, 11, 10),
+            Err(IndicatorError::InsufficientData { need: 24, got: 23 })
+        ));
     }
 
     #[test]

@@ -57,9 +57,9 @@ pub fn stochastic(
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < k_period {
+    if len < k_period + k_slow - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: k_period,
+            need: k_period + k_slow - 1,
             got: len,
         });
     }
@@ -181,6 +181,15 @@ mod tests {
         assert!(result.k[4].is_some());
         assert!(result.d[5].is_none());
         assert!(result.d[6].is_some());
+    }
+
+    #[test]
+    fn series_too_short_for_slow_k_is_insufficient_data() {
+        let (highs, lows, closes) = (vec![10.0; 4], vec![8.0; 4], vec![9.0; 4]);
+        assert!(matches!(
+            stochastic(&highs, &lows, &closes, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need: 5, got: 4 })
+        ));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Simple Moving Average (SMA) indicator.
 
-use super::{Result, ensure_period};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Internal O(N) SMA: returns only valid values as plain `f64` (no None padding).
 ///
@@ -58,7 +58,10 @@ pub fn sma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
 
     if data.len() < period {
-        return Ok(vec![None; data.len()]);
+        return Err(IndicatorError::InsufficientData {
+            need: period,
+            got: data.len(),
+        });
     }
 
     let mut result = Vec::with_capacity(data.len());
@@ -104,11 +107,15 @@ mod tests {
     }
 
     #[test]
-    fn test_sma_empty_data() {
-        let data: Vec<f64> = vec![];
-        let result = sma(&data, 5).unwrap();
-
-        assert!(result.is_empty());
+    fn series_shorter_than_period_is_insufficient_data() {
+        assert!(matches!(
+            sma(&[], 5),
+            Err(IndicatorError::InsufficientData { need: 5, got: 0 })
+        ));
+        assert!(matches!(
+            sma(&[1.0, 2.0], 3),
+            Err(IndicatorError::InsufficientData { need: 3, got: 2 })
+        ));
     }
 
     #[test]

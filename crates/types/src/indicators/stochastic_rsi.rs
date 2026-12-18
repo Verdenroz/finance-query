@@ -44,7 +44,7 @@ pub fn stochastic_rsi(
     ensure_period("stoch_period", stoch_period)?;
     ensure_period("k_period", k_period)?;
     ensure_period("d_period", d_period)?;
-    let min_len = rsi_period + stoch_period;
+    let min_len = rsi_period + stoch_period + k_period - 1;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -81,9 +81,9 @@ pub(crate) fn stochastic_rsi_from_rsi_dense(
     ensure_period("k_period", k_period)?;
     ensure_period("d_period", d_period)?;
     let rsi_len = rsi_dense.len();
-    if rsi_len < stoch_period {
+    if rsi_len < stoch_period + k_period - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: rsi_period + stoch_period,
+            need: rsi_period + stoch_period + k_period - 1,
             got: len,
         });
     }
@@ -197,6 +197,15 @@ mod tests {
         let d_last = result.d.iter().filter_map(|v| *v).next_back();
         assert!(k_last.is_some());
         assert!(d_last.is_some());
+    }
+
+    #[test]
+    fn series_too_short_for_smoothed_k_is_insufficient_data() {
+        let prices: Vec<f64> = (1..=7).map(|i| i as f64).collect();
+        assert!(matches!(
+            stochastic_rsi(&prices, 3, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need: 8, got: 7 })
+        ));
     }
 
     #[test]

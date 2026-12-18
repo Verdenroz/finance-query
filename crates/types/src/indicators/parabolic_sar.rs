@@ -43,8 +43,8 @@ pub fn parabolic_sar(
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < 2 {
-        return Err(IndicatorError::InsufficientData { need: 2, got: len });
+    if len < 3 {
+        return Err(IndicatorError::InsufficientData { need: 3, got: len });
     }
 
     let mut result = vec![None; len];
@@ -98,6 +98,14 @@ mod tests {
         assert!(result[1].is_none());
         assert!(result[2].is_some());
         assert!(result[3].is_some());
+    }
+
+    #[test]
+    fn two_bars_is_insufficient_data() {
+        assert!(matches!(
+            parabolic_sar(&[10.0, 11.0], &[8.0, 9.0], &[9.0, 10.0], 0.02, 0.2),
+            Err(IndicatorError::InsufficientData { need: 3, got: 2 })
+        ));
     }
 
     #[test]
