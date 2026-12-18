@@ -223,13 +223,14 @@ impl ContractMerger {
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<OptionContractUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
+                let price = wire_price(trade.p)?;
                 let Contract {
                     update: contract,
                     trade: origin,
                     ..
                 } = self.entry(trade.symbol()?)?;
                 *origin = Origin::Live(trade.t);
-                contract.last_price = wire_price(trade.p).or(contract.last_price);
+                contract.last_price = Some(price);
                 contract.last_size = trade.s.or(contract.last_size);
                 if let Some(t) = trade.t {
                     contract.timestamp_ms = Some(t);
@@ -509,28 +510,36 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_price_trade_keeps_the_last_price() {
+    fn a_zero_price_trade_is_ignored() {
         let mut merger = ContractMerger::default();
         merger.apply(event(
             r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":3.3,"s":5,"t":1}]"#,
         ));
-        let update = merger
-            .apply(event(
-                r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":2}]"#,
-            ))
-            .expect("trade dropped");
-        assert_eq!(update.last_price, Some(3.3));
+        assert!(
+            merger
+                .apply(event(
+                    r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":2}]"#,
+                ))
+                .is_none()
+        );
+        let contract = &merger.contracts["O:AAPL250117C00150000"];
+        assert_eq!(contract.update.last_price, Some(3.3));
+        assert_eq!(contract.update.last_size, Some(5.0));
+        assert_eq!(contract.update.timestamp_ms, Some(1));
+        assert!(matches!(contract.trade, Origin::Live(Some(1))));
     }
 
     #[test]
-    fn a_zero_price_first_trade_leaves_last_price_absent() {
+    fn a_zero_price_first_trade_creates_no_contract() {
         let mut merger = ContractMerger::default();
-        let update = merger
-            .apply(event(
-                r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":1}]"#,
-            ))
-            .expect("trade dropped");
-        assert_eq!(update.last_price, None);
+        assert!(
+            merger
+                .apply(event(
+                    r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":1}]"#,
+                ))
+                .is_none()
+        );
+        assert!(merger.contracts.is_empty());
     }
 
     #[test]
