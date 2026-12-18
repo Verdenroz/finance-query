@@ -27,19 +27,6 @@ pub mod risk {
     pub use crate::risk::align::from_candles_with_offsets;
 }
 
-/// Bars in a trading year for an instrument's calendar.
-pub mod annualisation {
-    use crate::Interval;
-    use crate::models::quote::QuoteType;
-    use crate::trading_calendar::{TradingCalendar, periods_per_year};
-
-    /// `interval` bars in a year of the calendar `instrument_type` trades on:
-    /// 365 days for crypto, 260 for currency pairs, else 252 days of 6.5 hours.
-    pub fn bars_per_year(interval: Interval, instrument_type: Option<QuoteType>) -> f64 {
-        periods_per_year(interval, TradingCalendar::of(instrument_type))
-    }
-}
-
 /// Economic-release calendar events.
 pub mod calendar {
     pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};

@@ -191,12 +191,7 @@ impl Tickers {
                         charts
                             .charts
                             .values()
-                            .map(|chart| {
-                                finance_query_base::support::annualisation::bars_per_year(
-                                    interval,
-                                    chart.meta.instrument_type,
-                                )
-                            })
+                            .map(|chart| chart.meta.bars_per_year(interval))
                             .fold(interval.bars_per_year(), f64::max),
                     )
                     .build()?,

@@ -341,10 +341,7 @@ fn config_for(
     match config {
         Some(config) => Ok(config),
         None => backtesting::BacktestConfig::builder()
-            .bars_per_year(finance_query_base::support::annualisation::bars_per_year(
-                interval,
-                meta.instrument_type,
-            ))
+            .bars_per_year(meta.bars_per_year(interval))
             .build(),
     }
 }
@@ -1292,10 +1289,7 @@ impl Ticker {
                     .as_ref()
                     .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
                 interval,
-                finance_query_base::support::annualisation::bars_per_year(
-                    interval,
-                    chart.meta.instrument_type,
-                ),
+                chart.meta.bars_per_year(interval),
             ),
         )
     }
