@@ -73,9 +73,9 @@ const BALANCE_FIELDS: &[&str] = &[
     ACCOUNTS_PAYABLE,
 ];
 
-/// Quarter ends closer than this to the current one are not a year earlier; the
-/// slack covers 52/53-week fiscal years, whose year-ago quarter is 364 days back.
-const YEAR_AGO_MIN_DAYS: u64 = 360;
+/// Days back a balance can sit and still be the year-ago one; the slack covers
+/// 52/53-week fiscal years, whose year-ago quarter is 364 or 371 days back.
+const YEAR_AGO_DAYS: std::ops::RangeInclusive<i64> = 350..=380;
 
 async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
     let (quote, trailing, balance) = tokio::try_join!(
@@ -110,8 +110,10 @@ fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Stat
         .copied()
         .find(|d| period_end.is_some_and(|end| *d <= end));
     let prior = current.and_then(|c| {
-        let year_ago = c - chrono::Days::new(YEAR_AGO_MIN_DAYS);
-        balance_dates.iter().copied().find(|d| *d <= year_ago)
+        balance_dates
+            .iter()
+            .copied()
+            .find(|d| YEAR_AGO_DAYS.contains(&(c - *d).num_days()))
     });
     let at = |date: Option<NaiveDate>, metric| date.and_then(|d| value_at(balance, metric, d));
 
@@ -273,11 +275,7 @@ fn div(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 }
 
 fn average(a: Option<f64>, b: Option<f64>) -> Option<f64> {
-    match (a, b) {
-        (Some(a), Some(b)) => Some((a + b) / 2.0),
-        (Some(a), None) => Some(a),
-        _ => None,
-    }
+    Some((a? + b?) / 2.0)
 }
 
 /// `average / per_period * 365`, the standard days-outstanding formula.
@@ -469,9 +467,46 @@ mod tests {
     }
 
     #[test]
-    fn average_falls_back_to_the_single_available_period() {
+    fn average_needs_both_balances() {
         assert_eq!(average(Some(10.0), Some(20.0)), Some(15.0));
-        assert_eq!(average(Some(10.0), None), Some(10.0));
+        assert_eq!(average(Some(10.0), None), None);
         assert_eq!(average(None, None), None);
+    }
+
+    #[test]
+    fn a_prior_balance_outside_a_year_back_is_not_used() {
+        let trailing = statement(&[(TOTAL_REVENUE, &[("2026-09-30", 100.0)])]);
+        let balance = statement(&[(
+            TOTAL_ASSETS,
+            &[
+                ("2023-09-30", 1.0),
+                ("2025-12-31", 2.0),
+                ("2026-03-31", 3.0),
+                ("2026-06-30", 4.0),
+                ("2026-09-30", 5.0),
+            ],
+        )]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.total_assets, Some(5.0));
+        assert_eq!(f.prior_total_assets, None);
+        assert_eq!(ratios_from_facts("X", &f).asset_turnover, None);
+    }
+
+    #[test]
+    fn averaged_ratios_are_none_without_the_year_ago_balance() {
+        let f = Facts {
+            prior_receivables: None,
+            prior_inventory: None,
+            prior_payables: None,
+            prior_total_assets: None,
+            ..fixture_facts()
+        };
+        let metrics = key_metrics_from_facts("X", &f);
+        assert_eq!(metrics.days_of_sales_outstanding, None);
+        assert_eq!(metrics.cash_conversion_cycle, None);
+        let ratios = ratios_from_facts("X", &f);
+        assert_eq!(ratios.receivables_turnover, None);
+        assert_eq!(ratios.inventory_turnover, None);
+        assert_eq!(ratios.asset_turnover, None);
     }
 }
