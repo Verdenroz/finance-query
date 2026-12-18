@@ -66,6 +66,7 @@ async fn providers() -> Providers {
         .providers([])
         .with_adapter(Arc::new(Bars))
         .route(Capability::CHART, [Provider::custom("bars")])
+        .route(Capability::CORPORATE, [Provider::custom("bars")])
         .build()
         .await
         .expect("builds")

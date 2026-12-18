@@ -212,7 +212,7 @@ async fn simulate_fetched<S: Strategy + 'static>(
     let candles = candles?;
     let (dividends, failure) = match dividends {
         Ok(dividends) => (dividends, None),
-        Err(FinanceError::NotSupported { .. }) => (Vec::new(), None),
+        Err(error) if error.is_not_served() => (Vec::new(), None),
         Err(error) => (Vec::new(), Some(error)),
     };
     let mut result = simulate_bars(permit, symbol, candles, dividends, strategy, config).await?;

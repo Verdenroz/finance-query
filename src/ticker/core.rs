@@ -321,11 +321,7 @@ impl std::error::Error for BenchmarkChartError {
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
         Ok(dividends) => (dividends, None),
-        Err(
-            FinanceError::NotSupported { .. }
-            | FinanceError::NoProviderSupports { .. }
-            | FinanceError::NoProviderAvailable { .. },
-        ) => (Vec::new(), None),
+        Err(error) if error.is_not_served() => (Vec::new(), None),
         Err(error) => (Vec::new(), Some(error)),
     }
 }
@@ -1454,6 +1450,22 @@ super::macros::define_quote_accessors! {
 mod tests {
     use super::*;
     use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+    #[cfg(feature = "backtesting")]
+    #[test]
+    fn dividends_nobody_serves_are_silent_and_failed_fetches_are_reported() {
+        use crate::providers::{Capability, Operation};
+
+        let unserved = [
+            FinanceError::not_supported(Provider::Yahoo, Operation::Events, Vec::new()),
+            FinanceError::no_provider_supports(Operation::Events, vec![Provider::Yahoo]),
+        ];
+        for error in unserved {
+            assert!(split_dividends(Err(error)).1.is_none());
+        }
+        let unavailable = FinanceError::no_provider_available(Capability::CORPORATE, Vec::new());
+        assert!(split_dividends(Err(unavailable)).1.is_some());
+    }
 
     #[tokio::test]
     async fn default_caches_quote_across_accessors() {
