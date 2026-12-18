@@ -193,7 +193,7 @@ fn default_vs_currency() -> String {
     "usd".to_string()
 }
 
-fn default_crypto_count() -> usize {
+fn default_crypto_count() -> u32 {
     50
 }
 
@@ -377,9 +377,9 @@ pub struct CryptoCoinsQuery {
     /// Currency to compare against (default: "usd")
     #[serde(default = "default_vs_currency", alias = "vs_currency")]
     pub vs_currency: String,
-    /// Number of coins to return (default: 50)
+    /// Number of coins to return, 1 to 250 (default: 50)
     #[serde(default = "default_crypto_count")]
-    pub count: usize,
+    pub count: u32,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max coins per page; omitted (with cursor also omitted) = every fetched

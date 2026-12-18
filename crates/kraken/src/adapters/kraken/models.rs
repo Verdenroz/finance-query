@@ -32,8 +32,10 @@ pub(crate) type TickerResult = HashMap<String, KrakenTicker>;
 pub(crate) struct KrakenTicker {
     /// Last trade closed: `[price, lot volume]`.
     pub c: Vec<String>,
-    /// Volume: `[today, last 24 hours]`.
+    /// Base-asset volume: `[today, last 24 hours]`.
     pub v: Vec<String>,
+    /// Volume-weighted average price: `[today, last 24 hours]`.
+    pub p: Vec<String>,
     /// Low: `[today, last 24 hours]`.
     pub l: Vec<String>,
     /// High: `[today, last 24 hours]`.
