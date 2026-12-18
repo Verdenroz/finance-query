@@ -133,6 +133,6 @@ pub struct GqlSymbolDetails {
     pub composite_figi: Option<String>,
     pub share_class_figi: Option<String>,
     pub active: Option<bool>,
-    pub delisted_utc: Option<String>,
+    pub delisted_at: Option<i64>,
     pub provider_id: Option<String>,
 }

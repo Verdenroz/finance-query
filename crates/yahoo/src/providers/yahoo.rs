@@ -455,7 +455,7 @@ fn profile_and_price_to_symbol_details(
             composite_figi: None,
             share_class_figi: None,
             active: None,
-            delisted_utc: None,
+            delisted_at: None,
             provider_id: Some(finance_query_base::Provider::Yahoo),
         }
     )

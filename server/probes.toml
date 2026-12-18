@@ -580,7 +580,7 @@ path = "/v2/crypto/coins/aave/tvl-history"
 [[probe]]
 name = "symbol-details"
 path = "/v2/symbol-details/AAPL"
-sometimes = ["active", "compositeFigi", "delistedUtc", "shareClassFigi"]
+sometimes = ["active", "compositeFigi", "delistedAt", "shareClassFigi"]
 assert = ["symbol == \"AAPL\""]
 
 [[probe]]

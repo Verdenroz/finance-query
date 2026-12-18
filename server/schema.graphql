@@ -3610,7 +3610,7 @@ type GqlSymbolDetails {
 	compositeFigi: String
 	shareClassFigi: String
 	active: Boolean
-	delistedUtc: String
+	delistedAt: Int
 	providerId: String
 }
 

@@ -1356,7 +1356,7 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
     "compositeFigi",
     "shareClassFigi",
     "active",
-    "delistedUtc",
+    "delistedAt",
     "providerId",
 ];
 

@@ -102,9 +102,10 @@ pub struct SymbolDetails {
     /// Provider-reported listing status.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
-    /// Provider-reported delisting timestamp.
+    /// Provider-reported delisting instant, Unix epoch seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delisted_utc: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub delisted_at: Option<i64>,
     /// Provider that supplied these details.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_id: Option<crate::Provider>,
