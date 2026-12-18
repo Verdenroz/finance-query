@@ -20,11 +20,7 @@ pub struct GqlSearchQuote {
     pub industry_display: Option<String>,
     pub sector: Option<String>,
     pub sector_display: Option<String>,
-    #[serde(rename = "isYahooFinance")]
-    pub is_yahoo_finance: Option<bool>,
-    pub disp_sec_ind_flag: Option<bool>,
     pub logo_url: Option<String>,
-    pub score: Option<f64>,
 }
 
 /// A news article result from `search`.

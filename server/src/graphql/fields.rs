@@ -664,7 +664,7 @@ pub const GQL_SEARCH_RESULTS_VALID_FIELDS: &[&str] =
 pub const SEARCH_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "quotes",
-        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay isYahooFinance dispSecIndFlag logoUrl score }",
+        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay logoUrl }",
     ),
     (
         "news",
