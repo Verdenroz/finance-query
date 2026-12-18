@@ -308,6 +308,12 @@ paths:
           schema:
             description: Comma-separated list of fields to include in response
             type: string
+        - name: from
+          in: query
+          required: false
+          schema:
+            description: "First report date to include (YYYY-MM-DD); requires `to`. Omitted with\n`to` = the latest 104 weekly reports"
+            type: string
         - name: limit
           in: query
           required: false
@@ -316,6 +322,12 @@ paths:
             type: integer
             format: int32
             minimum: 0
+        - name: to
+          in: query
+          required: false
+          schema:
+            description: "Last report date to include (YYYY-MM-DD); requires `from`"
+            type: string
         - name: symbol
           in: path
           required: true
@@ -648,15 +660,15 @@ paths:
   /v2/crypto/coins:
     get:
       operationId: getCryptoCoins
-      summary: Top coins by market cap
+      summary: "Top coins by market cap; `count` takes 1 to 250"
       parameters:
         - name: count
           in: query
           required: false
           schema:
-            description: "Number of coins to return (default: 50)"
+            description: "Number of coins to return, 1 to 250 (default: 50)"
             type: integer
-            format: int64
+            format: int32
             minimum: 0
         - name: cursor
           in: query
@@ -3884,9 +3896,8 @@ paths:
           in: query
           required: false
           schema:
-            description: "Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on"
-            type: integer
-            format: int64
+            description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+            type: string
         - name: fields
           in: query
           required: false
@@ -3957,9 +3968,8 @@ paths:
           in: query
           required: false
           schema:
-            description: "Optional expiration (Unix timestamp), read as the UTC calendar day it falls on"
-            type: integer
-            format: int64
+            description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+            type: string
         - name: fields
           in: query
           required: false
@@ -5700,7 +5710,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
+            description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)"
             type: string
         - name: to
           in: query
@@ -6067,9 +6077,8 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
           type: string
         date:
-          description: "Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on"
-          type: integer
-          format: int64
+          description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+          type: string
         fields:
           description: Comma-separated list of fields to include in response
           type: string
@@ -6190,11 +6199,17 @@ components:
         fields:
           description: Comma-separated list of fields to include in response
           type: string
+        from:
+          description: "First report date to include (YYYY-MM-DD); requires `to`. Omitted with\n`to` = the latest 104 weekly reports"
+          type: string
         limit:
           description: "Max weekly observations per page; omitted (with cursor also omitted) =\nevery observation as a bare array"
           type: integer
           format: int32
           minimum: 0
+        to:
+          description: "Last report date to include (YYYY-MM-DD); requires `from`"
+          type: string
     CryptoCoinQuery:
       description: "Query parameters for `GET /v2/crypto/coins/{id}`."
       type: object
@@ -6210,9 +6225,9 @@ components:
       type: object
       properties:
         count:
-          description: "Number of coins to return (default: 50)"
+          description: "Number of coins to return, 1 to 250 (default: 50)"
           type: integer
-          format: int64
+          format: int32
           minimum: 0
         cursor:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
@@ -6475,10 +6490,6 @@ components:
           type: integer
           format: int32
           minimum: 0
-    EpochMillis:
-      description: "Integer milliseconds since the Unix epoch. GraphQL's `Int` is 32-bit and\noverflows on epoch milliseconds, so these travel as a plain JSON number."
-      type: integer
-      format: int64
     ExchangesQuery:
       description: "Query parameters for `GET /v2/exchanges`."
       type: object
@@ -6801,19 +6812,11 @@ components:
           minimum: 0
       required:
         - totalReturn
-        - annualizedReturn
         - maxDrawdown
         - maxDrawdownBars
-        - winRate
-        - avgTradeReturn
-        - avgWinReturn
-        - avgLossReturn
-        - avgTradeDurationSecs
         - totalTrades
         - winningTrades
         - losingTrades
-        - largestWin
-        - largestLoss
         - maxConsecutiveWins
         - maxConsecutiveLosses
         - totalCommission
@@ -6822,12 +6825,9 @@ components:
         - shortTrades
         - totalSignals
         - executedSignals
-        - avgWinDurationSecs
-        - avgLossDurationSecs
         - timeInMarket
         - maxIdleSecs
         - totalDividendIncome
-        - expectancy
         - ulcerIndex
     GqlBacktestResult:
       description: A completed backtest.
@@ -7157,8 +7157,6 @@ components:
           type: string
       required:
         - symbol
-        - marketAndExchangeName
-        - cftcContractMarketCode
         - observations
     GqlCommodityQuote:
       description: "Mirrors `finance_query::CommodityQuote`."
@@ -7240,6 +7238,8 @@ components:
           type: number
           format: double
         assetDescription:
+          type: string
+        chamber:
           type: string
         disclosureDate:
           type: string
@@ -7531,9 +7531,6 @@ components:
       required:
         - accessionNumber
         - form
-        - size
-        - primaryDocument
-        - primaryDocDescription
     GqlEdgarSearchHit:
       type: object
       properties:
@@ -7574,7 +7571,9 @@ components:
         category:
           type: string
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         ein:
           type: string
         entityType:
@@ -7589,13 +7588,9 @@ components:
         fiscalYearEnd:
           type: string
         insiderTransactionForIssuerExists:
-          type: integer
-          format: int32
-          minimum: 0
+          type: boolean
         insiderTransactionForOwnerExists:
-          type: integer
-          format: int32
-          minimum: 0
+          type: boolean
         name:
           type: string
         sic:
@@ -7772,7 +7767,6 @@ components:
       required:
         - country
         - market
-        - suffix
         - delay
         - dataProvider
     GqlExecutiveCompensation:
@@ -7783,7 +7777,9 @@ components:
           type: number
           format: double
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         companyName:
           type: string
         filingDate:
@@ -8394,15 +8390,15 @@ components:
       properties:
         addedSecurity:
           type: string
+        addedSymbol:
+          type: string
         date:
           type: string
         reason:
           type: string
         removedSecurity:
           type: string
-        removedTicker:
-          type: string
-        symbol:
+        removedSymbol:
           type: string
     GqlIndicatorsBatch:
       description: "Result of the batch `indicatorsBatch` root field: successfully computed\nindicators plus any per-symbol fetch errors."
@@ -8691,7 +8687,8 @@ components:
         provider:
           type: string
         reportDate:
-          type: string
+          type: integer
+          format: int64
         reportType:
           type: string
         targetPrice:
@@ -8990,6 +8987,9 @@ components:
           $ref: "#/components/schemas/GqlMarketCalendarDetail"
         symbol:
           type: string
+        time:
+          type: integer
+          format: int64
       required:
         - detail
     GqlMarketDividendDetail:
@@ -9179,7 +9179,8 @@ components:
       type: object
       properties:
         close:
-          type: string
+          type: integer
+          format: int64
         dst:
           type: boolean
         gmtOffset:
@@ -9192,11 +9193,13 @@ components:
         name:
           type: string
         open:
-          type: string
+          type: integer
+          format: int64
         status:
           type: string
         time:
-          type: string
+          type: integer
+          format: int64
         timezone:
           type: string
         timezoneShort:
@@ -9220,21 +9223,20 @@ components:
           type: string
         link:
           type: string
+        publishedAt:
+          description: Publication time in epoch seconds (UTC).
+          type: integer
+          format: int64
         sentiment:
           description: "Sentiment score for this article's title (VADER lexicon-based); `null`\nif the `sentiment` feature isn't compiled in."
           $ref: "#/components/schemas/GqlSentiment"
         source:
-          type: string
-        time:
           type: string
         title:
           type: string
       required:
         - title
         - link
-        - source
-        - image
-        - time
     GqlOptionContract:
       description: An option contract (call or put).
       type: object
@@ -9251,15 +9253,12 @@ components:
         changePercent:
           type: number
           format: double
-        contractSize:
-          type: string
         contractSymbol:
           type: string
         currency:
           type: string
         expiration:
-          type: integer
-          format: int64
+          type: string
         impliedVolatility:
           type: number
           format: double
@@ -9291,11 +9290,10 @@ components:
           description: All call contracts across expirations.
           $ref: "#/components/schemas/Page_GqlOptionContract"
         expirationDates:
-          description: Available expiration dates (Unix timestamps).
+          description: Available expiration dates (YYYY-MM-DD).
           type: array
           items:
-            type: integer
-            format: int64
+            type: string
         puts:
           description: All put contracts across expirations.
           $ref: "#/components/schemas/Page_GqlOptionContract"
@@ -9398,8 +9396,9 @@ components:
       description: "Mirrors `finance_query::PressRelease`."
       type: object
       properties:
-        date:
-          type: string
+        publishedAt:
+          type: integer
+          format: int64
         symbol:
           type: string
         text:
@@ -9507,8 +9506,6 @@ components:
           format: int32
         averageVolume:
           $ref: "#/components/schemas/GqlFormattedValue"
-        balanceSheetHistory: {}
-        balanceSheetHistoryQuarterly: {}
         beta:
           $ref: "#/components/schemas/GqlFormattedValue"
         bid:
@@ -9521,8 +9518,6 @@ components:
         bookValue:
           $ref: "#/components/schemas/GqlFormattedValue"
         calendarEvents: {}
-        cashflowStatementHistory: {}
-        cashflowStatementHistoryQuarterly: {}
         category:
           type: string
         city:
@@ -9626,8 +9621,6 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         impliedSharesOutstanding:
           $ref: "#/components/schemas/GqlFormattedValue"
-        incomeStatementHistory: {}
-        incomeStatementHistoryQuarterly: {}
         indexTrend: {}
         industry:
           type: string
@@ -9933,7 +9926,8 @@ components:
         provider:
           type: string
         reportDate:
-          $ref: "#/components/schemas/EpochMillis"
+          type: integer
+          format: int64
         reportHeadline:
           type: string
     GqlRiskFactor:
@@ -10486,7 +10480,8 @@ components:
         provider:
           type: string
         reportDate:
-          type: string
+          type: integer
+          format: int64
         reportTitle:
           type: string
         reportType:
@@ -10949,7 +10944,7 @@ components:
         - timestamp
         - price
     GqlTreasuryAuction:
-      description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscntRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
+      description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscountRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
       type: object
       properties:
         auctionDate:
@@ -10959,7 +10954,7 @@ components:
         bidToCoverRatio:
           type: number
           format: double
-        compAccepted:
+        competitiveAccepted:
           type: number
           format: double
         cusip:
@@ -10967,7 +10962,10 @@ components:
         directBidderAccepted:
           type: number
           format: double
-        highDiscntRate:
+        federalReserveAccepted:
+          type: number
+          format: double
+        highDiscountRate:
           type: number
           format: double
         highInvestmentRate:
@@ -10989,7 +10987,7 @@ components:
           type: string
         maturityDate:
           type: string
-        noncompAccepted:
+        noncompetitiveAccepted:
           type: number
           format: double
         offeringAmount:
@@ -11006,9 +11004,6 @@ components:
           type: string
         securityType:
           type: string
-        somaAccepted:
-          type: number
-          format: double
         totalAccepted:
           type: number
           format: double
@@ -11565,9 +11560,8 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`\n(applied to both `calls` and `puts`)"
           type: string
         date:
-          description: "Optional expiration (Unix timestamp), read as the UTC calendar day it falls on"
-          type: integer
-          format: int64
+          description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+          type: string
         fields:
           description: Comma-separated list of fields to include in response
           type: string
@@ -12614,7 +12608,7 @@ components:
           description: "Security term filter, spelled as Treasury spells it (e.g. `13-Week`)"
           type: string
         securityType:
-          description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)"
+          description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)"
           type: string
         to:
           description: "Latest auction date to include (`YYYY-MM-DD`)"

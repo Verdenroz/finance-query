@@ -298,7 +298,7 @@ components:
           type: number
           format: double
         price:
-          description: Current price.
+          description: "Last traded price, absent when the tick carries none."
           type: number
           format: double
         priceHint:
@@ -336,7 +336,6 @@ components:
           format: double
       required:
         - symbol
-        - price
         - quoteType
     QuoteType:
       description: The kind of instrument a quote describes.
