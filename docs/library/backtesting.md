@@ -639,9 +639,9 @@ let stop_entry   = Signal::buy_stop(ts, px, 152.0);
 // Buy stop-limit: trigger at stop, fill at limit or better
 let stop_limit   = Signal::buy_stop_limit(ts, px, 152.0, 153.0);
 
-// Sell limit / stop for exits
-let limit_exit   = Signal::sell_limit(ts, px, 160.0);
-let stop_exit    = Signal::sell_stop(ts, px, 145.0);
+// Sell limit / stop: short entries (exits always fill at market)
+let limit_short  = Signal::sell_limit(ts, px, 160.0);
+let stop_short   = Signal::sell_stop(ts, px, 145.0);
 ```
 
 ### Order expiry
