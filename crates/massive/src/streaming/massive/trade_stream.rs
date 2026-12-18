@@ -31,7 +31,7 @@ stream_handle! {
     ///
     /// while let Some(trade) = trades.next().await {
     ///     let trade = trade?;
-    ///     println!("{} {} @ {}", trade.symbol, trade.size, trade.price);
+    ///     println!("{} {:?} @ {}", trade.symbol, trade.size, trade.price);
     /// }
     /// # Ok(())
     /// # }
