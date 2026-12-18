@@ -1,10 +1,12 @@
 //! Stock aggregate bar endpoints: OHLCV bars, daily summary, previous close.
 
-use chrono::Datelike;
+use chrono::{Datelike, Days, Months, NaiveDate};
+use chrono_tz::America::New_York;
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::providers::Operation;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::{Interval, TimeRange};
 
@@ -60,6 +62,12 @@ pub async fn stock_aggregates(
         .await
 }
 
+/// Most base aggregates one request can return.
+const MAX_AGGREGATE_PARAMS: AggregateParams = AggregateParams {
+    adjusted: None,
+    limit: Some(50_000),
+};
+
 /// Helper: convert interval to (multiplier, timespan).
 fn interval_to_massive(interval: Interval) -> Result<(u32, Timespan)> {
     Ok(match interval {
@@ -75,43 +83,68 @@ fn interval_to_massive(interval: Interval) -> Result<(u32, Timespan)> {
         Interval::OneWeek => (1, Timespan::Week),
         Interval::OneMonth => (1, Timespan::Month),
         Interval::ThreeMonths => (3, Timespan::Month),
-        _ => {
-            return Err(FinanceError::invalid_parameter(
-                "interval",
-                format!("{interval:?} is not supported by Massive"),
-            ));
-        }
+        _ => return Err(Operation::Chart.not_supported(Provider::Massive)),
     })
 }
 
-/// Helper: convert TimeRange to (from, to) date strings.
-fn range_to_dates(range: TimeRange) -> (String, String) {
-    let now = chrono::Utc::now();
-    let from = match range {
-        TimeRange::OneDay => now - chrono::Duration::days(1),
-        TimeRange::FiveDays => now - chrono::Duration::days(5),
-        TimeRange::OneMonth => now - chrono::Duration::days(30),
-        TimeRange::ThreeMonths => now - chrono::Duration::days(90),
-        TimeRange::SixMonths => now - chrono::Duration::days(180),
-        TimeRange::OneYear | TimeRange::TwoYears => now - chrono::Duration::days(365),
-        TimeRange::YearToDate => chrono::Utc::now()
-            .with_day(1)
-            .and_then(|d| d.with_month(1))
-            .unwrap_or(now - chrono::Duration::days(365)),
-        TimeRange::FiveYears | TimeRange::TenYears => now - chrono::Duration::days(1825),
-        _ => chrono::DateTime::from_timestamp(0, 0).unwrap_or(now),
-    };
-    (
-        from.format("%Y-%m-%d").to_string(),
-        now.format("%Y-%m-%d").to_string(),
-    )
+/// First trading day in Massive's stock aggregate history.
+const FIRST_AGGREGATE_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2003, 9, 10) {
+    Some(date) => date,
+    None => panic!("invalid first aggregate date"),
+};
+
+/// Today's date on the US exchanges.
+fn exchange_today() -> NaiveDate {
+    chrono::Utc::now().with_timezone(&New_York).date_naive()
 }
 
-/// Helper: convert a Unix timestamp to "YYYY-MM-DD".
-fn timestamp_to_date(ts: i64) -> String {
+/// The `(from, to)` dates spanning `range` and ending on `today`.
+fn range_to_dates(range: TimeRange, today: NaiveDate) -> Result<(NaiveDate, NaiveDate)> {
+    let months = |n| today.checked_sub_months(Months::new(n));
+    let from = match range {
+        TimeRange::OneDay => today.checked_sub_days(Days::new(1)),
+        TimeRange::FiveDays => today.checked_sub_days(Days::new(5)),
+        TimeRange::OneMonth => months(1),
+        TimeRange::ThreeMonths => months(3),
+        TimeRange::SixMonths => months(6),
+        TimeRange::OneYear => months(12),
+        TimeRange::TwoYears => months(24),
+        TimeRange::FiveYears => months(60),
+        TimeRange::TenYears => months(120),
+        TimeRange::YearToDate => today.with_ordinal(1),
+        TimeRange::Max => None,
+        _ => return Err(Operation::Chart.not_supported(Provider::Massive)),
+    };
+    Ok((
+        from.map_or(FIRST_AGGREGATE_DATE, |from| from.max(FIRST_AGGREGATE_DATE)),
+        today,
+    ))
+}
+
+/// Convert a Unix timestamp to its UTC date.
+fn timestamp_to_date(param: &str, ts: i64) -> Result<NaiveDate> {
     chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
+        .map(|dt| dt.date_naive())
+        .ok_or_else(|| FinanceError::invalid_parameter(param, "timestamp out of range"))
+}
+
+/// Build a chart from one aggregates response. A response with a `next_url`
+/// stops short of the requested window, so it reports no range.
+fn aggs_to_chart(
+    symbol: &str,
+    interval: Interval,
+    range: Option<TimeRange>,
+    aggs: AggregateResponseDTO,
+) -> Chart {
+    let range = range.filter(|_| aggs.next_url.is_none());
+    init!(Chart {
+        symbol: symbol.to_string(),
+        meta: Default::default(),
+        candles: aggs_to_candles(aggs),
+        interval: Some(interval),
+        range,
+        provider_id: Some(Provider::Massive),
+    })
 }
 
 /// Convert aggregate DTO results into canonical candles.
@@ -169,45 +202,52 @@ pub async fn fetch_grouped_daily_response(date: &str) -> Result<Vec<(String, Can
 }
 
 /// Fetch chart data (canonical) for a stock ticker by interval and time range.
+///
+/// Reads one response of at most 50,000 base aggregates (minute bars for a
+/// minute interval). A window holding more returns its earliest bars and
+/// reports no range.
 pub async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
     range: TimeRange,
 ) -> Result<Chart> {
-    let (from, to) = range_to_dates(range);
+    let (from, to) = range_to_dates(range, exchange_today())?;
     let (mult, timespan) = interval_to_massive(interval)?;
-    let aggs = stock_aggregates(symbol, mult, timespan, &from, &to, None).await?;
-    let candles = aggs_to_candles(aggs);
-    Ok(init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles,
-        interval: Some(interval),
-        range: Some(range),
-        provider_id: Some(Provider::Massive),
-    }))
+    let aggs = stock_aggregates(
+        symbol,
+        mult,
+        timespan,
+        &from.to_string(),
+        &to.to_string(),
+        Some(MAX_AGGREGATE_PARAMS),
+    )
+    .await?;
+    Ok(aggs_to_chart(symbol, interval, Some(range), aggs))
 }
 
 /// Fetch chart data (canonical) for a stock ticker by explicit date range.
+///
+/// Reads one response of at most 50,000 base aggregates; a window holding
+/// more returns its earliest bars.
 pub async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,
     start: i64,
     end: i64,
 ) -> Result<Chart> {
-    let from = timestamp_to_date(start);
-    let to = timestamp_to_date(end);
+    let from = timestamp_to_date("start", start)?.to_string();
+    let to = timestamp_to_date("end", end)?.to_string();
     let (mult, timespan) = interval_to_massive(interval)?;
-    let aggs = stock_aggregates(symbol, mult, timespan, &from, &to, None).await?;
-    let candles = aggs_to_candles(aggs);
-    Ok(init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles,
-        interval: Some(interval),
-        range: None,
-        provider_id: Some(Provider::Massive),
-    }))
+    let aggs = stock_aggregates(
+        symbol,
+        mult,
+        timespan,
+        &from,
+        &to,
+        Some(MAX_AGGREGATE_PARAMS),
+    )
+    .await?;
+    Ok(aggs_to_chart(symbol, interval, None, aggs))
 }
 
 /// Fetch grouped daily bars for the entire stock market on a given date.
@@ -250,6 +290,84 @@ mod tests {
             interval_to_massive(Interval::FiveDays).unwrap(),
             (5, Timespan::Day)
         );
+    }
+
+    #[test]
+    fn range_to_dates_spans_each_range_in_calendar_terms() {
+        let today = NaiveDate::from_ymd_opt(2024, 3, 31).unwrap();
+        let cases = [
+            (TimeRange::OneDay, "2024-03-30"),
+            (TimeRange::FiveDays, "2024-03-26"),
+            (TimeRange::OneMonth, "2024-02-29"),
+            (TimeRange::ThreeMonths, "2023-12-31"),
+            (TimeRange::SixMonths, "2023-09-30"),
+            (TimeRange::OneYear, "2023-03-31"),
+            (TimeRange::TwoYears, "2022-03-31"),
+            (TimeRange::FiveYears, "2019-03-31"),
+            (TimeRange::TenYears, "2014-03-31"),
+            (TimeRange::YearToDate, "2024-01-01"),
+            (TimeRange::Max, "2003-09-10"),
+        ];
+        for (range, from) in cases {
+            assert_eq!(
+                range_to_dates(range, today).unwrap(),
+                (from.parse().unwrap(), today),
+                "{range:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn range_to_dates_starts_no_earlier_than_the_first_aggregate() {
+        let today = NaiveDate::from_ymd_opt(2010, 1, 4).unwrap();
+        assert_eq!(
+            range_to_dates(TimeRange::TenYears, today).unwrap().0,
+            FIRST_AGGREGATE_DATE
+        );
+    }
+
+    #[test]
+    fn out_of_range_timestamps_are_rejected() {
+        assert_eq!(
+            timestamp_to_date("start", 1_704_067_200).unwrap(),
+            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()
+        );
+        assert!(matches!(
+            timestamp_to_date("start", i64::MAX),
+            Err(FinanceError::InvalidParameter { .. })
+        ));
+    }
+
+    #[test]
+    fn a_chart_cut_short_by_the_row_limit_reports_no_range() {
+        let body = |next_url: Option<&str>| {
+            serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({
+                "ticker": "AAPL",
+                "status": "OK",
+                "resultsCount": 1,
+                "results": [{ "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0, "t": 1704067200000_i64 }],
+                "next_url": next_url,
+            }))
+            .unwrap()
+        };
+        let whole = aggs_to_chart(
+            "AAPL",
+            Interval::OneMinute,
+            Some(TimeRange::OneYear),
+            body(None),
+        );
+        let cut = aggs_to_chart(
+            "AAPL",
+            Interval::OneMinute,
+            Some(TimeRange::OneYear),
+            body(Some(
+                "https://api.massive.com/v2/aggs/ticker/AAPL/range/1/minute/1704153600000/2024-12-31",
+            )),
+        );
+        assert_eq!(whole.range, Some(TimeRange::OneYear));
+        assert_eq!(cut.range, None);
+        assert_eq!(cut.interval, Some(Interval::OneMinute));
+        assert_eq!(cut.candles.len(), 1);
     }
 
     #[tokio::test]
@@ -383,7 +501,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_massive_body_error_status_returns_external_api_error() {
+    async fn test_massive_body_error_status_returns_provider_error() {
         let mut server = mockito::Server::new_async().await;
         let _mock = server
             .mock("GET", mockito::Matcher::Any)
@@ -397,7 +515,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(finance_query_base::error::FinanceError::ExternalApi { .. })
+            Err(finance_query_base::error::FinanceError::Provider { .. })
         ));
     }
 

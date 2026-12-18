@@ -98,33 +98,35 @@ pub async fn symbol_search(
     client.get("/stable/search-symbol", &params).await
 }
 
+fn to_symbol_match(
+    r: SearchResultDTO,
+) -> Option<finance_query_base::models::discovery::reference::SymbolMatch> {
+    Some(init!(
+        finance_query_base::models::discovery::reference::SymbolMatch {
+            symbol: r.symbol?,
+            id: None,
+            name: r.name,
+            // Prefer the short code (e.g. "NASDAQ") over the long venue name.
+            exchange: r.exchange.or(r.exchange_full_name),
+            asset_type: None,
+            currency: r.currency.map(|c| c.to_uppercase()),
+            active: None,
+            market_cap_rank: None,
+            thumbnail: None,
+            image: None,
+            ipo_date: None,
+            delisted_date: None,
+        }
+    ))
+}
+
 /// Search symbols and return provider-neutral matches.
 pub async fn fetch_symbol_search_response(
     query: &str,
     limit: u32,
 ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
-    use finance_query_base::models::discovery::reference::SymbolMatch;
     let results = symbol_search(query, Some(limit), None).await?;
-    Ok(results
-        .into_iter()
-        .filter_map(|r| {
-            Some(init!(SymbolMatch {
-                symbol: r.symbol?,
-                id: None,
-                name: r.name,
-                // Prefer the short code (e.g. "NASDAQ") over the long venue name.
-                exchange: r.exchange.or(r.exchange_full_name),
-                asset_type: None,
-                currency: r.currency,
-                active: None,
-                market_cap_rank: None,
-                thumbnail: None,
-                image: None,
-                ipo_date: None,
-                delisted_date: None,
-            }))
-        })
-        .collect())
+    Ok(results.into_iter().filter_map(to_symbol_match).collect())
 }
 
 fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
@@ -254,34 +256,15 @@ mod tests {
     #[test]
     fn symbol_search_exposes_the_exchange_code() {
         let hits: Vec<SearchResultDTO> = serde_json::from_str(
-            r#"[{"symbol":"AAPL","name":"Apple Inc.","currency":"USD",
+            r#"[{"symbol":"AAPL","name":"Apple Inc.","currency":"usd",
                  "exchangeFullName":"NASDAQ Global Select","exchange":"NASDAQ"}]"#,
         )
         .unwrap();
 
-        let matched: Vec<_> = hits
-            .into_iter()
-            .filter_map(|r| {
-                Some(init!(
-                    finance_query_base::models::discovery::reference::SymbolMatch {
-                        symbol: r.symbol?,
-                        id: None,
-                        name: r.name,
-                        exchange: r.exchange.or(r.exchange_full_name),
-                        asset_type: None,
-                        currency: r.currency,
-                        active: None,
-                        market_cap_rank: None,
-                        thumbnail: None,
-                        image: None,
-                        ipo_date: None,
-                        delisted_date: None,
-                    }
-                ))
-            })
-            .collect();
+        let matched: Vec<_> = hits.into_iter().filter_map(to_symbol_match).collect();
 
         assert_eq!(matched[0].exchange.as_deref(), Some("NASDAQ"));
+        assert_eq!(matched[0].currency.as_deref(), Some("USD"));
     }
 
     #[test]

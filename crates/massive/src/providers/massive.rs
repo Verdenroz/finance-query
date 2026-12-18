@@ -9,7 +9,6 @@ use finance_query_base::providers::{
     EconomicProvider, FilingsProvider, ForexProvider, FundamentalsProvider, FuturesProvider,
     IndicesProvider, OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use finance_query_base::support::common::dates::midnight_epoch;
 
 #[doc(hidden)]
 pub struct MassiveProvider;
@@ -163,7 +162,7 @@ impl OptionsProvider for MassiveProvider {
         symbol: &str,
         date: Option<chrono::NaiveDate>,
     ) -> Result<finance_query_base::models::options::Options> {
-        massive::fetch_options_response(symbol, date.map(midnight_epoch)).await
+        massive::fetch_options_response(symbol, date).await
     }
 }
 

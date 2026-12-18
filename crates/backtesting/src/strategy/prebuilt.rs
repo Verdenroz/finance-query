@@ -28,63 +28,9 @@
 
 use finance_query_types::indicators::Indicator;
 
-use super::{IndicatorSeries, Signal, Strategy, StrategyContext};
+use super::{IndicatorSeries, SeriesSlot, Signal, Strategy, StrategyContext};
 use crate::error::{BacktestError, Result};
 use crate::signal::SignalStrength;
-
-// ── Per-key pointer cache ─────────────────────────────────────────────────────
-
-/// One-slot pointer cache for a pre-computed indicator `Vec`.
-///
-/// Set once by [`Strategy::setup`] before the simulation loop; dereferenced on
-/// every bar in [`Strategy::on_candle`].  Clones as `None` so a cloned strategy
-/// is safe to pass to a fresh `BacktestEngine::run` call (the engine will call
-/// `setup` again).
-///
-/// # Safety invariant
-/// The pointer is valid for the duration of the enclosing `simulate()` call: it
-/// is taken from the `indicators` HashMap which is owned by that frame, never
-/// mutated during the loop, and outlives all `on_candle` calls.
-#[derive(Debug, Default)]
-struct IndicatorSlot(Option<*const [Option<f64>]>);
-
-// SAFETY: The pointer is only read inside the engine's simulation loop (single-
-// threaded).  We never send it across threads while it could be dangling.
-unsafe impl Send for IndicatorSlot {}
-unsafe impl Sync for IndicatorSlot {}
-
-impl Clone for IndicatorSlot {
-    /// Returns an empty slot: the clone must go through `setup()` before use.
-    fn clone(&self) -> Self {
-        IndicatorSlot(None)
-    }
-}
-
-impl IndicatorSlot {
-    fn set(&mut self, v: &[Option<f64>]) {
-        self.0 = Some(v as *const _);
-    }
-
-    /// Returns the cached slice, if set.
-    ///
-    /// # Safety
-    /// Must only be called during a simulation loop whose `setup()` populated
-    /// this slot from a HashMap that is still alive and unmodified.
-    #[inline]
-    unsafe fn get(&self) -> Option<&[Option<f64>]> {
-        self.0.map(|p| unsafe { &*p })
-    }
-}
-
-fn positive(param: &str, value: f64) -> Result<()> {
-    if !(value.is_finite() && value > 0.0) {
-        return Err(BacktestError::invalid_param(
-            param,
-            "must be finite and positive",
-        ));
-    }
-    Ok(())
-}
 
 /// SMA Crossover Strategy
 ///
@@ -98,10 +44,8 @@ pub struct SmaCrossover {
     fast: usize,
     /// Slow SMA period
     slow: usize,
-    fast_key: String,
-    slow_key: String,
-    fast_slot: IndicatorSlot,
-    slow_slot: IndicatorSlot,
+    fast_series: SeriesSlot,
+    slow_series: SeriesSlot,
 }
 
 impl SmaCrossover {
@@ -113,10 +57,8 @@ impl SmaCrossover {
         Self {
             fast,
             slow,
-            fast_key: Indicator::sma(fast).key(0).unwrap_or_default(),
-            slow_key: Indicator::sma(slow).key(0).unwrap_or_default(),
-            fast_slot: IndicatorSlot::default(),
-            slow_slot: IndicatorSlot::default(),
+            fast_series: SeriesSlot::new(Indicator::sma(fast).key(0).unwrap_or_default()),
+            slow_series: SeriesSlot::new(Indicator::sma(slow).key(0).unwrap_or_default()),
         }
     }
 
@@ -153,12 +95,8 @@ impl Strategy for SmaCrossover {
                 "must be less than slow",
             ));
         }
-        if let Some(v) = indicators.get(&self.fast_key) {
-            self.fast_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.slow_key) {
-            self.slow_slot.set(v);
-        }
+        self.fast_series.resolve(indicators);
+        self.slow_series.resolve(indicators);
         Ok(())
     }
 
@@ -173,14 +111,8 @@ impl Strategy for SmaCrossover {
             return Ok(Signal::hold());
         }
 
-        // Use cached pointer (0 HashMap lookups); fall back to map lookup if
-        // setup() was not called (e.g., strategy used outside the engine).
-        // SAFETY: setup() was called from simulate() with the indicators map
-        // that is alive and unmodified for the duration of the loop.
-        let fast_vals = unsafe { self.fast_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.fast_key).map(Vec::as_slice));
-        let slow_vals = unsafe { self.slow_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.slow_key).map(Vec::as_slice));
+        let fast_vals = ctx.series(&self.fast_series);
+        let slow_vals = ctx.series(&self.slow_series);
         let (Some(fast_vals), Some(slow_vals)) = (fast_vals, slow_vals) else {
             return Ok(Signal::hold());
         };
@@ -236,8 +168,7 @@ pub struct RsiReversal {
     oversold: f64,
     /// Overbought threshold (default 70)
     overbought: f64,
-    rsi_key: String,
-    rsi_slot: IndicatorSlot,
+    rsi_series: SeriesSlot,
 }
 
 impl RsiReversal {
@@ -247,8 +178,7 @@ impl RsiReversal {
             period,
             oversold: 30.0,
             overbought: 70.0,
-            rsi_key: Indicator::rsi(period).key(0).unwrap_or_default(),
-            rsi_slot: IndicatorSlot::default(),
+            rsi_series: SeriesSlot::new(Indicator::rsi(period).key(0).unwrap_or_default()),
         }
     }
 
@@ -306,9 +236,7 @@ impl Strategy for RsiReversal {
                 "must be at least 0 and below overbought",
             ));
         }
-        if let Some(v) = indicators.get(&self.rsi_key) {
-            self.rsi_slot.set(v);
-        }
+        self.rsi_series.resolve(indicators);
         Ok(())
     }
 
@@ -320,9 +248,7 @@ impl Strategy for RsiReversal {
         let candle = ctx.current_candle();
         let i = ctx.index;
 
-        // SAFETY: see SmaCrossover::on_candle.
-        let rsi_vals = unsafe { self.rsi_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.rsi_key).map(Vec::as_slice));
+        let rsi_vals = ctx.series(&self.rsi_series);
         let Some(rsi_vals) = rsi_vals else {
             return Ok(Signal::hold());
         };
@@ -405,10 +331,8 @@ pub struct MacdSignal {
     slow: usize,
     /// Signal line period
     signal: usize,
-    line_key: String,
-    sig_key: String,
-    line_slot: IndicatorSlot,
-    sig_slot: IndicatorSlot,
+    line_series: SeriesSlot,
+    sig_series: SeriesSlot,
 }
 
 impl MacdSignal {
@@ -419,10 +343,8 @@ impl MacdSignal {
             fast,
             slow,
             signal,
-            line_key: indicator.key(0).unwrap_or_default(),
-            sig_key: indicator.key(1).unwrap_or_default(),
-            line_slot: IndicatorSlot::default(),
-            sig_slot: IndicatorSlot::default(),
+            line_series: SeriesSlot::new(indicator.key(0).unwrap_or_default()),
+            sig_series: SeriesSlot::new(indicator.key(1).unwrap_or_default()),
         }
     }
 
@@ -458,12 +380,8 @@ impl Strategy for MacdSignal {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        if let Some(v) = indicators.get(&self.line_key) {
-            self.line_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.sig_key) {
-            self.sig_slot.set(v);
-        }
+        self.line_series.resolve(indicators);
+        self.sig_series.resolve(indicators);
         Ok(())
     }
 
@@ -478,11 +396,8 @@ impl Strategy for MacdSignal {
             return Ok(Signal::hold());
         }
 
-        // SAFETY: see SmaCrossover::on_candle.
-        let line_vals = unsafe { self.line_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.line_key).map(Vec::as_slice));
-        let sig_vals = unsafe { self.sig_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.sig_key).map(Vec::as_slice));
+        let line_vals = ctx.series(&self.line_series);
+        let sig_vals = ctx.series(&self.sig_series);
         let (Some(line_vals), Some(sig_vals)) = (line_vals, sig_vals) else {
             return Ok(Signal::hold());
         };
@@ -547,12 +462,9 @@ pub struct BollingerMeanReversion {
     std_dev: f64,
     /// Exit at middle band (true) or upper/lower band (false)
     exit_at_middle: bool,
-    lower_key: String,
-    middle_key: String,
-    upper_key: String,
-    lower_slot: IndicatorSlot,
-    middle_slot: IndicatorSlot,
-    upper_slot: IndicatorSlot,
+    lower_series: SeriesSlot,
+    middle_series: SeriesSlot,
+    upper_series: SeriesSlot,
 }
 
 impl BollingerMeanReversion {
@@ -566,12 +478,9 @@ impl BollingerMeanReversion {
             period,
             std_dev,
             exit_at_middle: true,
-            upper_key: indicator.key(0).unwrap_or_default(),
-            middle_key: indicator.key(1).unwrap_or_default(),
-            lower_key: indicator.key(2).unwrap_or_default(),
-            lower_slot: IndicatorSlot::default(),
-            middle_slot: IndicatorSlot::default(),
-            upper_slot: IndicatorSlot::default(),
+            upper_series: SeriesSlot::new(indicator.key(0).unwrap_or_default()),
+            middle_series: SeriesSlot::new(indicator.key(1).unwrap_or_default()),
+            lower_series: SeriesSlot::new(indicator.key(2).unwrap_or_default()),
         }
     }
 
@@ -613,16 +522,9 @@ impl Strategy for BollingerMeanReversion {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        positive("std_dev", self.std_dev)?;
-        if let Some(v) = indicators.get(&self.lower_key) {
-            self.lower_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.middle_key) {
-            self.middle_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.upper_key) {
-            self.upper_slot.set(v);
-        }
+        self.lower_series.resolve(indicators);
+        self.middle_series.resolve(indicators);
+        self.upper_series.resolve(indicators);
         Ok(())
     }
 
@@ -635,13 +537,9 @@ impl Strategy for BollingerMeanReversion {
         let close = candle.close;
         let i = ctx.index;
 
-        // SAFETY: see SmaCrossover::on_candle.
-        let lower_vals = unsafe { self.lower_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.lower_key).map(Vec::as_slice));
-        let middle_vals = unsafe { self.middle_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.middle_key).map(Vec::as_slice));
-        let upper_vals = unsafe { self.upper_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.upper_key).map(Vec::as_slice));
+        let lower_vals = ctx.series(&self.lower_series);
+        let middle_vals = ctx.series(&self.middle_series);
+        let upper_vals = ctx.series(&self.upper_series);
         let (Some(lower_vals), Some(middle_vals), Some(upper_vals)) =
             (lower_vals, middle_vals, upper_vals)
         else {
@@ -721,8 +619,7 @@ pub struct SupertrendFollow {
     period: usize,
     /// ATR multiplier
     multiplier: f64,
-    uptrend_key: String,
-    uptrend_slot: IndicatorSlot,
+    uptrend_series: SeriesSlot,
 }
 
 impl SupertrendFollow {
@@ -734,10 +631,11 @@ impl SupertrendFollow {
         Self {
             period,
             multiplier,
-            uptrend_key: Indicator::supertrend(period, multiplier)
-                .key(1)
-                .unwrap_or_default(),
-            uptrend_slot: IndicatorSlot::default(),
+            uptrend_series: SeriesSlot::new(
+                Indicator::supertrend(period, multiplier)
+                    .key(1)
+                    .unwrap_or_default(),
+            ),
         }
     }
 
@@ -768,10 +666,7 @@ impl Strategy for SupertrendFollow {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        positive("multiplier", self.multiplier)?;
-        if let Some(v) = indicators.get(&self.uptrend_key) {
-            self.uptrend_slot.set(v);
-        }
+        self.uptrend_series.resolve(indicators);
         Ok(())
     }
 
@@ -783,9 +678,7 @@ impl Strategy for SupertrendFollow {
         let candle = ctx.current_candle();
         let i = ctx.index;
 
-        // SAFETY: see SmaCrossover::on_candle.
-        let vals = unsafe { self.uptrend_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.uptrend_key).map(Vec::as_slice));
+        let vals = ctx.series(&self.uptrend_series);
         let Some(vals) = vals else {
             return Ok(Signal::hold());
         };
@@ -836,12 +729,9 @@ pub struct DonchianBreakout {
     period: usize,
     /// Use middle channel for exit (true) or opposite channel (false)
     exit_at_middle: bool,
-    upper_key: String,
-    middle_key: String,
-    lower_key: String,
-    upper_slot: IndicatorSlot,
-    middle_slot: IndicatorSlot,
-    lower_slot: IndicatorSlot,
+    upper_series: SeriesSlot,
+    middle_series: SeriesSlot,
+    lower_series: SeriesSlot,
 }
 
 impl DonchianBreakout {
@@ -851,12 +741,9 @@ impl DonchianBreakout {
         Self {
             period,
             exit_at_middle: true,
-            upper_key: indicator.key(0).unwrap_or_default(),
-            middle_key: indicator.key(1).unwrap_or_default(),
-            lower_key: indicator.key(2).unwrap_or_default(),
-            upper_slot: IndicatorSlot::default(),
-            middle_slot: IndicatorSlot::default(),
-            lower_slot: IndicatorSlot::default(),
+            upper_series: SeriesSlot::new(indicator.key(0).unwrap_or_default()),
+            middle_series: SeriesSlot::new(indicator.key(1).unwrap_or_default()),
+            lower_series: SeriesSlot::new(indicator.key(2).unwrap_or_default()),
         }
     }
 
@@ -893,15 +780,9 @@ impl Strategy for DonchianBreakout {
     }
 
     fn setup(&mut self, indicators: IndicatorSeries<'_>) -> Result<()> {
-        if let Some(v) = indicators.get(&self.upper_key) {
-            self.upper_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.middle_key) {
-            self.middle_slot.set(v);
-        }
-        if let Some(v) = indicators.get(&self.lower_key) {
-            self.lower_slot.set(v);
-        }
+        self.upper_series.resolve(indicators);
+        self.middle_series.resolve(indicators);
+        self.lower_series.resolve(indicators);
         Ok(())
     }
 
@@ -914,13 +795,9 @@ impl Strategy for DonchianBreakout {
         let close = candle.close;
         let i = ctx.index;
 
-        // SAFETY: see SmaCrossover::on_candle.
-        let upper_vals = unsafe { self.upper_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.upper_key).map(Vec::as_slice));
-        let middle_vals = unsafe { self.middle_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.middle_key).map(Vec::as_slice));
-        let lower_vals = unsafe { self.lower_slot.get() }
-            .or_else(|| ctx.indicators.get(&self.lower_key).map(Vec::as_slice));
+        let upper_vals = ctx.series(&self.upper_series);
+        let middle_vals = ctx.series(&self.middle_series);
+        let lower_vals = ctx.series(&self.lower_series);
         let (Some(upper_vals), Some(middle_vals), Some(lower_vals)) =
             (upper_vals, middle_vals, lower_vals)
         else {
@@ -988,6 +865,7 @@ impl Strategy for DonchianBreakout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::strategy::{SlotSink, SlotTable};
     use crate::{Position, PositionSide};
     use finance_query_types::Candle;
     use finance_query_types::indicators::{IndicatorError, SeriesMap};
@@ -1098,6 +976,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -1105,6 +984,145 @@ mod tests {
         // fast was exactly equal to slow (10 == 10), now above (11 > 10)
         let signal = strategy.on_candle(&ctx).unwrap();
         assert_eq!(signal.direction, SignalDirection::Long);
+    }
+
+    fn ctx_at<'a>(
+        candles: &'a [Candle],
+        indicators: &'a SeriesMap,
+        slots: &'a SlotTable<'a>,
+    ) -> StrategyContext<'a> {
+        StrategyContext {
+            candles,
+            index: candles.len() - 1,
+            position: None,
+            equity: 10_000.0,
+            indicators,
+            slots,
+            extremes: None,
+            indicator_index: None,
+        }
+    }
+
+    #[test]
+    fn setup_resolves_each_key_to_its_own_series() {
+        use crate::signal::SignalDirection;
+
+        let mut strategy = SmaCrossover::new(5, 10);
+        let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
+        let mut indicators = SeriesMap::default();
+        indicators.insert("rsi_14".to_string(), vec![Some(50.0), Some(50.0)]);
+        indicators.insert("sma_10".to_string(), vec![Some(10.0), Some(10.0)]);
+        indicators.insert("sma_5".to_string(), vec![Some(9.0), Some(11.0)]);
+        let sink = SlotSink::new();
+        strategy
+            .setup(IndicatorSeries::new(&indicators, &sink))
+            .unwrap();
+        let table = sink.take();
+        assert_eq!(
+            table.series,
+            [&[Some(9.0), Some(11.0)][..], &[Some(10.0), Some(10.0)][..]]
+        );
+
+        let empty = SeriesMap::default();
+        let ctx = ctx_at(&candles, &empty, &table);
+        assert_eq!(
+            ctx.series(&strategy.fast_series),
+            Some(&[Some(9.0), Some(11.0)][..])
+        );
+        let signal = strategy.on_candle(&ctx).unwrap();
+        assert_eq!(signal.direction, SignalDirection::Long);
+    }
+
+    #[test]
+    fn a_strategy_set_up_twice_reads_the_series_of_its_latest_setup() {
+        let candles = vec![make_candle(1, 100.0), make_candle(2, 101.0)];
+        let mut first = SeriesMap::default();
+        first.insert("sma_5".to_string(), vec![Some(1.0), Some(1.0)]);
+        first.insert("sma_10".to_string(), vec![Some(2.0), Some(2.0)]);
+        let mut second = SeriesMap::default();
+        second.insert("rsi_14".to_string(), vec![Some(50.0), Some(50.0)]);
+        second.insert("sma_5".to_string(), vec![Some(3.0), Some(3.0)]);
+        second.insert("sma_10".to_string(), vec![Some(4.0), Some(4.0)]);
+
+        let mut strategy = SmaCrossover::new(5, 10);
+        let first_sink = SlotSink::new();
+        strategy
+            .setup(IndicatorSeries::new(&first, &first_sink))
+            .unwrap();
+        let first_table = first_sink.take();
+
+        let second_sink = SlotSink::new();
+        RsiReversal::new(14)
+            .setup(IndicatorSeries::new(&second, &second_sink))
+            .unwrap();
+        strategy
+            .setup(IndicatorSeries::new(&second, &second_sink))
+            .unwrap();
+        let second_table = second_sink.take();
+
+        let second_ctx = ctx_at(&candles, &second, &second_table);
+        assert_eq!(
+            second_ctx.series(&strategy.fast_series),
+            Some(&[Some(3.0), Some(3.0)][..])
+        );
+        assert_eq!(
+            second_ctx.series(&strategy.slow_series),
+            Some(&[Some(4.0), Some(4.0)][..])
+        );
+        let first_ctx = ctx_at(&candles, &first, &first_table);
+        assert_eq!(
+            first_ctx.series(&strategy.fast_series),
+            Some(&[Some(1.0), Some(1.0)][..])
+        );
+    }
+
+    #[derive(Clone)]
+    struct WithoutSetup<S>(S);
+
+    impl<S: Strategy> Strategy for WithoutSetup<S> {
+        fn name(&self) -> &str {
+            self.0.name()
+        }
+
+        fn required_indicators(&self) -> Vec<Indicator> {
+            self.0.required_indicators()
+        }
+
+        fn warmup_period(&self) -> usize {
+            self.0.warmup_period()
+        }
+
+        fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+            self.0.on_candle(ctx)
+        }
+    }
+
+    #[test]
+    fn a_slot_resolved_in_an_earlier_run_reads_by_key() {
+        let mut reused = SmaCrossover::new(3, 6);
+        let mut earlier = SeriesMap::default();
+        earlier.insert("sma_3".to_string(), vec![Some(1.0)]);
+        earlier.insert("sma_6".to_string(), vec![Some(1.0)]);
+        let sink = SlotSink::new();
+        reused.setup(IndicatorSeries::new(&earlier, &sink)).unwrap();
+        let _ = sink.take();
+
+        let ensemble = |crossover: SmaCrossover| {
+            crate::EnsembleStrategy::new("pair")
+                .add(RsiReversal::new(14), 1.0)
+                .unwrap()
+                .add(WithoutSetup(crossover), 1.0)
+                .unwrap()
+        };
+        let with_reused = run(ensemble(reused)).unwrap();
+        let with_fresh = run(ensemble(SmaCrossover::new(3, 6))).unwrap();
+
+        assert!(!with_fresh.trades.is_empty());
+        assert_eq!(with_reused.trades.len(), with_fresh.trades.len());
+        assert_eq!(
+            with_reused.final_equity.to_bits(),
+            with_fresh.final_equity.to_bits()
+        );
     }
 
     #[test]
@@ -1141,6 +1159,7 @@ mod tests {
             position: Some(&position),
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -1163,6 +1182,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &deep_indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -1177,6 +1197,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &shallow_indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

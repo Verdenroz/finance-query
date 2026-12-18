@@ -429,7 +429,7 @@ impl MassiveStream {
 
     /// Create a new builder for a Massive WebSocket stream.
     ///
-    /// Requires [`finance_query_base::massive::init`] to have been called first.
+    /// Requires [`init`](super::init) to have been called first.
     pub fn from_singleton() -> Result<MassiveStreamBuilder> {
         Self::builder(super::api_key()?)
     }
